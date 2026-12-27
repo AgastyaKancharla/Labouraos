@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { useQuery } from '@tanstack/react-query';
@@ -15,26 +15,20 @@ import { useUnreadCount } from '@/push/unread';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Bar, Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
+import { Rack, RateLink, Slat } from '../board';
+import { Bar, Between, Btn, C, Col, Header, Li, List, Note, Pill, Row, Screen, Sec, Tabs, Txt, type Tone } from '../ui';
 import { OtherProfiles, amountText } from './accountParts';
-import { RowIcon } from './designVisits';
+import { SeekerBoard, seekerFacts } from './designSeeker';
 import { maskedPhone, plainError, useMyJobSeeker } from './jobSeekerForm';
 import { stepsLeft } from './journeyParts';
 import { LanguageRow } from './LanguageRow';
 import { paymentWords } from './paymentWords';
 
 /**
- * "Me", connected (the remade J8Me on Laboura's real server): the design's card with who is signed in and what the server
- * says is done, the saved details in rows, the last payments, settings and the ways on. Nothing is changed on this page
- * itself: a detail is changed under Edit my details, so there is no switch or stepper here. What the server does not send
- * (the photo itself, a profile strength, the ID's last digits) is not drawn.
+ * "Me", connected: the person's own name board with what the server says is done, the saved details as the lines of a
+ * rate list, the last payments, and the ways on. Nothing is changed on this page itself: a detail is changed under Edit
+ * my details. What the server does not send (a profile strength, the ID's last digits) is not drawn.
  */
-
-// The icons of the design's rows.
-const I_COOK = 'M6 13a6 6 0 1 1 12 0v6H6zM4 19h16';
-const I_TALK = 'M4 5h10M9 3v2M6 5c1 4 4 7 8 8M12 5c-1 4-4 7-8 8';
-const I_CARD = 'M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM3 10h18';
-const I_REFUND = 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5';
 
 const GENDER_WORDS: Readonly<Record<string, string>> = { male: 'Male', female: 'Female', other: 'Other' };
 const SHIFT_WORDS: Readonly<Record<string, string>> = { day: 'Day', night: 'Night', rotational: 'Rotational', any: 'Any shift' };
@@ -63,7 +57,6 @@ interface DetailRow {
   key: string;
   label: string;
   value: string;
-  d: string;
 }
 
 /** The saved details as rows, in the design's order. A detail the server does not send has no row. */
@@ -78,14 +71,14 @@ export function detailRows(details: ProfileDetails | undefined, todayKey: string
   const km = typeof v.travelDistanceKm === 'number' && v.travelDistanceKm > 0 ? t2('up to {n} km', { n: v.travelDistanceKm }) : null;
   const spoken = Array.isArray(v.spokenLanguages) ? (v.spokenLanguages as unknown[]).filter((x): x is string => typeof x === 'string') : [];
   const rows: (Omit<DetailRow, 'value'> & { value: string | null })[] = [
-    { key: 'name', label: 'Full name', value: text(v.name) ? asTyped(text(v.name) ?? '') : null, d: ic.user },
-    { key: 'dateOfBirth', label: 'Date of birth', value: born ? dateWords(born) : null, d: ic.cal },
-    { key: 'gender', label: 'Gender', value: word(GENDER_WORDS, v.gender), d: ic.user },
-    { key: 'trades', label: 'Work and years', value: workLine(details), d: I_COOK },
-    { key: 'locality', label: 'Area', value: [text(v.locality), text(v.pincode), km].filter(Boolean).join(' · ') || null, d: ic.pin },
-    { key: 'shiftPreference', label: 'Shift and kind of job', value: [word(SHIFT_WORDS, v.shiftPreference), word(JOB_WORDS, v.jobType)].filter(Boolean).join(' · ') || null, d: ic.clock },
-    { key: 'availableFrom', label: 'When you can start', value: from ? (from <= todayKey ? t2('Now') : dateWords(from)) : null, d: ic.briefcase },
-    { key: 'spokenLanguages', label: 'Languages', value: t2Join(spoken) || null, d: I_TALK },
+    { key: 'name', label: 'Full name', value: text(v.name) ? asTyped(text(v.name) ?? '') : null },
+    { key: 'dateOfBirth', label: 'Date of birth', value: born ? dateWords(born) : null },
+    { key: 'gender', label: 'Gender', value: word(GENDER_WORDS, v.gender) },
+    { key: 'trades', label: 'Work and years', value: workLine(details) },
+    { key: 'locality', label: 'Area', value: [text(v.locality), text(v.pincode), km].filter(Boolean).join(' · ') || null },
+    { key: 'shiftPreference', label: 'Shift and kind of job', value: [word(SHIFT_WORDS, v.shiftPreference), word(JOB_WORDS, v.jobType)].filter(Boolean).join(' · ') || null },
+    { key: 'availableFrom', label: 'When you can start', value: from ? (from <= todayKey ? t2('Now') : dateWords(from)) : null },
+    { key: 'spokenLanguages', label: 'Languages', value: t2Join(spoken) || null },
   ];
   return rows.filter((row): row is DetailRow => row.value !== null);
 }
@@ -111,19 +104,18 @@ function checksLink(left: readonly string[]): string | null {
   return left.includes('permission') ? 'Do my permission, photo and ID check now' : left.includes('photo') ? 'Do my photo and ID check now' : 'Do my ID check';
 }
 
-function DetailLi({ row, checked, locked, last, onPress }: { row: DetailRow; checked: boolean; locked: boolean; last: boolean; onPress: () => void }) {
+/** One saved detail as a line of a rate list: its name, a dotted line, the answer. A long answer goes under its name. One read from the ID says so. */
+function DetailLine({ label, value, checked = false, onPress, testID }: { label: string; value: string; checked?: boolean; onPress: () => void; testID: string }) {
+  const long = value.length > 20;
   return (
-    <Li
-      left={<RowIcon tone={checked ? 'green' : 'blue'} d={row.d} />}
-      right={locked ? <Icon d={ic.lock} size={18} color={C.grey} sw={2} /> : <Txt v="link">Change</Txt>}
-      onPress={onPress}
-      last={last}
-      testID={`j8-detail-${row.key}`}
-    >
-      <Txt v="tiny" muted>{row.label}</Txt>
-      <Txt v="small" w={700}>{row.value}</Txt>
-      {checked ? <Txt v="tiny" color={C.greenText}>Checked from your ID</Txt> : null}
-    </Li>
+    <Pressable onPress={onPress} accessibilityRole="button" style={styles.line} testID={testID}>
+      <View style={[styles.lineTop, long ? { flexWrap: 'wrap' } : null]}>
+        <Txt v="small" muted style={{ flexShrink: 1 }}>{label}</Txt>
+        <View style={styles.dots} />
+        <Txt v={long ? 'small' : 'money'} w={long ? 700 : undefined} style={{ textAlign: 'right', flexShrink: 1, maxWidth: long ? '100%' : '70%' }}>{value}</Txt>
+      </View>
+      {checked ? <Txt v="tiny" muted>Checked from your ID</Txt> : null}
+    </Pressable>
   );
 }
 
@@ -149,13 +141,14 @@ export default function LiveJ8Me() {
   const home = homeQuery.data?.kind === 'job_seeker' ? homeQuery.data : null;
   const name = text(details.data?.values.name) ?? profile?.displayName ?? '';
   const code = profile?.code ?? details.data?.code ?? null;
-  const under = [maskedPhone(me.account), code ? t2('ID {code}', { code }) : null].filter(Boolean).join(' · ');
   const rows = detailRows(details.data, todayKeyIst());
   const pay = payWanted(details.data);
   const steps = home ? stepsOf(home) : null;
   const link = home ? checksLink(stepsLeft(home)) : null;
   const idDone = home?.steps.idCheck === 'done';
   const photoDone = home?.steps.selfie === 'done';
+  // A Team Lead is looking at the ID: the person has done their part.
+  const checking = home !== null && !idDone && (home.idWaitingForTeamLead === true || home.idPartlyVerified === true) && home.anotherIdRequested !== true;
   const paid = (money.data?.paid ?? []).slice(0, 2);
   const refunds = (money.data?.refunds ?? []).slice(0, 2);
   const payout = money.data?.payoutDetails ?? null;
@@ -171,7 +164,7 @@ export default function LiveJ8Me() {
   };
 
   return (
-    <Screen testID="j8-me" header={<Header title="Me" />} tabs={<Tabs kind="js" active="me" plain />}>
+    <Screen testID="j8-me" header={<Header title="Me" logo={false} />} tabs={<Tabs kind="js" active="me" plain />}>
       {me.loading ? <Txt v="note" testID="j8-loading">Loading…</Txt> : null}
 
       {me.error !== null ? (
@@ -183,38 +176,33 @@ export default function LiveJ8Me() {
 
       {profile ? (
         <>
-          <Card variant="lift" gap={8} style={{ alignItems: 'center' }} testID="j8-who">
-            <View>
-              <Avatar w={92} h={92} radius={46} ring={C.white} uri={home?.photoUrl} />
-              {idDone ? (
-                <View style={styles.badge} accessible accessibilityLabel={t2('ID check done')}>
-                  <Icon d="M7 12.5l3.2 3.2L17 9" size={20} color={C.white} sw={2.4} />
-                </View>
-              ) : null}
-            </View>
-            <Txt v="big" center testID="j8-name">{asTyped(name)}</Txt>
-            {under ? <Txt v="small" muted center>{under}</Txt> : null}
-            {idDone || photoDone ? (
-              <Row wrap gap={6} style={{ justifyContent: 'center' }}>
-                {idDone ? <Pill tone="green" d={ic.check}>ID check done</Pill> : null}
-                {photoDone ? <Pill tone="green" d={ic.check}>Photo done</Pill> : null}
-              </Row>
-            ) : null}
-            {steps ? (
-              <Col gap={6} style={styles.steps}>
-                <Between>
-                  <Txt v="tiny" muted w={600}>Your profile steps</Txt>
-                  <Txt v="tiny" muted w={600} testID="j8-steps">{t2('{n} of {total}', { n: steps.done, total: steps.of })}</Txt>
-                </Between>
-                <Bar pct={(steps.done / steps.of) * 100} color={C.green} />
-                {link ? (
-                  <Txt v="link" onPress={() => nav.go('J9Verify')} style={{ paddingVertical: 6 }} testID="j8-do-checks">{link}</Txt>
-                ) : null}
-              </Col>
-            ) : null}
-          </Card>
+          <SeekerBoard
+            name={name}
+            code={code}
+            facts={seekerFacts(details.data)}
+            under={maskedPhone(me.account) || null}
+            state={t2Join([idDone ? 'ID check done' : checking ? 'ID being checked' : null, photoDone ? 'Photo done' : null], ' · ')}
+            photoUrl={home?.photoUrl}
+            onPress={() => edit()}
+            testID="j8-who"
+          />
+          {steps ? (
+            <Col gap={8}>
+              <Between>
+                <Txt w={700}>Your profile steps</Txt>
+                <Txt v="money" testID="j8-steps">{t2('{n} of {total}', { n: steps.done, total: steps.of })}</Txt>
+              </Between>
+              {steps.done < steps.of ? <Bar pct={(steps.done / steps.of) * 100} /> : null}
+              {link ? <Btn label={link} onPress={() => nav.go('J9Verify')} testID="j8-do-checks" /> : null}
+            </Col>
+          ) : null}
 
-          <Sec title="My details" />
+          <Rack>
+            <Slat title={t2('My jobs')} line={t2('Your interviews and results')} onPress={() => nav.go('J7MyJobs')} testID="j8-my-jobs" />
+            <Slat title={t2('Payments')} line={t2('What you paid, and your receipts')} onPress={() => nav.go('Q1Payment')} testID="j8-payments" />
+          </Rack>
+
+          <Sec title="My details" link="Change" onLink={() => edit()} />
           {details.isLoading ? <Txt v="note">Loading your details…</Txt> : null}
           {details.isError ? (
             <>
@@ -222,66 +210,51 @@ export default function LiveJ8Me() {
               <Btn label="Try again" variant="line" size="sm" onPress={() => void details.refetch()} testID="j8-details-retry" />
             </>
           ) : null}
-          {pay ? (
-            <Card gap={6} testID="j8-pay">
-              <Txt v="small" muted w={600}>Salary you want</Txt>
-              <Txt v="big" size={24} center>{pay}</Txt>
-              <Txt v="tiny" muted center>{details.data?.values.salaryPeriod === 'daily' ? 'Each day' : 'Each month'}</Txt>
-              <Btn label="Change the salary" variant="sec2" size="sm" block onPress={() => edit('minSalary')} testID="j8-pay-change" />
-            </Card>
-          ) : null}
           <View testID="j8-details">
-            <List>
-              {rows.map((row) => {
-                const lock = details.data?.locked[row.key];
-                return <DetailLi key={row.key} row={row} checked={lock === 'id_verified'} locked={lock !== undefined} last={false} onPress={() => edit(row.key)} />;
-              })}
-              <Li left={<RowIcon tone="blue" d={ic.doc} />} title="Edit my details" sub="Work, area, salary, languages" chevron last onPress={() => edit()} testID="j8-edit" />
-            </List>
-          </View>
-          {rows.length > 0 ? <Note tone="info">If a detail is fixed, Edit my details says why and lets you ask us to change it.</Note> : null}
-
-          <Sec title="Payments" />
-          <List>
-            {paid.map((p) => (
-              <Li
-                key={p.id}
-                left={<RowIcon tone="green" d={ic.check} />}
-                title={paymentWords(p.kind)}
-                sub={t2('Paid on {date}', { date: formatDayIst(p.paidAt) })}
-                right={<Txt v="small" w={700}>{amountText(p.amountPaise)}</Txt>}
-                onPress={() => nav.go('Q1Payment')}
-                testID={`j8-paid-${p.id}`}
-              />
-            ))}
-            {refunds.map((r) => {
-              const pill = REFUND_PILL[r.status] ?? { word: 'Due to you', tone: 'amber' as const };
-              return <Li key={r.id} left={<RowIcon tone="grey" d={I_REFUND} />} title="Refund" sub={amountText(r.amountPaise)} right={<Pill tone={pill.tone}>{pill.word}</Pill>} onPress={() => nav.go('Q1Payment')} testID={`j8-refund-${r.id}`} />;
+            {pay ? (
+              <View testID="j8-pay">
+                <DetailLine label="Salary you want" value={`${pay} · ${t2(details.data?.values.salaryPeriod === 'daily' ? 'Each day' : 'Each month')}`} onPress={() => edit('minSalary')} testID="j8-pay-change" />
+              </View>
+            ) : null}
+            {rows.map((row) => {
+              const lock = details.data?.locked[row.key];
+              return <DetailLine key={row.key} label={row.label} value={row.value} checked={lock === 'id_verified'} onPress={() => edit(row.key)} testID={`j8-detail-${row.key}`} />;
             })}
-            {payout ? <Li left={<RowIcon tone="blue" d={I_CARD} />} title="Where a refund is sent" sub={asTyped(payout.masked)} onPress={() => nav.go('Q1Payment')} testID="j8-payout" /> : null}
-            <Li left={<RowIcon tone="blue" d={ic.rupee} />} title="My payments" sub="What you paid, and your receipts" chevron last onPress={() => nav.go('Q1Payment')} testID="j8-payments" />
-          </List>
+            <RateLink k="Edit my details" onPress={() => edit()} testID="j8-edit" />
+          </View>
+          {rows.length > 0 ? <Txt v="tiny" muted>If a detail is fixed, Edit my details says why and lets you ask us to change it.</Txt> : null}
 
-          <Sec title="Settings" />
-          <List>
+          {paid.length > 0 || refunds.length > 0 || payout ? (
+            <>
+              <Sec title="Payments" />
+              <List>
+                {paid.map((p) => (
+                  <Li key={p.id} title={paymentWords(p.kind)} sub={t2('Paid on {date}', { date: formatDayIst(p.paidAt) })} right={<Txt v="money">{amountText(p.amountPaise)}</Txt>} onPress={() => nav.go('Q1Payment')} testID={`j8-paid-${p.id}`} />
+                ))}
+                {refunds.map((r) => {
+                  const pill = REFUND_PILL[r.status] ?? { word: 'Due to you', tone: 'amber' as const };
+                  return <Li key={r.id} title="Refund" sub={amountText(r.amountPaise)} right={<Pill tone={pill.tone}>{pill.word}</Pill>} onPress={() => nav.go('Q1Payment')} testID={`j8-refund-${r.id}`} />;
+                })}
+                {payout ? <Li title="Where a refund is sent" sub={asTyped(payout.masked)} onPress={() => nav.go('Q1Payment')} testID="j8-payout" /> : null}
+              </List>
+            </>
+          ) : null}
+
+          <Sec title="App settings" />
+          <View>
+            <RateLink k="Alerts" v={unread > 0 ? t2('{n} new', { n: unread }) : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
             <LanguageRow testID="j8-language" />
-            <Li title="Alerts" sub="Messages from Laboura" chevron last right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
-          </List>
-
-          <Sec title="More" />
-          <List>
-            <Li left={<RowIcon tone="blue" d={ic.briefcase} />} title="My jobs" sub="Your offers, interviews and results" chevron onPress={() => nav.go('J7MyJobs')} testID="j8-my-jobs" />
-            <Li left={<RowIcon tone="green" d={ic.shield} />} title="My photo and ID check" sub="What is done and what is left" chevron onPress={() => nav.go('J9Verify')} testID="j8-checks" />
-            <Li left={<RowIcon tone="grey" d={ic.help} />} title="Help" sub="Talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="j8-help" />
-            <Li left={<RowIcon tone="blue" d={ic.lock} />} title="Privacy" sub="How Laboura uses your details" chevron onPress={() => nav.go('X4Privacy')} testID="j8-privacy" />
-            <Li left={<RowIcon tone="red" d={ic.trash} />} chevron last onPress={() => nav.go('X3Delete')} testID="j8-delete">
-              <Txt v="small" w={700} color={C.redText}>Delete my account</Txt>
-            </Li>
-          </List>
+            <RateLink k="My photo and ID check" onPress={() => nav.go('J9Verify')} testID="j8-checks" />
+            <RateLink k="Help and talk to Laboura" onPress={() => nav.go('X2Help')} testID="j8-help" />
+            <RateLink k="Privacy and my data" onPress={() => nav.go('X4Privacy')} testID="j8-privacy" />
+          </View>
 
           <OtherProfiles current={profile} />
-          <Btn label={leaving ? 'Logging out…' : 'Log out'} variant="line" disabled={leaving} onPress={() => void logOut()} testID="j8-logout" />
-          {version ? <Txt v="tiny" muted center>{t2('Laboura · version {version}', { version })}</Txt> : null}
+          <Row wrap gap={12} style={{ justifyContent: 'space-between' }}>
+            <Btn label={leaving ? 'Logging out…' : 'Log out'} variant="ghost" disabled={leaving} onPress={() => void logOut()} style={styles.bare} testID="j8-logout" />
+            <Txt v="link" color={C.redText} onPress={() => nav.go('X3Delete')} style={{ paddingVertical: 14 }} testID="j8-delete">Delete my account</Txt>
+          </Row>
+          {version ? <Txt v="tiny" muted>{t2('Laboura · version {version}', { version })}</Txt> : null}
         </>
       ) : null}
     </Screen>
@@ -289,6 +262,8 @@ export default function LiveJ8Me() {
 }
 
 const styles = StyleSheet.create({
-  badge: { position: 'absolute', right: -2, bottom: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: '#1C9A6C', borderWidth: 2, borderColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  steps: { alignSelf: 'stretch', marginTop: 6 },
+  bare: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  line: { minHeight: 48, paddingVertical: 6, gap: 2, justifyContent: 'center' },
+  lineTop: { flexDirection: 'row', alignItems: 'center', columnGap: 8 },
+  dots: { flex: 1, minWidth: 12, height: 0, borderBottomWidth: 2, borderStyle: 'dotted', borderColor: C.dots },
 });

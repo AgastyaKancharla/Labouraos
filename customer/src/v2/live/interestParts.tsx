@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
@@ -8,11 +8,11 @@ import { interestQueryKeys, nextPage, type AlmostJobs, type Interest, type JobsW
 import { queryKeys } from '@/api/queryClient';
 import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
-import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatShiftTime } from '../i18n/format';
 import { useNav, type V2Params, type V2Route } from '../nav';
-import { Btn, C, Card, Col, Icon, Li, List, NOTE_FG, Note, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Name, RateLink } from '../board';
+import { Btn, C, Col, Hero, NOTE_FG, Note, Pill, Txt, type Tone } from '../ui';
 import { BUSINESS_KIND_WORDS } from './businessKinds';
 import { payLine } from './bizParts';
 import { plainError } from './jobSeekerForm';
@@ -321,18 +321,10 @@ const PILL: Record<Exclude<Interest, 'none'>, { words: string; tone: Tone }> = {
   both: { words: 'Both said yes', tone: 'green' },
 };
 
-/** `full`: in a narrow card, so the words go on a second line and are never cut. */
-export function InterestPill({ interest, side = 'job_seeker', full = false }: { interest: Interest; side?: Side; full?: boolean }) {
+/** Where the interest stands, as a tag. Orange only when the other side waits for this person's answer. */
+export function InterestPill({ interest, side = 'job_seeker' }: { interest: Interest; side?: Side; full?: boolean }) {
   if (interest === 'none') return null;
   if (side === 'business' && interest === 'other_side') return <Pill tone="orange">Wants this job</Pill>;
-  if (full) {
-    const { words, tone } = PILL[interest];
-    return (
-      <Tile tone={tone} style={styles.fullPill}>
-        <Text style={{ fontFamily: fonts.body700, fontSize: 13, color: tileFg(tone) }}>{t2(words)}</Text>
-      </Tile>
-    );
-  }
   return <Pill tone={PILL[interest].tone}>{PILL[interest].words}</Pill>;
 }
 
@@ -349,21 +341,15 @@ const STATE_WORDS: Record<Side, Record<Exclude<Interest, 'none'>, { title: strin
   },
 };
 
-/** Where the interest stands, as the server says it. */
+/** Where the interest stands, as the server says it, in plain words: the tag on the board or the plate above already shows it. */
 export function InterestCard({ interest, side, testID }: { interest: Interest; side: Side; testID: string }) {
   if (interest === 'none') return null;
   const state = STATE_WORDS[side][interest];
-  const good = interest !== 'other_side';
   return (
-    <Card variant="focus" tone={interest === 'both' ? 'good' : interest === 'other_side' ? 'due' : undefined} testID={testID}>
-      <View style={[styles.stateIcon, { backgroundColor: good ? C.green100 : C.orange100 }]}>
-        <Icon d={good ? ic.check : ic.star} size={30} color={good ? C.green : C.orangeText} sw={2.6} />
-      </View>
-      <Txt v="title" center>{state.title}</Txt>
-      <Txt v="small" muted center>
-        {state.body}
-      </Txt>
-    </Card>
+    <Col gap={4} testID={testID}>
+      <Txt v="title">{state.title}</Txt>
+      <Txt muted>{state.body}</Txt>
+    </Col>
   );
 }
 
@@ -396,36 +382,20 @@ export function ProblemLine({ text, testID }: { text: string; testID: string }) 
 
 // ------------------------------------------------------------------ nothing to list: why, and what to do
 
-/** The blue square with an icon, small at the start of a row and large on an empty page. */
-function RowIcon({ d, size = 38, tone = 'blue' }: { d: string; size?: number; tone?: Tone }) {
-  return (
-    <Tile tone={tone} size={size}>
-      <Icon d={d} size={Math.round(size * 0.5)} color={tileFg(tone)} sw={2} />
-    </Tile>
-  );
-}
-
 /** No list to look through (the feature is off): an honest empty state, with who does the looking and where the answers show. */
 export function TeamLooks({ side, testID }: { side: Side; testID: string }) {
   const nav = useNav();
   const seeker = side === 'job_seeker';
   return (
     <>
-      <Card style={styles.empty} testID={testID}>
-        <RowIcon d={seeker ? ic.briefcase : ic.users} size={64} />
-        <Txt v="h2" center>{seeker ? 'Jobs that suit you will show here' : 'People who suit you will show here'}</Txt>
-        <Txt v="small" muted center>
-          {seeker ? 'When a business wants to meet you, it shows under Interviews.' : 'We look for people for your vacancies. Fixed interviews show under Interviews.'}
-        </Txt>
-      </Card>
-      <List>
-        {seeker ? (
-          <Li left={<RowIcon d={ic.cal} />} title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID={`${testID}-offers`} />
-        ) : (
-          <Li left={<RowIcon d={ic.cal} />} title="Interviews" sub="People who said yes too" chevron onPress={() => nav.go('B5Hiring')} testID={`${testID}-hiring`} />
-        )}
-        <Li left={<RowIcon d={ic.help} />} title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID={`${testID}-help`} />
-      </List>
+      <Col gap={6} style={{ paddingVertical: 8 }} testID={testID}>
+        <Txt v="title" size={24}>{seeker ? 'Jobs that suit you will show here' : 'People who suit you will show here'}</Txt>
+        <Txt muted>{seeker ? 'When a business wants to meet you, it shows under Interviews.' : 'We look for people for your vacancies. Fixed interviews show under Interviews.'}</Txt>
+      </Col>
+      <View>
+        {seeker ? <RateLink k="Interviews" onPress={() => nav.go('J5Requests')} testID={`${testID}-offers`} /> : <RateLink k="Interviews" onPress={() => nav.go('B5Hiring')} testID={`${testID}-hiring`} />}
+        <RateLink k="Talk to Laboura" onPress={() => nav.go('X2Help')} testID={`${testID}-help`} />
+      </View>
     </>
   );
 }
@@ -435,17 +405,15 @@ interface WaitingWords {
   body: string;
   button: string;
   to: V2Route;
-  /** The icon beside the words; a lock when nothing better fits. */
-  icon?: string;
 }
 
 const TALK = { button: 'Talk to Laboura', to: 'X2Help' } as const;
 
 const JOBS_WAITING_WORDS: Record<JobsWaiting, WaitingWords> = {
-  consent: { title: 'Your permission is needed first', body: 'Laboura needs your permission before it can match you with jobs. Give it here: it takes a minute.', button: 'Give my permission', to: 'J9Verify', icon: ic.shield },
-  details: { title: 'Some of your details are missing', body: 'Laboura needs your work, your area and how far you can travel. Add them under Edit my details.', button: 'Edit my details', to: 'J2fSalaryNudge', icon: ic.user },
-  placed: { title: 'You have a job', body: 'Other jobs do not show here while you have a job from Laboura.', button: 'See my jobs', to: 'J7MyJobs', icon: ic.briefcase },
-  offer_open: { title: 'Your interview comes first', body: 'Other jobs do not show here while an offer is waiting for your answer or an interview is booked.', button: 'See interview offers', to: 'J5Requests', icon: ic.cal },
+  consent: { title: 'Your permission is needed first', body: 'Laboura needs your permission before it can match you with jobs. Give it here: it takes a minute.', button: 'Give my permission', to: 'J9Verify' },
+  details: { title: 'Some of your details are missing', body: 'Laboura needs your work, your area and how far you can travel. Add them under Edit my details.', button: 'Edit my details', to: 'J2fSalaryNudge' },
+  placed: { title: 'You have a job', body: 'Other jobs do not show here while you have a job from Laboura.', button: 'See my jobs', to: 'J7MyJobs' },
+  offer_open: { title: 'Your interview comes first', body: 'Other jobs do not show here while an offer is waiting for your answer or an interview is booked.', button: 'See interview offers', to: 'J5Requests' },
   paused: { title: 'Jobs are not showing for you right now', body: 'Talk to Laboura to know why and what to do next.', ...TALK },
   other: { title: 'Jobs are not showing for you right now', body: 'Talk to Laboura to know why and what to do next.', ...TALK },
 };
@@ -461,21 +429,25 @@ const PEOPLE_WAITING_WORDS: Record<PeopleWaiting, WaitingWords> = {
   other: { title: 'People are not showing for this vacancy right now', body: 'Talk to Laboura to know why and what to do next.', ...TALK },
 };
 
-function WaitingCard({ words, params, testID }: { words: WaitingWords; params?: V2Params; testID: string }) {
+/** Why nothing is listed, on a navy plate with the one way on. `quiet`: the page says it on a plate already, so here it is plain words. */
+function WaitingCard({ words, params, quiet = false, testID }: { words: WaitingWords; params?: V2Params; quiet?: boolean; testID: string }) {
   const nav = useNav();
+  const go = () => nav.go(words.to, params);
+  if (quiet) {
+    return (
+      <Col gap={6} testID={testID}>
+        <Txt v="title" size={24}>{words.title}</Txt>
+        <Txt muted>{words.body}</Txt>
+        <Btn label={words.button} variant="line" onPress={go} style={{ marginTop: 6 }} testID={`${testID}-next`} />
+      </Col>
+    );
+  }
   return (
-    <Card variant="focus" tone="due" gap={12} testID={testID}>
-      <Row gap={12} align="flex-start">
-        <RowIcon d={words.icon ?? ic.lock} size={44} tone="orange" />
-        <Col grow gap={4}>
-          <Txt v="h2">{words.title}</Txt>
-          <Txt v="small" muted>
-            {words.body}
-          </Txt>
-        </Col>
-      </Row>
-      <Btn label={words.button} onPress={() => nav.go(words.to, params)} testID={`${testID}-next`} />
-    </Card>
+    <Hero gap={8} testID={testID}>
+      <Name size={34}>{t2(words.title)}</Name>
+      <Txt muted>{words.body}</Txt>
+      <Btn label={words.button} onPress={go} style={{ marginTop: 4 }} testID={`${testID}-next`} />
+    </Hero>
   );
 }
 
@@ -505,17 +477,17 @@ export function AlmostCards({ almost, testID }: { almost: readonly AlmostJobs[];
   return (
     <>
       {almost.map((row) => (
-        <Card key={row.reason} variant="focus" tone="due" gap={10} testID={`${testID}-${row.reason}`}>
-          <Txt v="small" w={600}>{almostWords(row)}</Txt>
-          <Btn label={ALMOST_BUTTONS[row.reason].label} size="sm" onPress={() => nav.go('J2fSalaryNudge', { first: ALMOST_BUTTONS[row.reason].first })} testID={`${testID}-${row.reason}-change`} />
-        </Card>
+        <Col key={row.reason} gap={8} style={{ borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 12 }} testID={`${testID}-${row.reason}`}>
+          <Txt w={600}>{almostWords(row)}</Txt>
+          <Btn label={ALMOST_BUTTONS[row.reason].label} variant="line" size="sm" onPress={() => nav.go('J2fSalaryNudge', { first: ALMOST_BUTTONS[row.reason].first })} testID={`${testID}-${row.reason}-change`} />
+        </Col>
       ))}
     </>
   );
 }
 
-export function JobsWaitingCard({ waiting, testID }: { waiting: JobsWaiting; testID: string }) {
-  return <WaitingCard words={JOBS_WAITING_WORDS[waiting]} testID={testID} />;
+export function JobsWaitingCard({ waiting, quiet, testID }: { waiting: JobsWaiting; quiet?: boolean; testID: string }) {
+  return <WaitingCard words={JOBS_WAITING_WORDS[waiting]} quiet={quiet} testID={testID} />;
 }
 
 export function PeopleWaitingCard({ waiting, testID }: { waiting: PeopleWaiting; testID: string }) {
@@ -523,9 +495,3 @@ export function PeopleWaitingCard({ waiting, testID }: { waiting: PeopleWaiting;
     <WaitingCard words={PEOPLE_WAITING_WORDS[waiting]} params={waiting === 'not_confirmed' ? { open: '1' } : undefined} testID={testID} />
   );
 }
-
-const styles = StyleSheet.create({
-  empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 },
-  fullPill: { width: 'auto', height: 'auto', alignSelf: 'flex-start', borderRadius: 13, paddingVertical: 4, paddingHorizontal: 9 },
-  stateIcon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-});

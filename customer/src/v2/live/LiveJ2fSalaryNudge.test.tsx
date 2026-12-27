@@ -208,7 +208,7 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
         requestCallback: async () => ({ id: 'cb-1' }),
       }),
     );
-    expect(await screen.findByTestId('j2f-minSalary-locked')).toHaveTextContent('₹18,000');
+    expect(await screen.findByTestId('j2f-minSalary-locked')).toHaveTextContent(/₹18,000$/);
     expect(screen.getByTestId('j2f-minSalary-why')).toHaveTextContent(/Fixed after your fee was paid/);
     expect(screen.queryByTestId('j2f-minSalary')).toBeNull();
     expect(screen.queryByTestId('j2f-maxSalary')).toBeNull();
@@ -241,7 +241,7 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
     await save();
     expect(await screen.findByTestId('j2f-minSalary-why')).toBeTruthy();
     expect(screen.getByTestId('j2f-message')).toHaveTextContent(/Lowest salary you will take: this cannot be changed in the app any more\. Nothing was saved/);
-    expect(screen.getByTestId('j2f-minSalary-locked')).toHaveTextContent('₹18,000');
+    expect(screen.getByTestId('j2f-minSalary-locked')).toHaveTextContent(/₹18,000$/);
   });
 
   it('a detail the server refuses is marked, and the server\'s own words are never shown', async () => {
@@ -280,9 +280,9 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
     expect(await screen.findByTestId('j2f-owner-only')).toHaveTextContent(/Only the owner of the business/);
     expect(screen.queryByTestId('j2f-save')).toBeNull();
     expect(screen.queryByTestId('j2f-name')).toBeNull();
-    expect(screen.getByTestId('j2f-businessType-locked')).toHaveTextContent('Restaurant or hotel');
-    expect(screen.getByTestId('j2f-workingDays-locked')).toHaveTextContent('Mon, Tue');
-    expect(screen.getByTestId('j2f-openingTime-locked')).toHaveTextContent('8:00 AM');
+    expect(screen.getByTestId('j2f-businessType-locked')).toHaveTextContent(/Restaurant\ or\ hotel$/);
+    expect(screen.getByTestId('j2f-workingDays-locked')).toHaveTextContent(/Mon,\ Tue$/);
+    expect(screen.getByTestId('j2f-openingTime-locked')).toHaveTextContent(/8:00\ AM$/);
   });
 
   it('partner: changes what they do, and only that is sent', async () => {

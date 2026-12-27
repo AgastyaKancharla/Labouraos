@@ -179,7 +179,7 @@ describe('the connected interview (LiveJ6Interview)', () => {
     searchParams.current = { interviewId: 'iv-1' };
     const done = booked({ kind: 'interview_done', result: 'selected', selectedSalaryPaise: 1_800_000, joiningDate: '2099-01-06T00:00:00Z' });
     const first = await draw(apiWith({ journey: async () => journey([done]) }));
-    expect(await screen.findByTestId('j6-result')).toHaveTextContent(/You are selected.*First day.*Tue 6 Jan.*Salary.*₹18,000/);
+    expect(await screen.findByTestId('j6-result')).toHaveTextContent(/You are selected.*Tue 6 Jan.*First day.*₹18,000.*Salary/);
     expect(screen.queryByTestId('j6-when')).toBeNull();
     expect(screen.queryByTestId('j6-change')).toBeNull();
     await first.unmount();

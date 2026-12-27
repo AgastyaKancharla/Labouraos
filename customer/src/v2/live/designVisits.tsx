@@ -1,91 +1,80 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { Journey, JourneyEntry } from '@/api/types';
 import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Hero, Icon, Li, List, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Board, BoardTop, Label, Name, Word } from '../board';
+import { useDark } from '../ink';
+import { Between, Btn, C, Col, DL, Icon, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { RealMap, type MapPoint } from './RealMap';
 import { OFFER_STEPS, detailsOf, jobLine, leftWords, progressOf, resultDue, statusOf, subLine, type Waiting } from './journeyParts';
 
 /**
- * The pieces of the design's interview pages (J5Requests, J6Interview, J7MyJobs, B5Hiring) that several connected screens
- * draw: the date box, the four-part progress, the card of one interview, the place with its map strip, and the empty page.
- * They only draw what they are given: a value the server did not send leaves its piece out.
+ * The pieces of the interview pages (J5Requests, J6Interview, J7MyJobs, B5Hiring) that several connected screens draw:
+ * the board of a fixed interview, the day, the four-part progress, one interview as a row, the place with its map, and
+ * the empty page. They only draw what they are given: a value the server did not send leaves its piece out.
  */
 
-/** The shop front of the design (24 x 24). */
+/** The shop front (24 x 24). */
 export const SHOP = 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5';
 
-/** The design's dark text for a line under a card. */
-const INK = '#24345A';
-const STEP_NOW = '#8FB2E3';
-const STEP_LATER = '#E2E7F3';
-
-/** A tile with an icon, for a row of a list. */
+/** An icon in front of a row of a list. */
 export function RowIcon({ tone, d }: { tone: Tone; d: string }) {
   return (
     <Tile small tone={tone}>
-      <Icon d={d} size={18} color={tileFg(tone)} sw={2} />
+      <Icon d={d} size={20} color={tileFg(tone)} sw={2} />
     </Tile>
   );
 }
 
-/** The big tile at the start of a card. */
+/** The icon at the start of a block of words. */
 export function BigTile({ tone = 'blue', d = SHOP }: { tone?: Tone; d?: string }) {
   return (
-    <Tile tone={tone} size={52}>
-      <Icon d={d} size={26} color={tileFg(tone)} sw={2} />
+    <Tile tone={tone} size={40}>
+      <Icon d={d} size={28} color={tileFg(tone)} sw={2} />
     </Tile>
   );
 }
 
-/** The day of an interview as a box: MON / 21 / Dec. `hero` = see-through on a blue card. */
+/** The day of an interview: the number painted big, the weekday over it and the month under it. `hero` = on a board or a plate. */
 export function DateBox({ iso, hero = false }: { iso: string; hero?: boolean }) {
   const day = formatDayIst(iso);
   const [week = '', number = '', month = ''] = day.split(' ');
-  const soft = hero ? C.onHero : C.blue;
+  const ink = hero ? C.white : C.navy;
   return (
-    <View style={[styles.date, { backgroundColor: hero ? 'rgba(255,255,255,0.16)' : C.blue100 }]} accessible accessibilityLabel={day}>
-      <Txt v="cap" w={700} center color={soft}>{asTyped(week)}</Txt>
-      <Txt v="big" size={28} center color={hero ? C.white : C.navy}>{asTyped(number)}</Txt>
-      <Txt v="cap" w={600} center color={soft}>{asTyped(month)}</Txt>
+    <View style={styles.date} accessible accessibilityLabel={day}>
+      <Txt v="cap" w={700} center color={ink}>{asTyped(week)}</Txt>
+      <Word plain size={40} room={64} color={ink} style={{ textAlign: 'center' }}>{asTyped(number)}</Word>
+      <Txt v="cap" w={700} center color={ink}>{asTyped(month)}</Txt>
     </View>
   );
 }
 
-/** The blue card with the day and time of an interview, and how long until it starts. */
-export function VisitHero({ startsAt, kind, now, testID }: { startsAt: string | null; kind: string | null; now: number; testID?: string }) {
+/** The board of a fixed interview: its day on the top line, its time painted big, and how long until it starts. */
+export function VisitHero({ startsAt, kind, now, testID, children }: { startsAt: string | null; kind: string | null; now: number; testID?: string; children?: ReactNode }) {
   const left = leftWords(startsAt, now);
-  const line = !startsAt ? null : left ? t2('Starts {left}', { left }) : 'The interview time has come.';
+  const line = !startsAt ? null : left ? t2('Starts {left}', { left }) : t2('The interview time has come.');
   return (
-    <View testID={testID}>
-      <Hero gap={14} style={styles.heroRow}>
-        {startsAt ? <DateBox iso={startsAt} hero /> : null}
-        <Col grow gap={4}>
-          <Txt v="big" size={24} color={C.white}>{startsAt ? formatTimeIst(startsAt) : 'The time is not fixed yet'}</Txt>
-          {line ? <Txt v="hs">{line}</Txt> : null}
-          {kind ? (
-            <View style={{ marginTop: 4 }}>
-              <Pill tone="white">{kind}</Pill>
-            </View>
-          ) : null}
-        </Col>
-      </Hero>
-    </View>
+    <Board testID={testID}>
+      <BoardTop label={startsAt ? 'Interview fixed' : 'Interview'} right={startsAt ? <Label>{formatDayIst(startsAt)}</Label> : undefined} />
+      <Word size={startsAt ? 76 : 40} style={{ marginTop: 6 }}>{startsAt ? formatTimeIst(startsAt) : t2('The time is not fixed yet')}</Word>
+      {line || kind ? <Txt w={600} style={{ marginTop: 4 }}>{[line, kind].filter(Boolean).join(' · ')}</Txt> : null}
+      {children}
+    </Board>
   );
 }
 
-/** The four parts of one interview: done ones are blue, the present one light blue. Each is as wide as its word needs. */
+/** The four parts of one interview: done ones blue, the present one gold with a navy line, the rest pale. Each is as wide as its word needs. */
 export function StepBars({ names, done, ended = false }: { names: readonly string[]; done: number; ended?: boolean }) {
   return (
-    <Row gap={4} align="flex-start">
+    <Row gap={6} align="flex-start">
       {names.map((name, i) => {
         const present = i === done && !ended;
         return (
           <Col key={name} gap={4} style={styles.step}>
-            <View style={[styles.stepBar, { backgroundColor: i < done ? C.blue : present ? STEP_NOW : STEP_LATER }]} />
-            <Txt v="cap" w={600} color={i < done || present ? C.blue : C.grey}>{name}</Txt>
+            <View style={[styles.stepBar, i < done ? { backgroundColor: C.blue } : present ? styles.stepNow : null]} />
+            <Txt v="cap" w={i < done || present ? 700 : 500} muted={!(i < done || present)}>{name}</Txt>
           </Col>
         );
       })}
@@ -104,34 +93,42 @@ interface VisitCardProps {
   notes?: readonly string[];
   /** This step counted as a warning. */
   hit?: boolean;
-  /** It is over: the quiet card. */
+  /** It is over: a smaller name. */
   quiet?: boolean;
   onPress?: () => void;
   testID?: string;
 }
 
-/** The card of one interview, as My jobs and Interviews draw it. */
+/** One interview as My jobs and Interviews list it: a row under a navy line, the job painted, where it stands as a tag. */
 export function VisitCard({ pill, tone, when, title, sub, steps, notes = [], hit = false, quiet = false, onPress, testID }: VisitCardProps) {
-  return (
-    <Card variant={quiet ? 'flat' : 'plain'} onPress={onPress} testID={testID}>
+  const inside = (
+    <>
       <Between style={{ flexWrap: 'wrap' }}>
         <Pill tone={tone}>{pill}</Pill>
         {when ? <Txt v="tiny" muted>{when}</Txt> : null}
       </Between>
-      <Col gap={4}>
-        <Txt v="title" size={quiet ? 17 : 20}>{title}</Txt>
-        {sub ? <Txt v="small" muted>{sub}</Txt> : null}
-      </Col>
+      <Row gap={8} style={{ justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}>
+          <Name size={quiet ? 26 : 34}>{title}</Name>
+        </View>
+        {onPress ? <Icon d={ic.chev} size={20} sw={2.6} /> : null}
+      </Row>
+      {sub ? <Txt v="small" muted>{sub}</Txt> : null}
       {steps ? <StepBars names={steps.names} done={steps.done} ended={steps.ended} /> : null}
       {notes.map((line) => (
-        <Txt key={line} v="tiny" w={600} color={INK}>{line}</Txt>
+        <Txt key={line} v="small" w={600}>{line}</Txt>
       ))}
-      {hit ? <Txt v="tiny" w={600} color={C.redText}>This counted as a warning.</Txt> : null}
-    </Card>
+      {hit ? <Txt v="small" w={700} color={C.redText}>This counted as a warning.</Txt> : null}
+    </>
+  );
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" style={styles.visit} testID={testID}>{inside}</Pressable>
+  ) : (
+    <View style={styles.visit} testID={testID}>{inside}</View>
   );
 }
 
-/** One step of the server's journey as a card. `accepted`: an offer the person already said yes to. */
+/** One step of the server's journey as a row. `accepted`: an offer the person already said yes to. */
 export function JourneyCard({ e, now, running = null, accepted = false, quiet, onPress, testID }: { e: JourneyEntry; now: number; running?: Journey['guarantee']; accepted?: boolean; quiet?: boolean; onPress?: () => void; testID: string }) {
   const status: { label: string; tone: Tone } = accepted
     ? { label: 'You said yes', tone: 'green' }
@@ -156,26 +153,16 @@ export function JourneyCard({ e, now, running = null, accepted = false, quiet, o
   );
 }
 
-/** The rows "Job · Cook", "Salary · ₹17,000 a month" inside a card. `pay` is green. */
+/** "Job ...... Cook", "Salary ...... ₹17,000 a month": the facts of an offer or an interview as lines of a rate list. */
 export function FactRows({ rows }: { rows: readonly { k: string; v: string | null; pay?: boolean }[] }) {
   const shown = rows.filter((row): row is { k: string; v: string; pay?: boolean } => !!row.v);
   if (shown.length === 0) return null;
   return (
-    <List>
-      {shown.map((row, i) => (
-        <Li
-          key={row.k}
-          last={i === shown.length - 1}
-          right={
-            <Txt v="small" w={700} color={row.pay ? C.greenText : undefined} style={styles.factValue}>
-              {row.v}
-            </Txt>
-          }
-        >
-          <Txt v="small" muted>{row.k}</Txt>
-        </Li>
+    <View>
+      {shown.map((row) => (
+        <DL key={row.k} k={row.k} v={row.v} />
       ))}
-    </List>
+    </View>
   );
 }
 
@@ -187,29 +174,32 @@ interface PlaceProps {
   pin: MapPoint | null;
   onDirections?: () => void;
   directionsID?: string;
+  /** Directions is the page's one gold button. */
+  main?: boolean;
   /** Next to Directions. */
   beside?: ReactNode;
 }
 
-/** Where the interview is. The map strip shows only for a real place on the map; it says nothing about distance. */
-export function PlaceBlock({ name, address, contact, pin, onDirections, directionsID, beside }: PlaceProps) {
+/** Where the interview is. The map shows only for a real place on the map; it says nothing about distance. */
+export function PlaceBlock({ name, address, contact, pin, onDirections, directionsID, main = false, beside }: PlaceProps) {
+  const dark = useDark();
   return (
     <Col gap={8}>
-      {pin ? <RealMap at={pin} height={180} label={t2('Map of {area}', { area: name })} /> : null}
-      <Txt v="h2">{name}</Txt>
-      {address ? <Txt v="small" muted>{asTyped(address)}</Txt> : null}
+      <Name size={34}>{name}</Name>
+      {address ? <Txt>{asTyped(address)}</Txt> : null}
       {contact ? (
         <Row gap={6} wrap>
-          <Txt v="small" muted>Ask for</Txt>
-          <Txt v="small" w={700}>{asTyped(contact)}</Txt>
+          <Txt muted>Ask for</Txt>
+          <Txt w={700}>{asTyped(contact)}</Txt>
         </Row>
       ) : null}
-      {onDirections || beside ? (
-        <Row gap={8} align="stretch">
-          {onDirections ? <Btn label="Directions" variant="sec2" size="sm" d={ic.pin} flex onPress={onDirections} testID={directionsID} /> : null}
-          {beside}
-        </Row>
+      {pin ? (
+        <View style={[styles.map, dark ? { borderColor: C.white } : null]}>
+          <RealMap at={pin} height={170} label={t2('Map of {area}', { area: name })} />
+        </View>
       ) : null}
+      {onDirections ? <Btn label="Directions" variant={main ? 'primary' : 'line'} d={ic.pin} onPress={onDirections} testID={directionsID} /> : null}
+      {beside}
     </Col>
   );
 }
@@ -219,36 +209,31 @@ export function EmptyVisits({ waiting, title, body, testID, children }: { waitin
   const nav = useNav();
   return (
     <>
-      <Card gap={14} testID={testID}>
-        <Row gap={12} align="flex-start">
-          <BigTile tone={waiting.paused ? 'amber' : 'blue'} d={waiting.paused ? ic.pause : ic.cal} />
-          <Col grow gap={4}>
-            <Txt v="title">{waiting.paused ? waiting.title : (title ?? waiting.title)}</Txt>
-            <Txt v="small" muted>{waiting.paused ? waiting.body : (body ?? waiting.body)}</Txt>
-          </Col>
-        </Row>
+      <Col gap={6} style={{ paddingVertical: 8 }} testID={testID}>
+        {waiting.paused ? <Pill tone="red">Paused</Pill> : null}
+        <Txt v="title" size={24}>{waiting.paused ? waiting.title : (title ?? waiting.title)}</Txt>
+        <Txt muted>{waiting.paused ? waiting.body : (body ?? waiting.body)}</Txt>
         {children}
-      </Card>
+      </Col>
       {waiting.checks ? (
-        <Card variant="soft" row onPress={() => nav.go('J9Verify')} testID={`${testID}-checks`}>
-          <Tile tone="green">
-            <Icon d={ic.shield} size={22} color={tileFg('green')} sw={2} />
-          </Tile>
+        <Pressable onPress={() => nav.go('J9Verify')} accessibilityRole="button" style={styles.checks} testID={`${testID}-checks`}>
           <Col grow gap={2}>
-            <Txt v="small" w={700}>{waiting.checks}</Txt>
-            <Txt v="small" muted>Finish it now and be ready for your first interview</Txt>
+            <Txt w={700}>{waiting.checks}</Txt>
+            <Txt v="tiny" muted>Finish it now and be ready for your first interview</Txt>
           </Col>
-          <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} />
-        </Card>
+          <Icon d={ic.chev} size={20} sw={2.6} />
+        </Pressable>
       ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  heroRow: { flexDirection: 'row', alignItems: 'center' },
-  date: { minWidth: 78, minHeight: 82, borderRadius: 18, paddingVertical: 6, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  date: { minWidth: 60, alignItems: 'center' },
   step: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
-  stepBar: { height: 6, borderRadius: 3 },
-  factValue: { flexShrink: 1, textAlign: 'right', maxWidth: '65%' },
+  stepBar: { height: 6, backgroundColor: C.unlit },
+  stepNow: { backgroundColor: C.gold, borderWidth: 1.5, borderColor: C.navy },
+  checks: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, borderTopWidth: 2, borderTopColor: C.navy },
+  visit: { borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 12, gap: 6 },
+  map: { borderWidth: 2, borderColor: C.navy, borderRadius: 3, overflow: 'hidden' },
 });

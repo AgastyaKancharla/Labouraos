@@ -1,24 +1,21 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useI18n } from '@/i18n';
-import { fonts } from '@/theme';
-import { t2 } from '../i18n';
 import { useNav, useParams } from '../nav';
-import { Btn, C, Card, Col, Fact, Header, Icon, Note, Num, Pill, Row, Screen, Tile, Txt, ic } from '../ui';
+import { Btn, C, Col, DL, Header, Icon, Note, Num, Pill, Row, Screen, Sec, Txt, ic, solid } from '../ui';
 import { LoadingBody } from './accountParts';
-import { Pairs, fitLines, payRange, paysEnough, seekerFacts, useSeekerDetails } from './designSeeker';
+import { Calm, JobBoard, fitLines, paysEnough, seekerFacts, useSeekerDetails } from './designSeeker';
 import {
   TeamLooks,
   InterestButtons,
   InterestCard,
   JobsWaitingCard,
   ProblemLine,
+  extraWords,
   businessKindWords,
   distanceWords,
-  extraWords,
   hoursWords,
   interestProblem,
   isFeatureOff,
-  jobTitle,
   listProblem,
   shiftName,
   useJobInterest,
@@ -28,14 +25,6 @@ import {
 } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
 
-/** The design's icons for the facts of a job. */
-const FACT_ICON = {
-  shift: 'M12 3v2M12 19v2M5 12H3M21 12h-2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-  food: 'M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 5s1 4 3 4v9',
-  accommodation: 'M3 11l9-7 9 7M5 10v10h14V10',
-} as const;
-const extraIcon = (extra: string): string => (extra === 'food' ? FACT_ICON.food : extra === 'accommodation' ? FACT_ICON.accommodation : ic.check);
-
 /** What follows after "Interested", in three lines. No fee is named here: it is asked only when an interview waits. */
 const NEXT: readonly { n: string; title: string; body: string }[] = [
   { n: '1', title: 'You tap Interested', body: 'It is free. You can take it back until the business also says yes.' },
@@ -43,22 +32,11 @@ const NEXT: readonly { n: string; title: string; body: string }[] = [
   { n: '3', title: 'The interview is fixed', body: 'You see the name of the business, the place and the time.' },
 ];
 
-/** One of the coloured boxes at the top: a small label, the value, and a line under it. */
-function Glance({ label, value, sub, bg, fg }: { label: string; value: string; sub?: string | null; bg: string; fg: string }) {
-  return (
-    <View style={[styles.glance, { backgroundColor: bg }]}>
-      <Txt v="tiny" w={700} color={fg}>{label}</Txt>
-      <Txt v="h2">{value}</Txt>
-      {sub ? <Txt v="tiny" muted>{sub}</Txt> : null}
-    </View>
-  );
-}
-
 /**
- * One job, connected (the remade J4Job on Laboura's real server), drawn as in the approved design: its details as the
- * server sends them, why it suits the person (his own saved details held next to the job's), "I'm interested", and taking it back until the business also says yes. The business's name and address
- * are not shown, because Laboura shares them when the interview is fixed. Nothing is called, booked or
- * paid here, and someone whose sign-up is not finished can look but not answer.
+ * One job, connected: the job as a WANTED board, its details as the server sends them in the lines of a rate list, why
+ * it suits the person (his own saved details held next to the job's), "I'm interested", and taking it back until the
+ * business also says yes. The business's name and address are not shown, because Laboura shares them when the interview
+ * is fixed. Nothing is called, booked or paid here, and someone whose sign-up is not finished can look but not answer.
  */
 export default function LiveJ4Job() {
   const nav = useNav();
@@ -79,21 +57,7 @@ export default function LiveJ4Job() {
   const off = feature === 'off' || isFeatureOff(list.error);
   const failed = me.error ?? (!off && job === null && !looking ? list.error : null);
   const problem = interest.error === null ? null : <ProblemLine text={interestProblem(t, interest.error, 'job_seeker')} testID="j4-problem" />;
-  const where = job ? [businessKindWords(job.businessKind), job.area, distanceWords(job.distanceKm)].filter(Boolean).join(' · ') : '';
-  const pay = job ? payRange(job) : null;
-  const header = (
-    <Header back title={job ? jobTitle(job) : 'Job'} sub={where || undefined}>
-      {job && pay ? (
-        <View style={styles.salary} testID="j4-pay">
-          <Col style={{ flexShrink: 1 }}>
-            <Text style={styles.salaryLabel}>{t2('Salary every month')}</Text>
-            <Text style={styles.salaryValue}>{pay}</Text>
-          </Col>
-          {paysEnough(job, mine) ? <Pill tone="green">Pays what you want</Pill> : null}
-        </View>
-      ) : null}
-    </Header>
-  );
+  const header = <Header back kicker={job ? 'Job' : undefined} title={job ? undefined : 'Job'} />;
   const toJobs = <Btn label="See the jobs that suit you" variant="line" onPress={() => nav.go('J3Jobs')} testID="j4-to-jobs" />;
 
   if (off && me.error === null) {
@@ -107,9 +71,7 @@ export default function LiveJ4Job() {
   if (jobId === '') {
     return (
       <Screen testID="j4-job-live" header={header} footer={toJobs}>
-        <Txt v="note" testID="j4-no-job">
-          Open a job from Jobs for you to see it here.
-        </Txt>
+        <Calm title="Open a job from Jobs for you to see it here." testID="j4-no-job" />
       </Screen>
     );
   }
@@ -141,9 +103,7 @@ export default function LiveJ4Job() {
         {first.waiting !== null ? (
           <JobsWaitingCard waiting={first.waiting} testID="j4-waiting" />
         ) : (
-          <Txt v="note" testID="j4-gone">
-            This job is not in the list of jobs that suit you any more.
-          </Txt>
+          <Calm title="This job is not in the list of jobs that suit you any more." testID="j4-gone" />
         )}
       </Screen>
     );
@@ -152,14 +112,16 @@ export default function LiveJ4Job() {
   const shift = shiftName(job.shift);
   const hours = hoursWords(job.workingHours);
   const kind = businessKindWords(job.businessKind);
-  const facts: { k: string; v: string; d: string }[] = [
-    ...(shift ? [{ k: 'Shift', v: shift, d: FACT_ICON.shift }] : []),
-    ...(job.weeklyOff ? [{ k: 'Weekly off', v: job.weeklyOff, d: ic.cal }] : []),
-    ...(kind ? [{ k: 'Business', v: kind, d: ic.briefcase }] : []),
-    ...(job.area ? [{ k: 'Area', v: job.area, d: ic.pin }] : []),
-    ...job.extras.map((extra) => ({ k: extraWords(extra), v: 'Given', d: extraIcon(extra) })),
+  const distance = distanceWords(job.distanceKm);
+  const facts: { k: string; v: string }[] = [
+    ...(hours ? [{ k: 'Timing', v: hours }] : []),
+    ...(shift ? [{ k: 'Shift', v: shift }] : []),
+    ...(job.weeklyOff ? [{ k: 'Weekly off', v: job.weeklyOff }] : []),
+    ...(job.extras.length > 0 ? [{ k: 'You get', v: job.extras.map(extraWords).join(', ') }] : []),
+    ...(kind ? [{ k: 'Business', v: kind }] : []),
+    ...(job.area ? [{ k: 'Area', v: job.area }] : []),
+    ...(distance ? [{ k: 'Distance', v: distance }] : []),
   ];
-  const [gives, ...others] = job.extras;
   const fits = fitLines(job, mine);
   const canSay = first !== null && first.waiting === null && first.canSayInterested;
   // The only thing in the way is the person's own sign-up: its button takes the place of "I'm interested".
@@ -183,68 +145,55 @@ export default function LiveJ4Job() {
       }
     >
       {problem}
+      <JobBoard job={job} big brief testID="j4-board">
+        {paysEnough(job, mine) ? (
+          <View style={{ marginTop: 10 }}>
+            <Pill tone="green">Pays what you want</Pill>
+          </View>
+        ) : null}
+      </JobBoard>
       <InterestCard interest={job.interest} side="job_seeker" testID="j4-state" />
       {job.interest === 'both' ? <Btn label="See the next step" onPress={() => nav.go('J5Requests')} testID="j4-next" /> : null}
-      {hours || gives || job.distanceKm !== null ? (
-        <View testID="j4-glance">
-          <Pairs gap={8}>
-            {hours ? <Glance label="Timing" value={hours} bg="#E3EDFB" fg={C.blue} /> : null}
-            {gives ? <Glance label="You get" value={extraWords(gives)} sub={others.map(extraWords).join(', ')} bg="#FFF1E6" fg={C.orangeText} /> : null}
-            {job.distanceKm !== null ? <Glance label="Distance" value={t2('{n} km', { n: Math.round(job.distanceKm * 10) / 10 })} sub="From the place you gave us" bg={C.green100} fg={C.greenText} /> : null}
-          </Pairs>
-        </View>
-      ) : null}
       {facts.length > 0 ? (
         <View testID="j4-facts">
-          <Pairs>
-            {facts.map((fact) => (
-              <Fact key={fact.k} label={fact.k} value={fact.v} d={fact.d} />
-            ))}
-          </Pairs>
+          {facts.map((fact) => (
+            <DL key={fact.k} k={fact.k} v={fact.v} />
+          ))}
         </View>
       ) : null}
+      <Row gap={10} align="flex-start">
+        <Icon d={solid.lock} fill size={20} />
+        <Txt v="tiny" style={{ flex: 1 }} testID="j4-name-later">The name of the business is not shown yet. You see it when the interview is fixed.</Txt>
+      </Row>
       {fits.length > 0 ? (
-        <Card testID="j4-fits">
-          <Txt v="h2">Why it suits you</Txt>
-          {fits.map((line) => (
-            <Row key={line} gap={10} align="flex-start">
-              <Icon d={ic.check} size={18} color={C.green} sw={2.6} />
-              <Txt v="small" style={{ flex: 1 }}>{line}</Txt>
-            </Row>
-          ))}
-        </Card>
+        <>
+          <Sec title="Why it suits you" />
+          <Col gap={8} testID="j4-fits">
+            {fits.map((line) => (
+              <Row key={line} gap={10} align="flex-start">
+                <Icon d={ic.check} size={18} color={C.green} sw={2.6} />
+                <Txt v="small" style={{ flex: 1 }}>{line}</Txt>
+              </Row>
+            ))}
+          </Col>
+        </>
       ) : null}
-      <Card variant="dash" row>
-        <Tile style={{ backgroundColor: C.navy }}>
-          <Icon d={ic.lock} size={22} color={C.white} sw={2} />
-        </Tile>
-        <Col grow>
-          <Txt v="small" w={600} testID="j4-name-later">
-            The name of the business is not shown yet. You see it when the interview is fixed.
-          </Txt>
-        </Col>
-      </Card>
       {job.interest === 'both' ? null : (
-        <Card variant="soft" testID="j4-next-steps">
-          <Txt v="h2">What happens next</Txt>
-          {NEXT.map((step) => (
-            <Row key={step.n} gap={12} align="flex-start">
-              <Num>{step.n}</Num>
-              <Col grow gap={2}>
-                <Txt v="small" w={700}>{step.title}</Txt>
-                <Txt v="tiny" muted>{step.body}</Txt>
-              </Col>
-            </Row>
-          ))}
-        </Card>
+        <>
+          <Sec title="What happens next" />
+          <Col gap={12} testID="j4-next-steps">
+            {NEXT.map((step) => (
+              <Row key={step.n} gap={12} align="flex-start">
+                <Num>{step.n}</Num>
+                <Col grow gap={2}>
+                  <Txt w={700}>{step.title}</Txt>
+                  <Txt v="tiny" muted>{step.body}</Txt>
+                </Col>
+              </Row>
+            ))}
+          </Col>
+        </>
       )}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  salary: { marginTop: 14, backgroundColor: C.white, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  salaryLabel: { fontFamily: fonts.body600, fontSize: 12.5, color: '#55678C' },
-  salaryValue: { fontFamily: fonts.display700, fontSize: 25, color: C.green },
-  glance: { borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, flexGrow: 1 },
-});

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import type { Journey, JourneyEntry } from '@/api/types';
 import type { Match } from '@/api/meetings';
 import { useI18n } from '@/i18n';
@@ -8,18 +8,20 @@ import { useNow } from '@/lib/useNow';
 import { t2 } from '../i18n';
 import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Bar, Between, Btn, C, Card, Col, Glass, Grid, Header, Hero, Icon, Li, List, Note, Pill, Row, Screen, Sec, Seg, Tabs, Txt, ic } from '../ui';
-import { BigTile, EmptyVisits, JourneyCard, RowIcon } from './designVisits';
+import { Name, Numbers, RateLink } from '../board';
+import { Bar, Between, Btn, C, Col, DL, Header, Hero, Li, List, Note, Pill, Screen, Sec, Seg, Tabs, Txt } from '../ui';
+import { Calm } from './designSeeker';
+import { EmptyVisits, JourneyCard } from './designVisits';
 import { WARNING_WORDS, newestFirst, openOffers, resultDue, titleOf, upcomingInterviews, useMyJourney, waitingOf } from './journeyParts';
 import { MatchVisit, seekerTab, useMatches } from './matchParts';
 import { plainError } from './jobSeekerForm';
 
 /**
- * "My jobs", connected (the remade J7MyJobs on Laboura's real server): the design's page drawn from the server's journey.
- * The three numbers are counted from its steps, the blue card is its day count while one runs, and each interview is a card
- * with how far it got, under Active, Joined or Closed. Matches of the app that have no fixed interview yet are among them.
- * Then the warnings with their dates. The reasons a business or the team wrote for a result or a cancelled interview are
- * staff words and are left out, and nothing is promised that the server does not run.
+ * "My jobs", connected: the page drawn from the server's journey. The three numbers are counted from its steps, the day
+ * count shows while a guarantee runs, and each interview is a row with how far it got, under Active, Joined or Closed.
+ * Matches of the app that have no fixed interview yet are among them. Then the warnings with their dates. The reasons a
+ * business or the team wrote for a result or a cancelled interview are staff words and are left out, and nothing is
+ * promised that the server does not run.
  */
 
 type JobsTab = 'active' | 'joined' | 'closed';
@@ -50,15 +52,6 @@ export function looseMatches(matches: readonly Match[], journey: Journey): Match
 
 /** How many "profile sent" rows show before "See all". */
 const SENT_SHOWN = 3;
-
-function Count({ value, label, bg, fg }: { value: number; label: string; bg: string; fg: string }) {
-  return (
-    <View style={[styles.count, { backgroundColor: bg }]}>
-      <Txt v="title" size={26} color={fg}>{String(value)}</Txt>
-      <Txt v="tiny" w={600} color={fg}>{label}</Txt>
-    </View>
-  );
-}
 
 export default function LiveJ7MyJobs() {
   const nav = useNav();
@@ -115,27 +108,30 @@ export default function LiveJ7MyJobs() {
 
       {data ? (
         <>
+          {waitingOffers > 0 ? (
+            <Pressable onPress={() => nav.go('J5Requests')} accessibilityRole="button" testID="j7-answer">
+              <Hero gap={8}>
+                <Pill tone="orange">Needs you now</Pill>
+                <Name size={36}>{waitingOffers === 1 ? t2('1 offer is waiting for your answer') : t2('{n} offers are waiting for your answer', { n: waitingOffers })}</Name>
+                <Txt muted>Tap to say yes or no.</Txt>
+                <Btn label="Answer the offer" onPress={() => nav.go('J5Requests')} style={{ marginTop: 4 }} testID="j7-answer-go" />
+              </Hero>
+            </Pressable>
+          ) : null}
+
           <View testID="j7-counts">
-            <Grid cols={3} gap={8}>
-              <Count value={upcomingInterviews(data, now).length + loose.filter((m) => m.meeting?.state === 'booked').length} label="Interviews now" bg={C.blue} fg={C.white} />
-              <Count value={entries.filter((e) => resultDue(e, now)).length} label="Waiting for result" bg="#FFF1E6" fg="#B94E12" />
-              <Count value={got} label="Jobs got" bg={C.green100} fg={C.greenText} />
-            </Grid>
+            <Numbers
+              items={[
+                { n: String(upcomingInterviews(data, now).length + loose.filter((m) => m.meeting?.state === 'booked').length), under: 'Interviews now' },
+                { n: String(entries.filter((e) => resultDue(e, now)).length), under: 'Waiting for result' },
+                { n: String(got), under: 'Jobs got' },
+              ]}
+            />
           </View>
 
           {guarantee && !waiting.paused && !selected ? <GuaranteeCard guarantee={guarantee} running={mine.running} paid={paid} now={now} /> : null}
 
           {waiting.paused ? <EmptyVisits waiting={waiting} testID="j7-waiting" /> : null}
-
-          {waitingOffers > 0 ? (
-            <Card variant="focus" tone="due" row onPress={() => nav.go('J5Requests')} testID="j7-answer">
-              <BigTile tone="orange" d={ic.clock} />
-              <Col grow gap={4}>
-                <Txt v="h2">{waitingOffers === 1 ? '1 offer is waiting for your answer' : t2('{n} offers are waiting for your answer', { n: waitingOffers })}</Txt>
-                <Txt v="small" muted>Tap to say yes or no.</Txt>
-              </Col>
-            </Card>
-          ) : null}
 
           <Seg options={[labels.active, labels.joined, labels.closed]} value={labels[tab]} onChange={pick} />
 
@@ -150,13 +146,7 @@ export default function LiveJ7MyJobs() {
             tab === 'active' && !waiting.paused ? (
               <EmptyVisits waiting={waiting} testID="j7-empty" />
             ) : (
-              <Card variant="flat" row testID={`j7-${tab}-none`}>
-                <BigTile tone="grey" d={tab === 'joined' ? ic.briefcase : ic.cal} />
-                <Col grow gap={4}>
-                  <Txt v="h2">Nothing here yet</Txt>
-                  <Txt v="small" muted>{tab === 'joined' ? 'When you join a job, it shows here.' : tab === 'closed' ? 'Interviews that are over show here, with what came of them.' : 'We keep every step of your job search here for you.'}</Txt>
-                </Col>
-              </Card>
+              <Calm title="Nothing here yet" body={tab === 'joined' ? 'When you join a job, it shows here.' : tab === 'closed' ? 'Interviews that are over show here, with what came of them.' : 'We keep every step of your job search here for you.'} testID={`j7-${tab}-none`} />
             )
           ) : null}
 
@@ -165,7 +155,7 @@ export default function LiveJ7MyJobs() {
               <Sec title="Where your profile was sent" link={sent.length > SENT_SHOWN && !allSent ? t2('See all {n}', { n: sent.length }) : undefined} onLink={() => setAllSent(true)} />
               <List>
                 {sentShown.map((e, i) => (
-                  <Li key={e.id} left={<RowIcon tone="blue" d={ic.share} />} title={titleOf(e)} sub={formatDayIst(e.at)} last={i === sentShown.length - 1} testID={`j7-entry-${e.id}`} />
+                  <Li key={e.id} title={titleOf(e)} sub={formatDayIst(e.at)} last={i === sentShown.length - 1} testID={`j7-entry-${e.id}`} />
                 ))}
               </List>
             </>
@@ -173,10 +163,10 @@ export default function LiveJ7MyJobs() {
 
           <Warnings data={data} hits={hits} paid={mine.home !== null && mine.home.payment.status !== 'not_paid'} />
 
-          <List>
-            <Li left={<RowIcon tone="blue" d={ic.cal} />} title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID="j7-offers" />
-            <Li left={<RowIcon tone="grey" d={ic.help} />} title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID="j7-help" />
-          </List>
+          <View style={{ marginTop: 6 }}>
+            <RateLink k="Interviews" onPress={() => nav.go('J5Requests')} testID="j7-offers" />
+            <RateLink k="Talk to Laboura" onPress={() => nav.go('X2Help')} testID="j7-help" />
+          </View>
         </>
       ) : null}
     </Screen>
@@ -190,25 +180,19 @@ function GuaranteeCard({ guarantee, running, paid, now }: { guarantee: NonNullab
   const left = Math.max(0, guarantee.of - guarantee.day);
   return (
     <View testID="j7-guarantee">
-      <Hero gap={12}>
-        <Between style={{ flexWrap: 'wrap' }}>
-          <Txt v="title" size={18} color={C.white}>{t2('Your {n}-day guarantee', { n: guarantee.of })}</Txt>
-          {over ? <Pill tone="white">Over</Pill> : running ? <Pill tone="white">Running</Pill> : null}
+      <Sec title={t2('Your {n}-day guarantee', { n: guarantee.of })} />
+      {over ? <Pill tone="grey">Over</Pill> : running ? <Pill tone="green">Running</Pill> : null}
+      <DL k="Started" v={formatDayIst(guarantee.startsAt)} />
+      <DL k={over ? 'Ended' : 'Ends on'} v={formatDayIst(guarantee.endsAt)} />
+      {paid > 0 ? <DL k="Paid" v={rupees(paid)} /> : null}
+      <Col gap={6} style={{ marginTop: 6 }}>
+        <Between>
+          <Txt v="small" w={700}>{t2('Day {n} of {total}', { n: guarantee.day, total: guarantee.of })}</Txt>
+          {over ? null : <Txt v="small" w={700}>{t2(left === 1 ? '1 day left' : '{n} days left', { n: left })}</Txt>}
         </Between>
-        <Row gap={10} align="stretch">
-          <Glass label="Started" value={formatDayIst(guarantee.startsAt)} />
-          <Glass label={over ? 'Ended' : 'Ends on'} value={formatDayIst(guarantee.endsAt)} />
-          {paid > 0 ? <Glass label="Paid" value={rupees(paid)} /> : null}
-        </Row>
-        <Col gap={6}>
-          <Between>
-            <Txt v="hs" w={600}>{t2('Day {n} of {total}', { n: guarantee.day, total: guarantee.of })}</Txt>
-            {over ? null : <Txt v="hs" w={600}>{t2(left === 1 ? '1 day left' : '{n} days left', { n: left })}</Txt>}
-          </Between>
-          <Bar pct={guarantee.of > 0 ? (guarantee.day / guarantee.of) * 100 : 0} on="hero" />
-        </Col>
-        {paid > 0 ? <Btn label="My payments" variant="white" size="sm" onPress={() => nav.go('Q1Payment')} testID="j7-payments" /> : null}
-      </Hero>
+        <Bar pct={guarantee.of > 0 ? (guarantee.day / guarantee.of) * 100 : 0} />
+      </Col>
+      {paid > 0 ? <RateLink k="My payments" onPress={() => nav.go('Q1Payment')} testID="j7-payments" /> : null}
     </View>
   );
 }
@@ -220,38 +204,25 @@ function Warnings({ data, hits, paid }: { data: Journey; hits: Journey['hits']; 
   const left = Math.max(0, max - now);
   return (
     <>
-      <Between style={{ marginTop: 8, minHeight: 28 }}>
+      <Between style={{ marginTop: 8, minHeight: 32 }}>
         <Txt v="h2">Warnings</Txt>
-        <Txt v="tiny" muted w={600} testID="j7-warning-count">{t2('{n} of {total}', { n: now, total: max })}</Txt>
+        <Txt v="money" testID="j7-warning-count">{t2('{n} of {total}', { n: now, total: max })}</Txt>
       </Between>
-      <Card style={clear ? styles.clear : undefined} testID="j7-warnings">
-        <Row gap={12} align="flex-start">
-          <View style={[styles.round, { backgroundColor: clear ? C.green : C.orange }]}>
-            <Icon d={clear ? ic.check : ic.warn} size={22} color={C.white} sw={clear ? 3 : 2.2} />
-          </View>
-          <Col grow gap={4}>
-            {clear ? <Txt v="title" color="#0B4F37">No warnings. All clear.</Txt> : null}
-            {hits.map((h) => (
-              <Col key={h.id} gap={2}>
-                <Txt v="small" w={700} muted={h.reversed}>{WARNING_WORDS[h.reason]}</Txt>
-                <Txt v="tiny" muted>{h.reversed ? t2('{date} · Removed by our team', { date: formatDayIst(h.at) }) : formatDayIst(h.at)}</Txt>
-              </Col>
-            ))}
-            {!clear && hits.length === 0 ? <Txt v="small" w={700}>The details of your warnings are not here. Talk to Laboura from Help.</Txt> : null}
-            <Txt v="small" muted={!clear} color={clear ? C.greenText : undefined}>
-              {t2(paid ? '{max} warnings pause your profile, with no refund. You have {left} left.' : '{max} warnings pause your profile. You have {left} left.', { max, left })}
-            </Txt>
+      <Col gap={8} style={{ borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 12 }} testID="j7-warnings">
+        {clear ? <Txt v="title">No warnings. All clear.</Txt> : null}
+        {hits.map((h) => (
+          <Col key={h.id} gap={2}>
+            <Txt w={700} muted={h.reversed}>{WARNING_WORDS[h.reason]}</Txt>
+            <Txt v="tiny" muted>{h.reversed ? t2('{date} · Removed by our team', { date: formatDayIst(h.at) }) : formatDayIst(h.at)}</Txt>
           </Col>
-        </Row>
-        <Txt v="small">If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.</Txt>
-        <Txt v="link" onPress={() => nav.go(hits.some((h) => !h.reversed) ? 'Q4Appeal' : 'X2Help')} testID="j7-warning-help">Think a warning is wrong? Ask us to check</Txt>
-      </Card>
+        ))}
+        {!clear && hits.length === 0 ? <Txt w={700}>The details of your warnings are not here. Talk to Laboura from Help.</Txt> : null}
+        <Txt>
+          {t2(paid ? '{max} warnings pause your profile, with no refund. You have {left} left.' : '{max} warnings pause your profile. You have {left} left.', { max, left })}
+        </Txt>
+        <Txt v="tiny" muted>If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.</Txt>
+        <Txt v="link" onPress={() => nav.go(hits.some((h) => !h.reversed) ? 'Q4Appeal' : 'X2Help')} style={{ paddingVertical: 10 }} testID="j7-warning-help">Think a warning is wrong? Ask us to check</Txt>
+      </Col>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  count: { flexGrow: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 8 },
-  clear: { backgroundColor: C.green100, borderColor: '#A9DFC6' },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-});

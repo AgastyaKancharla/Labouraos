@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
@@ -28,7 +29,7 @@ import { MAX_TRADES } from '@/screens/RegisterJobSeeker/form';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Tile, Txt, ic, tileFg } from '../ui';
+import { Between, Btn, C, Chip, Col, DL, Header, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Sec, Seg, Select, Stepper, Tick, Txt } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
 import { SalaryCard } from './designForms';
 import { COMMON_LANGUAGES } from '../data/languages';
@@ -137,18 +138,6 @@ const ROLES = options([['shop_owner', 'Shop owner'], ['shop_staff', 'Shop staff'
 /** The English names the server keeps (the sign-up's list). */
 const LANGUAGES = options([...COMMON_LANGUAGES].map((name) => [name, name] as const));
 const TRAVEL = options([...new Set([2, ...TRAVEL_KM, 30])].sort((a, b) => a - b).map((km) => [String(km), `${km} km`] as const));
-/** The picture beside the title of each part. */
-const SECTION_ICON: Partial<Record<MessageKey, string>> = {
-  'jobSeeker.sectionYou': ic.user,
-  'jobSeeker.sectionWhere': ic.pin,
-  'jobSeeker.sectionWork': ic.briefcase,
-  'jobSeeker.sectionPay': ic.rupee,
-  'business.sectionBusiness': ic.briefcase,
-  'business.sectionAddress': ic.pin,
-  'business.sectionBilling': ic.doc,
-  'details.sectionPartner': ic.user,
-};
-
 /** Used only when the server sends no list of its own. */
 const BUSINESS_KINDS = options([
   ['restaurant_hotel', 'Restaurant or hotel'], ['bakery', 'Bakery'], ['retail_shop', 'Shop'], ['supermarket', 'Supermarket'], ['apartment_society', 'Apartment or society'], ['office', 'Office'],
@@ -402,11 +391,9 @@ function AskToChange({ details, locked }: { details: ProfileDetails; locked: rea
     );
   }
   return (
-    <Card testID="j2f-ask">
-      <Txt v="h2">Ask us to change it</Txt>
-      <Txt v="small" muted>
-        Tick what needs a change. Our team calls you to check it.
-      </Txt>
+    <Col gap={10} testID="j2f-ask">
+      <Sec title="Ask us to change it" />
+      <Txt muted>Tick what needs a change. Our team calls you to check it.</Txt>
       {locked.map((f) => (
         <Tick
           key={f.key}
@@ -421,8 +408,8 @@ function AskToChange({ details, locked }: { details: ProfileDetails; locked: rea
       ))}
       <Problem text={warn ? 'Tick at least one detail first.' : null} testID="j2f-ask-problem" />
       {ask.isError ? <Note tone="bad">{plainError(t, ask.error)}</Note> : null}
-      <Btn label={ask.isPending ? 'Sending…' : 'Ask Laboura to call me'} variant="green" disabled={ask.isPending} onPress={() => (picked.length === 0 ? setWarn(true) : ask.mutate())} testID="j2f-ask-send" />
-    </Card>
+      <Btn label={ask.isPending ? 'Sending…' : 'Ask Laboura to call me'} variant="line" disabled={ask.isPending} onPress={() => (picked.length === 0 ? setWarn(true) : ask.mutate())} testID="j2f-ask-send" />
+    </Col>
   );
 }
 
@@ -689,13 +676,8 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
         </Note>
       )}
       {sections.map((section) => (
-        <Card key={section.title} gap={14}>
-          <Row gap={12}>
-            <Tile small tone="blue">
-              <Icon d={SECTION_ICON[section.title] ?? ic.user} size={18} color={tileFg('blue')} sw={2} />
-            </Tile>
-            <Txt v="h2" style={{ flex: 1 }}>{SECTION[section.title] ?? 'Your details'}</Txt>
-          </Row>
+        <Col key={section.title} gap={14} style={{ borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 4 }}>
+          <Sec title={SECTION[section.title] ?? 'Your details'} />
           {section.fields.some((f) => f.key === 'name' && editable('name')) && kind !== 'business' ? (
             <Txt v="tiny" muted>
               {kind === 'job_seeker'
@@ -723,13 +705,10 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
                     {f.key === 'locality' ? <Problem text={errors.pincode && editable('pincode') ? 'Please check the PIN code: it has 6 digits.' : null} testID="j2f-pincode-problem" /> : null}
                   </>
                 ) : (
-                  <Col gap={2} style={{ paddingVertical: 2 }}>
-                    <Txt v="tiny" muted>
-                      {labelOf(kind, f.key)}
-                    </Txt>
-                    <Txt v="small" w={700} testID={`j2f-${f.key}-locked`}>
-                      {shownValue(f, base, lists)}
-                    </Txt>
+                  <Col gap={2}>
+                    <View testID={`j2f-${f.key}-locked`}>
+                      <DL k={labelOf(kind, f.key)} v={shownValue(f, base, lists)} />
+                    </View>
                     {details.canEdit && reason ? (
                       <Txt v="tiny" muted testID={`j2f-${f.key}-why`}>
                         {LOCK_WORDS[reason]}
@@ -748,7 +727,7 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
               </Col>
             );
           })}
-        </Card>
+        </Col>
       ))}
       {locked.length > 0 ? <AskToChange details={details} locked={locked} /> : null}
     </Screen>
