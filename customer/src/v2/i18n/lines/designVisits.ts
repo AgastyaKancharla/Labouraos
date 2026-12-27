@@ -24,6 +24,7 @@ export const DESIGN_VISITS_LINES: readonly Line[] = [
   ['The details of the business are on their way.', 'बिज़नेस की जानकारी आ रही है।', 'ಬಿಸಿನೆಸ್ ವಿವರ ಬರುತ್ತಿದೆ.'],
   // The four parts of an interview
   ['You said yes', 'आपने हां कहा', 'ನೀವು ಹೌದು ಎಂದಿರಿ'],
+  ['Your answer', 'आपका जवाब', 'ನಿಮ್ಮ ಉತ್ತರ'],
   ['Interested', 'रुचि', 'ಆಸಕ್ತಿ'],
   ['Both yes', 'दोनों की हां', 'ಇಬ್ಬರೂ ಹೌದು'],
   ['Result', 'नतीजा', 'ಫಲಿತಾಂಶ'],

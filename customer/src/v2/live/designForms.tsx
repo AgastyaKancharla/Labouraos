@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,9 +26,11 @@ import { formatDayIst, formatStampIst } from '../i18n/format';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, Txt, ic, tall, tileFg, type Marked, type Tone } from '../ui';
+import { Pic, ShopFront, kindPic, workPic, type PicName } from '../pictures';
+import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, ID_GRADIENT, ID_STRIPE, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone } from '../ui';
 import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, amountText } from './accountParts';
+import { Text } from '../words';
 
 /**
  * The approved design's pieces for the sign-up, ID check, edit and payment screens (26 Dec 2026), drawn from real values
@@ -81,17 +83,25 @@ export function pictured(pictures: Readonly<Record<string, string>>, offered: re
     .slice(0, PICTURES_SHOWN);
 }
 
+/** A tile is given its line drawing; the drawing says which work or kind of business it is, and so which picture. */
+const TILE_OF_PATH = new Map<string, PicName>([
+  ...Object.entries(WORK_PICTURES).map(([name, d]) => [d, workPic(name)] as const),
+  // After the works: the plus sign is the hospital here.
+  ...Object.entries(KIND_PICTURES).map(([kind, d]) => [d, kindPic(kind)] as const),
+  [ALL_PICTURE, 'all'],
+]);
+
 /** `.pick` with a name to find it by: a square picture choice. */
 export function PictureTile({ label, d, on = false, onPress, testID }: { label: string; d: string; on?: boolean; onPress: () => void; testID: string }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.pick, on ? styles.pickOn : null]} testID={testID}>
-      <Icon d={d} size={26} color={on ? C.white : C.navy} />
-      <Txt v="tiny" w={on ? 700 : 600} center color={on ? C.white : C.navy}>
+      <Pic name={TILE_OF_PATH.get(d) ?? 'work'} size={44} />
+      <Txt v="tiny" w={on ? 700 : 600} center color={on ? C.blue : C.navy} size={13.5} style={tall(18) ?? { lineHeight: 18 }}>
         {label}
       </Txt>
       {on ? (
         <View style={styles.pickTick}>
-          <Icon d={ic.check} size={14} color={C.blue} sw={3.6} />
+          <Icon d={ic.check} size={12} color={C.white} sw={3.6} />
         </View>
       ) : null}
     </Pressable>
@@ -227,64 +237,56 @@ interface LabouraCardProps {
 }
 
 /** A shop front, in place of a face, on a business's card. */
-const SHOP = 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5';
-
 /**
- * The design's blue ID card. Drawn here and not with ui.tsx's <IdCard>: that one keeps its top and bottom lines on one row,
- * so on a small phone, or in Hindi and Kannada, "Not verified yet" is cut off; here both lines wrap.
+ * The design's blue ID card at the end of a sign-up: a shop front for a business, the drawn figure for a person.
+ * The look is ui.tsx's `idLook`, the same as on the other ID cards.
  */
 export function LabouraCard({ kind, verified, name, line1, line2, chips = [], foot = [], photoHint }: LabouraCardProps) {
   const words = foot.filter((word) => word !== '');
   return (
-    <View style={styles.idWrap}>
-      <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.idCard}>
-        <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
-        <View style={styles.idBody}>
-          <View style={styles.idLine}>
-            <Row gap={8} style={{ flexShrink: 1 }}>
-              <Logo size={28} />
-              <Text style={styles.idBrand}>Laboura</Text>
-              <Text style={[styles.idKind, tallScript() ? { letterSpacing: 0, fontSize: 12 } : null]}>{t2(kind)}</Text>
-            </Row>
-            <View style={verified ? styles.idVerified : styles.idNotVerified}>
-              {verified ? <Icon d={ic.check} size={13} color={C.navy} sw={3.5} /> : null}
-              <Text style={{ fontFamily: verified ? fonts.body700 : fonts.body600, fontSize: 12, color: verified ? C.navy : C.white, flexShrink: 1 }}>{t2(verified ? 'VERIFIED' : 'Not verified yet')}</Text>
+    <View style={idLook.wrap}>
+      <LinearGradient {...ID_GRADIENT} style={idLook.card}>
+        <LinearGradient {...ID_STRIPE} style={idLook.stripe} />
+        <View style={[idLook.body, words.length > 0 ? null : idLook.bodyEnd]}>
+          <View style={idLook.top}>
+            <View style={idLook.mark}>
+              <Logo size={24} plain />
+              <Text style={idLook.brand}>Laboura</Text>
+              <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{t2(kind)}</Text>
+            </View>
+            <View style={verified ? idLook.verified : idLook.notYet}>
+              {verified ? <Icon d={ic.check} size={13} color={C.navy} sw={3.5} /> : <View style={idLook.notYetDot} />}
+              <Text style={verified ? idLook.verifiedText : idLook.notYetText}>{t2(verified ? 'VERIFIED' : 'Not verified yet')}</Text>
             </View>
           </View>
-          <Row gap={12} align="flex-start">
-            <View>
+          <View style={idLook.mid}>
+            <View style={styles.idPhoto}>
               {kind === 'BUSINESS ID' ? (
-                <View style={[styles.idShop, verified ? { borderColor: C.gold } : null]}>
-                  <Icon d={SHOP} size={42} color="#7FA6DC" sw={1.8} />
+                <View style={[idLook.photo, styles.idShop, verified ? { borderColor: C.gold } : null]}>
+                  <ShopFront size={86} />
                 </View>
               ) : (
-                <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
+                <Avatar w={84} h={100} radius={15} ring={verified ? C.gold : C.white} />
               )}
               {verified ? null : (
-                <View style={styles.idHint}>
-                  <Text style={styles.idHintText}>{t2(photoHint)}</Text>
+                <View style={idLook.hint}>
+                  <Text style={idLook.hintText}>{t2(photoHint)}</Text>
                 </View>
               )}
             </View>
-            <Col grow gap={4}>
-              <Text style={[styles.idName, tall(24)]}>{name}</Text>
-              {line1 ? <Text style={styles.idLine1}>{line1}</Text> : null}
-              {line2 ? <Text style={styles.idLine2}>{line2}</Text> : null}
-              {chips.length > 0 ? (
-                <Row wrap gap={6} style={{ marginTop: 2 }}>
-                  {chips.map((chip) => (
-                    <View key={chip} style={styles.idChip}>
-                      <Text style={styles.idChipText}>{chip}</Text>
-                    </View>
-                  ))}
-                </Row>
-              ) : null}
-            </Col>
-          </Row>
+            <View style={idLook.words}>
+              <Text style={[idLook.name, tall(28)]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
+              {line1 ? <Text style={[idLook.line1, tall(20)]}>{line1}</Text> : null}
+              {line2 ? <Text style={[idLook.line2, tall(20)]}>{line2}</Text> : null}
+              {chips.map((chip) => (
+                <Text key={chip} style={[idLook.fact, tall(20)]}>{chip}</Text>
+              ))}
+            </View>
+          </View>
           {words.length > 0 ? (
-            <View style={[styles.idLine, styles.idFoot]}>
+            <View style={idLook.foot}>
               {words.map((word) => (
-                <Text key={word} style={styles.idFootText}>{word}</Text>
+                <Text key={word} style={idLook.footText}>{word}</Text>
               ))}
             </View>
           ) : null}
@@ -687,9 +689,7 @@ function StepList({ status, step, order, title, onContinue, onLater }: { status:
               key={key}
               last={i === order.length - 1}
               left={
-                <Tile small tone={isDone[key] ? 'green' : 'blue'}>
-                  <Icon d={isDone[key] ? ic.check : STEP_ICON[key]} size={20} color={tileFg(isDone[key] ? 'green' : 'blue')} sw={2} />
-                </Tile>
+                isDone[key] ? <Pic name="done" size={38} /> : <TileIcon d={STEP_ICON[key]} size={38} />
               }
             >
               <Row wrap gap={6} style={{ justifyContent: 'space-between' }}>
@@ -984,9 +984,7 @@ function CameraAsk({ testID }: { testID: string }) {
   const { t } = useI18n();
   return (
     <Card variant="focus" gap={10} testID={testID}>
-      <Tile tone="blue">
-        <Icon d={ic.camera} size={22} color={tileFg('blue')} sw={2} />
-      </Tile>
+      <TileIcon d={ic.camera} />
       <Txt v="h2">{t('camera.permissionTitle')}</Txt>
       <Txt v="small" muted>{t('camera.permissionBody')}</Txt>
     </Card>
@@ -1397,9 +1395,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
       <List>
         <Li
           left={
-            <Tile small tone="green">
-              <Icon d={ic.check} size={18} color={tileFg('green')} sw={2.4} />
-            </Tile>
+            <TileIcon d={ic.check} tone="green" size={38} />
           }
         >
           <Txt v="small">{rich('<b>Why your ID?</b> It proves you are a real person and 18 or older.')}</Txt>
@@ -1407,9 +1403,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
         <Li
           last
           left={
-            <Tile small tone="blue">
-              <Icon d={ic.lock} size={18} color={tileFg('blue')} sw={2} />
-            </Tile>
+            <TileIcon d={ic.lock} tone="blue" size={38} />
           }
         >
           <Txt v="small">Aadhaar is your choice. We keep your name, date of birth, gender, area, PIN code and only the last 4 digits. The photo inside the QR is deleted after our check, in 30 days at most. We never keep the full number or a picture of the card.</Txt>
@@ -1634,30 +1628,14 @@ const CAMERA = '#0B1E4A';
 
 const styles = StyleSheet.create({
   gap: { gap: 14 },
-  pick: { minHeight: 84, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  pickOn: { borderColor: C.blue, backgroundColor: C.blue },
-  pickTick: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  pick: { minHeight: 96, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: '#E3E9F5', backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  pickOn: { borderColor: C.blue, backgroundColor: '#EAF2FF' },
+  pickTick: { position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' },
   search: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   searchRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },
   searchInput: { flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
-  idWrap: { borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
-  idCard: { borderRadius: 22, overflow: 'hidden' },
-  idBody: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
-  idLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  idBrand: { fontFamily: fonts.display700, fontSize: 15, color: C.white },
-  idKind: { fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85, flexShrink: 1 },
-  idVerified: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, maxWidth: '100%' },
-  idNotVerified: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10, maxWidth: '100%' },
-  idShop: { width: 84, height: 100, borderRadius: 14, borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: '#CFE4FF', alignItems: 'center', paddingTop: 16 },
-  idHint: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
-  idHintText: { fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' },
-  idName: { fontFamily: fonts.display700, fontSize: 20, lineHeight: 24, color: C.white },
-  idLine1: { fontFamily: fonts.body600, fontSize: 15, color: C.white },
-  idLine2: { fontFamily: fonts.body400, fontSize: 13, color: C.white, opacity: 0.9 },
-  idChip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9, maxWidth: '100%' },
-  idChipText: { fontFamily: fonts.body600, fontSize: 12.5, color: C.white },
-  idFoot: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8 },
-  idFootText: { fontFamily: fonts.body500, fontSize: 12, color: C.white, flexShrink: 1 },
+  idPhoto: { borderRadius: 15, overflow: 'hidden' },
+  idShop: { width: 91, height: 91 },
   areaMap: { minHeight: 150, paddingVertical: 14, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
   areaRing: { minWidth: 170, minHeight: 120, padding: 12, borderRadius: 60, backgroundColor: 'rgba(0,85,192,0.18)', borderWidth: 2, borderStyle: 'dashed', borderColor: C.blue, alignItems: 'center', justifyContent: 'center' },
   areaPill: { backgroundColor: C.blue, borderRadius: 13, paddingVertical: 4, paddingHorizontal: 10, maxWidth: 170 },

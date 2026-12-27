@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
@@ -12,10 +12,11 @@ import { useAuth } from '@/auth/AuthProvider';
 import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { fonts } from '@/theme';
-import { asTyped, t2, t2Join } from '../i18n';
+import { asTyped, t2, t2Join, tallScript } from '../i18n';
 import { formatDayIst, formatStampIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Btn, C, Card, Col, Header, Icon, Li, List, Logo, Pill, Row, Screen, Sec, Seg, Tabs, Tile, Txt, ic, tileFg, type Marked, type Tone } from '../ui';
+import { AddMark, Pic, ShopFront, workPic, type PicName } from '../pictures';
+import { Btn, C, Card, Col, Header, ID_GRADIENT, ID_STRIPE, Icon, Li, List, Logo, Pill, Row, Screen, Sec, Seg, Tabs, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone } from '../ui';
 import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, OtherProfiles, amountText, isBusinessOwner, maskedMobile, useMyProfile } from './accountParts';
 import { VACANCY_WORDS, countsLine, interviewWords, payLine, peopleWord, shownStatus } from './bizParts';
@@ -23,6 +24,7 @@ import { businessKindWords, yearsWords } from './interestParts';
 import { LanguageRow } from './LanguageRow';
 import { useMeetingsOn } from './payParts';
 import { paymentWords } from './paymentWords';
+import { Text } from '../words';
 
 /**
  * The drawing of the connected business screens, piece by piece as in the approved design (screens/B2Home to
@@ -47,12 +49,8 @@ export function workIcon(trade: string): string {
   return /cook|chef|kitchen|bakery|barista/i.test(trade) ? pic.pot : ic.briefcase;
 }
 
-export function IconTile({ d, tone = 'blue', small, size }: { d: string; tone?: Tone; small?: boolean; size?: number }) {
-  return (
-    <Tile tone={tone} small={small} size={size}>
-      <Icon d={d} size={size ? Math.round(size * 0.44) : small ? 18 : 22} color={tileFg(tone)} sw={2} />
-    </Tile>
-  );
+export function IconTile({ d, tone = 'blue', small, size, pic: picture }: { d?: string; tone?: Tone; small?: boolean; size?: number; pic?: PicName }) {
+  return <TileIcon d={d} pic={picture} tone={tone} size={size ?? (small ? 38 : 44)} />;
 }
 
 /** The design's ring: a round box with a coloured edge and a few words in it. It grows with large letters. */
@@ -85,7 +83,7 @@ export function DateBlock({ iso }: { iso: string }) {
   return (
     <View style={st.date}>
       <Txt v="cap" w={700} color={C.blue}>{weekday}</Txt>
-      <Txt v="big" color={C.blue}>{day}</Txt>
+      <Txt v="big" color={C.navy}>{day}</Txt>
       <Txt v="cap" w={600} color={C.blue}>{month.join(' ')}</Txt>
     </View>
   );
@@ -99,23 +97,24 @@ export function CalmCard({ d, title, body, children, testID }: { d: string; titl
     <Card gap={10} style={st.calm} testID={testID}>
       <IconTile d={d} size={64} />
       <Txt v="h2" center>{title}</Txt>
-      {body ? <Txt v="small" muted center>{body}</Txt> : null}
+      {body ? <Txt v="small" muted center style={st.calmBody}>{body}</Txt> : null}
       {children}
     </Card>
   );
 }
 
-/** One line that leads on, with a picture in front: the design's row card. */
-export function RowCard({ d, tone, title, sub, right, onPress, testID }: { d: string; tone?: Tone; title: string; sub?: string; right?: ReactNode; onPress?: () => void; testID?: string }) {
+/** One line that leads on, with a picture in front: the design's row card. With the plus sign it is the dashed "add" card. */
+export function RowCard({ d, tone, title, sub, right, onPress, testID, pic: picture }: { d: string; tone?: Tone; title: string; sub?: string; right?: ReactNode; onPress?: () => void; testID?: string; pic?: PicName }) {
+  const add = d === ic.plus;
   return (
-    <Card row onPress={onPress} testID={testID}>
-      <IconTile d={d} tone={tone} />
-      <Col gap={2} grow>
-        <Txt v="small" w={700}>{title}</Txt>
-        {sub ? <Txt v="tiny" muted>{sub}</Txt> : null}
+    <Card row variant={add ? 'dash' : 'plain'} onPress={onPress} testID={testID} style={add ? st.addCard : st.rowCard}>
+      {add ? <AddMark /> : <TileIcon d={d} pic={picture} tone={tone} size={50} />}
+      <Col grow>
+        <Txt v="row" style={add ? [st.addTitle, tall(20)] : null}>{title}</Txt>
+        {sub ? <Txt v="rowSub">{sub}</Txt> : null}
       </Col>
       {right}
-      {onPress ? <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} /> : null}
+      {onPress && !add ? <Icon d={ic.chev} size={20} color={C.chev} sw={2.4} /> : null}
     </Card>
   );
 }
@@ -134,9 +133,7 @@ export function SearchField({ value, placeholder, onChangeText, bad = false, tes
 /** The number of a step, or the green tick once it is done. */
 export function StepTile({ n, done }: { n: number; done: boolean }) {
   return done ? (
-    <Tile small tone="green">
-      <Icon d={ic.check} size={18} color={tileFg('green')} sw={3} />
-    </Tile>
+    <Pic name="done" size={38} />
   ) : (
     <Tile small tone="blue">
       {String(n)}
@@ -199,27 +196,32 @@ export function VacancyCard({ trade, role = null, openings, sub, pay, status, pe
   const over = status === 'closed' || status === 'filled';
   const waiting = status === 'draft' || status === 'awaiting_otp';
   const who = status === 'open' ? peopleLine(people) : null;
+  const someone = who !== null && people !== null && people.suit > 0;
+  const hint = waiting && action !== null;
   return (
-    <Card gap={14} onPress={onPress} testID={testID}>
-      <Row gap={12} align="flex-start">
-        <IconTile d={workIcon(trade)} tone={over ? 'grey' : 'blue'} />
-        <Col gap={4} grow>
-          <Row wrap gap={6} style={st.spread}>
+    <Card gap={0} onPress={onPress} testID={testID} style={st.vacancy}>
+      <View style={st.vacancyTop}>
+        <Pic name={workPic(trade)} size={50} quiet={over} />
+        <Col grow>
+          <Row wrap gap={6} align="flex-start" style={st.spread}>
             <Txt v="h2" style={st.shrink}>{t2Join([trade || 'Vacancy', role], ' · ')}</Txt>
-            <Pill tone={VACANCY_WORDS[status].tone}>{VACANCY_WORDS[status].pill}</Pill>
+            <Pill tone={VACANCY_WORDS[status].tone} dot={status === 'open'}>{VACANCY_WORDS[status].pill}</Pill>
           </Row>
           {pay ? <Txt v="small" w={700}>{pay}</Txt> : null}
-          <Txt v="tiny" muted>{[openings ? t2(openings === 1 ? 'Needs 1 person' : 'Needs {n} people', { n: openings }) : null, sub].filter(Boolean).join(' · ')}</Txt>
+          <Txt v="rowSub" style={[st.needs, tall(19)]}>{[openings ? t2(openings === 1 ? 'Needs 1 person' : 'Needs {n} people', { n: openings }) : null, sub].filter(Boolean).join(' · ')}</Txt>
         </Col>
-      </Row>
-      {waiting && action ? <Txt v="small" muted>No one can see it. Make it live to find people.</Txt> : null}
+      </View>
       {who ? (
-        <Row gap={8}>
-          <Icon d={ic.users} size={18} color={C.blue} sw={2} />
-          <Txt v="small" w={700} color={C.blue} style={{ flex: 1 }} testID={testID ? `${testID}-people` : undefined}>{who}</Txt>
-        </Row>
+        <View style={st.who}>
+          <Txt v="rowSub" style={[st.whoText, tall(19), someone ? st.whoSome : null]} testID={testID ? `${testID}-people` : undefined}>{who}</Txt>
+        </View>
       ) : null}
-      {action ? <Btn label={action.label} size="sm" block variant={waiting ? 'primary' : 'line'} onPress={action.onPress} testID={action.testID} /> : null}
+      {hint || action ? (
+        <View style={st.vacancyEnd}>
+          {hint ? <Txt v="small" muted>No one can see it. Make it live to find people.</Txt> : null}
+          {action ? <Btn label={action.label} size="sm" block variant={waiting ? 'primary' : 'line'} onPress={action.onPress} testID={action.testID} /> : null}
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -270,10 +272,10 @@ export function VacancyLines({ rows, meetings, last = true, testID }: { rows: re
   return (
     <>
       {rows.map((row, i) => (
-        <Li key={row.key} left={<IconTile small d={workIcon(row.trade)} tone={isOver(row) ? 'grey' : 'blue'} />} last={last && i === rows.length - 1} onPress={() => open(row)} testID={`${testID}-${row.key}`}>
+        <Li key={row.key} left={<IconTile small d={workIcon(row.trade)} pic={workPic(row.trade)} tone={isOver(row) ? 'grey' : 'blue'} />} last={last && i === rows.length - 1} onPress={() => open(row)} testID={`${testID}-${row.key}`}>
           <Row wrap gap={6} style={st.spread}>
             <Txt v="small" w={700} style={st.shrink}>{vacancyTitle(row)}</Txt>
-            <Pill tone={VACANCY_WORDS[row.status].tone}>{VACANCY_WORDS[row.status].pill}</Pill>
+            <Pill tone={VACANCY_WORDS[row.status].tone} dot={row.status === 'open'}>{VACANCY_WORDS[row.status].pill}</Pill>
           </Row>
           {row.pay ? <Txt v="tiny" muted>{row.pay}</Txt> : null}
           {row.counts && row.openings !== null && row.filled !== null ? (
@@ -314,10 +316,11 @@ interface BizCardProps {
   code: string | null;
   kind: string | null;
   area: string | null;
-  street: string | null;
   /** True only when the server says this business is verified. */
   verified: boolean;
   chips: readonly string[];
+  /** The one of `chips` that is good news (vacancies that are live): drawn green. */
+  good?: string;
   /** The shop's photo is still asked for. */
   photoDue: boolean;
   /** The words at the end of the bottom line ("Edit"); left out when this person cannot change anything. */
@@ -327,57 +330,56 @@ interface BizCardProps {
 }
 
 /** The dark blue business card of the design (ui.tsx IdCard), with a shop in place of a face. */
-export function BizCard({ name, code, kind, area, street, verified, chips, photoDue, edit, onPress, testID }: BizCardProps) {
+export function BizCard({ name, code, kind, area, verified, chips, good, photoDue, edit, onPress, testID }: BizCardProps) {
   const id = code ? t2('ID {code}', { code }) : null;
-  const foot = [id, street ? asTyped(street) : null, edit ? `${t2(edit)} ›` : null].filter((x): x is string => x !== null);
+  const foot = [id, edit ? `${t2(edit)} ›` : null].filter((x): x is string => x !== null);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={[name, kind, area, id, verified ? t2('VERIFIED') : null, edit ? t2(edit) : null].filter(Boolean).join('. ')} style={st.cardWrap} testID={testID}>
-      <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.bizCard}>
-        <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
-        <View style={st.cardIn}>
-          <Row wrap gap={8} style={st.spread}>
-            <Row gap={8} style={st.shrink}>
-              <Logo size={28} />
-              <Text style={st.cardBrand}>Laboura</Text>
-              <Txt v="cap" w={500} color={C.white} style={st.shrink}>BUSINESS ID</Txt>
-            </Row>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={[name, kind, area, id, verified ? t2('VERIFIED') : null, edit ? t2(edit) : null].filter(Boolean).join('. ')} style={idLook.wrap} testID={testID}>
+      <LinearGradient {...ID_GRADIENT} style={idLook.card}>
+        <LinearGradient {...ID_STRIPE} style={idLook.stripe} />
+        <View style={[idLook.body, foot.length > 0 ? null : idLook.bodyEnd]}>
+          <View style={idLook.top}>
+            <View style={idLook.mark}>
+              <Logo size={24} plain />
+              <Text style={idLook.brand}>Laboura</Text>
+              <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{t2('BUSINESS ID')}</Text>
+            </View>
             {verified ? (
-              <View style={st.cardVer}>
+              <View style={idLook.verified}>
                 <Icon d={ic.check} size={13} color={C.navy} sw={3.5} />
-                <Txt v="cap" w={700} color={C.navy}>VERIFIED</Txt>
+                <Text style={idLook.verifiedText}>{t2('VERIFIED')}</Text>
               </View>
             ) : (
-              <View style={st.cardNotYet}>
-                <Txt v="cap" w={600} color={C.white}>Not verified yet</Txt>
+              <View style={idLook.notYet}>
+                <View style={idLook.notYetDot} />
+                <Text style={idLook.notYetText}>{t2('Not verified yet')}</Text>
               </View>
             )}
-          </Row>
-          <Row gap={12}>
-            <View style={[st.cardPhoto, verified ? { borderColor: C.gold } : null]}>
-              <Icon d={pic.shop} size={42} color="#7FA6DC" sw={1.8} />
-              {photoDue ? <Txt v="cap" w={700} color={C.white} center style={st.cardHint}>Add the shop photo</Txt> : null}
-            </View>
-            <Col grow gap={4}>
-              <Txt v="title" color={C.white}>{asTyped(name)}</Txt>
-              {kind ? <Txt v="small" w={600} color={C.white}>{kind}</Txt> : null}
-              {area ? <Txt v="tiny" color={C.white}>{asTyped(area)}</Txt> : null}
-              {chips.length > 0 ? (
-                <Row wrap gap={6}>
-                  {chips.map((chip) => (
-                    <View key={chip} style={st.cardChip}>
-                      <Txt v="cap" w={600} color={C.white}>{chip}</Txt>
-                    </View>
-                  ))}
-                </Row>
+          </View>
+          <View style={idLook.mid}>
+            <View style={[idLook.photo, st.shopPhoto, verified ? { borderColor: C.gold } : null]}>
+              <ShopFront size={86} />
+              {photoDue ? (
+                <View style={idLook.hint}>
+                  <Text style={idLook.hintText}>{t2('Add the shop photo')}</Text>
+                </View>
               ) : null}
-            </Col>
-          </Row>
-          {foot.length > 0 ? (
-            <Row wrap gap={8} style={[st.spread, st.cardFoot]}>
-              {foot.map((word) => (
-                <Txt key={word} v="cap" w={500} color={C.white} style={st.shrink}>{word}</Txt>
+            </View>
+            <View style={idLook.words}>
+              <Text style={[idLook.name, tall(28)]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{asTyped(name)}</Text>
+              {kind ? <Text style={[idLook.line1, tall(20)]}>{kind}</Text> : null}
+              {area ? <Text style={[idLook.line2, tall(20)]}>{asTyped(area)}</Text> : null}
+              {chips.map((chip) => (
+                <Text key={chip} style={[idLook.fact, chip === good ? idLook.factGood : null, tall(20)]}>{chip}</Text>
               ))}
-            </Row>
+            </View>
+          </View>
+          {foot.length > 0 ? (
+            <View style={idLook.foot}>
+              {foot.map((word) => (
+                <Text key={word} style={idLook.footText}>{word}</Text>
+              ))}
+            </View>
           ) : null}
         </View>
       </LinearGradient>
@@ -436,7 +438,7 @@ function AccountPayments({ profileId, owner }: { profileId: string; owner: boole
         {paid.map((p) => (
           <Li
             key={p.id}
-            left={<IconTile small d={ic.check} tone="green" />}
+            left={<IconTile small pic="receipt" />}
             title={paymentWords(p.kind)}
             sub={Number.isNaN(Date.parse(p.paidAt)) ? undefined : t2('Paid {date}', { date: formatStampIst(p.paidAt).split(',')[0] ?? '' })}
             right={<Txt v="small" w={700}>{amountText(p.amountPaise)}</Txt>}
@@ -493,7 +495,7 @@ export function BusinessAccount() {
       <>
         <Card variant="lift" gap={12}>
           <Row gap={14} align="flex-start">
-            <IconTile d={pic.shop} size={60} />
+            <Pic name="shop" size={56} />
             <Col gap={4} grow>
               <Txt v="title" testID="b7-account-name">{asTyped(profile.displayName)}</Txt>
               <Txt v="small" muted>{place}</Txt>
@@ -540,11 +542,11 @@ export function BusinessAccount() {
 
         <Sec title="App settings" />
         <List>
-          <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="b7-account-alerts" />
+          <Li left={<TileIcon pic="alerts" size={38} />} title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="b7-account-alerts" />
           <LanguageRow testID="b7-account-language" />
-          <Li title="Help and talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="b7-account-help" />
-          <Li title="Privacy and my data" chevron onPress={() => nav.go('X4Privacy')} testID="b7-account-privacy" />
-          <Li chevron last onPress={() => nav.go('X3Delete')} testID="b7-account-delete">
+          <Li left={<TileIcon pic="talk" size={38} />} title="Help and talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="b7-account-help" />
+          <Li left={<TileIcon pic="privacy" size={38} />} title="Privacy and my data" chevron onPress={() => nav.go('X4Privacy')} testID="b7-account-privacy" />
+          <Li left={<TileIcon pic="delete" size={38} />} chevron last onPress={() => nav.go('X3Delete')} testID="b7-account-delete">
             <Txt v="small" w={700} color={C.redText}>Delete my account</Txt>
           </Li>
         </List>
@@ -567,17 +569,19 @@ const st = StyleSheet.create({
   shrink: { flexShrink: 1 },
   spread: { justifyContent: 'space-between' },
   ring: { borderRadius: 999, padding: 6, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  face: { backgroundColor: C.blue100, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  date: { minWidth: 56, minHeight: 62, borderRadius: 14, paddingVertical: 6, paddingHorizontal: 6, backgroundColor: C.blue100, alignItems: 'center', justifyContent: 'center' },
-  calm: { alignItems: 'center', paddingVertical: 26, paddingHorizontal: 20 },
-  cardWrap: { marginTop: 8, borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
-  bizCard: { borderRadius: 22, overflow: 'hidden' },
-  cardIn: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
-  cardBrand: { fontFamily: fonts.display700, fontSize: 15, color: C.white },
-  cardVer: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  cardNotYet: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 },
-  cardPhoto: { width: 84, minHeight: 100, borderRadius: 14, borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: '#CFE4FF', alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden', paddingTop: 8 },
-  cardHint: { alignSelf: 'stretch', backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, paddingHorizontal: 2 },
-  cardChip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9 },
-  cardFoot: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8 },
+  face: { backgroundColor: C.tint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  date: { minWidth: 56, minHeight: 62, borderRadius: 14, paddingVertical: 6, paddingHorizontal: 6, backgroundColor: C.tint, alignItems: 'center', justifyContent: 'center' },
+  calm: { alignItems: 'center', paddingVertical: 22, paddingHorizontal: 20 },
+  calmBody: { maxWidth: 300, alignSelf: 'center' },
+  rowCard: { paddingVertical: 12, paddingHorizontal: 13 },
+  addCard: { paddingVertical: 12, paddingHorizontal: 14, gap: 13 },
+  addTitle: { fontSize: 15.5, lineHeight: 20, color: C.blue, letterSpacing: 0 },
+  vacancy: { padding: 0, overflow: 'hidden' },
+  vacancyTop: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 13 },
+  needs: { fontSize: 14.5 },
+  who: { borderTopWidth: 1, borderTopColor: C.lineSoft, paddingVertical: 10, paddingHorizontal: 14 },
+  whoText: { fontFamily: fonts.body500, letterSpacing: 0 },
+  whoSome: { fontFamily: fonts.body600, color: C.navy },
+  vacancyEnd: { gap: 10, paddingHorizontal: 13, paddingBottom: 13 },
+  shopPhoto: { width: 91, height: 91 },
 });

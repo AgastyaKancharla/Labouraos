@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { SuitableJob } from '@/api/interest';
 import { useI18n } from '@/i18n';
 import { fonts } from '@/theme';
@@ -10,6 +10,7 @@ import { LoadingBody } from './accountParts';
 import { IconTile, payRange, seekerFacts, useSeekerDetails } from './designSeeker';
 import { AlmostCards, TeamLooks, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
+import { Text } from '../words';
 
 /**
  * "Jobs", connected (the remade J3Jobs on Laboura's real server), drawn as in the approved design: the open jobs that

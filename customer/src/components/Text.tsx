@@ -1,5 +1,6 @@
-import { StyleSheet, Text as RNText, type TextProps, type TextStyle } from 'react-native';
+import { StyleSheet, type TextProps, type TextStyle } from 'react-native';
 import { colors, fonts, fontSize } from '@/theme';
+import { Text as RNText } from '@/v2/words';
 
 export type TextVariant = 'h1' | 'h2' | 'body' | 'bodyStrong' | 'small' | 'muted' | 'label' | 'stat' | 'tiny';
 

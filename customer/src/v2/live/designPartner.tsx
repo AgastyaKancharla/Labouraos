@@ -5,7 +5,7 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import type { DetailsLockReason, DetailsValue, ReferralHome } from '@/api/types';
 import { rupees } from '@/lib/money';
 import { asTyped, t2 } from '../i18n';
-import { C, IdCard, Icon, Tile, tileFg, type Tone } from '../ui';
+import { C, IdCard, TileIcon, type Tone } from '../ui';
 import { BUSINESS_KIND_WORDS } from './businessKinds';
 import { checksDone } from './partnerParts';
 
@@ -33,11 +33,7 @@ export function officeOpen(now: number): boolean {
 
 /** `.tile.s` with an icon in the tile's own colour: the left of a list row. */
 export function RowTile({ d, tone = 'blue', sw = 2 }: { d: string; tone?: Tone; sw?: number }) {
-  return (
-    <Tile small tone={tone}>
-      <Icon d={d} size={18} color={tileFg(tone)} sw={sw} />
-    </Tile>
-  );
+  return <TileIcon d={d} tone={tone} size={38} sw={sw} />;
 }
 
 /** A real QR of the partner's own link, on white. */

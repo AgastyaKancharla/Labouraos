@@ -2146,6 +2146,7 @@ export const TE: Words = {
   "No warning for this.": "దీనికి హెచ్చరిక లేదు.",
   "The details of the business are on their way.": "బిజినెస్ వివరాలు వస్తున్నాయి.",
   "You said yes": "మీరు సరే అన్నారు",
+  "Your answer": "మీ జవాబు",
   "Interested": "ఆసక్తి",
   "Both yes": "ఇద్దరూ సరే",
   "Result": "ఫలితం",

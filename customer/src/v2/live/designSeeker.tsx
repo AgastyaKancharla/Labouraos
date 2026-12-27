@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
@@ -13,10 +13,10 @@ import { defaultPushApi, type InboxMessage } from '@/push/pushApi';
 import { INBOX_QUERY_KEY } from '@/push/unread';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { fonts } from '@/theme';
-import { asTyped, t2, t2Join } from '../i18n';
+import { asTyped, t2, t2Join, tallScript } from '../i18n';
 import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Col, Glass, Grid, Hero, Icon, Logo, Pill, Row, Sec, Step, Tile, Txt, ic, tall, tileFg, type Tone } from '../ui';
+import { Avatar, Between, Btn, C, Card, Col, Glass, Grid, Hero, ID_GRADIENT, ID_STRIPE, Icon, Logo, Pill, Row, Sec, Step, TileIcon, Txt, ic, idLook, tall, type Tone } from '../ui';
 import { amountText } from './accountParts';
 import { RealMap } from './RealMap';
 import { alertText } from './alertText';
@@ -24,6 +24,7 @@ import { payLine } from './bizParts';
 import { InterestPill, businessKindWords, distanceWords, extraWords, jobTitle, shiftName } from './interestParts';
 import { addressOf, businessOf, interviewKind, leftWords, newestFirst, whenIst } from './journeyParts';
 import { mapUrl } from './matchParts';
+import { Text } from '../words';
 
 /**
  * The drawing of the connected Home, Jobs and Job screens of a job seeker, block for block as in the approved design
@@ -39,17 +40,13 @@ export function useNarrow(): boolean {
 }
 
 /** The design's two columns; one under the other where two do not fit. */
-export function Pairs({ children, gap = 10 }: { children?: ReactNode; gap?: number }) {
-  return useNarrow() ? <Col gap={gap}>{children}</Col> : <Grid cols={2} gap={gap}>{children}</Grid>;
+export function Pairs({ children, gap = 10, fill = false }: { children?: ReactNode; gap?: number; /** An odd last box takes the whole width. */ fill?: boolean }) {
+  return useNarrow() ? <Col gap={gap}>{children}</Col> : <Grid cols={2} gap={gap} fill={fill}>{children}</Grid>;
 }
 
 /** The coloured square with an icon at the start of a row. */
 export function IconTile({ d, tone = 'blue', size = 38 }: { d: string; tone?: Tone; size?: number }) {
-  return (
-    <Tile tone={tone} size={size}>
-      <Icon d={d} size={Math.round(size * 0.52)} color={tileFg(tone)} sw={2} />
-    </Tile>
-  );
+  return <TileIcon d={d} tone={tone} size={size} />;
 }
 
 /** A calm empty part: an icon, what is not there, and what will show there. */
@@ -155,49 +152,43 @@ export function SeekerIdCard({ name, code, facts, verified, checking = false, ha
   const state = t2(verified ? 'VERIFIED' : checking ? 'ID being checked' : 'Not verified yet');
   const words = [name, state, facts.work, where, ...chips, facts.languages, code ? t2('Laboura ID {code}', { code }) : null, t2('Edit my details')].filter(Boolean).join('. ');
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={words} style={styles.idWrap} testID="j2-id-card">
-      <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.idCard}>
-        <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
-        <View style={styles.idBody}>
-          <View style={styles.idTop}>
-            <Row gap={8} style={{ flexShrink: 1 }}>
-              <Logo size={28} />
-              <Text style={styles.idBrand}>Laboura</Text>
-              <Text style={styles.idKind}>{t2('JOB SEEKER ID')}</Text>
-            </Row>
-            <View style={verified ? styles.idVerified : styles.idNotVerified} testID="j2-id-state">
-              {verified ? <Icon d={ic.check} size={13} color={C.navy} sw={3.5} /> : null}
-              <Text style={{ fontFamily: verified ? fonts.body700 : fonts.body600, fontSize: 12, color: verified ? C.navy : C.white, flexShrink: 1 }}>{state}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={words} style={[idLook.wrap, styles.idWrap]} testID="j2-id-card">
+      <LinearGradient {...ID_GRADIENT} style={idLook.card}>
+        <LinearGradient {...ID_STRIPE} style={idLook.stripe} />
+        <View style={idLook.body}>
+          <View style={idLook.top}>
+            <View style={idLook.mark}>
+              <Logo size={24} plain />
+              <Text style={idLook.brand}>Laboura</Text>
+              <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{t2('JOB SEEKER ID')}</Text>
+            </View>
+            <View style={verified ? idLook.verified : idLook.notYet} testID="j2-id-state">
+              {verified ? <Icon d={ic.check} size={13} color={C.navy} sw={3.5} /> : <View style={idLook.notYetDot} />}
+              <Text style={verified ? idLook.verifiedText : idLook.notYetText}>{state}</Text>
             </View>
           </View>
-          <Row gap={12} align="flex-start">
-            <View>
-              <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} uri={photoUrl} />
+          <View style={idLook.mid}>
+            <View style={styles.idPhoto}>
+              <Avatar w={84} h={100} radius={15} ring={verified ? C.gold : C.white} uri={photoUrl} />
               {hasPhoto && photoUrl ? null : (
-                <View style={styles.idHint}>
-                  <Text style={styles.idHintText}>{t2(hasPhoto ? 'Photo done' : 'Add photo')}</Text>
+                <View style={idLook.hint}>
+                  <Text style={idLook.hintText}>{t2(hasPhoto ? 'Photo done' : 'Add photo')}</Text>
                 </View>
               )}
             </View>
-            <Col grow gap={4}>
-              <Text style={[styles.idName, tall(24)]}>{name}</Text>
-              {facts.work ? <Text style={styles.idLine1}>{facts.work}</Text> : null}
-              {where ? <Text style={styles.idLine2}>{where}</Text> : null}
-              {chips.length > 0 ? (
-                <Row wrap gap={6} style={{ marginTop: 2 }}>
-                  {chips.map((chip) => (
-                    <View key={chip} style={styles.idChip}>
-                      <Text style={styles.idChipText}>{chip}</Text>
-                    </View>
-                  ))}
-                </Row>
-              ) : null}
-            </Col>
-          </Row>
-          <View style={styles.idFoot}>
-            {code ? <Text style={styles.idFootText}>{t2('ID {code}', { code })}</Text> : null}
-            {facts.languages ? <Text style={styles.idFootText}>{facts.languages}</Text> : null}
-            <Text style={styles.idFootText}>{`${t2('Change')} ›`}</Text>
+            <View style={idLook.words}>
+              <Text style={[idLook.name, tall(28)]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
+              {facts.work ? <Text style={[idLook.line1, tall(20)]}>{facts.work}</Text> : null}
+              {where ? <Text style={[idLook.line2, tall(20)]}>{where}</Text> : null}
+              {chips.map((chip) => (
+                <Text key={chip} style={[idLook.fact, tall(20)]}>{chip}</Text>
+              ))}
+            </View>
+          </View>
+          <View style={idLook.foot}>
+            {code ? <Text style={idLook.footText}>{t2('ID {code}', { code })}</Text> : null}
+            {facts.languages ? <Text style={idLook.footText}>{facts.languages}</Text> : null}
+            <Text style={idLook.footText}>{`${t2('Change')} ›`}</Text>
           </View>
         </View>
       </LinearGradient>
@@ -233,7 +224,7 @@ export function Happening({ pill = "What's happening", tone, waiting, when, titl
         <Pill tone={waiting ? 'amber' : tone === 'due' ? 'orange' : tone === 'good' ? 'green' : 'blue'}>{pill}</Pill>
         {when ? <Txt v="tiny" muted w={600}>{when}</Txt> : null}
       </Between>
-      <Txt v="title">{title}</Txt>
+      <Txt v={button ? 'title' : 'h2'}>{title}</Txt>
       {about ? <Txt v="small" w={600}>{about}</Txt> : null}
       {body ? <Txt v="small" muted>{body}</Txt> : null}
       {done.length > 0 ? (
@@ -495,21 +486,6 @@ export function paysEnough(job: SuitableJob, facts: SeekerFacts): boolean {
 
 const styles = StyleSheet.create({
   wrap: { flexWrap: 'wrap' },
-  idWrap: { marginTop: 10, borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
-  idCard: { borderRadius: 22, overflow: 'hidden' },
-  idBody: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
-  idTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  idBrand: { fontFamily: fonts.display700, fontSize: 15, color: C.white },
-  idKind: { fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85, flexShrink: 1 },
-  idVerified: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  idNotVerified: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 },
-  idHint: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
-  idHintText: { fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' },
-  idName: { fontFamily: fonts.display700, fontSize: 20, lineHeight: 24, color: C.white },
-  idLine1: { fontFamily: fonts.body600, fontSize: 15, color: C.white },
-  idLine2: { fontFamily: fonts.body400, fontSize: 13, color: C.white, opacity: 0.9 },
-  idChip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9, maxWidth: '100%' },
-  idChipText: { fontFamily: fonts.body600, fontSize: 12.5, color: C.white },
-  idFoot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8 },
-  idFootText: { fontFamily: fonts.body500, fontSize: 12, color: C.white },
+  idWrap: { marginTop: 10 },
+  idPhoto: { borderRadius: 15, overflow: 'hidden' },
 });

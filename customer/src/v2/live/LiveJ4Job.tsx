@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useI18n } from '@/i18n';
 import { fonts } from '@/theme';
 import { t2 } from '../i18n';
@@ -27,6 +27,7 @@ import {
   useSuitableJobs,
 } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
+import { Text } from '../words';
 
 /** The design's icons for the facts of a job. */
 const FACT_ICON = {
