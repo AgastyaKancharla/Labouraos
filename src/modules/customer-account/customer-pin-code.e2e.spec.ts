@@ -112,6 +112,39 @@ describe('Customer PIN sign-in with a code before the PIN', () => {
     expect((await account(phone)).phoneVerifiedAt).toBeNull();
   });
 
+  describe('what the number already has, said after the right code (owner, 26 Dec 2026)', () => {
+    it('no account and no office record: an empty list; a wrong code says nothing', async () => {
+      const phone = newPhone();
+      const { requestId } = (await send(phone).expect(200)).body as { requestId: string };
+      const code = otp.getCode(requestId)!;
+      expect((await check(phone, requestId, wrongOf(code)).expect(400)).body.found).toBeUndefined();
+      expect((await check(phone, requestId, code).expect(200)).body).toEqual({ checked: true, found: [] });
+    });
+
+    it('registered by the team: the person sees that profile, and the PIN opens the same one', async () => {
+      const phone = newPhone();
+      const seeker = await officeSeeker(phone);
+      const { requestId } = (await send(phone).expect(200)).body as { requestId: string };
+      const answer = (await check(phone, requestId, otp.getCode(requestId)!).expect(200)).body;
+      expect(answer.found).toEqual([{ kind: 'job_seeker', name: 'Call Record', work: null, area: null, photoUrl: null }]);
+      const session = (await setPin(phone, '4826', requestId).expect(200)).body;
+      expect(session.account.profiles).toHaveLength(1);
+      expect((await prisma.customerProfile.findFirstOrThrow({ where: { jobSeekerId: seeker.id } })).linkedVia).toBe('phone_match');
+      // "Forgot PIN" later: still one profile, the same one, not twice.
+      const again = await send(phone).expect(200);
+      expect((await check(phone, again.body.requestId, otp.getCode(again.body.requestId)!).expect(200)).body.found).toHaveLength(1);
+    });
+
+    it("a record that belongs to another account is not shown", async () => {
+      const mine = newPhone();
+      const seeker = await officeSeeker(mine);
+      const other = await prisma.customerAccount.create({ data: { phone: `+91${newPhone()}`, createdVia: 'pin', language: 'en' } });
+      await prisma.customerProfile.create({ data: { accountId: other.id, kind: 'job_seeker', jobSeekerId: seeker.id, role: 'self', linkedVia: 'staff_confirmed' } });
+      const { requestId } = (await send(mine).expect(200)).body as { requestId: string };
+      expect((await check(mine, requestId, otp.getCode(requestId)!).expect(200)).body.found).toEqual([]);
+    });
+  });
+
   it('sign-up: the code comes first, once; after that the PIN alone signs in', async () => {
     const phone = newPhone();
     expect((await json(http().get(`${API}/config`)).expect(200)).body).toMatchObject({ signInMode: 'pin', pinNeedsCode: true });
@@ -130,7 +163,7 @@ describe('Customer PIN sign-in with a code before the PIN', () => {
     expect((await setPin(phone, '4826', requestId).expect(400)).body.code).toBe('OTP_EXPIRED');
     const ok = await check(phone, requestId, code).expect(200);
     // The code alone opens no session.
-    expect(ok.body).toEqual({ checked: true });
+    expect(ok.body).toEqual({ checked: true, found: [] });
 
     // A PIN that is refused does not use up the code.
     await setPin(phone, '1234', requestId).expect(400);

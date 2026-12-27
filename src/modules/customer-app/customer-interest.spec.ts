@@ -148,7 +148,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
     it('jobs: exactly the contract\'s keys, whatever the matcher hands over', async () => {
       const { service } = setup();
       const answer = await service.suitableJobs('acc-js', 'prof-js', undefined);
-      expect(Object.keys(answer).sort()).toEqual(['canSayInterested', 'jobs', 'page', 'pageSize', 'total', 'waiting']);
+      expect(Object.keys(answer).sort()).toEqual(['almost', 'canSayInterested', 'jobs', 'page', 'pageSize', 'total', 'waiting']);
       expect(Object.keys(answer.jobs[0]!).sort()).toEqual([
         'area', 'businessKind', 'distanceKm', 'extras', 'id', 'interest', 'roleTitle', 'salaryMaxPaise', 'salaryMinPaise', 'shift', 'trade', 'weeklyOff', 'workingHours',
       ]);

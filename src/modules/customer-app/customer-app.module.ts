@@ -1,3 +1,5 @@
+import { MapsLinkModule } from '../maps-link/maps-link.module';
+import { CustomerShopSearchService } from './customer-shop-search.service';
 import { Module } from '@nestjs/common';
 import { LegalModule } from '../legal/legal.module';
 import { PrismaModule } from '../../common/prisma/prisma.module';
@@ -13,6 +15,7 @@ import { CustomerAppController } from './customer-app.controller';
 import { CustomerHomeService } from './customer-home.service';
 import { CustomerRegistrationService } from './customer-registration.service';
 import { CustomerRequestsService } from './customer-requests.service';
+import { CustomerPermissionsService } from './customer-permissions.service';
 import { CustomerOptionsService } from './customer-options.service';
 import { CustomerWorkersService } from './customer-workers.service';
 import { CustomerReferralLeadsService } from './customer-referral-leads.service';
@@ -54,9 +57,9 @@ import { CustomerNotificationModule } from '../customer-notification/customer-no
  * business, referral, consent and vacancy services. Agent A owns this folder.
  */
 @Module({
-  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule, DataRequestModule, AnonymisationModule, AppMeetingModule],
+  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule, DataRequestModule, AnonymisationModule, AppMeetingModule, MapsLinkModule],
   controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerInterestController, CustomerDeletionDeskController],
-  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
+  providers: [CustomerShopSearchService, CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerPermissionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
     CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService, CustomerDeletionDeskService],
 })
 export class CustomerAppModule {}

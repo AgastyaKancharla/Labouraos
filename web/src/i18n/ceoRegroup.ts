@@ -8,6 +8,7 @@ export const ceoRegroupEn = {
   'navSection.ceoMoney': 'Money',
   'navSection.ceoSetup': 'Setup',
   'nav.ceoHome': 'Home',
+  'nav.ceoApp': 'Laboura app',
   'nav.ceoPeopleBar': 'People',
   'nav.ceoCallsBar': 'Calls',
   'nav.ceoTeamBar': 'Team',

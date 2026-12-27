@@ -96,6 +96,7 @@ import { QualityFeedbackModule } from './modules/quality-feedback/quality-feedba
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { CustomerAuthModule } from './common/customer-auth/customer-auth.module';
 import { CustomerAccountModule } from './modules/customer-account/customer-account.module';
+import { AppChatModule } from './modules/app-chat/app-chat.module';
 import { CustomerAppModule } from './modules/customer-app/customer-app.module';
 import { CustomerNotificationModule } from './modules/customer-notification/customer-notification.module';
 import { SignupTrackerModule } from './modules/signup-tracker/signup-tracker.module';
@@ -205,6 +206,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CustomerAuthModule,
     CustomerAccountModule,
     CustomerAppModule,
+    AppChatModule,
     CustomerNotificationModule,
     SignupTrackerModule,
     // After StaffModule on purpose (see HrJoinersModule).

@@ -230,6 +230,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'off',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'app_assistant',
+    label: 'The assistant in the Laboura app (computer answers)',
+    description: 'On: in the app\'s Contact page a computer (Anthropic\'s Claude) answers simple questions from Laboura\'s own answer sheet and the person\'s own status, in six languages, day and night. It changes nothing and promises nothing. Money, complaints, and anything it is not sure of go to your team in "App chats". It answers only after the person says yes to it. Off: every message goes straight to the team. It needs the key ANTHROPIC_API_KEY on the server.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));

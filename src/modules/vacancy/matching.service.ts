@@ -10,6 +10,7 @@ import { ConsentClock } from '../consent/consent-clock';
 import { PricingPolicy, PricingService } from '../pricing/pricing.service';
 import { isUnconfirmedVacancyStatus, isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { BusyGate } from '../../common/busy-gate';
 import { jobSeekerHasTrade } from '../job-seeker/job-seeker-legacy-read';
 import { loadTradeResolver } from '../trade/related-trades';
 import { compareMatches, refundPriorityOf } from '../refund-priority/refund-priority.rules';
@@ -189,6 +190,30 @@ export interface AppJobsPage {
   waiting: AppJobsWaiting | null;
   canSayInterested: boolean;
   jobs: AppJob[];
+  /** Open jobs in his own work that one answer of his keeps away, so an empty list can say why (first page only). */
+  almost?: AppAlmost[];
+}
+/** A job further than this is another town: moving there is not one changed answer. */
+const ALMOST_WITHIN_KM = 40;
+/** A job may ask for its start this many days before he can come, and is still worth asking both. */
+export const START_GRACE_DAYS = 15;
+
+/**
+ * Can he come in time? The start date is the day the business would LIKE someone: a vacancy still open after it needs a person
+ * now. Until 26 Dec 2026 a passed date hid the job from everyone (18 of the 20 open vacancies).
+ */
+export function canStartInTime(availableFrom: Date | null, startDate: Date | null, now: Date): boolean {
+  if (!availableFrom || !startDate) return true;
+  return availableFrom.getTime() <= Math.max(startDate.getTime(), now.getTime()) + START_GRACE_DAYS * 24 * 60 * 60 * 1000;
+}
+export type AppAlmostReason = 'pay' | 'distance' | 'shift';
+export interface AppAlmost {
+  reason: AppAlmostReason;
+  jobs: number;
+  /** pay: the most any of them pays, a month. */
+  payUpToPaise: number | null;
+  /** distance: the nearest of them, in whole kilometres. */
+  nearestKm: number | null;
 }
 export interface AppPerson {
   /** For the caller only: the app gets an opaque ref instead. */
@@ -235,6 +260,13 @@ const roughly = (degrees: number | null) => (degrees === null ? null : Number((M
 /** The same person or vacancy with its pin moved to the middle of its square kilometre. For the Laboura app's lists only. */
 export function withRoughPlace<T extends { latitude: number | null; longitude: number | null }>(row: T): T {
   return { ...row, latitude: roughly(row.latitude), longitude: roughly(row.longitude) };
+}
+
+/** A square that surely holds every place within `km` (and the rough pin's own half kilometre), for a database filter. */
+export function squareAround(at: { latitude: number; longitude: number }, km: number): { latitude: { gte: number; lte: number }; longitude: { gte: number; lte: number } } {
+  const lat = (km + 2) / 110;
+  const lon = lat / Math.max(0.1, Math.cos(((Math.abs(at.latitude) + lat) * Math.PI) / 180));
+  return { latitude: { gte: at.latitude - lat, lte: at.latitude + lat }, longitude: { gte: at.longitude - lon, lte: at.longitude + lon } };
 }
 
 /** Not turned down, only not looked at yet. A match with a banned business waits in pending_tl_check and is not in this list. */
@@ -655,6 +687,7 @@ export class MatchingService {
     if (waiting) return { page: options.page, pageSize, total: 0, waiting, canSayInterested: false, jobs: [] };
     const hidden = new Set(options.hiddenVacancyIds ?? []);
     const suitable = (await this.appSuitableVacancies(seeker, policy, undefined, options)).filter(({ vacancy }) => !hidden.has(vacancy.id));
+    const almost = suitable.length === 0 ? await this.appAlmost(seeker, policy, hidden, options) : [];
     const offset = (options.page - 1) * pageSize;
     return {
       page: options.page,
@@ -680,7 +713,29 @@ export class MatchingService {
           distanceKm: Math.round(distanceKm),
         };
       }),
+      almost,
     };
+  }
+
+  /** Which ONE answer keeps jobs in his own work away: his lowest pay, how far he goes, or his shift. Counts only, no job. */
+  private async appAlmost(seeker: MatchCandidate, policy: PricingPolicy, hidden: ReadonlySet<string>, options: AppMatchOptions): Promise<AppAlmost[]> {
+    const relaxed: Array<[AppAlmostReason, MatchCandidate]> = [
+      ['pay', { ...seeker, minSalary: 0, guaranteeFloorPaise: null }],
+      ['distance', { ...seeker, travelDistanceKm: ALMOST_WITHIN_KM }],
+      ['shift', { ...seeker, shiftPreference: 'any' }],
+    ];
+    const found: AppAlmost[] = [];
+    for (const [reason, person] of relaxed) {
+      const jobs = (await this.appSuitableVacancies(person, policy, undefined, options)).filter(({ vacancy }) => !hidden.has(vacancy.id));
+      if (jobs.length === 0) continue;
+      found.push({
+        reason,
+        jobs: jobs.length,
+        payUpToPaise: reason === 'pay' ? Math.max(...jobs.map((job) => job.monthlyMax)) : null,
+        nearestKm: reason === 'distance' ? Math.round(jobs[0]!.distanceKm) : null,
+      });
+    }
+    return found;
   }
 
   /**
@@ -722,10 +777,15 @@ export class MatchingService {
     if (loaded.business.storeReview && !options.freeMatching) return empty(null);
 
     const now = this.clock.now();
+    // Only people who do this work are read; a different trade never fits (jobSeekerHasTrade), so nobody is missed.
+    const wanted = trades.key(vacancy.tradeSkill);
+    const names = (await this.prisma.jobSeekerTrade.groupBy({ by: ['trade'] })).map((row) => row.trade).filter((name) => trades.key(name) === wanted);
+    if (names.length === 0) return empty(null);
+    const sameWork: Prisma.JobSeekerWhereInput = { trades: { some: { trade: { in: names } } } };
     const pool = (options.freeMatching
       // The two store review accounts meet only each other.
-      ? (await this.loadCandidatePool({ AND: [FREE_MATCHING_POOL, { storeReview: loaded.business.storeReview === true }] })).map(withoutLiveOffers)
-      : (await this.loadCandidatePool(await this.matchablePoolWhere())).filter((seeker) => seeker.status === 'active')).map(withRoughPlace);
+      ? (await this.loadCandidatePool({ AND: [FREE_MATCHING_POOL, sameWork, { storeReview: loaded.business.storeReview === true }] })).map(withoutLiveOffers)
+      : (await this.loadCandidatePool({ AND: [await this.matchablePoolWhere(), sameWork] })).filter((seeker) => seeker.status === 'active')).map(withRoughPlace);
     const { matches } = this.evaluate(
       { ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, this.readWeights(policy.matchingWeights), now,
     );
@@ -809,8 +869,19 @@ export class MatchingService {
     const weights = this.readWeights(policy.matchingWeights);
     const trades = await loadTradeResolver(this.prisma);
     const listedTrades = await this.listedTradeKeys();
+    const status = options.freeMatching ? { in: ['open', 'pending_tl_check'] } : 'open';
+    // Only his kind of work and the square around the places he can go to are read (load test, 27 Dec 2026: reading every
+    // open vacancy for each person filled the server's memory). The rules below still decide.
+    const wanted = new Set(seeker.trades.map((row) => trades.key(row.trade)));
+    const names = (await this.prisma.vacancy.groupBy({ by: ['tradeSkill'], where: { status } })).map((row) => row.tradeSkill).filter((name) => wanted.has(trades.key(name)));
+    if (names.length === 0) return [];
+    const reach = seeker.travelDistanceKm;
     const vacancies = await this.prisma.vacancy.findMany({
-      where: { status: options.freeMatching ? { in: ['open', 'pending_tl_check'] } : 'open', latitude: { not: null }, longitude: { not: null }, business: { storeReview: seeker.storeReview === true }, ...(onlyVacancyId ? { id: onlyVacancyId } : {}) },
+      where: {
+        status, tradeSkill: { in: names }, latitude: { not: null }, longitude: { not: null }, business: { storeReview: seeker.storeReview === true },
+        ...(onlyVacancyId ? { id: onlyVacancyId } : {}),
+        ...(reach === null ? {} : { OR: originsOf(seeker).map((origin) => squareAround(origin, reach)) }),
+      },
       include: { business: true },
     });
     const full = await this.fullVacancyIds(vacancies);
@@ -836,7 +907,14 @@ export class MatchingService {
       a.distanceKm - b.distanceKm || b.monthlyMax - a.monthlyMax || a.vacancy.code.localeCompare(b.vacancy.code));
   }
 
-  private async loadCandidatePool(seekerWhere: Prisma.JobSeekerWhereInput): Promise<MatchCandidate[]> {
+  /** Many people at once is the heaviest read of the server: only a few run at the same moment, the app's and the office's together. */
+  private readonly poolGate = new BusyGate(2, 200);
+
+  private loadCandidatePool(seekerWhere: Prisma.JobSeekerWhereInput): Promise<MatchCandidate[]> {
+    return typeof seekerWhere.id === 'string' ? this.readCandidatePool(seekerWhere) : this.poolGate.run(() => this.readCandidatePool(seekerWhere));
+  }
+
+  private async readCandidatePool(seekerWhere: Prisma.JobSeekerWhereInput): Promise<MatchCandidate[]> {
     const seekers = (await this.prisma.jobSeeker.findMany({
       where: seekerWhere,
       include: {
@@ -974,7 +1052,7 @@ export class MatchingService {
       .map((value) => value.toLowerCase());
     if (vacancy.licencesRequired.some((licence) => !licences.includes(licence.toLowerCase()))) return false;
 
-    if (seeker.availableFrom && vacancy.startDate && seeker.availableFrom.getTime() > vacancy.startDate.getTime()) return false;
+    if (!canStartInTime(seeker.availableFrom, vacancy.startDate, now)) return false;
     if (!seeker.dateOfBirth) return false;
     const age = ageOn(seeker.dateOfBirth, now);
     if (age < adultMinimumAge || (vacancy.ageMin !== null && age < vacancy.ageMin) || (vacancy.ageMax !== null && age > vacancy.ageMax)) return false;

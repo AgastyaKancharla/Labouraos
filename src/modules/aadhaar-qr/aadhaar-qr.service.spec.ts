@@ -755,6 +755,21 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
       }
     });
 
+    // 26 Dec 2026 (the owner's own ID): the QR photo could not be read, and "Looks right" closed the check as "card photo expired".
+    it('a genuine Aadhaar whose photo could not be read stays with the team: approving says what to do, and no night job closes it before 30 days', async () => {
+      const { service, otherIds, prisma, photos, viewPhoto } = setup();
+      await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: NOW });
+      prisma.idCheckDetail.rows[0]!.photoPath = null;
+      prisma.identityVerification.rows[0]!.createdAt = NOW;
+      await viewPhoto('tl-1');
+      await expect(otherIds.recordDecision('job_seeker', 'js-1', 'ok', { id: 'tl-1', role: 'team_lead' }, NOW, { samePerson: true })).rejects.toThrow(/could not be read.*Nothing is closed/);
+      expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'pending', vendor: 'uidai_secure_qr' });
+      await photos.deleteExpiredPhotos(new Date(NOW.getTime() + 29 * DAY_MS));
+      expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'pending' });
+      await photos.deleteExpiredPhotos(new Date(NOW.getTime() + 30 * DAY_MS));
+      expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'failed', failureReason: ID_PHOTO_EXPIRED_REASON });
+    });
+
     // 4 Dec 2026 (design §5): the rules of the decision on a partly verified Aadhaar, enforced here.
     describe('Aadhaar partly verified: the Team Lead\'s decision (design 4 Dec, §5)', () => {
       const TL = { id: 'tl-1', role: 'team_lead' };

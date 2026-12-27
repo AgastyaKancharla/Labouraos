@@ -15,12 +15,12 @@ import { metresBetween, SHOP_PHOTO_MAX_METERS_FROM_PIN } from '../business/busin
 import { AUTO_CHECK_FLAG } from '../business/business-auto-check.service';
 import { BusinessOwnerPhotoService, parseOwnerPhotoLocation, parseShopVariant } from '../business/business-owner-photo.service';
 import { isHouseholdBusiness } from '../business/business-paths';
-import { sameShopCodes } from '../business/business-same-shop';
+import { placeKeyOf, sameShopCodes } from '../business/business-same-shop';
 import { BusinessVerificationService } from '../business/business-verification.service';
 import { savedByStaff } from '../business/quick-onboarding';
 import { findBan } from '../conduct/permanent-ban.check';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
-import { MapsLinkService, OWNER_PLACES_LIMITS } from '../maps-link/maps-link.service';
+import { MapsLinkService, OWNER_PLACES_LIMITS, type ShopPlace } from '../maps-link/maps-link.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { agentForBusiness } from '../vacancy/interview-change';
 import { NOT_CHECKED_YET_STATUSES } from '../vacancy/matching.service';
@@ -37,6 +37,13 @@ export type ShopCheckNeed = 'done' | 'photo' | 'call' | 'failed' | 'blocked';
 type Body = Record<string, unknown> | null | undefined;
 
 const hour = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+
+/** The shop on Google Maps this business already picked, if any. */
+function savedPlace(business: Business): ShopPlace | null {
+  const key = placeKeyOf(business);
+  if (!key || business.mapsLatitude === null || business.mapsLongitude === null || !business.mapsLink) return null;
+  return { key, latitude: business.mapsLatitude, longitude: business.mapsLongitude, name: business.mapsPlaceName, link: business.mapsLink };
+}
 
 /**
  * The shop check of a business in the Laboura app (docs/customer-app-api.md §27; the owner's decision of 26 Dec 2026). At its
@@ -92,7 +99,8 @@ export class AppShopCheckService {
       asked: need === 'photo' && jobs > 0,
       canDo: isOwner,
       reason: need === 'photo' || need === 'call' ? business.appCheckReason : null,
-      placeName: business.mapsPlaceKey ? business.mapsPlaceName : null,
+      // Picked at the sign-up or here before: he is not asked to find it again (`samePlace` when he sends the photo).
+      placeName: savedPlace(business) ? business.mapsPlaceName ?? business.name : null,
       placeSearch: this.maps.placeSearchOn(),
       home: isHouseholdBusiness(business.businessType) || business.runsFromHome,
       calls: { days: 'mon_sat', from: hour(OFFICE_OPEN_MINUTE), to: hour(OFFICE_CLOSE_MINUTE) },
@@ -111,7 +119,7 @@ export class AppShopCheckService {
     const now = this.clock.now();
     await this.assertDue(business, now);
     // The place first: a photo is not kept when the place cannot be read.
-    const place = await this.maps.shopPlace(`customer:${accountId}`, body ?? {});
+    const place = body?.samePlace === true || body?.samePlace === 'true' ? savedPlace(business) : await this.maps.shopPlace(`customer:${accountId}`, body ?? {});
     if (!place) throw new CustomerApiError(HttpStatus.BAD_REQUEST, CUSTOMER_ERROR_CODES.VALIDATION, 'Pick your shop on Google Maps, or paste the link that Share gives in Google Maps', { field: 'place' });
     const location = parseOwnerPhotoLocation(body ?? {});
     await this.photos.save(business.id, {
@@ -158,14 +166,18 @@ export class AppShopCheckService {
   async tellResults(): Promise<void> {
     const decided = await this.prisma.business.findMany({
       where: { appCheckedByStaffId: { not: null }, appCheckedAt: { gte: new Date(this.clock.now().getTime() - DAY_MS) } },
-      select: { id: true, appCheckStatus: true, appCheckedAt: true },
+      select: { id: true, appCheckStatus: true, appCheckedAt: true, verificationStatus: true, agreements: { take: 1, select: { id: true } } },
       take: 200,
     });
     for (const b of decided) {
       const key = `${b.id}:${b.appCheckedAt!.toISOString()}`;
       const failed = b.appCheckStatus === 'failed';
       await this.notifications.notifySafely({ businessId: b.id, branchId: null }, failed ? 'shop_check_not_ok' : 'shop_check_ok', {}, { dedupeKey: `shop-check:${key}` });
-      if (!failed) continue;
+      if (!failed) {
+        // Staff said yes on the call and the agreement was signed at the sign-up: the automatic check runs now.
+        if (NOT_CHECKED_YET_STATUSES.includes(b.verificationStatus ?? 'lead') && b.agreements.length > 0) await this.verification.advanceToPendingTlCheckIfReady(b.id).catch(() => null);
+        continue;
+      }
       const pairs = await this.prisma.matchInterest.findMany({
         where: { businessId: b.id, seekerSaidAt: { not: null }, businessSaidAt: { not: null }, status: { not: 'closed' } }, select: { id: true, jobSeekerId: true }, take: 500,
       });

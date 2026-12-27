@@ -161,7 +161,7 @@ model JobSeeker {
   assignedStaff              Staff?                  @relation("JobSeekerAssignedTo", fields: [assignedStaffId], references: [id], onDelete: SetNull)
   assignedAt                 DateTime?
   /// Made with a store reviewer's number (STORE_REVIEW_PHONE): meets only the other one, never a real shop, and gives staff no work.
-  storeReview                Boolean   @default(false)
+  storeReview                Boolean                 @default(false)
   paymentReceivedAt          DateTime? // when the ₹499 activation fee was received
   /// Master Guide rev 211 (25 Nov): when his 30 days start — the later of the ₹499 confirmation
   /// and the ID check passing (Aadhaar QR verified, or another ID approved by a Team Lead, Manager
@@ -261,6 +261,7 @@ model JobSeekerTrade {
 
   @@unique([jobSeekerId, trade])
   @@index([jobSeekerId])
+  @@index([trade])
 }
 
 model Trade {
@@ -626,7 +627,7 @@ model Business {
   mapsPlaceKey               String?
   /// Laboura app shop check: null (not done), passed, call (staff call the owner) or failed (staff said no on the call).
   /// Made with a store reviewer's number (STORE_REVIEW_PHONE): meets only the other one, never a real person, and gives staff no work.
-  storeReview                Boolean   @default(false)
+  storeReview                Boolean                     @default(false)
   appCheckStatus             String?
   /// Why it did not pass by itself: too_far, no_location, no_place or same_shop.
   appCheckReason             String?
@@ -904,6 +905,7 @@ model Vacancy {
   @@index([branchId])
   @@index([replacementForPlacementId])
   @@index([tradeSkill])
+  @@index([status, tradeSkill])
   @@index([belowLegalMinimum])
   @@index([status])
   @@index([businessShiftId])
@@ -1062,7 +1064,7 @@ model Placement {
   firstHirePlan                String?
   firstHireCreditPaise         Int                    @default(0)
   /// Laboura app: the position (AppPosition.id) whose payment, with its own invoice, covers this hire. Nothing more is due.
-  appPositionId String?
+  appPositionId                String?
   firstHireUpgradedAt          DateTime?
   guaranteeEndedReason         String?
   createdByStaffId             String?
@@ -1346,6 +1348,8 @@ model Staff {
   spokenLanguages               String[]                @default([])
   createdAt                     DateTime                @default(now())
   updatedAt                     DateTime                @updatedAt
+  appChats                      AppChat[]               @relation("AppChatStaff")
+  appChatMessages               AppChatMessage[]        @relation("AppChatMessageStaff")
 
   @@index([city])
   @@index([role])
@@ -3986,9 +3990,90 @@ model CustomerAccount {
   vacancyDrafts          CustomerVacancyDraft[]
   workerLeftReports      CustomerWorkerLeftReport[]
   referralLeads          CustomerReferralLead[]
+  installs               AppInstall[]
+  chats                  AppChat[]
 
   @@index([status])
   @@index([createdAt])
+}
+
+/// One copy of the Laboura app on one phone, from the first time it is opened (owner, 26 Dec 2026: "how many downloads,
+/// where people got stuck"). It fills the part before an account exists; from the account on, the person's own records say
+/// how far they are. The id is the random one the app makes once per install.
+/// The Contact page of the Laboura app (owner, 27 Dec 2026): one conversation with the assistant, then with the team.
+model AppChat {
+  id                String           @id @default(uuid())
+  accountId         String
+  account           CustomerAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// The profile it is about (CustomerProfile.id) and its kind: job_seeker, business, referral; null before registering.
+  profileId         String?
+  kind              String?
+  /// assistant (the computer answers), waiting (for a person), with_staff, closed. One open chat per account.
+  status            String           @default("assistant")
+  assignedStaffId   String?
+  assignedStaff     Staff?           @relation("AppChatStaff", fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  /// The person said yes to the assistant (their question goes to the AI company named on the page). Null = never asked it.
+  assistantAgreedAt DateTime?
+  /// What it is about, from a closed list (app-chat.constants.ts): for the numbers page.
+  topic             String?
+  /// asked, unsure, money, angry, assistant_off: why a person was needed.
+  handoverReason    String?
+  /// The assistant's short note for the team.
+  summary           String?
+  /// Since when the customer waits for a person's answer; null when nobody waits.
+  waitingSince      DateTime?
+  firstStaffReplyAt DateTime?
+  closedAt          DateTime?
+  /// customer, staff or quiet (nothing said for a day).
+  closedBy          String?
+  customerReadAt    DateTime?
+  lastMessageAt     DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  messages          AppChatMessage[]
+
+  @@index([status, waitingSince])
+  @@index([accountId, createdAt])
+  @@index([assignedStaffId, status])
+  @@index([createdAt])
+}
+
+model AppChatMessage {
+  id         String    @id @default(uuid())
+  chatId     String
+  chat       AppChat   @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  /// customer, assistant, staff or note (a line from the app itself).
+  sender     String
+  staffId    String?
+  staff      Staff?    @relation("AppChatMessageStaff", fields: [staffId], references: [id], onDelete: SetNull)
+  text       String
+  /// The customer reported this answer of the assistant as wrong or bad (Google Play's AI rule).
+  reportedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([chatId, createdAt])
+  @@index([reportedAt])
+}
+
+model AppInstall {
+  id             String           @id @default(uuid())
+  installationId String           @unique
+  /// How far this phone came: opened, number (a mobile number typed), code_sent, code_ok, signed_in. Never goes back.
+  step           String           @default("opened")
+  stepAt         DateTime         @default(now())
+  firstOpenAt    DateTime         @default(now())
+  lastOpenAt     DateTime         @default(now())
+  /// The number typed, encrypted, only until the account exists (then the account holds it) or 30 days pass.
+  phoneEncrypted String?
+  numberAt       DateTime?
+  accountId      String?
+  account        CustomerAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([firstOpenAt])
+  @@index([step, stepAt])
+  @@index([accountId])
 }
 
 /// A way to sign in to an account: phone (subject = +91 mobile) or google

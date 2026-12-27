@@ -275,7 +275,7 @@ later sign-in is number + PIN with no code. `RUNTIME_SWITCH_APP_SIGNUP_CODE=off`
 | --- | --- | --- |
 | `POST /auth/pin/start` | `{ phone }` | as in §3.1b, plus `codeNeeded: true` with `create_pin` (send a code first) and `resetByCode: true` with `enter_pin` and `locked` ("Forgot PIN" by code) |
 | `POST /auth/pin/code/send` (public) | `{ phone, requestId?, channel?, humanCheckToken? }` | `{ requestId, resendAvailableAt, resendsLeft }`. `requestId` asks again for the same request (after 30 seconds, 3 times). `409 SIGN_IN_BY_PIN` (switch off), `409 CODE_NOT_DELIVERED` (WhatsApp did not take it), `403 PIN_NEEDS_HELP` (blocked), `403 HUMAN_CHECK_REQUIRED`, `429 OTP_LIMIT`, `503 OTP_PAUSED` |
-| `POST /auth/pin/code/check` (public) | `{ phone, requestId, code }` | `{ checked: true }`. Opens **no** session. `400 OTP_INVALID` (+ `attemptsLeft`), `400 OTP_EXPIRED`, `429 OTP_LIMIT` |
+| `POST /auth/pin/code/check` (public) | `{ phone, requestId, code }` | `{ checked: true, found? }`. `found`: the profiles this number opens, `[{ kind: "job_seeker"/"business"/"referral", name, work, area, photoUrl }]` (own ones and the ones the office made), `[]` when there is none, absent when it could not be read. Opens **no** session. `400 OTP_INVALID` (+ `attemptsLeft`), `400 OTP_EXPIRED`, `429 OTP_LIMIT` |
 | `POST /auth/pin/set` | §3.1b + `otpRequestId` | the session answer, with `linked`. `403 PIN_CODE_NEEDED` with no checked code; `400 OTP_EXPIRED` when the code was used, is older than 5 minutes, or belongs to another number or installation |
 
 Rules:
@@ -467,13 +467,19 @@ registering" (C7); turning it off stops sign-up help calls.
 `PUT /me/last-profile` `{ "profileId": "uuid" }` → `204`. Remembers the profile
 Home opens next time (proposal 3.3).
 
+`GET /me/places?q=&lat=&lng=` 🔒 → `{ "places": [{ "name": "JP Nagar 8th Phase", "city": "Bengaluru", "latitude", "longitude" }] }`: up to 25
+named areas across India for a typed word, nearest first when a point is sent. `GET /me/places/around?lat=&lng=` 🔒 →
+`{ "areas": [{ "name", "km" }] }`: the areas within 20 km, so the distance page can say what each distance covers.
+Area names and points © OpenStreetMap contributors, Open Database License 1.0 (https://www.openstreetmap.org/copyright);
+the app says so on its privacy page.
+
 `GET /me/form-options` 🔒 (A) — what the registration and vacancy forms show:
 
 ```json
 {
   "languages": { "app": ["en"], "spokenSuggestions": ["Kannada", "Hindi", "…"] },
   "areas": [{ "name": "Jayanagar", "pincode": "560041", "latitude": 12.93, "longitude": 77.58 }],
-  "trades": [{ "name": "Cook", "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400 }],
+  "trades": [{ "name": "Cook", "category": "Food & hotel", "alsoCalled": ["chef", "commis"], "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400 }],
   "legalMinimumWagePaise": { "unskilled": 2337600, "semi_skilled": 2571400, "skilled": 2828600, "highly_skilled": 3111400 },
   "legalMinimumWageEffectiveFrom": "2026-05-22", "salaryDaysPerMonth": 26, "adultMinimumAge": 18,
   "jobSeeker": { "bestTimeToCall": ["09-12", "12-15", "15-18", "18-21", "09-21"], "shiftPreferences": ["day", "night", "rotational", "any"], "jobTypes": ["full_time", "part_time", "live_in"], "salaryPeriods": ["monthly", "daily"], "maxTrades": 3 },
@@ -905,6 +911,8 @@ or `closed`. The agent's Register button fills "referred by" with the partner.
 | --- | --- | --- |
 | `GET /me/profiles/:profileId/legal?lang=kn` | 🔒 | A |
 | `POST /me/profiles/:profileId/legal/accept` | 🔒 + step-up `accept_terms` | A |
+| `GET /me/profiles/:profileId/permissions` | 🔒 | A |
+| `POST /me/profiles/:profileId/permissions/:purpose` `{ "given": false }` | 🔒 + step-up `permissions` | A |
 
 Every home answer (§7.1–7.3) carries
 `"legal": { "documentKey": "job_seeker_terms", "currentVersion": "1.1", "acceptedVersion": "1.1" | null, "needsReconsent": false }`.
@@ -917,6 +925,10 @@ business.
 `GET …/legal` → `{ "status": { …as above, "noticeVersion", "currentNoticeVersion" }, "document": { "key", "version", "language", "title", "summary": ["…"], "summaryHtml", "bodyHtml", "hash", "noticeVersion", "consents": [{ "purpose", "required", "title", "description", "withdrawal" }] } }`.
 Show the "In short" (`summary`) first and the full text behind "Read the full
 terms"; the ticks are itemised and never pre-ticked.
+
+`GET …/permissions` (job seekers) → `{ "permissions": [{ "purpose": "job_matching", "title", "description", "withdrawal", "required": true, "given": true, "givenAt" }] }`.
+`POST …/permissions/:purpose` takes one back or gives it again and answers the same list. Taking back `job_matching` or
+`call_recording` pauses the profile; giving every needed one again starts it again. The same answer twice asks for no PIN.
 
 `POST …/legal/accept` `{ "purposes": ["job_matching", …], "language": "kn", "textHash": "(document.hash)" }`
 after a step-up for `accept_terms` → `{ "success": true, "version": "1.1" }`.
@@ -1933,8 +1945,12 @@ staff can offer**: staff matching and booking do not read it.
 ```
 { page, pageSize, total, waiting, canSayInterested,
   jobs: [{ id, trade, roleTitle|null, businessKind|null, area|null, salaryMinPaise, salaryMaxPaise, shift|null,
-           workingHours|null, weeklyOff|null, extras: string[], distanceKm, interest }] }
+           workingHours|null, weeklyOff|null, extras: string[], distanceKm, interest }],
+  almost: [{ reason: pay|distance|shift, jobs, payUpToPaise|null, nearestKm|null }] }
 ```
+`almost` (26 Dec 2026): filled only when no job suits. Open jobs in his own work that ONE answer of his keeps away, as counts: his
+lowest pay (`payUpToPaise`, the most any of them pays a month), how far he goes (`nearestKm`, up to 40 km), or his shift.
+A start date that has passed means "now", and someone who can come within 15 days of the start still suits.
 The same suitability as the call agent's "Best matching jobs" (nothing relaxed, salary near misses left out), nearest first. Salaries
 are per month. `distanceKm` is in whole kilometres. `waiting` says why the list is empty:
 
@@ -2093,3 +2109,53 @@ blocked. Nobody looks. A GST or Udyam number passes nothing here. What does not 
 | `POST …/shop-check/places` | `{ text, sessionToken }` → up to 5 `suggestions` (`placeId`, `name`, `secondary`); `enabled: false` without a Google key |
 | `POST …/shop-check` | multipart: `photo`, `captureSource=live_camera`, `latitude`, `longitude`, `accuracyMeters` or `locationStatus`, and `placeId` + `sessionToken` + `placeName`, or `mapsLink` (the short link Share gives) |
 | `POST …/shop-check/call` | no Google Maps place, a home, or "call me": staff call |
+
+## 28. Contact (27 Dec 2026)
+
+`GET /config` gives `chat: true` and `map: { tiles, credit, google }` (picture address with `{z}/{x}/{y}`; the credit must be shown on the map).
+Every route is about the signed-in account's own chat; there is no chat id. All but `unread` and `read` answer with the same page:
+
+`{ "assistant": { "on", "agreed", "company": "Anthropic" }, "team": { "open", "nextOpensAt" }, "unread", "chat": null | { "id", "status", "messages": [{ "id", "sender", "text", "at", "reported", "name" }] } }`
+
+- `status`: `assistant`, `waiting` (for a person), `with_staff`, `closed` (shown so it can be read again; the next message opens a new chat).
+- `sender`: `customer`, `assistant`, `staff` (`name` = first name).
+
+| Route | Body | What |
+|---|---|---|
+| `GET /me/chat` | | the page |
+| `GET /me/chat/unread` | | `{ unread }`: the team's answers not read yet |
+| `POST /me/chat/messages` | `{ text (1-1000), profileId?, language?, assistantAgreed?, toTeam? }` | the assistant answers in the same call (up to 20 s). It is asked only when `assistantAgreed` was sent once; otherwise, or with `toTeam: true`, the chat waits for the team. 60 an hour: `429 LIMIT_REACHED` |
+| `POST /me/chat/person` | | "Talk to our team" |
+| `POST /me/chat/read` | | the team's answers were seen |
+| `POST /me/chat/close` | | "This is solved" |
+| `POST /me/chat/messages/:id/report` | | reports one answer of the assistant |
+
+The person must be told, before the first question to the assistant, that a computer answers and that the question goes to
+Anthropic (`assistant.company`), and say yes. Notification `chat_reply` (`/contact`) goes out with each answer of the team.
+Staff side: `GET /app-chats?view=waiting|assistant|closed`, `GET /app-chats/waiting`, `GET /app-chats/numbers?days=` (CEO), `GET /app-chats/:id`, `POST /app-chats/:id/take|reply|close`.
+
+## 29. The shop on Google, and the agreement at the sign-up (27 Dec 2026)
+
+`GET /config` gives `shopSearch: true` while the server has a Google key, and `map.google: true` while the map pictures are Google's.
+**A place found with Google's search may be shown on a map only when `map.google` is true** (Google's rule); on the OpenStreetMap map
+the app shows the shop as words, with "Google Maps" beside it.
+
+| Route | What |
+|---|---|
+| `POST me/shop-search` | `{ text, sessionToken, latitude?, longitude? }` → up to 5 `suggestions` (`placeId`, `name`, `secondary`). The point is rounded to about 1 km and only puts near shops first |
+| `POST me/shop-search/pick` | `{ placeId, sessionToken }` → `latitude`, `longitude`, `address`, `shopNumber`, `street`, `area`, `city`, `pincode`, `mapsLink` |
+| `GET map-tiles/:z/:x/:y` | one picture of Google's map; public; 404 when there is none (no key, API off, the day's cap) |
+
+`POST me/register/business` takes the `mapsLink`: the shop is then known, and the shop check (§27) asks only for the photo
+(`placeName` is set; send `samePlace=true` with the photo).
+
+**Agreement at the sign-up.** The owner reads the business agreement (`GET /legal/documents/business_agreement?in=app`) on the last step of
+the sign-up and ticks it there. Right after the record is made the app opens its own agreement link and signs with the same text (`POST /consent/submit`
+with `textHash`, the hash of the text shown; 400 when the link holds another text: nothing is signed and the step stays on the home). No selfie or shop photo is asked for this
+signature, and no field visit is requested: the shop check still comes before the first payment. A manager cannot sign.
+
+`GET /legal/documents/business_agreement?in=app` also gives `signupPermissions[]` (`purpose`, `title`, `description`, `required`). They are asked
+apart from the agreement; `POST me/register/business` takes `permissions: [purpose]` and stores each as a consent with its notice version.
+
+`GET me/profiles/:id/people-counts` → `vacancies[]` (`vacancyId`, `suit`, `theyInterested`, `youInterested`, `both`) for the 10 newest live
+vacancies. Counts only; `suit` leaves out the people both sides said yes to, and is kept five minutes. 404 FEATURE_OFF with `app_jobs_and_people` off.

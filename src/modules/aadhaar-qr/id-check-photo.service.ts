@@ -9,6 +9,8 @@ import { WAITING_FOR_TEAM_LEAD } from './team-lead-review';
 export const ID_PHOTO_MAX_DAYS = 30;
 /** Rev 169: a card photo that expired before anyone decided closes the check; the person is asked for a new photo. */
 export const ID_PHOTO_EXPIRED_REASON = 'The photo of the ID card expired before it was checked: take a new photo';
+/** A genuine Aadhaar waiting for the team whose photo could not be read is kept this long. */
+const AADHAAR_WITHOUT_PHOTO_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type IdPhotoKind = 'aadhaar_qr' | 'id_card_photo';
@@ -140,16 +142,18 @@ export class IdCheckPhotoService {
       if (row.kind === 'id_card_photo') await this.closeExpiredCheck(row.subjectType, row.verificationId, now);
       if (await this.deleteOne(row, 'expired', 'system', row.subjectType, now)) deleted += 1;
     }
-    // Pending other IDs whose card photo is already gone (nothing to compare): closed too.
+    // Pending other IDs whose card photo is already gone (nothing to compare): closed too. A genuine Aadhaar whose photo
+    // could not be read never had one: it stays with the team for the same 30 days (26 Dec 2026: it closed the first night).
+    const oldest = now.getTime() - AADHAAR_WITHOUT_PHOTO_DAYS * 24 * 60 * 60 * 1000;
     for (const [subjectType, pending] of [
-      ['job_seeker', await this.prisma.identityVerification.findMany({ where: WAITING_FOR_TEAM_LEAD, select: { id: true }, take: 500 })],
-      ['referral', await this.prisma.referralIdentityVerification.findMany({ where: WAITING_FOR_TEAM_LEAD, select: { id: true }, take: 500 })],
+      ['job_seeker', await this.prisma.identityVerification.findMany({ where: WAITING_FOR_TEAM_LEAD, select: { id: true, vendor: true, createdAt: true }, take: 500 })],
+      ['referral', await this.prisma.referralIdentityVerification.findMany({ where: WAITING_FOR_TEAM_LEAD, select: { id: true, vendor: true, createdAt: true }, take: 500 })],
     ] as const) {
       if (!pending.length) continue;
       const withPhoto = new Set(
         (await this.prisma.idCheckDetail.findMany({ where: { verificationId: { in: pending.map((p) => p.id) }, photoPath: { not: null } }, select: { verificationId: true } })).map((d) => d.verificationId),
       );
-      for (const row of pending) if (!withPhoto.has(row.id)) await this.closeExpiredCheck(subjectType, row.id, now);
+      for (const row of pending) if (!withPhoto.has(row.id) && (row.vendor !== 'uidai_secure_qr' || row.createdAt.getTime() <= oldest)) await this.closeExpiredCheck(subjectType, row.id, now);
     }
     return deleted;
   }

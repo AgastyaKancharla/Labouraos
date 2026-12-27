@@ -5,9 +5,12 @@ import { renderSignedAgreementDocument } from '../consent/business-agreement.tem
 import { renderLegalDocument } from './legal-documents';
 import { legalCompanyFrom, legalNumbersFrom } from './legal-document.service';
 
-/** The current job seeker terms and consent notice (15 Dec 2026: terms 1.4, notice 1.3); OLD_* the versions before. */
-const JS_V = '1.4';
-const NOTICE_V = '1.3';
+/** The current job seeker terms and consent notice (26 Dec 2026: terms 1.5, notice 1.4); OLD_* the versions before. */
+const JS_V = '1.5';
+const NOTICE_V = '1.4';
+/** 26 Dec 2026: only sentences were corrected and shortened; these count as accepting the current ones. */
+const STILL_JS_V = '1.4';
+const STILL_NOTICE_V = '1.3';
 const OLD_JS_V = '1.3';
 const OLD_NOTICE_V = '1.2';
 
@@ -59,6 +62,12 @@ describe('Re-consent (rev 176): who must accept the current version', () => {
     expect((await legalWith({ acceptance: { version: OLD_JS_V, language: 'en', acceptedAt: at, noticeVersion: NOTICE_V } }).service.status('job_seeker', 'js-1')).needsReconsent).toBe(true);
     // Rev 211: everyone who accepted 1.1 under notice 1.2 is asked again.
     expect((await legalWith({ acceptance: { version: OLD_JS_V, language: 'en', acceptedAt: at, noticeVersion: OLD_NOTICE_V } }).service.status('job_seeker', 'js-1')).needsReconsent).toBe(true);
+  });
+
+  it('accepted 1.4 / notice 1.3 (the same deal, longer words): not asked again', async () => {
+    const at = new Date('2026-12-20T10:00:00Z');
+    const status = await legalWith({ acceptance: { version: STILL_JS_V, language: 'en', acceptedAt: at, noticeVersion: STILL_NOTICE_V } }).service.status('job_seeker', 'js-1');
+    expect(status).toMatchObject({ acceptedVersion: STILL_JS_V, currentVersion: JS_V, needsReconsent: false });
   });
 
   it('H1: registration (ticks under the current notice) then the guarantee terms at payment: not asked to re-consent', async () => {
