@@ -55,7 +55,7 @@ def start(apk):
     t=time.time(); d.app_start(PKG); ok=ID('s1-continue').exists(timeout=40); say('first page after',round(time.time()-t,1),'s',ok); shot(apk+'-first')
 def login(role):
     tap('s1-continue'); shot('login',.6)
-    tap(d(text='I already have an account'))
+    tap('s1-login')
     time.sleep(1); shot('number')
     put('s2-phone','9876543210',keep=True); shot('number-keyboard'); hide(); tap('s2-next'); time.sleep(1.2); shot('code')
     if ID('s2-code').exists(timeout=5): put('s2-code','123456',keep=True); time.sleep(1.5); hide()
