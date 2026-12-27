@@ -21,7 +21,7 @@ import { rescheduleSlot } from '../vacancy/interview-change';
 import { RESULT_SOURCE_OWNER_APP } from '../vacancy/interview-result-source';
 import { AppShopCheckService, type ShopCheckNeed } from './app-shop-check.service';
 import {
-  afterMeeting, COUNTED_FOR_SEEKER, isPositionPlan, LIVE_MEETING, MAX_TIMES, POSITION_PAYMENT_TYPE, POSITION_REFUND_KIND, positionOpenForNext, positionPrice,
+  afterMeeting, COUNTED_FOR_SEEKER, isPositionPlan, LIVE_MEETING, MAX_TIMES, moneyBack, POSITION_PAYMENT_TYPE, POSITION_REFUND_KIND, positionOpenForNext, positionPrice,
   waitingForSeekerAnswer, type PositionPlan,
 } from './app-meeting.rules';
 
@@ -103,7 +103,7 @@ export class AppMeetingService {
     });
     const meetings = await this.prisma.appMeeting.findMany({
       where: { matchInterestId: { in: rows.map((r) => r.id) } },
-      include: { position: true },
+      include: { position: { include: { meetings: { select: { id: true, status: true }, orderBy: { createdAt: 'desc' } } } } },
       orderBy: { createdAt: 'desc' },
     });
     const latest = new Map<string, (typeof meetings)[number]>();
@@ -146,7 +146,13 @@ export class AppMeetingService {
             endsAt: interview?.slotEndsAt ?? (review && m.timeChosen ? new Date(m.timeChosen.getTime() + BOOKED_SLOT_MS) : null),
             myAnswer: isBusiness ? m.businessAnswer : m.seekerAnswer,
             ...(isBusiness && profile.role === 'owner' && !profile.branchId
-              ? { plan: m.position.plan, totalPaise: m.position.feePaise + m.position.gstPaise, paid: m.position.paidAt !== null }
+              ? {
+                  plan: m.position.plan, totalPaise: m.position.feePaise + m.position.gstPaise, paid: m.position.paidAt !== null,
+                  // Said once for each position: on the last person picked on it.
+                  moneyBack: m.position.meetings[0]?.id === m.id
+                    ? moneyBack(m.position, m.position.meetings.map((x) => ({ status: x.status, slotStartsAt: x.id === m.id ? interview?.slotStartsAt ?? null : null })), now)
+                    : null,
+                }
               : {}),
             ...(isBusiness ? {} : { needs: { payment: !free && row.jobSeeker.paymentReceivedAt === null, idCheck: !idPassed, idWithTeam: times.get(m.id)?.stopped ?? false } }),
           },
