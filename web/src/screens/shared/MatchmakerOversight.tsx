@@ -54,7 +54,7 @@ export function MatchmakerOversight({ view, loading }: { view: MatchmakerView | 
   const c = view?.counts;
   const columns: Column<RecentResult>[] = [
     { key: 'when', header: 'Recorded', cell: (r) => formatDateTimeIST(r.recordedAt), sortValue: (r) => r.recordedAt },
-    { key: 'iv', header: 'Interview', cell: (r) => `${r.interviewCode} · ${r.candidateFirstName} · ${r.businessName}` },
+    { key: 'iv', header: 'Meeting', cell: (r) => `${r.interviewCode} · ${r.candidateFirstName} · ${r.businessName}` },
     { key: 'res', header: 'Result', cell: (r) => <StatusPill tone={r.result === 'selected' ? 'good' : 'muted'}>{RESULT_LABEL[r.result] ?? r.result}</StatusPill> },
     { key: 'how', header: 'How', cell: (r) => sourceLabel(r.source) },
     { key: 'by', header: 'By', cell: (r) => r.recordedBy?.name ?? 'The owner' },

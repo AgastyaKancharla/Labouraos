@@ -13,7 +13,7 @@ import { CountsLine } from '../_kit/CountsLine';
 import type { CcMoney, CcVerticals } from './useCommandCenter';
 import { LeadsDetail } from './LeadsDetail';
 import './LeadsDetail.css';
-import type { ScoreboardData } from './Scoreboard';
+import type { ScoreboardData } from './scoreboardTypes';
 
 type Q<T> = Pick<UseQueryResult<T>, 'data' | 'isPending' | 'isError'>;
 

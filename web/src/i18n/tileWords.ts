@@ -31,7 +31,7 @@ export const HOME_COUNTS = {
   nearRefund: 'Job seekers who paid and whose 30-day promise ends soon, and businesses whose 15-day promise ends soon. Always right now, not tied to the days chosen.',
   shopVisits: 'Shop visits saved by field agents in these days, each with photo, selfie and GPS.',
   businessesSigned: 'Businesses whose owner signed the agreement on the link in these days.',
-  vacanciesAdded: 'Vacancies saved in these days, whatever their status, and the people they need. "Open now" is a different group.',
+  vacanciesAdded: 'Vacancies saved in these days, whatever their status, and the people they need. "To fill now" is a different group.',
   vacanciesFilled: 'Vacancies whose placement fee was paid in these days.',
   workersLeft: 'Workers who joined and then stopped working: replacement claims raised in these days.',
   inPool: 'Job seekers who paid and are free to be matched now. All days.',

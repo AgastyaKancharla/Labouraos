@@ -54,7 +54,7 @@ describe('Registration status on the call agent profile (CA04)', () => {
     const panel = await screen.findByTestId('registration-status');
     // Owner, 20 Dec 2026: the steps are in the tracker at the top; this compact section keeps the rest.
     expect(screen.getByRole('heading', { name: 'Consent and ID' })).toBeInTheDocument();
-    expect(within(panel).getByText('Verified by OTP')).toBeInTheDocument();
+    expect(within(panel).getByText('Checked with a code')).toBeInTheDocument();
     expect(within(panel).getByText('Consent (3 of 4)')).toBeInTheDocument();
     expect(within(panel).getByText('ID check')).toBeInTheDocument();
     expect(within(panel).getByText('Pending')).toBeInTheDocument();
@@ -96,7 +96,7 @@ describe('Registration status on the call agent profile (CA04)', () => {
     renderScreen(<Profile />, bizOpts);
     const panel = await screen.findByTestId('registration-status');
     expect(within(panel).getAllByText("Waiting for the Team Lead's check (Anil)").length).toBeGreaterThan(0);
-    expect(within(panel).getByText(/onboarded by Kavya/)).toBeInTheDocument();
+    expect(within(panel).getByText(/registered by Kavya/)).toBeInTheDocument();
     expect(panel.textContent).not.toMatch(/· by /);
     // The signing method is not claimed (an owner may sign by number proof instead of a code).
     expect(panel.textContent).not.toMatch(/, OTP/);

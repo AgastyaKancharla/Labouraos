@@ -9,7 +9,7 @@ const PURPOSE: Record<string, string> = {
   revisit: 'Revisit',
   follow_up: 'Follow-up, no vacancy yet',
   business_signup: 'Signed up in the app, check visit',
-  interview_attendance: 'Interview at the shop',
+  interview_attendance: 'Meeting at the shop',
 };
 
 const OUTCOME: Record<string, string> = {

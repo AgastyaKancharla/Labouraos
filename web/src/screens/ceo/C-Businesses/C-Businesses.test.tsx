@@ -62,7 +62,7 @@ describe('CEO Businesses list (18 Dec)', () => {
     });
     renderScreen(<BusinessDetail />, { portal: 'ceo', path: '/ceo/businesses/b11', route: '/ceo/businesses/:id' });
     expect(await screen.findByText(/^Visited · waiting for owner to sign · Harshith Gururaj's account/)).toBeInTheDocument();
-    expect(screen.getByText('Open vacancies · 3 positions')).toBeInTheDocument();
+    expect(screen.getByText('Open vacancies · 3 people needed')).toBeInTheDocument();
     expect(screen.getByText('2 waiting for owner')).toBeInTheDocument();
   });
 

@@ -29,7 +29,7 @@ export function PersonWorkLines({ p, job, now }: { p: Pick<WorkPerson, 'minSalar
           {chips.map((c) => <span key={c} className="mt-pill mt-info" data-testid="mark-chip">{c}</span>)}
           {(p.liveInterviews ?? 0) > 0 && (
             <span className="mt-pill mt-info" data-testid="other-interview">
-              {p.liveInterviews === 1 ? 'Has another interview booked' : `Has ${p.liveInterviews} other interviews booked`}
+              {p.liveInterviews === 1 ? 'Has another meeting fixed' : `Has ${p.liveInterviews} other meetings fixed`}
             </span>
           )}
         </span>

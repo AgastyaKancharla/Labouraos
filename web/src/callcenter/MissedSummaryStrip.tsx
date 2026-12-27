@@ -51,7 +51,7 @@ export const STAGES: { key: StageKey; label: string; hint: string; color: string
   { key: 'waiting', label: 'Waiting for reply', hint: 'We wrote in the last 24 hours', color: '#1d4ed8' },
   { key: 'noReply24h', label: 'No reply after 24 hours', hint: 'We wrote more than 24 hours ago and they have not replied', color: '#b45309' },
   { key: 'triedNoAnswer', label: 'Tried, no answer', hint: 'We rang and nobody picked up', color: '#c2410c' },
-  { key: 'notTouched', label: 'Not touched yet', hint: 'No call and no message from us', color: '#b91c1c' },
+  { key: 'notTouched', label: 'Waiting for us', hint: 'No call and no message from us yet', color: '#b91c1c' },
 ];
 
 const stageTotal = (st: MissedStages) => STAGES.reduce((n, s) => n + st[s.key], 0);
@@ -105,20 +105,20 @@ function DayCard({ title, d, officeHours, id }: { title: string; d: MissedDayStr
             <h4>Needs us now</h4>
             <dl>
               <div data-testid="strip-untouched">
-                <dt>Not touched yet</dt>
+                <dt>Waiting for us</dt>
                 <dd className={st.notTouched > 0 ? 'mcb-hot' : undefined}>{st.notTouched}</dd>
               </div>
               <div data-testid="strip-inChat">
                 <dt>
-                  In chat, waiting for us
+                  In chat, they wrote last
                   <span className="mcb-hint">They wrote last and we have not answered. These people are also counted above.</span>
                 </dt>
                 <dd className={d.inChatWaitingForUs > 0 ? 'mcb-hot' : undefined}>{d.inChatWaitingForUs}</dd>
               </div>
               <div data-testid="strip-oldest">
                 <dt>
-                  Oldest untouched
-                  <span className="mcb-hint">How long the longest-waiting person has had nothing from us</span>
+                  Waiting longest
+                  <span className="mcb-hint">How long the person who has waited longest has had nothing from us</span>
                 </dt>
                 <dd className={d.oldestUntouchedHours !== null ? 'mcb-hot' : undefined}>{waitText(d.oldestUntouchedHours)}</dd>
               </div>

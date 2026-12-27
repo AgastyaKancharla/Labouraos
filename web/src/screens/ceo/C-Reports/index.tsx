@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { KeptReportsBar, TeamWeeks, WeekTable, useKeptReport, type WeeklyResponse } from '../../manager/_kit/weekly';
+import { KeptWeekStrip, SavedReportsLink, TeamWeeks, WeekTable, useKeptReport, type WeeklyResponse } from '../../manager/_kit/weekly';
 import { Button } from '../../../components/Button';
+import { RowMenu } from '../../../components/RowMenu';
 import { Tabs } from '../../../components/Tabs';
 import { RegistrationsTab } from './RegistrationsTab';
 import { Card } from '../../../components/Card';
@@ -217,18 +218,21 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
         }}
         actions={
           <div className="ceo-actions">
-            <Button onClick={downloadPdf} disabled={!d}>
-              Download PDF
-            </Button>
-            <Button onClick={downloadExcel} disabled={!d}>
-              Download Excel
-            </Button>
-            <Button onClick={() => void governmentExport()}>Government placement export</Button>
+            <SavedReportsLink week={week} onWeek={openWeek} />
+            <RowMenu label="Download" name="Reports" testId="reports-download">
+              <Button onClick={downloadPdf} disabled={!d}>
+                PDF
+              </Button>
+              <Button onClick={downloadExcel} disabled={!d}>
+                Excel
+              </Button>
+              <Button onClick={() => void governmentExport()}>Government placement export</Button>
+            </RowMenu>
           </div>
         }
       />
       {tabs}
-      <KeptReportsBar week={week} onWeek={openWeek} sentAt={kept.data?.sentAt} />
+      <KeptWeekStrip week={week} onWeek={openWeek} sentAt={kept.data?.sentAt} />
       {query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (

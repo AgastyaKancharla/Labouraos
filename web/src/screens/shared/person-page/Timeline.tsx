@@ -60,7 +60,7 @@ export function lineOf(e: TimelineEvent): Line {
     case 'status':
       return { icon: '🏷', title: e.from ? `Status: ${words(e.from)} to ${words(e.to)}` : `Status: ${words(e.to)}`, detail: [e.reason, e.staffName ? `by ${e.staffName}` : ''].filter(Boolean).join(' · ') || null, tone: 'plain' };
     case 'interview':
-      return { icon: '🗓', title: `Interview with ${e.with}: ${words(e.status)}`, detail: `${formatDateTimeIST(e.slotAt)}${e.staffName ? ` · booked by ${e.staffName}` : ''}`, tone: 'plain' };
+      return { icon: '🗓', title: `Meeting with ${e.with}: ${words(e.status)}`, detail: `${formatDateTimeIST(e.slotAt)}${e.staffName ? ` · booked by ${e.staffName}` : ''}`, tone: 'plain' };
     case 'match':
       return { icon: '🤝', title: `Matched with ${e.with}`, detail: e.staffName ? `shown by ${e.staffName}` : null, tone: 'plain' };
     case 'registered':

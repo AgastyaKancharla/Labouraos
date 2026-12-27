@@ -28,7 +28,7 @@ export const callAgentEn = {
   'ca.stat.callsReceived': 'Received',
   'ca.stat.missed': 'Missed {missed}',
   'ca.stat.talkTime': 'Talk time',
-  'ca.stat.production': 'Production',
+  'ca.stat.production': 'Hours worked',
   'ca.stat.registrations': 'Registrations',
   'ca.stat.interviews': 'Interviews booked',
   'ca.stat.teamAvg': 'team avg {value}',

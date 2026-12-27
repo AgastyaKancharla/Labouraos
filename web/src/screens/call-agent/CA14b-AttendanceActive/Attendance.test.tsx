@@ -86,7 +86,7 @@ describe('Call agent attendance (CA14, CA14b, CA14c, CA14d)', () => {
     expect(screen.getAllByText('9:31 AM').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Shift 9:30 AM – 6:30 PM · On time')).toBeInTheDocument();
     expect(screen.getByText('3h 34m')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Production' })).toHaveAttribute('aria-valuenow', '45');
+    expect(screen.getByRole('progressbar', { name: 'Hours worked' })).toHaveAttribute('aria-valuenow', '45');
     expect(screen.getByText('Lunch 0m of 30m · meetings 25m')).toBeInTheDocument();
     expect(screen.getByText('Start of day, On call, After-call work and Idle are set automatically.')).toBeInTheDocument();
 
@@ -141,7 +141,7 @@ describe('Call agent attendance (CA14, CA14b, CA14c, CA14d)', () => {
     signInAs('call_agent');
     renderScreen(<Attendance />, path);
     expect(await screen.findByText('Day ended · 6:42 PM')).toBeInTheDocument();
-    expect(screen.getByText('Production (incl. 25m meetings)')).toBeInTheDocument();
+    expect(screen.getByText('Hours worked (incl. 25m meetings)')).toBeInTheDocument();
     expect(screen.getByText('8h 06m ✓')).toBeInTheDocument();
     expect(screen.getByText('15m + 15m')).toBeInTheDocument();
     expect(screen.getByText('30m')).toBeInTheDocument();

@@ -87,7 +87,7 @@ describe('Businesses graph strip', () => {
     renderScreen(<BusinessesList />, { portal: 'ceo', path: '/ceo/businesses' });
 
     await within(strip()).findByRole('heading', { name: 'New businesses per day' });
-    expect(summaryText()).toBe('Last 14 days: 19 businesses added · 11 signed · 28 openings added · 6 payments · ₹2,994 received (before refunds)');
+    expect(summaryText()).toBe('Last 14 days: 19 businesses added · 11 signed · 28 people needed on new vacancies · 6 payments · ₹2,994 received (before refunds)');
     expect(m.calls('GET /ceo/graphs/businesses')[0].query.get('days')).toBe('14');
     expect(m.calls('GET /ceo/graphs/businesses')[0].query.get('section')).toBeNull();
 
@@ -145,7 +145,7 @@ describe('Businesses graph strip', () => {
     await within(s).findByText('Businesses that paid: 5');
     expect(m.calls('GET /team-lead/graphs/businesses')[0].query.get('section')).toBe('team');
     expect(m.calls('GET /team-lead/graphs/businesses')[0].query.get('days')).toBe('14');
-    expect(summaryText()).toBe('Last 14 days: 19 businesses added · 11 signed · 28 openings added · 6 payments');
+    expect(summaryText()).toBe('Last 14 days: 19 businesses added · 11 signed · 28 people needed on new vacancies · 6 payments');
     expect(s.textContent).not.toContain('₹');
     expect(s.textContent).not.toContain('before refunds');
     expect(within(s).queryByRole('group', { name: 'Show payments as' })).toBeNull();
@@ -166,7 +166,7 @@ describe('Businesses graph strip', () => {
     expect(within(s).queryByRole('group', { name: 'Show payments as' })).toBeNull();
   });
 
-  it('BZ-2 shows both the openings added per day and the by-trade bars', async () => {
+  it('BZ-2 shows both the people needed on new vacancies per day and the by-trade bars', async () => {
     signInAs('ceo');
     mockApi({ 'GET /ceo/businesses': listAnswer, 'GET /ceo/graphs/businesses': answer(14, true) });
     renderScreen(<BusinessesList />, { portal: 'ceo', path: '/ceo/businesses' });
@@ -174,15 +174,15 @@ describe('Businesses graph strip', () => {
     const bz2 = await within(s).findByRole('region', { name: 'Vacancies' });
     // daily openings
     const labels = within(bz2).getAllByRole('img').map((e) => e.getAttribute('aria-label') ?? '');
-    expect(labels.some((l) => l.startsWith('Openings added per day') && l.includes('23 Dec (today so far): 5 openings added'))).toBe(true);
-    expect(within(bz2).getByText('Last 14 days: 28 openings in 7 vacancies.')).toBeInTheDocument();
+    expect(labels.some((l) => l.startsWith('People needed on new vacancies per day') && l.includes('23 Dec (today so far): 5 people needed (new vacancies)'))).toBe(true);
+    expect(within(bz2).getByText('Last 14 days: 7 vacancies · 28 people needed.')).toBeInTheDocument();
     // by trade, right now
     expect(within(bz2).getByText('By trade, right now')).toBeInTheDocument();
     expect(labels.some((l) => l.startsWith('Vacancies by trade') && l.includes('Plumber: 12 in all (9 open, 3 waiting for the owner or a check)'))).toBe(true);
-    expect(within(bz2).getByText('12 openings · 7 vacancies')).toBeInTheDocument();
-    expect(within(bz2).getByText('1 opening · 1 vacancy')).toBeInTheDocument();
+    expect(within(bz2).getByText('7 vacancies · 12 people needed')).toBeInTheDocument();
+    expect(within(bz2).getByText('1 vacancy · 1 person needed')).toBeInTheDocument();
     expect(Array.from(bz2.querySelectorAll('.sbars-name')).some((n) => n.textContent === 'Other trades')).toBe(true); // an older server still sends only the top trades and the lump
-    expect(within(bz2).getByText('4 openings · 2 vacancies')).toBeInTheDocument();
+    expect(within(bz2).getByText('2 vacancies · 4 people needed')).toBeInTheDocument();
     // legend names both parts
     const legend2 = bz2.querySelector('.chart-legend') as HTMLElement;
     expect(within(legend2).getByText('Open')).toBeInTheDocument();
@@ -234,7 +234,7 @@ describe('Businesses graph strip', () => {
     expect(within(s).getByText('No vacancies yet.')).toBeInTheDocument();
     expect(within(s).getByText('No payments in the last 14 days.')).toBeInTheDocument();
     expect(within(s).queryByText(/Businesses that paid/)).toBeNull();
-    expect(summaryText()).toBe('Last 14 days: 0 businesses added · 0 signed · 0 openings added · 0 payments');
+    expect(summaryText()).toBe('Last 14 days: 0 businesses added · 0 signed · 0 people needed on new vacancies · 0 payments');
   });
 
   it('a 500 shows the error line with Retry and the list under it still renders', async () => {

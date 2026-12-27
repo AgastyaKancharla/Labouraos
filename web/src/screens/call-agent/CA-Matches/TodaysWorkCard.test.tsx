@@ -23,14 +23,14 @@ const routes = {
 };
 
 describe("Today's matches shows the vacancy work card", () => {
-  it('a call agent: header, big distance, tries, other interviews, Call, WhatsApp and Result for the person; Call owner and WhatsApp owner for the shop', async () => {
+  it('a call agent: header, big distance, tries, other meetings, Call, WhatsApp and Result for the person; Call owner and WhatsApp owner for the shop', async () => {
     mockApi(routes);
     signInAs('call_agent');
     renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
     const row = await screen.findByTestId('today-person');
     expect(within(row).getByTestId('distance')).toHaveTextContent('6.2 km straight line');
     expect(within(row).getByTestId('tries')).toHaveTextContent('Tried 1 time, last 20 Dec 11:40 AM');
-    expect(within(row).getByTestId('other-interview')).toHaveTextContent('Has 2 other interviews booked');
+    expect(within(row).getByTestId('other-interview')).toHaveTextContent('Has 2 other meetings fixed');
     expect(within(row).getByRole('button', { name: '☎ Call' })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: '💬 WhatsApp' })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Result for Ravi' })).toBeInTheDocument();

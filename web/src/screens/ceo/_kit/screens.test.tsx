@@ -447,7 +447,7 @@ describe('4 Dec 2026 (live test): vacancy filled count', () => {
     signInAs('ceo');
     renderScreen(<VacancyDetail />, { portal: 'ceo', path: '/ceo/vacancies/v1', route: '/ceo/vacancies/:id', now: NOW });
     expect(await screen.findByText(/Sri Sai Tea Stall · .* · 1 of 2 filled · open 1 day · 1 candidate in the trade\./)).toBeInTheDocument();
-    expect(screen.getByText(/2 positions · 1 of 2 filled/)).toBeInTheDocument();
+    expect(screen.getByText(/2 people needed · 1 of 2 filled/)).toBeInTheDocument();
     expect(screen.queryByText(/1 candidates/)).not.toBeInTheDocument();
   });
 });
