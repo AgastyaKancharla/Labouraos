@@ -7,6 +7,7 @@ import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.cloc
 import { CustomerScopeService, type ScopedProfile } from '../../common/customer-auth/customer-scope.service';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { refundGuaranteeDeadline } from '../../common/money/money';
+import { DeletionBlockerCode, linkedRecords, MoneyFlags, PROFILE_SELECT, recordBlockers, RecordKind } from './customer-account-closure';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { publicPageLink } from '../../common/public-pages';
 import { ConsentLinkService } from '../consent/consent-link.service';
@@ -20,6 +21,9 @@ import { CustomerSignInService } from '../customer-account/customer-sign-in.serv
 import { CustomerHomeService } from './customer-home.service';
 
 type Body = Record<string, unknown>;
+
+/** What a deletion keeps (tax and company law). */
+export const KEPT_BY_LAW = ['payments', 'invoices', 'refunds', 'payouts'] as const;
 
 const CALLBACK_TOPICS = ['signup', 'payment', 'interview', 'refund', 'payout', 'vacancy', 'profile_change', 'other'] as const;
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -284,9 +288,26 @@ export class CustomerRequestsService {
       completesAfterRefund: owed,
       warningRequired: running || owed,
       proof,
-      keptByLaw: ['payments', 'invoices', 'refunds', 'payouts'],
+      keptByLaw: [...KEPT_BY_LAW],
       openRequest: open,
+      ...(await this.deleteAtOnce(accountId, { guaranteeRunning: running, refundOwed: owed }, open?.status ?? null)),
     };
+  }
+
+  /**
+   * Can the account be deleted at once, and if not, why (codes only; the app has the words). The same checks as
+   * the CEO's desk. A running guarantee is not a blocker here: the person accepts losing it with the tick.
+   */
+  private async deleteAtOnce(accountId: string, flags: MoneyFlags, openStatus: string | null) {
+    const profiles = await this.prisma.customerProfile.findMany({ where: { accountId }, orderBy: { createdAt: 'asc' }, select: PROFILE_SELECT });
+    const blockers = new Map<string, { code: DeletionBlockerCode; profileKind: RecordKind }>();
+    for (const record of linkedRecords(profiles, null)) {
+      for (const { code } of await recordBlockers(this.prisma, accountId, record, { flags, guaranteeAcknowledged: true, now: this.clock.now() })) {
+        blockers.set(`${record.kind}:${code}`, { code, profileKind: record.kind });
+      }
+    }
+    // A request the team has already started on is theirs to finish.
+    return { canDeleteNow: blockers.size === 0 && openStatus !== 'in_progress', blockers: [...blockers.values()] };
   }
 
   async requestDeletion(accountId: string, sessionId: string, body: Body) {
@@ -351,10 +372,14 @@ export class CustomerRequestsService {
       throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'There is no deletion request that can still be cancelled');
     }
     const now = this.clock.now();
-    await this.prisma.$transaction([
-      this.prisma.customerDeletionRequest.update({ where: { id: open.id }, data: { status: 'cancelled', cancelledAt: now } }),
-      this.prisma.customerAccount.update({ where: { id: accountId }, data: { status: 'active' } }),
-    ]);
+    await this.prisma.$transaction(async (tx) => {
+      // Conditional: a request the team (or "Delete now") claimed a moment ago is no longer cancelled.
+      const cancelled = await tx.customerDeletionRequest.updateMany({ where: { id: open.id, status: 'requested' }, data: { status: 'cancelled', cancelledAt: now } });
+      if (cancelled.count !== 1) {
+        throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'There is no deletion request that can still be cancelled');
+      }
+      await tx.customerAccount.update({ where: { id: accountId }, data: { status: 'active' } });
+    });
     await this.audit.log({ actorId: `customer:${accountId}`, action: 'customer.deletion_cancelled', entityType: 'customer_account', entityCode: accountId });
     return { id: open.id, status: 'cancelled' };
   }
