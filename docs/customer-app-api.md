@@ -1961,21 +1961,39 @@ staff can offer**: staff matching and booking do not read it.
 ```
 { page, pageSize, total, waiting, canSayInterested,
   jobs: [{ id, trade, roleTitle|null, businessKind|null, area|null, salaryMinPaise, salaryMaxPaise, shift|null,
-           workingHours|null, weeklyOff|null, extras: string[], distanceKm, interest }],
+           workingHours|null, weeklyOff|null, extras: string[], distanceKm|null, fits, notes: [note], interest }],
+  otherOpenings: [ the same job card ],
   almost: [{ reason: pay|distance|shift, jobs, payUpToPaise|null, nearestKm|null }] }
 ```
-`almost` (26 Dec 2026): filled only when no job suits. Open jobs in his own work that ONE answer of his keeps away, as counts: his
-lowest pay (`payUpToPaise`, the most any of them pays a month), how far he goes (`nearestKm`, up to 40 km), or his shift.
-**A person's start date hides nothing in these lists (owner, 28 Dec 2026)** while `app_interviews` is on: not a job, not
-a person, not the `almost` lines or the pair check. With it off, a passed start date means "now" and someone who can come
-within 15 days of the start still suits. The office's own matching keeps that rule either way.
-The same suitability as the call agent's "Best matching jobs" (nothing relaxed, salary near misses left out), nearest first. Salaries
-are per month. `distanceKm` is in whole kilometres. `waiting` says why the list is empty:
+**Never a dead end (owner, 28 Dec 2026).** These lists, the people list, the pair check and Interested work the same way,
+whether `app_interviews` is on or off. The office's matching is not changed.
+
+- **Every open job in any of his works is listed.** Distance, pay, shift, start date and kind of job never hide one.
+  The other way round, a business sees every allowed person who does the work.
+- **Order:** `fits: true` first (nearest, then best paid), then the rest by nearest, then newest. A missing map point:
+  shown, `distanceKm: null`, `fits: false`, last. Paging and `total` cover the whole list.
+- **`fits`** is true when distance, pay and shift are all within what was asked (for the people list, the start date too).
+- **`notes`** says what is outside, and can be empty even when `fits` is false (no map point, no pay or shift saved):
+  - `{ code: 'distance', distanceKm, limitKm }`
+  - `{ code: 'pay', payUpToPaise, wantedPaise }` (a month: the most the job pays, and the least the person asked)
+  - `{ code: 'shift', shift }` (the job's shift in the jobs list, the person's choice in the people list)
+  - `{ code: 'start', date }` (people list only: a late start never counts against a job seeker's own list)
+- **Still never shown:** no permission (job matching and profile sharing), under 18 or no date of birth, banned, closed or
+  erased people, a business that may not hire now (suspended, paused, turned down, unpaid where the fee gates it), store
+  review records, someone the business said no to or marked "not for this job", a job he declined or has an interview
+  offered or fixed for, closed or full vacancies, and a language, licence, age or gender the business requires.
+- **`otherOpenings`** (first page; empty otherwise): when no job of his works is listed, up to 10 open jobs of other works,
+  nearest first. Interested on one answers `409 WORK_NOT_ADDED` until the work is added to his details.
+- **`almost`** (for older apps; first page): filled only when no job fits. Counts of the jobs ONE answer keeps from
+  fitting: his lowest pay (`payUpToPaise`), how far he goes (`nearestKm`, up to 40 km) or his shift. Those jobs are also in
+  `jobs`.
+
+Salaries are per month. `distanceKm` is in whole kilometres, rounded up when beyond his limit.
 
 | waiting | why |
 | --- | --- |
 | `consent` | job matching or profile sharing consent is not given (or the first consent step is not finished) |
-| `details` | no listed work, no area or location, or no travel distance on file |
+| `details` | no listed work on file |
 | `placed` | already in a job |
 | `offer_open` | an interview offer is waiting or booked, or a selection is under way |
 | `paused` | paused, deactivated, closed, refunded, banned, details under review, under 18, or the account is being deleted |
@@ -1988,22 +2006,24 @@ Never sent: the business's name, address, pin, phone, contact person, licence or
 ### People for a vacancy
 ```
 { page, pageSize, total, waiting,
-  people: [{ ref, firstName, age|null, trade, yearsExperience|null, languages: string[], distanceKm, shift|null, availableFrom|null, interest }] }
+  people: [{ ref, firstName, age|null, trade, yearsExperience|null, languages: string[], distanceKm|null, shift|null,
+             availableFrom|null, fits, notes: [note], interest }] }
 ```
 `availableFrom` (28 Dec 2026): the day the person says they can join, `YYYY-MM-DD`, or `null`. Show it: it can be later
 than the vacancy's start date.
-Exactly the people staff matching returns as matches for this vacancy, in the same order, and only while the business may see
-candidates (`businessCandidateAccess`). `waiting`: `not_confirmed` (the vacancy waits for the contact person), `not_approved` (the
+
+Those who fit come first, in the office matching's order; then everyone else who does the work, marked with `fits` and
+`notes` (above). Only while the business may see candidates (`businessCandidateAccess`). `waiting`: `not_confirmed` (the vacancy waits for the contact person), `not_approved` (the
 business is not verified, or the vacancy waits for the Team Lead), `fee_due` (the ₹499 comes first), `paused` (paused or suspended),
 `full`, `closed`. `ref` is random and belongs to this person on this vacancy only (`MatchInterest.ref`, the row is made when the
 person is first listed). Never sent: surname, phone, address or home area, date of birth, photo, score, hits, priority, days left,
-refund state, salary wish, ID data, JS code, near misses or left-out counts. At most 60 openings an hour per account (pages count),
+refund state, salary wish (except `wantedPaise` in a pay note), ID data, JS code, near misses or left-out counts. At most 60 openings an hour per account (pages count),
 then `429 LIMIT_REACHED`.
 
 ### Interested
 `interest`: `none`, `you`, `other_side`, `both`.
 - `POST` → `200 { interest: 'you' | 'both' }`. Saying it again changes nothing. The pair is checked again with the staff matching
-  rules first: `409 SIGN_UP_NOT_FINISHED` (job seeker not active yet), `409 NO_LONGER_SUITABLE` (also for an unknown `ref`, or a
+  rules first (a job that does not fit is allowed): `409 SIGN_UP_NOT_FINISHED` (job seeker not active yet), `409 WORK_NOT_ADDED` (a job from `otherOpenings`), `409 NO_LONGER_SUITABLE` (also for an unknown `ref`, or a
   pair staff closed).
 - `DELETE` → `200 { interest: 'none' | 'other_side' }`, only while not `both`; then `409 ALREADY_BOTH`.
 - `404 PROFILE_NOT_FOUND`, `404 VACANCY_NOT_FOUND`, `409 DELETION_PENDING` as on the other routes.

@@ -151,7 +151,7 @@ describe('Laboura app: jobs, people and Interested (API and database)', () => {
     await prisma.jobSeeker.update({ where: { id: seekerId }, data: { status: 'active', guaranteeStartsAt: new Date() } });
     const list = (await get('owner', peoplePath()).expect(200)).body;
     expect(list.people).toHaveLength(1);
-    expect(Object.keys(list.people[0]).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'interest', 'languages', 'ref', 'shift', 'trade', 'yearsExperience']);
+    expect(Object.keys(list.people[0]).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'notes', 'ref', 'shift', 'trade', 'yearsExperience']);
     expect(list.people[0]).toMatchObject({ firstName: 'Ravi', interest: 'none' });
     expect(JSON.stringify(list)).not.toMatch(new RegExp(`Ravi Interested|${seekerId}|JS-IN|Home Area`));
     expect((await get('stranger', jobsPath()).expect(404)).body.code).toBe('PROFILE_NOT_FOUND');
@@ -159,6 +159,18 @@ describe('Laboura app: jobs, people and Interested (API and database)', () => {
     // Staff matching lists the same person and never marks or stores anything.
     const staff = await app.get(MatchingService).match(vacancyId, { page: 1 });
     expect(staff.matches.map((m) => m.jobSeekerId)).toEqual([seekerId]);
+  });
+
+  it('28 Dec: a job of another work is shown when his own has none, and Interested there is refused with WORK_NOT_ADDED', async () => {
+    const otherTrade = await prisma.trade.create({ data: { name: `${tradeName} Other`, nameKey: tradeKey(`${tradeName} Other`), category: 'test', salaryMinPaise: 1000000, salaryMaxPaise: 2500000, fresherMinPaise: 1000000, fresherMaxPaise: 1500000 } });
+    const trade = await prisma.jobSeekerTrade.findFirstOrThrow({ where: { jobSeekerId: seekerId } });
+    await prisma.jobSeekerTrade.update({ where: { id: trade.id }, data: { trade: otherTrade.name } });
+    const jobs = (await get('seeker', jobsPath()).expect(200)).body;
+    expect(jobs).toMatchObject({ total: 0, jobs: [] });
+    expect(jobs.otherOpenings).toContainEqual(expect.objectContaining({ id: vacancyId, trade: tradeName, interest: 'none' }));
+    expect((await post('seeker', `${jobsPath()}/${vacancyId}/interest`).expect(409)).body.code).toBe('WORK_NOT_ADDED');
+    await prisma.jobSeekerTrade.update({ where: { id: trade.id }, data: { trade: trade.trade } });
+    await prisma.trade.delete({ where: { id: otherTrade.id } });
   });
 
   it('said, taken back, then both at the same moment: one task, both told, and it cannot be taken back', async () => {

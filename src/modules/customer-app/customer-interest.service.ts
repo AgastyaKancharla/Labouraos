@@ -96,6 +96,24 @@ export class CustomerInterestService {
       hiddenVacancyIds: rows.filter((r) => r.status === 'closed' || over.has(r.id)).map((r) => r.vacancyId),
     }));
     const byVacancy = new Map(rows.map((r) => [r.vacancyId, r]));
+    // Written out field by field: nothing else about the business or the vacancy can slip through.
+    const card = (job: (typeof list.jobs)[number]) => ({
+      id: job.vacancyId,
+      trade: job.trade,
+      roleTitle: job.roleTitle,
+      businessKind: job.businessKind,
+      area: job.area,
+      salaryMinPaise: job.salaryMinPaise,
+      salaryMaxPaise: job.salaryMaxPaise,
+      shift: job.shift,
+      workingHours: job.workingHours,
+      weeklyOff: job.weeklyOff,
+      extras: job.extras,
+      distanceKm: job.distanceKm,
+      fits: job.fits,
+      notes: job.notes,
+      interest: interestFor('job_seeker', byVacancy.get(job.vacancyId)),
+    });
     return {
       page: list.page,
       pageSize: list.pageSize,
@@ -103,22 +121,9 @@ export class CustomerInterestService {
       waiting: list.waiting,
       canSayInterested: list.canSayInterested,
       almost: list.almost ?? [],
-      // Written out field by field: nothing else about the business or the vacancy can slip through.
-      jobs: list.jobs.map((job) => ({
-        id: job.vacancyId,
-        trade: job.trade,
-        roleTitle: job.roleTitle,
-        businessKind: job.businessKind,
-        area: job.area,
-        salaryMinPaise: job.salaryMinPaise,
-        salaryMaxPaise: job.salaryMaxPaise,
-        shift: job.shift,
-        workingHours: job.workingHours,
-        weeklyOff: job.weeklyOff,
-        extras: job.extras,
-        distanceKm: job.distanceKm,
-        interest: interestFor('job_seeker', byVacancy.get(job.vacancyId)),
-      })),
+      jobs: list.jobs.map(card),
+      /** Only when no job of his works is open to him: jobs of other works. "Interested" there needs the work added first. */
+      otherOpenings: (list.otherOpenings ?? []).map(card),
     };
   }
 
@@ -161,6 +166,8 @@ export class CustomerInterestService {
         languages: person.languages,
         distanceKm: person.distanceKm,
         shift: person.shift,
+        fits: person.fits,
+        notes: person.notes,
         availableFrom: person.availableFrom,
         interest: interestFor('business', row),
       });
@@ -250,6 +257,9 @@ export class CustomerInterestService {
     const check = await this.matching.appPairCheck(vacancy.id, jobSeekerId, { freeMatching: paidInterviews });
     if (side === 'job_seeker' && check === 'sign_up_not_finished') {
       throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.SIGN_UP_NOT_FINISHED, 'Finish your sign-up first. Then you can tap Interested.');
+    }
+    if (side === 'job_seeker' && check === 'work_not_added') {
+      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.WORK_NOT_ADDED, 'Add this work to your details first. Then you can tap Interested.');
     }
     if (check !== 'suitable') throw noLongerSuitable();
 

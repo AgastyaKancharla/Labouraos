@@ -74,6 +74,8 @@ export const CUSTOMER_ERROR_CODES = {
   SIGN_UP_NOT_FINISHED: 'SIGN_UP_NOT_FINISHED',
   /** The job seeker and the vacancy no longer pass the matching rules (409): load the list again. */
   NO_LONGER_SUITABLE: 'NO_LONGER_SUITABLE',
+  // Interested on a job of a work he has not added ("other openings", 28 Dec 2026).
+  WORK_NOT_ADDED: 'WORK_NOT_ADDED',
   /** Both already said Interested, so it cannot be taken back in the app (409): Laboura calls both. */
   ALREADY_BOTH: 'ALREADY_BOTH',
   /** Paying in the app is off (switch app_upi_payment; `GET /config` says appPayments: false): no request is made (409). */

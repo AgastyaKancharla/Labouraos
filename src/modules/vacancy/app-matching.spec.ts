@@ -79,9 +79,10 @@ describe('MatchingService: the Laboura app lists', () => {
     it('both lists and the pair check agree at the edge of his travel distance', async () => {
       for (let i = 0; i < 25; i += 1) {
         const { service } = setup({ seekers: [seeker('js-1', { travelDistanceKm: 5 })], vacancies: [vacancy('v-1', { latitude: 13.0 + i * 0.001, longitude: 77.6 })] });
-        const listed = (await service.appJobsForSeeker('js-1', { page: 1 })).total === 1;
-        expect((await service.appPeopleForVacancy('v-1', { page: 1 })).total === 1).toBe(listed);
-        expect(await service.appPairCheck('v-1', 'js-1')).toBe(listed ? 'suitable' : 'not_suitable');
+        const [job] = (await service.appJobsForSeeker('js-1', { page: 1 })).jobs;
+        const [person] = (await service.appPeopleForVacancy('v-1', { page: 1 })).people;
+        expect([person!.fits, person!.distanceKm]).toEqual([job!.fits, job!.distanceKm]);
+        expect(await service.appPairCheck('v-1', 'js-1')).toBe('suitable');
       }
     });
 
@@ -97,37 +98,101 @@ describe('MatchingService: the Laboura app lists', () => {
     });
   });
 
-  describe('a start date hides nothing in the app (owner, 28 Dec 2026)', () => {
-    // The live case: "start in 1 month", one job fitting on work, distance (7.2 km of 8), pay and shift. The 15 days of grace hid it.
+  describe('never a dead end in the app (owner, 28 Dec 2026)', () => {
+    // The live case: "start in 1 month", one job fitting on work, distance (7.2 km of 8), pay and shift, and it was hidden.
     const later = new Date('2027-02-05T00:00:00.000Z');
     const month = (extra: Record<string, unknown> = {}) => seeker('js-1', { availableFrom: later, travelDistanceKm: 8, ...extra });
     const job = (extra: Record<string, unknown> = {}) => vacancy('v-1', { startDate: new Date('2027-01-05T00:00:00.000Z'), latitude: 13.0365, longitude: 77.5946, ...extra });
-    const free = { page: 1, freeMatching: true };
 
-    it('jobs, people and the pair check all show the pair, and the business is told the day', async () => {
+    it.each([true, false])('a late start hides nothing (free matching %s): he is not told, the business is', async (freeMatching) => {
       const { service } = setup({ seekers: [month()], vacancies: [job()] });
-      expect(await service.appJobsForSeeker('js-1', free)).toMatchObject({ total: 1, jobs: [{ vacancyId: 'v-1', distanceKm: 8 }] });
-      expect(await service.appPeopleForVacancy('v-1', free)).toMatchObject({ total: 1, people: [{ jobSeekerId: 'js-1', availableFrom: '2027-02-05' }] });
-      expect(await service.appPairCheck('v-1', 'js-1', { freeMatching: true })).toBe('suitable');
-    });
-
-    it('no date given is told as null', async () => {
-      const { service } = setup({ seekers: [month({ availableFrom: null })], vacancies: [job()] });
-      expect((await service.appPeopleForVacancy('v-1', free)).people[0]).toMatchObject({ availableFrom: null });
+      expect((await service.appJobsForSeeker('js-1', { page: 1, freeMatching })).jobs).toEqual([expect.objectContaining({ vacancyId: 'v-1', distanceKm: 8, fits: true, notes: [] })]);
+      expect((await service.appPeopleForVacancy('v-1', { page: 1, freeMatching })).people).toEqual([
+        expect.objectContaining({ jobSeekerId: 'js-1', fits: false, availableFrom: '2027-02-05', notes: [{ code: 'start', date: '2027-02-05' }] }),
+      ]);
+      expect(await service.appPairCheck('v-1', 'js-1', { freeMatching })).toBe('suitable');
     });
 
     it.each([
-      ['pay', { minSalary: 3_000_000 }],
-      ['distance', { travelDistanceKm: 2 }],
-      ['shift', { shiftPreference: 'night' }],
-    ])('the "almost" line for %s ignores the start date too', async (reason, extra) => {
-      const { service } = setup({ seekers: [month(extra)], vacancies: [job()] });
-      expect(await service.appJobsForSeeker('js-1', free)).toMatchObject({ total: 0, almost: [{ reason, jobs: 1 }] });
+      ['distance', { travelDistanceKm: 2 }, {}, { code: 'distance', distanceKm: 8, limitKm: 2 }, { code: 'distance', distanceKm: 8, limitKm: 2 }],
+      ['pay', { minSalary: 3_000_000 }, {}, { code: 'pay', payUpToPaise: 1_900_000, wantedPaise: 3_000_000 }, { code: 'pay', payUpToPaise: 1_900_000, wantedPaise: 3_000_000 }],
+      // The job's shift for the job seeker, the person's for the business.
+      ['shift', { shiftPreference: 'night' }, {}, { code: 'shift', shift: 'day' }, { code: 'shift', shift: 'night' }],
+    ])('%s outside what was asked: shown, marked, Interested allowed, and still counted for older apps', async (reason, person, extra, toSeeker, toBusiness) => {
+      const { service } = setup({ seekers: [seeker('js-1', { travelDistanceKm: 8, ...person })], vacancies: [job({ startDate: null, ...extra })] });
+      const page = await service.appJobsForSeeker('js-1', { page: 1 });
+      expect(page).toMatchObject({ total: 1, jobs: [{ vacancyId: 'v-1', fits: false, notes: [toSeeker] }], otherOpenings: [], almost: [{ reason, jobs: 1 }] });
+      expect((await service.appPeopleForVacancy('v-1', { page: 1 })).people).toEqual([expect.objectContaining({ fits: false, notes: [toBusiness] })]);
+      expect(await service.appPairCheck('v-1', 'js-1')).toBe('suitable');
+      // The office's matching is as it was: the same pair is not a match there.
+      expect((await service.match('v-1', { page: 1 })).matches).toEqual([]);
     });
 
-    it('without free matching the old rule stays', async () => {
-      const { service } = setup({ seekers: [month()], vacancies: [job()] });
-      expect((await service.appJobsForSeeker('js-1', { page: 1 })).total).toBe(0);
+    it('jobs: the ones that fit first, then the nearest, then the newest, unknown places last, paged over the whole list', async () => {
+      const at = (id: string, latitude: number | null, extra: Record<string, unknown> = {}) =>
+        vacancy(id, { latitude, longitude: latitude === null ? null : 77.5946, createdAt: new Date('2027-01-01T00:00:00.000Z'), ...extra });
+      const low = { salaryMinPaise: 1_000_000, salaryMaxPaise: 1_100_000 };
+      const { service } = setup({
+        vacancies: [
+          at('nowhere', null), at('far', 13.2), at('near-low', 12.975, low), at('fits-far', 13.01),
+          at('near-low-new', 12.975, { ...low, createdAt: new Date('2027-01-04T00:00:00.000Z') }), at('fits-near', 12.975),
+        ],
+      });
+      const all = [];
+      for (const page of [1, 2, 3]) all.push(...(await service.appJobsForSeeker('js-1', { page })).jobs);
+      expect(all.map((j) => j.vacancyId)).toEqual(['fits-near', 'fits-far', 'near-low-new', 'near-low', 'far', 'nowhere']);
+      expect(all.map((j) => j.fits)).toEqual([true, true, false, false, false, false]);
+      expect(all[5]).toMatchObject({ distanceKm: null, notes: [] });
+      expect((await service.appJobsForSeeker('js-1', { page: 1 })).total).toBe(6);
+    });
+
+    it('people: the ones that fit first, then the nearest, unknown places last', async () => {
+      const { service } = setup({
+        seekers: [
+          seeker('js-nowhere', { latitude: null, longitude: null }), seeker('js-far', { latitude: 13.2 }), seeker('js-dear', { minSalary: 3_000_000 }), seeker('js-fits'),
+        ],
+      });
+      const all = [...(await service.appPeopleForVacancy('v-1', { page: 1 })).people, ...(await service.appPeopleForVacancy('v-1', { page: 2 })).people];
+      expect(all.map((p) => p.jobSeekerId)).toEqual(['js-fits', 'js-dear', 'js-far', 'js-nowhere']);
+      expect(all[3]).toMatchObject({ distanceKm: null, fits: false });
+    });
+
+    it.each([
+      ['a language the business needs', {}, { languagesRequired: ['Tamil'] }],
+      ['a licence the business needs', {}, { licencesRequired: ['lmv'] }],
+      ['an age the business needs', {}, { ageMin: 50 }],
+      ['a gender the business needs', {}, { genderRequirement: 'female' }],
+      ['under 18', { dateOfBirth: new Date('2012-01-01T00:00:00.000Z') }, {}],
+      ['no date of birth', { dateOfBirth: null }, {}],
+      ['the business said no to him', { interviews: [{ status: 'completed', businessId: 'biz-1', vacancyId: 'v-0', result: 'not_selected', offerSentAt: now }] }, {}],
+      ['he said no to this job', { interviews: [{ status: 'declined', businessId: 'biz-1', vacancyId: 'v-1', result: null, offerSentAt: now }] }, {}],
+      ['an interview offered for this job', { interviews: [{ status: 'offered', businessId: 'biz-1', vacancyId: 'v-1', result: null, offerSentAt: now }] }, {}],
+      ['a suspended business', {}, { business: { verificationStatus: 'verified', suspendedAt: new Date('2027-01-01T00:00:00.000Z'), suspendedUntil: null, firstHirePlan: 'starter' } }],
+    ])('still hidden: %s', async (_name, person, extra) => {
+      const { service } = setup({ seekers: [seeker('js-1', person)], vacancies: [vacancy('v-1', extra)] });
+      const free = { page: 1, freeMatching: true };
+      expect((await service.appJobsForSeeker('js-1', free)).jobs).toEqual([]);
+      expect((await service.appJobsForSeeker('js-1', free)).otherOpenings ?? []).toEqual([]);
+      expect((await service.appPeopleForVacancy('v-1', free)).people).toEqual([]);
+      expect(await service.appPairCheck('v-1', 'js-1', { freeMatching: true })).not.toBe('suitable');
+    });
+
+    it('nothing open in his work: up to 10 openings of other works, nearest first, and Interested needs the work added', async () => {
+      const others = Array.from({ length: 12 }, (_, i) => vacancy(`o-${String(i).padStart(2, '0')}`, { tradeSkill: 'Cook', latitude: 12.98 + (11 - i) * 0.01 }));
+      const { service, prisma } = setup({ vacancies: others });
+      prisma.trade.findMany.mockResolvedValue([
+        { name: 'Electrician', nameKey: 'electrician', alsoCalled: [], category: 'Repairs' }, { name: 'Cook', nameKey: 'cook', alsoCalled: [], category: 'Food' },
+      ]);
+      const page = await service.appJobsForSeeker('js-1', { page: 1 });
+      expect(page).toMatchObject({ total: 0, jobs: [], waiting: null });
+      expect(page.otherOpenings!.map((j) => j.vacancyId)).toEqual(['o-11', 'o-10', 'o-09', 'o-08', 'o-07', 'o-06', 'o-05', 'o-04', 'o-03', 'o-02']);
+      expect(page.otherOpenings![0]).toMatchObject({ trade: 'Cook', fits: true });
+      expect((await service.appJobsForSeeker('js-1', { page: 2 })).otherOpenings).toEqual([]);
+      expect(await service.appPairCheck('o-11', 'js-1')).toBe('work_not_added');
+      // With a job of his own work open, no other openings are sent.
+      const own = setup({ vacancies: [vacancy('v-1'), ...others] });
+      own.prisma.trade.findMany.mockResolvedValue(await prisma.trade.findMany());
+      expect(await own.service.appJobsForSeeker('js-1', { page: 1 })).toMatchObject({ total: 1, otherOpenings: [] });
     });
   });
 
@@ -137,15 +202,15 @@ describe('MatchingService: the Laboura app lists', () => {
       const page = await service.appJobsForSeeker('js-1', { page: 1 });
       expect(page).toMatchObject({ page: 1, pageSize: 2, total: 1, waiting: null, canSayInterested: true });
       expect(Object.keys(page.jobs[0]!).sort()).toEqual([
-        'area', 'businessKind', 'distanceKm', 'extras', 'roleTitle', 'salaryMaxPaise', 'salaryMinPaise', 'shift', 'trade', 'vacancyId', 'weeklyOff', 'workingHours',
+        'area', 'businessKind', 'distanceKm', 'extras', 'fits', 'notes', 'roleTitle', 'salaryMaxPaise', 'salaryMinPaise', 'shift', 'trade', 'vacancyId', 'weeklyOff', 'workingHours',
       ]);
       expect(page.jobs[0]).toMatchObject({ vacancyId: 'v-1', trade: 'Electrician', businessKind: 'Shop', area: 'Jayanagar', salaryMinPaise: 1_600_000, salaryMaxPaise: 1_900_000, distanceKm: 2 });
       expect(JSON.stringify(page)).not.toMatch(/Green Leaf|Test Street|00009999|VC-|biz-1/);
     });
 
-    it('an empty list says which one answer keeps jobs in his work away, with no job in it', async () => {
+    it('with nothing that fits, older apps are told which one answer keeps jobs from fitting', async () => {
       const dear = setup({ seekers: [seeker('js-1', { minSalary: 3_000_000, guaranteeFloorPaise: null })] });
-      expect(await dear.service.appJobsForSeeker('js-1', { page: 1 })).toMatchObject({ total: 0, jobs: [], almost: [{ reason: 'pay', jobs: 1, payUpToPaise: 1_900_000, nearestKm: null }] });
+      expect(await dear.service.appJobsForSeeker('js-1', { page: 1 })).toMatchObject({ total: 1, almost: [{ reason: 'pay', jobs: 1, payUpToPaise: 1_900_000, nearestKm: null }] });
       const near = setup({ seekers: [seeker('js-1', { travelDistanceKm: 1 })] });
       expect((await near.service.appJobsForSeeker('js-1', { page: 1 })).almost).toEqual([{ reason: 'distance', jobs: 1, payUpToPaise: null, nearestKm: 2 }]);
       const fits = setup();
@@ -195,12 +260,14 @@ describe('MatchingService: the Laboura app lists', () => {
     it('consent missing, an open offer, or missing details say why', async () => {
       expect((await setup({ consents: ['job_matching'] }).service.appJobsForSeeker('js-1', { page: 1 })).waiting).toBe('consent');
       expect((await setup({ seekers: [seeker('js-1', { interviews: [{ status: 'offered', businessId: 'biz-9', result: null, offerSentAt: now }] })] }).service.appJobsForSeeker('js-1', { page: 1 })).waiting).toBe('offer_open');
-      for (const missing of [{ latitude: null, longitude: null }, { travelDistanceKm: null }, { trades: [{ trade: 'Unlisted work', yearsExperience: 1, isPrimary: true }] }]) {
-        expect((await setup({ seekers: [seeker('js-1', missing)] }).service.appJobsForSeeker('js-1', { page: 1 })).waiting).toBe('details');
-      }
+      const unlisted = { trades: [{ trade: 'Unlisted work', yearsExperience: 1, isPrimary: true }] };
+      expect((await setup({ seekers: [seeker('js-1', unlisted)] }).service.appJobsForSeeker('js-1', { page: 1 })).waiting).toBe('details');
+      // No pin or no travel distance hides nothing any more.
+      expect(await setup({ seekers: [seeker('js-1', { latitude: null, longitude: null })] }).service.appJobsForSeeker('js-1', { page: 1 })).toMatchObject({ waiting: null, jobs: [{ distanceKm: null }] });
+      expect(await setup({ seekers: [seeker('js-1', { travelDistanceKm: null })] }).service.appJobsForSeeker('js-1', { page: 1 })).toMatchObject({ waiting: null, jobs: [{ distanceKm: 2, fits: true }] });
     });
 
-    it('leaves out full, closed, unverified and salary near-miss vacancies, and the ones staff closed for him', async () => {
+    it('leaves out full, closed and unverified vacancies and the ones staff closed for him; low pay only comes after', async () => {
       const business = vacancy('x').business as Record<string, unknown>;
       const { service } = setup({
         vacancies: [
@@ -212,10 +279,10 @@ describe('MatchingService: the Laboura app lists', () => {
         placements: [{ vacancyId: 'full', status: 'confirmed', paymentDueAt: null }],
       });
       const page = await service.appJobsForSeeker('js-1', { page: 1, hiddenVacancyIds: ['hidden'] });
-      expect(page.jobs.map((j) => j.vacancyId)).toEqual(['ok']);
-      expect(page.total).toBe(1);
+      expect(page.jobs.map((j) => [j.vacancyId, j.fits])).toEqual([['ok', true], ['near-miss', false]]);
+      expect(page.total).toBe(2);
       expect(await service.appPairCheck('ok', 'js-1')).toBe('suitable');
-      for (const id of ['done', 'unverified', 'near-miss', 'full']) expect(await service.appPairCheck(id, 'js-1')).toBe('not_suitable');
+      for (const id of ['done', 'unverified', 'full']) expect(await service.appPairCheck(id, 'js-1')).toBe('not_suitable');
     });
 
     it('pages like the staff list', async () => {
@@ -238,10 +305,13 @@ describe('MatchingService: the Laboura app lists', () => {
       const staff = await service.match('v-1', { page: 1 });
       photos.signedUrl.mockClear();
       const page = await service.appPeopleForVacancy('v-1', { page: 1 });
-      expect(page.people.map((p) => p.jobSeekerId)).toEqual(staff.matches.map((m) => m.jobSeekerId));
-      expect(page.total).toBe(staff.total);
+      // Those who fit are the office's matches in its order; the one who wants more pay comes after them.
+      const all = [...page.people, ...(await service.appPeopleForVacancy('v-1', { page: 2 })).people];
+      expect(all.filter((p) => p.fits).map((p) => p.jobSeekerId)).toEqual(staff.matches.map((m) => m.jobSeekerId));
+      expect(all.filter((p) => !p.fits).map((p) => p.jobSeekerId)).toEqual(['js-near-miss']);
+      expect(page.total).toBe(staff.total + 1);
       expect(page.waiting).toBeNull();
-      expect(Object.keys(page.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'jobSeekerId', 'languages', 'shift', 'trade', 'yearsExperience']);
+      expect(Object.keys(page.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'jobSeekerId', 'languages', 'notes', 'shift', 'trade', 'yearsExperience']);
       expect(page.people.find((p) => p.jobSeekerId === 'js-1')).toMatchObject({ firstName: 'Ravi', age: 32, trade: 'Electrician', yearsExperience: 4, languages: ['Kannada'], shift: 'day' });
       expect(JSON.stringify(page)).not.toMatch(/Kumar|Devi|00001234|Home Area|photo|score|priority|JS-/);
       expect(photos.signedUrl).not.toHaveBeenCalled();
