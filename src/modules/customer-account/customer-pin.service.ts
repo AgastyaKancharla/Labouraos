@@ -271,7 +271,7 @@ export class CustomerPinService {
       actorId: `customer:${accountId}`, action: reset ? 'customer.pin_reset_done' : 'customer.pin_set',
       entityType: 'customer_account', entityCode: accountId, after: { newAccount: !existing, proof, linked: linked.length },
     });
-    return this.signIn.openSession(accountId, 'pin', body?.device, ctx, linked);
+    return this.signIn.openSession(accountId, 'pin', body?.device, ctx, linked, proof === 'code');
   }
 
   private codeNeeded(): CustomerApiError {

@@ -483,7 +483,7 @@ export class MessagingService {
     status: string,
     errorCode?: string | null,
     now: Date = new Date(),
-  ): Promise<{ id: string; unchanged: boolean; backupHandled?: boolean } | null> {
+  ): Promise<{ id: string; unchanged: boolean; backupHandled?: boolean; /** A sign-in code: its own sender handles a failure. */ isCode?: boolean } | null> {
     if (!['delivered', 'read', 'failed'].includes(status)) return null;
     const existing = await this.prisma.messageLog.findUnique({ where: { providerMessageId } });
     if (!existing) {
@@ -491,7 +491,7 @@ export class MessagingService {
     }
     const backupHandled = existing.smsBackup !== null && existing.smsBackup !== undefined;
     if (!canAdvanceMessageStatus(existing.status, status)) {
-      return { id: existing.id, unchanged: true, backupHandled };
+      return { id: existing.id, unchanged: true, backupHandled, ...(existing.subjectType === 'otp' ? { isCode: true } : {}) };
     }
     await this.prisma.messageLog.update({
       where: { id: existing.id },
@@ -508,6 +508,7 @@ export class MessagingService {
         data: { smsBackup: SMS_BACKUP.notNeeded, smsBackupPayload: null },
       });
     }
+    if (existing.subjectType === 'otp') return { id: existing.id, unchanged: false, backupHandled, isCode: true };
     if (status === 'failed' && existing.channel === 'whatsapp') {
       if (isNoWhatsAppError(errorCode)) {
         const phone = openBackupPayload(existing.smsBackupPayload)?.p

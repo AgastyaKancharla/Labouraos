@@ -186,9 +186,9 @@ export class WhatsAppInboxService {
     for (const s of parsed.statuses) {
       if (s.status !== 'sent') {
         const applied = await this.messaging.applyProviderStatus(s.providerMessageId, s.status, s.errorCode ?? null, this.clock.now());
-        if (applied && !applied.unchanged && s.status === 'failed') await this.onLinkMessageFailed(applied.id, Boolean(applied.backupHandled));
-        // A login or confirmation code that went on WhatsApp (not a message-log row): its SMS goes now.
-        if (!applied && s.status === 'failed') await this.otpFailed(s.providerMessageId, s.errorCode ?? null);
+        if (applied && !applied.isCode && !applied.unchanged && s.status === 'failed') await this.onLinkMessageFailed(applied.id, Boolean(applied.backupHandled));
+        // A login or confirmation code that went on WhatsApp: its SMS goes now.
+        if ((!applied || (applied.isCode && !applied.unchanged)) && s.status === 'failed') await this.otpFailed(s.providerMessageId, s.errorCode ?? null);
       }
       const row = await this.prisma.whatsAppMessage.findUnique({
         where: { providerMessageId: s.providerMessageId },

@@ -112,6 +112,21 @@ describe('Customer PIN sign-in with a code before the PIN', () => {
     expect((await account(phone)).phoneVerifiedAt).toBeNull();
   });
 
+  it('waiting to be deleted, the app installed again: the PIN alone is refused, a WhatsApp code opens it (28 Dec 2026)', async () => {
+    const phone = newPhone();
+    await setPin(phone, '4826', await proven(phone)).expect(200);
+    await prisma.customerAccount.update({ where: { phone: `+91${phone}` }, data: { status: 'deletion_requested' } });
+    // The phone it was made on still opens it with the PIN.
+    await signIn(phone, '4826').expect(200);
+    installation = `${installation}-again`;
+    expect((await signIn(phone, '4826').expect(409)).body.code).toBe('DELETION_PENDING');
+    const opened = (await setPin(phone, '5937', await proven(phone)).expect(200)).body;
+    // It opens, and the request still waits: the person finishes or stops it.
+    expect((await account(phone)).status).toBe('deletion_requested');
+    await auth(http().get(`${API}/me/deletion`), opened.accessToken).expect(200);
+    await signIn(phone, '5937').expect(200);
+  });
+
   describe('what the number already has, said after the right code (owner, 26 Dec 2026)', () => {
     it('no account and no office record: an empty list; a wrong code says nothing', async () => {
       const phone = newPhone();
