@@ -144,7 +144,7 @@ export class ProfileJobSeekerService {
     const nameOf = (id: string | null | undefined): string | null => person(id)?.name ?? null;
 
     const prices = await firstPaymentPrices(this.prisma);
-    const kindOf = (p: (typeof payments)[number]): ProfilePayment['kind'] => {
+    const kindOf = (p: PaymentRow): ProfilePayment['kind'] => {
       if (p.type === 'refund') return 'refund';
       if (p.type === BALANCE_PAYMENT_TYPE) return 'balance';
       if (p.type !== 'activation' && p.type !== 'reactivation') return 'other';

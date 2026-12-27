@@ -270,17 +270,17 @@ describe('Phase 19 Gate End-to-End Proof', () => {
         },
       });
 
-      // Agent edit is now locked: money is involved
+      // Owner, 28 Dec 2026: money does not lock a job seeker's current details for a call agent.
       const agentRes = await request(app.getHttpServer())
         .patch(`/job-seekers/${seeker1Id}`)
         .set('Authorization', `Bearer ${agentToken}`)
         .send({
-          locality: 'Whitefield',
-          reason: 'Candidate moved to Whitefield',
+          locality: 'Indiranagar',
+          reason: 'Candidate moved to Indiranagar',
         });
 
-      expect(agentRes.status).toBe(403);
-      expect(agentRes.body.message).toContain('Locked — money involved, ask your Team Lead');
+      expect(agentRes.status).toBe(200);
+      expect(agentRes.body.locality).toBe('Indiranagar');
 
       // Team Lead can edit after money is involved, with a reason
       const tlRes = await request(app.getHttpServer())
