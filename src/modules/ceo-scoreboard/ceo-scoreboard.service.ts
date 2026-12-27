@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { notBannedCaller, notBannedChat } from '../../common/banned/banned-callers';
+import { ONLY_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
 import { CeoMoneyService } from '../ceo-portal/ceo-money.service';
 import { RECEIVED_STATUSES } from '../ceo-portal/ceo-common';
@@ -193,6 +194,14 @@ export class CeoScoreboardService {
     // 27 Dec 2026: one rule for every number on Home: a banned person's chats and missed calls are left out (as in the Chats and Missed calls lists).
     const hiddenChats = await notBannedChat(this.prisma);
     const bannedCaller = await notBannedCaller(this.prisma);
+    // A banned person's answered call is left out too (the same people the two filters above drop, found by number).
+    const bannedKeys = new Set<string>();
+    for (const b of await this.prisma.jobSeeker.findMany({ where: { ...ONLY_BANNED_SEEKER, anonymisedAt: null }, select: { phone: true, whatsappPhone: true } })) {
+      for (const n of [b.phone, b.whatsappPhone]) {
+        const k = leadKey(n);
+        if (k) bannedKeys.add(k);
+      }
+    }
     const waiting = await this.waitingNow(now);
     const inbound = await this.prisma.whatsAppMessage.groupBy({ by: ['conversationId'], where: { direction: 'in', createdAt: inDay }, _min: { createdAt: true } });
     const chatFirst = new Map(inbound.map((m) => [m.conversationId, m._min.createdAt as Date]));
@@ -226,6 +235,7 @@ export class CeoScoreboardService {
       const k = leadKey(callPhone.get(c.id));
       if (k) keyByCall.set(c.id, k);
       if (c.direction === 'inbound' && c.createdAt.getTime() < to.getTime()) {
+        if (k && bannedKeys.has(k)) continue;
         if (k) {
           noteLead(k, c.createdAt, 'answered_call');
           const ref = asRef(c.subjectType, c.subjectId);

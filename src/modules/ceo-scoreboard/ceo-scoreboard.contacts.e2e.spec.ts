@@ -168,6 +168,12 @@ describe('B09: people who contacted us, the split and how they first reached us'
     who.N = phone();
     await chat(who.N, DAY, '17:40');
     await missed(who.N, DAY, '17:45');
+    // O: a banned job seeker who wrote, rang (missed) and was picked up: counted nowhere (not a lead, not on Needs us now).
+    who.O = phone();
+    await chat(who.O, DAY, '18:00');
+    await missed(who.O, DAY, '18:05');
+    await pickedUp(who.O, DAY, '18:10');
+    await seeker(who.O, { status: 'banned' });
   }, 120000);
 
   afterAll(async () => {
@@ -297,6 +303,14 @@ describe('B09: people who contacted us, the split and how they first reached us'
     expect(byPhone((await list('&line=whatsapp')).people, who.L)).toBeTruthy();
     expect(byPhone((await list('&line=calls')).people, who.L)).toBeTruthy();
     expect(LEAD_LINES).toHaveLength(9);
+  });
+
+  it('a banned person is not a lead and does not need us: not in any line, not in the Needs us now list', async () => {
+    const all = (await list()).people;
+    expect(byPhone(all, who.O)).toBeUndefined();
+    expect((await board()).leads).toBe(13);
+    const needsAll = (await get(`/ceo/scoreboard/contacts?from=${DAY}&to=${DAY}&needs=all`, 'CEO').expect(200)).body.people as { phone: string }[];
+    expect(needsAll.find((r) => r.phone === who.O)).toBeUndefined();
   });
 
   it('Answered is strict: a bot reply does not answer, a person on staff does, a call back does', async () => {
