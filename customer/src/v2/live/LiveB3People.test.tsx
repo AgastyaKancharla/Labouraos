@@ -30,12 +30,12 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     await show(api);
     const first = await screen.findByTestId('b3-person-ref-1');
     expect(api.suitablePeople.mock.calls).toEqual([['p-biz', 'v-1', 1]]);
-    expect(first).toHaveTextContent(/Deepa, 33.*Housekeeping · 5 years of work.*Speaks Kannada, Tamil.*2.3 km away.*Night shift/);
+    expect(first).toHaveTextContent(/Deepa, 33.*5 years.*of work.*2.3 km.*away.*Night shift.*Speaks Kannada, Tamil/);
     const second = screen.getByTestId('b3-person-ref-2');
-    expect(second).toHaveTextContent(/Mohan.*Wants this job.*New to this work/);
+    expect(second).toHaveTextContent(/Mohan.*Wants this job.*New.*of work/);
     expect(second).not.toHaveTextContent(/km|shift|Speaks|null/);
-    expect(screen.getByTestId('b3-count')).toHaveTextContent('2 people suit this vacancy');
-    expect(await screen.findByText('Job seekers for your Housekeeping vacancy')).toBeTruthy();
+    expect(screen.getByTestId('b3-count')).toHaveTextContent(/2 people suit it/);
+    expect(await screen.findByTestId('b3-board')).toHaveTextContent(/Housekeeping.*Live/);
     // Who already wants this job stands first.
     const page = JSON.stringify(screen.toJSON());
     expect(page.indexOf('b3-person-ref-2')).toBeLessThan(page.indexOf('b3-person-ref-1'));
@@ -59,7 +59,7 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     expect(screen.getByTestId('b3-person-ref-2')).toBeTruthy();
     expect(screen.queryByTestId('b3-person-ref-1')).toBeNull();
     // The number is the server's own, whatever is filtered on this screen.
-    expect(screen.getByTestId('b3-count')).toHaveTextContent('4 people suit this vacancy');
+    expect(screen.getByTestId('b3-count')).toHaveTextContent(/4 people suit it/);
     await fireEvent.press(screen.getByText('All'));
     expect(screen.getByTestId('b3-person-ref-1')).toBeTruthy();
   });
@@ -68,7 +68,7 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     await show(fakeApi({ ...base, suitablePeople: async () => peoplePage([suitablePerson(), suitablePerson({ ref: 'ref-2', firstName: 'Mohan', interest: 'both' })]) }));
     expect(await screen.findByTestId('b3-person-ref-1')).toBeTruthy();
     expect(screen.queryByTestId('b3-person-ref-2')).toBeNull();
-    expect(screen.getByTestId('b3-count')).toHaveTextContent('1 person suits this vacancy');
+    expect(screen.getByTestId('b3-count')).toHaveTextContent(/1 person suits it/);
     expect(screen.getByTestId('b3-agreed')).toHaveTextContent(/1 person also said yes.*See them under Interviews/);
     await fireEvent.press(screen.getByTestId('b3-agreed'));
     expect(router.replace).toHaveBeenLastCalledWith('/v2/B5Hiring');

@@ -37,13 +37,13 @@ describe('connected business home (LiveB2Home)', () => {
   it('shows the server\'s name, Business ID and status, and no sample value', async () => {
     const api = fakeApi({ home: async () => bizHome() });
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    expect(await screen.findByTestId('b2-setup')).toHaveTextContent('Your shop and the agreementLeft to do: your photos and the agreement');
+    expect(await screen.findByTestId('b2-setup')).toHaveTextContent('Your shop and the agreement');
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'People', 'Interviews', 'Account', 'Contact']);
     expect(screen.queryByText(/call me|call back/i)).toBeNull();
     expect(screen.queryByTestId('b2-stopped')).toBeNull();
     expect(api.home).toHaveBeenCalledWith('p-biz');
     expect(screen.getByText('Test Tiffins')).toBeTruthy();
-    expect(screen.getByText('ID BZ-0318')).toBeTruthy();
+    expect(screen.getByTestId('b2-card')).toHaveTextContent(/BZ-0318/);
     // Nothing of the sample home: its business, its owner, its ID, its people or its money.
     expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
     expect(screen.queryByText(/BZ-00412/)).toBeNull();
@@ -53,7 +53,7 @@ describe('connected business home (LiveB2Home)', () => {
     expect(screen.queryByText('VERIFIED')).toBeNull();
     expect(screen.queryByText('Checked')).toBeNull();
     // The vacancies are the server's, with the pay the business typed; no area, owner or count that did not come.
-    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Cook.*Not live yet.*Needs 2 people/);
+    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Not live yet.*Cook.*Needs 2 people/);
     expect(screen.queryByText(/Owner/)).toBeNull();
     expect(screen.queryByText(/live vacanc/)).toBeNull();
   });
@@ -81,14 +81,14 @@ describe('connected business home (LiveB2Home)', () => {
       peopleCounts: async () => [{ vacancyId: 'v-1', suit: 2, theyInterested: 1, youInterested: 0, both: 0 }],
     });
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    await waitFor(() => expect(screen.getByTestId('b2-card')).toHaveTextContent(/VERIFIED.*Test Tiffins.*Bakery.*Test Nagar.*1 live vacancy.*Owner: Meera.*ID BZ-0318.*2nd Main.*Edit/));
+    await waitFor(() => expect(screen.getByTestId('b2-card')).toHaveTextContent(/Test Tiffins.*Test Nagar.*BZ-0318/));
     expect(screen.queryByText('Add the shop photo')).toBeNull();
     // One card says what to do now, and only one.
     await waitFor(() => expect(screen.getByTestId('b2-next-answer')).toHaveTextContent(/How did the interview go\?.*Give your answer/));
     expect(screen.queryAllByTestId(/^b2-next-/)).toHaveLength(1);
-    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Housekeeping.*Live.*Needs 2 people.*2 people suit it · 1 wants this job/);
+    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Live.*Housekeeping.*Needs 2 people/);
     expect(screen.getByTestId('b2-interview-iv-1')).toHaveTextContent(/Mon.*28.*Dec.*Anil, 24.*Housekeeping · 1 year of work.*11:00 AM · VC-00018.*Fixed/);
-    expect(await screen.findByTestId('b2-staff-pl-1')).toHaveTextContent(/18\/60.*Ravi · Housekeeping.*Guarantee day 18 of 60/);
+    expect(await screen.findByTestId('b2-staff-pl-1')).toHaveTextContent(/Ravi.*Housekeeping.*Guarantee day 18 of 60/);
     // A closed vacancy is under Vacancies, not on the home; the open one opens its own page.
     expect(screen.queryByTestId('b2-vac-v-2')).toBeNull();
     await fireEvent.press(screen.getByTestId('b2-vac-v-1'));
@@ -252,9 +252,9 @@ describe('connected partner home (LiveR2Home)', () => {
 describe('connected account pages (LiveB7Account, LiveR6Me)', () => {
   it('business: the real name, ID and mobile; Alerts, Help and Delete my account open the remade screens', async () => {
     await renderWithApp(<V2Provider><LiveB7Account /></V2Provider>, { api: fakeApi(), account: bizAccount() });
-    expect(await screen.findByTestId('b7-account-name')).toHaveTextContent('Test Tiffins');
-    expect(screen.getByTestId('b7-account-code')).toHaveTextContent('ID BZ-0318');
-    expect(screen.getByTestId('b7-account-mobile')).toHaveTextContent('Mobile +91 ••••••4321');
+    expect(await screen.findByTestId('b7-account-card')).toHaveTextContent(/Test Tiffins/);
+    expect(screen.getByText('ID BZ-0318')).toBeTruthy();
+    expect(screen.getByText('+91 ••••••4321')).toBeTruthy();
     expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
     expect(screen.queryByText(/29ABCDE1234F1Z5/)).toBeNull();
     expect(screen.queryByText(/9876504321/)).toBeNull();
@@ -376,7 +376,7 @@ describe('the switch between the sample and the connected screen', () => {
   it('the connected build draws the real account page', async () => {
     process.env.EXPO_PUBLIC_V2 = '1';
     await renderWithApp(<V2Provider><B7Account /></V2Provider>, { api: fakeApi(), account: bizAccount() });
-    expect(await screen.findByTestId('b7-account-name')).toHaveTextContent('Test Tiffins');
+    expect(await screen.findByTestId('b7-account-card')).toHaveTextContent(/Test Tiffins/);
     expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
   });
 

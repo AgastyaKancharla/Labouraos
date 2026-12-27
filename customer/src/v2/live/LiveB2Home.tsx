@@ -94,7 +94,7 @@ function PersonPlate({ person, onOpen }: { person: SuitablePerson; onOpen: () =>
 /** One person who works here through Laboura, with the days of the guarantee when the server counts them. */
 function StaffSlat({ member, onPress }: { member: StaffMember; onPress: () => void }) {
   const name = member.firstName ? asTyped(member.firstName) : t2('A person');
-  const line = [member.trade ? t2(member.trade) : null, guaranteeLine(member)].filter(Boolean).join(' · ');
+  const line = [member.trade ? t2(member.trade) : null, guaranteeLine(member)?.split(' · ')[0]].filter(Boolean).join(' · ');
   return <Slat title={name} line={line || null} onPress={onPress} testID={`b2-staff-${member.placementId}`} />;
 }
 

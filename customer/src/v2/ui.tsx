@@ -1291,8 +1291,8 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, o
         <Text style={[pageName(name), { color: C.white }]}>{name}</Text>
         {line1 ? <Txt v="small" w={600}>{line1}</Txt> : null}
         {line2 ? <Txt v="small">{line2}</Txt> : null}
-        {chips.length ? <Txt v="small">{chips.join(' · ')}</Txt> : null}
-        {foot ? <Txt v="cap">{foot.join(' · ')}</Txt> : null}
+        {chips.map((chip) => <Txt key={chip} v="small">{chip}</Txt>)}
+        {foot ? <Row wrap gap={10}>{foot.map((word, i) => <Txt key={i} v="cap">{word}</Txt>)}</Row> : null}
       </View>
     </OnGround.Provider>
   );
