@@ -173,7 +173,8 @@ export default function LiveB4Candidate() {
       }
     >
       {problem}
-      <InterestCard interest={person.interest} side="business" testID="b4-state" />
+      {/* Who wants the job already has the orange words over the name. */}
+      {person.interest === 'other_side' ? null : <InterestCard interest={person.interest} side="business" testID="b4-state" />}
       {person.interest === 'both' ? <Btn label="See the next step" size="lg" to="B5Hiring" testID="b4-next" /> : null}
 
       <View testID="b4-facts">

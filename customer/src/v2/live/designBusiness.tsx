@@ -11,7 +11,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { fonts } from '@/theme';
-import { asTyped, t2, t2Join } from '../i18n';
+import { asTyped, t2, t2Join, tallScript } from '../i18n';
 import { formatDayIst, formatStampIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Board, BoardTop, Label, Name, Numbers, Rack, RateLink, Slat, Word } from '../board';
@@ -201,7 +201,7 @@ export function VacancyBoard({ trade, role = null, openings, sub, pay, status, p
         <BoardTop label="Wanted" live={waiting ? false : status === 'open' ? true : undefined} right={<Label>{VACANCY_WORDS[status].pill}</Label>} />
         <Word tone={tone} size={small ? 56 : 98} style={{ marginTop: small ? 4 : 8 }}>{t2(trade || 'Vacancy')}</Word>
         {role ? <Txt w={700}>{role}</Txt> : null}
-        {pay ? <Txt v={small ? 'money' : 'big'} fit style={{ marginTop: 4 }}>{pay}</Txt> : null}
+        {pay ? <Pay max={small ? 22 : 28}>{pay}</Pay> : null}
         {meta ? <Txt w={600} style={{ marginTop: 4 }}>{meta}</Txt> : null}
         {who ? <Txt w={600} style={{ marginTop: 2 }} testID={testID ? `${testID}-people` : undefined}>{who}</Txt> : null}
       </Board>
@@ -209,6 +209,13 @@ export function VacancyBoard({ trade, role = null, openings, sub, pay, status, p
       {action ? <Btn label={action.label} variant={waiting ? 'primary' : 'line'} onPress={action.onPress} testID={action.testID} /> : null}
     </View>
   );
+}
+
+/** The pay on a board, as big as fits on one line: nothing of it is ever cut off. */
+export function Pay({ max = 28, children }: { max?: number; children: string }) {
+  const room = Math.min(useWindowDimensions().width, 480) - 96;
+  const wide = tallScript() ? 0.47 : 0.41;
+  return <Txt v="big" size={Math.max(18, Math.min(max, Math.floor(room / (children.replace(/\p{M}/gu, '').length * wide))))} style={{ marginTop: 4 }}>{children}</Txt>;
 }
 
 /** Several boards side by side: the next one looks in from the right. One board takes the whole width. */
@@ -429,6 +436,8 @@ export function BusinessAccount() {
   const profileId = profile?.id ?? '';
   const facts = useBusinessFacts(profileId);
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: profileId !== '' });
+  const meetings = useMeetingsOn();
+  const hiring = useQuery({ queryKey: v3bQueryKeys.hiring(profileId), queryFn: () => api.hiring(profileId), enabled: profileId !== '' });
   const team = useQuery({ queryKey: v3bQueryKeys.team(profileId), queryFn: () => api.team(profileId), enabled: profileId !== '' });
 
   const logOut = async () => {
@@ -451,7 +460,7 @@ export function BusinessAccount() {
     ].flatMap((row) => (row.v ? [{ ...row, v: asTyped(row.v) }] : []));
     const toDetails = () => nav.go('J2fSalaryNudge', { for: 'business' });
     const people = team.data ?? [];
-    const live = (biz?.vacancies ?? []).filter((v) => v.status === 'open').length;
+    const live = vacancyRows(biz, hiring.data, meetings).filter((row) => row.status === 'open').length;
     body = (
       <>
         <BizCard
@@ -517,7 +526,7 @@ export function BusinessAccount() {
   }
 
   return (
-    <Screen testID="b7-account" header={<Header title="Account" />} tabs={<Tabs kind="biz" active="account" plain />}>
+    <Screen testID="b7-account" header={<Header title="Account" logo={false} />} tabs={<Tabs kind="biz" active="account" plain />}>
       {body}
     </Screen>
   );

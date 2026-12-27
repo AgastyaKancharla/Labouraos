@@ -496,7 +496,7 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
 /** `.sec`: a section title with an optional link on the right ("Jobs for you" · "See all 14"). */
 export function Sec({ title, link, onLink }: { title: string; link?: string; onLink?: () => void }) {
   return (
-    <Between style={{ marginTop: 8, minHeight: 32 }}>
+    <Between style={{ marginTop: 4, minHeight: 32 }}>
       <Txt v="h2" style={{ flexShrink: 1 }}>{title}</Txt>
       {link ? (
         <Txt v="link" onPress={onLink} style={{ paddingVertical: 10, paddingLeft: 10 }}>
