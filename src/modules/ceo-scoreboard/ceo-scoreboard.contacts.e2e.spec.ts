@@ -279,7 +279,7 @@ describe('B09: people who contacted us, the split and how they first reached us'
     const box = (await board()).leadsBox;
     expect(box.leads).toBe(13);
     expect(box.whatsapp).toEqual({ total: 9, answered: 1, notAnswered: 8 });
-    expect(box.calls).toEqual({ total: 7, missed: 3, calledBack: 1, notCalledBack: 2, pickedUp: 4 });
+    expect(box.calls).toEqual({ total: 7, answered: 5, missed: 3, calledBack: 1, notCalledBack: 2, pickedUp: 4 });
     expect(box.both).toBe(3);
     expect(box.whatsapp.total + box.calls.total - box.both).toBe(box.leads);
     expect(box.answered + box.notAnswered).toBe(box.leads);
@@ -295,6 +295,7 @@ describe('B09: people who contacted us, the split and how they first reached us'
     expect(await count('&line=not_called_back')).toBe(box.calls.notCalledBack);
     expect(await count('&line=picked_up')).toBe(box.calls.pickedUp);
     expect(await count('&line=both')).toBe(box.both);
+    expect(await count('&line=calls_answered')).toBe(box.calls.answered);
     expect(await count('&state=answered')).toBe(box.answered);
     expect(await count('&state=waiting')).toBe(box.notAnswered);
     expect(await count('&novelty=came_before')).toBe(box.contactedBefore);
@@ -302,7 +303,7 @@ describe('B09: people who contacted us, the split and how they first reached us'
     expect(byPhone(both, who.L)).toMatchObject({ channel: 'both' }); // wrote, and we picked up their call
     expect(byPhone((await list('&line=whatsapp')).people, who.L)).toBeTruthy();
     expect(byPhone((await list('&line=calls')).people, who.L)).toBeTruthy();
-    expect(LEAD_LINES).toHaveLength(9);
+    expect(LEAD_LINES).toHaveLength(10);
   });
 
   it('a banned person is not a lead and does not need us: not in any line, not in the Needs us now list', async () => {

@@ -107,8 +107,9 @@ export function channelOf(p: Pick<ContactPerson, 'chat' | 'missed' | 'picked'>):
  *  called_back      of those, no missed call is open now
  *  not_called_back  of those, a missed call is still open
  *  picked_up        a team member picked up their call, and they had no missed call (so missed + picked_up = calls)
+ *  calls_answered   called_back and picked_up together (so calls_answered + not_called_back = calls)
  */
-export const LEAD_LINES = ['whatsapp', 'calls', 'both', 'wa_answered', 'wa_waiting', 'missed', 'called_back', 'not_called_back', 'picked_up'] as const;
+export const LEAD_LINES = ['whatsapp', 'calls', 'both', 'wa_answered', 'wa_waiting', 'missed', 'called_back', 'not_called_back', 'picked_up', 'calls_answered'] as const;
 export type LeadLine = (typeof LEAD_LINES)[number];
 /** The steps of the one-line funnel after Leads. */
 export const LEAD_STEPS = ['registered', 'paid', 'meeting', 'selected', 'joined'] as const;
@@ -147,6 +148,8 @@ function inLine(p: ContactPerson, line: LeadLine): boolean {
       return waitsForCallBack(p);
     case 'picked_up':
       return p.picked && !p.missed;
+    case 'calls_answered':
+      return rang(p) && !waitsForCallBack(p);
   }
 }
 
@@ -213,7 +216,7 @@ export interface LeadsBox {
   answered: number;
   notAnswered: number;
   whatsapp: { total: number; answered: number; notAnswered: number };
-  calls: { total: number; missed: number; calledBack: number; notCalledBack: number; pickedUp: number };
+  calls: { total: number; answered: number; missed: number; calledBack: number; notCalledBack: number; pickedUp: number };
   both: number;
   contactedBefore: number;
   /** Of these leads: how many have got as far as each step. */
@@ -227,7 +230,7 @@ export function leadsBox(people: readonly ContactPerson[]): LeadsBox {
     answered: count({ state: 'answered' }),
     notAnswered: count({ state: 'waiting' }),
     whatsapp: { total: count({ line: 'whatsapp' }), answered: count({ line: 'wa_answered' }), notAnswered: count({ line: 'wa_waiting' }) },
-    calls: { total: count({ line: 'calls' }), missed: count({ line: 'missed' }), calledBack: count({ line: 'called_back' }), notCalledBack: count({ line: 'not_called_back' }), pickedUp: count({ line: 'picked_up' }) },
+    calls: { total: count({ line: 'calls' }), answered: count({ line: 'calls_answered' }), missed: count({ line: 'missed' }), calledBack: count({ line: 'called_back' }), notCalledBack: count({ line: 'not_called_back' }), pickedUp: count({ line: 'picked_up' }) },
     both: count({ line: 'both' }),
     contactedBefore: count({ novelty: 'came_before' }),
     funnel: { leads: people.length, registered: count({ step: 'registered' }), paid: count({ step: 'paid' }), meeting: count({ step: 'meeting' }), selected: count({ step: 'selected' }), joined: count({ step: 'joined' }) },
