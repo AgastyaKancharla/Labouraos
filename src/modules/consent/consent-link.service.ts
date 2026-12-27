@@ -42,6 +42,7 @@ import { BusinessOwnerPhotoService, OwnerPhotoState } from '../business/business
 import { BusinessOwnerCheckService } from '../business/business-owner-check.service';
 import { publicPageLink, PublicPage } from '../../common/public-pages';
 import { renderTemplate } from '../message/whatsapp-templates';
+import { NotSent, whyNotSent } from '../message/link-not-sent';
 import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { linkTargetPhone, maskedNumber, noCodeProofOn, separateNumberWarning, type ProofSubjectType } from '../../common/number-proof';
@@ -483,7 +484,7 @@ export class ConsentLinkService {
     });
 
     // Send single-use link via SMS ("Send on WhatsApp", rev 202: WhatsApp first, SMS as fallback)
-    const sentBy = options.sms === false ? null : await this.sendLinkMessage(options.channel, {
+    const { sentBy, ...notSent } = options.sms === false ? { sentBy: null } : await this.sendLinkMessage(options.channel, {
       template: options.firstPayment ? 'first_payment_link' : 'consent_link',
       subjectType: 'job_seeker',
       subjectId: seeker.id,
@@ -501,6 +502,7 @@ export class ConsentLinkService {
       linkId: id,
       expiresAt,
       sentBy,
+      ...notSent,
       ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}),
     };
   }
@@ -694,13 +696,13 @@ export class ConsentLinkService {
    * Sends a link message (rev 211): WhatsApp first with SMS as backup
    * (MessagingService.sendPreferWhatsApp), or by SMS only with `channel: 'sms'`
    * ("Send by SMS", and the fallback for a WhatsApp that failed before the
-   * backup existed). Returns the channel that carried it, or null when nothing went out.
+   * backup existed). Returns the channel that carried it (null when nothing went out) and, then, why.
    */
   private async sendLinkMessage(
     channel: LinkSendChannel | undefined,
     message: { template: string; subjectType: string; subjectId: string; variables: Record<string, string> },
     extras: LinkSendExtras = {},
-  ): Promise<'sms' | 'whatsapp' | null> {
+  ): Promise<{ sentBy: 'sms' | 'whatsapp' | null } & NotSent> {
     if (channel !== 'sms') {
       const result = await this.messagingService.sendPreferWhatsApp({
         ...message,
@@ -709,7 +711,7 @@ export class ConsentLinkService {
         ...(extras.sentByStaffId ? { relatedType: LINK_SENT_BY_STAFF, relatedId: extras.sentByStaffId } : {}),
       });
       if (extras.sentByStaffId && extras.chatNote !== false) await this.noteLinkInChat(message, extras, result.whatsappMessageId ?? null, result.channel);
-      return result.channel;
+      return { sentBy: result.channel, ...whyNotSent(result) };
     }
     const row = await this.messagingService.send({
       channel: 'sms',
@@ -718,8 +720,9 @@ export class ConsentLinkService {
       ...(extras.recipientPhone ? { recipientPhone: extras.recipientPhone } : {}),
     });
     // A test double may answer nothing (treated as sent); failed or blocked (wrong number / do not call) is not sent.
-    if (!row) return 'sms';
-    return row.status === 'failed' || row.status === 'blocked' ? null : 'sms';
+    if (!row) return { sentBy: 'sms' };
+    if (row.status === 'blocked') return { sentBy: null, notSentReason: 'blocked' };
+    return { sentBy: row.status === 'failed' ? null : 'sms' };
   }
 
   /**
@@ -813,7 +816,7 @@ export class ConsentLinkService {
     await this.prisma.business.updateMany({ where: { id: business.id, journeyStartedAt: null }, data: { journeyStartedAt: now } });
 
     // Rev 188: the answer says whether the SMS went, so no screen has to swallow a failure.
-    const sentBy = !sendsSms ? null : await this.sendLinkMessage(options.channel, {
+    const { sentBy, ...notSent } = !sendsSms ? { sentBy: null } : await this.sendLinkMessage(options.channel, {
       template: 'agreement_link',
       subjectType: 'business',
       subjectId: business.id,
@@ -826,7 +829,7 @@ export class ConsentLinkService {
       // never counts towards the limit and the previous link stays the live one.
       await this.prisma.publicLink.updateMany({ where: { id: linkId, usedAt: null }, data: { revokedAt: now } });
     }
-    return { success: true, token, expiresAt, linkId, smsSent, sentBy, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
+    return { success: true, token, expiresAt, linkId, smsSent, sentBy, ...notSent, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
   }
 
   /**
@@ -918,7 +921,7 @@ export class ConsentLinkService {
       } },
     });
 
-    const sentBy = options.sms === false ? null : await this.sendLinkMessage(options.channel, {
+    const { sentBy, ...notSent } = options.sms === false ? { sentBy: null } : await this.sendLinkMessage(options.channel, {
       template: 'referral_terms_link',
       subjectType: 'referral',
       subjectId: referral.id,
@@ -926,7 +929,7 @@ export class ConsentLinkService {
       variables: { token, link: publicPageLink('referralRegistration', token), referralCode: referral.code },
     }, dest.extras);
 
-    return { success: true, token, expiresAt, sentBy, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
+    return { success: true, token, expiresAt, sentBy, ...notSent, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
   }
 
   async getSignedAgreementDocument(businessId: string) {

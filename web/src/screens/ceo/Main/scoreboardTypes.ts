@@ -27,6 +27,45 @@ export interface ScoreboardData {
   leadsBox?: LeadsBox;
   /** Added 27 Dec 2026: the people waiting on us right now, ALL days (not the chosen days). Counts of people only. Absent from an older server. */
   needsUsNow?: NeedsUsNow;
+  /** Added 27 Dec 2026 (section 1): the Job seekers and Businesses tiles. Absent from an older server. */
+  section1?: Section1;
+}
+
+/** GET /ceo/scoreboard → section1. Each number is the length of the list it opens (GET /ceo/scoreboard/contacts?box=…&line=…). */
+export interface Section1 {
+  jobSeekers: { registered: number; paid: number; paid99: number; paid400: number; paid499: number; consentNotDone: number; paymentNotPaid: number; banned: number };
+  businesses: {
+    registered: number;
+    paid: number;
+    notPaid: number;
+    confirmed: number;
+    notConfirmed: number;
+    noVacancy: number;
+    workerJoined: number;
+    agreementSigned: number;
+    openVacancies: number;
+    peopleNeeded: number;
+  };
+}
+
+export type Section1Box = 'job_seekers' | 'businesses' | 'open_vacancies' | 'calls_made' | 'rings';
+
+/** One row of a section 1 list. No rupees. */
+export interface Section1Row {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  at: string;
+  what: string;
+  record: { type: 'job_seeker' | 'business'; id: string; code: string } | null;
+}
+export interface Section1List {
+  scope: 'records';
+  box: Section1Box;
+  from: string;
+  to: string;
+  count: number;
+  people: Section1Row[];
 }
 
 /** GET /ceo/scoreboard → leadsBox. WhatsApp + calls.total - both = leads. Every number is the length of the list it opens (GET /ceo/scoreboard/contacts?line=…). */
@@ -35,7 +74,7 @@ export interface LeadsBox {
   answered: number;
   notAnswered: number;
   whatsapp: { total: number; answered: number; notAnswered: number };
-  calls: { total: number; missed: number; calledBack: number; notCalledBack: number; pickedUp: number };
+  calls: { total: number; answered: number; missed: number; calledBack: number; notCalledBack: number; pickedUp: number };
   both: number;
   contactedBefore: number;
   funnel: { leads: number; registered: number; paid: number; meeting: number; selected: number; joined: number };
@@ -52,7 +91,7 @@ export interface NeedsUsNow {
 
 /** What a person waits for right now. */
 export type WaitingFor = 'reply' | 'call_back' | 'both';
-export type LeadLine = 'whatsapp' | 'calls' | 'both' | 'wa_answered' | 'wa_waiting' | 'missed' | 'called_back' | 'not_called_back' | 'picked_up';
+export type LeadLine = 'whatsapp' | 'calls' | 'both' | 'wa_answered' | 'wa_waiting' | 'missed' | 'called_back' | 'not_called_back' | 'picked_up' | 'calls_answered';
 export type LeadStep = 'registered' | 'paid' | 'meeting' | 'selected' | 'joined';
 
 /** How they first reached us, measured from what the software saved. */

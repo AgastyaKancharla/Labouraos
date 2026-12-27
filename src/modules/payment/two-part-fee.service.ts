@@ -95,7 +95,7 @@ export class TwoPartFeeService {
       after: { paymentCode: sent.paymentCode, amountPaise: BALANCE_PAYMENT_PAISE, sentBy: sent.sentBy, byRole: staff.role },
       reason: 'Rs 400 balance sent',
     });
-    return { success: true, sentBy: sent.sentBy, amountPaise: BALANCE_PAYMENT_PAISE };
+    return { success: true, sentBy: sent.sentBy, ...(sent.notSentReason ? { notSentReason: sent.notSentReason, metaCode: sent.metaCode } : {}), amountPaise: BALANCE_PAYMENT_PAISE };
   }
 
   /** "Copy link": the same request, sent to nobody; the text to paste into his WhatsApp chat. */

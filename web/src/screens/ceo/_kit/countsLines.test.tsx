@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { HOME_COUNTS, PEOPLE_COUNTS, CALL_COUNTS } from '../../../i18n/tileWords';
@@ -90,6 +91,12 @@ const fieldRoutes = {
   },
 };
 
+/**
+ * Home's section 1 tiles (owner, locked 27 Dec 2026) carry no grey line on the tile: it is in the box a tile opens when tapped
+ * (checked in Main/LeadsTile.test.tsx and below).
+ */
+const SECTION1_TILE = '.s1-tile';
+
 /** Every number tile on a page: the StatTile, the Home stages, the "every part of the business" cards and the small money tiles. */
 const TILE = '.lb-stat, .stage, .vcard, .ceo-mini';
 
@@ -118,16 +125,8 @@ const cases: Case[] = [
       await screen.findByTestId('cc-under-guarantee');
       await screen.findByRole('link', { name: /Job Seekers.*128/s });
     },
-    tiles: 30,
+    tiles: 19,
     lines: [
-      [/^Leads/, HOME_COUNTS.contacted],
-      [/Job seekers who paid/, HOME_COUNTS.paidJobSeekers],
-      [/Not paid yet/, HOME_COUNTS.notPaid],
-      [/Businesses with a confirmed vacancy/, HOME_COUNTS.businessesWithVacancy],
-      [/Businesses that got a worker/, HOME_COUNTS.businessesGotWorker],
-      [/^[^A-Za-z]*Bank money not linked yet/, HOME_COUNTS.bankNotLinked],
-      [/Calls we made/, HOME_COUNTS.callsMade],
-      [/Missed calls waiting/, HOME_COUNTS.missedWaiting],
       [/Money earned/, HOME_COUNTS.moneyEarned],
       [/Registered, not paid/, HOME_COUNTS.registeredNotPaid],
       [/Meeting fixed/, HOME_COUNTS.meetingFixed],
@@ -210,7 +209,7 @@ describe.each(cases)('Grey "what this counts" line: $name (27 Dec 2026)', (c) =>
     mockApi(c.routes);
     const { container } = renderScreen(c.screen, { portal: 'ceo', path: c.path, now: NOW });
     await c.ready();
-    const tiles = Array.from(container.querySelectorAll<HTMLElement>(TILE));
+    const tiles = Array.from(container.querySelectorAll<HTMLElement>(TILE)).filter((t) => !t.matches(SECTION1_TILE));
     expect(tiles.length).toBeGreaterThanOrEqual(c.tiles);
     const without = tiles.filter((t) => !t.querySelector('[data-counts]')?.textContent?.trim()).map((t) => (t.textContent ?? '').slice(0, 60));
     expect(without).toEqual([]);
@@ -248,5 +247,21 @@ describe('Tiles for a switched-off feature stay hidden (27 Dec 2026)', () => {
     const text = container.textContent ?? '';
     expect(text).not.toContain(PEOPLE_COUNTS.jsIdNotChecked);
     expect(text).not.toContain(PEOPLE_COUNTS.jsNoShows);
+  });
+});
+
+describe('Home section 1: the grey line is in the box a tile opens (27 Dec 2026)', () => {
+  it('every one of the seven tiles opens a box that says what its numbers count', async () => {
+    signInAs('ceo');
+    mockApi(homeRoutes);
+    const { container } = renderScreen(<CommandCenter />, { portal: 'ceo', path: '/ceo', now: NOW });
+    await screen.findByTestId('ceo-home-eight');
+    const tiles = Array.from(container.querySelectorAll<HTMLElement>(SECTION1_TILE));
+    expect(tiles).toHaveLength(7);
+    for (const t of tiles) {
+      await userEvent.click(within(t).getByRole('button'));
+      const lines = screen.getByTestId('h8-tile-box').querySelectorAll('[data-counts]');
+      expect(lines.length, t.textContent ?? '').toBeGreaterThan(0);
+    }
   });
 });

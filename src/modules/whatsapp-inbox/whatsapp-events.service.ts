@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { publicPageLink } from '../../common/public-pages';
@@ -286,7 +287,7 @@ export class WhatsAppEventsService {
    * variables are not stored). Never a contact attempt; never again on WhatsApp.
    */
   async smsFallbackForFailed(row: { id: string; template: string; subjectType: string; subjectId: string; relatedType: string | null; relatedId: string | null; createdAt: Date }): Promise<boolean> {
-    if (!EVENT_TEMPLATES.includes(row.template)) return false;
+    if (!smsCodesAvailable() || !EVENT_TEMPLATES.includes(row.template)) return false;
     const already = await this.prisma.messageLog.findFirst({
       where: { subjectType: row.subjectType, subjectId: row.subjectId, template: row.template, channel: 'sms', relatedId: row.relatedId, createdAt: { gte: row.createdAt } },
       select: { id: true },

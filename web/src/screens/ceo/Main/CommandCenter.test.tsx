@@ -1,4 +1,3 @@
-import { HOME_COUNTS } from '../../../i18n/tileWords';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -534,19 +533,17 @@ describe("CEO Command Center: Who's doing what now (owner, 18 Dec 2026)", () => 
 describe('CEO Home: the eight numbers (owner, 23 Dec 2026; the switch was removed)', () => {
   const board = { date: '2026-11-11', leads: 12, newLeads: 9, closed: 3, closedDefinition: 'job_seeker_paid_499', couldNotClose: 9, couldNotCloseReasons: [], couldNotCloseNoReason: 0, businessesOnboarded: 2, businessesStaffed: 1, revenueTodayPaise: 149700 };
 
-  it('eight numbers, each opening its page, in place of the scoreboard and the four Today tiles', async () => {
+  it('seven tiles, each number opening its list, in place of the scoreboard, the four Today tiles and the eleven small ones', async () => {
     mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
     renderCC();
     const box = await screen.findByTestId('ceo-home-eight');
-    expect(await within(box).findByTestId('h8-leads')).toHaveTextContent('12');
-    // Leads and Could not close open a detail box (buttons); the other nine open their pages.
-    expect(box.querySelectorAll('a.stage')).toHaveLength(9);
-    expect(box.querySelectorAll('button.stage')).toHaveLength(2);
-    expect(within(box).getByTestId('h8-revenue')).toHaveTextContent('₹1,497');
-    expect(await within(box).findByTestId('h8-calls-made')).toHaveTextContent('63');
-    expect(within(box).getByTestId('h8-staff')).toHaveTextContent('8');
-    expect(within(box).getByTestId('h8-calls-made')).toHaveAttribute('href', '/ceo/call-center');
+    expect(within(box).getByTestId('h8-grid').children).toHaveLength(7);
+    expect(await within(box).findByText('₹1,497')).toBeInTheDocument();
+    await waitFor(() => expect(within(box).getByTestId('h8-calls-made')).toHaveTextContent('63'));
+    await waitFor(() => expect(within(box).getByTestId('h8-staff')).toHaveTextContent(/\d/));
+    expect(within(box).getByTestId('h8-calls-made').getAttribute('href')).toMatch(/^\/ceo\/contacted\?.*box=calls_made$/);
     expect(within(box).getByTestId('h8-staff')).toHaveAttribute('href', '/ceo/attendance/live');
+    for (const old of ['h8-closed', 'h8-not-closed', 'h8-onboarded', 'h8-staffed', 'h8-calls-to-us', 'h8-missed-waiting']) expect(within(box).queryByTestId(old)).toBeNull();
     expect(screen.queryByTestId('ceo-scoreboard')).toBeNull();
     expect(screen.queryByTestId('ceo-today')).toBeNull();
     // Nothing else on Home was removed.
@@ -562,28 +559,18 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     return { ...base, staffStarted: { started: 3, expected: 5 }, ...v };
   };
 
-  it('calls we made and calls to us are two tiles; the missed-call tile is people, all days; staff reads "3 of 5"', async () => {
+  it('calls we made and calls to us are never added together; staff reads "3 of 5"', async () => {
     mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/verticals': withStaff() }));
     renderCC();
     const box = await homeLoaded();
-    const made = await within(box).findByTestId('h8-calls-made');
-    await waitFor(() => expect(made).toHaveTextContent('63'));
-    expect(made).toHaveTextContent('24 picked up');
-    expect(made).toHaveTextContent('38% of the calls we made');
-    const toUs = within(box).getByTestId('h8-calls-to-us');
-    expect(toUs).toHaveTextContent('Calls to us: picked up');
-    expect(toUs).toHaveTextContent('9');
-    expect(toUs).toHaveTextContent('missed: 7 people, 11 rings');
-    const waiting = within(box).getByTestId('h8-missed-waiting');
-    expect(waiting).toHaveTextContent('Missed calls waiting');
-    expect(waiting).toHaveTextContent('5');
-    expect(waiting).toHaveTextContent(HOME_COUNTS.missedWaiting);
+    await waitFor(() => expect(within(box).getByTestId('h8-calls-made')).toHaveTextContent('Outgoing · we called them63'));
+    expect(within(box).getByTestId('h8-calls-made-picked')).toHaveTextContent('Picked up24');
+    expect(within(box).getByTestId('h8-calls-made-not-picked')).toHaveTextContent('Not picked up39');
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('3 of 5');
-    // Home opens on the month, so the label is the period one; it says "Staff today" only when Today is chosen (next test).
-    expect(within(box).getByTestId('h8-staff')).toHaveTextContent('Staff who started their day');
+    expect(within(box).getByTestId('h8-staff-box')).toHaveTextContent('started their day');
   });
 
-  it('Calls and Staff follow the chosen period: the request carries the dates, and the label says "Staff today" only on Today', async () => {
+  it('Calls and Staff follow the chosen period: the request carries the dates', async () => {
     const api = mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/verticals': withStaff() }));
     renderCC();
     await homeLoaded();
@@ -593,7 +580,7 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     expect(last.get('fromDate')).toBe('2026-11-10T18:30:00.000Z');
     expect(last.get('toDate')).toBeTruthy();
     const box = await screen.findByTestId('ceo-home-eight');
-    await waitFor(() => expect(within(box).getByTestId('h8-staff')).toHaveTextContent('Staff today'));
+    await waitFor(() => expect(within(box).getByTestId('h8-staff')).toHaveTextContent('3 of 5'));
     expect(within(box).queryByText(/always show today/i)).toBeNull();
   });
 
@@ -602,9 +589,9 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     renderCC();
     const box = await homeLoaded();
     const tile = await within(box).findByTestId('h8-bank-not-linked');
-    expect(tile).toHaveTextContent('Bank money not linked yet');
+    expect(within(box).getByTestId('h8-money-box')).toHaveTextContent('Bank money not linked yet');
     expect(tile).toHaveTextContent('₹5,271');
-    expect(tile).toHaveTextContent('29 bank credits');
+    expect(within(box).getByTestId('h8-bank-credits')).toHaveTextContent('29 bank credits not tied to a person yet');
     expect(tile).toHaveAttribute('href', '/ceo/payments');
   });
 
