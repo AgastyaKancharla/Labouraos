@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Button } from '../../../components/Button';
@@ -24,6 +25,7 @@ import { useCeoToday } from './CeoToday';
 import { MatchingCard } from './MatchingCard';
 import { HomeEight } from './HomeEight';
 import { HomeSections } from './home/HomeSections';
+import { HOME_QUERY_KEY } from './home/useHomeQuery';
 import { WhoIsDoingWhat } from './WhoIsDoingWhat';
 import { useCommandCenter, type NearSide } from './useCommandCenter';
 
@@ -224,7 +226,11 @@ export default function CommandCenter() {
   // the "Needs you" rows (owner, 18 Dec 2026); Refresh asks them again too.
   const today = useCeoToday();
   const all = [money, pipeline, verticals, insights, guarantee, firstInterview, health, matching, today.hr, today.complaints];
-  const refreshAll = () => all.forEach((q) => void q.refetch());
+  const queryClient = useQueryClient();
+  const refreshAll = () => {
+    all.forEach((q) => void q.refetch());
+    void queryClient.invalidateQueries({ queryKey: [HOME_QUERY_KEY] });
+  };
   const refreshing = all.some((q) => q.isFetching);
 
   const firstName = session?.staff.name.split(/\s+/)[0] ?? '';

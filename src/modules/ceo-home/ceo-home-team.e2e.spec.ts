@@ -7,6 +7,8 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { seededPricingService, SEEDED_PRICING_POLICY } from '../../test-support/seeded-pricing';
 import { PricingService } from '../pricing/pricing.service';
+import type { fieldSummary } from './field/field.read';
+import type { qualitySummary } from './quality/quality.read';
 import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { CeoScoreboardClock } from '../ceo-scoreboard/ceo-scoreboard.clock';
 
@@ -32,7 +34,7 @@ describe('CEO Home sections 2, 3, 7 and 8', () => {
   const made = { staff: [] as string[], seekers: [] as string[], businesses: [] as string[], tasks: [] as string[], calls: [] as string[], payments: [] as string[], chats: [] as string[], flags: [] as string[], messages: [] as string[], scores: [] as string[] };
   const tokens: Record<string, string> = {};
   const ids: Record<string, string> = {};
-  let before: { field: any; quality: any };
+  let before: { field: Awaited<ReturnType<typeof fieldSummary>>; quality: Awaited<ReturnType<typeof qualitySummary>> };
 
   async function staff(key: string, role: string, extra: Record<string, unknown> = {}) {
     const row = await prisma.staff.create({ data: { code: `H-${key}-${tag}`, name: `H ${key} ${tag}`, email: `h_${key.toLowerCase()}_${tag.toLowerCase()}@laboura.local`, passwordHash: 'x', role, status: 'active', ...extra } });
