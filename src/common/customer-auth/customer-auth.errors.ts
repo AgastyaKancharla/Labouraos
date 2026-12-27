@@ -36,6 +36,8 @@ export const CUSTOMER_ERROR_CODES = {
   GUARANTEE_WARNING_REQUIRED: 'GUARANTEE_WARNING_REQUIRED',
   BELOW_MINIMUM_WAGE_TICK_REQUIRED: 'BELOW_MINIMUM_WAGE_TICK_REQUIRED',
   DELETION_PENDING: 'DELETION_PENDING',
+  /** "Delete now": something is in the way (`blockers`). */
+  DELETE_BLOCKED: 'DELETE_BLOCKED',
   SERVICE_LOCKED: 'SERVICE_LOCKED',
   INSTALLATION_REQUIRED: 'INSTALLATION_REQUIRED',
   HUMAN_CHECK_REQUIRED: 'HUMAN_CHECK_REQUIRED',
@@ -74,6 +76,8 @@ export const CUSTOMER_ERROR_CODES = {
   SIGN_UP_NOT_FINISHED: 'SIGN_UP_NOT_FINISHED',
   /** The job seeker and the vacancy no longer pass the matching rules (409): load the list again. */
   NO_LONGER_SUITABLE: 'NO_LONGER_SUITABLE',
+  // Interested on a job of a work he has not added ("other openings", 28 Dec 2026).
+  WORK_NOT_ADDED: 'WORK_NOT_ADDED',
   /** Both already said Interested, so it cannot be taken back in the app (409): Laboura calls both. */
   ALREADY_BOTH: 'ALREADY_BOTH',
   /** Paying in the app is off (switch app_upi_payment; `GET /config` says appPayments: false): no request is made (409). */

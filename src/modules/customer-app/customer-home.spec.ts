@@ -24,7 +24,7 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     jobSeeker: { findUniqueOrThrow: jest.fn().mockResolvedValue({ code: 'JS-00001', name: 'Ravi Kumar', status: 'active', hitCount: 1, paymentReceivedAt: new Date('2026-11-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-11-20T06:00:00.000Z') }) },
     jobSeekerHit: { findFirst: jest.fn().mockResolvedValue(null) },
     consent: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
-    payment: { findFirst: jest.fn().mockResolvedValue(null) },
+    payment: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     interview: { findFirst: jest.fn() },
     followUpTask: { count: jest.fn().mockResolvedValue(0) },
   };
@@ -56,6 +56,20 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     expect(home.nextAction).toBe('reply_to_offer');
     expect(home.guarantee).toEqual(expect.objectContaining({ active: true, day: 9, days: 30 }));
     expect(home.hits).toEqual({ count: 1, max: 3 });
+  });
+
+  it('the money is his own: what was received, what is left, the open request', async () => {
+    prisma.interview.findFirst.mockResolvedValue(null);
+    prisma.payment.findMany.mockResolvedValueOnce([
+      { id: 'pay-1', type: 'activation', status: 'succeeded', amount: 9900, expectedAmountPaise: 9900, createdAt: new Date('2026-11-20T06:00:00.000Z'), confirmedAt: new Date('2026-11-20T06:00:00.000Z'), refundsPaymentId: null },
+      { id: 'pay-2', type: 'activation_balance', status: 'pending', amount: 40000, expectedAmountPaise: 40000, createdAt: new Date('2026-11-25T06:00:00.000Z'), confirmedAt: null, refundsPaymentId: null },
+    ]);
+    const home = await service.jobSeekerHome(profile);
+    expect(home.money).toEqual({
+      state: 'first', feePaise: SEEDED_PRICING_POLICY.activationFeePaise, paidPaise: 9900, leftPaise: 40000,
+      paidAt: new Date('2026-11-20T06:00:00.000Z'), balanceRequest: { paymentId: 'pay-2', amountPaise: 40000 },
+    });
+    expect(prisma.payment.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: expect.objectContaining({ jobSeekerId: 'js1' }) }));
   });
 
   it('5 Dec: he said yes but the details have not gone out — "accepted", no reply deadline, still no business', async () => {
