@@ -92,10 +92,17 @@ function renderCC() {
   return renderScreen(<CommandCenter />, { portal: 'ceo', path: '/ceo', now: NOW });
 }
 
+/** The page opens on Today (28 Dec 2026); these tests read the month's numbers. */
+async function renderMonth() {
+  const view = renderCC();
+  await userEvent.click(screen.getByRole('button', { name: 'This month' }));
+  return view;
+}
+
 describe('CEO Command Center (Main.dc.html)', () => {
   it('greets the CEO and shows the money row computed by the server for the month', async () => {
     const api = mockApi(ccRoutes());
-    renderCC();
+    await renderMonth();
     expect(screen.getByRole('heading', { level: 1, name: 'Good evening, Agastya' })).toBeInTheDocument();
     expect(screen.getByText('Money · November')).toBeInTheDocument();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹8,499');
@@ -113,16 +120,16 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(await screen.findByTestId('cc-first-interview')).toHaveTextContent('7 paid job seekers with no meeting fixed 10+ days after paying');
 
     // One summary request for the selected range; no list is downloaded to add up in the browser.
-    const q = api.calls('GET /ceo/command-center/money')[0].query;
+    const q = api.calls('GET /ceo/command-center/money').find((c) => c.query.get('fromDate') === '2026-10-31T18:30:00.000Z')!.query;
     expect(q.get('fromDate')).toBe('2026-10-31T18:30:00.000Z');
     expect(q.get('toDate')).toBe('2026-11-11T18:29:59.999Z');
     expect(api.calls('GET /payments')).toHaveLength(0);
-    expect(api.calls('GET /growth/money-under-guarantee')[0].query.get('from')).toBe('2026-11-01');
+    expect(api.calls('GET /growth/money-under-guarantee').at(-1)!.query.get('from')).toBe('2026-11-01');
   });
 
   it('shows the pipeline, verticals, charts and health, every number linking to its list', async () => {
     mockApi(ccRoutes());
-    renderCC();
+    await renderMonth();
     expect(await screen.findByRole('link', { name: /Registered in November\s*412/ }, { timeout: 5000 })).toHaveAttribute('href', '/ceo/job-seekers');
     expect(screen.getByRole('link', { name: /Joined\s*40/ })).toHaveAttribute('href', '/ceo/placements');
     const near = screen.getAllByRole('link', { name: /Close to a refund · next 15 days/ });
@@ -204,7 +211,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
         },
       }),
     );
-    renderCC();
+    await renderMonth();
     expect(await screen.findByText(/Job seekers who registered in November · each step counts the same people/)).toBeInTheDocument();
     expect(await screen.findByText('25% of those registered in November')).toBeInTheDocument();
     expect(screen.getByText('50% of those who paid')).toBeInTheDocument();
@@ -273,15 +280,14 @@ describe('CEO Command Center (Main.dc.html)', () => {
     await waitFor(() => expect(screen.getByTestId('cc-exposure')).toHaveTextContent('₹10,994'));
   });
 
-  it('asks the server again when the period changes', async () => {
+  it('opens on Today and asks the server again when the period changes', async () => {
     const api = mockApi(ccRoutes());
     renderCC();
     await screen.findByTestId('cc-net');
-    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(screen.getByText('Money · Today')).toBeInTheDocument();
-    await waitFor(() => expect(api.calls('GET /ceo/command-center/money').length).toBeGreaterThan(1));
-    const last = api.calls('GET /ceo/command-center/money').at(-1)!.query;
-    expect(last.get('fromDate')).toBe('2026-11-10T18:30:00.000Z');
+    expect(api.calls('GET /ceo/command-center/pipeline')[0].query.get('fromDate')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'This week' }));
+    await waitFor(() => expect(api.calls('GET /ceo/command-center/money').at(-1)!.query.get('fromDate')).toBe('2026-11-04T18:30:00.000Z'));
   });
 });
 
@@ -375,7 +381,12 @@ describe('CEO Command Center: Today row, and "Needs you" in the bell (C-1; owner
     expect(api.calls('GET /complaints/summary')).toHaveLength(1);
     expect(api.calls('GET /notifications/bell')).toHaveLength(1);
     // The bell reads the Command Center's own answers: the seven requests the page always made are still made once each.
-    for (const key of ['money', 'pipeline', 'verticals', 'insights']) expect(api.calls(`GET /ceo/command-center/${key}`)).toHaveLength(1);
+    // The page opens on Today; the bell's "Needs you" rows read the month, so each of these is asked once per range.
+    for (const key of ['money', 'pipeline', 'verticals', 'insights']) {
+      const ranges = api.calls(`GET /ceo/command-center/${key}`).map((c) => c.query.get('fromDate'));
+      expect(new Set(ranges).size).toBe(ranges.length);
+      expect(ranges.length).toBeLessThanOrEqual(2);
+    }
     expect(api.calls('GET /growth/money-under-guarantee')).toHaveLength(1);
     expect(api.calls('GET /growth/days-to-first-interview/summary')).toHaveLength(1);
     expect(api.calls('GET /system/status/details')).toHaveLength(1);
