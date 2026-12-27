@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { PeopleCount } from '@/api/interest';
@@ -15,8 +14,8 @@ import { fonts } from '@/theme';
 import { asTyped, t2, t2Join, tallScript } from '../i18n';
 import { formatDayIst, formatStampIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { AddMark, Pic, ShopFront, workPic, type PicName } from '../pictures';
-import { Btn, C, Card, Col, Header, ID_GRADIENT, ID_STRIPE, Icon, Li, List, Logo, Pill, Row, Screen, Sec, Seg, Tabs, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone, Wordmark } from '../ui';
+import { AddMark, Pic, workPic, type PicName } from '../pictures';
+import { Btn, C, Card, Col, Header, Icon, Li, List, Logo, Pill, Row, Screen, Sec, Seg, Tabs, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone, Wordmark, IdFace, IdShop, IdState } from '../ui';
 import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, OtherProfiles, amountText, isBusinessOwner, maskedMobile, useMyProfile } from './accountParts';
 import { VACANCY_WORDS, countsLine, interviewWords, payLine, peopleWord, shownStatus } from './bizParts';
@@ -335,8 +334,7 @@ export function BizCard({ name, code, kind, area, verified, chips, good, photoDu
   const foot = [id, edit ? `${t2(edit)} ›` : null].filter((x): x is string => x !== null);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={[name, kind, area, id, verified ? t2('VERIFIED') : null, edit ? t2(edit) : null].filter(Boolean).join('. ')} style={idLook.wrap} testID={testID}>
-      <LinearGradient {...ID_GRADIENT} style={idLook.card}>
-        <LinearGradient {...ID_STRIPE} style={idLook.stripe} />
+      <IdFace>
         <View style={[idLook.body, foot.length > 0 ? null : idLook.bodyEnd]}>
           <View style={idLook.top}>
             <View style={idLook.mark}>
@@ -344,29 +342,18 @@ export function BizCard({ name, code, kind, area, verified, chips, good, photoDu
               <Wordmark />
               <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{t2('BUSINESS ID')}</Text>
             </View>
-            {verified ? (
-              <View style={idLook.verified}>
-                <Icon d={ic.check} size={13} color={C.navy} sw={3.5} />
-                <Text style={idLook.verifiedText}>{t2('VERIFIED')}</Text>
-              </View>
-            ) : (
-              <View style={idLook.notYet}>
-                <View style={idLook.notYetDot} />
-                <Text style={idLook.notYetText}>{t2('Not verified yet')}</Text>
-              </View>
-            )}
+            <IdState verified={verified} />
           </View>
           <View style={idLook.mid}>
-            <View style={[idLook.photo, st.shopPhoto, verified ? { borderColor: C.gold } : null]}>
-              <ShopFront size={86} />
+            <IdShop verified={verified}>
               {photoDue ? (
                 <View style={idLook.hint}>
                   <Text style={idLook.hintText}>{t2('Add the shop photo')}</Text>
                 </View>
               ) : null}
-            </View>
+            </IdShop>
             <View style={idLook.words}>
-              <Text style={[idLook.name, tall(28)]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{asTyped(name)}</Text>
+              <Text style={[idLook.name, tall(28)]} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>{asTyped(name)}</Text>
               {kind ? <Text style={[idLook.line1, tall(20)]}>{kind}</Text> : null}
               {area ? <Text style={[idLook.line2, tall(20)]}>{asTyped(area)}</Text> : null}
               {chips.map((chip) => (
@@ -382,7 +369,7 @@ export function BizCard({ name, code, kind, area, verified, chips, good, photoDu
             </View>
           ) : null}
         </View>
-      </LinearGradient>
+      </IdFace>
     </Pressable>
   );
 }
@@ -583,5 +570,4 @@ const st = StyleSheet.create({
   whoText: { fontFamily: fonts.body500, letterSpacing: 0 },
   whoSome: { fontFamily: fonts.body600, color: C.navy },
   vacancyEnd: { gap: 10, paddingHorizontal: 13, paddingBottom: 13 },
-  shopPhoto: { width: 91, height: 91 },
 });

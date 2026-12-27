@@ -6,11 +6,11 @@ import { fonts } from '@/theme';
 import { t2 } from '../i18n';
 import { useNav } from '../nav';
 import { Pic } from '../pictures';
-import { Between, Btn, C, Card, Col, Header, Note, Pill, Row, Screen, Seg, Tabs, Tag, Txt, ic } from '../ui';
+import { Between, Btn, C, Card, Col, Header, Note, Pill, Row, Screen, Sec, Seg, Tabs, Tag, Txt, ic } from '../ui';
 import { Text } from '../words';
 import { LoadingBody } from './accountParts';
 import { IconTile, payRange, seekerFacts, useSeekerDetails } from './designSeeker';
-import { AlmostCards, TeamLooks, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { AddWorkButton, AlmostCards, NoteTags, TeamLooks, hasNote, otherWorkTitle, splitFits, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
 
 /**
@@ -40,10 +40,10 @@ function WhiteTag({ label }: { label: string }) {
 
 export function JobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void }) {
   const where = [businessKindWords(job.businessKind), job.area].filter(Boolean).join(' · ');
-  const distance = distanceWords(job.distanceKm);
+  const distance = hasNote(job, 'distance') ? null : distanceWords(job.distanceKm);
   const when = [hoursWords(job.workingHours), job.weeklyOff ? t2('Weekly off: {day}', { day: t2(job.weeklyOff) }) : null].filter(Boolean).join(' · ');
   const pay = payRange(job);
-  const shift = shiftName(job.shift);
+  const shift = hasNote(job, 'shift') ? null : shiftName(job.shift);
   return (
     <Card gap={0} onPress={onOpen} style={styles.job} testID={`j3-job-${job.id}`}>
       <Col gap={6} style={styles.top}>
@@ -59,6 +59,7 @@ export function JobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void 
             </View>
           ) : null}
         </Between>
+        <NoteTags notes={job.notes} testID={`j3-note-${job.id}`} />
       </Col>
       {pay ? (
         <View style={styles.band}>
@@ -92,13 +93,19 @@ export default function LiveJ3Jobs() {
   const profileId = me.profile?.id ?? '';
   const feature = useJobsAndPeople();
   const { list, first, jobs } = useSuitableJobs(profileId, feature === 'on');
-  const wanted = seekerFacts(useSeekerDetails(profileId)).pay;
+  const mine = seekerFacts(useSeekerDetails(profileId));
+  const wanted = mine.pay;
   const [sort, setSort] = useState<string>(SORTS[0]);
 
   const off = feature === 'off' || isFeatureOff(list.error);
   const failed = me.error ?? (!off && first === null ? list.error : null);
   const loading = failed === null && !off && first === null;
   const shown = !off && failed === null && first !== null && first.waiting === null && jobs.length > 0 ? first : null;
+  const [fitting, more] = splitFits(jobs);
+  // With no job in the person's work, the open jobs of other works take the place of an empty page.
+  const others = jobs.length === 0 ? (first?.otherOpenings ?? []) : [];
+  const open = more.length > 0 || others.length > 0;
+  const card = (job: SuitableJob) => <JobCard key={job.id} job={job} onOpen={() => nav.go('J4Job', { jobId: job.id })} />;
 
   return (
     <Screen
@@ -107,11 +114,13 @@ export default function LiveJ3Jobs() {
         <Header
           title="Jobs"
           inline
-          sub={off ? undefined : 'Jobs that suit your work, pay and area'}
+          sub={off ? undefined : open ? 'Open jobs in your work' : 'Jobs that suit your work, pay and area'}
           right={
             shown ? (
               <View style={styles.count} testID="j3-count">
-                <Pill tone="white">{shown.total === 1 ? '1 job suits you' : t2('{n} jobs suit you', { n: shown.total })}</Pill>
+                <Pill tone="white">
+                  {more.length > 0 ? (shown.total === 1 ? '1 job open in your work' : t2('{n} jobs open in your work', { n: shown.total })) : shown.total === 1 ? '1 job suits you' : t2('{n} jobs suit you', { n: shown.total })}
+                </Pill>
               </View>
             ) : undefined
           }
@@ -152,12 +161,25 @@ export default function LiveJ3Jobs() {
             </Card>
           ) : null}
 
-          {jobs.length === 0 ? <AlmostCards almost={first.almost ?? []} testID="j3-almost" /> : null}
-          {jobs.length === 0 ? (
+          {jobs.length === 0 && others.length === 0 ? <AlmostCards almost={first.almost ?? []} testID="j3-almost" /> : null}
+          {others.length > 0 ? (
+            <>
+              <Txt v="h2" testID="j3-other-title">{otherWorkTitle(mine.trades)}</Txt>
+              {others.map((job) => (
+                <Col key={job.id} gap={8}>
+                  {card(job)}
+                  <AddWorkButton trade={job.trade} testID={`j3-add-${job.id}`} />
+                </Col>
+              ))}
+              <Txt v="note" center>You see the name and the place of the business when the interview is fixed.</Txt>
+            </>
+          ) : jobs.length === 0 ? (
             <Card style={styles.empty} testID="j3-empty">
               <Pic name="find" size={64} tile="B" />
               <Txt v="h2" center>No job suits you right now</Txt>
-              <Txt v="note" center>New jobs that suit your work, pay and area will show here. Tap Interested on the ones you like: it is free.</Txt>
+              <Txt v="note" center>
+                {first.otherOpenings ? 'New jobs in your work will show here. We send you an alert.' : 'New jobs that suit your work, pay and area will show here. Tap Interested on the ones you like: it is free.'}
+              </Txt>
               <Btn label="Edit my details" variant="line" onPress={() => nav.go('J2fSalaryNudge')} testID="j3-details" />
             </Card>
           ) : (
@@ -171,9 +193,9 @@ export default function LiveJ3Jobs() {
                   ) : null}
                 </Col>
               ) : null}
-              {inOrder(jobs, sort).map((job) => (
-                <JobCard key={job.id} job={job} onOpen={() => nav.go('J4Job', { jobId: job.id })} />
-              ))}
+              {inOrder(fitting, sort).map(card)}
+              {more.length > 0 ? <Sec title="More jobs in your work" /> : null}
+              {inOrder(more, sort).map(card)}
               <ShowMore list={list} label="Show more jobs" testID="j3-more" />
               <Txt v="note" center>You see the name and the place of the business when the interview is fixed.</Txt>
             </>

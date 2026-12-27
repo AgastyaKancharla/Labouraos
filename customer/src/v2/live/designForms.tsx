@@ -18,6 +18,7 @@ import { fonts } from '@/theme';
 import { stepErrorText } from '@/verify/errors';
 import { OTHER_IDS, formatDob } from '@/verify/IdCheckPanel';
 import { LegalBox } from '@/verify/LegalBox';
+import { ConsentNotice, PermissionTick, useReadGate } from './consentParts';
 import { discardPhoto, preparePhoto, type PhotoKind } from '@/verify/photo';
 import { isCodeExpired, openWithoutCode, PAGE_PASS_REQUEST_ID, receiptUrl } from '@/verify/stepsApi';
 import { useStepsApi } from '@/verify/StepsApiProvider';
@@ -29,8 +30,8 @@ import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
 import { MONTHS, TRAVEL_SLIDER_MAX, TRAVEL_START_KM, WHOLE_BENGALURU_KM, WHOLE_KARNATAKA_KM, distanceWords, lastStartDay, wholeWords } from './jobSeekerForm';
-import { Pic, ShopFront, kindPic, workPic, type PicName } from '../pictures';
-import { Avatar, Between, BigIcon, Btn, C, Card, Chip, Col, Grid, DL, Header, ID_GRADIENT, ID_STRIPE, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone, Wordmark } from '../ui';
+import { Pic, kindPic, workPic, type PicName } from '../pictures';
+import { Between, BigIcon, Btn, C, Card, Chip, Col, Grid, DL, Header, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone, Wordmark, IdFace, IdPhoto, IdShop, IdState } from '../ui';
 import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, amountText } from './accountParts';
 import { Text } from '../words';
@@ -421,26 +422,86 @@ interface StartDateProps {
   onChange: (date: string) => void;
   /** A saved day that has passed means the person can start now (edit details); in the sign-up it is asked again. */
   pastIsNow?: boolean;
+  /** A business says when its people start: its own line, and no note about job lists. */
+  business?: boolean;
   /** {testID}-calendar, -day-YYYY-MM-DD. */
   testID: string;
   /** The line that says the chosen day. */
   lineTestID?: string;
 }
 
-/** "Now" or "Pick a date", with a month calendar on the page: today and up to three months ahead. */
-export function StartDate({ value, today = todayKeyIst(), onChange, pastIsNow = false, testID, lineTestID = `${testID}-line` }: StartDateProps) {
-  const last = lastStartDay(today);
-  const later = value > today;
-  const now = value === today || (pastIsNow && value !== '' && value < today);
-  const [open, setOpen] = useState(false);
+interface MonthCalendarProps {
+  /** YYYY-MM-DD; "" = nothing picked. */
+  value: string;
+  /** The first and the last day that can be picked. */
+  min: string;
+  max: string;
+  onPick: (date: string) => void;
+  /** {testID}-calendar, -day-YYYY-MM-DD. */
+  testID: string;
+}
+
+/** A month calendar on the page: big day cells, < and > for the month, days outside the two ends grey. */
+export function MonthCalendar({ value, min, max, onPick, testID }: MonthCalendarProps) {
   /** The month on show, "YYYY-MM". */
-  const [month, setMonth] = useState(() => (value > today && value <= last ? value : today).slice(0, 7));
+  const [month, setMonth] = useState(() => (value >= min && value <= max ? value : min).slice(0, 7));
   const [year = 0, at = 1] = month.split('-').map(Number);
   const blanks = (new Date(Date.UTC(year, at - 1, 1)).getUTCDay() + 6) % 7;
   const days = new Date(Date.UTC(year, at, 0)).getUTCDate();
   const turn = (by: number) => setMonth(new Date(Date.UTC(year, at - 1 + by, 1)).toISOString().slice(0, 7));
-  const first = month <= today.slice(0, 7);
-  const final = month >= last.slice(0, 7);
+  const first = month <= min.slice(0, 7);
+  const final = month >= max.slice(0, 7);
+  return (
+    <View style={styles.calendar} testID={`${testID}-calendar`}>
+      <Between>
+        <View style={first ? styles.calOff : null}>
+          <IconBtn d="M15 6l-6 6 6 6" label={t2('Month before')} onPress={first ? undefined : () => turn(-1)} light />
+        </View>
+        <Txt v="h2" center style={{ flex: 1 }}>{`${t2(MONTHS[at - 1] ?? '')} ${year}`}</Txt>
+        <View style={final ? styles.calOff : null}>
+          <IconBtn d="M9 6l6 6-6 6" label={t2('Month after')} onPress={final ? undefined : () => turn(1)} light />
+        </View>
+      </Between>
+      <View style={styles.calGrid}>
+        {WEEK.map((day) => (
+          <View key={day} style={styles.calHead}>
+            <Txt v="cap" muted center size={11.5}>{day}</Txt>
+          </View>
+        ))}
+        {Array.from({ length: blanks }, (_, i) => (
+          <View key={`blank-${i}`} style={styles.calCell} />
+        ))}
+        {Array.from({ length: days }, (_, i) => {
+          const key = `${month}-${String(i + 1).padStart(2, '0')}`;
+          const off = key < min || key > max;
+          const on = key === value;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => onPick(key)}
+              disabled={off}
+              accessibilityRole="button"
+              accessibilityLabel={formatDateKey(key)}
+              accessibilityState={{ selected: on, disabled: off }}
+              style={styles.calCell}
+              testID={`${testID}-day-${key}`}
+            >
+              <View style={[styles.calDay, on ? { backgroundColor: C.blue } : null]}>
+                <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15, color: on ? C.white : off ? '#A7B1C9' : C.navy }}>{String(i + 1)}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** "Now" or "Pick a date", with a month calendar on the page: today and up to three months ahead. */
+export function StartDate({ value, today = todayKeyIst(), onChange, pastIsNow = false, business = false, testID, lineTestID = `${testID}-line` }: StartDateProps) {
+  const later = value > today;
+  const now = value === today || (pastIsNow && value !== '' && value < today);
+  const [open, setOpen] = useState(false);
   return (
     <Col gap={8}>
       <Grid cols={2} gap={8}>
@@ -456,56 +517,13 @@ export function StartDate({ value, today = todayKeyIst(), onChange, pastIsNow = 
         />
         <Chip label="Pick a date" on={later} onPress={() => setOpen((o) => !o)} center style={{ alignSelf: 'stretch' }} />
       </Grid>
-      {open ? (
-        <View style={styles.calendar} testID={`${testID}-calendar`}>
-          <Between>
-            <View style={first ? styles.calOff : null}>
-              <IconBtn d="M15 6l-6 6 6 6" label={t2('Month before')} onPress={first ? undefined : () => turn(-1)} light />
-            </View>
-            <Txt v="h2" center style={{ flex: 1 }}>{`${t2(MONTHS[at - 1] ?? '')} ${year}`}</Txt>
-            <View style={final ? styles.calOff : null}>
-              <IconBtn d="M9 6l6 6-6 6" label={t2('Month after')} onPress={final ? undefined : () => turn(1)} light />
-            </View>
-          </Between>
-          <View style={styles.calGrid}>
-            {WEEK.map((day) => (
-              <View key={day} style={styles.calHead}>
-                <Txt v="cap" muted center size={11.5}>{day}</Txt>
-              </View>
-            ))}
-            {Array.from({ length: blanks }, (_, i) => (
-              <View key={`blank-${i}`} style={styles.calCell} />
-            ))}
-            {Array.from({ length: days }, (_, i) => {
-              const key = `${month}-${String(i + 1).padStart(2, '0')}`;
-              const off = key < today || key > last;
-              const on = key === value;
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => onChange(key)}
-                  disabled={off}
-                  accessibilityRole="button"
-                  accessibilityLabel={formatDateKey(key)}
-                  accessibilityState={{ selected: on, disabled: off }}
-                  style={styles.calCell}
-                  testID={`${testID}-day-${key}`}
-                >
-                  <View style={[styles.calDay, on ? { backgroundColor: C.blue } : null]}>
-                    <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15, color: on ? C.white : off ? '#A7B1C9' : C.navy }}>{String(i + 1)}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
+      {open ? <MonthCalendar value={value} min={today} max={lastStartDay(today)} onPick={onChange} testID={testID} /> : null}
       {later ? (
-        <Txt v="small" w={700} testID={lineTestID}>{t2('You can start on {date}', { date: shortDay(value) })}</Txt>
+        <Txt v="small" w={700} testID={lineTestID}>{t2(business ? 'They start on {date}' : 'You can start on {date}', { date: shortDay(value) })}</Txt>
       ) : pastIsNow ? (
         <Txt v="tiny" muted testID={lineTestID}>{value ? t2('From {date}', { date: formatDateKey(value) }) : 'Not given'}</Txt>
       ) : null}
-      <Txt v="small" muted>You see all jobs now. This only tells the business when you can join.</Txt>
+      {business ? null : <Txt v="small" muted>You see all jobs now. This only tells the business when you can join.</Txt>}
     </Col>
   );
 }
@@ -536,8 +554,7 @@ export function LabouraCard({ kind, verified, name, line1, line2, chips = [], fo
   const words = foot.filter((word) => word !== '');
   return (
     <View style={idLook.wrap}>
-      <LinearGradient {...ID_GRADIENT} style={idLook.card}>
-        <LinearGradient {...ID_STRIPE} style={idLook.stripe} />
+      <IdFace>
         <View style={[idLook.body, words.length > 0 ? null : idLook.bodyEnd]}>
           <View style={idLook.top}>
             <View style={idLook.mark}>
@@ -545,20 +562,11 @@ export function LabouraCard({ kind, verified, name, line1, line2, chips = [], fo
               <Wordmark />
               <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{t2(kind)}</Text>
             </View>
-            <View style={verified ? idLook.verified : idLook.notYet}>
-              {verified ? <Icon d={ic.check} size={13} color={C.navy} sw={3.5} /> : <View style={idLook.notYetDot} />}
-              <Text style={verified ? idLook.verifiedText : idLook.notYetText}>{t2(verified ? 'VERIFIED' : 'Not verified yet')}</Text>
-            </View>
+            <IdState verified={verified} />
           </View>
           <View style={idLook.mid}>
             <View style={styles.idPhoto}>
-              {kind === 'BUSINESS ID' ? (
-                <View style={[idLook.photo, styles.idShop, verified ? { borderColor: C.gold } : null]}>
-                  <ShopFront size={86} />
-                </View>
-              ) : (
-                <Avatar w={84} h={100} radius={15} ring={verified ? C.gold : C.white} />
-              )}
+              {kind === 'BUSINESS ID' ? <IdShop verified={verified} /> : <IdPhoto verified={verified} />}
               {verified ? null : (
                 <View style={idLook.hint}>
                   <Text style={idLook.hintText}>{t2(photoHint)}</Text>
@@ -566,7 +574,7 @@ export function LabouraCard({ kind, verified, name, line1, line2, chips = [], fo
               )}
             </View>
             <View style={idLook.words}>
-              <Text style={[idLook.name, tall(28)]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
+              <Text style={[idLook.name, tall(28)]} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
               {line1 ? <Text style={[idLook.line1, tall(20)]}>{line1}</Text> : null}
               {line2 ? <Text style={[idLook.line2, tall(20)]}>{line2}</Text> : null}
               {chips.map((chip) => (
@@ -582,7 +590,7 @@ export function LabouraCard({ kind, verified, name, line1, line2, chips = [], fo
             </View>
           ) : null}
         </View>
-      </LinearGradient>
+      </IdFace>
     </View>
   );
 }
@@ -1030,6 +1038,8 @@ function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const [english, setEnglish] = useState(false);
   const { busy, error, run } = useRun(onCodeExpired);
+  const gate = useReadGate(doc.data?.hash, () => setTicked({}));
+  const [tapped, setTapped] = useState(false);
 
   const d = doc.data;
   if (!d) {
@@ -1057,13 +1067,14 @@ function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }
         <>
           <StepError text={error} testID="reg-consent-error" />
           {/* Beside the button: a grey button must say what it waits for. */}
-          {!allRequired ? <Txt v="tiny" muted center>{t('verify.needAll')}</Txt> : null}
-          <Btn label={busy ? 'Please wait…' : t('verify.agreeContinue')} disabled={!allRequired || busy} onPress={agree} testID="reg-consent-agree" />
+          {!gate.read ? <Txt v="tiny" muted center testID="reg-consent-wait">Read to the end first</Txt> : !allRequired ? <Txt v="tiny" muted center>{t('verify.needAll')}</Txt> : null}
+          <Btn label={busy ? 'Please wait…' : t('verify.agreeContinue')} disabled={!gate.read || !allRequired || busy} onPress={agree} testID="reg-consent-agree" />
         </>
       }
     >
       <Txt v="note">{t('consent.intro')}</Txt>
-      <LegalBox summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml} version={d.version} testID="reg-consent-legal" />
+      <LegalBox kind="job_seeker_terms" summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml} version={d.version} hash={d.hash} read={gate.read} onReadEnd={gate.markRead} changed={gate.changed} warn={tapped && !gate.read} testID="reg-consent-legal" />
+      <ConsentNotice kind="job_seeker" />
       {given.size > 0 ? <Txt v="tiny" muted>{t('verify.givenNote')}</Txt> : null}
       {d.consents.map((c) => {
         const words = permissionReading(c) ?? c;
@@ -1078,11 +1089,16 @@ function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }
             </Card>
           );
         }
-        const optional = c.required || c.title.includes('(optional)') ? '' : ` ${t2('(if you want)')}`;
         return (
-          <Tick key={c.purpose} on={ticked[c.purpose] === true} onPress={() => setTicked((prev) => ({ ...prev, [c.purpose]: prev[c.purpose] !== true }))}>
-            <Txt v="tiny" w={500} testID={`reg-consent-tick-${c.purpose}`}>{`${words.title}${optional}: ${words.description}`}</Txt>
-          </Tick>
+          <PermissionTick
+            key={`${d.hash}-${c.purpose}`}
+            consent={c}
+            on={ticked[c.purpose] === true}
+            locked={!gate.read}
+            onLocked={() => setTapped(true)}
+            textTestID={`reg-consent-tick-${c.purpose}`}
+            onToggle={() => setTicked((prev) => ({ ...prev, [c.purpose]: prev[c.purpose] !== true }))}
+          />
         );
       })}
       {d.consents.some((c) => permissionReading(c)) ? (
@@ -1870,7 +1886,6 @@ const styles = StyleSheet.create({
   searchRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },
   searchInput: { flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
   idPhoto: { borderRadius: 15, overflow: 'hidden' },
-  idShop: { width: 91, height: 91 },
   areaMap: { minHeight: 150, paddingVertical: 14, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
   areaRing: { minWidth: 170, minHeight: 120, padding: 12, borderRadius: 60, backgroundColor: 'rgba(0,85,192,0.18)', borderWidth: 2, borderStyle: 'dashed', borderColor: C.blue, alignItems: 'center', justifyContent: 'center' },
   areaPill: { backgroundColor: C.blue, borderRadius: 13, paddingVertical: 4, paddingHorizontal: 10, maxWidth: 170 },

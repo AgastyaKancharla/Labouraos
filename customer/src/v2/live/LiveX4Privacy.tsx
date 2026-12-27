@@ -69,6 +69,10 @@ export default function LiveX4Privacy() {
   const { status, activeProfile } = useAuth();
   const signedIn = status === 'signed_in';
   const profile = signedIn ? activeProfile : null;
+  const api = useCustomerApi();
+  const deletion = useQuery({ queryKey: ['deletion-info'], queryFn: () => api.deletionInfo(), enabled: profile !== null });
+  // Only a server that can delete at once says so; with the request-only one the old line stays true.
+  const atOnce = deletion.data?.canDeleteNow !== undefined;
   return (
     <Screen header={<Header back title="Privacy and terms" sub={signedIn ? undefined : 'You can read this before you sign up'} />} testID="x4-privacy-live">
       {signedIn ? null : <Note tone="info">This page opens without logging in, and shows in the language you chose.</Note>}
@@ -102,7 +106,7 @@ export default function LiveX4Privacy() {
             <Li title="Choose your alerts" sub="Offers and news are optional" chevron onPress={() => nav.go('X1Alerts')} testID="x4-alerts" />
             <Li title="Correct my details" sub="Change what is wrong or old" chevron onPress={() => nav.go('J2fSalaryNudge', DETAILS_FOR[profile.kind])} testID="x4-details" />
             <Li title="Ask for a copy of my data" sub="Ask from Help. We send it within 30 days" chevron onPress={() => nav.go('X2Help')} testID="x4-copy" />
-            <Li title="Delete my account" sub="Our team finishes it within 30 days" chevron last onPress={() => nav.go('X3Delete')} testID="x4-delete" />
+            <Li title="Delete my account" sub={atOnce ? 'Deleted at once when nothing is waiting' : 'Our team finishes it within 30 days'} chevron last onPress={() => nav.go('X3Delete')} testID="x4-delete" />
           </List>
         ) : (
           <Txt v="small" muted>You can ask us to delete your account from the Me or Account page, or by calling Laboura.</Txt>

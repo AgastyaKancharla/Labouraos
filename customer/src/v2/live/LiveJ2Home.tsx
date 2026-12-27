@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { SuitableJob } from '@/api/interest';
@@ -15,7 +16,7 @@ import { payLine } from './bizParts';
 import {
   EmptyCard, Happening, HomeJobCard, IconTile, JobFoundHero, Latest, NextInterview, Pairs, RefundPart, SeekerIdCard, nextMeeting, payRange, seekerFacts, useLatest, useSeekerDetails,
 } from './designSeeker';
-import { AlmostCards, JobsWaitingCard, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { AddWorkButton, AlmostCards, JobsWaitingCard, isFeatureOff, jobTitle, listProblem, otherWorkTitle, splitFits, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { leftWords, whenIst } from './journeyParts';
 import { fixedNext, interviewTold, matchWords, needsYou, useMatches } from './matchParts';
@@ -130,11 +131,32 @@ export function leftToDo(home: JobSeekerHome): SmallLine | null {
 /** How many jobs the home shows before "See all": two rows of two. */
 const HOME_JOBS = 4;
 
-function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolean; suitable: ReturnType<typeof useSuitableJobs> }) {
+function JobsPart({ profileId, off, suitable, works }: { profileId: string; off: boolean; suitable: ReturnType<typeof useSuitableJobs>; works: readonly string[] }) {
   const nav = useNav();
   const { t } = useI18n();
   const { list, first, jobs } = suitable;
   if (profileId === '') return null;
+
+  const card = (job: SuitableJob) => <HomeJobCard key={job.id} job={job} onOpen={() => nav.go('J4Job', { jobId: job.id })} />;
+
+  // Nothing open in the person's work: the open jobs of other works, so Home is never a dead end.
+  const others = jobs.length === 0 ? (first?.otherOpenings ?? []) : [];
+  if (!off && first !== null && first.waiting === null && others.length > 0) {
+    return (
+      <>
+        <Sec title="Jobs for you" link={t2('See all {n}', { n: others.length })} onLink={() => nav.replace('J3Jobs')} />
+        <Txt v="small" w={700} testID="j2-other-title">{otherWorkTitle(works)}</Txt>
+        <Pairs>
+          {others.slice(0, HOME_JOBS).map((job) => (
+            <View key={job.id} style={{ gap: 8, flexGrow: 1 }}>
+              {card(job)}
+              <AddWorkButton trade={job.trade} testID={`j2-add-${job.id}`} />
+            </View>
+          ))}
+        </Pairs>
+      </>
+    );
+  }
 
   if (off || (first !== null && first.waiting === null && jobs.length === 0)) {
     return (
@@ -144,7 +166,7 @@ function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolea
         <EmptyCard
           d={ic.briefcase}
           title={off ? 'Jobs that suit you will show here' : 'No job suits you right now'}
-          body={off ? 'When a business wants to meet you, we tell you.' : 'New jobs that suit your work, pay and area will show here.'}
+          body={off ? 'When a business wants to meet you, we tell you.' : first?.otherOpenings ? 'New jobs in your work will show here. We send you an alert.' : 'New jobs that suit your work, pay and area will show here.'}
           testID={off ? 'j2-jobs-off' : 'j2-jobs-empty'}
         >
           {off ? null : <Btn label="Edit my details" variant="line" size="sm" onPress={() => nav.go('J2fSalaryNudge')} testID="j2-jobs-details" />}
@@ -175,14 +197,19 @@ function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolea
       </>
     );
   }
+  const [fitting, more] = splitFits(jobs);
+  const top = fitting.slice(0, HOME_JOBS);
+  const rest = more.slice(0, HOME_JOBS - top.length);
   return (
     <>
       <Sec title="Jobs for you" link={t2('See all {n}', { n: first.total })} onLink={() => nav.replace('J3Jobs')} />
-      <Pairs>
-        {jobs.slice(0, HOME_JOBS).map((job) => (
-          <HomeJobCard key={job.id} job={job} onOpen={() => nav.go('J4Job', { jobId: job.id })} />
-        ))}
-      </Pairs>
+      {top.length > 0 ? <Pairs>{top.map(card)}</Pairs> : null}
+      {rest.length > 0 ? (
+        <>
+          <Sec title="More jobs in your work" />
+          <Pairs>{rest.map(card)}</Pairs>
+        </>
+      ) : null}
     </>
   );
 }
@@ -326,7 +353,11 @@ export default function LiveJ2Home() {
             <Happening
               pill="Next step"
               title="Find a job and tap Interested"
-              body={total === 1 ? '1 job suits you. Looking and Interested are free.' : t2('{n} jobs suit you. Looking and Interested are free.', { n: total })}
+              body={
+                jobs.some((job) => job.fits === false)
+                  ? total === 1 ? '1 job open in your work. Looking and Interested are free.' : t2('{n} jobs open in your work. Looking and Interested are free.', { n: total })
+                  : total === 1 ? '1 job suits you. Looking and Interested are free.' : t2('{n} jobs suit you. Looking and Interested are free.', { n: total })
+              }
               button={{ label: 'See the jobs that suit you', onPress: () => nav.replace('J3Jobs'), testID: 'j2-next-go' }}
               testID="j2-next"
             />
@@ -348,7 +379,7 @@ export default function LiveJ2Home() {
           {data.refund ? <RefundPart refund={data.refund} /> : null}
 
           {/* No offer comes to a paused profile, and a person with a job is shown no other: the cards above say why. */}
-          {paused || placed ? null : <JobsPart profileId={profileId} off={off} suitable={suitable} />}
+          {paused || placed ? null : <JobsPart profileId={profileId} off={off} suitable={suitable} works={facts.trades} />}
 
           <List>
             {line?.to === 'P1Pay' ? (

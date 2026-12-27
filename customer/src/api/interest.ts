@@ -24,6 +24,13 @@ const JOBS_WAITING: readonly JobsWaiting[] = ['consent', 'details', 'placed', 'o
 export type PeopleWaiting = 'not_confirmed' | 'not_approved' | 'fee_due' | 'paused' | 'full' | 'closed' | 'other';
 const PEOPLE_WAITING: readonly PeopleWaiting[] = ['not_confirmed', 'not_approved', 'fee_due', 'paused', 'full', 'closed'];
 
+/** Where a job or a person is outside what was asked for (owner, 28 Dec 2026: it is shown all the same). */
+export type MatchNote =
+  | { code: 'distance'; distanceKm: number; limitKm: number }
+  | { code: 'pay'; payUpToPaise: number; wantedPaise: number }
+  | { code: 'shift'; shift: string }
+  | { code: 'start'; date: string };
+
 /** A job that suits the person. The business is not named: its name comes when the interview is fixed. */
 export interface SuitableJob {
   id: string;
@@ -40,6 +47,9 @@ export interface SuitableJob {
   extras: string[];
   distanceKm: number | null;
   interest: Interest;
+  /** Only ever `false`: an open job in the person's work that is outside what they asked. An older server sends neither. */
+  fits?: boolean;
+  notes?: MatchNote[];
 }
 
 export interface SuitableJobsPage {
@@ -52,6 +62,8 @@ export interface SuitableJobsPage {
   jobs: SuitableJob[];
   /** With no job: the open jobs in the person's own work that one answer keeps away. */
   almost?: AlmostJobs[];
+  /** With no open job in the person's work: open jobs of other works. "Interested" needs the work to be added first. An older server does not send it. */
+  otherOpenings?: SuitableJob[];
 }
 
 export interface AlmostJobs {
@@ -73,6 +85,8 @@ export interface SuitablePerson {
   distanceKm: number | null;
   shift: string | null;
   interest: Interest;
+  fits?: boolean;
+  notes?: MatchNote[];
 }
 
 export interface SuitablePeoplePage {
@@ -137,6 +151,29 @@ function toWaiting<W extends string>(known: readonly W[], v: unknown): W | 'othe
   return known.find((x) => x === v) ?? 'other';
 }
 
+function toNote(raw: unknown): MatchNote[] {
+  const n = rec(raw);
+  if (n.code === 'distance') {
+    const distanceKm = num(n.distanceKm);
+    const limitKm = num(n.limitKm);
+    return distanceKm === null || limitKm === null ? [] : [{ code: 'distance', distanceKm, limitKm }];
+  }
+  if (n.code === 'pay') {
+    const payUpToPaise = num(n.payUpToPaise);
+    const wantedPaise = num(n.wantedPaise);
+    return payUpToPaise === null || wantedPaise === null ? [] : [{ code: 'pay', payUpToPaise, wantedPaise }];
+  }
+  if (n.code === 'shift') {
+    const shift = str(n.shift);
+    return shift === null ? [] : [{ code: 'shift', shift }];
+  }
+  const date = n.code === 'start' ? str(n.date) : null;
+  return date !== null && !Number.isNaN(Date.parse(date)) ? [{ code: 'start', date }] : [];
+}
+
+/** Everything is a fit unless the server says `false`. */
+const toFit = (w: Wire): { fits?: false; notes?: MatchNote[] } => (w.fits === false ? { fits: false, notes: list(w.notes).flatMap(toNote) } : {});
+
 function toJob(raw: unknown): SuitableJob[] {
   const j = rec(raw);
   const id = str(j.id);
@@ -156,6 +193,7 @@ function toJob(raw: unknown): SuitableJob[] {
       extras: words(j.extras),
       distanceKm: num(j.distanceKm),
       interest: toInterest(j.interest),
+      ...toFit(j),
     },
   ];
 }
@@ -175,6 +213,7 @@ function toPerson(raw: unknown): SuitablePerson[] {
       distanceKm: num(p.distanceKm),
       shift: str(p.shift),
       interest: toInterest(p.interest),
+      ...toFit(p),
     },
   ];
 }
@@ -190,7 +229,7 @@ export function toSuitableJobs(raw: unknown, page: number): SuitableJobsPage {
   const w = rec(raw);
   const waiting = toWaiting(JOBS_WAITING, w.waiting);
   const jobs = waiting === null ? list(w.jobs).flatMap(toJob) : [];
-  return { page: num(w.page) ?? page, pageSize: num(w.pageSize) ?? jobs.length, total: num(w.total) ?? jobs.length, waiting, canSayInterested: w.canSayInterested === true, jobs, almost: list(w.almost).flatMap(toAlmost) };
+  return { page: num(w.page) ?? page, pageSize: num(w.pageSize) ?? jobs.length, total: num(w.total) ?? jobs.length, waiting, canSayInterested: w.canSayInterested === true, jobs, almost: list(w.almost).flatMap(toAlmost), ...(waiting === null && Array.isArray(w.otherOpenings) ? { otherOpenings: list(w.otherOpenings).flatMap(toJob) } : {}) };
 }
 
 export function toPeopleCounts(raw: unknown): PeopleCount[] {
@@ -252,7 +291,7 @@ const mockJob = (id: string, over: Partial<SuitableJob>): SuitableJob => ({
 const MOCK_JOBS: readonly SuitableJob[] = [
   mockJob('job-1', { extras: ['food'] }),
   mockJob('job-2', { area: 'JP Nagar', businessKind: 'bakery', distanceKm: 3.2, interest: 'other_side' }),
-  mockJob('job-3', { area: 'Jayanagar', distanceKm: 4.8 }),
+  mockJob('job-3', { area: 'Jayanagar', distanceKm: 9, fits: false, notes: [{ code: 'distance', distanceKm: 9, limitKm: 8 }] }),
 ];
 
 const mockPerson = (ref: string, over: Partial<SuitablePerson>): SuitablePerson => ({
@@ -261,7 +300,7 @@ const mockPerson = (ref: string, over: Partial<SuitablePerson>): SuitablePerson 
 const MOCK_PEOPLE: readonly SuitablePerson[] = [
   mockPerson('person-1', {}),
   mockPerson('person-2', { firstName: 'Suma', age: 31, yearsExperience: 6, languages: ['Kannada'], distanceKm: 2.7, interest: 'other_side' }),
-  mockPerson('person-3', { firstName: 'Anil', age: 24, yearsExperience: 2, languages: ['Hindi'], distanceKm: 5.1 }),
+  mockPerson('person-3', { firstName: 'Anil', age: 24, yearsExperience: 2, languages: ['Hindi'], distanceKm: 9, fits: false, notes: [{ code: 'distance', distanceKm: 9, limitKm: 8 }] }),
 ];
 
 /** Pretend jobs and people; what was said stays for the session. */

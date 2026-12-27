@@ -977,6 +977,8 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         guaranteeRunning: Object.values(state.homes).some((h) => h.kind === 'job_seeker' && (h.guarantee.status === 'running' || h.payment.status === 'confirming')),
         kept: ['payments', 'invoices'],
         openRequest: false,
+        canDeleteNow: true,
+        blockers: [],
       })),
     legalDocument: () =>
       wait(() => ({
@@ -1003,6 +1005,14 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         if (running && !acceptGuaranteeLoss) throw fail(409, 'GUARANTEE_WARNING_REQUIRED', 'Warning required');
         state.account = null;
         return { status: 'requested' as const };
+      }),
+    deleteNow: ({ otp, acceptGuaranteeLoss }) =>
+      wait(() => {
+        checkOtp(otp);
+        const running = Object.values(state.homes).some((h) => h.kind === 'job_seeker' && h.guarantee.status === 'running');
+        if (running && !acceptGuaranteeLoss) throw fail(409, 'GUARANTEE_WARNING_REQUIRED', 'Warning required');
+        state.account = null;
+        return { status: 'done' as const, kept: ['payments' as const, 'invoices' as const] };
       }),
     cancelDeletion: () => wait(() => undefined),
 

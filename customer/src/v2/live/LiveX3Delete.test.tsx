@@ -6,6 +6,7 @@ import { account, bizProfile, jsProfile, refHome, refProfile } from '@/test/fixt
 import { fakeApi, renderWithApp } from '@/test/render';
 import X3Delete from '../screens/X3Delete';
 import { V2Provider } from '../store';
+import LiveDeletionWaiting from './LiveDeletionWaiting';
 import LiveX3Delete, { keptLine } from './LiveX3Delete';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
@@ -248,6 +249,124 @@ describe('the connected "Delete my account" (LiveX3Delete)', () => {
   it('names what is kept in plain words', () => {
     expect(keptLine(['payments', 'invoices', 'refunds', 'payouts'])).toBe('Payments, invoices, refunds, payouts');
     expect(keptLine([])).toBe('');
+  });
+});
+
+describe('deleting at once (a server that says canDeleteNow)', () => {
+  const clean = (over: Partial<DeletionInfo> = {}) => info({ canDeleteNow: true, blockers: [], ...over });
+  const erased = async () => ({ status: 'done' as const, kept: ['payments' as const] });
+  const confirm = async (pin = '4821') => {
+    await fireEvent.changeText(screen.getByTestId('x3-pin'), pin);
+    await fireEvent.press(screen.getByTestId('x3-delete'));
+  };
+
+  it('nothing in the way: three facts, the last question, deleteNow, and Close signs out', async () => {
+    const api = fakeApi({ config: pinConfig, deletionInfo: async () => clean(), deleteNow: erased });
+    const { store } = await draw(api);
+    expect(await screen.findByText('Cannot be undone')).toBeTruthy();
+    expect(screen.queryByTestId('x3-how-long')).toBeNull();
+    await toConfirm();
+    expect(screen.getByText('Delete your account now?')).toBeTruthy();
+    expect(screen.getByTestId('x3-delete')).toHaveTextContent('Delete now');
+    await confirm();
+    expect(await screen.findByTestId('x3-done')).toHaveTextContent('Your account is deleted.');
+    expect(screen.getByTestId('x3-done-kept')).toHaveTextContent('What we must keep: Payments.');
+    expect(api.deleteNow).toHaveBeenCalledWith({ otp: { requestId: PIN_PROOF, code: '4821' }, acceptGuaranteeLoss: false });
+    expect(api.requestDeletion).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('x3-close'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+    expect(store.token()).toBeNull();
+  });
+
+  it('left for the team to finish (202): "Almost done", never "deleted"', async () => {
+    const api = fakeApi({ config: pinConfig, deletionInfo: async () => clean(), deleteNow: async () => ({ status: 'in_progress' as const, kept: [] }) });
+    await draw(api);
+    await toConfirm();
+    await confirm();
+    expect(await screen.findByTestId('x3-done')).toHaveTextContent('Almost done. Our team finishes it within 30 days.');
+    expect(screen.queryByText('Your account is deleted.')).toBeNull();
+  });
+
+  it('a wrong PIN deletes nothing', async () => {
+    const wrong = new ApiError({ status: 400, messages: ['x'], body: { code: 'PIN_INVALID', attemptsLeft: 2 } });
+    const api = fakeApi({ config: pinConfig, deletionInfo: async () => clean(), deleteNow: jest.fn().mockRejectedValue(wrong) });
+    await draw(api);
+    await toConfirm();
+    await confirm('1111');
+    expect(await screen.findByTestId('x3-problem')).toHaveTextContent('Wrong PIN. 2 tries left.');
+    expect(screen.queryByTestId('x3-done')).toBeNull();
+  });
+
+  it('a running guarantee needs the tick', async () => {
+    const api = fakeApi({ config: pinConfig, deletionInfo: async () => clean({ guaranteeRunning: true }), deleteNow: erased });
+    await draw(api);
+    await toConfirm();
+    await confirm();
+    expect(api.deleteNow).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('checkbox'));
+    await fireEvent.press(screen.getByTestId('x3-delete'));
+    await waitFor(() => expect(api.deleteNow).toHaveBeenCalledWith({ otp: { requestId: PIN_PROOF, code: '4821' }, acceptGuaranteeLoss: true }));
+  });
+
+  it.each([
+    ['refund_owed', 'Your refund is still to be paid. We pay it first.', '/v2/Q1Payment'],
+    ['refund_pending', 'Your refund is still to be paid. We pay it first.', '/v2/Q1Payment'],
+    ['money_pending', 'A payment is still open.', '/v2/Q1Payment'],
+    ['open_interview', 'You have an interview fixed. Cancel it or finish it first.', '/v2/J6Interview'],
+    ['live_placement', 'A job through Laboura is still running.', '/v2/J7MyJobs'],
+    ['open_vacancy', 'You have an open vacancy. Close it first.', '/v2/B2Home'],
+    ['open_claim', 'Our team is checking something on your account.', '/v2/X2Help'],
+    ['bypass_flag', 'Our team is checking something on your account.', '/v2/X2Help'],
+    ['refund_check_failed', 'Our team is checking something on your account.', '/v2/X2Help'],
+    ['staff_member', 'Other people use this business in the app.', '/v2/X2Help'],
+    ['shared_business', 'Other people use this business in the app.', '/v2/X2Help'],
+  ])('%s: says it in plain words and links to the page', async (code, words, to) => {
+    await draw(fakeApi({ config: pinConfig, deletionInfo: async () => info({ canDeleteNow: false, blockers: [{ code, profileKind: 'job_seeker' }] }) }));
+    expect(await screen.findByTestId('x3-blocked')).toHaveTextContent('We cannot delete it right now.');
+    expect(screen.getByTestId('delete-blocker-0')).toHaveTextContent(new RegExp(words.replace(/\./g, '\\.')));
+    expect(screen.queryByTestId('x3-continue')).toBeNull();
+    await fireEvent.press(screen.getByTestId('delete-blocker-0'));
+    expect(router.push).toHaveBeenCalledWith(to);
+  });
+
+  it('something in the way: "Ask our team to delete it" sends the request, not deleteNow', async () => {
+    const api = fakeApi({ config: pinConfig, deletionInfo: async () => info({ canDeleteNow: false, blockers: [{ code: 'money_pending', profileKind: null }] }), requestDeletion: async () => done });
+    await draw(api);
+    await fireEvent.press(await screen.findByTestId('x3-ask'));
+    await screen.findByTestId('x3-pin');
+    await confirm();
+    expect(await screen.findByTestId('x3-done')).toHaveTextContent('Request received');
+    expect(screen.getByText('We delete it when this is finished, within 30 days.')).toBeTruthy();
+    expect(api.deleteNow).not.toHaveBeenCalled();
+  });
+});
+
+describe('the page of an account waiting to be deleted', () => {
+  const show = (api: ReturnType<typeof fakeApi>) =>
+    renderWithApp(
+      <V2Provider>
+        <LiveDeletionWaiting />
+      </V2Provider>,
+      { api, account: account({ phoneVerified: false, pinSet: true, profiles: [jsProfile], status: 'deletion_requested' }) },
+    );
+
+  it('shows what is in the way, Help and Sign out; "Delete now" only when it can be done', async () => {
+    await show(fakeApi({ config: pinConfig, deletionInfo: async () => info({ openRequest: true, canTakeBack: true, canDeleteNow: false, blockers: [{ code: 'open_interview', profileKind: 'job_seeker' }] }) }));
+    expect(await screen.findByTestId('delete-blocker-0')).toBeTruthy();
+    expect(screen.queryByTestId('waiting-delete-now')).toBeNull();
+    expect(screen.getByTestId('waiting-help')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('waiting-sign-out'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+  });
+
+  it('nothing in the way: "Delete now" goes to the last question, and "Keep my account" opens home', async () => {
+    const api = fakeApi({ config: pinConfig, deletionInfo: async () => info({ openRequest: true, canTakeBack: true, canDeleteNow: true, blockers: [] }), cancelDeletion: async () => undefined });
+    await show(api);
+    await fireEvent.press(await screen.findByTestId('waiting-delete-now'));
+    expect(router.push).toHaveBeenCalledWith('/v2/X3Delete?now=1');
+    await fireEvent.press(screen.getByTestId('waiting-keep'));
+    await waitFor(() => expect(api.cancelDeletion).toHaveBeenCalled());
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/v2/J2Home'));
   });
 });
 

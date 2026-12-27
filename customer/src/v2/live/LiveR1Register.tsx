@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -14,9 +14,12 @@ import { emptyReferral, toReferralForm, validateReferral, type ReferralDraft } f
 import { businessTypeChoices } from '@/screens/shared/choices';
 import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
-import { Pic } from '../pictures';
+import { Pic, type PicName } from '../pictures';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Need, Note, NOTE_FG, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
+import { useStepsApi } from '@/verify/StepsApiProvider';
+import { legalBlocks } from '@/verify/legalBlocks';
+import { FullTerms } from './consentParts';
+import { Btn, C, Card, Chip, Col, Grid, Header, Hero, Input, Li, List, Need, Note, NOTE_FG, Row, Screen, Side, Tick, TickMissing, Tile, Txt } from '../ui';
 import {
   ErrorBody,
   LoadingBody,
@@ -29,6 +32,8 @@ import {
   type RegisterProblem,
 } from './accountParts';
 import { LinkQr, PARTNER_ROLE_WORDS, PartnerCard } from './designPartner';
+import { PictureTile } from './designForms';
+import { KindPicker } from './kindPicker';
 import { PlacePicker } from './placePicker';
 import { HOME_SCREEN } from './liveScreens';
 import { rewardOf } from './partnerParts';
@@ -59,14 +64,19 @@ function isRole(value: string): value is Role {
   return (ROLES as readonly string[]).includes(value);
 }
 
-const RULES: readonly { i: string; tone: Tone; x: string }[] = [
-  { i: '!', tone: 'red', x: 'Never take money from anyone for Laboura.' },
-  { i: '1', tone: 'blue', x: 'You earn when a person you referred joins a job.' },
-  { i: '2', tone: 'blue', x: 'Your own code never pays you for yourself.' },
-  { i: '3', tone: 'blue', x: 'Nothing is paid today for referring a business.' },
-  { i: '4', tone: 'blue', x: 'You see only first names, never their number.' },
-  { i: '5', tone: 'blue', x: 'Fake sign-ups are never paid.' },
-];
+const ROLE_PIC: Readonly<Record<Role, PicName>> = { shop_owner: 'shop', shop_staff: 'cart', auto_driver: 'car', security_guard: 'guard', existing_worker: 'work', other: 'person' };
+
+const RULES = [
+  'Never take money from anyone for Laboura.',
+  'You earn when a person you referred joins a job.',
+  'Your own code never pays you for yourself.',
+  'Nothing is paid today for referring a business.',
+  'You see only first names, never their number.',
+  'Fake sign-ups are never paid.',
+] as const;
+
+/** A picture for each rule after the red one. */
+const RULE_PICS: readonly PicName[] = ['gift', 'person', 'shop', 'privacy', 'pause'];
 
 /** The two that are needed before the details are sent. The third is the server's own "Laboura may call me" tick. */
 export const R1_TICKS = [
@@ -92,7 +102,7 @@ const WHATSAPP = 'M4 20l1.300-3.800A8 8 0 1 1 8 19z';
 export default function LiveR1Register() {
   const nav = useNav();
   const api = useCustomerApi();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
   const [draft, setDraft, ready] = useDraft('referral_partner', emptyReferral(MESSAGE_LANGUAGE));
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
@@ -100,9 +110,13 @@ export default function LiveR1Register() {
   const [step, setStep] = useState(0);
   /** How many times the button was tapped on this step with something still missing: those boxes are red. */
   const [tries, setTries] = useState(0);
-  const [kindQ, setKindQ] = useState('');
   const [ticks, setTicks] = useState<readonly boolean[]>([false, false, false]);
   const [problem, setProblem] = useState<RegisterProblem | null>(null);
+  // The partner terms can be read here; they are loaded only when asked for.
+  const [termsOpen, setTermsOpen] = useState(false);
+  const steps = useStepsApi();
+  const terms = useQuery({ queryKey: ['verify', 'legal', 'referral_terms', language], queryFn: () => steps.legalDocument('referral_terms', language), staleTime: 10 * 60_000, enabled: termsOpen });
+  const termsBlocks = terms.data ? legalBlocks(`${terms.data.summaryHtml}${terms.data.bodyHtml}`) : [];
   const [done, setDone] = useState<Done | null>(null);
 
   // The new partner's own home: its share link and reward for the last page. When it cannot be read, those pieces are left out.
@@ -236,8 +250,6 @@ export default function LiveR1Register() {
   const fromServer = serverKindGroups(options.data);
   const groups: KindGroup[] = fromServer.length > 0 ? fromServer : [{ key: 'all', label: '', types: businessTypeChoices(t) }];
   const allKinds = groups.flatMap((g) => g.types);
-  const kindQq = kindQ.trim().toLowerCase();
-  const kindHits = groups.map((g) => ({ ...g, types: kindQq ? g.types.filter((k) => k.label.toLowerCase().includes(kindQq) || t2(k.label).includes(kindQq)) : g.types })).filter((g) => g.types.length > 0);
   const pickedKind = allKinds.find((k) => k.value === draft.businessType);
   const business = draft.partnerType === 'business';
 
@@ -352,12 +364,12 @@ export default function LiveR1Register() {
           <Txt v="tiny" muted>You must be 18 or older.</Txt>
           <Txt v="lbl">You are a</Txt>
           <Need on={(!draft.partnerType || (draft.partnerType === 'individual' && !draft.individualKind)) && tries} testID="r1-role-red">
-          <Row wrap gap={8}>
+          <Grid cols={3} gap={8}>
             {roles.map((role) => (
-              <Chip key={role} label={PARTNER_ROLE_WORDS[role] ?? 'Other'} on={draft.partnerType === 'individual' && draft.individualKind === role} onPress={() => pickRole(role)} />
+              <PictureTile key={role} label={PARTNER_ROLE_WORDS[role] ?? 'Other'} pic={ROLE_PIC[role]} on={draft.partnerType === 'individual' && draft.individualKind === role} onPress={() => pickRole(role)} testID={`r1-role-${role}`} />
             ))}
-            <Chip label="A business" on={business} onPress={pickBusiness} />
-          </Row>
+            <PictureTile label="A business" pic="office" on={business} onPress={pickBusiness} testID="r1-role-business" />
+          </Grid>
           </Need>
           {business ? (
             <>
@@ -373,36 +385,8 @@ export default function LiveR1Register() {
                   </Txt>
                 </Row>
               ) : (
-                <>
-                  <Input label="What kind of business?" placeholder="Type it: shop, security agency, office…" value={kindQ} onChangeText={setKindQ} bad={!draft.businessType && tries} testID="r1-kind-search" />
-                  {kindHits.map((g) => (
-                    <Col key={g.key} gap={6}>
-                      {g.label ? (
-                        <Txt v="tiny" muted w={600}>
-                          {g.label}
-                        </Txt>
-                      ) : null}
-                      <Row wrap gap={8}>
-                        {g.types.map((k) => (
-                          <Chip
-                            key={k.value}
-                            label={k.label}
-                            onPress={() => {
-                              // The server's values are newer than the client's `BusinessType` names; the request carries the value as it is.
-                              set('businessType', k.value as BusinessType);
-                              setKindQ('');
-                            }}
-                          />
-                        ))}
-                      </Row>
-                    </Col>
-                  ))}
-                  {kindHits.length === 0 ? (
-                    <Txt v="tiny" muted>
-                      No kind matches. Try another word, or pick Other.
-                    </Txt>
-                  ) : null}
-                </>
+                // The server's values are newer than the client's `BusinessType` names; the request carries the value as it is.
+                <KindPicker groups={groups} onPick={(value) => set('businessType', value as BusinessType)} bad={!draft.businessType && tries} testID="r1-kind" />
               )}
             </>
           ) : null}
@@ -418,19 +402,26 @@ export default function LiveR1Register() {
             tries={tries}
             testPrefix="r1"
           />
-          <Note tone="info">Your area is saved with your partner details.</Note>
         </>
       ) : null}
 
       {step === 3 ? (
         <>
-          <List>
-            {RULES.map((rule, i) => (
-              <Li key={rule.i} left={<Tile small tone={rule.tone}>{rule.i}</Tile>} last={i === RULES.length - 1}>
-                <Txt v="small">{rule.x}</Txt>
-              </Li>
+          <View style={[styles.rule, styles.ruleRed]}>
+            <Pic name="warning" size={32} />
+            <Txt v="small" w={700} color={C.redText} style={{ flexShrink: 1 }}>{RULES[0]!}</Txt>
+          </View>
+          <Side>
+            {RULES.slice(1).map((rule, i) => (
+              <View key={rule} style={styles.rule}>
+                <Pic name={RULE_PICS[i]!} size={32} />
+                <Txt v="small" w={500}>{rule}</Txt>
+              </View>
             ))}
-          </List>
+          </Side>
+          <Txt v="link" size={14} onPress={() => setTermsOpen(true)} testID="r1-terms">Read the full partner terms</Txt>
+          <FullTerms visible={termsOpen && termsBlocks.length > 0} blocks={termsBlocks} onClose={() => setTermsOpen(false)} testID="r1-terms-page" />
+          {termsOpen && termsBlocks.length === 0 ? <Txt v="note">{terms.isError ? 'We could not open the terms. Check your internet and try again.' : 'Loading…'}</Txt> : null}
           {([['Needed', 0, NEEDED_TICKS], ['If you want', NEEDED_TICKS, R1_TICKS.length]] as const).map(([title, from, to]) => (
             <Col key={title} gap={10}>
               <Txt v="lbl">{title}</Txt>
@@ -456,3 +447,8 @@ export default function LiveR1Register() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  rule: { flexGrow: 1, gap: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.white },
+  ruleRed: { flexDirection: 'row', alignItems: 'center', borderColor: C.red },
+});

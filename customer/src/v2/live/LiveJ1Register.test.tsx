@@ -3,6 +3,7 @@ import { ApiError, networkError } from '@/api/errors';
 import { PIN_PROOF } from '@/api/types';
 import { addDays, todayKeyIst } from '@/components/form';
 import { router } from '@/test/expo-router-mock';
+import { readToEnd } from '@/test/readToEnd';
 import { account, formOptions, jsProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { mockStepsApi } from '@/verify/mockSteps';
@@ -108,11 +109,12 @@ async function fillToPermission() {
   await fireEvent.press(screen.getByText('Kannada'));
   await fireEvent.press(screen.getByText('Hindi'));
   await next();
-  expect(screen.getByText('Your permission')).toBeTruthy();
+  expect(screen.getByText('Read, then agree')).toBeTruthy();
 }
 
 async function tickAll() {
   await waitFor(() => expect(screen.queryByTestId('j1-terms-loading')).toBeNull());
+  await readToEnd('j1-legal-full');
   for (const box of screen.getAllByRole('checkbox')) await fireEvent.press(box);
 }
 
@@ -172,12 +174,19 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await fireEvent.press(screen.getByText('Hindi'));
     await next();
     // Permission: the server's own terms and ticks. Nothing has been sent yet.
-    expect(await screen.findByText('Job matching: Use my details to find me jobs.')).toBeTruthy();
-    expect(screen.getByText('Offers (if you want): Send me offers (optional).')).toBeTruthy();
+    expect(await screen.findByText('Use my details to find me jobs.')).toBeTruthy();
+    expect(screen.getByText('Offers (if you want)')).toBeTruthy();
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
     expect(steps.submitConsent).not.toHaveBeenCalled();
-    // A partner's code can be typed, and nobody has to.
+    // A partner's code can be typed, and nobody has to: the box is one quiet row until it is opened.
+    expect(screen.queryByTestId('j1-partner-code')).toBeNull();
+    await fireEvent.press(screen.getByTestId('j1-partner-row'));
     expect(screen.getByTestId('j1-partner-code').props.value).toBe('');
+    // The ticks wait for the end of the text.
+    await fireEvent.press(screen.getByText('Job matching'));
+    expect(screen.getAllByRole('checkbox').every((box) => !box.props.accessibilityState.checked)).toBe(true);
+    await next();
+    expect(api.registerJobSeeker).not.toHaveBeenCalled();
     await tickAll();
     // After saving, the reloaded account has the new profile.
     api.me = jest.fn(async () => account({ profiles: [{ ...jsProfile, id: 'p-new', code: 'JS-2001', displayName: 'Meena' }] }));
@@ -234,6 +243,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await draw(api);
     await fillToPermission();
     await tickAll();
+    await fireEvent.press(screen.getByTestId('j1-partner-row'));
     await fireEvent.changeText(screen.getByTestId('j1-partner-code'), 'rf-0042 ');
     await next();
     expect(await screen.findByTestId('j1-note')).toHaveTextContent('This partner code does not work. Check it with the person who gave it, or leave it empty.');
@@ -286,7 +296,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
     steps.legalDocument.mockImplementation(real);
     await fireEvent.press(screen.getByTestId('j1-terms-retry'));
-    expect(await screen.findByText('Job matching: Use my details to find me jobs.')).toBeTruthy();
+    expect(await screen.findByText('Use my details to find me jobs.')).toBeTruthy();
   });
 
   it('the pictures are the works of the server\'s own list, and "All work" opens the whole list', async () => {
@@ -567,6 +577,11 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await draw(api);
     await fillToPermission();
     await waitFor(() => expect(screen.queryByTestId('j1-terms-loading')).toBeNull());
+    // Before the end of the text: no tick is asked for yet, only the reading.
+    await next();
+    expect(screen.queryByText('Please tick this to continue')).toBeNull();
+    expect(screen.getByTestId('j1-legal-wait')).toHaveTextContent('Read to the end first');
+    await readToEnd('j1-legal-full');
     await next();
     // Five permissions and the terms are needed; "Offers" is his choice.
     expect(screen.getAllByText('Please tick this to continue')).toHaveLength(6);
@@ -574,8 +589,8 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(screen.getByTestId('j1-tick-missing')).toHaveTextContent('Tick the box marked in red to go on.');
     const boxes = screen.getAllByRole('checkbox');
     expect(boxes).toHaveLength(7);
-    await fireEvent.press(boxes[6]!);
-    for (const box of boxes.slice(0, 4)) await fireEvent.press(box);
+    // The terms tick stands first, then the permissions.
+    for (const box of boxes.slice(0, 5)) await fireEvent.press(box);
     await next();
     expect(screen.getAllByText('Please tick this to continue')).toHaveLength(1);
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
@@ -632,7 +647,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await tickAll();
     await next();
     expect(await screen.findByTestId('j1-note')).toHaveTextContent('Could not reach Laboura. Check your internet and try again.');
-    expect(screen.getByText('Your permission')).toBeTruthy();
+    expect(screen.getByText('Read, then agree')).toBeTruthy();
     await next();
     expect(await screen.findByTestId('j1-done-name')).toHaveTextContent('Your profile is ready, Meena Kumari');
     expect(api.registerJobSeeker).toHaveBeenCalledTimes(2);

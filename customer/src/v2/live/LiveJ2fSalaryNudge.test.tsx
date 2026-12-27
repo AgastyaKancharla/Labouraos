@@ -118,7 +118,7 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
     const pinned = jsDetails({ values: { ...start.values, latitude: 12.9, longitude: 77.6 } });
     const api = await draw(fakeApi(saves(pinned)));
     await fireEvent.press(await screen.findByTestId('j2f-area-change'));
-    await fireEvent.press(screen.getByText('JP Nagar · 560078'));
+    await fireEvent.press(screen.getByTestId('j2f-area-area-JP Nagar'));
     await save();
     await waitFor(() => expect(api.updateProfileDetails).toHaveBeenCalledWith('p-js', { locality: 'JP Nagar', pincode: '560078', latitude: 12.9063, longitude: 77.5857 }));
   });
@@ -162,7 +162,7 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
   it('another area with no saved place sends only the area and the PIN code', async () => {
     const api = await draw(fakeApi(saves(jsDetails())));
     await fireEvent.press(await screen.findByTestId('j2f-area-change'));
-    await fireEvent.press(screen.getByText('JP Nagar · 560078'));
+    await fireEvent.press(screen.getByTestId('j2f-area-area-JP Nagar'));
     await save();
     await waitFor(() => expect(api.updateProfileDetails).toHaveBeenCalledWith('p-js', { locality: 'JP Nagar', pincode: '560078' }));
   });

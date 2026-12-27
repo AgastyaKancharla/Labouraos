@@ -35,7 +35,8 @@ function V2Start() {
     return <LoadingState />;
   }
   const profile = activeProfile ?? account.profiles[0];
-  if (!numberReady(account) || !profile) return <Redirect href={v2Href('S2Login')} />;
+  // Waiting to be deleted: Home is not opened; the sign-in page draws the waiting page (owner, 28 Dec 2026).
+  if (!numberReady(account) || !profile || account.status === 'deletion_requested') return <Redirect href={v2Href('S2Login')} />;
   return <Redirect href={v2Href(HOME_SCREEN[profile.kind])} />;
 }
 

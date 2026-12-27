@@ -61,7 +61,7 @@ describe('connected "before you can be paid" (LiveR5Ready)', () => {
     expect(screen.queryByTestId('r5-other-id')).toBeNull();
     expect(screen.queryByText(/₹150/)).toBeNull();
     expect(screen.queryByText(/Kiran|Ramesh|ramesh@ybl|RF-00482/)).toBeNull();
-    expect(screen.queryByText(/PARTNER ID|VERIFIED|You can now be paid/)).toBeNull();
+    expect(screen.queryByText(/PARTNER ID|Verified|You can now be paid/)).toBeNull();
   });
 
   it('with nothing done every check is waiting, and with no reward waiting no amount is named', async () => {
@@ -78,7 +78,7 @@ describe('connected "before you can be paid" (LiveR5Ready)', () => {
     expect(await screen.findByText('4 of 4 done')).toBeTruthy();
     expect(screen.getByTestId('r5-status')).toHaveTextContent('Your four checks are done₹200 is waiting. It reaches you after Laboura approves it.');
     // VERIFIED because the server says this partner's own ID check is done.
-    expect(screen.getByTestId('r5-card')).toHaveTextContent(/PARTNER ID.*VERIFIED.*Test Partner.*RF-0042.*₹200 per joining.*2 referred.*₹200 waiting.*₹200 paid/);
+    expect(screen.getByTestId('r5-card')).toHaveTextContent(/PARTNER ID.*Verified.*Test Partner.*RF-0042.*₹200 per joining.*2 referred.*₹200 waiting.*₹200 paid/);
     for (const key of ['terms', 'selfie', 'idCheck', 'upi']) expect(screen.getByTestId(`r5-check-${key}`)).toHaveTextContent(/Done$/);
     expect(screen.queryByTestId('r5-payout-help')).toBeNull();
     expect(screen.queryByTestId('r5-do')).toBeNull();

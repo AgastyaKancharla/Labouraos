@@ -18,7 +18,8 @@ import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
 import { Btn, C, Card, Chip, Col, Grid, Input, NOTE_FG, Need, Note, Num, Row, Seg, Stepper, Tick, TileIcon, Txt, ic, type Tone } from '../ui';
 import { LoadingBody, PAY_OFF_TEXT } from './accountParts';
-import { STARTS, startChoiceOf, startDate } from './jobSeekerForm';
+import { CHOICE_PIC } from '../pictures';
+import { StartDate } from './designForms';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
@@ -323,6 +324,12 @@ interface ShiftPickProps {
   testID: string;
 }
 
+/** Sun for a shift that starts by day, moon for one that starts in the evening or at night. */
+function shiftPic(startTime: string) {
+  const hour = Number(startTime.slice(0, 2));
+  return CHOICE_PIC[hour >= 17 || hour < 4 ? 'night' : 'day'];
+}
+
 /** The vacancy's shift: one of the business's own shifts from the server, or a new one added here with real times. */
 export function ShiftPick({ profileId, value, onChange, testID }: ShiftPickProps) {
   const api = useCustomerApi();
@@ -378,12 +385,12 @@ export function ShiftPick({ profileId, value, onChange, testID }: ShiftPickProps
   return (
     <Col gap={8}>
       {list.length > 0 ? (
-        <Row wrap gap={8}>
+        <Grid cols={2} gap={8} fill>
           {list.map((shift) => (
-            <Chip key={shift.id} label={shiftWords(shift)} on={value === shift.id} onPress={() => onChange(shift.id)} />
+            <Chip key={shift.id} label={shiftWords(shift)} pic={shiftPic(shift.startTime)} half block on={value === shift.id} onPress={() => onChange(shift.id)} />
           ))}
-          {showForm ? null : <Chip label="+ Add a shift" onPress={() => setAdding(true)} />}
-        </Row>
+          {showForm ? null : <Chip label="+ Add a shift" onPress={() => setAdding(true)} center style={{ alignSelf: 'stretch' }} />}
+        </Grid>
       ) : (
         <Txt v="tiny" muted>
           Your business has no shifts yet. Add the first one here.
@@ -564,17 +571,6 @@ export function LowPay({ from, upTo, usual, onFix, testID }: { from: number | nu
   );
 }
 
-/** When they should start: the same six choices a job seeker has. */
-export function StartPick({ value, today, onChange }: { value: string; today: string; onChange: (startDate: string) => void }) {
-  return (
-    <Grid cols={2} gap={8}>
-      {STARTS.map((label) => (
-        <Chip key={label} label={label} on={startChoiceOf(value, today) === label} onPress={() => onChange(startDate(label, today))} center style={{ alignSelf: 'stretch' }} />
-      ))}
-    </Grid>
-  );
-}
-
 interface VacancyFieldsFormProps {
   profileId: string;
   value: VacancyFields;
@@ -608,7 +604,6 @@ export function Ask({ n, label }: { n: number; label: string }) {
 /** How many people, the pay, the shift, the start, the experience and a note: the answers the server takes for a vacancy. */
 export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, usualPay, usual = null, today, first = 1, tries = 0, testID }: VacancyFieldsFormProps) {
   const period = PERIODS.find((p) => p.value === value.salaryPeriod)?.label ?? 'Each month';
-  const start = startChoiceOf(value.startDate, today);
   const below = belowMinimum(value, legalMinimumPaise);
   return (
     <>
@@ -661,20 +656,20 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
       </Need>
       <Ask n={first + 3} label="When should they start?" />
       <Need on={!value.startDate && tries} testID={`${testID}-start-red`}>
-        <StartPick value={value.startDate} today={today} onChange={(startDate) => onChange({ startDate })} />
+        <StartDate business value={value.startDate} today={today} onChange={(startDate) => onChange({ startDate })} testID={`${testID}-start`} lineTestID={`${testID}-start-on`} />
       </Need>
-      {value.startDate && !start ? (
+      {value.startDate && value.startDate < today ? (
         <Txt v="tiny" muted testID={`${testID}-start-now`}>
           {t2('Start date now: {date}. Pick one above to change it.', { date: formatDateKey(value.startDate) })}
         </Txt>
       ) : null}
       <Ask n={first + 4} label="Experience needed" />
       <Need on={!value.experience && tries} testID={`${testID}-experience-red`}>
-        <Row wrap gap={8}>
+        <Grid cols={2} gap={8} fill>
           {EXPERIENCE_NEEDED.map((x) => (
-            <Chip key={x.value} label={EXPERIENCE_WORDS[x.value]} on={value.experience === x.value} onPress={() => onChange({ experience: x.value })} />
+            <Chip key={x.value} label={EXPERIENCE_WORDS[x.value]} on={value.experience === x.value} onPress={() => onChange({ experience: x.value })} center style={{ alignSelf: 'stretch' }} />
           ))}
-        </Row>
+        </Grid>
       </Need>
       <Input
         label="Anything else the person should know (optional)"

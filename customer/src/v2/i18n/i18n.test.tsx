@@ -33,6 +33,7 @@ const NOT_TRANSLATED = new Set([
   'Returning user', // a value in the address of the sign-in screen, not shown
   'Was registered by the team on a call before. Wants to use the app.', // a note for Laboura's agents, sent to the server
   'Says they joined on a call with another number. Wants to use the app.', // the same
+  'xMidYMid slice', // how a drawing fits its box
   'DD/MM/YYYY',
   'i', // the round "i" mark
   // The sample build has no language, so its own words stay in English.

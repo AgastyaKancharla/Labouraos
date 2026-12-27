@@ -8,11 +8,11 @@ import { v3bQueryKeys, type HiringVacancy } from '@/api/v3b';
 import { useI18n } from '@/i18n';
 import { t2, t2Join } from '../i18n';
 import { useNav, useParams } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Note, Row, Screen, Tabs, Tag, Txt, ic } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Note, Row, Screen, Sec, Tabs, Tag, Txt, ic } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
 import { NotLiveYet } from './bizParts';
 import { CalmCard, Face, RowCard } from './designBusiness';
-import { TeamLooks, InterestPill, PeopleWaitingCard, ShowMore, distanceWords, isFeatureOff, listProblem, personTitle, shiftName, useJobsAndPeople, usePeopleCounts, useSuitablePeople, yearsWords } from './interestParts';
+import { NoteTags, TeamLooks, hasNote, splitFits, InterestPill, PeopleWaitingCard, ShowMore, distanceWords, isFeatureOff, listProblem, personTitle, shiftName, useJobsAndPeople, usePeopleCounts, useSuitablePeople, yearsWords } from './interestParts';
 
 /**
  * "People for your vacancy", connected (the remade B3People on Laboura's real server): the people who
@@ -29,7 +29,7 @@ const vacancyTitle = (v: HiringVacancy) => t2Join([v.trade, v.role], ' · ');
 
 function PersonCard({ person, onOpen }: { person: SuitablePerson; onOpen: () => void }) {
   const work = t2Join([person.trade, yearsWords(person.yearsExperience)], ' · ');
-  const tags = [distanceWords(person.distanceKm), shiftName(person.shift)].filter((x): x is string => x !== null);
+  const tags = [hasNote(person, 'distance') ? null : distanceWords(person.distanceKm), hasNote(person, 'shift') ? null : shiftName(person.shift)].filter((x): x is string => x !== null);
   return (
     <Card gap={10} onPress={onOpen} testID={`b3-person-${person.ref}`}>
       <Row gap={14} align="flex-start">
@@ -52,6 +52,7 @@ function PersonCard({ person, onOpen }: { person: SuitablePerson; onOpen: () => 
           ))}
         </Row>
       ) : null}
+      <NoteTags notes={person.notes} side="business" testID={`b3-note-${person.ref}`} />
       <Btn label="See this person" variant="line" size="sm" block onPress={onOpen} testID={`b3-see-${person.ref}`} />
     </Card>
   );
@@ -145,6 +146,9 @@ export default function LiveB3People() {
     ...drafts.map((v) => ({ id: v.id, label: [t2(v.trade || 'Vacancy'), t2('not live')].join(' · ') })),
   ];
   const total = first ? Math.max(0, first.total - agreed) : 0;
+  const [fitting, more] = splitFits(shown);
+  const mixed = toSee.some((p) => p.fits === false);
+  const card = (person: SuitablePerson) => <PersonCard key={person.ref} person={person} onOpen={() => nav.go('B4Candidate', { vacancyId, ref: person.ref })} />;
 
   return (
     <Screen
@@ -192,11 +196,12 @@ export default function LiveB3People() {
                 </ScrollView>
               ) : null}
               <Txt v="small" w={700} testID="b3-count">
-                {total === 1 ? '1 person suits this vacancy' : t2('{n} people suit this vacancy', { n: total })}
+                {mixed ? (total === 1 ? '1 person in this work' : t2('{n} people in this work', { n: total })) : total === 1 ? '1 person suits this vacancy' : t2('{n} people suit this vacancy', { n: total })}
               </Txt>
-              {shown.map((person) => (
-                <PersonCard key={person.ref} person={person} onOpen={() => nav.go('B4Candidate', { vacancyId, ref: person.ref })} />
-              ))}
+              {mixed && fitting.length > 0 ? <Sec title="Fit best" /> : null}
+              {fitting.map(card)}
+              {more.length > 0 ? <Sec title="More people in this work" /> : null}
+              {more.map(card)}
               <ShowMore list={list} label="Show more people" testID="b3-more" />
               <Note tone="info">Looking and tapping Interested is free. You see the first name now, and the full name when an interview is fixed. Phone numbers are not shown.</Note>
             </>

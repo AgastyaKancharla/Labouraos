@@ -826,7 +826,47 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
       await draw(api);
       await fireEvent.press(await screen.findByTestId('s2-role-job'));
       await giveNumber();
-      await waitFor(() => expect(screen.getByTestId('s2-error')).toHaveTextContent('Too many codes were asked for. Try again after an hour, or call Laboura.'));
+      await waitFor(() => expect(screen.getByTestId('s2-error')).toHaveTextContent('Wait a little, or call Laboura.'));
+    });
+
+    it('a limit with a time: the real wait is said, and a short one is counted down on the button', async () => {
+      let wait = 1190;
+      const api = fakeApi({
+        config: codeConfig,
+        pinStart: needCode,
+        sendPinCode: async () => {
+          throw refused(429, 'OTP_LIMIT', { retryAfterSeconds: wait });
+        },
+      });
+      await draw(api);
+      await fireEvent.press(await screen.findByTestId('s2-role-job'));
+      await giveNumber();
+      await waitFor(() => expect(screen.getByTestId('s2-error')).toHaveTextContent('Too many codes. Try again in 20 minutes, or call Laboura.'));
+      expect(screen.getByTestId('s2-code-tip')).toHaveTextContent('No code? Check that this number has WhatsApp on this or another phone.');
+      wait = 30;
+      await fireEvent.press(screen.getByTestId('s2-code-send'));
+      await waitFor(() => expect(screen.getByTestId('s2-code-send')).toBeDisabled());
+      expect(screen.getByTestId('s2-code-send')).toHaveTextContent(/Send again in (30|29) seconds/);
+    });
+
+    it('an account waiting to be deleted opens the waiting page, never a second sign-up', async () => {
+      const api = fakeApi({
+        config: pinConfig,
+        pinStart: async () => ({ state: 'enter_pin' as const, lockedUntil: null }),
+        pinSignIn: async () => ({ accessToken: 'tok', account: pinAccount({ profiles: [jsProfile], status: 'deletion_requested' }) }),
+        deletionInfo: async () => ({ guaranteeRunning: false, kept: ['payments' as const], openRequest: true, canTakeBack: true }),
+      });
+      await draw(api);
+      await fireEvent.press(await screen.findByTestId('s2-role-biz'));
+      await giveNumber();
+      await screen.findByText('Type your 4-digit PIN');
+      await typePin('4821');
+      await fireEvent.press(screen.getByTestId('s2-log-in'));
+      expect(await screen.findByTestId('deletion-waiting')).toBeTruthy();
+      expect(await screen.findByTestId('waiting-keep')).toBeTruthy();
+      expect(screen.queryByTestId('s2-start-kind')).toBeNull();
+      expect(api.startSignup).not.toHaveBeenCalled();
+      expect(router.replace).not.toHaveBeenCalled();
     });
 
     it('forgot PIN: a code, a new PIN, no second consent tick, and the home opens', async () => {

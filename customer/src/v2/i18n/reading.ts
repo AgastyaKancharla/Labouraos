@@ -26,8 +26,15 @@ export function readerOf(lines: readonly Line[]): (text: string) => string | nul
   };
 }
 
+/** The values a sentence holds, read back from what was sent ({fee}, {days}); null when it is not, word for word, this sentence. */
+export function lineValues(en: string, text: string): Record<string, string> | null {
+  const names = [...en.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!);
+  const found = new RegExp(`^${en.split(/\{\w+\}/).map(escaped).join('(.*?)')}$`).exec(text);
+  return found ? Object.fromEntries(names.map((name, i) => [name, found[i + 1]!])) : null;
+}
+
 /** The one value that is words and not a number: ", plus 18% GST". */
-function valueWords(value: string): string {
+export function valueWords(value: string): string {
   const gst = /^, plus (\d+(?:\.\d+)?)% GST$/.exec(value);
   return gst ? t2(', plus {n}% GST', { n: gst[1]! }) : value;
 }

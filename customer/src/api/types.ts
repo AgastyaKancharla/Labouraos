@@ -773,10 +773,25 @@ export interface DeletionInfo {
   openRequest: boolean;
   /** The open request can still be taken back (the team has not started on it). */
   canTakeBack?: boolean;
+  /** Nothing is waiting: the account can be deleted at once. Absent on a server that only takes requests. */
+  canDeleteNow?: boolean;
+  /** What is in the way of deleting at once, as the server's codes; the app has the words. */
+  blockers?: DeletionBlocker[];
+}
+
+export interface DeletionBlocker {
+  code: string;
+  profileKind: ProfileKind | null;
 }
 
 export interface DeletionResult {
   status: 'requested';
+}
+
+/** POST /me/deletion/now: erased now, or started and left for the team to finish. */
+export interface DeleteNowResult {
+  status: 'done' | 'in_progress';
+  kept: KeptItem[];
 }
 
 /**

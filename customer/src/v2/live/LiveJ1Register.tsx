@@ -17,12 +17,12 @@ import { LegalBox } from '@/verify/LegalBox';
 import { openWithoutCode, PAGE_PASS_REQUEST_ID, tokenFromLink } from '@/verify/stepsApi';
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import { LanguagePicker } from './LanguagePicker';
+import { ConsentLinks, ConsentNotice, LockTick, PermissionTick, useReadGate } from './consentParts';
 import { asTyped, t2 } from '../i18n';
-import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { CHOICE_PIC, Pic, workPic } from '../pictures';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid, Need, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, TickMissing, Tile, Txt, ic } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid, Need, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, TickMissing, Tile, Txt, ic } from '../ui';
 import { PlacePicker } from './placePicker';
 import { RealMap } from './RealMap';
 import { AskForCall, RegisteredBefore } from './accountParts';
@@ -69,7 +69,7 @@ import { useMeetingsOn } from './payParts';
  * form, and the permission stays to do on the home screen; the screen then says so.
  */
 
-const TITLES = ['When were you born?', 'What work do you do?', 'How long have you done it?', 'Which area do you live in?', 'How far can you travel?', 'What pay do you want?', 'When can you work?', 'What is your name?', 'Which languages do you speak?', 'Your permission', 'Welcome'] as const;
+const TITLES = ['When were you born?', 'What work do you do?', 'How long have you done it?', 'Which area do you live in?', 'How far can you travel?', 'What pay do you want?', 'When can you work?', 'What is your name?', 'Which languages do you speak?', 'Read, then agree', 'Welcome'] as const;
 
 /** One line under each question: why Laboura asks it (owner, 26 Dec 2026: the pages must give trust, not only ask). */
 const WHYS: readonly (string | undefined)[] = [
@@ -154,7 +154,6 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const yearBox = useRef<ComponentRef<typeof TextInput>>(null);
   const [under, setUnder] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [english, setEnglish] = useState(false);
   const [q, setQ] = useState('');
   const [allWork, setAllWork] = useState(false);
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
@@ -297,14 +296,11 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   // ---------------------------------------------------------------- step 9: send
 
   const doc = terms.data && terms.data.consents.length > 0 ? terms.data : null;
-  const permissions: { key: string; text: string; required: boolean }[] = doc
-    ? doc.consents.map((c) => {
-        const own = permissionReading(c);
-        return { key: c.purpose, text: `${(own ?? c).title}${c.required || c.title.includes('(optional)') ? '' : ` ${t2('(if you want)')}`}: ${(own ?? c).description}`, required: c.required };
-      })
-    : [];
+  const permissions = doc ? doc.consents.map((c) => ({ key: c.purpose, required: c.required })) : [];
   // No page of permissions, no sending: a tick that nobody records is not a permission (legal check, 26 Dec 2026).
-  const ready = doc !== null && ticks[TERMS_TICK] === true && permissions.every((p) => !p.required || ticks[p.key] === true);
+  const gate = useReadGate(doc?.hash, () => setTicks({}));
+  const [codeOpen, setCodeOpen] = useState(false);
+  const ready = doc !== null && gate.read && ticks[TERMS_TICK] === true && permissions.every((p) => !p.required || ticks[p.key] === true);
 
   /** The ticks, saved on the person's own link. False: nothing was saved, and the home screen asks for it. */
   const savePermission = async (profileId: string, triesLeft = 2): Promise<boolean> => {
@@ -509,7 +505,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               </Row>
             </View>
           ) : null}
-          <TickMissing show={step === STEP.permission && tried && doc !== null && !ready} testID="j1-tick-missing" />
+          <TickMissing show={step === STEP.permission && tried && doc !== null && gate.read && !ready} testID="j1-tick-missing" />
           {footer}
         </>
       }
@@ -763,15 +759,6 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
       {step === STEP.permission && options.data ? (
         <>
-          <Card variant="dash" gap={6} style={{ padding: 12 }}>
-            <Input
-              label="Partner code (only if someone sent you)"
-              value={draft.referralCode ?? ''}
-              onChangeText={(text) => set('referralCode', text.replace(/\s/g, '').toUpperCase().slice(0, 40))}
-              placeholder="RF-…"
-              testID="j1-partner-code"
-            />
-          </Card>
           {terms.isLoading ? <Txt v="note" testID="j1-terms-loading">Loading…</Txt> : null}
           {!terms.isLoading && !doc ? (
             <>
@@ -783,31 +770,55 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           ) : null}
           {doc ? (
             <>
+              <LegalBox kind="job_seeker_terms" summaryHtml={doc.summaryHtml} bodyHtml={doc.bodyHtml} version={doc.version} hash={doc.hash} read={gate.read} onReadEnd={gate.markRead} changed={gate.changed} warn={tried && !gate.read} testID="j1-legal" />
+              <LockTick
+                on={ticks[TERMS_TICK] === true}
+                locked={!gate.read}
+                warn={ticks[TERMS_TICK] !== true && tried}
+                label={t2("I have read Laboura's terms: the fee, the refund and the rules.")}
+                onToggle={() => setTicks((cur) => ({ ...cur, [TERMS_TICK]: cur[TERMS_TICK] !== true }))}
+              >
+                <Txt v="tiny" w={500}>{"I have read Laboura's terms: the fee, the refund and the rules."}</Txt>
+              </LockTick>
               <Txt v="lbl">
-                Your permission <Txt v="lbl" muted w={400}>{permissions.every((p) => p.required) ? '· all are needed' : '· needed, unless it says "if you want"'}</Txt>
+                Your permissions <Txt v="lbl" muted w={400}>{permissions.every((p) => p.required) ? '· all are needed' : '· needed, unless it says "if you want"'}</Txt>
               </Txt>
-              <Txt v="small" muted>We use your details only for these things. Tick each one.</Txt>
-              {permissions.map((p) => (
-                <Tick key={p.key} on={ticks[p.key] === true} warn={p.required && ticks[p.key] !== true && tried} onPress={() => setTicks((cur) => ({ ...cur, [p.key]: cur[p.key] !== true }))}>
-                  {p.text}
-                </Tick>
+              <ConsentNotice kind="job_seeker" />
+              {[...doc.consents].sort((a, b) => Number(b.required) - Number(a.required)).map((c) => (
+                <PermissionTick
+                  key={`${doc.hash}-${c.purpose}`}
+                  consent={c}
+                  on={ticks[c.purpose] === true}
+                  locked={!gate.read}
+                  warn={c.required && ticks[c.purpose] !== true && tried}
+                  onToggle={() => setTicks((cur) => ({ ...cur, [c.purpose]: cur[c.purpose] !== true }))}
+                />
               ))}
-              {doc.consents.some((c) => permissionReading(c)) ? (
-                <Card gap={6} testID="j1-english">
-                  <Txt v="tiny" muted>This is the English text in your language, to help you read it. You agree to the English text.</Txt>
-                  <Txt v="link" size={14} onPress={() => setEnglish((on) => !on)} testID="j1-english-toggle">{english ? 'Hide the English text' : 'See the English text'}</Txt>
-                  {english ? doc.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
-                </Card>
-              ) : null}
-              <Txt v="small" muted>You can take a permission back later: Me, then Privacy, then My permissions.</Txt>
-              <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="j1-privacy">Read the privacy notice</Txt>
-              <Txt v="lbl">{"Laboura's rules"}</Txt>
-              <LegalBox summaryHtml={doc.summaryHtml} bodyHtml={doc.bodyHtml} version={doc.version} testID="j1-legal" />
-              <Tick on={ticks[TERMS_TICK] === true} warn={ticks[TERMS_TICK] !== true && tried} onPress={() => setTicks((cur) => ({ ...cur, [TERMS_TICK]: cur[TERMS_TICK] !== true }))}>
-                {"I have read Laboura's terms: the fee, the refund and the rules."}
-              </Tick>
+              <ConsentLinks consents={doc.consents} onPrivacy={() => nav.go('X4Privacy')} privacyTestID="j1-privacy" englishTestID="j1-english-toggle" />
             </>
           ) : null}
+          {codeOpen ? (
+            <Card variant="dash" gap={6} style={{ padding: 12 }}>
+              <Input
+                label="Partner code (only if someone sent you)"
+                value={draft.referralCode ?? ''}
+                onChangeText={(text) => set('referralCode', text.replace(/\s/g, '').toUpperCase().slice(0, 40))}
+                placeholder="RF-…"
+                testID="j1-partner-code"
+              />
+            </Card>
+          ) : (
+            <Pressable onPress={() => setCodeOpen(true)} accessibilityRole="button" style={styles.codeRow} testID="j1-partner-row">
+              {draft.referralCode ? (
+                <>
+                  <Txt v="small" w={700} style={{ flexShrink: 1 }}>{t2('Partner code {code}', { code: draft.referralCode })} ✓</Txt>
+                  <Txt v="link" size={14}>Change</Txt>
+                </>
+              ) : (
+                <Txt v="link" size={14}>Did a partner send you? Add the code</Txt>
+              )}
+            </Pressable>
+          )}
         </>
       ) : null}
 
@@ -834,6 +845,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 }
 
 const styles = StyleSheet.create({
+  codeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line },
   chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.blue, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 14, maxWidth: '100%' },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
 });

@@ -116,7 +116,7 @@ describe('v2 referral partner app', () => {
     searchParams.current = { step: '4' };
     await render(<R5Ready />);
     expect(screen.getByText('You can now be paid')).toBeTruthy();
-    expect(screen.getByText('VERIFIED')).toBeTruthy();
+    expect(screen.getByText('Verified')).toBeTruthy();
     expect(screen.queryByTestId('r5-cta')).toBeNull();
   });
 
@@ -139,7 +139,7 @@ describe('v2 referral partner app', () => {
         <R2Home />
       </V2Provider>,
     );
-    await waitFor(() => expect(screen.getAllByText('VERIFIED').length).toBe(2));
+    await waitFor(() => expect(screen.getAllByText('Verified').length).toBe(2));
   });
 
   // ---------------------------------------------------------------- R2Home
@@ -149,7 +149,7 @@ describe('v2 referral partner app', () => {
     expect(screen.getByText('Kiran joined a job. ₹150 is waiting for you.')).toBeTruthy();
     expect(screen.getByText('Not verified yet')).toBeTruthy();
     expect(screen.getByText('Never take money from anyone')).toBeTruthy();
-    expect(screen.queryByText('VERIFIED')).toBeNull();
+    expect(screen.queryByText('Verified')).toBeNull();
   });
 
   it('partner home: the card is VERIFIED once the partner is ready', async () => {
@@ -158,7 +158,7 @@ describe('v2 referral partner app', () => {
         <R2Home />
       </V2Provider>,
     );
-    expect(screen.getByText('VERIFIED')).toBeTruthy();
+    expect(screen.getByText('Verified')).toBeTruthy();
     expect(screen.queryByText('Not verified yet')).toBeNull();
   });
 

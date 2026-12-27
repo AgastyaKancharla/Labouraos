@@ -4,19 +4,19 @@ import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
 import type { errorText } from '@/api/errorText';
-import { interestQueryKeys, nextPage, type AlmostJobs, type Interest, type JobsWaiting, type PeopleCount, type PeopleWaiting, type SuitableJob, type SuitableJobsPage, type SuitablePeoplePage, type SuitablePerson } from '@/api/interest';
+import { interestQueryKeys, nextPage, type AlmostJobs, type Interest, type JobsWaiting, type MatchNote, type PeopleCount, type PeopleWaiting, type SuitableJob, type SuitableJobsPage, type SuitablePeoplePage, type SuitablePerson } from '@/api/interest';
 import { queryKeys } from '@/api/queryClient';
 import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
-import { formatShiftTime } from '../i18n/format';
+import { formatDayIst, formatShiftTime } from '../i18n/format';
 import { useNav, type V2Params, type V2Route } from '../nav';
 import { Pic } from '../pictures';
-import { Btn, Card, Col, Li, List, NOTE_FG, Note, Pill, Row, Tile, TileIcon, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, C, Card, Col, Li, List, NOTE_FG, Note, Pill, Row, Tile, TileIcon, Txt, ic, tileFg, type Tone } from '../ui';
 import { BUSINESS_KIND_WORDS } from './businessKinds';
 import { payLine } from './bizParts';
-import { plainError } from './jobSeekerForm';
+import { plainError, wholeWords } from './jobSeekerForm';
 import { Text } from '../words';
 
 /**
@@ -249,6 +249,8 @@ export function interestProblem(t: T, err: unknown, side: Side): string {
       return 'We could not find your profile. Talk to Laboura in Help.';
     case 'VACANCY_NOT_FOUND':
       return seeker ? gone : 'We could not find this vacancy in your business. Your answer was not saved.';
+    case 'WORK_NOT_ADDED':
+      return 'Add this work to your details first. Your answer was not saved.';
     case 'NOT_ALLOWED':
       return 'Your account cannot do this. Talk to Laboura in Help.';
     case null:
@@ -396,6 +398,62 @@ export function ProblemLine({ text, testID }: { text: string; testID: string }) 
   );
 }
 
+// ------------------------------------------------------------------ never a dead end (owner, 28 Dec 2026)
+
+/** The ones that fit first, then the others in the same work. An older server marks nothing: all of them fit. */
+export function splitFits<R extends { fits?: boolean }>(rows: readonly R[]): [R[], R[]] {
+  return [rows.filter((row) => row.fits !== false), rows.filter((row) => row.fits === false)];
+}
+
+export const hasNote = (row: { notes?: MatchNote[] }, code: MatchNote['code']): boolean => row.notes?.some((note) => note.code === code) === true;
+
+const oneDecimal = (km: number) => Math.round(km * 10) / 10;
+
+/** One short line for one difference. A start date is not said to a job seeker: it never counts against them. */
+export function noteWords(note: MatchNote, side: Side): string | null {
+  const seeker = side === 'job_seeker';
+  switch (note.code) {
+    case 'distance':
+      return seeker
+        ? t2('{n} km away. You chose {limit}.', { n: oneDecimal(note.distanceKm), limit: wholeWords(note.limitKm) ?? t2('{n} km', { n: note.limitKm }) })
+        : distanceWords(note.distanceKm);
+    case 'pay':
+      return seeker ? t2('Pays up to {pay}. You want {wanted}.', { pay: rupees(note.payUpToPaise), wanted: rupees(note.wantedPaise) }) : t2('Wants {amount}', { amount: rupees(note.wantedPaise) });
+    case 'shift':
+      return shiftName(note.shift);
+    case 'start':
+      return seeker ? null : t2('Can join from {date}', { date: formatDayIst(note.date) });
+  }
+}
+
+/** The quiet tags under a job or a person outside what was asked. Never red, never "does not suit". */
+export function NoteTags({ notes, side = 'job_seeker', testID }: { notes: readonly MatchNote[] | undefined; side?: Side; testID: string }) {
+  const lines = (notes ?? []).flatMap((note) => noteWords(note, side) ?? []);
+  if (lines.length === 0) return null;
+  return (
+    <View testID={testID}>
+      <Row wrap gap={6}>
+        {lines.map((line) => (
+          <View key={line} style={styles.note}>
+            <Text style={styles.noteText}>{line}</Text>
+          </View>
+        ))}
+      </Row>
+    </View>
+  );
+}
+
+/** Above the open jobs of other works. `works`: what the person chose. */
+export function otherWorkTitle(works: readonly string[]): string {
+  return works.length > 0 ? t2('No {work} job today. Other jobs open now:', { work: t2Join(works.map((work) => t2(work))) }) : t2('No job in your work today. Other jobs open now:');
+}
+
+/** One tap: "Edit my details" opens with this work already chosen. */
+export function AddWorkButton({ trade, size = 'sm', testID }: { trade: string; size?: 'sm' | 'lg'; testID: string }) {
+  const nav = useNav();
+  return <Btn label="Add this work" variant={size === 'lg' ? undefined : 'line'} size={size} onPress={() => nav.go('J2fSalaryNudge', { first: 'trades', add: trade })} testID={testID} />;
+}
+
 // ------------------------------------------------------------------ nothing to list: why, and what to do
 
 /** The blue square with an icon, small at the start of a row and large on an empty page. */
@@ -526,4 +584,6 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 },
   fullPill: { width: 'auto', height: 'auto', alignSelf: 'flex-start', borderRadius: 13, paddingVertical: 4, paddingHorizontal: 9 },
   stateIcon: { alignSelf: 'center' },
+  note: { maxWidth: '100%', borderRadius: 13, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: '#E8EDF6' },
+  noteText: { fontFamily: fonts.body600, fontSize: 13.5, color: C.greyDark },
 });

@@ -13,6 +13,7 @@ import { CalmCard, Face, pic, workIcon } from './designBusiness';
 import {
   TeamLooks,
   InterestButtons,
+  NoteTags,
   InterestCard,
   InterestPill,
   PeopleWaitingCard,
@@ -142,7 +143,7 @@ export default function LiveB4Candidate() {
     ...(distance ? [{ k: 'Distance', v: distance, d: ic.pin }] : []),
     ...(shift ? [{ k: 'Shift', v: shift, d: ic.clock }] : []),
   ];
-  const why = whyFits(person, vacancy.data ?? null);
+  const why = person.fits === false ? [] : whyFits(person, vacancy.data ?? null);
   const summary = t2Join([person.trade, years, distance], ' · ');
   // While the vacancy is waiting (closed, full…) nothing new can be said; taking back still can.
   const canSay = first !== null && first.waiting === null;
@@ -188,6 +189,7 @@ export default function LiveB4Candidate() {
       </Card>
 
       <InterestCard interest={person.interest} side="business" testID="b4-state" />
+      <NoteTags notes={person.notes} side="business" testID="b4-notes" />
       {person.interest === 'both' ? <Btn label="See the next step" size="lg" to="B5Hiring" testID="b4-next" /> : null}
 
       {facts.length > 0 ? (

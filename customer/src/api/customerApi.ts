@@ -7,6 +7,7 @@ import type {
   BusinessForm,
   CallbackRequest,
   CustomerAccount,
+  DeleteNowResult,
   DeletionInfo,
   DeletionResult,
   FormOptions,
@@ -182,6 +183,8 @@ export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsAp
   requestCallback(request: CallbackRequest): Promise<{ id: string }>;
   deletionInfo(): Promise<DeletionInfo>;
   requestDeletion(input: { otp: OtpProof; acceptGuaranteeLoss: boolean }): Promise<DeletionResult>;
+  /** Delete at once. Only when `deletionInfo` said `canDeleteNow`. */
+  deleteNow(input: { otp: OtpProof; acceptGuaranteeLoss: boolean }): Promise<DeleteNowResult>;
   /** "Keep my account": takes the request back, while Laboura's team has not started on it (409 after that). */
   cancelDeletion(): Promise<void>;
 }

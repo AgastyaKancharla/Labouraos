@@ -4,9 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, Card, ErrorState, ListRow, LoadingState, Text, TextField } from '@/components';
 import { Checkbox, RadioGroup } from '@/components/form';
 import { useI18n, type MessageKey } from '@/i18n';
-import { rupees } from '@/lib/money';
 import { IdCheckPanel } from '@/verify/IdCheckPanel';
 import { LegalBox } from '@/verify/LegalBox';
+import { useReadGate } from '@/v2/live/consentParts';
+import { t2 } from '@/v2/i18n';
 import { LiveCapture } from '@/verify/LiveCapture';
 import { StepHeader } from '@/verify/StepHeader';
 import { useStepsApi } from '@/verify/StepsApiProvider';
@@ -152,30 +153,27 @@ function TermsStep({ token, requestId, onCodeExpired, refresh }: StepProps) {
   const [agreeRecording, setAgreeRecording] = useState(false);
   const [agreeIdCheck, setAgreeIdCheck] = useState(false);
   const { busy, error, run } = useRun(onCodeExpired);
+  const textKey = terms.data ? `${terms.data.version}:${(terms.data.bodyHtml ?? terms.data.termsHtml ?? '').length}` : null;
+  const gate = useReadGate(textKey, () => {
+    setAgreeTerms(false);
+    setAgreeRecording(false);
+    setAgreeIdCheck(false);
+  });
 
   if (terms.isLoading) return <LoadingState />;
   if (terms.isError || !terms.data) return <ErrorState error={terms.error} onRetry={() => void terms.refetch()} />;
   const d = terms.data;
-  const vars = { reward: rupees(d.referralPayoutPaise), fee: rupees(d.activationFeePaise) };
-  const points: MessageKey[] = ['rp.earnJoin', 'rp.earnNotPay', 'rp.earnBusiness', 'rp.earnSelf', 'rp.paidQueued', 'rp.paidHow'];
-  const all = agreeTerms && agreeRecording && agreeIdCheck;
+  const all = gate.read && agreeTerms && agreeRecording && agreeIdCheck;
 
   return (
     <View style={styles.gap} testID="rp-terms">
       <StepHeader current={1} total={4} label={t('rp.termsLabel')} title={t('rp.termsTitle')} />
       <Text variant="muted">{t('rp.termsIntro')}</Text>
-      <Card>
-        <View style={styles.gap}>
-          {points.map((key) => (
-            <Text key={key}>• {t(key, vars)}</Text>
-          ))}
-        </View>
-      </Card>
-      <LegalBox summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml ?? d.termsHtml} version={d.version} testID="rp-terms-legal" />
-      <Checkbox label={t('rp.agreeTerms')} checked={agreeTerms} onChange={setAgreeTerms} testID="rp-terms-tick-terms" />
-      <Checkbox label={t('rp.agreeRecording')} checked={agreeRecording} onChange={setAgreeRecording} testID="rp-terms-tick-recording" />
-      <Checkbox label={t('rp.agreeIdCheck')} checked={agreeIdCheck} onChange={setAgreeIdCheck} testID="rp-terms-tick-id" />
-      {!all ? <Text variant="muted">{t('verify.needAll')}</Text> : null}
+      <LegalBox summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml ?? d.termsHtml} version={d.version} kind="referral_terms" hash={textKey} read={gate.read} onReadEnd={gate.markRead} changed={gate.changed} testID="rp-terms-legal" />
+      <Checkbox label={t('rp.agreeTerms')} checked={agreeTerms} onChange={setAgreeTerms} disabled={!gate.read} testID="rp-terms-tick-terms" />
+      <Checkbox label={t('rp.agreeRecording')} checked={agreeRecording} onChange={setAgreeRecording} disabled={!gate.read} testID="rp-terms-tick-recording" />
+      <Checkbox label={t('rp.agreeIdCheck')} checked={agreeIdCheck} onChange={setAgreeIdCheck} disabled={!gate.read} testID="rp-terms-tick-id" />
+      {!all ? <Text variant="muted">{gate.read ? t('verify.needAll') : t2('Read to the end first')}</Text> : null}
       {error ? <Banner tone="error" message={error} testID="rp-terms-error" /> : null}
       <Button
         label={t('verify.agreeContinue')}

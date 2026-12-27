@@ -4,7 +4,7 @@
  * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
  * Screens use these and never raw colours or font names.
  */
-import { Children, createContext, isValidElement, useContext, useRef, useEffect, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
+import { Children, createContext, isValidElement, useContext, useId, useRef, useEffect, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
 import {
   Alert,
   BackHandler,
@@ -25,7 +25,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
@@ -34,7 +34,7 @@ import { t2, tallScript, trText } from './i18n';
 import { strongParts } from './i18n/emphasis';
 import { ContactDot } from './live/ContactDot';
 import { useNav, type V2Params, type V2Route } from './nav';
-import { PersonFigure, Pic, type PicName } from './pictures';
+import { PersonFigure, Pic, ShopFront, type PicName } from './pictures';
 import { OLD_ANDROID, SHADOW } from './shadows';
 import { Text } from './words';
 
@@ -1452,7 +1452,7 @@ export function Sheet({ visible, title, onClose, actions, children }: SheetProps
 export const ID_GRADIENT = { colors: ['#021C4D', '#0B4FB4', '#1467D6'], locations: [0, 0.78, 1], start: { x: 0, y: 0.25 }, end: { x: 1, y: 0.75 } } as const;
 export const ID_STRIPE = { colors: [C.gold, C.orange, C.cyan], start: { x: 0, y: 0 }, end: { x: 1, y: 0 } } as const;
 
-/** One look for the four ID cards (this one, the business's, the job seeker's and the one at the end of a sign-up). */
+/** One look for every Laboura ID card (job seeker, business, partner, the end of a sign-up). */
 export const idLook = StyleSheet.create({
   wrap: { marginTop: 8, borderRadius: 21.5, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.32)', ...SHADOW.id },
   card: { borderRadius: 20, overflow: 'hidden' },
@@ -1462,27 +1462,128 @@ export const idLook = StyleSheet.create({
   bodyEnd: { paddingBottom: 14 },
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   mark: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  kind: { fontFamily: fonts.body600, fontSize: 11, letterSpacing: 1, color: C.idKind, flexShrink: 1 },
+  kind: { fontFamily: fonts.body600, fontSize: 11, letterSpacing: 1, color: '#D2E2FF', flexShrink: 1 },
   /** With `kind`, for Hindi, Kannada and the other tall scripts. */
   kindTall: { letterSpacing: 0, fontSize: 12 },
-  verified: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9, maxWidth: '100%' },
-  verifiedText: { fontFamily: fonts.body700, fontSize: 11.5, color: C.navy, flexShrink: 1 },
+  /** The gold seal and "Verified" beside it. */
+  verified: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  verifiedText: { fontFamily: fonts.body700, fontSize: 13, letterSpacing: 0.3, color: '#FFE88F', flexShrink: 1 },
   notYet: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
   notYetDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.gold },
   notYetText: { fontFamily: fonts.body600, fontSize: 12, color: C.idWarn, flexShrink: 1 },
   mid: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
-  photo: { borderRadius: 15, borderWidth: 2.5, borderColor: C.white, overflow: 'hidden', backgroundColor: '#CFE4FF' },
+  /** The frame round the face or the shop: two thin lines, gold once verified. */
+  frame: { borderRadius: 15, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.92)', padding: 1.5, overflow: 'hidden' },
+  frameGold: { borderColor: '#F5C518' },
+  photo: { borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.92)', overflow: 'hidden', backgroundColor: '#CFE4FF', alignItems: 'center', justifyContent: 'flex-end' },
+  photoGold: { borderColor: '#FFE27A' },
+  /** The thin line just inside the card's edge. */
+  inner: { position: 'absolute', top: 9, left: 5, right: 5, bottom: 5, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.13)' },
   hint: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, paddingHorizontal: 2 },
   hintText: { fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' },
   words: { flex: 1, minWidth: 0, gap: 1 },
   name: { fontFamily: fonts.display800, fontSize: 24, lineHeight: 28, color: C.white, marginTop: -2 },
   line1: { fontFamily: fonts.body600, fontSize: 14.5, lineHeight: 20, color: C.white },
-  line2: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: C.idInk },
-  fact: { fontFamily: fonts.body600, fontSize: 13.5, lineHeight: 20, color: C.idInk },
+  line2: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: '#E9F1FF' },
+  fact: { fontFamily: fonts.body600, fontSize: 13.5, lineHeight: 20, color: '#E9F1FF' },
   factGood: { color: C.idGood },
   foot: { marginTop: 1, marginHorizontal: -15, paddingHorizontal: 15, paddingVertical: 9, minHeight: 38, backgroundColor: C.idFoot, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 2 },
   footText: { fontFamily: fonts.body600, fontSize: 13, color: C.white, flexShrink: 1 },
 });
+
+/** The fine engraved lines on a card: a rosette in the corner and a band of waves. Worked out once, drawn in white at 6 %. */
+const GUILLOCHE: readonly string[] = (() => {
+  const path = (n: number, at: (t: number) => readonly [number, number]) =>
+    Array.from({ length: n + 1 }, (_, i) => at(i / n).map((v) => v.toFixed(1)).join(' ')).reduce((d, p, i) => `${d}${i ? 'L' : 'M'}${p}`, '');
+  const rosette = [0, 1, 2, 3, 4].map((k) =>
+    path(240, (t) => {
+      const a = t * Math.PI * 2;
+      const r = 78 - k * 9 + 9 * Math.sin(12 * a + k * 1.3);
+      return [318 + r * Math.cos(a), 70 + r * Math.sin(a)];
+    }),
+  );
+  const waves = [0, 1, 2, 3, 4, 5].map((k) => path(120, (t) => [t * 360, 190 + k * 5 + 14 * Math.sin(t * Math.PI * 5 + k * 0.55)]));
+  return [...rosette, ...waves];
+})();
+
+/** The blue surface of an ID card: the stripe, a soft light across it, the fine lines and a thin inner line. */
+export function IdFace({ children }: { children: ReactNode }) {
+  return (
+    <LinearGradient {...ID_GRADIENT} style={idLook.card}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.09)', 'rgba(255,255,255,0)']} locations={[0.22, 0.44, 0.66]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.7 }} style={StyleSheet.absoluteFill} />
+        <Svg width="100%" height="100%" viewBox="0 0 360 240" preserveAspectRatio="xMidYMid slice">
+          {GUILLOCHE.map((d) => (
+            <Path key={d} d={d} stroke="#FFFFFF" strokeOpacity={0.065} strokeWidth={0.8} fill="none" />
+          ))}
+        </Svg>
+        <View style={idLook.inner} />
+      </View>
+      <LinearGradient {...ID_STRIPE} style={idLook.stripe} />
+      {children}
+    </LinearGradient>
+  );
+}
+
+/** A small scalloped gold seal with a navy tick: the mark of a checked ID. Laboura's own, not like any government mark. */
+export function Seal({ size = 22 }: { size?: number }) {
+  const gold = `seal${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const edge = Array.from({ length: 14 }, (_, i) => {
+    const at = (turn: number, r: number) => `${(12 + r * Math.cos(turn)).toFixed(2)} ${(12 + r * Math.sin(turn)).toFixed(2)}`;
+    const step = (Math.PI * 2) / 14;
+    return `${i ? '' : `M${at(0, 10.4)}`}Q${at((i + 0.5) * step, 13.3)} ${at((i + 1) * step, 10.4)}`;
+  }).join('');
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Defs>
+        <SvgGradient id={gold} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFE27A" />
+          <Stop offset="0.5" stopColor="#FFCC00" />
+          <Stop offset="1" stopColor="#E0A100" />
+        </SvgGradient>
+      </Defs>
+      <Path d={`${edge}Z`} fill={`url(#${gold})`} />
+      <Circle cx={12} cy={12} r={8} fill="none" stroke="#FFF4BF" strokeWidth={0.8} />
+      <Path d="M7.8 12.3l2.9 2.9 5.5-5.9" stroke={C.navy} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/** The top right corner of a card: the seal and "Verified", or a dot and the words for where the check stands. */
+export function IdState({ verified, word = 'Not verified yet', testID }: { verified: boolean; /** While not verified. */ word?: string; testID?: string }) {
+  return verified ? (
+    <View style={idLook.verified} testID={testID} accessible accessibilityLabel={t2('VERIFIED')}>
+      <Seal />
+      <Text style={idLook.verifiedText}>{t2('Verified')}</Text>
+    </View>
+  ) : (
+    <View style={idLook.notYet} testID={testID}>
+      <View style={idLook.notYetDot} />
+      <Text style={idLook.notYetText}>{t2(word)}</Text>
+    </View>
+  );
+}
+
+/** The person's picture in its frame. */
+export function IdPhoto({ verified, uri }: { verified: boolean; uri?: string | null }) {
+  return (
+    <View style={[idLook.frame, verified ? idLook.frameGold : null]}>
+      <Avatar w={79} h={95} radius={12} uri={uri} style={[idLook.photo, verified ? idLook.photoGold : null]} />
+    </View>
+  );
+}
+
+/** A shop front in the same frame, on a business's card. */
+export function IdShop({ verified, children }: { verified: boolean; children?: ReactNode }) {
+  return (
+    <View style={[idLook.frame, verified ? idLook.frameGold : null]}>
+      <View style={[idLook.photo, { width: 86, height: 86 }, verified ? idLook.photoGold : null]}>
+        <ShopFront size={84} />
+      </View>
+      {children}
+    </View>
+  );
+}
 
 interface IdCardProps {
   /** The small capitals after "Laboura": JOB SEEKER ID, BUSINESS ID, PARTNER ID. */
@@ -1503,8 +1604,7 @@ interface IdCardProps {
 /** The dark blue ID card on Home, at the end of a sign-up and on a result. VERIFIED turns gold. */
 export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, photoHint = 'Add photo', onPress }: IdCardProps) {
   const card = (
-    <LinearGradient {...ID_GRADIENT} style={idLook.card}>
-      <LinearGradient {...ID_STRIPE} style={idLook.stripe} />
+    <IdFace>
       <View style={[idLook.body, foot ? null : idLook.bodyEnd]}>
         <View style={idLook.top}>
           <View style={idLook.mark}>
@@ -1512,21 +1612,11 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
             <Wordmark />
             <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{kind}</Text>
           </View>
-          {verified ? (
-            <View style={idLook.verified}>
-              <Icon d={ic.check} size={13} color={C.navy} sw={3.5} />
-              <Text style={idLook.verifiedText}>{t2('VERIFIED')}</Text>
-            </View>
-          ) : (
-            <View style={idLook.notYet}>
-              <View style={idLook.notYetDot} />
-              <Text style={idLook.notYetText}>{t2('Not verified yet')}</Text>
-            </View>
-          )}
+          <IdState verified={verified} />
         </View>
         <View style={idLook.mid}>
           <View style={{ borderRadius: 15, overflow: 'hidden' }}>
-            <Avatar w={84} h={100} radius={15} ring={verified ? C.gold : C.white} />
+            <IdPhoto verified={verified} />
             {verified ? null : (
               <View style={idLook.hint}>
                 <Text style={idLook.hintText}>{t2(photoHint)}</Text>
@@ -1534,7 +1624,7 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
             )}
           </View>
           <View style={idLook.words}>
-            <Text style={[idLook.name, tall(28)]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
+            <Text style={[idLook.name, tall(28)]} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
             {line1 ? <Text style={[idLook.line1, tall(20)]}>{line1}</Text> : null}
             {line2 ? <Text style={[idLook.line2, tall(20)]}>{line2}</Text> : null}
             {chips.map((chip) => (
@@ -1550,7 +1640,7 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
           </View>
         ) : null}
       </View>
-    </LinearGradient>
+    </IdFace>
   );
   if (onPress) {
     return (

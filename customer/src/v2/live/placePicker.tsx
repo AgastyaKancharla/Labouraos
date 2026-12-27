@@ -9,8 +9,8 @@ import { areaFromLocation, roughPin } from '@/lib/areaFromLocation';
 import { useLater } from '@/lib/useLater';
 import { isPincode } from '@/lib/validate';
 import { t2 } from '../i18n';
-import { Pic } from '../pictures';
 import { Btn, C, Card, Chip, Col, Grid, Icon, Input, Note, NOTE_FG, Row, Txt, ic } from '../ui';
+import { AreaTile } from './areaTile';
 import { SearchField } from './designForms';
 import { RealMap } from './RealMap';
 import { OwnPinButton } from './shopFinder';
@@ -53,19 +53,6 @@ const AREAS_SHOWN = 8;
 /** How far apart two points are, only to put the list in order. */
 function away(from: Pin, area: Area): number {
   return Math.hypot(area.latitude - from.latitude, (area.longitude - from.longitude) * Math.cos((from.latitude * Math.PI) / 180));
-}
-
-/** One area: a small picture of a place, its name, and the PIN code under it. */
-function AreaTile({ name, under, on = false, onPress, testID }: { name: string; under: string; on?: boolean; onPress: () => void; testID: string }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.tile, on ? styles.tileOn : null]} testID={testID}>
-      <Pic name="place" size={32} />
-      <Col style={{ flex: 1 }}>
-        <Txt v="small" w={600} size={14}>{name}</Txt>
-        <Txt v="cap" muted>{under}</Txt>
-      </Col>
-    </Pressable>
-  );
 }
 
 /** The point that stands for the picked place: the kept one, or the listed area's middle. */
@@ -213,7 +200,5 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 60, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 16, borderWidth: 2, borderColor: '#E3E9F5', backgroundColor: C.white },
-  tileOn: { borderColor: C.blue, backgroundColor: '#EAF2FF' },
   own: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
 });

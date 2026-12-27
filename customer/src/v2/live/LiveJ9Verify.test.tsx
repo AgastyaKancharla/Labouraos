@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@/api/errors';
 import { PIN_PROOF, type LegalDocumentView, type ProfileDetails, type ProfileSummary } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
+import { readToEnd } from '@/test/readToEnd';
 import { account, bizProfile, jsHome, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { mockStepsApi } from '@/verify/mockSteps';
@@ -75,6 +76,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     expect(screen.queryByTestId('reg-code')).toBeNull();
     expect(screen.getByTestId('reg-consent-agree')).toBeDisabled();
     const required = ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'agreement_terms'];
+    await readToEnd('reg-consent-legal-full');
     for (const p of required) await fireEvent.press(screen.getByTestId(`reg-consent-tick-${p}`));
     await fireEvent.press(screen.getByTestId('reg-consent-agree'));
     await waitFor(() => expect(steps.submitConsent).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID, required, 'mock-hash'));
@@ -98,7 +100,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     expect(await screen.findByText('Ravi K')).toBeTruthy();
     expect(screen.getByText('Cook · 4 years')).toBeTruthy();
     expect(screen.getByText('BTM Layout · up to 5 km from home')).toBeTruthy();
-    expect(screen.getByText('VERIFIED')).toBeTruthy();
+    expect(screen.getByText('Verified')).toBeTruthy();
     for (const call of [steps.acceptRegistrationTerms, steps.registrationTerms, steps.paymentSummary, steps.utrHint, steps.sendPaymentOnlyLink, steps.sendLinkOtp]) expect(call).not.toHaveBeenCalled();
     expect(openURL).not.toHaveBeenCalled();
 
@@ -175,7 +177,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     await waitFor(() => expect(steps.registrationOtherId).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID, 'voter_id', 'ABC1234567', expect.objectContaining({ type: 'image/jpeg' }), 'nonce'));
     expect(await screen.findByTestId('id-pending')).toHaveTextContent(/We have your ID/);
     // Not checked yet: nothing says verified.
-    expect(screen.queryByText('VERIFIED')).toBeNull();
+    expect(screen.queryByText('Verified')).toBeNull();
   });
 
   it('new terms are read and accepted here with the PIN, then the steps go on', async () => {
@@ -213,6 +215,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     const api = await draw('referral_partner', steps);
     await waitFor(() => expect(api.sheetLink).toHaveBeenCalledWith('p-ref', 'referral_registration'));
     await screen.findByTestId('rp-terms');
+    await readToEnd('rp-terms-legal-full');
     for (const tick of ['terms', 'recording', 'id']) await fireEvent.press(screen.getByTestId(`rp-terms-tick-${tick}`));
     await fireEvent.press(screen.getByTestId('rp-terms-agree'));
     await waitFor(() => expect(steps.acceptPartnerTerms).toHaveBeenCalledWith(TOKEN, PAGE_PASS_REQUEST_ID));
@@ -241,6 +244,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     await fireEvent.press(await screen.findByTestId('owner-shop-use'));
     await screen.findByTestId('owner-shop-done');
     await fireEvent.changeText(screen.getByTestId('agree-name'), 'Test Owner');
+    await readToEnd('agree-legal-full');
     for (const tick of ['terms', 'authority', 'recording']) await fireEvent.press(screen.getByTestId(`agree-tick-${tick}`));
     await fireEvent.press(screen.getByTestId('agree-sign'));
     await waitFor(() => expect(steps.signAgreementWithoutCode).toHaveBeenCalledWith(TOKEN, 'Test Owner'));
@@ -346,6 +350,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       await fireEvent.press(await screen.findByTestId('owner-shop-use'));
       await screen.findByTestId('owner-shop-done');
       await fireEvent.changeText(screen.getByTestId('agree-name'), 'Test Owner');
+      await readToEnd('agree-legal-full');
       for (const tick of ['terms', 'authority', 'recording']) await fireEvent.press(screen.getByTestId(`agree-tick-${tick}`));
       await fireEvent.press(screen.getByTestId('agree-sign'));
       expect(await screen.findByTestId('j9-later')).toHaveTextContent(/Your agreement is signed/);
@@ -359,6 +364,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       const steps = spied();
       await draw('referral_partner', steps);
       await screen.findByTestId('rp-terms');
+      await readToEnd('rp-terms-legal-full');
       for (const tick of ['terms', 'recording', 'id']) await fireEvent.press(screen.getByTestId(`rp-terms-tick-${tick}`));
       await fireEvent.press(screen.getByTestId('rp-terms-agree'));
       await fireEvent.press(await screen.findByTestId('rp-selfie-camera-take'));

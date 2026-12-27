@@ -62,4 +62,14 @@ describe('connected build: privacy', () => {
       expect(router.push).toHaveBeenLastCalledWith(to);
     }
   });
+
+  it('the Delete row says "at once" only for a server that can do it', async () => {
+    const signedCopies = async () => [] as never;
+    const info = { guaranteeRunning: false, kept: [], openRequest: false };
+    const old = await renderWithApp(<LiveX4Privacy />, { api: fakeApi({ config, signedCopies, deletionInfo: async () => info }), account: account({ profiles: [jsProfile] }) });
+    expect(await screen.findByText('Our team finishes it within 30 days')).toBeTruthy();
+    await old.unmount();
+    await renderWithApp(<LiveX4Privacy />, { api: fakeApi({ config, signedCopies, deletionInfo: async () => ({ ...info, canDeleteNow: true }) }), account: account({ profiles: [jsProfile] }) });
+    expect(await screen.findByText('Deleted at once when nothing is waiting')).toBeTruthy();
+  });
 });

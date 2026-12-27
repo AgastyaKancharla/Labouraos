@@ -9,6 +9,8 @@ import { Text } from '../words';
 import { LoadingBody } from './accountParts';
 import { Pairs, fitLines, payRange, paysEnough, seekerFacts, useSeekerDetails } from './designSeeker';
 import {
+  AddWorkButton,
+  NoteTags,
   TeamLooks,
   InterestButtons,
   InterestCard,
@@ -72,7 +74,10 @@ export default function LiveJ4Job() {
   const { list, first, jobs } = useSuitableJobs(profileId, feature === 'on' && jobId !== '');
   const interest = useJobInterest(profileId);
 
-  const found = jobs.find((row) => row.id === jobId) ?? null;
+  const listed = jobs.find((row) => row.id === jobId) ?? null;
+  // A job of another work, shown while none is open in the person's own.
+  const other = listed === null && jobs.length === 0 ? (first?.otherOpenings?.find((row) => row.id === jobId) ?? null) : null;
+  const found = listed ?? other;
   const kept = interest.kept?.id === jobId ? interest.kept : null;
   const mine = seekerFacts(useSeekerDetails(profileId));
   const looking = useKeepLooking(list, jobId !== '' && first !== null && first.waiting === null && found === null && kept === null);
@@ -163,16 +168,18 @@ export default function LiveJ4Job() {
   ];
   const [gives, ...others] = job.extras;
   const fits = fitLines(job, mine);
-  const canSay = first !== null && first.waiting === null && first.canSayInterested;
+  const canSay = other === null && first !== null && first.waiting === null && first.canSayInterested;
   // The only thing in the way is the person's own sign-up: its button takes the place of "I'm interested".
-  const finishFirst = first !== null && first.waiting === null && !first.canSayInterested && (job.interest === 'none' || job.interest === 'other_side');
+  const finishFirst = other === null && first !== null && first.waiting === null && !first.canSayInterested && (job.interest === 'none' || job.interest === 'other_side');
 
   return (
     <Screen
       testID="j4-job-live"
       header={header}
       footer={
-        job.interest === 'both' ? undefined : finishFirst ? (
+        other ? (
+          <AddWorkButton trade={other.trade} size="lg" testID="j4-add-work" />
+        ) : job.interest === 'both' ? undefined : finishFirst ? (
           <>
             <Btn size="lg" label="Finish my sign-up" onPress={() => nav.go('J9Verify')} testID="j4-finish" />
             <Txt v="tiny" muted center testID="j4-why">
@@ -186,6 +193,7 @@ export default function LiveJ4Job() {
     >
       {problem}
       <InterestCard interest={job.interest} side="job_seeker" testID="j4-state" />
+      <NoteTags notes={job.notes} testID="j4-notes" />
       {job.interest === 'both' ? <Btn label="See the next step" onPress={() => nav.go('J5Requests')} testID="j4-next" /> : null}
       {hours || gives || job.distanceKm !== null ? (
         <View testID="j4-glance">
@@ -205,7 +213,7 @@ export default function LiveJ4Job() {
           </Pairs>
         </View>
       ) : null}
-      {fits.length > 0 ? (
+      {fits.length > 0 && job.fits !== false && !other ? (
         <Card testID="j4-fits">
           <Txt v="h2">Why it suits you</Txt>
           {fits.map((line) => (
@@ -224,7 +232,7 @@ export default function LiveJ4Job() {
           </Txt>
         </Col>
       </Card>
-      {job.interest === 'both' ? null : (
+      {job.interest === 'both' || other ? null : (
         <Card variant="soft" testID="j4-next-steps">
           <Txt v="h2">What happens next</Txt>
           {NEXT.map((step) => (

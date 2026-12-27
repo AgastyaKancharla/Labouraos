@@ -82,7 +82,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
   it('shows no sample value: no made-up name, job, money or badge', async () => {
     await draw();
     await screen.findByText('Hello, Meena');
-    for (const sample of [/Ravi/, /LB-20481/, /JP Nagar/, /₹/, /^VERIFIED$/, /Verified business/, /Paid/, /jobs near you/i, /Best match/, /by bike/, /3 jobs/, /30 days/, /9 am/, /^1$/]) expect(screen.queryByText(sample)).toBeNull();
+    for (const sample of [/Ravi/, /LB-20481/, /JP Nagar/, /₹/, /^Verified$/, /Verified business/, /Paid/, /jobs near you/i, /Best match/, /by bike/, /3 jobs/, /30 days/, /9 am/, /^1$/]) expect(screen.queryByText(sample)).toBeNull();
     expect(screen.getByTestId('j2-id-state')).toHaveTextContent('Not verified yet');
   });
 
@@ -112,7 +112,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     await second.unmount();
 
     await draw(fakeApi({ home: async () => runningJsHome() }));
-    expect(await screen.findByTestId('j2-id-state')).toHaveTextContent('VERIFIED');
+    expect(await screen.findByTestId('j2-id-state')).toHaveTextContent('Verified');
   });
 
   it('a detail that was not saved is left out of the card', () => {

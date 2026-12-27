@@ -16,7 +16,7 @@ import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { workPic, type PicName } from '../pictures';
-import { Avatar, Bar, Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Tabs, TileIcon, Txt, ic, type Tone } from '../ui';
+import { Avatar, Bar, Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Tabs, TileIcon, Txt, ic, type Tone, Seal } from '../ui';
 import { OtherProfiles, amountText } from './accountParts';
 import { RowIcon } from './designVisits';
 import { maskedPhone, plainError, useMyJobSeeker, wholeWords } from './jobSeekerForm';
@@ -198,7 +198,7 @@ export default function LiveJ8Me() {
               <Avatar w={92} h={92} radius={46} ring={C.white} uri={home?.photoUrl} />
               {idDone ? (
                 <View style={styles.badge} accessible accessibilityLabel={t2('ID check done')}>
-                  <Icon d="M7 12.5l3.2 3.2L17 9" size={20} color={C.white} sw={2.4} />
+                  <Seal size={30} />
                 </View>
               ) : null}
             </View>
@@ -299,6 +299,6 @@ export default function LiveJ8Me() {
 }
 
 const styles = StyleSheet.create({
-  badge: { position: 'absolute', right: -2, bottom: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: '#1C9A6C', borderWidth: 2, borderColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', right: -2, bottom: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
   steps: { alignSelf: 'stretch', marginTop: 6 },
 });

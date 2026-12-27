@@ -1,6 +1,5 @@
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { SuitableJob } from '@/api/interest';
@@ -16,13 +15,13 @@ import { fonts } from '@/theme';
 import { asTyped, t2, t2Join, tallScript } from '../i18n';
 import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Col, Glass, Grid, Hero, ID_GRADIENT, ID_STRIPE, Icon, Logo, Pill, Row, Sec, Step, TileIcon, Txt, ic, idLook, tall, type Tone, Wordmark } from '../ui';
+import { Between, Btn, C, Card, Col, Glass, Grid, Hero, Logo, Pill, Row, Sec, Step, TileIcon, Txt, ic, idLook, tall, type Tone, Wordmark, IdFace, IdPhoto, IdState } from '../ui';
 import { wholeWords } from './jobSeekerForm';
 import { amountText } from './accountParts';
 import { RealMap } from './RealMap';
 import { alertText } from './alertText';
 import { payLine } from './bizParts';
-import { InterestPill, businessKindWords, distanceWords, extraWords, jobTitle, shiftName } from './interestParts';
+import { InterestPill, NoteTags, hasNote, businessKindWords, distanceWords, extraWords, jobTitle, shiftName } from './interestParts';
 import { addressOf, businessOf, interviewKind, leftWords, newestFirst, whenIst } from './journeyParts';
 import { mapUrl } from './matchParts';
 import { Text } from '../words';
@@ -97,6 +96,16 @@ const count = (value: unknown): number | null => (typeof value === 'number' && N
 const JOB_TYPE_WORDS: Record<string, string> = { full_time: 'Full time', part_time: 'Part time', live_in: 'Stay at the workplace' };
 
 /** Only what the server sent; a detail the person never gave is null. */
+/** Works with the same experience are written together, the experience once: "Kitchen helper, Store helper · new". */
+function workLine(trades: readonly { name: string; years: number | null }[]): string {
+  const groups = new Map<string, string[]>();
+  for (const { name, years } of trades) {
+    const since = years === null ? '' : t2(years === 0 ? 'new' : years === 1 ? '1 year' : '{n} years', { n: years });
+    groups.set(since, [...(groups.get(since) ?? []), t2(name)]);
+  }
+  return [...groups].map(([since, names]) => (since ? `${names.join(', ')} · ${since}` : names.join(', '))).join(', ');
+}
+
 export function seekerFacts(details: ProfileDetails | undefined): SeekerFacts {
   const values = details?.values ?? {};
   const rows = Array.isArray(values.trades) ? (values.trades as (string | TradeYears)[]) : [];
@@ -106,7 +115,7 @@ export function seekerFacts(details: ProfileDetails | undefined): SeekerFacts {
     const years = typeof row.years === 'number' ? row.years : null;
     return name === null ? [] : [{ name, years }];
   });
-  const work = trades.map(({ name, years }) => (years === null ? t2(name) : `${t2(name)} · ${t2(years === 0 ? 'new' : years === 1 ? '1 year' : '{n} years', { n: years })}`)).join(', ');
+  const work = workLine(trades);
   const low = count(values.minSalary);
   const daily = values.salaryPeriod === 'daily';
   const shift = text(values.shiftPreference);
@@ -155,8 +164,7 @@ export function SeekerIdCard({ name, code, facts, verified, checking = false, ha
   const words = [name, state, facts.work, where, ...chips, facts.languages, code ? t2('Laboura ID {code}', { code }) : null, t2('Edit my details')].filter(Boolean).join('. ');
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={words} style={[idLook.wrap, styles.idWrap]} testID="j2-id-card">
-      <LinearGradient {...ID_GRADIENT} style={idLook.card}>
-        <LinearGradient {...ID_STRIPE} style={idLook.stripe} />
+      <IdFace>
         <View style={idLook.body}>
           <View style={idLook.top}>
             <View style={idLook.mark}>
@@ -164,14 +172,11 @@ export function SeekerIdCard({ name, code, facts, verified, checking = false, ha
               <Wordmark />
               <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{t2('JOB SEEKER ID')}</Text>
             </View>
-            <View style={verified ? idLook.verified : idLook.notYet} testID="j2-id-state">
-              {verified ? <Icon d={ic.check} size={13} color={C.navy} sw={3.5} /> : <View style={idLook.notYetDot} />}
-              <Text style={verified ? idLook.verifiedText : idLook.notYetText}>{state}</Text>
-            </View>
+            <IdState verified={verified} word={checking ? 'ID being checked' : 'Not verified yet'} testID="j2-id-state" />
           </View>
           <View style={idLook.mid}>
             <View style={styles.idPhoto}>
-              <Avatar w={84} h={100} radius={15} ring={verified ? C.gold : C.white} uri={photoUrl} />
+              <IdPhoto verified={verified} uri={photoUrl} />
               {hasPhoto && photoUrl ? null : (
                 <View style={idLook.hint}>
                   <Text style={idLook.hintText}>{t2(hasPhoto ? 'Photo done' : 'Add photo')}</Text>
@@ -179,7 +184,7 @@ export function SeekerIdCard({ name, code, facts, verified, checking = false, ha
               )}
             </View>
             <View style={idLook.words}>
-              <Text style={[idLook.name, tall(28)]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
+              <Text style={[idLook.name, tall(28)]} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
               {facts.work ? <Text style={[idLook.line1, tall(20)]}>{facts.work}</Text> : null}
               {where ? <Text style={[idLook.line2, styles.idSmall, tall(20)]}>{where}</Text> : null}
               {chips.map((chip) => (
@@ -193,7 +198,7 @@ export function SeekerIdCard({ name, code, facts, verified, checking = false, ha
             <Text style={idLook.footText}>{`${t2('Change')} ›`}</Text>
           </View>
         </View>
-      </LinearGradient>
+      </IdFace>
     </Pressable>
   );
 }
@@ -452,8 +457,8 @@ export function payRange(job: Pick<SuitableJob, 'salaryMinPaise' | 'salaryMaxPai
 export function HomeJobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void }) {
   const where = [businessKindWords(job.businessKind), job.area].filter(Boolean).join(' · ');
   const pay = payRange(job);
-  const more = [shiftName(job.shift), ...job.extras.map(extraWords)].filter(Boolean).join(' · ');
-  const distance = distanceWords(job.distanceKm);
+  const more = [hasNote(job, 'shift') ? null : shiftName(job.shift), ...job.extras.map(extraWords)].filter(Boolean).join(' · ');
+  const distance = hasNote(job, 'distance') ? null : distanceWords(job.distanceKm);
   return (
     <Card onPress={onOpen} gap={6} style={{ padding: 12, flexGrow: 1 }} testID={`j2-job-${job.id}`}>
       <Between gap={6} style={styles.wrap}>
@@ -464,6 +469,7 @@ export function HomeJobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => v
       {where ? <Txt v="tiny" muted>{where}</Txt> : null}
       {pay ? <Txt v="money" size={15} color={C.greenText}>{t2('{amount} a month', { amount: pay })}</Txt> : null}
       {more ? <Txt v="tiny" muted>{more}</Txt> : null}
+      <NoteTags notes={job.notes} testID={`j2-note-${job.id}`} />
     </Card>
   );
 }

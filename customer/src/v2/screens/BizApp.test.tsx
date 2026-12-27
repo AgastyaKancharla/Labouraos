@@ -42,7 +42,7 @@ describe('v2 business app', () => {
     searchParams.current = { state: 'Just posted' };
     await render(<B2Home />);
     expect(screen.getByText('5 cooks match your vacancy')).toBeTruthy();
-    expect(screen.getByText('VERIFIED')).toBeTruthy();
+    expect(screen.getByText('Verified')).toBeTruthy();
   });
 
   it('home, hiring: shows who said yes and what needs a reply', async () => {

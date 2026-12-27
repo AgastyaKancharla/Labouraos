@@ -15,6 +15,7 @@ import { Bar, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, P
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { PaySoon, bizProblem, type Translate } from './bizParts';
 import { CalmCard, Face, IconTile, Ring } from './designBusiness';
+import { MonthCalendar } from './designForms';
 import { usePaySwitch } from './payParts';
 
 /**
@@ -174,6 +175,7 @@ export default function LiveB6Staff() {
   /** The hire whose "left the job" report is open. */
   const [reportFor, setReportFor] = useState<StaffMember | null>(null);
   const [day, setDay] = useState('');
+  const [calendar, setCalendar] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
@@ -191,6 +193,7 @@ export default function LiveB6Staff() {
   const openReport = (member: StaffMember) => {
     setReportFor(member);
     setDay('');
+    setCalendar(false);
     setReason(null);
     setNote('');
     setTried(false);
@@ -305,12 +308,23 @@ export default function LiveB6Staff() {
           maxLength={10}
           testID="b6-report-day"
         />
-        {quick.length > 0 ? (
-          <Row wrap gap={8}>
-            {quick.map((q) => (
-              <Chip key={q.label} label={q.label} on={day === typedDay(q.key)} onPress={() => setDay(typedDay(q.key))} />
-            ))}
-          </Row>
+        <Row wrap gap={8}>
+          {quick.map((q) => (
+            <Chip key={q.label} label={q.label} on={day === typedDay(q.key)} onPress={() => setDay(typedDay(q.key))} />
+          ))}
+          <Chip label="Pick a date" on={calendar} onPress={() => setCalendar((open) => !open)} />
+        </Row>
+        {calendar ? (
+          <MonthCalendar
+            value={picked.key ?? ''}
+            min={worker.leftOnEarliest ?? addDays(worker.leftOnLatest, -90)}
+            max={worker.leftOnLatest}
+            onPick={(key) => {
+              setDay(typedDay(key));
+              setCalendar(false);
+            }}
+            testID="b6-report"
+          />
         ) : null}
         {tried && picked.problem ? (
           <Txt v="tiny" w={600} color={NOTE_FG.bad} testID="b6-report-day-problem">

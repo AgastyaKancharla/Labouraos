@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import { router } from 'expo-router';
 import { ApiError } from '@/api/errors';
 import { openSecureSheet } from '@/sheet/openSheet';
+import { readToEnd } from '@/test/readToEnd';
 import { searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
@@ -71,6 +72,7 @@ describe('Job seeker steps in the app', () => {
     // Consent: the required ticks, never pre-ticked; the optional one may stay empty.
     expect(await screen.findByTestId('reg-consent')).toBeTruthy();
     expect(screen.getByTestId('reg-consent-agree')).toBeDisabled();
+    await readToEnd('reg-consent-legal-full');
     for (const p of ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'agreement_terms']) {
       await fireEvent.press(screen.getByTestId(`reg-consent-tick-${p}`));
     }
@@ -122,6 +124,7 @@ describe('Job seeker steps in the app', () => {
     await renderVerify('registration', 'p-js', steps);
     await openWithCode('reg-code');
     await screen.findByTestId('reg-consent');
+    await readToEnd('reg-consent-legal-full');
     for (const p of ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'agreement_terms']) {
       await fireEvent.press(screen.getByTestId(`reg-consent-tick-${p}`));
     }
@@ -134,6 +137,7 @@ describe('Job seeker steps in the app', () => {
     await renderVerify('registration', 'p-js', steps);
     await openWithCode('reg-code');
     await screen.findByTestId('reg-consent');
+    await readToEnd('reg-consent-legal-full');
     for (const p of ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'agreement_terms']) {
       await fireEvent.press(screen.getByTestId(`reg-consent-tick-${p}`));
     }
@@ -188,6 +192,7 @@ describe('Job seeker steps in the app', () => {
     await renderVerify('registration', 'p-js', steps);
     await openWithCode('reg-code');
     await screen.findByTestId('reg-consent');
+    await readToEnd('reg-consent-legal-full');
     for (const p of ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'agreement_terms']) {
       await fireEvent.press(screen.getByTestId(`reg-consent-tick-${p}`));
     }
@@ -281,7 +286,9 @@ describe('Referral partner steps in the app', () => {
     await renderVerify('referral_registration', 'p-ref', steps);
     await openWithCode('rp-code');
     const terms = await screen.findByTestId('rp-terms');
-    expect(terms).toHaveTextContent(/You earn ₹150 when a job seeker you referred joins a job/);
+    // The server's own summary and text are what is shown (the app's own six points are gone).
+    expect(terms).toHaveTextContent(/You earn ₹150 when someone you refer joins a job/);
+    await readToEnd('rp-terms-legal-full');
     await fireEvent.press(screen.getByTestId('rp-terms-tick-terms'));
     await fireEvent.press(screen.getByTestId('rp-terms-tick-recording'));
     expect(screen.getByTestId('rp-terms-agree')).toBeDisabled(); // the separate ID-check consent (S2) too
@@ -335,6 +342,7 @@ describe('Business agreement in the app', () => {
     expect(steps.agreementOwnerPhoto).toHaveBeenCalledWith(TOKEN, 'selfie', expect.anything(), {}, undefined); // the selfie carries no place
     expect(steps.agreementOwnerPhoto).toHaveBeenCalledWith(TOKEN, 'shop', expect.anything(), expect.objectContaining({ latitude: 12.9166 }), expect.anything());
     await fireEvent.changeText(screen.getByTestId('agree-name'), 'Manjunath');
+    await readToEnd('agree-legal-full');
     await fireEvent.press(screen.getByTestId('agree-tick-terms'));
     await fireEvent.press(screen.getByTestId('agree-tick-authority'));
     await fireEvent.press(screen.getByTestId('agree-tick-recording'));

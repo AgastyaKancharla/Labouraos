@@ -27,14 +27,15 @@ import {
 import { MAX_TRADES } from '@/screens/RegisterJobSeeker/form';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
-import { CHOICE_PIC } from '../pictures';
+import { CHOICE_PIC, kindPic } from '../pictures';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, TileIcon, Txt, ic } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
 import { PayTip, SalaryCard, StartDate, TravelPicker, payLimit, topPays } from './designForms';
 import { COMMON_LANGUAGES } from '../data/languages';
 import { LanguagePicker } from './LanguagePicker';
-import { MONTHS, dobKey, dobParts, dobUsable, distanceWords, nearBengaluru, paiseOf, plainError, rupeesTyped, toggleTrade, tradeLabel } from './jobSeekerForm';
+import { KindPicker } from './kindPicker';
+import { MONTHS, addOwnTrade, dobKey, dobParts, dobUsable, distanceWords, nearBengaluru, paiseOf, plainError, rupeesTyped, toggleTrade, tradeLabel } from './jobSeekerForm';
 import { kindOf } from './LiveJ9Verify';
 
 /**
@@ -257,6 +258,37 @@ function Choices({ label, choices, values, onPick, pictured }: { label: string; 
   );
 }
 
+/** The kind of business: the saved one, and "Change" opens the same picture tiles as the sign-up. */
+function KindField({ label, lists, value, onPick, testID }: { label: string; lists: FormOptions; value: string; onPick: (value: string) => void; testID: string }) {
+  const [open, setOpen] = useState(false);
+  const sent = serverKindGroups(lists);
+  const groups = sent.length > 0 ? sent : [{ key: 'all', label: '', types: BUSINESS_KINDS }];
+  const picked = groups.flatMap((g) => g.types).find((k) => k.value === value);
+  if (!open && value !== '') {
+    return (
+      <Col gap={6}>
+        <Txt v="lbl">{label}</Txt>
+        <Row wrap gap={10}>
+          <Chip label={picked?.label ?? readable(value)} pic={kindPic(value)} on />
+          <Txt v="link" onPress={() => setOpen(true)} style={{ paddingVertical: 10 }} testID={`${testID}-change`}>
+            Change
+          </Txt>
+        </Row>
+      </Col>
+    );
+  }
+  return (
+    <KindPicker
+      groups={groups}
+      onPick={(next) => {
+        onPick(next);
+        setOpen(false);
+      }}
+      testID={testID}
+    />
+  );
+}
+
 /** Day, month and year, typed; '' goes out until they make a real date. */
 function DobField({ value, onChange, today }: { value: string; onChange: (key: string) => void; today: string }) {
   const [parts, setParts] = useState(() => dobParts(value));
@@ -432,7 +464,15 @@ interface Message {
   text: string;
 }
 
-function EditForm({ profileId, details, lists, first, reload }: { profileId: string; details: ProfileDetails; lists: FormOptions; first?: string; reload: () => Promise<unknown> }) {
+/** "Add this work" on a job: the form's start with that work chosen. Null: there is nothing to add. */
+function withWork(start: Draft, work: string | undefined, listed: readonly string[]): Draft | null {
+  if (!work) return null;
+  const rows = rowsOf(start);
+  const added = addOwnTrade(rows, work, listed).rows;
+  return added.length > rows.length ? { ...start, trades: added } : null;
+}
+
+function EditForm({ profileId, details, lists, first, add, reload }: { profileId: string; details: ProfileDetails; lists: FormOptions; first?: string; add?: string; reload: () => Promise<unknown> }) {
   const api = useCustomerApi();
   const client = useQueryClient();
   const { t } = useI18n();
@@ -440,7 +480,7 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
   const { kind } = details;
   const base = useMemo(() => startDraft(details, lists), [details, lists]);
   // What the person changed; until then the form shows the server's values.
-  const [edited, setEdited] = useState<Draft | null>(null);
+  const [edited, setEdited] = useState<Draft | null>(() => (details.canEdit && lockOf(details, 'trades') === null ? withWork(base, add, lists.trades.map((tr) => tr.name)) : null));
   // A new round draws the typed boxes again from the server's values (after a save, or a lock met on saving).
   const [round, setRound] = useState(0);
   const [tried, setTried] = useState(false);
@@ -520,6 +560,8 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
       // The name and area show at once on Home and Me.
       void refreshAccount();
       void client.invalidateQueries({ queryKey: queryKeys.homes });
+      // The job list goes by these details.
+      void client.invalidateQueries({ queryKey: ['suitable-jobs', profileId] });
     } catch (err) {
       const code = isApiError(err) ? err.code : null;
       const field = isApiError(err) ? err.field<unknown>('field') : null;
@@ -651,6 +693,7 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
             </Col>
           );
         }
+        if (f.choices === 'businessType') return <KindField label={label} lists={lists} value={now} onPick={(next) => set(f.key, next)} testID={testID} />;
         return <Choices label={label} choices={withSaved(choicesOf(f.choices, lists), [saved])} values={[now]} onPick={(next) => set(f.key, next)} pictured={f.choices === 'shift' || f.choices === 'jobType'} />;
       }
       case 'trades':
@@ -777,7 +820,7 @@ export default function LiveJ2fSalaryNudge() {
   const lists = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
 
   if (!mine.error && mine.profile && details.data && lists.data) {
-    return <EditForm profileId={profileId} details={details.data} lists={lists.data} first={params.first} reload={() => details.refetch()} />;
+    return <EditForm profileId={profileId} details={details.data} lists={lists.data} first={params.first} add={params.add} reload={() => details.refetch()} />;
   }
   const failed: unknown = mine.error ?? (!details.data && details.isError ? details.error : !lists.data && lists.isError ? lists.error : null);
   const retry = () => {

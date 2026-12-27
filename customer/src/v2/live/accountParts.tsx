@@ -16,7 +16,8 @@ import { useCompany } from '@/screens/shared/useCompany';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2 } from '../i18n';
 import { useNav, type V2Route } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Side, Tabs, Txt, ic } from '../ui';
+import { Btn, C, Card, Chip, Col, Grid, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Side, Tabs, Txt, ic } from '../ui';
+import { AreaTile } from './areaTile';
 import { LanguageRow } from './LanguageRow';
 
 /**
@@ -273,7 +274,7 @@ interface AreaPickerProps {
 }
 
 /** Most areas shown at once; typing narrows the list. */
-const AREAS_SHOWN = 12;
+const AREAS_SHOWN = 8;
 
 /** A real area from Laboura's own list (searched by name or PIN code), and its PIN code. */
 export function AreaPicker({ areas, area, pincode, onPick, onPincode, onLocate, locating = false, note, testID }: AreaPickerProps) {
@@ -313,27 +314,29 @@ export function AreaPicker({ areas, area, pincode, onPick, onPincode, onLocate, 
       ) : (
         <>
           <Input label="Area" placeholder="Type your area or PIN code" value={q} onChangeText={setQ} testID={`${testID}-search`} />
-          <Row wrap gap={8}>
+          <Grid cols={2} gap={8}>
             {shown.map((a) => (
-              <Chip
+              <AreaTile
                 key={`${a.name}-${a.pincode}`}
-                label={`${a.name} · ${a.pincode}`}
+                name={a.name}
+                under={a.pincode}
                 onPress={() => {
                   onPick(a.name, a.pincode);
                   setQ('');
                 }}
+                testID={`${testID}-area-${a.name}`}
               />
             ))}
-            {canUseOwn ? (
-              <Chip
-                label={t2('Use "{words}" as my area', { words: own })}
-                onPress={() => {
-                  onPick(own, pincode);
-                  setQ('');
-                }}
-              />
-            ) : null}
-          </Row>
+          </Grid>
+          {canUseOwn ? (
+            <Chip
+              label={t2('Use "{words}" as my area', { words: own })}
+              onPress={() => {
+                onPick(own, pincode);
+                setQ('');
+              }}
+            />
+          ) : null}
           {hits.length === 0 && !canUseOwn ? (
             <Txt v="tiny" muted>
               No area matches. Check the spelling, or pick the nearest area.

@@ -31,6 +31,14 @@ const show = (api: ReturnType<typeof fakeApi>) =>
   renderWithApp(<V2Provider><LiveB8Setup /></V2Provider>, { api, account: account({ pinSet: true, phoneVerified: false, profiles: [bizProfile] }) });
 const pressText = (text: string) => fireEvent.press(screen.getByText(text));
 
+/** The day a week from now, on the calendar. */
+async function pickInAWeek() {
+  const day = addDays(todayKeyIst(), 7);
+  await pressText('Pick a date');
+  if (day.slice(0, 7) !== todayKeyIst().slice(0, 7)) await fireEvent.press(screen.getByLabelText('Month after'));
+  await fireEvent.press(screen.getByTestId(`b8-start-day-${day}`));
+}
+
 /** Two cooks, from ₹`from` a month, the morning shift, in 1 week, 2 years of experience. */
 async function fillCook(from: string, to = '') {
   await fireEvent.press(await screen.findByTestId('b8-add'));
@@ -39,7 +47,7 @@ async function fillCook(from: string, to = '') {
   await fireEvent.changeText(screen.getByTestId('b8-pay-from'), from);
   if (to) await fireEvent.changeText(screen.getByTestId('b8-pay-to'), to);
   await fireEvent.press(await screen.findByText('Morning · 7:00 AM to 3:00 PM'));
-  await pressText('In 1 week');
+  await pickInAWeek();
   await pressText('2 years');
 }
 

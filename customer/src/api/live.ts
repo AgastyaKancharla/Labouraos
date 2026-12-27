@@ -473,6 +473,7 @@ const TOPIC: Record<CallbackTopic, string> = {
   other: 'other',
 };
 const KEPT: KeptItem[] = ['payments', 'invoices', 'refunds', 'payouts'];
+const keptItems = (list: string[] | undefined): KeptItem[] => (list ?? []).filter((k): k is KeptItem => (KEPT as string[]).includes(k));
 
 // ------------------------------------------------------------ app v3 (6 Dec 2026)
 
@@ -1012,18 +1013,27 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         ...(r.when === 'later' && r.from && r.to ? { preferredFrom: r.from, preferredTo: r.to } : {}),
       }),
     deletionInfo: async () => {
-      const r = await api.get<{ guaranteeRunning?: boolean; keptByLaw?: string[]; openRequest?: unknown }>('/me/deletion');
+      const r = await api.get<{ guaranteeRunning?: boolean; keptByLaw?: string[]; openRequest?: unknown; canDeleteNow?: unknown; blockers?: { code: string; profileKind?: WireKind | null }[] }>('/me/deletion');
       return {
         guaranteeRunning: !!r.guaranteeRunning,
-        kept: (r.keptByLaw ?? []).filter((k): k is KeptItem => (KEPT as string[]).includes(k)),
+        kept: keptItems(r.keptByLaw),
         openRequest: !!r.openRequest,
         canTakeBack: (r.openRequest as { status?: string } | null | undefined)?.status === 'requested',
+        ...(typeof r.canDeleteNow === 'boolean'
+          ? { canDeleteNow: r.canDeleteNow, blockers: (r.blockers ?? []).map((b) => ({ code: b.code, profileKind: b.profileKind ? toKind(b.profileKind) : null })) }
+          : {}),
       };
     },
     requestDeletion: async ({ otp, acceptGuaranteeLoss }) => {
       await verifyStepUp('delete_account', otp.requestId, otp.code);
       await api.post('/me/deletion', { refundLossAcknowledged: acceptGuaranteeLoss });
       return { status: 'requested' };
+    },
+    deleteNow: async ({ otp, acceptGuaranteeLoss }) => {
+      await verifyStepUp('delete_account', otp.requestId, otp.code);
+      const r = await api.post<{ status?: string; keptByLaw?: string[] }>('/me/deletion/now', { refundLossAcknowledged: acceptGuaranteeLoss });
+      // Only the server's own "done" is said to the person as deleted.
+      return { status: r?.status === 'done' ? 'done' : 'in_progress', kept: keptItems(r?.keptByLaw) };
     },
     cancelDeletion: async () => {
       await api.post('/me/deletion/cancel', {});

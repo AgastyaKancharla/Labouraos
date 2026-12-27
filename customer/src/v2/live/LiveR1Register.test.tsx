@@ -134,7 +134,7 @@ describe('connected referral partner sign-up (LiveR1Register)', () => {
     expect(api.home).toHaveBeenCalledWith('p-new');
     expect(screen.getByTestId('qr-code').props.accessibilityLabel).toBe('https://app.test/r/RF-0042');
     expect(screen.getByTestId('r1-done-name')).toHaveTextContent(/PARTNER ID.*Not verified yet.*Kiran Rao.*Auto or cab driver.*BTM Layout.*RF-0777.*₹200 per joining.*0 referred/);
-    expect(screen.queryByText('VERIFIED')).toBeNull();
+    expect(screen.queryByText('Verified')).toBeNull();
     await fireEvent.press(screen.getByTestId('r1-share'));
     expect(openURL).toHaveBeenCalledWith(`https://wa.me/?text=${encodeURIComponent('Join with RF-0777')}`);
     openURL.mockRestore();

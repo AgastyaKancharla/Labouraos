@@ -14,7 +14,7 @@ import { t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { workPic } from '../pictures';
-import { Btn, C, Card, Chip, Col, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, ic, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Side, Tick, Txt, ic, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
 import { Ask, FirstHireNote, PinConfirm, VacancyFieldsForm, belowMinimum, bizProblem, emptyFields, fieldsMissing, payLine, shownStatus, type VacancyFields } from './bizParts';
 import { CalmCard, IconTile, SearchField, StepTile, VacancyCard, pic, workIcon } from './designBusiness';
@@ -475,7 +475,10 @@ export default function LiveB8Setup() {
                 <OwnerMustSign profileId={profileId} testID="b8-owner" />
               ) : (
                 <>
-                  <Btn label="Take my photos and sign" variant="line" onPress={() => nav.go('J9Verify', { for: 'business' })} testID="b8-sign" />
+                  <Side>
+                    <Btn label="Take my photos and sign" variant="line" onPress={() => nav.go('J9Verify', { for: 'business' })} testID="b8-sign" />
+                    <AskForCall profileId={profileId} topic="registration" testID="b8-call" />
+                  </Side>
                   <Note tone="info">
                     <Txt v="note" color={NOTE_FG.info} testID="b8-sign-note">
                       You take a live selfie and a photo of your shop, read the agreement, then sign it. Nothing is paid in these steps. Want help? Ask for a call.
@@ -483,7 +486,7 @@ export default function LiveB8Setup() {
                   </Note>
                 </>
               )}
-              {biz.tracker.agreement !== 'signed' && !owner ? null : <AskForCall profileId={profileId} topic="registration" testID="b8-call" />}
+              {biz.tracker.agreement !== 'signed' ? null : <AskForCall profileId={profileId} topic="registration" testID="b8-call" />}
             </>
           )}
             </>

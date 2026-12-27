@@ -50,7 +50,7 @@ describe('connected business home (LiveB2Home)', () => {
     expect(screen.queryByText(/Suresh/)).toBeNull();
     expect(screen.queryByText(/verified cooks/)).toBeNull();
     expect(screen.queryByText(/15,000|20,000/)).toBeNull();
-    expect(screen.queryByText('VERIFIED')).toBeNull();
+    expect(screen.queryByText('Verified')).toBeNull();
     expect(screen.queryByText('Checked')).toBeNull();
     // The vacancies are the server's, with the pay the business typed; no area, owner or count that did not come.
     expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Cook.*Not live yet.*Needs 2 people/);
@@ -81,7 +81,7 @@ describe('connected business home (LiveB2Home)', () => {
       peopleCounts: async () => [{ vacancyId: 'v-1', suit: 2, theyInterested: 1, youInterested: 0, both: 0 }],
     });
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    await waitFor(() => expect(screen.getByTestId('b2-card')).toHaveTextContent(/VERIFIED.*Test Tiffins.*Bakery.*Test Nagar.*1 live vacancy.*Owner: Meera.*ID BZ-0318.*Edit/));
+    await waitFor(() => expect(screen.getByTestId('b2-card')).toHaveTextContent(/Verified.*Test Tiffins.*Bakery.*Test Nagar.*1 live vacancy.*Owner: Meera.*ID BZ-0318.*Edit/));
     expect(screen.queryByText('Add the shop photo')).toBeNull();
     // One card says what to do now, and only one.
     await waitFor(() => expect(screen.getByTestId('b2-next-answer')).toHaveTextContent(/How did the interview go\?.*Give your answer/));
@@ -182,7 +182,7 @@ describe('connected partner home (LiveR2Home)', () => {
     expect(screen.queryByText(/call me|call back/i)).toBeNull();
     expect(screen.queryByTestId('r2-paused')).toBeNull();
     // The card: the saved name, what the partner is, the area, the code and the server's reward; VERIFIED from the ID check.
-    await waitFor(() => expect(screen.getByTestId('r2-card')).toHaveTextContent(/PARTNER ID.*VERIFIED.*Test Partner Rao.*Shop owner.*JP Nagar · 560078.*RF-0042.*₹200 per joining.*2 referred.*₹200 waiting.*Edit ›/));
+    await waitFor(() => expect(screen.getByTestId('r2-card')).toHaveTextContent(/PARTNER ID.*Verified.*Test Partner Rao.*Shop owner.*JP Nagar · 560078.*RF-0042.*₹200 per joining.*2 referred.*₹200 waiting.*Edit ›/));
     // The reward is the server's own figure (₹200 in this answer), never the sample's ₹150, and never without its conditions.
     expect(screen.getByTestId('r2-reward')).toHaveTextContent(/^You earn ₹200 when a person you referred joins a job\. It is paid after your checks are done and Laboura approves it\./);
     expect(screen.getByTestId('r2-ready')).toHaveTextContent('4 of 4 checks done. ₹200 reaches you after Laboura approves it.');
@@ -204,7 +204,7 @@ describe('connected partner home (LiveR2Home)', () => {
     await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api: fakeApi({ home: async () => home, referrals: async () => [] }), account: refAccount() });
     expect(await screen.findByTestId('r2-ready')).toHaveTextContent('Before you can be paid: 1 of 4 checks done ›');
     expect(screen.getByTestId('r2-card')).toHaveTextContent(/Not verified yet.*Add photo.*0 referred.*1 of 4 checks/);
-    expect(screen.queryByText('VERIFIED')).toBeNull();
+    expect(screen.queryByText('Verified')).toBeNull();
     expect(screen.queryByText(/Do this first/)).toBeNull();
     expect(screen.getByTestId('r2-waiting')).toHaveTextContent('Waiting for you₹0');
     expect(await screen.findByTestId('r2-people-none')).toHaveTextContent('No one yet. People who register with your code or link show here.');

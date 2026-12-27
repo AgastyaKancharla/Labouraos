@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -14,14 +14,14 @@ import { LegalBox } from '@/verify/LegalBox';
 import { openWithoutCode, tokenFromLink } from '@/verify/stepsApi';
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import type { LegalTick } from '@/verify/types';
-import { permissionReading } from '../i18n/reading';
+import { ConsentLinks, ConsentNotice, LockTick, PermissionTick, useReadGate } from './consentParts';
 import { emptyBusiness, emptyStaffRow, staffTradeName, toBusinessForm, type BusinessDraft, type StaffRow } from '@/screens/RegisterBusiness/form';
 import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices';
 import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
-import { CHOICE_PIC, Pic, kindPic, workPic } from '../pictures';
+import { CHOICE_PIC, Pic, workPic } from '../pictures';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Need, Note, NOTE_FG, Row, Screen, Stepper, Tick, TickMissing, Txt, ic } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Need, Note, NOTE_FG, Row, Screen, Side, Stepper, TickMissing, Txt, ic } from '../ui';
 import {
   ErrorBody,
   LoadingBody,
@@ -33,14 +33,15 @@ import {
   type KindGroup,
   type RegisterProblem,
 } from './accountParts';
-import { ALL_PICTURE, KIND_PICTURES, LabouraCard, PictureTile, SalaryCard, SearchField, WORK_PICTURES, pictured } from './designForms';
-import { LowPay, StartPick } from './bizParts';
-import { startChoiceOf } from './jobSeekerForm';
+import { ALL_PICTURE, LabouraCard, PictureTile, SalaryCard, SearchField, StartDate, WORK_PICTURES, pictured } from './designForms';
+import { LowPay } from './bizParts';
+import { usableStart } from './jobSeekerForm';
+import { KindPicker } from './kindPicker';
 import { PlacePicker } from './placePicker';
 import { ShopFinder } from './shopFinder';
 import { HOME_SCREEN } from './liveScreens';
 import { useMeetingsOn } from './payParts';
-import { findWork, TileGroups, WorkList } from './workSearch';
+import { findWork, WorkList } from './workSearch';
 
 /**
  * Business sign-up, connected to Laboura's server (POST /me/register/business). The steps and the look are the
@@ -98,7 +99,7 @@ export function staffRowMissing(row: StaffRow, today: string): string[] {
   if (!row.salaryMinPaise || row.salaryMinPaise <= 0) missing.push('pay from');
   if (!row.salaryMaxPaise || row.salaryMaxPaise <= 0) missing.push('pay up to');
   else if (row.salaryMinPaise && row.salaryMaxPaise < row.salaryMinPaise) missing.push('pay up to (it is less than pay from)');
-  if (!startChoiceOf(row.startDate, today)) missing.push('when they should start');
+  if (!usableStart(row.startDate, today)) missing.push('when they should start');
   if (!row.experience) missing.push('experience needed');
   return missing;
 }
@@ -157,16 +158,16 @@ function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: Staf
         ))}
       </Grid>
       <Txt v="lbl">When should they start?</Txt>
-      <Need on={!startChoiceOf(row.startDate, today) && tries} testID={`b1-staff-start-red-${index}`}>
-        <StartPick value={row.startDate} today={today} onChange={(startDate) => onChange({ startDate })} />
+      <Need on={!usableStart(row.startDate, today) && tries} testID={`b1-staff-start-red-${index}`}>
+        <StartDate business value={row.startDate} today={today} onChange={(startDate) => onChange({ startDate })} testID={`b1-staff-start-${index}`} />
       </Need>
       <Txt v="lbl">Experience needed</Txt>
       <Need on={!row.experience && tries} testID={`b1-staff-experience-red-${index}`}>
-        <Row wrap gap={8}>
+        <Grid cols={2} gap={8} fill>
           {EXPERIENCE_NEEDED.map((x) => (
-            <Chip key={x.value} label={EXPERIENCE_WORDS[x.value]} on={row.experience === x.value} onPress={() => onChange({ experience: x.value })} />
+            <Chip key={x.value} label={EXPERIENCE_WORDS[x.value]} on={row.experience === x.value} onPress={() => onChange({ experience: x.value })} center style={{ alignSelf: 'stretch' }} />
           ))}
-        </Row>
+        </Grid>
       </Need>
     </Card>
   );
@@ -226,13 +227,14 @@ export default function LiveB1Register() {
   const permissionTicks = [...(doc?.signupPermissions ?? []), ...(isOwner ? (doc?.consents ?? []).filter((c) => !AGREEMENT_PURPOSES.includes(c.purpose)) : [])];
   /** How many times the button was tapped on this step with something still missing: those boxes are red. */
   const [tries, setTries] = useState(0);
-  const [kindQ, setKindQ] = useState('');
   const [tradeQ, setTradeQ] = useState('');
   const [moreWork, setMoreWork] = useState(false);
-  const [allKindsOpen, setAllKindsOpen] = useState(false);
   const [allWork, setAllWork] = useState(false);
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
-  const ticksReady = doc !== null && permissionTicks.length > 0 && [...agreementTicks, ...permissionTicks].every((c) => !c.required || ticks[c.purpose] === true);
+  const gate = useReadGate(doc?.hash, () => setTicks({}));
+  /** Only the owner has a text to read here. */
+  const locked = isOwner && !gate.read;
+  const ticksReady = doc !== null && !locked && permissionTicks.length > 0 && [...agreementTicks, ...permissionTicks].every((c) => !c.required || ticks[c.purpose] === true);
   const [problem, setProblem] = useState<RegisterProblem | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const today = todayKeyIst();
@@ -387,26 +389,10 @@ export default function LiveB1Register() {
   const allKinds = groups.flatMap((g) => g.types);
   const otherOffered = allKinds.some((k) => k.value === 'other');
   const otherMax = serverKindOtherMax(options.data);
-  const kindQq = kindQ.trim().toLowerCase();
-  const kindHits = groups.map((g) => ({ ...g, types: kindQq ? g.types.filter((k) => k.label.toLowerCase().includes(kindQq) || t2(k.label).includes(kindQq)) : g.types })).filter((g) => g.types.length > 0);
   const pickedKind = allKinds.find((k) => k.value === draft.businessType);
-  const kindTiles = pictured(KIND_PICTURES, allKinds.map((k) => k.value)).flatMap(({ name, d }) => {
-    const kind = allKinds.find((k) => k.value === name);
-    return kind ? [{ value: name, label: kind.label, d }] : [];
-  });
-  const showKindList = allKindsOpen || kindQq.length > 0 || kindTiles.length === 0;
   // The server's values (restaurant, dental_clinic…) are newer than the client's `BusinessType` names; the request carries the value as it is.
-  const pickKind = (value: string) => {
-    setAllKindsOpen(false);
-    setDraft((d) => ({ ...d, businessType: value as BusinessType, businessTypeOther: value === 'other' ? d.businessTypeOther : '' }));
-    setKindQ('');
-  };
-  const takeTypedKind = () => {
-    setAllKindsOpen(false);
-    const typed = kindQ.trim().slice(0, otherMax);
-    setDraft((d) => ({ ...d, businessType: 'other', businessTypeOther: typed }));
-    setKindQ('');
-  };
+  const pickKind = (value: string) => setDraft((d) => ({ ...d, businessType: value as BusinessType, businessTypeOther: value === 'other' ? d.businessTypeOther : '' }));
+  const takeTypedKind = (words: string) => setDraft((d) => ({ ...d, businessType: 'other', businessTypeOther: words.slice(0, otherMax) }));
 
   // Who they need: jobs from the server's own list.
   const rows = draft.staffNeeded.filter((r) => staffTradeName(r));
@@ -423,6 +409,9 @@ export default function LiveB1Register() {
     setMoreWork(false);
     setAllWork(false);
   };
+  /** The list of every work is open: "skip" stands beside "Show the pictures". */
+  const listShown = showWorkList && !(rows.length > 0 && !tradeQq && !moreWork);
+  const skip = <Btn variant="line" size="sm" label="Not sure yet · skip" onPress={() => setStep(4)} testID="b1-skip" />;
   const sameRow = (a: StaffRow, b: StaffRow) => a.trade === b.trade && staffTradeName(a) === staffTradeName(b);
   const setRow = (row: StaffRow, patch: Partial<StaffRow>) => setDraft((d) => ({ ...d, staffNeeded: d.staffNeeded.map((r) => (sameRow(r, row) ? { ...r, ...patch } : r)) }));
   const removeRow = (row: StaffRow) => setDraft((d) => ({ ...d, staffNeeded: d.staffNeeded.filter((r) => !sameRow(r, row)) }));
@@ -488,14 +477,8 @@ export default function LiveB1Register() {
   /** One tick with the server's own words, in the reader's language when there is a reading. Never ticked for anyone. */
   const tickOf = (c: LegalTick) => {
     const on = ticks[c.purpose] === true;
-    const words = permissionReading(c) ?? c;
     return (
-      <Tick key={c.purpose} on={on} warn={c.required && !on && ticksTried} onPress={() => setTicks((x) => ({ ...x, [c.purpose]: !on }))}>
-        <Col gap={2}>
-          <Txt v="small" w={700}>{asTyped(words.title)}</Txt>
-          <Txt v="tiny">{asTyped(words.description)}</Txt>
-        </Col>
-      </Tick>
+      <PermissionTick key={`${doc?.hash}-${c.purpose}`} consent={c} on={on} locked={locked} warn={c.required && !on && ticksTried} onToggle={() => setTicks((x) => ({ ...x, [c.purpose]: !on }))} />
     );
   };
 
@@ -521,7 +504,7 @@ export default function LiveB1Register() {
         </View>
       ) : null}
       {step === 4 && problem ? <ProblemNote problem={problem} testID="b1-error" /> : null}
-      <TickMissing show={ticksTried && doc !== null && !ticksReady} testID="b1-tick-missing" />
+      <TickMissing show={ticksTried && doc !== null && !locked && !ticksReady} testID="b1-tick-missing" />
       {button}
     </>
   );
@@ -534,11 +517,11 @@ export default function LiveB1Register() {
           <Input label="Your name" value={draft.contactName} onChangeText={(text) => set('contactName', text)} bad={draft.contactName.trim().length < 2 && tries} testID="b1-name" />
           <Txt v="lbl">You are the</Txt>
           <Need on={!draft.contactRole && tries} testID="b1-role-red">
-            <Row wrap gap={8}>
+            <Grid cols={2} gap={8} fill>
               {ROLES.map((role) => (
-                <Chip key={role.value} label={role.label} on={draft.contactRole === role.value} onPress={() => set('contactRole', role.value)} />
+                <Chip key={role.value} label={role.label} on={draft.contactRole === role.value} onPress={() => set('contactRole', role.value)} center style={{ alignSelf: 'stretch' }} />
               ))}
-            </Row>
+            </Grid>
           </Need>
           <Note tone="info">We will call you on the number you logged in with.</Note>
         </>
@@ -558,57 +541,18 @@ export default function LiveB1Register() {
               </Txt>
             </Row>
           ) : (
-            <>
-              <Txt v="lbl">What kind of business?</Txt>
-              <SearchField label="What kind of business?" placeholder="Type it: restaurant, shop, hospital…" value={kindQ} onChangeText={setKindQ} bad={!draft.businessType && tries} testID="b1-kind-search" />
-              {showKindList ? (
-                <>
-                  <TileGroups
-                    groups={kindHits.map((g) => ({ key: g.key, label: g.label, items: g.types.map((k) => ({ key: k.value, label: k.label, pic: kindPic(k.value), testID: `b1-kind-${k.value}` })) }))}
-                    onPick={pickKind}
-                  />
-                  {kindHits.length === 0 && otherOffered && kindQq.length > 1 ? (
-                    <Pressable onPress={takeTypedKind} accessibilityRole="button" style={styles.addRow} testID="b1-kind-typed">
-                      <Icon d={ic.plus} size={20} color={C.orangeText} />
-                      <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}"', { words: kindQ.trim() })}</Txt>
-                    </Pressable>
-                  ) : null}
-                  {kindTiles.length > 0 ? (
-                    <Btn
-                      variant="line"
-                      size="sm"
-                      label="Show the pictures"
-                      onPress={() => {
-                        setAllKindsOpen(false);
-                        setKindQ('');
-                      }}
-                      testID="b1-kind-pictures"
-                    />
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  <Txt v="lbl">Or tap a picture</Txt>
-                  <Grid cols={3}>
-                    {kindTiles.map((tile) => (
-                      <PictureTile key={tile.value} label={tile.label} d={tile.d} onPress={() => pickKind(tile.value)} testID={`b1-kind-${tile.value}`} />
-                    ))}
-                    <PictureTile label="All kinds" d={ALL_PICTURE} onPress={() => setAllKindsOpen(true)} testID="b1-kind-all" />
-                  </Grid>
-                </>
-              )}
-            </>
+            <KindPicker groups={groups} onPick={pickKind} onTyped={otherOffered ? takeTypedKind : undefined} bad={!draft.businessType && tries} testID="b1-kind" />
           )}
           {draft.businessType === 'other' ? (
             <Input label="What kind of business is it?" value={draft.businessTypeOther ?? ''} onChangeText={(text) => set('businessTypeOther', text.slice(0, otherMax))} maxLength={otherMax} bad={(draft.businessTypeOther ?? '').trim().length < 2 && tries} testID="b1-kind-other" />
           ) : null}
           <Txt v="lbl">How many people work there now?</Txt>
           <Need on={!draft.employeeBand && tries} testID="b1-band-red">
-            <Row wrap gap={8}>
+            <Grid cols={2} gap={8} fill>
               {BANDS.map((band) => (
-                <Chip key={band} label={t2('{n} people', { n: band })} on={draft.employeeBand === band} onPress={() => set('employeeBand', band)} />
+                <Chip key={band} label={t2('{n} people', { n: band })} on={draft.employeeBand === band} onPress={() => set('employeeBand', band)} center style={{ alignSelf: 'stretch' }} />
               ))}
-            </Row>
+            </Grid>
           </Need>
         </>
       ) : null}
@@ -665,7 +609,6 @@ export default function LiveB1Register() {
 
       {step === 3 ? (
         <>
-          <Txt v="note">Pick the work, then a few details.</Txt>
           <Txt v="lbl">Which staff do you need?</Txt>
           <SearchField label="Which staff do you need?" placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b1-trade-search" />
           {/* Once some work is picked its card comes right under the box, not under a long list. */}
@@ -674,18 +617,21 @@ export default function LiveB1Register() {
           ) : showWorkList ? (
             <>
               <WorkList trades={trades} typed={tradeQ} isOn={(name) => rows.some((r) => r.trade === name)} onPick={toggleTrade} testPrefix="b1-trade" />
-              {workTiles.length > 0 ? (
-                <Btn
-                  variant="line"
-                  size="sm"
-                  label="Show the pictures"
-                  onPress={() => {
-                    setAllWork(false);
-                    setTradeQ('');
-                  }}
-                  testID="b1-work-pictures"
-                />
-              ) : null}
+              <Side>
+                {workTiles.length > 0 ? (
+                  <Btn
+                    variant="line"
+                    size="sm"
+                    label="Show the pictures"
+                    onPress={() => {
+                      setAllWork(false);
+                      setTradeQ('');
+                    }}
+                    testID="b1-work-pictures"
+                  />
+                ) : null}
+                {rows.length === 0 ? skip : null}
+              </Side>
             </>
           ) : (
             <>
@@ -718,7 +664,7 @@ export default function LiveB1Register() {
             />
           ))}
           {/* Only while nothing is filled in: a tap here must never throw away what was typed. */}
-          {rows.length === 0 ? <Btn variant="line" size="sm" label="Not sure yet · skip" onPress={() => setStep(4)} testID="b1-skip" /> : null}
+          {rows.length === 0 && !listShown ? skip : null}
         </>
       ) : null}
 
@@ -735,7 +681,7 @@ export default function LiveB1Register() {
             <>
               {isOwner ? (
                 <>
-                  <LegalBox summaryHtml={doc.summaryHtml} bodyHtml={doc.bodyHtml} version={doc.version} testID="b1-legal" />
+                  <LegalBox kind="business_agreement" summaryHtml={doc.summaryHtml} bodyHtml={doc.bodyHtml} version={doc.version} hash={doc.hash} read={gate.read} onReadEnd={gate.markRead} changed={gate.changed} warn={ticksTried && !gate.read} testID="b1-legal" />
                   <Txt v="lbl">The agreement</Txt>
                   {agreementTicks.map((c) => tickOf(c))}
                 </>
@@ -743,15 +689,13 @@ export default function LiveB1Register() {
                 <Note tone="info">Only the owner can sign the business agreement. The owner signs it before the first interview is paid for.</Note>
               )}
               <Txt v="lbl">Your permissions</Txt>
-              <Txt v="small" muted>These are apart from the agreement. We use your details only for these things.</Txt>
+              {isOwner ? <Txt v="small" muted>These are apart from the agreement.</Txt> : null}
+              <ConsentNotice kind="business" />
               {permissionTicks.map((c) => tickOf(c))}
-              <Tick on={ticks[CONTACT] === true} onPress={() => setTicks((x) => ({ ...x, [CONTACT]: x[CONTACT] !== true }))}>
-                {`${t2(B1_CONTACT_TICK)} ${t2('(if you want)')}`}
-              </Tick>
-              <Txt v="small" muted>You can take a permission back at any time: ask us under Contact.</Txt>
-              <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="b1-privacy">
-                Read the privacy notice
-              </Txt>
+              <LockTick on={ticks[CONTACT] === true} locked={locked} label={`${t2(B1_CONTACT_TICK)} ${t2('(if you want)')}`} onToggle={() => setTicks((x) => ({ ...x, [CONTACT]: x[CONTACT] !== true }))}>
+                <Txt v="tiny" w={500}>{`${t2(B1_CONTACT_TICK)} ${t2('(if you want)')}`}</Txt>
+              </LockTick>
+              <ConsentLinks consents={[...agreementTicks, ...permissionTicks]} onPrivacy={() => nav.go('X4Privacy')} privacyTestID="b1-privacy" englishTestID="b1-english-toggle" />
             </>
           ) : null}
         </>
@@ -762,5 +706,4 @@ export default function LiveB1Register() {
 
 const styles = StyleSheet.create({
   chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, backgroundColor: C.blue, maxWidth: '100%' },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
 });

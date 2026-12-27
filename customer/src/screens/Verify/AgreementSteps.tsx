@@ -11,6 +11,8 @@ import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { stepErrorText } from '@/verify/errors';
 import { LegalBox } from '@/verify/LegalBox';
+import { useReadGate } from '@/v2/live/consentParts';
+import { t2 } from '@/v2/i18n';
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import { agreementCopyUrl, isLinkUsed, openWithoutCode } from '@/verify/stepsApi';
 import type { AgreementDetails, OwnerPhotoState, SignedAgreement } from '@/verify/types';
@@ -51,6 +53,13 @@ export function AgreementSteps({ token, onFinished, moneyLater, planRows }: Agre
   const [photos, setPhotos] = useState<OwnerPhotoState | null>(null);
 
   const signing = useRun(noCodeToAsk);
+  // The ticks and the signature wait until the end of the agreement was reached.
+  const textKey = details.data ? `${details.data.version}:${(details.data.agreementBodyHtml ?? details.data.agreementTermsHtml ?? '').length}` : null;
+  const gate = useReadGate(textKey, () => {
+    setAgreeTerms(false);
+    setAgreeAuthority(false);
+    setAgreeRecording(false);
+  });
 
   const done = signed ?? signedQuery.data ?? null;
   if (done) {
@@ -79,7 +88,7 @@ export function AgreementSteps({ token, onFinished, moneyLater, planRows }: Agre
   const d = details.data;
   const ownerPhotos = photos ?? d.ownerPhotos ?? null;
   const photosDone = !ownerPhotos || (ownerPhotos.selfie && ownerPhotos.shop);
-  const ready = photosDone && name.trim().length >= 2 && agreeTerms && agreeAuthority && agreeRecording;
+  const ready = gate.read && photosDone && name.trim().length >= 2 && agreeTerms && agreeAuthority && agreeRecording;
   const fee = d.terms.feePercent;
   const gstOn = d.terms.gstPercent > 0;
   const bypassPercent = Math.round(fee * (100 + d.terms.noBypassPenaltyPercent)) / 100;
@@ -104,13 +113,13 @@ export function AgreementSteps({ token, onFinished, moneyLater, planRows }: Agre
           <ListRow key={title} title={title} subtitle={text} last={i === items.length - 1} />
         ))}
       </Card>
-      <LegalBox summaryHtml={d.agreementSummaryHtml} bodyHtml={d.agreementBodyHtml ?? d.agreementTermsHtml} version={d.version} testID="agree-legal" />
+      <LegalBox summaryHtml={d.agreementSummaryHtml} bodyHtml={d.agreementBodyHtml ?? d.agreementTermsHtml} version={d.version} kind="business_agreement" hash={textKey} read={gate.read} onReadEnd={gate.markRead} changed={gate.changed} testID="agree-legal" />
       {ownerPhotos ? <OwnerPhotos token={token} state={ownerPhotos} onChange={setPhotos} /> : null}
       <TextField label={t('agree.name')} value={name} onChangeText={setName} autoComplete="name" maxLength={80} testID="agree-name" />
-      <Checkbox label={t('agree.agreeTerms')} checked={agreeTerms} onChange={setAgreeTerms} testID="agree-tick-terms" />
-      <Checkbox label={t('agree.authority')} checked={agreeAuthority} onChange={setAgreeAuthority} testID="agree-tick-authority" />
-      <Checkbox label={t('agree.agreeRecording')} checked={agreeRecording} onChange={setAgreeRecording} testID="agree-tick-recording" />
-      {!ready ? <Text variant="muted">{!photosDone ? t('owner.missing') : t('agree.fillFirst')}</Text> : null}
+      <Checkbox label={t('agree.agreeTerms')} checked={agreeTerms} onChange={setAgreeTerms} disabled={!gate.read} testID="agree-tick-terms" />
+      <Checkbox label={t('agree.authority')} checked={agreeAuthority} onChange={setAgreeAuthority} disabled={!gate.read} testID="agree-tick-authority" />
+      <Checkbox label={t('agree.agreeRecording')} checked={agreeRecording} onChange={setAgreeRecording} disabled={!gate.read} testID="agree-tick-recording" />
+      {!ready ? <Text variant="muted">{!gate.read ? t2('Read to the end first') : !photosDone ? t('owner.missing') : t('agree.fillFirst')}</Text> : null}
       {openWithoutCode(d) ? (
         <>
           {signing.error ? <Banner tone="error" message={signing.error} testID="agree-sign-error" /> : null}

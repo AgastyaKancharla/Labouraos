@@ -20,6 +20,7 @@ import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
 import { Avatar, Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, SHADOW, SHORT_PHONE, Screen, Side, SideLink, Tick, TileIcon, Txt, ic } from '../ui';
 import { WithTeamCard } from './accountParts';
+import LiveDeletionWaiting from './LiveDeletionWaiting';
 import { businessKindWords } from './interestParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
 import { Text } from '../words';
@@ -111,7 +112,19 @@ const away = (err: unknown): boolean => isApiError(err) && err.status >= 500;
 const CODE_WRONG = 'Wrong code. Look at the newest WhatsApp message from Laboura and type it again.';
 const CODE_WRONG_END = 'Too many wrong codes. Ask for a new code.';
 const CODE_NOT_SENT = 'We could not send the code on WhatsApp. Check that this number has WhatsApp and try again, or call Laboura.';
-const CODE_WAIT = 'Too many codes were asked for. Try again after an hour, or call Laboura.';
+/** No time is known: none is claimed. */
+const CODE_WAIT = 'Wait a little, or call Laboura.';
+const CODE_TIP = 'No code? Check that this number has WhatsApp on this or another phone.';
+/** The longest wait that the button counts down itself; a longer one is said in words. */
+const COUNTED_SECONDS = 90;
+
+/** "Too many codes", with the real wait the server gave. */
+function limitText(seconds: number | undefined): string {
+  if (typeof seconds !== 'number') return CODE_WAIT;
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  if (minutes > 90) return t2('Too many codes. Try again in {n} hours, or call Laboura.', { n: Math.ceil(minutes / 60) });
+  return t2(minutes === 1 ? 'Too many codes. Try again in 1 minute, or call Laboura.' : 'Too many codes. Try again in {n} minutes, or call Laboura.', { n: minutes });
+}
 const CODE_NONE = 'No code yet? Call us. We will check it is you and help you in.';
 const FORGOT = 'Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.';
 
@@ -337,10 +350,10 @@ export default function LiveS2Login() {
   const [callUs, setCallUs] = useState(false);
 
   useEffect(() => {
-    if (step !== 'code' || !sent) return;
+    if (step !== 'code') return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [step, sent]);
+  }, [step, sent, againAt]);
   const waitSeconds = Math.max(0, Math.ceil((againAt - now) / 1000));
 
   /** Signed in with a number that may use the app (a PIN is set). */
@@ -397,6 +410,12 @@ export default function LiveS2Login() {
   const afterSignIn = async (result: AuthResult) => {
     setGoing(true);
     await completeSignIn(result);
+    // Waiting to be deleted: no home is opened and no sign-up starts; the waiting page shows.
+    if (result.account.status === 'deletion_requested') {
+      signupIntent.clear();
+      setGoing(false);
+      return;
+    }
     const profiles = result.account.profiles;
     const profile = pickProfile(result.account, kind);
     // They asked for a kind this number does not have, and it has another: they choose, nothing is opened by itself.
@@ -458,8 +477,13 @@ export default function LiveS2Login() {
         setError(CODE_NOT_SENT);
         return;
       }
-      if (code === 'HUMAN_CHECK_REQUIRED' || code === 'OTP_PAUSED') {
-        setError(CODE_WAIT);
+      if (code === 'HUMAN_CHECK_REQUIRED' || code === 'OTP_PAUSED' || code === 'OTP_LIMIT') {
+        const seconds = err.field<number>('retryAfterSeconds');
+        setError(code === 'OTP_LIMIT' ? limitText(seconds) : CODE_WAIT);
+        // "Send the code again" counts down in place of failing once more.
+        const wait = typeof seconds === 'number' && seconds <= COUNTED_SECONDS ? seconds * 1000 : sent ? RESEND_AFTER_MS : 0;
+        setNow(Date.now());
+        setAgainAt(Date.now() + wait);
         return;
       }
       if (code === 'PIN_CODE_NEEDED') {
@@ -664,6 +688,9 @@ export default function LiveS2Login() {
       setError(null);
     } else changeNumber();
   };
+
+  // Asked to delete the account and it is still there: no home, one page about that (owner, 28 Dec 2026).
+  if (mine?.status === 'deletion_requested') return <LiveDeletionWaiting />;
 
   const shown = phone ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : '';
   /** The own number on a card: enough to know it by, not all of it. */
@@ -891,6 +918,7 @@ export default function LiveS2Login() {
             <Txt v="small" muted testID="s2-code-where">
               {sent ? t2('We sent it on WhatsApp to {number}. It works for 5 minutes.', { number: shown }) : t2('For {number}', { number: shown })}
             </Txt>
+            <Txt v="tiny" muted testID="s2-code-tip">{CODE_TIP}</Txt>
           </Col>
           {sent ? (
             <Input
@@ -919,7 +947,12 @@ export default function LiveS2Login() {
               />
             </>
           ) : (
-            <Btn label={busy ? 'Please wait' : 'Send the code'} onPress={sendCodeAgain} disabled={busy} testID="s2-code-send" />
+            <Btn
+              label={waitSeconds > 0 ? t2('Send again in {n} seconds', { n: waitSeconds }) : busy ? 'Please wait' : 'Send the code'}
+              onPress={sendCodeAgain}
+              disabled={busy || waitSeconds > 0}
+              testID="s2-code-send"
+            />
           )}
           <View testID="s2-code-help">
             <Note tone="info">{CODE_NONE}</Note>

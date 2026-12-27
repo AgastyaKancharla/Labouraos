@@ -47,7 +47,7 @@ describe('v2 job seeker app: home, jobs, Interested, pay', () => {
     searchParams.current = { state: 'Verified' };
     await render(<J2Home />);
     expect(screen.getByText('Start your job search · ₹499')).toBeTruthy();
-    expect(screen.getByText('VERIFIED')).toBeTruthy();
+    expect(screen.getByText('Verified')).toBeTruthy();
     expect(screen.queryByText('Take a selfie and show your ID')).toBeNull();
   });
 

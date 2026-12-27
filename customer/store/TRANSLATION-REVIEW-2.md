@@ -145,3 +145,77 @@ These are DRAFT readings in Hindi and Kannada. The app says that the person agre
 | 89 | Your referral payout has been paid. The UPI reference is in Laboura. | आपके रेफरल का पैसा भेज दिया गया है। UPI रेफरेंस Laboura में है। | ನಿಮ್ಮ ರೆಫರಲ್ ಹಣ ಪಾವತಿಯಾಗಿದೆ. UPI ರೆಫರೆನ್ಸ್ Laboura ದಲ್ಲಿದೆ. |
 | 90 | News from Laboura | Laboura की खबर | Laboura ದಿಂದ ಸುದ್ದಿ |
 | 91 | Open Laboura to see what is new. | नया क्या है देखने के लिए Laboura खोलें। | ಹೊಸದೇನಿದೆ ನೋಡಲು Laboura ತೆರೆಯಿರಿ. |
+
+## Terms first, then permission (28 Dec 2026): DRAFT, lawyer and native speaker check
+
+Telugu, Tamil and Malayalam are under the same English sentence in `src/v2/i18n/more/`.
+
+| English | Hindi | Kannada |
+| --- | --- | --- |
+| Read, then agree | पढ़ें, फिर हां कहें | ಓದಿ, ನಂತರ ಒಪ್ಪಿ |
+| The full text | पूरा टेक्स्ट | ಪೂರ್ತಿ ಪಠ್ಯ |
+| Scroll down to read | पढ़ने के लिए नीचे खिसकाएं | ಓದಲು ಕೆಳಗೆ ಸರಿಸಿ |
+| Read to the end first | पहले आख़िर तक पढ़ें | ಮೊದಲು ಕೊನೆಯವರೆಗೆ ಓದಿ |
+| You reached the end | आप आख़िर तक पहुंच गए | ನೀವು ಕೊನೆಗೆ ತಲುಪಿದ್ದೀರಿ |
+| Open on full page | पूरे पेज पर खोलें | ಪೂರ್ತಿ ಪುಟದಲ್ಲಿ ತೆರೆಯಿರಿ |
+| Read the full text | पूरा टेक्स्ट पढ़ें | ಪೂರ್ತಿ ಪಠ್ಯ ಓದಿ |
+| End of the text. Tap to go on | टेक्स्ट खत्म हुआ। आगे बढ़ने के लिए दबाएं | ಪಠ್ಯ ಮುಗಿಯಿತು. ಮುಂದೆ ಹೋಗಲು ಒತ್ತಿ |
+| The terms were updated. Please read again. | नियम बदल गए हैं। कृपया फिर से पढ़ें। | ನಿಯಮಗಳು ಬದಲಾಗಿವೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಓದಿ. |
+| The full text is in English. Want it explained? Call us. | पूरा टेक्स्ट अंग्रेज़ी में है। समझना चाहते हैं? हमें कॉल करें। | ಪೂರ್ತಿ ಪಠ್ಯ ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿದೆ. ಅರ್ಥ ಮಾಡಿಸಬೇಕೇ? ನಮಗೆ ಕರೆ ಮಾಡಿ. |
+| We could not open the terms. Check your internet and try again. | हम नियम नहीं खोल सके। अपना इंटरनेट जांचें और फिर कोशिश करें। | ನಿಯಮಗಳನ್ನು ತೆರೆಯಲಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ನೋಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| This is a short guide. The full text below is what you agree to. | यह छोटी जानकारी है। आप नीचे लिखे पूरे टेक्स्ट से सहमत होते हैं। | ಇದು ಚಿಕ್ಕ ಮಾರ್ಗದರ್ಶಿ. ನೀವು ಒಪ್ಪುವುದು ಕೆಳಗಿನ ಪೂರ್ತಿ ಪಠ್ಯಕ್ಕೆ. |
+| Not happy? Write to our Grievance Officer under Help. You can also complain to the Data Protection Board. | खुश नहीं हैं? Help में हमारे Grievance Officer को लिखें। आप Data Protection Board से भी शिकायत कर सकते हैं। | ಸಮಾಧಾನವಿಲ್ಲವೇ? Help ನಲ್ಲಿರುವ ನಮ್ಮ Grievance Officer ಗೆ ಬರೆಯಿರಿ. Data Protection Board ಗೂ ದೂರು ಕೊಡಬಹುದು. |
+| You can take a permission back any time: Me, then Privacy, then My permissions. | आप कोई भी अनुमति कभी भी वापस ले सकते हैं: Me, फिर Privacy, फिर My permissions। | ಯಾವ ಅನುಮತಿಯನ್ನಾದರೂ ಯಾವಾಗ ಬೇಕಾದರೂ ಹಿಂಪಡೆಯಬಹುದು: Me, ನಂತರ Privacy, ನಂತರ My permissions. |
+| The English text | अंग्रेज़ी टेक्स्ट | ಇಂಗ್ಲಿಷ್ ಪಠ್ಯ |
+| Did a partner send you? Add the code | किसी पार्टनर ने भेजा है? कोड डालें | ಪಾರ್ಟ್‌ನರ್ ಕಳುಹಿಸಿದ್ದಾರಾ? ಕೋಡ್ ಹಾಕಿ |
+| Partner code {code} | पार्टनर कोड {code} | ಪಾರ್ಟ್‌ನರ್ ಕೋಡ್ {code} |
+| Read the full partner terms | पार्टनर के पूरे नियम पढ़ें | ಪಾರ್ಟ್‌ನರ್ ಪೂರ್ತಿ ನಿಯಮ ಓದಿ |
+| These are apart from the agreement. | ये एग्रीमेंट से अलग हैं। | ಇವು ಒಪ್ಪಂದದಿಂದ ಬೇರೆ. |
+| Joining is free | जुड़ना मुफ्त है | ಸೇರುವುದು ಉಚಿತ |
+| You pay {fee} once, only when an interview is ready. Up to {interviews} interviews. | {fee} एक बार देते हैं, सिर्फ जब इंटरव्यू तैयार हो। {interviews} तक इंटरव्यू। | ಇಂಟರ್ವ್ಯೂ ಸಿದ್ಧವಾದಾಗ ಮಾತ್ರ {fee} ಒಮ್ಮೆ ಕೊಡುತ್ತೀರಿ. {interviews} ವರೆಗೆ ಇಂಟರ್ವ್ಯೂ. |
+| Laboura is not your employer | Laboura आपका मालिक नहीं है | Laboura ನಿಮ್ಮ ಮಾಲೀಕರಲ್ಲ |
+| The business that hires you pays your salary. | जो बिज़नेस काम पर रखता है वही सैलरी देता है। | ಕೆಲಸಕ್ಕೆ ತೆಗೆದುಕೊಳ್ಳುವ ಬಿಸಿನೆಸ್ ಸಂಬಳ ಕೊಡುತ್ತದೆ. |
+| Money back | पैसे वापस | ಹಣ ವಾಪಸ್ |
+| Go to your interviews. Not selected in {days} days? Ask for the full {fee} back. | इंटरव्यू में जाएं। {days} दिन में नहीं चुने गए? पूरे {fee} वापस मांगें। | ಇಂಟರ್ವ್ಯೂಗಳಿಗೆ ಹೋಗಿ. {days} ದಿನಗಳಲ್ಲಿ ಆಯ್ಕೆ ಆಗಲಿಲ್ಲವೇ? ಪೂರ್ತಿ {fee} ವಾಪಸ್ ಕೇಳಿ. |
+| You choose | आप चुनते हैं | ನೀವೇ ಆರಿಸುತ್ತೀರಿ |
+| Saying no in the app is not a miss. | ऐप में ना कहना चूक नहीं है। | ಆ್ಯಪ್‌ನಲ್ಲಿ ಬೇಡ ಎನ್ನುವುದು ತಪ್ಪಲ್ಲ. |
+| When the refund ends | रिफंड कब खत्म होता है | ರಿಫಂಡ್ ಯಾವಾಗ ಮುಗಿಯುತ್ತದೆ |
+| You miss a booked interview, find a job yourself, stop wanting a job, or join that business without Laboura. | आप तय इंटरव्यू में न जाएं, खुद नौकरी ढूंढ लें, नौकरी न चाहें, या Laboura के बिना उस बिज़नेस में लग जाएं। | ನಿಗದಿಯಾದ ಇಂಟರ್ವ್ಯೂ ತಪ್ಪಿಸಿದರೆ, ನೀವೇ ಕೆಲಸ ಹುಡುಕಿಕೊಂಡರೆ, ಕೆಲಸ ಬೇಡ ಎಂದರೆ, ಅಥವಾ Laboura ಇಲ್ಲದೆ ಆ ಬಿಸಿನೆಸ್ ಸೇರಿದರೆ. |
+| {hits} misses close your profile | {hits} चूक पर प्रोफाइल बंद | {hits} ತಪ್ಪುಗಳಿಗೆ ಪ್ರೊಫೈಲ್ ನಿಲ್ಲುತ್ತದೆ |
+| Not picking up our calls, or not going to an interview. Saying no on a team call counts too. | हमारी कॉल न उठाना, या इंटरव्यू में न जाना। टीम की कॉल पर ना कहना भी गिना जाता है। | ನಮ್ಮ ಕರೆ ತೆಗೆದುಕೊಳ್ಳದಿದ್ದರೆ, ಅಥವಾ ಇಂಟರ್ವ್ಯೂಗೆ ಹೋಗದಿದ್ದರೆ. ತಂಡದ ಕರೆಯಲ್ಲಿ ಬೇಡ ಎನ್ನುವುದೂ ಲೆಕ್ಕಕ್ಕೆ ಬರುತ್ತದೆ. |
+| Calls and ID | कॉल और ID | ಕರೆಗಳು ಮತ್ತು ID |
+| Calls are recorded. Businesses never see your number. We never keep your full Aadhaar number. A forged ID gets no refund. | कॉल रिकॉर्ड होती हैं। बिज़नेस आपका नंबर कभी नहीं देखते। हम आपका पूरा आधार नंबर कभी नहीं रखते। नकली ID पर रिफंड नहीं। | ಕರೆಗಳು ರೆಕಾರ್ಡ್ ಆಗುತ್ತವೆ. ಬಿಸಿನೆಸ್‌ಗಳು ನಿಮ್ಮ ನಂಬರ್ ನೋಡುವುದಿಲ್ಲ. ನಿಮ್ಮ ಪೂರ್ತಿ ಆಧಾರ್ ನಂಬರ್ ನಾವು ಇಡುವುದಿಲ್ಲ. ನಕಲಿ ID ಗೆ ರಿಫಂಡ್ ಇಲ್ಲ. |
+| You are the employer | आप ही मालिक हैं | ನೀವೇ ಮಾಲೀಕರು |
+| Laboura only introduces people. | Laboura सिर्फ लोगों से मिलवाता है। | Laboura ಜನರನ್ನು ಪರಿಚಯಿಸುತ್ತದೆ ಅಷ್ಟೇ. |
+| Free to start | शुरू करना मुफ्त | ಶುರು ಮಾಡುವುದು ಉಚಿತ |
+| Signing up, posting jobs and looking at people cost nothing. | साइन अप, नौकरी डालना और लोगों को देखना मुफ्त है। | ಸೈನ್ ಅಪ್, ಕೆಲಸ ಹಾಕುವುದು ಮತ್ತು ಜನರನ್ನು ನೋಡುವುದು ಉಚಿತ. |
+| Two ways to pay | पेमेंट के दो तरीके | ಪಾವತಿಯ ಎರಡು ದಾರಿ |
+| One interview: {fee}{gst}. With replacement: {percent}% of one month’s pay{gst2}, up to {people} people. | एक इंटरव्यू: {fee}{gst}। रिप्लेसमेंट के साथ: एक महीने की सैलरी का {percent}%{gst2}, {people} लोगों तक। | ಒಂದು ಇಂಟರ್ವ್ಯೂ: {fee}{gst}. ರೀಪ್ಲೇಸ್‌ಮೆಂಟ್ ಜೊತೆ: ಒಂದು ತಿಂಗಳ ಸಂಬಳದ {percent}%{gst2}, {people} ಜನರವರೆಗೆ. |
+| Pay before the interview | इंटरव्यू से पहले पेमेंट | ಇಂಟರ್ವ್ಯೂಗೆ ಮೊದಲು ಪಾವತಿ |
+| Person does not come? One more interview is free. None arranged? Ask for your money back. | व्यक्ति नहीं आया? एक और इंटरव्यू मुफ्त। कोई इंटरव्यू तय नहीं हुआ? पैसे वापस मांगें। | ವ್ಯಕ್ತಿ ಬರಲಿಲ್ಲವೇ? ಇನ್ನೊಂದು ಇಂಟರ್ವ್ಯೂ ಉಚಿತ. ಯಾವುದೂ ಏರ್ಪಾಡಾಗಲಿಲ್ಲವೇ? ಹಣ ವಾಪಸ್ ಕೇಳಿ. |
+| Worker left? | कर्मचारी छोड़ गया? | ಕೆಲಸಗಾರ ಬಿಟ್ಟರೇ? |
+| With the {percent}% plan: up to {times} free replacements in {days} days. Tell us within {days2} days. | {percent}% वाले प्लान में: {days} दिन में {times} तक मुफ्त रिप्लेसमेंट। {days2} दिन के अंदर बताएं। | {percent}% ಪ್ಲಾನ್‌ನಲ್ಲಿ: {days} ದಿನಗಳಲ್ಲಿ {times} ವರೆಗೆ ಉಚಿತ ರೀಪ್ಲೇಸ್‌ಮೆಂಟ್. {days2} ದಿನಗಳಲ್ಲಿ ತಿಳಿಸಿ. |
+| No hiring behind our back | हमें बताए बिना नियुक्ति नहीं | ನಮಗೆ ತಿಳಿಸದೆ ನೇಮಕ ಬೇಡ |
+| For {months} months. Else you owe {percent}% of one month’s pay{gst}. | {months} महीनों तक। वरना आपको एक महीने की सैलरी का {percent}%{gst} देना होगा। | {months} ತಿಂಗಳುಗಳವರೆಗೆ. ಇಲ್ಲದಿದ್ದರೆ ಒಂದು ತಿಂಗಳ ಸಂಬಳದ {percent}%{gst} ಕೊಡಬೇಕು. |
+| Calls and privacy | कॉल और गोपनीयता | ಕರೆಗಳು ಮತ್ತು ಗೌಪ್ಯತೆ |
+| Calls are recorded. Keep people’s details private. | कॉल रिकॉर्ड होती हैं। लोगों की जानकारी गुप्त रखें। | ಕರೆಗಳು ರೆಕಾರ್ಡ್ ಆಗುತ್ತವೆ. ಜನರ ವಿವರ ಗೌಪ್ಯವಾಗಿಡಿ. |
+| You earn {reward} | आप {reward} कमाते हैं | ನೀವು {reward} ಗಳಿಸುತ್ತೀರಿ |
+| When your person joins a job. Not when they only register or pay. | जब आपका भेजा व्यक्ति काम पर लगे। सिर्फ रजिस्टर या पेमेंट करने पर नहीं। | ನೀವು ಕಳುಹಿಸಿದವರು ಕೆಲಸಕ್ಕೆ ಸೇರಿದಾಗ. ನೋಂದಣಿ ಅಥವಾ ಪಾವತಿ ಮಾತ್ರಕ್ಕೆ ಅಲ್ಲ. |
+| Not for these | इन पर नहीं | ಇವಕ್ಕೆ ಇಲ್ಲ |
+| Nothing for a business. Never for yourself. | बिज़नेस के लिए कुछ नहीं। अपने लिए कभी नहीं। | ಬಿಸಿನೆಸ್‌ಗೆ ಏನೂ ಇಲ್ಲ. ನಿಮಗಾಗಿ ಎಂದಿಗೂ ಇಲ್ಲ. |
+| How you are paid | पैसा कैसे मिलता है | ಹಣ ಹೇಗೆ ಸಿಗುತ್ತದೆ |
+| By UPI or bank, only to an account in your own name. | UPI या बैंक से, सिर्फ आपके अपने नाम के खाते में। | UPI ಅಥವಾ ಬ್ಯಾಂಕ್ ಮೂಲಕ, ನಿಮ್ಮದೇ ಹೆಸರಿನ ಖಾತೆಗೆ ಮಾತ್ರ. |
+| Changing pay details | पेमेंट जानकारी बदलना | ಪಾವತಿ ವಿವರ ಬದಲಿಸುವುದು |
+| A code, then a {hours}-hour wait. | एक कोड, फिर {hours} घंटे का इंतज़ार। | ಒಂದು ಕೋಡ್, ನಂತರ {hours} ಗಂಟೆ ಕಾಯಬೇಕು. |
+| TDS may be cut. We may ask for your PAN. | TDS कट सकता है। हम आपका PAN मांग सकते हैं। | TDS ಕಡಿತವಾಗಬಹುದು. ನಿಮ್ಮ PAN ಕೇಳಬಹುದು. |
+| Never take money | पैसे कभी न लें | ಹಣ ಎಂದಿಗೂ ತೆಗೆದುಕೊಳ್ಳಬೇಡಿ |
+| Never promise a job. You are not Laboura staff. | नौकरी का वादा कभी न करें। आप Laboura के कर्मचारी नहीं हैं। | ಕೆಲಸದ ಭರವಸೆ ಕೊಡಬೇಡಿ. ನೀವು Laboura ಸಿಬ್ಬಂದಿ ಅಲ್ಲ. |
+| Calls are recorded. We check your ID and take a selfie. | कॉल रिकॉर्ड होती हैं। हम आपकी ID जांचते हैं और सेल्फी लेते हैं। | ಕರೆಗಳು ರೆಕಾರ್ಡ್ ಆಗುತ್ತವೆ. ನಿಮ್ಮ ID ಪರಿಶೀಲಿಸಿ ಸೆಲ್ಫಿ ತೆಗೆಯುತ್ತೇವೆ. |
+
+## Terms first, then permission, one more (28 Dec 2026): DRAFT, lawyer and native speaker check
+
+Telugu, Tamil and Malayalam are under the same English sentence in `src/v2/i18n/more/`.
+
+| English | Hindi | Kannada |
+| --- | --- | --- |
+| We use your details only for these things. | हम आपकी जानकारी सिर्फ इन कामों के लिए इस्तेमाल करते हैं। | ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಈ ಕೆಲಸಗಳಿಗೆ ಮಾತ್ರ ಬಳಸುತ್ತೇವೆ. |

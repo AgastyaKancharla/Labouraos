@@ -4,6 +4,7 @@ import { PIN_PROOF } from '@/api/types';
 import { todayKeyIst } from '@/components/form';
 import { emptyStaffRow } from '@/screens/RegisterBusiness/form';
 import { router, searchParams } from '@/test/expo-router-mock';
+import { readToEnd } from '@/test/readToEnd';
 import { account, bizProfile, formOptions } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { StepsApiProvider } from '@/verify/StepsApiProvider';
@@ -79,6 +80,8 @@ const PERMISSIONS = ['Use my details', 'Show my business'];
 /** The agreement (the owner's alone) and the permissions, each ticked by hand. */
 const tickNeeded = async (owner = true) => {
   await screen.findByText(PERMISSIONS[0]!);
+  // The owner's ticks wait for the end of the agreement.
+  if (screen.queryByTestId('b1-legal-full')) await readToEnd('b1-legal-full');
   for (const title of [...(owner ? AGREEMENT : []), ...PERMISSIONS]) await pressText(title);
 };
 const CONTACT = `${B1_CONTACT_TICK} (if you want)`;
@@ -190,7 +193,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     expect(screen.queryByText(/\bfee\b|₹|to pay\b/i)).toBeNull();
     expect(screen.getByText("Laboura's team will call you to help you finish the checks.")).toBeTruthy();
     expect(screen.queryByText(/BZ-00412/)).toBeNull();
-    expect(screen.queryByText('VERIFIED')).toBeNull();
+    expect(screen.queryByText('Verified')).toBeNull();
     expect(api.setLastProfile).toHaveBeenCalledWith('p-new');
     expect(api.payFirstHire).not.toHaveBeenCalled();
 
@@ -283,6 +286,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fireEvent.press(screen.getByTestId('b1-skip'));
     expect(screen.getByText('5 of 5')).toBeTruthy();
     expect(await screen.findByTestId('b1-legal')).toBeTruthy();
+    await readToEnd('b1-legal-full');
 
     await send();
     expect(screen.getAllByText('Please tick this to continue')).toHaveLength(5);
