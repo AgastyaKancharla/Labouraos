@@ -295,12 +295,14 @@ interface SalaryCardProps {
   bad?: Marked;
   wrong?: string | null;
   testID: string;
+  /** A business offers the pay: the more, the greener. */
+  business?: boolean;
 }
 
 const RUPEE = 100;
 
 /** The design's salary card: − and + around the amount, which can also be typed, over the bar of the usual pay. */
-export function SalaryCard({ label, paise, onChange, daily, usual = null, from = null, bad = false, wrong = null, testID }: SalaryCardProps) {
+export function SalaryCard({ label, paise, onChange, daily, usual = null, from = null, bad = false, wrong = null, business = false, testID }: SalaryCardProps) {
   const step = (daily ? 50 : 1000) * RUPEE;
   const start = from ?? usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
   const move = (by: number) => onChange(paise === null ? start : Math.max(step, Math.min(999_999 * RUPEE, paise + by)));
@@ -319,7 +321,7 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, from =
         <Col gap={8}>
           <View style={styles.salBar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {topOnly ? (
-              <LinearGradient colors={['#1C9A6C', '#1C9A6C', '#F0B429', '#D64545']} locations={[0, 0.5, 0.8, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.salTrack} />
+              <LinearGradient colors={business ? ['#D64545', '#F0B429', '#1C9A6C', '#1C9A6C'] : ['#1C9A6C', '#1C9A6C', '#F0B429', '#D64545']} locations={business ? [0, 0.3, 0.6, 1] : [0, 0.5, 0.8, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.salTrack} />
             ) : (
               <View style={styles.salTrack}>
                 {SALARY_BAR.map(([flex, color]) => (
@@ -515,7 +517,7 @@ export function StartDate({ value, today = todayKeyIst(), onChange, pastIsNow = 
           center
           style={{ alignSelf: 'stretch' }}
         />
-        <Chip label="Pick a date" on={later} onPress={() => setOpen((o) => !o)} center style={{ alignSelf: 'stretch' }} />
+        <Chip label="Pick a date" on={later || (open && !now)} onPress={() => setOpen((o) => !o)} center style={{ alignSelf: 'stretch' }} />
       </Grid>
       {open ? <MonthCalendar value={value} min={today} max={lastStartDay(today)} onPick={onChange} testID={testID} /> : null}
       {later ? (

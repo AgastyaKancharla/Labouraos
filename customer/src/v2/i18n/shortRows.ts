@@ -24,7 +24,7 @@ const ROWS: Record<ShortKind, { rows: readonly ShortRow[]; covered: readonly str
       { pic: 'rupee', head: 'Joining is free', line: 'You pay {fee} once, only when an interview is ready. Up to {interviews} interviews.', from: ['Registering, looking'] },
       { pic: 'shop', head: 'Laboura is not your employer', line: 'The business that hires you pays your salary.', from: ['Registering, looking'] },
       { pic: 'receipt', head: 'Money back', line: 'Go to your interviews. Not selected in {days} days? Ask for the full {fee} back.', from: ['Our promise:'] },
-      { pic: 'tap', head: 'You choose', line: 'Saying no in the app is not a miss.', from: ['You choose which'] },
+      { pic: 'done', head: 'You choose', line: 'Saying no in the app is not a miss.', from: ['You choose which'] },
       { pic: 'warning', head: 'When the refund ends', line: 'You miss a booked interview, find a job yourself, stop wanting a job, or join that business without Laboura.', from: ['Your refund ends'] },
       { pic: 'pause', head: '{hits} misses close your profile', line: 'Not picking up our calls, or not going to an interview. Saying no on a team call counts too.', from: ['{hits} '] },
       { pic: 'idcard', head: 'Calls and ID', line: 'Calls are recorded. Businesses never see your number. We never keep your full Aadhaar number. A forged ID gets no refund.', from: ['Your ID is checked before', 'All calls go through', 'We check your ID using'] },
@@ -33,8 +33,8 @@ const ROWS: Record<ShortKind, { rows: readonly ShortRow[]; covered: readonly str
   },
   business_agreement: {
     rows: [
-      { pic: 'shop', head: 'You are the employer', line: 'Laboura only introduces people.', from: ['Laboura introduces verified'] },
-      { pic: 'tap', head: 'Free to start', line: 'Signing up, posting jobs and looking at people cost nothing.', from: ['Signing, posting jobs'] },
+      { pic: 'shop', head: 'You are the employer', line: 'Laboura only introduces people. It cannot promise that anyone will come, join or stay.', from: ['Laboura introduces job seekers to you'] },
+      { pic: 'gift', head: 'Free to start', line: 'Signing up, posting jobs and looking at people cost nothing.', from: ['Signing, posting jobs'] },
       { pic: 'rupee', head: 'Two ways to pay', line: 'One interview: {fee}{gst}. With replacement: {percent}% of one month’s pay{gst2}, up to {people} people.', from: ['One interview:'] },
       { pic: 'calendar', head: 'Pay before the interview', line: 'Person does not come? One more interview is free. None arranged? Ask for your money back.', from: ['Both plans are paid'] },
       { pic: 'team', head: 'Worker left?', line: 'With the {percent}% plan: up to {times} free replacements in {days} days. Tell us within {days2} days.', from: ['With the {percent}% fee', 'Report a worker'] },

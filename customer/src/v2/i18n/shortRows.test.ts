@@ -14,7 +14,7 @@ const JOB_SEEKER = [
   'You give six separate permissions (five required, one optional). You can withdraw them, but withdrawing the job permissions after paying ends your refund.',
 ];
 const BUSINESS = [
-  'Laboura introduces verified job seekers to you. You are the employer, not Laboura.',
+  'Laboura introduces job seekers to you. You are the employer, not Laboura. Laboura does not promise that anyone will come, be selected, join or stay.',
   'Signing, posting jobs, looking at people and tapping Interested are free. You pay for a position only after you and a person both say yes. For each position you choose one of two plans.',
   "One interview: ₹499, plus 18% GST, for one person and one interview, with no replacement. The next person is a new payment. With replacement: 15% of one month's salary, plus 18% GST, for up to 3 people for that position, one after the other. Example: salary ₹20,000 → ₹3,540.",
   "Both plans are paid in full before the interview is fixed, by UPI to Laboura's company account. If the person does not come, one more interview for that position is free. If no interview can be arranged for that position, you can ask for the full amount back.",

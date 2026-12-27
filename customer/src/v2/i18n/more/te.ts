@@ -2974,7 +2974,7 @@ export const TE: Words = {
   "Calls and ID": "కాల్స్ మరియు ID",
   "Calls are recorded. Businesses never see your number. We never keep your full Aadhaar number. A forged ID gets no refund.": "కాల్స్ రికార్డ్ అవుతాయి. బిజినెస్‌లు మీ నంబర్ చూడవు. మీ పూర్తి ఆధార్ నంబర్ మేము ఉంచుకోము. నకిలీ ID కి రీఫండ్ లేదు.",
   "You are the employer": "మీరే యజమాని",
-  "Laboura only introduces people.": "Laboura వ్యక్తులను పరిచయం చేస్తుంది అంతే.",
+  "Laboura only introduces people. It cannot promise that anyone will come, join or stay.": "Laboura వ్యక్తులను పరిచయం చేస్తుంది అంతే. ఎవరైనా వస్తారని, చేరతారని, ఉంటారని మాట ఇవ్వలేదు.",
   "Free to start": "మొదలుపెట్టడం ఉచితం",
   "Signing up, posting jobs and looking at people cost nothing.": "సైన్ అప్, ఉద్యోగం పెట్టడం, వ్యక్తులను చూడడం ఉచితం.",
   "Two ways to pay": "చెల్లింపుకు రెండు పద్ధతులు",

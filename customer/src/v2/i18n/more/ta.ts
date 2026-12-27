@@ -2974,7 +2974,7 @@ export const TA: Words = {
   "Calls and ID": "அழைப்புகளும் ID-யும்",
   "Calls are recorded. Businesses never see your number. We never keep your full Aadhaar number. A forged ID gets no refund.": "அழைப்புகள் பதிவாகும். நிறுவனங்கள் உங்கள் எண்ணைப் பார்க்காது. உங்கள் முழு ஆதார் எண்ணை நாங்கள் வைத்திருக்க மாட்டோம். போலி ID-க்கு ரீஃபண்ட் இல்லை.",
   "You are the employer": "நீங்களே முதலாளி",
-  "Laboura only introduces people.": "Laboura ஆட்களை அறிமுகம் மட்டுமே செய்கிறது.",
+  "Laboura only introduces people. It cannot promise that anyone will come, join or stay.": "Laboura ஆட்களை அறிமுகம் மட்டுமே செய்கிறது. யாரேனும் வருவார்கள், சேருவார்கள், தங்குவார்கள் என்று உறுதி தர முடியாது.",
   "Free to start": "தொடங்குவது இலவசம்",
   "Signing up, posting jobs and looking at people cost nothing.": "பதிவு, வேலை போடுவது, ஆட்களைப் பார்ப்பது இலவசம்.",
   "Two ways to pay": "கட்டண முறை இரண்டு",

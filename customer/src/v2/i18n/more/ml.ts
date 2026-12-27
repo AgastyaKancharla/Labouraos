@@ -2974,7 +2974,7 @@ export const ML: Words = {
   "Calls and ID": "കോളുകളും ID-യും",
   "Calls are recorded. Businesses never see your number. We never keep your full Aadhaar number. A forged ID gets no refund.": "കോളുകൾ റെക്കോർഡ് ചെയ്യും. ബിസിനസുകൾ നിങ്ങളുടെ നമ്പർ കാണില്ല. നിങ്ങളുടെ മുഴുവൻ ആധാർ നമ്പർ ഞങ്ങൾ സൂക്ഷിക്കില്ല. വ്യാജ ID-ക്ക് റീഫണ്ടില്ല.",
   "You are the employer": "നിങ്ങളാണ് മുതലാളി",
-  "Laboura only introduces people.": "Laboura ആളുകളെ പരിചയപ്പെടുത്തുക മാത്രം ചെയ്യുന്നു.",
+  "Laboura only introduces people. It cannot promise that anyone will come, join or stay.": "Laboura ആളുകളെ പരിചയപ്പെടുത്തുക മാത്രം ചെയ്യുന്നു. ആരെങ്കിലും വരുമെന്നോ ചേരുമെന്നോ തുടരുമെന്നോ ഉറപ്പ് തരാൻ കഴിയില്ല.",
   "Free to start": "തുടങ്ങാൻ സൗജന്യം",
   "Signing up, posting jobs and looking at people cost nothing.": "സൈൻ അപ്പ്, ജോലി ഇടൽ, ആളുകളെ കാണൽ എല്ലാം സൗജന്യം.",
   "Two ways to pay": "പണമടയ്ക്കാൻ രണ്ട് വഴി",

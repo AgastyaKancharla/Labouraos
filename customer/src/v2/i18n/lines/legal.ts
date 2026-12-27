@@ -119,7 +119,7 @@ export const LEGAL_LINES: readonly Line[] = [
   ["Calls and ID", "कॉल और ID", "ಕರೆಗಳು ಮತ್ತು ID"],
   ["Calls are recorded. Businesses never see your number. We never keep your full Aadhaar number. A forged ID gets no refund.", "कॉल रिकॉर्ड होती हैं। बिज़नेस आपका नंबर कभी नहीं देखते। हम आपका पूरा आधार नंबर कभी नहीं रखते। नकली ID पर रिफंड नहीं।", "ಕರೆಗಳು ರೆಕಾರ್ಡ್ ಆಗುತ್ತವೆ. ಬಿಸಿನೆಸ್‌ಗಳು ನಿಮ್ಮ ನಂಬರ್ ನೋಡುವುದಿಲ್ಲ. ನಿಮ್ಮ ಪೂರ್ತಿ ಆಧಾರ್ ನಂಬರ್ ನಾವು ಇಡುವುದಿಲ್ಲ. ನಕಲಿ ID ಗೆ ರಿಫಂಡ್ ಇಲ್ಲ."],
   ["You are the employer", "आप ही मालिक हैं", "ನೀವೇ ಮಾಲೀಕರು"],
-  ["Laboura only introduces people.", "Laboura सिर्फ लोगों से मिलवाता है।", "Laboura ಜನರನ್ನು ಪರಿಚಯಿಸುತ್ತದೆ ಅಷ್ಟೇ."],
+  ["Laboura only introduces people. It cannot promise that anyone will come, join or stay.", "Laboura सिर्फ लोगों से मिलवाता है। कोई आएगा, काम पर लगेगा या रुकेगा, यह वादा नहीं कर सकता।", "Laboura ಜನರನ್ನು ಪರಿಚಯಿಸುತ್ತದೆ ಅಷ್ಟೇ. ಯಾರಾದರೂ ಬರುತ್ತಾರೆ, ಸೇರುತ್ತಾರೆ ಅಥವಾ ಉಳಿಯುತ್ತಾರೆ ಎಂದು ಮಾತು ಕೊಡಲು ಆಗುವುದಿಲ್ಲ."],
   ["Free to start", "शुरू करना मुफ्त", "ಶುರು ಮಾಡುವುದು ಉಚಿತ"],
   ["Signing up, posting jobs and looking at people cost nothing.", "साइन अप, नौकरी डालना और लोगों को देखना मुफ्त है।", "ಸೈನ್ ಅಪ್, ಕೆಲಸ ಹಾಕುವುದು ಮತ್ತು ಜನರನ್ನು ನೋಡುವುದು ಉಚಿತ."],
   ["Two ways to pay", "पेमेंट के दो तरीके", "ಪಾವತಿಯ ಎರಡು ದಾರಿ"],

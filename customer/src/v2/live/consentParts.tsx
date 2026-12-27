@@ -272,6 +272,12 @@ interface LockTickProps {
 export function LockTick({ on, locked = false, warn = false, onToggle, onLocked, label, testID, below, children }: LockTickProps) {
   const spot = useShowWhen(warn && !locked);
   const [tapped, setTapped] = useState(false);
+  // The reason shows for a moment under the tick that was tapped, not under every tick tried.
+  useEffect(() => {
+    if (!tapped) return;
+    const timer = setTimeout(() => setTapped(false), 2500);
+    return () => clearTimeout(timer);
+  }, [tapped]);
   return (
     <Col gap={4}>
       <View ref={spot} collapsable={false} style={[styles.tickBox, on ? styles.tickBoxOn : null, warn && !locked ? { borderColor: C.red } : null, locked ? styles.locked : null]}>

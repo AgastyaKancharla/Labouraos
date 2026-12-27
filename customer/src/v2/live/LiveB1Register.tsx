@@ -143,7 +143,7 @@ function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: Staf
         downLabel={t2('Fewer: {work}', { work: name })}
         upLabel={t2('More: {work}', { work: name })}
       />
-      <SalaryCard label="Pay from, a month" paise={row.salaryMinPaise} onChange={(paise) => onChange({ salaryMinPaise: paise })} daily={false} usual={usual} bad={!row.salaryMinPaise && tries} testID={`b1-staff-min-${index}`} />
+      <SalaryCard label="Pay from, a month" paise={row.salaryMinPaise} onChange={(paise) => onChange({ salaryMinPaise: paise })} daily={false} usual={usual ? { maxPaise: usual.maxPaise, work: usual.work } : null} from={usual?.minPaise} business bad={!row.salaryMinPaise && tries} testID={`b1-staff-min-${index}`} />
       <SalaryCard label="Pay up to, a month" from={row.salaryMinPaise} paise={row.salaryMaxPaise} onChange={(paise) => onChange({ salaryMaxPaise: paise })} daily={false} bad={!row.salaryMaxPaise && tries} wrong={tries > 0 && row.salaryMinPaise && row.salaryMaxPaise && row.salaryMaxPaise < row.salaryMinPaise ? 'This is less than "Pay from".' : null} testID={`b1-staff-max-${index}`} />
       {usual && row.salaryMaxPaise ? <LowPay from={row.salaryMinPaise} upTo={row.salaryMaxPaise} usual={usual} onFix={onChange} testID={`b1-low-pay-${index}`} /> : null}
       <Txt v="lbl">Shift</Txt>
