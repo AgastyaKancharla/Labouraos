@@ -228,7 +228,7 @@ function TermsBanner({ profile: p }: { profile: Profile }) {
       <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
         <Button size="compact" variant="primary" loading={busy} onClick={() => void send('whatsapp')}>Send terms link</Button>
         <Button size="compact" disabled={busy} onClick={() => void send('sms')}>Send by SMS</Button>
-        <CopyLinkButton jobSeekerId={p.id} kind="registration" testId="terms-copy-link" />
+        <CopyLinkButton copyPath="/consent/links/copy" copyBody={{ jobSeekerId: p.id, kind: 'registration' }} testId="terms-copy-link" />
       </div>
     </div>
   );
