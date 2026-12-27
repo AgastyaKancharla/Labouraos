@@ -1,8 +1,8 @@
 import { useParams } from 'react-router-dom';
-import { PersonPageView } from '../person-page/PersonPage';
+import { JobSeekerProfile } from '../profiles/job-seeker/JobSeekerProfile';
 
-/** The Person page (owner, 23 Dec 2026): everything about one job seeker in one place, with a timeline. */
+/** The Person page (CEO, Manager, Team Lead, call agent): the same one-page job seeker profile (owner, 28 Dec 2026). */
 export default function PPPerson() {
   const { id = '' } = useParams();
-  return <PersonPageView target={{ kind: 'job_seeker', id }} />;
+  return <JobSeekerProfile id={id} />;
 }
