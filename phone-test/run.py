@@ -10,6 +10,13 @@ def shot(name,wait=.9):
     im=d.screenshot(); im.thumbnail((720,1600)); im.convert('RGB').save(f'out/{n[0]:03d}-{name}.jpg',quality=80)
     if d(textMatches=r"(?i).*(keeps stopping|isn.t responding|has stopped).*").exists(timeout=0): say('!! system error box at',name); d.press('back')
 W,H=d.window_size()
+class D:
+    '''text= also matches the hair space the app puts at the end of words'''
+    def __call__(self,**k):
+        if 'text' in k: k['textMatches']=re.escape(k.pop('text'))+'\u200a?'
+        return raw(**k)
+    def __getattr__(self,n): return getattr(raw,n)
+raw=d; d=D()
 ID=lambda i:d(resourceId=i)
 def seek(sel,tries=9,up=False):
     """Scroll until it is on the screen and not under the bottom bar or the keyboard."""
@@ -18,7 +25,7 @@ def seek(sel,tries=9,up=False):
             l,t,r,b=sel.bounds()
             if b-t>8 and t>H*.08 and b<H*.93: return True
             if t<=H*.08: d.swipe(W*.5,H*.4,W*.5,H*.6,.2); continue
-        d.swipe(W*.5,H*(.35 if up else .68),W*.5,H*(.68 if up else .35),.25); time.sleep(.35)
+        d.swipe(W*.5,H*(.34 if up else .58),W*.5,H*(.58 if up else .34),.25); time.sleep(.35)
     return sel.exists(timeout=.3)
 def hide():
     if 'mInputShown=true' in sh('shell','dumpsys','input_method'): d.press('back'); time.sleep(.5)
@@ -44,7 +51,7 @@ def checks():
             l,t,r,b=e.bounds()
             if t>H*.1 and b<H*.9: e.click(); time.sleep(.35); seen+=1; hit=True; break
         if not hit:
-            before=d.dump_hierarchy(); d.swipe(W*.5,H*.7,W*.5,H*.42,.3); time.sleep(.4)
+            before=d.dump_hierarchy(); d.swipe(W*.5,H*.6,W*.5,H*.36,.3); time.sleep(.4)
             if d.dump_hierarchy()==before: break
     say('ticks set',seen)
 def part(name,f):
@@ -73,7 +80,7 @@ def tab(name):
 def scroll_all(name,most=5):
     shot(name)
     for k in range(most):
-        a=d.dump_hierarchy(); d.swipe(W*.5,H*.72,W*.5,H*.3,.35); time.sleep(.5)
+        a=d.dump_hierarchy(); d.swipe(W*.5,H*.6,W*.5,H*.3,.35); time.sleep(.5)
         if d.dump_hierarchy()==a: break
         shot(f'{name}-down{k+1}',.2)
 
@@ -117,7 +124,8 @@ def business():
     def golive():
         tab('People'); shot('people-not-live'); tab('Interviews'); shot('interviews'); tab('Home')
         if not ID('b2-next').exists(timeout=3): raise RuntimeError('no next step')
-        say('home next', ID('b2-next').info.get('contentDescription')); tab('People')
+        say('home next', ID('b2-next').info.get('contentDescription')); tab('People'); time.sleep(1); e=d(textContains='not live')
+        if e.exists(timeout=2): e.click(); time.sleep(1)
         tap(d(textContains='Make it live') if d(textContains='Make it live').exists(timeout=2) else d(descriptionContains='Make it live')); time.sleep(1.5); shot('make-live')
         if d(checkable=True,checked=False).exists(timeout=1): tap('b8-confirm-go'); shot('make-live-red'); checks()
         put('b8-confirm-pin','4826'); tap('b8-confirm-go'); time.sleep(2.5); scroll_all('vacancies',3)
