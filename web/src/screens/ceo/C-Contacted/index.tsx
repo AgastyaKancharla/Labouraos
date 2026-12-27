@@ -13,7 +13,7 @@ import { customPeriod, periodFor, periodRangeLabel } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { humanize } from '../_kit/kit';
-import type { ContactChannel, ContactList, ContactRow, LeadLine, NeedRow, NeedsList, WaitingFor } from '../Main/scoreboardTypes';
+import type { ContactChannel, ContactList, ContactRow, LeadLine, NeedRow, NeedsList, Section1List, Section1Row, WaitingFor } from '../Main/scoreboardTypes';
 
 /**
  * The people behind a number of "Leads" (it was "People who contacted us" until 27 Dec 2026; owner, B09): Home's lines and the Reports
@@ -22,7 +22,7 @@ import type { ContactChannel, ContactList, ContactRow, LeadLine, NeedRow, NeedsL
  * "Needs us now" strip's list: everyone waiting on us, ALL days (the days chosen are ignored), oldest wait first, one person once.
  * Counts of people only: no rupees.
  */
-const FILTERS = ['channel', 'novelty', 'state', 'reach', 'step', 'line', 'needs'] as const;
+const FILTERS = ['channel', 'novelty', 'state', 'reach', 'step', 'line', 'needs', 'box'] as const;
 const LINE_WORD: Record<LeadLine, string> = {
   whatsapp: sb('sb10.whatsapp'),
   calls: sb('sb10.calls'),
@@ -33,12 +33,22 @@ const LINE_WORD: Record<LeadLine, string> = {
   called_back: sb('sb10.calledBack'),
   not_called_back: sb('sb10.notCalledBack'),
   picked_up: sb('sb10.pickedUp'),
+  calls_answered: `${sb('s1.calls')}: ${sb('s1.answered')}`,
 };
+/** A section 1 row's short code in words; a vacancy row carries its own words ("Cook × 2"). */
+const whatWord = (what: string) => (/^[a-z_]+$/.test(what) ? sb(`s1.what.${what}` as ScoreboardKey) : what);
+/** The heading of a section 1 list: the list, then the line of the tile that was tapped. */
+function boxWords(params: URLSearchParams): string {
+  const line = params.get('line');
+  const word = line ? sb((line === 'worker_joined' || line === 'signed' ? `s1.line.${line}` : `s1.what.${line}`) as ScoreboardKey) : '';
+  return [sb(`s1.list.${params.get('box')}` as ScoreboardKey), word].filter(Boolean).join(' · ');
+}
 const NEEDS_WORD: Record<string, string> = { all: sb('sb10.needsTitle'), chat: sb('sb10.chatsWaiting', { n: '' }).trim(), missed: sb('sb10.missedNotCalledBack', { n: '' }).trim(), both: sb('sb10.inBoth', { n: '' }).trim() };
 const CHANNEL_WORD: Record<ContactChannel, ScoreboardKey> = { whatsapp: 'sb9.whatsapp', call: 'sb9.call', both: 'sb9.both', picked_up_only: 'sb9.pickedUpOnly' };
 
 /** What the filter says in words, for the heading. */
 function filterWords(params: URLSearchParams): string {
+  if (params.get('box')) return boxWords(params);
   const parts: string[] = [];
   const channel = params.get('channel');
   if (channel) parts.push(sb(CHANNEL_WORD[channel as ContactChannel] ?? 'sb9.listTitleAll'));
@@ -74,10 +84,11 @@ export default function CeoContacted() {
     }
     return q;
   }, [params, period.from, period.to]);
-  const list = useQuery({ queryKey: ['ceo-contacted', query], queryFn: () => api.get<ContactList | NeedsList>('/ceo/scoreboard/contacts', { query }) });
+  const list = useQuery({ queryKey: ['ceo-contacted', query], queryFn: () => api.get<ContactList | NeedsList | Section1List>('/ceo/scoreboard/contacts', { query }) });
   const what = filterWords(params);
   const needsList = list.data?.scope === 'needs' ? (list.data as NeedsList) : null;
-  const rows = needsList ? [] : ((list.data as ContactList | undefined)?.people ?? []);
+  const records = list.data?.scope === 'records' ? (list.data as Section1List) : null;
+  const rows = needsList || records ? [] : ((list.data as ContactList | undefined)?.people ?? []);
   const needRows: NeedRow[] = needsList?.people ?? [];
   const waitingWord = (w: WaitingFor | null) => (w ? sb(`sb9.waitingFor.${w}` as ScoreboardKey) : sb('sb9.nothingWaiting'));
 
@@ -89,8 +100,8 @@ export default function CeoContacted() {
   return (
     <div className="lb-page" data-testid="ceo-contacted">
       <TopBar
-        title={t('screen.C-Contacted')}
-        subtitle={what ? sb('sb9.listTitleFor', { what }) : sb('sb9.listTitleAll')}
+        title={params.get('box') ? sb(`s1.list.${params.get('box')}` as ScoreboardKey) : t('screen.C-Contacted')}
+        subtitle={params.get('box') ? what : what ? sb('sb9.listTitleFor', { what }) : sb('sb9.listTitleAll')}
         period={period}
         onPeriodChange={(p) => {
           const next = new URLSearchParams(params);
@@ -109,9 +120,11 @@ export default function CeoContacted() {
       ) : (
         <Card flush>
           <p className="ceo-sub" style={{ padding: '8px 16px' }} data-testid="contacted-count" data-count={list.data.count}>
-            {needsList ? sb('sb10.needsListIntro', { count: list.data.count }) : sb('sb9.listIntro', { count: list.data.count, range: periodRangeLabel(period) })}
+            {records ? sb('s1.list.intro', { count: list.data.count }) : needsList ? sb('sb10.needsListIntro', { count: list.data.count }) : sb('sb9.listIntro', { count: list.data.count, range: periodRangeLabel(period) })}
           </p>
-          {needsList ? (
+          {records ? (
+            <RecordsTable rows={records.people} caption={what} linkOf={linkOf} />
+          ) : needsList ? (
             <div className="scrollx">
               <table>
                 <caption className="sr-only">{sb('sb10.needsTitle')}</caption>
@@ -204,6 +217,52 @@ export default function CeoContacted() {
           )}
         </Card>
       )}
+    </div>
+  );
+}
+
+function RecordsTable({ rows, caption, linkOf }: { rows: Section1Row[]; caption: string; linkOf: (r: Section1Row) => string | null }) {
+  return (
+    <div className="scrollx">
+      <table>
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{sb('sb9.colWho')}</th>
+            <th scope="col">{sb('s1.list.colWhat')}</th>
+            <th scope="col">{sb('s1.list.colWhen')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const href = linkOf(r);
+            const who = (
+              <>
+                {r.name ?? sb('sb9.noName')}
+                <br />
+                <span className="ceo-sub">
+                  {r.record ? `${r.record.code} · ` : ''}
+                  {r.phone ?? sb('sb9.unreadable')}
+                </span>
+              </>
+            );
+            return (
+              <tr key={r.id} data-testid="contacted-row">
+                <td>{href ? <Link to={href}>{who}</Link> : who}</td>
+                <td>{whatWord(r.what)}</td>
+                <td>{formatDateTimeIST(r.at)}</td>
+              </tr>
+            );
+          })}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={3} className="ceo-sub">
+                {sb('s1.list.none')}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }
