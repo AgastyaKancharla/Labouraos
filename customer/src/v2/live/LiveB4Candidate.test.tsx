@@ -74,7 +74,7 @@ describe('one connected person (LiveB4Candidate)', () => {
 
   it('when the person was interested already, both said yes and nothing is left to press', async () => {
     await show(serverWith({ interest: 'other_side' }));
-    expect(await screen.findByTestId('b4-state')).toHaveTextContent(/This person wants this job/);
+    expect(await screen.findByTestId('b4-who')).toHaveTextContent(/Wants this job/);
     await fireEvent.press(screen.getByTestId('b4-interested'));
     await waitFor(() => expect(screen.getByTestId('b4-state')).toHaveTextContent('Both said yesPick the interview time under Interviews.'));
     expect(screen.queryByTestId('b4-interested')).toBeNull();
