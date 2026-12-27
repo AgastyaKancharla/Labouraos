@@ -11,6 +11,7 @@ import { bypassInvoicePath } from '../bypass-charge/bypass-invoice-link';
 import { invoicedOnPlacement, owedOnPlacement, placementInvoiceAmounts } from '../placement/placement-invoice';
 import { receiptToken } from '../payment/receipt-link';
 import { paymentInvoicePath } from '../payment/payment-invoice-link';
+import { describeMissingDays, missingDaysOverall } from '../payment/bank-statement-checks';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { assertUtrUnused, isUniqueViolation, utrUsed } from '../../common/money/utr-registry';
@@ -66,7 +67,7 @@ export class FinanceBooksService {
 
   // ------------------------------------------------------------ money in
 
-  async moneyIn(range: DateRange, filters: { status?: string; type?: string; search?: string }, now = new Date()) {
+  async moneyIn(range: DateRange, filters: { status?: string; type?: string; search?: string; /** 'statement': only the bank lines of the period (the tile "Lines in the statement"). */ lines?: string }, now = new Date()) {
     const creditWhere: Prisma.BankCreditWhereInput = {
       AND: [
         { OR: [{ receivedAt: { gte: range.from, lte: range.to } }, { status: 'unmatched' }] },
@@ -174,6 +175,7 @@ export class FinanceBooksService {
         utr: c.bankUtr,
         payerName: c.payerName,
         payerVpaMasked: c.payerVpaMasked,
+        paidViaApp: c.paidViaApp,
         remark: c.remark,
         source: c.source,
         for: forOf(pay),
@@ -211,6 +213,7 @@ export class FinanceBooksService {
       utr: p.gatewayReference,
       payerName: null,
       payerVpaMasked: null,
+      paidViaApp: null,
       remark: null,
       source: 'gateway',
       for: forOf(p),
@@ -228,7 +231,13 @@ export class FinanceBooksService {
     }));
     const all = [...creditRows, ...cardRows].sort((a, b) => b.at.localeCompare(a.at));
     const inRange = all.filter((r) => r.at >= range.from.toISOString() && r.at <= range.to.toISOString());
+    const fromIso = range.from.toISOString();
+    const toIso = range.to.toISOString();
+    const isStatementLine = (r: { kind: string; at: string }) => r.kind === 'bank_credit' && r.at >= fromIso && r.at <= toIso;
+    // 28 Dec 2026 (B08): the money-out lines of the same period that statement uploads kept (a count only; they are not money in).
+    const moneyOut = this.prisma.bankDebit ? await this.prisma.bankDebit.aggregate({ where: { paidAt: { gte: range.from, lte: range.to } }, _count: { _all: true }, _sum: { amountPaise: true } }) : null;
     const rows = all.filter((r) => {
+      if (filters.lines === 'statement' && !isStatementLine(r)) return false;
       if (filters.type === 'placement_fee' && r.for?.type !== 'placement_fee') return false;
       if (filters.type === 'bypass_charge' && r.for?.type !== 'bypass_charge') return false;
       // S7 (5 Dec 2026): the business's ₹499 first hire and a guarantee added later.
@@ -254,8 +263,50 @@ export class FinanceBooksService {
         setAsideCount: inRange.filter((r) => r.status === 'ignored').length,
         matchedAutoCount: inRange.filter((r) => r.status === 'matched_auto').length,
         needYouCount: all.filter((r) => MONEY_IN_NEEDS_YOU.includes(r.status)).length,
+        // 28 Dec 2026 (B08): every bank line of the period, whatever happened to it (matched, waiting, set aside, returned), and
+        // the same rows come back with `lines=statement`: the tile and its list are one count. Money out is kept beside it.
+        statementLinesCount: inRange.filter((r) => isStatementLine(r)).length,
+        statementMoneyOutCount: moneyOut?._count._all ?? 0,
+        statementMoneyOutPaise: moneyOut?._sum.amountPaise ?? 0,
         tdsThisMonthPaise: sumPaise(tdsMonth.map((t) => t.amountPaise)),
       },
+    };
+  }
+
+  /**
+   * 28 Dec 2026 (B08): the bank statements uploaded so far, newest first: the days each covers, its own opening and closing balance,
+   * whether opening + in - out = closing held, what the matching did, and the days no statement covers yet (shown on Bank).
+   */
+  async statementUploads() {
+    const uploads = await this.prisma.bankStatementUpload.findMany({ orderBy: { createdAt: 'desc' }, take: 30 });
+    const everyRange = await this.prisma.bankStatementUpload.findMany({ select: { fromDay: true, toDay: true } });
+    const staff = uploads.length ? await this.prisma.staff.findMany({ where: { id: { in: [...new Set(uploads.map((u) => u.uploadedByStaffId))] } }, select: { id: true, name: true } }) : [];
+    const names = new Map(staff.map((m) => [m.id, m.name]));
+    const missing = missingDaysOverall(everyRange);
+    return {
+      uploads: uploads.map((u) => ({
+        id: u.id,
+        at: u.createdAt.toISOString(),
+        by: names.get(u.uploadedByStaffId) ?? null,
+        fileKind: u.fileKind,
+        fromDay: u.fromDay,
+        toDay: u.toDay,
+        openingPaise: u.openingPaise,
+        closingPaise: u.closingPaise,
+        creditsPaise: u.creditsPaise,
+        debitsPaise: u.debitsPaise,
+        balanceStatus: u.balanceStatus,
+        balanceDifferencePaise: u.balanceDifferencePaise,
+        lineCount: u.lineCount,
+        newCredits: u.newCredits,
+        newDebits: u.newDebits,
+        alreadyInBooks: u.alreadyInBooks,
+        linkedByThemselves: u.linkedByThemselves,
+        stillWaiting: u.stillWaiting,
+        unreadable: u.unreadable,
+      })),
+      missingDays: missing,
+      missingDaysWords: missing.length ? describeMissingDays(missing) : null,
     };
   }
 

@@ -1447,6 +1447,8 @@ model BankCredit {
   payerName              String?
   payerVpaMasked         String?
   remark                 String?
+  /// 28 Dec 2026 (B08): the app the customer paid with, read from the AU line's note ("Paid via PhonePe"). Not the payer.
+  paidViaApp             String?
   source                 String // bank_feed, finance_manual
   enteredByStaffId       String?
   enteredByStaff         Staff?         @relation("BankCreditEnteredBy", fields: [enteredByStaffId], references: [id], onDelete: SetNull)
@@ -1480,6 +1482,63 @@ model BankCredit {
   updatedAt              DateTime       @updatedAt
 
   @@index([status])
+  @@index([createdAt])
+}
+
+/// 28 Dec 2026 (B08, money build 2): one money-out line of a bank statement (a refund sent back, a payout, a charge). Kept so refunds
+/// and the bank balance can be checked; nothing here changes a payment. lineKey is the 12-digit UTR ("utr:<12 digits>") or, for a line
+/// with no UTR, a fingerprint of date, amount, balance and note ("line:..."), so the same statement line is never entered twice.
+/// narration has every long number masked (an account number is never kept).
+model BankDebit {
+  id                String   @id @default(uuid())
+  lineKey           String   @unique
+  /// The 12-digit UPI number when the line has one.
+  bankUtr           String?
+  amountPaise       Int
+  paidAt            DateTime
+  paidDateOnly      Boolean  @default(true)
+  payeeName         String?
+  narration         String?
+  balanceAfterPaise Int?
+  uploadId          String?
+  /// unlinked (not tied to a refund, payout or expense yet), linked, set_aside
+  status            String   @default("unlinked")
+  createdAt         DateTime @default(now())
+
+  @@index([paidAt])
+  @@index([bankUtr])
+  @@index([uploadId])
+}
+
+/// 28 Dec 2026 (B08): one bank statement upload that was added to the books: the statement's own opening and closing balance, the
+/// first and last day it covers, whether opening + in - out = closing held, the days missing next to the earlier uploads, and
+/// what the matching did. The file itself is never kept.
+model BankStatementUpload {
+  id                    String   @id @default(uuid())
+  /// pdf or csv
+  fileKind              String
+  /// IST days, yyyy-mm-dd: the first and last day the statement covers.
+  fromDay               String?
+  toDay                 String?
+  openingPaise          Int?
+  closingPaise          Int?
+  creditsPaise          Int      @default(0)
+  debitsPaise           Int      @default(0)
+  /// ok, differs, not_checked
+  balanceStatus         String   @default("not_checked")
+  balanceDifferencePaise Int?
+  /// Days with no statement between this upload and the ones before it (IST yyyy-mm-dd).
+  missingDays           String[]
+  lineCount             Int      @default(0)
+  newCredits            Int      @default(0)
+  newDebits             Int      @default(0)
+  alreadyInBooks        Int      @default(0)
+  linkedByThemselves    Int      @default(0)
+  stillWaiting          Int      @default(0)
+  unreadable            Int      @default(0)
+  uploadedByStaffId     String
+  createdAt             DateTime @default(now())
+
   @@index([createdAt])
 }
 
