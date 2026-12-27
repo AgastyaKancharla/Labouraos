@@ -7,6 +7,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
 import { shownNumber } from '../../common/phone/shown-number';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { hideBanned, SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 import { blocksFor } from '../call/contact-block';
 import { LINK_SENDING_ROLES } from '../message/link-channel';
 import { Actor, BusinessFact, BusinessFactsService, InterviewRow, PaymentRow, placementHasGuarantee, received } from '../business-list/business-facts.service';
@@ -56,13 +57,13 @@ export class ProfileBusinessService {
     const money = actor.role === 'ceo';
     const manager = actor.role === 'manager';
     const seekerIds = [...new Set(b.placements.map((p) => p.jobSeekerId))];
-    const interviews = await this.prisma.interview.findMany({ where: { businessId: id }, orderBy: { slotStartsAt: 'asc' }, select: { id: true, jobSeeker: { select: { id: true, code: true, name: true } } } });
+    const interviews = await this.prisma.interview.findMany({ where: { businessId: id, ...SEEKER_NOT_BANNED }, orderBy: { slotStartsAt: 'asc' }, select: { id: true, jobSeeker: { select: { id: true, code: true, name: true } } } });
     const [row, seekers, pay, links, messages, asked, ban, visits, assignments, extras, blocks, agreement, acceptance, owner, calls, chats] = await Promise.all([
       this.prisma.business.findUniqueOrThrow({
         where: { id },
         select: { verificationStatus: true, contactLanguage: true, employeeCount: true, shopNumber: true, street: true, landmark: true, address: true, gstNumber: true, fssaiNumber: true, openingTime: true, closingTime: true, workingDays: true, leadChannel: true, firstHireFeePaise: true },
       }),
-      seekerIds.length ? this.prisma.jobSeeker.findMany({ where: { id: { in: seekerIds } }, select: { id: true, code: true, name: true } }) : [],
+      seekerIds.length ? this.prisma.jobSeeker.findMany({ where: hideBanned({ id: { in: seekerIds } }), select: { id: true, code: true, name: true } }) : [],
       this.payLinks.business(id, actor),
       this.prisma.publicLink.findMany({ where: { purpose: 'business_agreement', subjectType: 'business', subjectId: id, revokedAt: null }, orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true, expiresAt: true, openedAt: true, lastSeenAt: true, createdByStaffId: true } }),
       this.prisma.messageLog.findMany({ where: { subjectType: 'business', subjectId: id, channel: { in: ['whatsapp', 'sms'] } }, orderBy: { createdAt: 'desc' }, take: 200, select: { relatedId: true, template: true, channel: true, status: true, createdAt: true } }),
@@ -90,10 +91,10 @@ export class ProfileBusinessService {
     const nameOf = (sid: string | null | undefined) => (sid ? staff.get(sid)?.name ?? null : null);
     const person = (sid: string | null) => (sid ? staff.get(sid) ?? null : null);
     const seekerOf = new Map<string, Seeker>(seekers.map((s) => [s.id, s]));
+    // A permanently banned person is named nowhere: their rows are left out of the named lists, the counts stay.
     const interviewSeeker = new Map(interviews.map((i) => [i.id, i.jobSeeker]));
-    const unknown: Seeker = { id: '', code: '', name: '' };
 
-    const vacancies = b.vacancies.map((v): ProfileVacancy => this.vacancy(b, v, seekerOf, interviewSeeker, unknown));
+    const vacancies = b.vacancies.map((v): ProfileVacancy => this.vacancy(b, v, seekerOf, interviewSeeker));
     const live = liveVacancies(b);
     const ready = readyVacancies(b);
     const acceptedInterviews = b.interviews.filter((i) => ACCEPTED_INTERVIEW_STATUSES.includes(i.status)).length;
@@ -163,7 +164,7 @@ export class ProfileBusinessService {
       doNow: this.doNow(b, chats.filter((c) => c.status === 'open' && c.waitingSince).length, nameOf(b.accountAgentId), link !== null),
       links: this.linksBlock(b, pay, link, messages, nameOf(link?.createdByStaffId), nameOf(asked[0]?.actorId), row.firstHireFeePaise ?? policy.firstHireFeePaise, actor.role, blocks.has('do_not_call') ? 'do_not_call' : blocks.has('wrong_number') ? 'wrong_number' : null, now),
       vacancies,
-      placed: this.placed(b, seekerOf, policy, now, unknown),
+      placed: this.placed(b, seekerOf, policy, now),
       payments: b.payments
         .filter((p) => p.amount > 0 || (p.expectedAmountPaise ?? 0) > 0)
         .reverse()
@@ -229,7 +230,7 @@ export class ProfileBusinessService {
     };
   }
 
-  private vacancy(b: BusinessFact, v: VacancyFact, seekerOf: Map<string, Seeker>, interviewSeeker: Map<string, Seeker>, unknown: Seeker): ProfileVacancy {
+  private vacancy(b: BusinessFact, v: VacancyFact, seekerOf: Map<string, Seeker>, interviewSeeker: Map<string, Seeker>): ProfileVacancy {
     const mine = b.interviews.filter((i) => i.vacancyId === v.id);
     const placed = b.placements.filter((p) => p.vacancyId === v.id);
     const offered = mine.filter((i) => i.status !== 'cancelled');
@@ -257,14 +258,20 @@ export class ProfileBusinessService {
         step('fee_paid', placed.length === 0 ? 'none' : paid.length === placed.length ? 'done' : 'waiting', paid.length, paid.at(-1)?.paidAt ?? null),
         step('joined', joined.length ? 'done' : paid.length ? 'waiting' : 'none', joined.length, joined.at(-1)?.joinedDate ?? null),
       ],
-      interviews: mine.map((i) => ({ id: i.id, status: i.status, result: i.result, slotStartsAt: i.slotStartsAt, jobSeeker: interviewSeeker.get(i.id) ?? unknown })),
-      placements: placed.map((p) => ({ id: p.id, code: p.code, status: p.status, jobSeeker: seekerOf.get(p.jobSeekerId) ?? unknown, paid: p.paidAt !== null, joiningDate: p.joiningDate, joinedDate: p.joinedDate })),
+      interviews: mine.flatMap((i) => {
+        const jobSeeker = interviewSeeker.get(i.id);
+        return jobSeeker ? [{ id: i.id, status: i.status, result: i.result, slotStartsAt: i.slotStartsAt, jobSeeker }] : [];
+      }),
+      placements: placed.flatMap((p) => {
+        const jobSeeker = seekerOf.get(p.jobSeekerId);
+        return jobSeeker ? [{ id: p.id, code: p.code, status: p.status, jobSeeker, paid: p.paidAt !== null, joiningDate: p.joiningDate, joinedDate: p.joinedDate }] : [];
+      }),
     };
   }
 
-  private placed(b: BusinessFact, seekerOf: Map<string, Seeker>, policy: PricingPolicy, now: Date, unknown: Seeker): BusinessProfile['placed'] {
+  private placed(b: BusinessFact, seekerOf: Map<string, Seeker>, policy: PricingPolicy, now: Date): BusinessProfile['placed'] {
     return b.placements
-      .filter((p) => p.joinedDate !== null)
+      .filter((p) => p.joinedDate !== null && seekerOf.has(p.jobSeekerId))
       .map((p) => {
         const root = p.rootPlacementId ?? p.id;
         const chain = b.placements.filter((x) => (x.rootPlacementId ?? x.id) === root);
@@ -274,7 +281,7 @@ export class ProfileBusinessService {
         return {
           placementId: p.id,
           code: p.code,
-          jobSeeker: seekerOf.get(p.jobSeekerId) ?? unknown,
+          jobSeeker: seekerOf.get(p.jobSeekerId)!,
           trade: b.vacancies.find((v) => v.id === p.vacancyId)?.trade ?? '',
           status: p.status,
           joinedDate: p.joinedDate!,
