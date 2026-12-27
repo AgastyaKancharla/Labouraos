@@ -57,6 +57,11 @@ Templates: 62.
 | `rp_steps_left_id` | Utility | en | 3 |
 | `rp_steps_left_upi` | Utility | en | 4 |
 | `future_follow_up` | Utility | en | 2 |
+| `js_pay_first` | Utility | en | 3 |
+| `js_pay_full` | Utility | en | 3 |
+| `js_pay_balance` | Utility | en | 3 |
+| `biz_pay_link` | Utility | en | 4 |
+| `js_consent_link` | Utility | en | 2 |
 | `details_saved_pay_next` | Utility | en | 5 |
 | `payment_received_id_left` | Utility | en | 4 |
 | `registration_successful` | Utility | en | 2 |
@@ -65,11 +70,6 @@ Templates: 62.
 | `id_check_reminder` | Utility | en | 3 |
 | `js_steps_left_details` | Utility | en | 4 |
 | `js_steps_left_pay` | Utility | en | 5 |
-| `js_pay_first` | Utility | en | 3 |
-| `js_pay_full` | Utility | en | 3 |
-| `js_pay_balance` | Utility | en | 3 |
-| `biz_pay_link` | Utility | en | 4 |
-| `js_consent_link` | Utility | en | 2 |
 
 ## registration_done
 
@@ -998,6 +998,102 @@ Hi {{first_name}}, this is Laboura. You asked us to contact you in {{month}}. Re
 | `{{first_name}}` | Ravi |
 | `{{month}}` | February |
 
+## js_pay_first
+
+- **Name:** `js_pay_first`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** First payment link
+
+**Body**
+
+```text
+Hi {{first_name}}, here is your own Laboura registration link with the first payment of Rs {{amount}}: {{link}} It is only for you and continues from the step you stopped at.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{amount}}` | 499.00 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_pay_full
+
+- **Name:** `js_pay_full`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Full registration fee link
+- **Notes:** Reworded on 28 Dec 2026: Meta wanted to class the first wording as Marketing.
+
+**Body**
+
+```text
+Hi {{first_name}}, your Laboura registration is waiting for the payment of Rs {{amount}}. Complete it here: {{link}} This link is only for you.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{amount}}` | 499.00 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_pay_balance
+
+- **Name:** `js_pay_balance`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Registration balance link
+
+**Body**
+
+```text
+Hi {{first_name}}, your job is final. Please pay the remaining Rs {{amount}} of your Laboura registration fee here: {{link}} This link is only for you.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{amount}}` | 499.00 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## biz_pay_link
+
+- **Name:** `biz_pay_link`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Business payment link
+
+**Body**
+
+```text
+Laboura payment request for {{business_name}}: Rs {{amount}} for {{what_for}}. Pay safely by UPI here: {{link}} Pay only through this link.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{business_name}}` | Sri Ganesh Hotel |
+| `{{amount}}` | 499.00 |
+| `{{what_for}}` | your first hire |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_consent_link
+
+- **Name:** `js_consent_link`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Registration link with name (optional)
+
+**Body**
+
+```text
+Hi {{first_name}}, here is your own Laboura registration link: {{link}} It is only for you and continues from the step you stopped at.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
 ## details_saved_pay_next
 
 - **Name:** `details_saved_pay_next`
@@ -1167,100 +1263,4 @@ No job offer in {{days}} days? You get a full refund. Continue here: {{link}} Re
 | `{{code}}` | JS-00123 |
 | `{{amount}}` | Rs 499 |
 | `{{days}}` | 30 |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-
-## js_pay_first
-
-- **Name:** `js_pay_first`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** First payment link
-
-**Body**
-
-```text
-Hi {{first_name}}, here is your own Laboura registration link with the first payment of Rs {{amount}}: {{link}} It is only for you and continues from the step you stopped at.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{amount}}` | 499.00 |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-
-## js_pay_full
-
-- **Name:** `js_pay_full`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Full registration fee link
-- **Notes:** Reworded on 28 Dec 2026: Meta wanted to class the first wording as Marketing.
-
-**Body**
-
-```text
-Hi {{first_name}}, your Laboura registration is waiting for the payment of Rs {{amount}}. Complete it here: {{link}} This link is only for you.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{amount}}` | 499.00 |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-
-## js_pay_balance
-
-- **Name:** `js_pay_balance`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Registration balance link
-
-**Body**
-
-```text
-Hi {{first_name}}, your job is final. Please pay the remaining Rs {{amount}} of your Laboura registration fee here: {{link}} This link is only for you.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{amount}}` | 499.00 |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-
-## biz_pay_link
-
-- **Name:** `biz_pay_link`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Business payment link
-
-**Body**
-
-```text
-Laboura payment request for {{business_name}}: Rs {{amount}} for {{what_for}}. Pay safely by UPI here: {{link}} Pay only through this link.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{business_name}}` | Sri Ganesh Hotel |
-| `{{amount}}` | 499.00 |
-| `{{what_for}}` | your first hire |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-
-## js_consent_link
-
-- **Name:** `js_consent_link`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Registration link with name (optional)
-
-**Body**
-
-```text
-Hi {{first_name}}, here is your own Laboura registration link: {{link}} It is only for you and continues from the step you stopped at.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |

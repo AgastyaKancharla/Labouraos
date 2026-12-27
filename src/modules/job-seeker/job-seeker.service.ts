@@ -2119,9 +2119,6 @@ export class JobSeekerService {
     if (sameIndianMobile(phone, seeker.phone)) {
       throw new BadRequestException('The payment-only link must use another number');
     }
-    // Owner, 28 Dec 2026: staff send it only to a number saved on his record (save the payer's number first). His own link
-    // page ('system') is his own choice of payer, as before.
-    if (actorId !== 'system') await assertOwnNumber(this.prisma, 'job_seeker', seeker.id, phone);
     const pricing = await this.pricingService.current();
     // The ₹99 and ₹499 requests can both be open: the call centre's payer pays the first part, a field agent's the full fee.
     const open = await this.prisma.payment.findMany({
@@ -2136,6 +2133,9 @@ export class JobSeekerService {
         'Someone else can pay once the job seeker has opened the payment step on his link and agreed to the terms there. Ask him to open his link, then send the payment-only link again.',
       );
     }
+    // Owner, 28 Dec 2026: staff send it only to a number saved on his record (save the payer's number first). His own link
+    // page ('system') is his own choice of payer, as before.
+    if (actorId !== 'system') await assertOwnNumber(this.prisma, 'job_seeker', seeker.id, phone);
     // Rev 211: payment comes before the ID check, so only an under-18 stop refuses someone else paying.
     await this.assertIdReadyForPayment(seeker);
     await this.assertTermsCurrent(seeker.id);
