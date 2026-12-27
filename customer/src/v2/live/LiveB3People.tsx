@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { SuitablePerson } from '@/api/interest';
@@ -89,6 +89,7 @@ function VacancyChips({ rows, value, onPick }: { rows: readonly { id: string; la
 
 export default function LiveB3People() {
   const nav = useNav();
+  const { width } = useWindowDimensions();
   const { t } = useI18n();
   const api = useCustomerApi();
   const asked = useParams().vacancyId ?? '';
@@ -147,7 +148,7 @@ export default function LiveB3People() {
       {vacancy && !off && !failed ? (
         <Board onPress={() => nav.go('Q6Vacancy', { vacancyId: vacancy.id })} testID="b3-board">
           <Row gap={10} align="flex-end" style={{ justifyContent: 'space-between' }}>
-            <Word size={46} room={200} style={{ flexShrink: 1 }}>{t2(vacancy.trade || 'Vacancy')}</Word>
+            <Word size={46} room={Math.min(width, 480) - 164} style={{ flexShrink: 1 }}>{t2(vacancy.trade || 'Vacancy')}</Word>
             <Lamp on />
           </Row>
           <Txt w={600} style={{ marginTop: 6 }} testID="b3-count">{[payLine(vacancy), first && first.waiting === null ? t2(total === 1 ? '1 person suits it' : '{n} people suit it', { n: total }) : null].filter(Boolean).join(' · ')}</Txt>

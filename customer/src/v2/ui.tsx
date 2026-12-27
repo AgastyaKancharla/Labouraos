@@ -26,6 +26,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
+import { wordsWide } from '@/theme/letterWidths';
 import { isV2Connected } from './connected';
 import { OnGround, useDark } from './ink';
 import { Tight, useKeyboardRoom } from './keyboard';
@@ -878,8 +879,15 @@ export function Pick({ label, d, on, onPress }: { label: string; d?: string; on?
   );
 }
 
+/** The letter size at which the longest word of a narrow place (a tab, a part of a bar) still fits whole. */
+function wordFit(words: string, room: number, max: number, least: number): number {
+  return Math.max(least, Math.min(max, Math.floor((room / Math.max(...words.split(' ').map((w) => wordsWide(w, 'text')), 0.1)) * 2) / 2));
+}
+
 /** `.seg`: two to four choices in one bar. Four choices with a long word ("Changes", and Kannada) stand two in a row, so that no word breaks on a small phone. */
 export function Seg({ options, value, onChange }: { options: readonly string[]; value: string; onChange: (next: string) => void; onDark?: boolean }) {
+  const { width, fontScale } = useWindowDimensions();
+  const cell = (Math.min(width, 480) - 36) / Math.max(1, options.length) - 10;
   const twoRows = options.length === 4 && options.some((option) => t2(option).split(' ').some((word) => word.length > 6));
   return (
     <View style={[styles.seg, twoRows ? { flexWrap: 'wrap' } : null]}>
@@ -887,7 +895,7 @@ export function Seg({ options, value, onChange }: { options: readonly string[]; 
         const on = option === value;
         return (
           <Pressable key={option} onPress={() => onChange(option)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.segBtn, i > 0 && !(twoRows && i === 2) ? { borderLeftWidth: 2 } : null, twoRows ? { flexGrow: 1, flexBasis: '46%' } : null, twoRows && i > 1 ? { borderTopWidth: 2 } : null, on ? styles.segOn : null]}>
-            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15.5, textAlign: 'center', color: on ? C.white : C.navy }}>{t2(option)}</Text>
+            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: wordFit(t2(option), (twoRows ? cell * 2 : cell) / fontScale, 15.5, 11.5), textAlign: 'center', color: on ? C.white : C.navy }}>{t2(option)}</Text>
           </Pressable>
         );
       })}
@@ -1203,6 +1211,7 @@ export const REF_TABS: readonly TabItem[] = [
 export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 'ref'; active: string; plain?: boolean }) {
   const nav = useNav();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
   const tabs = kind === 'js' ? JS_TABS : kind === 'biz' ? BIZ_TABS : REF_TABS;
   return (
     <View style={[styles.tabbar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
@@ -1219,7 +1228,7 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
               ) : null}
               {tab.key === 'contact' && plain ? <ContactDot /> : null}
             </View>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15} style={[{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 13, lineHeight: 17, color: on ? C.navy : C.white }, tall(17)]}>{t2(tab.label)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15} style={[{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: wordFit(t2(tab.label), (width / tabs.length - 6) / Math.min(fontScale, 1.15), 13, 9.5), lineHeight: 17, color: on ? C.navy : C.white }, tall(17)]}>{t2(tab.label)}</Text>
           </Pressable>
         );
       })}

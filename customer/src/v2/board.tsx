@@ -147,7 +147,7 @@ export function Lamp({ on }: { on: boolean }) {
       ) : (
         <View style={st.lampOff} />
       )}
-      <Label color={on ? undefined : C.grey}>{on ? 'Live' : 'Not live yet'}</Label>
+      <Label color={on ? undefined : C.grey} style={{ flexShrink: 1 }}>{on ? 'Live' : 'Not live yet'}</Label>
     </View>
   );
 }
@@ -317,8 +317,8 @@ const st = StyleSheet.create({
   hookBar: { width: 3, height: 10, backgroundColor: C.navy },
   hookDot: { width: 13, height: 13, borderRadius: 7, borderWidth: 1.5, borderColor: C.white, backgroundColor: C.navy },
   peg: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: C.peg, marginHorizontal: 1.5 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, minHeight: 22 },
-  lampRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, minHeight: 22 },
+  lampRow: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   lampRing: { width: 19, height: 19, borderRadius: 10, backgroundColor: C.navy, borderWidth: 1.5, borderColor: C.white, alignItems: 'center', justifyContent: 'center' },
   lamp: { width: 12, height: 12, borderRadius: 6, backgroundColor: C.lamp },
   lampOff: { width: 13, height: 13, borderRadius: 7, borderWidth: 2, borderColor: C.peg },
