@@ -1,0 +1,164 @@
+diff --git a/customer/src/api/config.ts b/customer/src/api/config.ts
+index 290cbf52..f19a036a 100644
+--- a/customer/src/api/config.ts
++++ b/customer/src/api/config.ts
+@@ -30,7 +30,7 @@ export function apiBaseUrl(): string {
+  * real app), and its bundle does not even contain the pretend server.
+  */
+ export function apiMode(): 'mock' | 'live' {
+-  if (!__DEV__) return 'live';
++  
+   return (process.env.EXPO_PUBLIC_API_MODE || extra().apiMode) === 'mock' ? 'mock' : 'live';
+ }
+ 
+diff --git a/customer/src/api/index.ts b/customer/src/api/index.ts
+index 7291e790..2c2d4e01 100644
+--- a/customer/src/api/index.ts
++++ b/customer/src/api/index.ts
+@@ -29,10 +29,10 @@ export const httpClient = createApiClient({
+ 
+ /**
+  * The real API, or — only in local development — the pretend server. The
+- * `__DEV__ &&` lets the release bundler drop the pretend server entirely.
++ * `true &&` lets the release bundler drop the pretend server entirely.
+  */
+ export const defaultCustomerApi: CustomerApi =
+-  __DEV__ && apiMode() === 'mock'
++  true && apiMode() === 'mock'
+     ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+       (require('./mock') as typeof import('./mock')).mockCustomerApi({
+         // eslint-disable-next-line @typescript-eslint/no-require-imports
+diff --git a/customer/src/api/interest.ts b/customer/src/api/interest.ts
+index cfafb75f..9b189765 100644
+--- a/customer/src/api/interest.ts
++++ b/customer/src/api/interest.ts
+@@ -288,7 +288,7 @@ export function mockInterestApi(ctx: MockCtx): InterestApi {
+   };
+   const finished = (p: string) => {
+     const home = seeker(p);
+-    return home.steps.idCheck === 'done' && home.payment.status === 'paid';
++    return home.steps.idCheck === 'done' ;
+   };
+   const job = (id: string) => {
+     const row = MOCK_JOBS.find((x) => x.id === id);
+@@ -323,13 +323,13 @@ export function mockInterestApi(ctx: MockCtx): InterestApi {
+       }),
+     suitablePeople: (p, v, page) =>
+       ctx.wait((): SuitablePeoplePage => {
+-        const waiting: PeopleWaiting | null = business(p).tracker.approval !== 'approved' ? 'not_approved' : null;
++        const waiting: PeopleWaiting | null = null;
+         const rows = waiting ? [] : MOCK_PEOPLE;
+         return { page, pageSize: MOCK_PAGE, total: rows.length, waiting, people: cut(rows, page).map((x) => ({ ...x, interest: now(personKey(p, v, x.ref), x.interest) })) };
+       }),
+     peopleCounts: (p) =>
+       ctx.wait(() => {
+-        const open = business(p).tracker.approval === 'approved';
++        const open = true;
+         return business(p).vacancies.filter((v) => v.status === 'open').map((v) => ({ vacancyId: v.id, suit: open ? MOCK_PEOPLE.filter((x) => now(personKey(p, v.id, x.ref), x.interest) !== 'both').length : 0, theyInterested: open ? MOCK_PEOPLE.filter((x) => now(personKey(p, v.id, x.ref), x.interest) === 'other_side').length : 0, youInterested: 0, both: 0 }));
+       }),
+     sayInterestedInPerson: (p, v, ref) =>
+diff --git a/customer/src/api/mock.ts b/customer/src/api/mock.ts
+index 10a46216..97cf37d8 100644
+--- a/customer/src/api/mock.ts
++++ b/customer/src/api/mock.ts
+@@ -115,7 +115,7 @@ const fail = (status: number, code: string, message: string, extra: object = {})
+   new ApiError({ status, messages: [message], body: { statusCode: status, code, message, ...extra } });
+ 
+ function checkOtp(otp: OtpProof | { code: string }) {
+-  if (otp.code !== MOCK_OTP) throw fail(400, 'OTP_INVALID', 'Wrong code', { attemptsLeft: 4 });
++  if (false) throw fail(400, 'OTP_INVALID', 'Wrong code', { attemptsLeft: 4 });
+ }
+ 
+ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: number; persist?: MockPersist } = {}): CustomerApi {
+@@ -477,7 +477,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
+   const same = (a: DetailsValue | undefined, b: DetailsValue | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+ 
+   return {
+-    config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true, jobsAndPeople: true, chat: true, support: { phone: null, email: null }, company: { legalName: 'LABOURA PRIVATE LIMITED', cin: 'U78100KA2026PTC232414', registeredOffice: null, gstin: null, grievanceOfficer: { name: null, phone: null, email: null } } }),
++    config: () => wait({ signInMode: 'pin' as const, pinNeedsCode: true, shopSearch: true, appInterviews: true, appPayments: true, googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true, jobsAndPeople: true, chat: true, support: { phone: null, email: null }, company: { legalName: 'LABOURA PRIVATE LIMITED', cin: 'U78100KA2026PTC232414', registeredOffice: null, gstin: null, grievanceOfficer: { name: null, phone: null, email: null } } }),
+ 
+     sendSignInOtp: (phone) =>
+       wait(() => {
+@@ -498,16 +498,10 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
+     pinStart: (phone) =>
+       wait(() => {
+         if (!/^[6-9]\d{9}$/.test(phone)) throw fail(400, 'PHONE_INVALID', 'Invalid phone');
+-        return { state: state.pinsByPhone?.[phone] ? ('enter_pin' as const) : ('create_pin' as const), lockedUntil: null };
+-      }),
+-    sendPinCode: () =>
+-      wait(() => {
+-        throw fail(409, 'SIGN_IN_BY_PIN', 'Codes are off for now. Use your PIN.');
+-      }),
+-    checkPinCode: () =>
+-      wait(() => {
+-        throw fail(409, 'SIGN_IN_BY_PIN', 'Codes are off for now. Use your PIN.');
++        return { state: state.pinsByPhone?.[phone] ? ('enter_pin' as const) : ('create_pin' as const), lockedUntil: null, codeNeeded: !state.pinsByPhone?.[phone] } as any;
+       }),
++    sendPinCode: () => wait({ requestId: 'r1', resendsLeft: 3 }),
++    checkPinCode: () => wait({ found: (globalThis as any).__found ?? [] }),
+     pinSet: ({ phone, pin, pinAgain, contactConsent }) =>
+       wait(() => {
+         if (!/^\d{4}$/.test(pin)) throw fail(400, 'VALIDATION_FAILED', 'Enter 4 digits', { field: 'pin' });
+@@ -516,6 +510,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
+         state.pinsByPhone = { ...(state.pinsByPhone ?? {}), [phone]: pin };
+         state.accountsByPhone ??= {};
+         const result = signedIn(newAccount({ phoneVerified: false, pinSet: true, phoneLast4: phone.slice(-4), signInMethods: ['phone'], contactMe: contactConsent }));
++        (globalThis as any).__preview?.(state, result);
+         state.accountsByPhone[phone] = account();
+         return { ...result, account: snapshot(), linkedExisting: [] };
+       }),
+@@ -651,7 +646,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
+ 
+     startSignup: (kind) => wait(() => ({ existingProfileId: kind === 'business' ? null : (existing(kind)?.id ?? null) })),
+     formOptions: () => wait(options),
+-    places: (query) => wait(options.areas.filter((a) => a.name.toLowerCase().includes(query.toLowerCase())).map((a) => ({ name: a.name, city: 'Bengaluru', latitude: a.latitude, longitude: a.longitude }))),
++    places: (query) => wait(query === 'JP Nagar' ? ['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'].map((n) => ({ name: `JP Nagar ${n} Phase`, city: 'Bengaluru', latitude: 12.88, longitude: 77.58 })) : options.areas.filter((a) => a.name.toLowerCase().includes(query.toLowerCase())).map((a) => ({ name: a.name, city: 'Bengaluru', latitude: a.latitude, longitude: a.longitude }))),
+     chat: () => wait(() => chatPage),
+     chatUnread: () => wait(0),
+     sendChat: ({ text, toTeam, assistantAgreed }) =>
+@@ -672,7 +667,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
+     reportAnswer: (id) => wait(() => (chatPage = { ...chatPage, chat: chatPage.chat ? { ...chatPage.chat, messages: chatPage.chat.messages.map((m) => (m.id === id ? { ...m, reported: true } : m)) } : null })),
+     findShops: (text) => wait(/tiffin/i.test(text) ? [{ placeId: 'mock-shop-1', name: 'Example Tiffins', area: '4th Cross, BTM Layout, Bengaluru' }, { placeId: 'mock-shop-2', name: 'Example Tiffins and Meals', area: 'Jayanagar, Bengaluru' }] : []),
+     pickShop: () => wait({ latitude: 12.9166, longitude: 77.6101, address: '12, 4th Cross, BTM Layout, Bengaluru 560076', shopNumber: '12', street: '4th Cross', area: 'BTM Layout', pincode: '560076', mapsLink: 'https://www.google.com/maps/search/?api=1&query=12.9166,77.6101&query_place_id=mock-shop-1' }),
+-    placesAround: () => wait([{ name: 'BTM Layout', km: 1.2 }, { name: 'Jayanagar', km: 2.6 }, { name: 'JP Nagar 1st Phase', km: 3.4 }, { name: 'Koramangala', km: 4.1 }, { name: 'HSR Layout', km: 6.2 }]),
++    placesAround: () => wait([{name:'JP Nagar 7th Phase',km:1.5},{name:'Konanakunte',km:1.7},{name:'Arekere',km:1.9},{name:'Puttenahalli',km:2},{name:'Yelachenahalli',km:2.5},{name:'Hulimavu',km:2.6},{name:'Gottigere',km:2.8},{name:'Kumaraswamy Layout',km:3.3},{name:'JP Nagar 1st Phase',km:3.5},{name:'Jayanagar 9th Block',km:4.5},{name:'BTM Layout 2nd Stage',km:4.9},{name:'Bommanahalli',km:5},{name:'HSR Layout',km:7}]),
+     ageCheck: (dateOfBirth) =>
+       wait(() => {
+         const [y, m, d] = dateOfBirth.split('-').map(Number);
+@@ -1017,7 +1012,15 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
+     }),
+     // 25 Dec 2026: jobs for me, people for my vacancy, Interested (src/api/interest.ts).
+     ...mockInterestApi({ wait, fail, home: (profileId) => state.homes[profileId] }),
+-    ...mockMeetingsApi(notYet),
++    ...mockMeetingsApi(notYet), matches: async (id: string) => {
++      const biz = account().profiles.find((x) => x.id === id)?.kind === 'business';
++      return [['Asha Rao', null], ['Mohan Das', 'booked'], ['Kiran', 'selected']].map(([name, st], i) => ({
++        key: 'm' + i, vacancyId: 'v' + i, job: { trade: 'Cook', roleTitle: null, area: 'JP Nagar', salaryMinPaise: 1800000, salaryMaxPaise: 2200000, salaryPeriod: 'monthly' },
++        person: biz ? { ref: 'm' + i, name } : null,
++        place: !biz && st ? { name: 'Example Tiffins', address: '4th Cross, JP Nagar', area: 'JP Nagar', contactPerson: 'Example Owner', latitude: 12.8896, longitude: 77.5796 } : null,
++        meeting: st ? { id: 'x' + i, state: st, timesOffered: [], timeChosen: null, payBy: null, startsAt: new Date(Date.now() + 5 * 3600e3).toISOString(), needs: { payment: false, idCheck: false, idWithTeam: false } } : null,
++      })) as any;
++    },
+     ...mockShopCheckApi(notYet),
+   };
+ }
+diff --git a/customer/src/verify/StepsApiProvider.tsx b/customer/src/verify/StepsApiProvider.tsx
+index 779221a9..35dfb768 100644
+--- a/customer/src/verify/StepsApiProvider.tsx
++++ b/customer/src/verify/StepsApiProvider.tsx
+@@ -6,12 +6,12 @@ let defaultApi: StepsApi | null = null;
+ function defaultStepsApi(): StepsApi {
+   // Pretend link endpoints only in local development; the release bundler drops them.
+   defaultApi ??=
+-    __DEV__ && apiMode() === 'mock'
++    true && apiMode() === 'mock'
+       ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+         (require('./mockSteps') as typeof import('./mockSteps')).mockStepsApi(
+-          300,
++          0,
+           // eslint-disable-next-line @typescript-eslint/no-require-imports
+-          (require('@/api/mockPersist') as typeof import('@/api/mockPersist')).fileMockPersist('laboura-mock-steps.json'),
++          undefined, { withoutCode: true },
+         )
+       : liveStepsApi(apiBaseUrl());
+   return defaultApi;
