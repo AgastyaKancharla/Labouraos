@@ -2,6 +2,7 @@ import type { PrismaService } from '../../common/prisma/prisma.service';
 import { isBanned } from '../../common/banned/not-banned';
 import { FIRST_HIRE_PAYMENT_TYPE } from '../first-hire/first-hire.rules';
 import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
+import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 import { funnelCohort } from '../ceo-portal/job-seeker-funnel';
 import { buildJourneyStatus } from '../job-seeker/registration-journey';
 import type { BusinessRow, SeekerRow, SeekerState } from './section1';
@@ -11,9 +12,6 @@ type Range = { from: Date; to: Date };
 
 /** Bank-confirmed money: never a request that is still open, a failed one or a refunded one. */
 const CONFIRMED = ['succeeded', 'completed'];
-/** The registration fee: Rs 99 first and Rs 400 after the job, or Rs 499 at once. */
-const FIRST_PAYMENT_PAISE = 9900;
-const FULL_FEE_PAISE = 49900;
 
 /** Job seeker records saved in the days, each as they stand now. Banned people are kept here and shown on their own line. */
 export async function seekerRows(prisma: PrismaService, range: Range): Promise<SeekerRow[]> {
@@ -37,11 +35,13 @@ export async function seekerRows(prisma: PrismaService, range: Range): Promise<S
   const purposes = new Map<string, string[]>();
   for (const c of consents) purposes.set(c.subjectId, [...(purposes.get(c.subjectId) ?? []), c.purpose]);
   const paidRow = new Map(payments.filter((p) => p.type === 'activation').map((p) => [p.jobSeekerId as string, p]));
-  /** Who has a bank-confirmed payment of this kind (and, for the registration fee, of this amount). */
-  const who = (type: string, paise?: number) => new Set(payments.filter((p) => p.type === type && (paise === undefined || p.amount === paise)).map((p) => p.jobSeekerId as string));
-  const first = who('activation', FIRST_PAYMENT_PAISE);
-  const rest = who(BALANCE_PAYMENT_TYPE);
-  const full = who('activation', FULL_FEE_PAISE);
+  /** Who has a bank-confirmed payment that passes this test. */
+  const who = (test: (p: (typeof payments)[number]) => boolean) => new Set(payments.filter(test).map((p) => p.jobSeekerId as string));
+  // The registration fee is paid in two parts (the first payment, then the balance after the job), or whole at once:
+  // an activation payment bigger than the first part is the whole fee, whatever the price was then.
+  const first = who((p) => p.type === 'activation' && p.amount === FIRST_PAYMENT_PAISE);
+  const rest = who((p) => p.type === BALANCE_PAYMENT_TYPE);
+  const full = who((p) => p.type === 'activation' && p.amount > FIRST_PAYMENT_PAISE);
   return seekers.map((s) => {
     // The registration link's own rule says whether consent is done and whether the money is in.
     const { steps } = buildJourneyStatus({
