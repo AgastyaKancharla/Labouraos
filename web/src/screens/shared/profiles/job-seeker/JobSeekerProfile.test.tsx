@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../../test/utils';
 import C from '../../../ceo/C-JobSeeker';
+import { JobSeekerProfile as Page } from './JobSeekerProfile';
 import PPPerson from '../../PP-Person';
 import { profileFixture, interview, timelineFixture } from './fixture';
 import type { JobSeekerProfile } from './api';
@@ -23,7 +24,7 @@ function open(role: Role, over: Partial<JobSeekerProfile> = {}, routes: Record<s
   });
   signInAs(role);
   const base = PORTAL[role];
-  renderScreen(<C />, { portal: base, path: `/${base}/job-seekers/js96`, route: `/${base}/job-seekers/:id`, now: NOW });
+  renderScreen(<Page id="js96" />, { portal: base, path: `/${base}/job-seekers/js96`, route: `/${base}/job-seekers/:id`, now: NOW });
   return api;
 }
 
@@ -156,10 +157,25 @@ describe('One-page job seeker profile', () => {
     expect(await screen.findByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
   });
 
-  it('the Person page is the same page', async () => {
-    mockApi({ 'GET /profiles/job-seekers/js96': profileFixture('team_lead'), 'GET /person-timeline/job-seekers/js96': timelineFixture });
-    signInAs('team_lead');
-    renderScreen(<PPPerson />, { portal: 'team-lead', path: '/team-lead/person/js96', route: '/team-lead/person/:id', now: NOW });
-    expect(await screen.findByTestId('job-seeker-profile')).toBeInTheDocument();
-  });
+  it('is mounted in the CEO console and on the call agent’s Person page', async () => {
+    for (const [role, portal, Screen, path] of [['ceo', 'ceo', C, 'job-seekers'], ['ceo', 'ceo', PPPerson, 'person'], ['call_agent', 'call-agent', PPPerson, 'person']] as const) {
+      mockApi({ 'GET /profiles/job-seekers/js96': profileFixture(role), 'GET /person-timeline/job-seekers/js96': timelineFixture });
+      signInAs(role);
+      const view = renderScreen(<Screen />, { portal, path: `/${portal}/${path}/js96`, route: `/${portal}/${path}/:id`, now: NOW });
+      expect(await screen.findByTestId('job-seeker-profile')).toBeInTheDocument();
+      view.unmount();
+    }
+  }, 30_000);
+
+  it('the Manager and Team Lead consoles keep the pages they had', async () => {
+    for (const [role, portal, Screen, path] of [['manager', 'manager', C, 'job-seekers'], ['team_lead', 'team-lead', C, 'job-seekers'], ['manager', 'manager', PPPerson, 'person'], ['team_lead', 'team-lead', PPPerson, 'person']] as const) {
+      const api = mockApi({});
+      signInAs(role);
+      const view = renderScreen(<Screen />, { portal, path: `/${portal}/${path}/js96`, route: `/${portal}/${path}/:id`, now: NOW });
+      await waitFor(() => expect(api.fetch).toHaveBeenCalled());
+      expect(screen.queryByTestId('job-seeker-profile')).toBeNull();
+      expect(api.calls('GET /profiles/job-seekers/js96')).toHaveLength(0);
+      view.unmount();
+    }
+  }, 30_000);
 });

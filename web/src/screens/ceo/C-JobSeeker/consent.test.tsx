@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import type { JobSeekerProfile } from '../../shared/profiles/job-seeker/api';
 import { personFixture, timelineFixture } from '../../shared/profiles/job-seeker/fixture';
-import JobSeekerDetail from './index';
+import { JobSeekerProfile as Page } from '../../shared/profiles/job-seeker/JobSeekerProfile';
 
 /**
  * 17 Nov, item 2: each consent item shows once — "X of Y" with each item Given (time) or Not given.
@@ -26,11 +26,11 @@ function open(role: 'ceo' | 'team_lead', over: (base: JobSeekerProfile) => Parti
   });
   signInAs(role);
   const portal = role === 'ceo' ? 'ceo' : 'team-lead';
-  renderScreen(<JobSeekerDetail />, { portal, path: `/${portal}/job-seekers/js3`, route: `/${portal}/job-seekers/:id`, now: NOW });
+  renderScreen(<Page id="js3" />, { portal, path: `/${portal}/job-seekers/js3`, route: `/${portal}/job-seekers/:id`, now: NOW });
   return api;
 }
 
-describe('C-JobSeeker consent and registration (17 Nov)', () => {
+describe('One-page profile: consent and registration (17 Nov)', () => {
   it('"4 of 5", each item once with Given (time) or Not given, and the signed copy', async () => {
     const items = ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'job_updates'].map((purpose) => ({
       purpose,

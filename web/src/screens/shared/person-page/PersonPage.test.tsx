@@ -84,14 +84,33 @@ describe('Person page', () => {
     expect(screen.queryByTestId('person-call')).toBeNull();
   });
 
-  it('App sign-in help is in the menu for the CEO, Manager and Team Lead, with no number in its address; a call agent has none', async () => {
-    for (const role of ['ceo', 'manager', 'team_lead', 'call_agent'] as const) {
+  it('App sign-in help is in the menu for the CEO, with no number in its address; a call agent has none', async () => {
+    for (const role of ['ceo', 'call_agent'] as const) {
       const { view, portal } = open(role);
       await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
       // Inside the profile: the sidebar has a link of the same name.
       const profile = within(screen.getByTestId('job-seeker-profile'));
       if (role === 'call_agent') expect(profile.queryByRole('link', { name: 'App sign-in help' })).toBeNull();
       else expect(profile.getByRole('link', { name: 'App sign-in help' })).toHaveAttribute('href', `/${portal}/app-sign-in-help`);
+      view.unmount();
+    }
+  }, 30_000);
+});
+
+// The Manager and Team Lead consoles keep the timeline page until their turn (owner, 28 Dec 2026).
+describe('Person page, Manager and Team Lead', () => {
+  const stuck = { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
+
+  it('keeps the top block, the timeline, App sign-in help and its delete button', async () => {
+    for (const [role, portal, label] of [['manager', 'manager', 'Delete profile'], ['team_lead', 'team-lead', 'Ask to delete']] as const) {
+      mockApi({ 'GET /person-timeline/job-seekers/js1': page(), 'GET /profile-stuck': stuck });
+      signInAs(role);
+      const view = renderScreen(<PPPerson />, { portal, path: `/${portal}/person/js1`, route: `/${portal}/person/:id` });
+      const row = await screen.findByTestId('person-buttons');
+      expect(within(row).getByRole('button', { name: label })).toBeInTheDocument();
+      expect(screen.getByTestId('person-app-sign-in')).toHaveAttribute('href', `/${portal}/app-sign-in-help`);
+      expect(screen.getByTestId('person-top')).toHaveTextContent('Ravi Kumar');
+      expect(await screen.findByTestId('timeline')).toBeInTheDocument();
       view.unmount();
     }
   }, 30_000);
@@ -143,8 +162,8 @@ describe('Timeline wording', () => {
 describe('Delete profile on the person and business pages', () => {
   const stuck = { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
 
-  it('the CEO and Manager get "Delete profile", a call agent and Team Lead get "Ask to delete", in the menu', async () => {
-    for (const [role, portal, label] of [['ceo', 'ceo', 'Delete profile'], ['manager', 'manager', 'Delete profile'], ['call_agent', 'call-agent', 'Ask to delete'], ['team_lead', 'team-lead', 'Ask to delete']] as const) {
+  it('the CEO gets "Delete profile" and a call agent "Ask to delete", in the menu', async () => {
+    for (const [role, portal, label] of [['ceo', 'ceo', 'Delete profile'], ['call_agent', 'call-agent', 'Ask to delete']] as const) {
       mockApi({ 'GET /profiles/job-seekers/js1': personFixture(role, 'js1', 'JS-00012', 'Ravi Kumar'), 'GET /person-timeline/job-seekers/js1': timelineFixture });
       signInAs(role);
       const view = renderScreen(<PPPerson />, { portal, path: `/${portal}/person/js1`, route: `/${portal}/person/:id` });

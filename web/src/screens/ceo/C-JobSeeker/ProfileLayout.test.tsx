@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { personFixture, timelineFixture } from '../../shared/profiles/job-seeker/fixture';
-import JobSeekerDetail from './index';
+import { JobSeekerProfile as Page } from '../../shared/profiles/job-seeker/JobSeekerProfile';
 
 /**
- * The CEO, Manager and Team Lead job seeker pages are the one-page profile (owner, 28 Dec 2026): the same boxes for
- * every role, with what a role may not see left out. It replaces the 20 Dec facts-and-tracker layout.
+ * The one-page profile (owner, 28 Dec 2026): the same boxes for every role, with what a role may not see left out. It is
+ * mounted in the CEO and call agent consoles; the Manager and Team Lead pages (LegacyJobSeeker.test.tsx) come later.
  */
 const PORTALS = { ceo: 'ceo', manager: 'manager', team_lead: 'team-lead' } as const;
 
@@ -22,12 +22,12 @@ function open(role: keyof typeof PORTALS) {
   });
   signInAs(role);
   const portal = PORTALS[role];
-  return renderScreen(<JobSeekerDetail />, { portal, path: `/${portal}/job-seekers/js1`, route: `/${portal}/job-seekers/:id` });
+  return renderScreen(<Page id="js1" />, { portal, path: `/${portal}/job-seekers/js1`, route: `/${portal}/job-seekers/:id` });
 }
 
 const menu = async () => userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
 
-describe('C-JobSeeker profile layout (CEO, Manager, Team Lead)', () => {
+describe('One-page profile: what each role sees', () => {
   it('the CEO sees the columns at the top, and the payment amount, UTR and who confirmed it under Payments', async () => {
     open('ceo');
     expect(await screen.findByTestId('profile-columns')).toBeInTheDocument();
