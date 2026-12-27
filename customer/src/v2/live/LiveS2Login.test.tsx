@@ -433,7 +433,7 @@ describe('the connected sign-in screen (LiveS2Login)', () => {
     await screen.findByText('Type your 4-digit PIN');
     await typePin('1111');
     await fireEvent.press(screen.getByTestId('s2-log-in'));
-    expect(await screen.findByTestId('s2-error')).toHaveTextContent(/This account is being deleted, as you asked\. To stop that, open the app on the phone you used before, or call us\./);
+    expect(await screen.findByTestId('s2-error')).toHaveTextContent(/This account is waiting to be deleted\. To open it on this phone, tap Forgot PIN and get a code on WhatsApp\./);
     expect(screen.getByTestId('s2-call')).toBeTruthy();
   });
 

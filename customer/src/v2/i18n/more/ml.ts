@@ -277,7 +277,7 @@ export const ML: Words = {
   "Call Laboura": "Laboura-യെ വിളിക്കൂ",
   "This number already has a PIN. Enter it to log in.": "ഈ നമ്പറിന് ഇതിനകം ഒരു PIN ഉണ്ട്. ലോഗിൻ ചെയ്യാൻ അത് നൽകൂ.",
   "Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.": "Laboura-യെ വിളിക്കുകയോ WhatsApp ചെയ്യുകയോ ചെയ്യൂ. ഇത് നിങ്ങൾ തന്നെയാണെന്ന് പരിശോധിച്ച് പുതിയ PIN ഉണ്ടാക്കാൻ ഞങ്ങൾ സഹായിക്കും.",
-  "This account is being deleted, as you asked. To stop that, open the app on the phone you used before, or call us.": "നിങ്ങൾ ആവശ്യപ്പെട്ടതുപോലെ ഈ അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യുകയാണ്. അത് നിർത്താൻ, മുമ്പ് ഉപയോഗിച്ച ഫോണിൽ ആപ്പ് തുറക്കൂ, അല്ലെങ്കിൽ ഞങ്ങളെ വിളിക്കൂ.",
+  "This account is waiting to be deleted. To open it on this phone, tap Forgot PIN and get a code on WhatsApp.": "ഈ അക്കൗണ്ട് ഡിലീറ്റ് ആകാൻ കാത്തിരിക്കുന്നു. ഈ ഫോണിൽ തുറക്കാൻ, 'PIN മറന്നോ' അമർത്തി WhatsApp-ൽ കോഡ് എടുക്കൂ.",
   "Too many wrong PINs. Try again later.": "PIN പല തവണ തെറ്റി. പിന്നീട് വീണ്ടും ശ്രമിക്കൂ.",
   "{time} on {day}": "{day}, {time}",
   "Too many wrong PINs. Try again after {when}.": "PIN പല തവണ തെറ്റി. {when} കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കൂ.",

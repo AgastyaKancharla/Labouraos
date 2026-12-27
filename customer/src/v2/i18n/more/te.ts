@@ -277,7 +277,7 @@ export const TE: Words = {
   "Call Laboura": "Laboura కి కాల్ చేయండి",
   "This number already has a PIN. Enter it to log in.": "ఈ నంబర్‌కి ఇప్పటికే PIN ఉంది. లాగిన్ కావడానికి దాన్ని టైప్ చేయండి.",
   "Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.": "Laboura కి కాల్ లేదా WhatsApp చేయండి. అది మీరేనని చెక్ చేసి, కొత్త PIN పెట్టుకోవడంలో సాయం చేస్తాం.",
-  "This account is being deleted, as you asked. To stop that, open the app on the phone you used before, or call us.": "మీరు అడిగినట్టే ఈ ఖాతా తొలగిస్తున్నాము. దాన్ని ఆపాలంటే, మీరు ముందు వాడిన ఫోన్‌లో యాప్ తెరవండి, లేదా మాకు కాల్ చేయండి.",
+  "This account is waiting to be deleted. To open it on this phone, tap Forgot PIN and get a code on WhatsApp.": "ఈ ఖాతా డిలీట్ కావడానికి వేచి ఉంది. ఈ ఫోన్‌లో తెరవడానికి, 'PIN మర్చిపోయారా' నొక్కి, WhatsApp లో కోడ్ తీసుకోండి.",
   "Too many wrong PINs. Try again later.": "చాలాసార్లు తప్పు PIN పెట్టారు. తర్వాత మళ్ళీ ప్రయత్నించండి.",
   "{time} on {day}": "{day} న {time}",
   "Too many wrong PINs. Try again after {when}.": "చాలాసార్లు తప్పు PIN పెట్టారు. {when} తర్వాత మళ్ళీ ప్రయత్నించండి.",

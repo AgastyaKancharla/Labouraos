@@ -105,7 +105,7 @@ const CODE_LIVES_MS = 5 * 60_000;
 const RESEND_AFTER_MS = 30_000;
 const CODE_OLD = 'This code is too old now. Ask for a new code.';
 /** Being deleted, and this is not the phone it was used on (the server opens it only there). */
-const BEING_DELETED = 'This account is being deleted, as you asked. To stop that, open the app on the phone you used before, or call us.';
+const BEING_DELETED = 'This account is waiting to be deleted. To open it on this phone, tap Forgot PIN and get a code on WhatsApp.';
 const SERVER_AWAY = 'We cannot connect right now. Try again in a few minutes, or call us.';
 /** The server answered that it is not working (or something in between did). */
 const away = (err: unknown): boolean => isApiError(err) && err.status >= 500;

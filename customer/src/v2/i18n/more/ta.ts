@@ -277,7 +277,7 @@ export const TA: Words = {
   "Call Laboura": "Laboura-வுக்கு கால்",
   "This number already has a PIN. Enter it to log in.": "இந்த நம்பருக்கு ஏற்கனவே PIN உள்ளது. உள்நுழைய அதைப் போடுங்கள்.",
   "Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.": "Laboura-வுக்கு கால் அல்லது WhatsApp செய்யுங்கள். அது நீங்கள்தானா என்று சரிபார்த்து, புதிய PIN அமைக்க உதவுவோம்.",
-  "This account is being deleted, as you asked. To stop that, open the app on the phone you used before, or call us.": "நீங்கள் கேட்டபடி இந்த அக்கவுண்ட் அழிக்கப்படுகிறது. அதை நிறுத்த, முன்பு பயன்படுத்திய போனில் ஆப்பைத் திறங்கள், அல்லது எங்களுக்கு கால் செய்யுங்கள்.",
+  "This account is waiting to be deleted. To open it on this phone, tap Forgot PIN and get a code on WhatsApp.": "இந்த கணக்கு நீக்கப்பட காத்திருக்கிறது. இந்த ஃபோனில் திறக்க, 'PIN மறந்துவிட்டதா' அழுத்தி, WhatsApp-இல் கோடு பெறுங்கள்.",
   "Too many wrong PINs. Try again later.": "பல முறை தவறான PIN. பிறகு மீண்டும் முயற்சி செய்யுங்கள்.",
   "{time} on {day}": "{day} அன்று {time}",
   "Too many wrong PINs. Try again after {when}.": "பல முறை தவறான PIN. {when}-க்குப் பிறகு மீண்டும் முயற்சி செய்யுங்கள்.",

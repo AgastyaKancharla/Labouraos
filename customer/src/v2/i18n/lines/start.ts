@@ -29,7 +29,7 @@ export const START_LINES: readonly Line[] = [
   ['Call Laboura', 'Laboura को कॉल करें', 'Laboura ಗೆ ಕರೆ ಮಾಡಿ'],
   ['This number already has a PIN. Enter it to log in.', 'इस नंबर का PIN पहले से है। लॉग इन करने के लिए उसे डालें।', 'ಈ ನಂಬರ್‌ಗೆ ಈಗಾಗಲೇ PIN ಇದೆ. ಲಾಗ್ ಇನ್ ಮಾಡಲು ಅದನ್ನು ಹಾಕಿ.'],
   ['Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.', 'Laboura को कॉल या WhatsApp करें। हम जांचेंगे कि यह आप ही हैं और नया PIN बनाने में मदद करेंगे।', 'Laboura ಗೆ ಕರೆ ಅಥವಾ WhatsApp ಮಾಡಿ. ನೀವೇ ಎಂದು ಪರಿಶೀಲಿಸಿ ಹೊಸ PIN ಮಾಡಲು ಸಹಾಯ ಮಾಡುತ್ತೇವೆ.'],
-  ['This account is being deleted, as you asked. To stop that, open the app on the phone you used before, or call us.', 'आपके कहने पर यह अकाउंट डिलीट किया जा रहा है। इसे रोकने के लिए पहले वाले फोन पर ऐप खोलें, या हमें कॉल करें।', 'ನೀವು ಕೇಳಿದಂತೆ ಈ ಖಾತೆಯನ್ನು ಅಳಿಸಲಾಗುತ್ತಿದೆ. ಅದನ್ನು ನಿಲ್ಲಿಸಲು ಮೊದಲು ಬಳಸಿದ ಫೋನ್‌ನಲ್ಲಿ ಆ್ಯಪ್ ತೆರೆಯಿರಿ, ಅಥವಾ ನಮಗೆ ಕರೆ ಮಾಡಿ.'],
+  ["This account is waiting to be deleted. To open it on this phone, tap Forgot PIN and get a code on WhatsApp.", "यह अकाउंट डिलीट होने वाला है। इस फ़ोन पर खोलने के लिए, 'PIN भूल गए' दबाएं और WhatsApp पर कोड लें।", "ಈ ಖಾತೆ ಡಿಲೀಟ್ ಆಗಲು ಕಾಯುತ್ತಿದೆ. ಈ ಫೋನ್‌ನಲ್ಲಿ ತೆರೆಯಲು, 'PIN ಮರೆತಿರಾ' ಒತ್ತಿ, WhatsApp ನಲ್ಲಿ ಕೋಡ್ ಪಡೆಯಿರಿ."],
   ['Too many wrong PINs. Try again later.', 'बहुत बार गलत PIN डाला गया। बाद में फिर कोशिश करें।', 'ತುಂಬಾ ಬಾರಿ ತಪ್ಪು PIN. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'],
   ['{time} on {day}', '{day} को {time}', '{day} ರಂದು {time}'],
   ['Too many wrong PINs. Try again after {when}.', 'बहुत बार गलत PIN डाला गया। {when} के बाद फिर कोशिश करें।', 'ತುಂಬಾ ಬಾರಿ ತಪ್ಪು PIN. {when} ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'],
