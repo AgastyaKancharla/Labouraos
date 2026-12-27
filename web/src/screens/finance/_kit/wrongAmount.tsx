@@ -1,5 +1,4 @@
 import { ButtonLink } from '../../../components/Button';
-import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -59,9 +58,6 @@ export function WrongAmountActions({ r }: { r: WrongAmountRow }) {
           run={() => api.post(`/payments/${r.for!.paymentId}/resend`)}
           success="Payment link sent again"
         />
-      )}
-      {short && r.for && (
-        <CopyLinkButton quiet copyPath={`/payments/${r.for.paymentId}/resend/copy`} testId="finance-copy-wrong-amount" />
       )}
       {r.kind === 'bank_credit' && <ReturnMoney id={r.id} amountPaise={r.receivedPaise} to={r.payerVpaMasked} />}
       {r.kind === 'bank_credit' && <SetAside id={r.id} amountPaise={r.receivedPaise} />}

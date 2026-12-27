@@ -22,7 +22,7 @@ export const HOME_COUNTS = {
   businessesWithVacancy: 'Different businesses whose owner confirmed at least one vacancy in these days.',
   businessesGotWorker: 'Businesses where a worker joined, or a meeting was held, in these days.',
   moneyReceived: 'Payments received in these days that are linked to a job seeker or business, GST included. Bank money not linked yet is not in it.',
-  bankNotLinked: 'Bank credits Finance has typed in that are not tied to a job seeker or business yet. All days.',
+  bankNotLinked: 'Bank credits Finance has typed in that are not tied to a job seeker or business yet. All days. Money that is probably in Money received already (paid outside the app) is told apart.',
   callsMade: 'Calls our staff made to people in these days.',
   callsToUs: 'Calls a person made to our number that a staff member picked up, in these days.',
   missedWaiting: 'People who rang us, nobody picked up, and we have not called back yet. All days, not only these days.',
@@ -144,7 +144,7 @@ export const TEAM_COUNTS = {
 export const MONEY_COUNTS = {
   received: 'Every payment received, GST included, in the period.',
   matched: 'Payments that are tied to a job seeker or business record.',
-  bankNotLinked: 'Bank credits Finance has typed in that are not tied to a job seeker or business yet.',
+  bankNotLinked: 'Bank credits Finance has typed in that are not tied to a job seeker or business yet. Money that is probably in Received already (paid outside the app) is told apart.',
   amountMismatch: 'Payments whose amount is not what the record expected.',
   duplicate: 'Payments that came in twice and have to be refunded.',
   refWaiting: 'Refunds waiting for you to approve, and their total.',
@@ -254,4 +254,10 @@ export const OTHER_COUNTS = {
   pdRecordings: 'Call recordings deleted in the last clean-up run.',
   pdLogs: 'Login records deleted in the last clean-up run.',
   pdSkipped: 'Things kept on purpose because of an open claim or dispute.',
+} as const;
+
+/** 28 Dec 2026, each rupee once: the words that split the money in the bank (CEO and Finance only). The rupees come formatted. */
+export const BANK_WORDS = {
+  probably: (amount: string) => `${amount} more is probably already in Money received (paid outside the app): link it.`,
+  split: (total: string, linked: string, outside: string, rest: string) => `In the bank ${total} = linked ${linked} + paid outside, bank line not linked ${outside} + not linked ${rest}.`,
 } as const;

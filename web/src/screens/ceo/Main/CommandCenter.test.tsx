@@ -597,6 +597,18 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     expect(tile).toHaveAttribute('href', '/ceo/payments');
   });
 
+  it('counts each rupee once: money probably received already is told apart, with the bank total split', async () => {
+    const money = ccRoutes()['GET /ceo/command-center/money'] as Record<string, unknown>;
+    const bankNotLinked = { count: 29, paise: 527100, probablyCountedPaise: 99800, probablyCountedCount: 2, linkedPaise: 318400, totalPaise: 845500 };
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/money': { ...money, bankNotLinked } }));
+    renderCC();
+    const tile = await within(await homeLoaded()).findByTestId('h8-bank-not-linked');
+    expect(tile).toHaveTextContent('₹4,273');
+    expect(tile).toHaveTextContent('27 bank credits');
+    expect(tile).toHaveTextContent('₹998 more is probably already in Money received');
+    expect(tile).toHaveTextContent('In the bank ₹8,455 = linked ₹3,184 + paid outside, bank line not linked ₹998 + not linked ₹4,273.');
+  });
+
   it('leaves the bank tile out when the server sends no figure (nothing is invented)', async () => {
     const money = ccRoutes()['GET /ceo/command-center/money'] as Record<string, unknown>;
     const { bankNotLinked: _gone, ...without } = money;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { HOME_COUNTS } from '../../../i18n/tileWords';
+import { BANK_WORDS, HOME_COUNTS } from '../../../i18n/tileWords';
 import { scoreboardText as sb } from '../../../i18n/scoreboard';
 import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
@@ -40,6 +40,18 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
   const v = verticals.data;
   const staff = today.hr.data?.attendance ?? null;
   const bank = money?.data?.bankNotLinked;
+  // Each rupee once: what is probably in Money received already (paid outside) is not shown again as "not linked".
+  const counted = bank?.probablyCountedPaise ?? 0;
+  const bankRest = bank ? bank.paise - counted : 0;
+  const bankFoot = bank
+    ? [
+        sb('sb8.bankNotLinkedFoot', { count: bank.count - (bank.probablyCountedCount ?? 0) }),
+        counted > 0 ? BANK_WORDS.probably(formatINR(counted)) : null,
+        bank.totalPaise !== undefined ? BANK_WORDS.split(formatINR(bank.totalPaise), formatINR(bank.linkedPaise ?? 0), formatINR(counted), formatINR(bankRest)) : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
   const eyebrow =
     period.preset === 'today'
       ? sb('sb8.eyebrowToday')
@@ -74,7 +86,7 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
     { id: 'revenue', label: sb('sb.revenue'), value: d ? formatINR(d.revenueTodayPaise) : undefined, foot: '', counts: HOME_COUNTS.moneyReceived, screen: 'C-Reports' },
     // CEO and Finance only (the Home is the CEO's): money in the bank that is not tied to a person yet. It opens the CEO's Money page,
     // where the credits are listed; Finance's own Money today opens its Match screen.
-    ...(bank ? [{ id: 'bank-not-linked', label: sb('sb8.bankNotLinked'), value: formatINR(bank.paise), foot: sb('sb8.bankNotLinkedFoot', { count: bank.count }), counts: HOME_COUNTS.bankNotLinked, screen: 'C-Payments' }] : []),
+    ...(bank ? [{ id: 'bank-not-linked', label: sb('sb8.bankNotLinked'), value: formatINR(bankRest), foot: bankFoot, counts: HOME_COUNTS.bankNotLinked, screen: 'C-Payments' }] : []),
     {
       id: 'calls-made',
       label: sb('sb8.callsMade'),

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
+import { ProbablyCountedLink, type ProbablyCounted } from '../_kit/probablyCounted';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { ButtonLink } from '../../../components/Button';
@@ -55,6 +55,7 @@ export interface MoneyInRow {
   returnedUtr: string | null;
   ignoredReason?: string | null;
   duplicateRefund: { paymentId: string; status: string } | null;
+  probablyCounted?: ProbablyCounted | null;
 }
 interface Response {
   rows: MoneyInRow[];
@@ -115,7 +116,6 @@ function Actions({ r }: { r: MoneyInRow }) {
         success="Payment link sent again"
       />
     ) : null;
-  const askCopy = r.for && r.status === 'less' ? <CopyLinkButton quiet copyPath={`/payments/${r.for.paymentId}/resend/copy`} testId="finance-copy-ask" /> : null;
   if (r.status === 'less' && r.for) {
     return (
       <span className="fin-row-actions">
@@ -130,7 +130,6 @@ function Actions({ r }: { r: MoneyInRow }) {
           success="Recorded as TDS deducted"
         />
         {ask}
-        {askCopy}
       </span>
     );
   }
@@ -236,6 +235,7 @@ export default function MoneyIn() {
           return (
             <>
               <StatusPill tone={st.tone}>{st.text}</StatusPill>
+              {r.probablyCounted && <ProbablyCountedLink creditId={r.id} amountPaise={r.receivedPaise} p={r.probablyCounted} />}
               <Actions r={r} />
             </>
           );
