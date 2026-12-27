@@ -182,7 +182,7 @@ interface VacancyCardProps {
   trade: string;
   role?: string | null;
   openings: number | null;
-  /** The small line under the pay: the code, the start, how many are filled. */
+  /** After the number of people: how many are filled. */
   sub?: string | null;
   pay: string | null;
   status: VacancyStatus;
@@ -212,14 +212,14 @@ export function VacancyCard({ trade, role = null, openings, sub, pay, status, pe
           <Txt v="tiny" muted>{[openings ? t2(openings === 1 ? 'Needs 1 person' : 'Needs {n} people', { n: openings }) : null, sub].filter(Boolean).join(' · ')}</Txt>
         </Col>
       </Row>
-      {waiting ? <Txt v="small" muted>No one can see it. Make it live to find people.</Txt> : null}
+      {waiting && action ? <Txt v="small" muted>No one can see it. Make it live to find people.</Txt> : null}
       {who ? (
         <Row gap={8}>
           <Icon d={ic.users} size={18} color={C.blue} sw={2} />
           <Txt v="small" w={700} color={C.blue} style={{ flex: 1 }} testID={testID ? `${testID}-people` : undefined}>{who}</Txt>
         </Row>
       ) : null}
-      {action ? <Btn label={action.label} size="sm" block onPress={action.onPress} testID={action.testID} /> : null}
+      {action ? <Btn label={action.label} size="sm" block variant={waiting ? 'primary' : 'line'} onPress={action.onPress} testID={action.testID} /> : null}
     </Card>
   );
 }

@@ -53,7 +53,7 @@ describe('connected business home (LiveB2Home)', () => {
     expect(screen.queryByText('VERIFIED')).toBeNull();
     expect(screen.queryByText('Checked')).toBeNull();
     // The vacancies are the server's, with the pay the business typed; no area, owner or count that did not come.
-    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Cook.*Not live yet.*Needs 2 people.*No one can see it/);
+    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Cook.*Not live yet.*Needs 2 people/);
     expect(screen.queryByText(/Owner/)).toBeNull();
     expect(screen.queryByText(/live vacanc/)).toBeNull();
   });

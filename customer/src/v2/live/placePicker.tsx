@@ -121,7 +121,7 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
 
   return (
     <>
-      <Btn label={locating ? 'Finding your area…' : 'Use my location'} d={LOCATE_ICON} disabled={locating} onPress={() => void locate()} testID={`${testPrefix}-locate`} />
+      <Btn label={locating ? 'Finding your area…' : 'Use my location'} d={LOCATE_ICON} variant={value.pin ? 'line' : 'primary'} disabled={locating} onPress={() => void locate()} testID={`${testPrefix}-locate`} />
       {note ? (
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn} testID={`${testPrefix}-place-note`}>{note}</Txt>

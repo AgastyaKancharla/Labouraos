@@ -224,6 +224,8 @@ export function FirstHireNote({ profileId, testID }: { profileId: string; testID
 // ------------------------------------------------------------------ the PIN as proof
 
 interface PinConfirmProps {
+  /** Tapped while `disabled`: the page shows what is still missing. */
+  onBlocked?: () => void;
   /** Does the confirmed action with the PIN as its proof. Throw to show the refusal and stay. */
   onConfirm: (proof: OtpProof) => Promise<void>;
   label: string;
@@ -236,7 +238,7 @@ interface PinConfirmProps {
  * as the old app's code card does). The PIN is asked here each time, lives only in this box and is cleared
  * the moment it is used. With codes on instead of PINs the step cannot be done in this version.
  */
-export function PinConfirm({ onConfirm, label, disabled, testID }: PinConfirmProps) {
+export function PinConfirm({ onConfirm, label, disabled, onBlocked, testID }: PinConfirmProps) {
   const { t } = useI18n();
   const mode = useSignInMode();
   const [pin, setPin] = useState('');
@@ -256,7 +258,11 @@ export function PinConfirm({ onConfirm, label, disabled, testID }: PinConfirmPro
   }
 
   const go = async () => {
-    if (busy || disabled) return;
+    if (busy) return;
+    if (disabled) {
+      onBlocked?.();
+      return;
+    }
     if (pin.length !== 4) {
       setTries((n) => n + 1);
       return;

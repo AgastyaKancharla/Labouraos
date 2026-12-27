@@ -115,6 +115,8 @@ export default function LiveQ6Vacancy() {
   /** The tick "I know the legal minimum wage", as it goes with the confirmation. */
   const [told, setTold] = useState(false);
   /** The server wants the tick: the legal minimum to show with it (0 = it gave no figure). */
+  /** Tapped with the tick still missing: it turns red. */
+  const [unticked, setUnticked] = useState(false);
   const [tickFor, setTickFor] = useState<number | null>(null);
   /** The PIN was accepted for this confirmation; only the tick is missing. */
   const [proved, setProved] = useState(false);
@@ -391,15 +393,15 @@ export default function LiveQ6Vacancy() {
                     : 'The pay is below the legal minimum wage. You are the employer and must pay at least the legal minimum wage, PF and ESI.'}
                 </Txt>
               </Note>
-              <Tick on={told} onPress={() => setTold(!told)}>
+              <Tick on={told} warn={!told && unticked} onPress={() => setTold(!told)}>
                 I know the legal minimum wage
               </Tick>
             </Col>
           ) : null}
           {proved ? (
-            <Btn label={busy ? 'Saving…' : 'Make it live'} variant={busy || !told ? 'dis' : 'primary'} onPress={() => void confirmAfterTick()} testID="q6-confirm-ticked" />
+            <Btn label={busy ? 'Saving…' : 'Make it live'} variant={busy || !told ? 'dis' : 'primary'} onPress={() => (told ? void confirmAfterTick() : setUnticked(true))} testID="q6-confirm-ticked" />
           ) : (
-            <PinConfirm label="Make it live" disabled={tickFor !== null && !told} onConfirm={(proof) => confirm(proof, told)} testID="q6-confirm" />
+            <PinConfirm label="Make it live" disabled={tickFor !== null && !told} onBlocked={() => setUnticked(true)} onConfirm={(proof) => confirm(proof, told)} testID="q6-confirm" />
           )}
         </Card>
       ) : null}

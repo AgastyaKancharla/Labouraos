@@ -147,6 +147,7 @@ describe('connected business set-up (LiveB8Setup)', () => {
     // This draft is below the legal minimum: the tick comes first.
     await typePin('1111');
     expect(confirmVacancy).not.toHaveBeenCalled();
+    expect(screen.getByText('Please tick this to continue')).toBeTruthy();
     await pressText(TICK);
     await typePin('1111');
     expect(await screen.findByTestId('b8-confirm-error')).toHaveTextContent('Wrong PIN. 3 tries left.');
