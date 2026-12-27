@@ -5,7 +5,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
-import { customerPhoneProven, pinSignInOn, signupCodeOn, STAFF_CHECKED_IDENTITY } from '../../common/customer-auth/customer-signin-mode';
+import { customerPhoneProven, customerPhoneStaffChecked, pinSignInOn, signupCodeOn, STAFF_CHECKED_IDENTITY, STAFF_CHECKED_SELECT } from '../../common/customer-auth/customer-signin-mode';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { parseIndianMobile } from '../../common/phone/indian-mobile';
 import { CustomerLinkingService, LinkedProfile } from './customer-linking.service';
@@ -76,7 +76,7 @@ type PinAccount = {
 
 const PIN_SELECT = {
   id: true, phone: true, phoneVerifiedAt: true, status: true, pinHash: true, pinFailedAttempts: true, pinLockedUntil: true, pinLockCount: true, pinSetupAllowedUntil: true,
-  identities: { where: { provider: STAFF_CHECKED_IDENTITY }, select: { subject: true } },
+  identities: STAFF_CHECKED_SELECT,
   _count: { select: { profiles: { where: { status: 'active' } } } },
 } as const;
 
@@ -133,7 +133,7 @@ export class CustomerPinService {
 
   /** The number is this person's: proven by a code, or checked by staff on a call. */
   private known(account: PinAccount): boolean {
-    return customerPhoneProven(account) || account.identities.some((i) => i.subject === account.phone);
+    return customerPhoneProven(account) || customerPhoneStaffChecked(account);
   }
 
   private state(account: PinAccount | null, now: Date, codesOn: boolean): PinStart {
@@ -263,8 +263,10 @@ export class CustomerPinService {
     await this.signIn.assertAccountUsable(accountId);
     let linked: LinkedProfile[] = [];
     if (proof !== 'none') await this.keepProof(accountId, phone, proof === 'code' ? 'phone' : STAFF_CHECKED_IDENTITY, now);
-    // The code proved the number, so the records the office made with it are this person's.
-    if (proof === 'code' && (existing?.status ?? 'active') === 'active') linked = await this.linking.linkByVerifiedPhone(accountId, phone);
+    // A code proved the number, or staff checked it on a call, so the records the office made with it are this person's.
+    if (proof !== 'none' && (existing?.status ?? 'active') === 'active') {
+      linked = await this.linking.linkByVerifiedPhone(accountId, phone, this.prisma, proof === 'code' ? 'phone_match' : 'staff_confirmed');
+    }
     await this.audit.log({
       actorId: `customer:${accountId}`, action: reset ? 'customer.pin_reset_done' : 'customer.pin_set',
       entityType: 'customer_account', entityCode: accountId, after: { newAccount: !existing, proof, linked: linked.length },
@@ -321,8 +323,13 @@ export class CustomerPinService {
     if (account.status === 'active' && (await signupCodeOn(this.switches)) && !this.known(account)) throw this.codeNeeded();
     await this.checkPin(account, pin, caller, now);
     await this.signIn.assertAccountUsable(account.id);
-    await this.audit.log({ actorId: `customer:${account.id}`, action: 'customer.sign_in', entityType: 'customer_account', entityCode: account.id, after: { method: 'pin' } });
-    return this.signIn.openSession(account.id, 'pin', body?.device, ctx);
+    // A record the team made after this account joins at the next sign-in; only for a number a code has proven.
+    const linked = account.status === 'active' && customerPhoneProven(account) ? await this.linking.linkByVerifiedPhone(account.id, phone) : [];
+    await this.audit.log({
+      actorId: `customer:${account.id}`, action: 'customer.sign_in', entityType: 'customer_account', entityCode: account.id,
+      after: { method: 'pin', linked: linked.length },
+    });
+    return this.signIn.openSession(account.id, 'pin', body?.device, ctx, linked);
   }
 
   /** POST auth/step-up/pin: a sensitive action confirmed with the PIN (in place of a fresh code). */

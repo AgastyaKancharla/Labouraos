@@ -6,8 +6,9 @@ import { Injectable } from '@nestjs/common';
  * is chosen yet, so the only implementation is a mock, picked the same way as
  * every other vendor (HUMAN_CHECK_PROVIDER_MODE, default mock).
  *
- * The mock accepts the token `mock-human-ok`. It proves nothing: it only lets
- * the app and the tests exercise the step. Replace it with a real provider
+ * The mock accepts the token `mock-human-ok`. It proves nothing, so the step is
+ * not asked while it is the only one (`asksForHumanCheck`, 28 Dec 2026: every
+ * phone was stopped at 3 codes an hour). Add a real provider
  * before the public launch (docs/customer-app-api.md, DEPLOY.md).
  */
 export const HUMAN_CHECK_PROVIDER = 'HUMAN_CHECK_PROVIDER';
@@ -34,6 +35,14 @@ export class UnavailableHumanCheckProvider implements HumanCheckProvider {
   async verify(): Promise<boolean> {
     return false;
   }
+}
+
+/**
+ * Is there a real check to ask for? With the mock, or with a mode nothing implements, the person could never pass it
+ * (the app has no check to show), so it is not asked: the send limits (customer-otp-limiter.service.ts) still hold.
+ */
+export function asksForHumanCheck(provider: HumanCheckProvider): boolean {
+  return provider.name !== 'mock' && provider.name !== 'unavailable';
 }
 
 export function humanCheckProviderFactory(): HumanCheckProvider {
