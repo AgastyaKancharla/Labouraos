@@ -910,18 +910,25 @@ interface ChipProps {
   center?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
+  /** A picture before the words. */
+  pic?: PicName;
+  /** Two chips stand in a row: on a small phone, or with large text, the picture steps aside so no word breaks. */
+  half?: boolean;
 }
 
 /** `.chip` / `.chip.on`: one choice among a few. */
-export function Chip({ label, on, onPress, block, center, style, children }: ChipProps) {
+export function Chip({ label, on, onPress, block, center, style, children, pic, half }: ChipProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const shown = pic && !(half && (width < 340 || width / fontScale < 300)) ? pic : null;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={children ? t2(label) : undefined}
       accessibilityState={{ selected: !!on }}
-      style={[styles.chip, on ? { borderColor: C.blue, backgroundColor: C.tint } : null, block ? { alignSelf: 'stretch', minHeight: 52, borderRadius: 14 } : null, center ? { justifyContent: 'center' } : null, style]}
+      style={[styles.chip, on ? { borderColor: C.blue, backgroundColor: C.tint } : null, block ? { alignSelf: 'stretch', minHeight: 52, borderRadius: 14 } : null, center ? { justifyContent: 'center' } : null, shown ? { paddingHorizontal: 10, gap: 8 } : null, style]}
     >
+      {shown ? <Pic name={shown} size={half ? 32 : 36} /> : null}
       {children ?? <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15, color: on ? C.blue : C.navy, flexShrink: 1 }}>{t2(label)}</Text>}
     </Pressable>
   );

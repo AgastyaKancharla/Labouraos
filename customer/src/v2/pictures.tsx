@@ -95,6 +95,12 @@ const PICS = {
   hospital: { tile: 'B', shapes: ['R|12,13,28,28,3|w,n,2.2', 'P|M26 17.500v10M21 22.500h10|-,b,4', 'R|22.5,32,7,9,0|b,n,2'] },
   office: { tile: 'B', shapes: ['R|14,9,24,32,2.5|w,n,2.2', 'R|18.5,14,5,5,1|b,-,0', 'R|28.5,14,5,5,1|b,-,0', 'R|18.5,22.5,5,5,1|b,-,0', 'R|28.5,22.5,5,5,1|y,-,0', 'R|23,32,6,9,0|o,n,1.8', 'P|M9 41h34|-,n,2.4'] },
   factory: { tile: 'W', shapes: ['P|M9 41V24l9 5v-5l9 5V12h8v29z|w,n,2.2', 'R|27,12,8,5,0|o,n,2.2', 'R|13,33,5,4,0.5|b,-,0', 'R|21,33,5,4,0.5|b,-,0', 'P|M38 9c2-2 4 1 6-1|-,s,2.2', 'P|M35 41h8V30h-8|w,n,2.2'] },
+  sun: { tile: 'W', shapes: ['P|M26 9.5v5M26 37.5v5M9.5 26h5M37.5 26h5M14.3 14.3l3.6 3.6M34.1 34.1l3.6 3.6M14.3 37.7l3.6-3.6M34.1 17.9l3.6-3.6|-,n,2.6', 'C|26,26,8|y,n,2.2'] },
+  moon: { tile: 'B', shapes: ['P|M27 11a15 15 0 1 0 13.500 23.500A12.500 12.500 0 0 1 27 11z|y,n,2.2', 'P|M37 12l1.600 3.900 3.900 1.600-3.900 1.600L37 23l-1.600-3.900-3.900-1.600 3.900-1.600z|y,n,1.6'] },
+  rotate: { tile: 'B', shapes: ['P|M26 18.5a7.500 7.500 0 0 0 0 15z|y,-,0', 'P|M26 18.5a7.500 7.500 0 0 1 0 15z|b,-,0', 'C|26,26,7.5|-,n,2', 'P|M12.500 23a14 14 0 0 1 24.500-6M39.500 29a14 14 0 0 1-24.500 6|-,n,2.4', 'P|M37.500 10.500V17.500h-7M14.500 41.500V34.500h7|-,n,2.4'] },
+  anytime: { tile: 'G', shapes: ['C|24,24,13.5|w,n,2.2', 'P|M24 16.500V24l5 3|-,n,2.6', 'C|36,36,8.5|g,n,2', 'P|M32 36l2.800 2.800 5-5.200|-,w,2.4'] },
+  whatsapp: { tile: 'G', shapes: ['P|M26.500 10a15.500 15.500 0 1 1-7.800 28.900L10 41.500l2.800-8.400A15.500 15.500 0 0 1 26.500 10z|g,n,2.2', 'P|M21 17.500h3l2.200 5-2.400 2.200a12.500 12.500 0 0 0 5.800 5.800l2.200-2.400 5 2.200v3a2.300 2.300 0 0 1-2.500 2.200C25.500 35 19 28.500 18.800 20a2.300 2.300 0 0 1 2.200-2.500z|w,-,0'] },
+  parttime: { tile: 'W', shapes: ['C|26,26,14|w,-,0', 'P|M26 12a14 14 0 0 1 0 28z|y,-,0', 'C|26,26,14|-,n,2.2', 'P|M26 17.500V26l-6 3.500|-,n,2.6'] },
 } as const satisfies Record<string, { tile: PicTile | null; shapes: readonly string[] }>;
 
 export type PicName = keyof typeof PICS;
@@ -359,3 +365,9 @@ export const KIND_PIC: Readonly<Record<string, PicName>> = {
 export function kindPic(kind: string | null | undefined): PicName {
   return KIND_PIC[kind ?? ''] ?? 'shop';
 }
+
+/** The picture of each shift and kind of job, by the server's value. */
+export const CHOICE_PIC: Readonly<Record<string, PicName>> = {
+  day: 'sun', night: 'moon', rotational: 'rotate', any: 'anytime',
+  full_time: 'work', part_time: 'parttime', live_in: 'home',
+};
