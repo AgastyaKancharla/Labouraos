@@ -377,9 +377,9 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// POST /payments/:id/resend: agents (city-wide) and the CEO only; a Team Lead is refused (403)',
   },
   'PaymentController.copyResendLink': {
-    reason: 'Same rule as the resend (23 Dec 2026): agents only for an account they hold (assertAccountAgentForPayment), Finance any.',
+    reason: 'Retired (owner, 28 Dec 2026): answers 410 COPY_RETIRED and reads no record.',
     test: 'modules/consent/copy-links-everywhere.e2e.spec.ts',
-    proof: '// POST /payments/:id/resend/copy: an agent who does not hold the account is refused (403)',
+    proof: '// POST /payments/:id/resend/copy: retired, 410 and nothing is read',
   },
   'PayrollSelfController.one': {
     reason: "The parameter is a month: the caller's own payslip only.",
@@ -696,9 +696,9 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// POST /field-work/businesses/:ref/agreement-link: another field agent is refused (403)',
   },
   'ScreensFieldController.copyAgreement': {
-    reason: "Same rule as the resend (23 Dec 2026): only the field agent's own business (ownBusiness); another agent's is 403.",
+    reason: 'Retired (owner, 28 Dec 2026): answers 410 COPY_RETIRED and reads no record.',
     test: 'modules/screens-field/field-redesign.spec.ts',
-    proof: '// POST /field-work/businesses/:ref/agreement-link/copy: another field agent is refused (403)',
+    proof: '// POST /field-work/businesses/:ref/agreement-link/copy: retired, 410 and nothing is read (others still 403)',
   },
   'ScreensFieldController.jobSeekerPage': {
     reason: "Only the field agent's own job seekers (registered by him or assigned to him, peopleOwnedBy); anyone else's is 404; other roles 403.",

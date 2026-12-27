@@ -112,7 +112,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'link_chat_only',
     label: 'Links go as a chat message',
-    description: 'On: the registration, agreement, partner and payment links go as a normal WhatsApp message, and only to a person who wrote to us in the last 24 hours (no template messages, which Meta caps at about 250 new conversations a day). Off: the old way, a template message.',
+    description: 'For the registration, agreement, partner and payment links. On: a normal chat message when the person wrote in the last 24 hours, otherwise the approved template. Off: always the template.',
     allowed: ['on', 'off'],
     default: 'on',
     changeableBy: ['ceo'],

@@ -1,4 +1,4 @@
-import { resendSecondsLeft, sentResultKey, waitClock, type SendChannel } from '../../../components/SendLinkButtons';
+import { resendSecondsLeft, notSent, sentResultKey, sentResultVars, waitClock, type SendChannel } from '../../../components/SendLinkButtons';
 import { Fragment, useEffect, useId, useState, type ReactNode } from 'react';
 import '../../../components/record-cards.css';
 import { Link } from 'react-router-dom';
@@ -97,7 +97,7 @@ export function RowAction({ label, name, run, send, to, testId, copy }: { label:
         setSentAt(now);
         setNowMs(now);
         const key = sentResultKey(channel, res);
-        if (key === 'send.result.none') toast.error(t(key));
+        if (notSent(res)) toast.error(t(key, sentResultVars(res)));
         else toast.success(`${t('cl.sentToast', { name })} ${t(key)}`);
       } else {
         toast.success(t('cl.sentToast', { name }));

@@ -1,4 +1,4 @@
-import { SendLinkButtons, sentResultKey, type SendChannel } from '../../../components/SendLinkButtons';
+import { SendLinkButtons, notSent, sentResultKey, sentResultVars, type SendChannel } from '../../../components/SendLinkButtons';
 import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -47,8 +47,8 @@ export default function OtherPayer() {
     api.post<{ expiresAt: string; validMinutes?: number; sentBy?: string | null }>(`/job-seekers/${s!.id}/payment-only-link`, { phone: mobile, relation: relation || undefined, channel });
   const afterSend = (res: unknown, channel: SendChannel) => {
     const key = sentResultKey(channel, res);
-    if (key === 'send.result.none') {
-      setError(t(key));
+    if (notSent(res)) {
+      setError(t(key, sentResultVars(res)));
       return;
     }
     toast.success(`${t('reg.payer.sent', { minutes: (res as { validMinutes?: number } | undefined)?.validMinutes ?? minutes })} ${t(key)}`);

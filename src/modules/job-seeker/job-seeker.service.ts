@@ -1,5 +1,6 @@
-import { renderTemplate } from '../message/whatsapp-templates';
-import { FIRST_PAYMENT_PAISE, RegistrationPaymentKind } from '../consent/first-payment';
+import { whyNotSent } from '../message/link-not-sent';
+import { RegistrationPaymentKind } from '../consent/first-payment';
+import { assertOwnNumber, resolveTo } from '../pay-links/own-number';
 import { paidInTotalFor } from '../../common/money/two-part-fee';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
@@ -580,7 +581,7 @@ export class JobSeekerService {
     };
   }
 
-  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number, noSend = false) {
+  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number, recipientPhone?: string) {
     void actorId;
     const jobSeeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
@@ -622,17 +623,11 @@ export class JobSeekerService {
       notifySubjectType: 'job_seeker',
       notifySubjectId: jobSeeker.id,
       notifyChannel: channel,
-      ...(noSend ? { noSend: true } : {}),
+      ...(recipientPhone ? { notifyRecipientPhone: recipientPhone } : {}),
     });
-    if (noSend && actorId) {
-      await this.auditService.log({
-        actorId, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: jobSeeker.code,
-        after: { kind: 'resend_payment', paymentCode: upiRequest.paymentCode }, reason: 'Copy link to paste in the chat', city: jobSeeker.city,
-      });
-    }
     return {
-      ...(noSend ? { link: upiRequest.paymentLink, text: upiRequest.text } : {}),
       sentBy: upiRequest.sentBy ?? null,
+      ...(upiRequest.reason ? { reason: upiRequest.reason } : {}),
       paymentId: upiRequest.paymentId,
       paymentCode: upiRequest.paymentCode,
       paymentLink: upiRequest.paymentLink,
@@ -643,6 +638,13 @@ export class JobSeekerService {
       amountPaise: upiRequest.amountPaise,
       status: upiRequest.status,
     };
+  }
+
+  /** "Resend payment" for the first payment or the full fee (28 Dec 2026), to a number saved on his record. */
+  async resendPayment(jobSeekerId: string, kind: 'first' | 'full', actorId?: string, channel?: 'whatsapp' | 'sms', to?: unknown) {
+    const policy = await this.getPolicy();
+    const recipient = await resolveTo(this.prisma, 'job_seeker', jobSeekerId, to);
+    return this.createActivationPayment(jobSeekerId, actorId, channel, kind === 'first' ? policy.firstPaymentPaise : policy.activationFeePaise, recipient);
   }
 
   /** Review H3: no ₹499 request while he must accept the updated terms (RECONSENT_REQUIRED). */
@@ -1983,7 +1985,7 @@ export class JobSeekerService {
       where: { id: jobSeekerId },
       include: {
         identityVerifications: { orderBy: { createdAt: 'desc' }, take: 1 },
-        payments: { where: { type: 'activation' }, orderBy: { createdAt: 'desc' }, take: 1 },
+        payments: { where: { type: 'activation' }, orderBy: { createdAt: 'desc' }, take: 5 },
       },
     });
     if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
@@ -2020,7 +2022,8 @@ export class JobSeekerService {
       }),
     ]);
     const latestVerification = seeker.identityVerifications[0];
-    const latestPayment = seeker.payments[0];
+    // 28 Dec 2026: paying one of the Rs 99 / Rs 499 requests closes the other; a closed request never hides the payment made.
+    const latestPayment = (seeker.paymentReceivedAt ? seeker.payments.find((row) => row.status !== 'failed') : undefined) ?? seeker.payments[0];
     const requiredConsents = ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'job_updates'];
     const consentCount = requiredConsents.filter((purpose) => consents.some((consent) => consent.purpose === purpose)).length;
     const phone = { state: seeker.phoneVerified ? 'done' : 'not_started', time: seeker.phoneVerified ? seeker.createdAt : null, reason: null };
@@ -2105,7 +2108,7 @@ export class JobSeekerService {
     };
   }
 
-  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms', firstPayment = false, noSend = false) {
+  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms', firstPayment = false) {
     if (!this.publicLinks || !this.messagingService) throw new BadRequestException('Payment-only links are not configured');
     if (relation !== undefined && relation !== null && !(PAYMENT_PAYER_RELATIONS as readonly string[]).includes(relation)) {
       throw new BadRequestException(`relation must be one of: ${PAYMENT_PAYER_RELATIONS.join(', ')}`);
@@ -2116,25 +2119,32 @@ export class JobSeekerService {
     if (sameIndianMobile(phone, seeker.phone)) {
       throw new BadRequestException('The payment-only link must use another number');
     }
-    let payment = await this.prisma.payment.findFirst({
+    const pricing = await this.pricingService.current();
+    // The ₹99 and ₹499 requests can both be open: the call centre's payer pays the first part, a field agent's the full fee.
+    const open = await this.prisma.payment.findMany({
       where: { jobSeekerId: seeker.id, type: 'activation', status: 'pending', expectedAmountPaise: { not: null } },
       orderBy: { createdAt: 'desc' },
     });
+    const wanted = firstPayment ? pricing.firstPaymentPaise : pricing.activationFeePaise;
+    let payment = open.find((row) => row.expectedAmountPaise === wanted) ?? open[0] ?? null;
     // 21 Nov: say plainly why someone else cannot pay yet (the money and ID rules themselves are unchanged).
     if (!payment) {
       throw new BadRequestException(
         'Someone else can pay once the job seeker has opened the payment step on his link and agreed to the terms there. Ask him to open his link, then send the payment-only link again.',
       );
     }
+    // Owner, 28 Dec 2026: staff send it only to a number saved on his record (save the payer's number first). His own link
+    // page ('system') is his own choice of payer, as before.
+    if (actorId !== 'system') await assertOwnNumber(this.prisma, 'job_seeker', seeker.id, phone);
     // Rev 211: payment comes before the ID check, so only an under-18 stop refuses someone else paying.
     await this.assertIdReadyForPayment(seeker);
     await this.assertTermsCurrent(seeker.id);
-    // Owner, 22 Dec 2026: from the call centre, someone else pays the Rs 99 too. An open request for another amount is replaced,
-    // unless the payer already gave a bank reference for it.
-    if (firstPayment && payment.expectedAmountPaise !== FIRST_PAYMENT_PAISE && !payment.payerUtrHint) {
+    // Owner, 22 Dec 2026: from the call centre, someone else pays the Rs 99 too, unless the payer already gave a bank
+    // reference for the request that is open.
+    if (firstPayment && payment.expectedAmountPaise !== pricing.firstPaymentPaise && !payment.payerUtrHint) {
       payment = await this.prisma.$transaction((tx) =>
         this.upiCollectionService.createRequestRecord(tx, {
-          type: 'activation', subjectType: 'job_seeker', subjectId: seeker.id, amountPaise: FIRST_PAYMENT_PAISE, city: seeker.city, jobSeekerId: seeker.id,
+          type: 'activation', subjectType: 'job_seeker', subjectId: seeker.id, amountPaise: pricing.firstPaymentPaise, city: seeker.city, jobSeekerId: seeker.id,
         }),
       );
     }
@@ -2142,8 +2152,7 @@ export class JobSeekerService {
     const now = this.consentClock?.now() ?? new Date();
     await this.publicLinks.revokeActive('payment_only', 'job_seeker', seeker.id, now);
     // C-Pricing "Payment-only link" (PricingPolicy.paymentOnlyLinkMinutes, 15 by default).
-    const policy = await this.pricingService.current();
-    const validMinutes = Number.isInteger(policy.paymentOnlyLinkMinutes) && policy.paymentOnlyLinkMinutes > 0 ? policy.paymentOnlyLinkMinutes : 15;
+    const validMinutes = Number.isInteger(pricing.paymentOnlyLinkMinutes) && pricing.paymentOnlyLinkMinutes > 0 ? pricing.paymentOnlyLinkMinutes : 15;
     const expiresAt = new Date(now.getTime() + validMinutes * 60 * 1000);
     const { token } = await this.publicLinks.create({
       purpose: 'payment_only',
@@ -2163,15 +2172,6 @@ export class JobSeekerService {
       amountPaise: String(payment.expectedAmountPaise),
       amount: `${Math.floor((payment.expectedAmountPaise ?? 0) / 100)}.${String((payment.expectedAmountPaise ?? 0) % 100).padStart(2, '0')}`,
     };
-    // "Copy link" (23 Dec 2026): the same link, sent to nobody; the agent pastes the text in the payer's chat.
-    if (noSend) {
-      await this.auditService.log({
-        actorId, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: seeker.code,
-        after: { kind: 'payment_only', expiresAt: expiresAt.toISOString(), ...(relation ? { relation } : {}) },
-        reason: 'Copy link to paste in the chat', city: seeker.city,
-      });
-      return { success: true, expiresAt, validMinutes, sentBy: null, link, text: renderTemplate('payment_only_link', variables) };
-    }
     // "Send on WhatsApp" (SMS as backup) or "Send by SMS" (rev 211).
     const sent = await this.messagingService.sendOn(channel, {
       template: 'payment_only_link',
@@ -2190,7 +2190,7 @@ export class JobSeekerService {
       changedFields: ['paymentOnlyLink'],
       city: seeker.city,
     });
-    return { success: true, expiresAt, validMinutes, sentBy: sent.channel };
+    return { success: true, expiresAt, validMinutes, sentBy: sent.channel, ...whyNotSent(sent) };
   }
 
   // --- Trades (Phase 12 Task 3) ---

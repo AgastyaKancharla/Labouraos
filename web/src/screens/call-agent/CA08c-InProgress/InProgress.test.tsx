@@ -81,6 +81,22 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(await screen.findByText(/Registration link sent to \*\*\*\*\*\*2345/)).toBeInTheDocument();
   });
 
+  it('28 Dec 2026: a send that did not go says why and shows no "sent" banner; a live link alone is only "latest link"', async () => {
+    const user = userEvent.setup();
+    mockApi({
+      'GET /screens/call-registration/job-seekers/js-uuid': { ...base, registrationLinkExpiresAt: '2026-11-13T05:35:00Z' },
+      'POST /consent/links': { success: true, expiresAt: '2026-11-13T05:35:00Z', sentBy: null, notSentReason: 'meta_refused', metaCode: '132001' },
+    });
+    signInAs('call_agent');
+    render();
+    expect(await screen.findByTestId('latest-link')).toHaveTextContent('Latest link valid until');
+    const box = screen.getByTestId('send-registration-link');
+    await user.click(within(box).getByRole('button', { name: 'Send on WhatsApp' }));
+    expect(await within(box).findByTestId('send-result')).toHaveTextContent('Not sent: WhatsApp refused it (code 132001).');
+    expect(screen.queryByText(/Registration link sent to/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('latest-link')).toBeInTheDocument();
+  });
+
   it('owner, 21 Dec 2026: both links side by side on a fresh job seeker — registration and payment, each with WhatsApp and SMS', async () => {
     const user = userEvent.setup();
     const api = mockApi({
@@ -97,7 +113,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(payment).toHaveTextContent('Send ₹99 payment link');
     for (const box of [registration, payment]) {
       expect(within(box).getByRole('button', { name: 'Send on WhatsApp' })).toBeEnabled();
-      expect(within(box).getByRole('button', { name: 'Send by SMS' })).toBeEnabled();
+      expect(await within(box).findByRole('button', { name: 'Send by SMS' })).toBeEnabled();
     }
     expect(within(links).getByRole('link', { name: 'Someone else pays (their own number)' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
     // The old "consent and the selfie come first" waiting line is gone; the note says what the payment link does.
@@ -165,7 +181,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     });
     signInAs('call_agent');
     render();
-    expect(await screen.findByText(/payment link · sent .* · opened /)).toBeInTheDocument();
+    expect(await screen.findByText(/payment link · link made .* · opened /)).toBeInTheDocument();
     // Half green on consent (the step his payment link is on), not on the payment.
     const opened = screen.getAllByText(/^(Opened, not finished|He is on this step now)$/);
     expect(opened).toHaveLength(1);
@@ -183,7 +199,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     });
     signInAs('call_agent');
     render();
-    expect(await screen.findByText(/registration link \(free\) · sent .* · opened /)).toBeInTheDocument();
+    expect(await screen.findByText(/registration link \(free\) · link made .* · opened /)).toBeInTheDocument();
     expect(screen.getByText(/^(Opened, not finished|He is on this step now)$/)).toBeInTheDocument();
   });
 
@@ -242,7 +258,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     // Owner, 22 Dec 2026: one payment button, the ₹99 one.
     expect(screen.queryByTestId('send-payment-link')).not.toBeInTheDocument();
     expect(screen.getByTestId('copy-first-payment-link')).toBeInTheDocument();
-    await userEvent.click(within(screen.getByTestId('send-first-payment-link')).getByRole('button', { name: 'Send by SMS' }));
+    await userEvent.click(await within(screen.getByTestId('send-first-payment-link')).findByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'first_payment' }));
     expect(screen.getByRole('link', { name: 'Someone else pays (their own number)' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
     expect(screen.getByRole('link', { name: 'View signed consent' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/consent');

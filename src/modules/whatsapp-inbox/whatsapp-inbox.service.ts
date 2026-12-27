@@ -1,4 +1,5 @@
 import { NIGHT_REPLY_TEMPLATE_NAME, NIGHT_REPLY_TEXT, nightStartOf } from '../missed-call-rule/night-reply';
+import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { notBannedChat } from '../../common/banned/banned-callers';
 import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
 import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
@@ -48,6 +49,8 @@ import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { markAppLeadContacted, pickUpAppLeads } from '../referral/referral-lead-sync';
 import { OutboxSubject, runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
 import { shownNumber } from '../../common/phone/shown-number';
+import { TwoPartFeeService } from '../payment/two-part-fee.service';
+import { FirstHireService } from '../first-hire/first-hire.service';
 import { PaymentProofService } from '../payment-proof/payment-proof.service';
 import { utrsInChatText } from '../payment-proof/payment-proof.rules';
 import { aroundLimit, aroundPage, chatSearchTerm, quotedProviderId, searchChatMessages } from './whatsapp-reply-search';
@@ -92,6 +95,9 @@ export const TYPING_GAP_MS = 20_000;
 const LINK_TEMPLATE_KIND: Record<string, LinkKind> = {
   consent_link: 'registration',
   first_payment_link: 'registration',
+  js_pay_first: 'registration',
+  js_pay_full: 'registration',
+  js_consent_link: 'registration',
   agreement_link: 'agreement',
   referral_terms_link: 'referral_terms',
 };
@@ -115,7 +121,18 @@ export const CONVERSATION_OUTCOMES = [
 ] as const;
 export type ConversationOutcome = (typeof CONVERSATION_OUTCOMES)[number];
 
-export type LinkKind = 'registration' | 'agreement' | 'referral_terms';
+/** Owner, 28 Dec 2026: one button per link (Consent, Rs 99, Rs 499, Rs 400; a business's agreement and first hire). */
+export type LinkKind = 'registration' | 'first_payment' | 'full_payment' | 'balance' | 'agreement' | 'first_hire' | 'referral_terms';
+
+const LINK_KINDS: Record<LinkKind, { subject: 'job_seeker' | 'business' | 'referral'; label: string; template: string }> = {
+  registration: { subject: 'job_seeker', label: 'Registration link', template: 'consent_link' },
+  first_payment: { subject: 'job_seeker', label: '₹99 payment link', template: 'js_pay_first' },
+  full_payment: { subject: 'job_seeker', label: '₹499 payment link', template: 'js_pay_full' },
+  balance: { subject: 'job_seeker', label: '₹400 balance link', template: 'js_pay_balance' },
+  agreement: { subject: 'business', label: 'Agreement link', template: 'agreement_link' },
+  first_hire: { subject: 'business', label: 'First-hire payment link', template: 'biz_pay_link' },
+  referral_terms: { subject: 'referral', label: 'Partner terms link', template: 'referral_terms_link' },
+};
 
 export interface InboxActor {
   id: string;
@@ -164,6 +181,9 @@ export class WhatsAppInboxService {
     @Optional() private readonly switches?: RuntimeSwitchService,
     // 27 Dec 2026 (money build 1): a 12-digit UPI number typed in the chat while a payment waits is saved as a payment proof (a hint).
     @Optional() private readonly paymentProofs?: PaymentProofService,
+    // 28 Dec 2026: the Rs 400 balance and first-hire buttons in the chat; optional only for specs built by hand.
+    @Optional() private readonly twoPartFee?: TwoPartFeeService,
+    @Optional() private readonly firstHire?: FirstHireService,
   ) {}
 
   /** Every call agent with whether they are on shift now (their own shift, 21 Nov). */
@@ -1805,9 +1825,11 @@ export class WhatsAppInboxService {
     const conversation = await this.load(actor, id);
     await this.assertCanAct(actor, conversation);
     const subject = await this.subjectOf(conversation);
-    const need: Record<LinkKind, Subject['type']> = { registration: 'job_seeker', agreement: 'business', referral_terms: 'referral' };
-    if (typeof kind !== 'string' || !(kind in need)) throw new BadRequestException('kind must be registration, agreement or referral_terms');
-    if (!subject || subject.type !== need[kind as LinkKind]) {
+    if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(LINK_KINDS, kind)) {
+      throw new BadRequestException(`kind must be one of ${Object.keys(LINK_KINDS).join(', ')}`);
+    }
+    const info = LINK_KINDS[kind as LinkKind];
+    if (!subject || subject.type !== info.subject) {
       throw codedError(HttpStatus.CONFLICT, 'REGISTER_FIRST', 'Register them first: this link needs their record.');
     }
     if ((await this.messaging.messagingBlocked(subject.type, subject.id)) || (await this.leadCalls.messagesBlockedOnNumber(conversation.phone))) {
@@ -1818,7 +1840,7 @@ export class WhatsAppInboxService {
     const recipient = (await this.recordNumbers(subject.type, subject.id)).some((p) => mobileLookupValues(conversation.phone).includes(p))
       ? conversation.phone
       : undefined;
-    const sentBy = await this.sendLinkFor(kind as LinkKind, subject.id, actor.id, recipient, false);
+    const sentBy = await this.sendLinkFor(kind as LinkKind, subject.id, actor.id, recipient, false, actor.role);
     // Meta's id of what just went, so the line in the chat gets its ticks (owner, 22 Dec 2026).
     const log = sentBy === 'whatsapp'
       ? await this.prisma.messageLog.findFirst({
@@ -1828,7 +1850,7 @@ export class WhatsAppInboxService {
         })
       : null;
     const now = this.clock.now();
-    const label = kind === 'registration' ? 'Registration link' : kind === 'agreement' ? 'Agreement link' : 'Partner terms link';
+    const { label } = info;
     // The link itself is never stored here (it opens the person's page).
     await this.prisma.whatsAppMessage.create({
       data: {
@@ -1836,7 +1858,7 @@ export class WhatsAppInboxService {
         direction: 'out',
         kind: 'template',
         body: `${label} sent${sentBy === 'sms' ? ' by SMS (WhatsApp did not take it)' : ''}`,
-        templateName: kind === 'registration' ? 'consent_link' : kind === 'agreement' ? 'agreement_link' : 'referral_terms_link',
+        templateName: info.template,
         status: sentBy ? 'sent' : 'failed',
         providerMessageId: log?.providerMessageId ?? null,
         sentByStaffId: actor.id,
@@ -1844,17 +1866,28 @@ export class WhatsAppInboxService {
       },
     });
     await this.noteOutgoing(conversation, `${label} sent`, now);
-    if (!sentBy) throw codedError(HttpStatus.BAD_GATEWAY, 'SEND_FAILED', 'The link goes only to a person who wrote to us in the last 24 hours. Ask them to send us a message on WhatsApp first, then send it again (or call them).');
+    if (!sentBy) throw codedError(HttpStatus.BAD_GATEWAY, 'SEND_FAILED', 'The link did not go. Ask them to send Hi, then send it again, or call them.');
     await this.answered(conversation, actor, now, null);
     return { sent: true, sentBy };
   }
 
   /** "Send on WhatsApp" for a record (next to Resend): WhatsApp first, SMS as fallback. */
-  async sendLinkFor(kind: LinkKind, subjectId: string, staffId: string, recipientPhone?: string, chatNote = true): Promise<'whatsapp' | 'sms' | null> {
+  async sendLinkFor(kind: LinkKind, subjectId: string, staffId: string, recipientPhone?: string, chatNote = true, role = 'call_agent'): Promise<'whatsapp' | 'sms' | null> {
+    // The two money requests keep their own rules (amount, who may send, what is due).
+    if (kind === 'balance') {
+      if (!this.twoPartFee) throw new BadRequestException('The balance link is not available');
+      return (await this.twoPartFee.send(subjectId, { id: staffId, role }, 'whatsapp', recipientPhone ? { recipientPhone } : {})).sentBy ?? null;
+    }
+    if (kind === 'first_hire') {
+      // A Manager sees no money and never sends the first-hire request (21 Dec 2026).
+      if (!this.firstHire || role === 'manager') throw new ForbiddenException('Only the agents, a Team Lead or the CEO send the first-hire payment link');
+      return (await this.firstHire.requestPayment(subjectId, { id: staffId, role }, 'whatsapp', this.clock.now(), recipientPhone)).sentBy ?? null;
+    }
     // At most WHATSAPP_LINKS_PER_DAY links on WhatsApp for one person in 24 hours.
-    const template = Object.keys(LINK_TEMPLATE_KIND).find((t) => LINK_TEMPLATE_KIND[t] === kind)!;
+    const family: LinkKind = kind === 'first_payment' || kind === 'full_payment' ? 'registration' : kind;
+    const templates = Object.keys(LINK_TEMPLATE_KIND).filter((t) => LINK_TEMPLATE_KIND[t] === family);
     const sentToday = await this.prisma.messageLog.count({
-      where: { subjectId, template, channel: 'whatsapp', relatedType: LINK_SENT_BY_STAFF, status: { notIn: ['failed', 'blocked'] }, createdAt: { gte: new Date(this.clock.now().getTime() - 24 * 60 * 60 * 1000) } },
+      where: { subjectId, template: { in: templates }, channel: 'whatsapp', relatedType: LINK_SENT_BY_STAFF, status: { notIn: ['failed', 'blocked'] }, createdAt: { gte: new Date(this.clock.now().getTime() - 24 * 60 * 60 * 1000) } },
     });
     if (sentToday >= WHATSAPP_LINKS_PER_DAY) {
       throw codedError(HttpStatus.TOO_MANY_REQUESTS, 'WHATSAPP_LINK_LIMIT', `At most ${WHATSAPP_LINKS_PER_DAY} links on WhatsApp a day for one person. Use Resend (SMS) or call them.`);
@@ -1862,6 +1895,9 @@ export class WhatsAppInboxService {
     const extras = { channel: 'whatsapp' as const, sentByStaffId: staffId, ...(recipientPhone ? { recipientPhone } : {}), ...(chatNote ? {} : { chatNote: false }) };
     // Owner, 20 Dec 2026: the call centre's registration link is free (no payment inside); "Send payment link" is separate.
     if (kind === 'registration') return (await this.consentLinks.createLink(subjectId, { ...extras, registrationOnly: true })).sentBy;
+    if (kind === 'first_payment' || kind === 'full_payment') {
+      return (await this.consentLinks.createPaymentLink(subjectId, { ...extras, ...(kind === 'first_payment' ? { firstPayment: true } : {}) })).sentBy;
+    }
     if (kind === 'agreement') return (await this.consentLinks.createAgreementLink(subjectId, staffId, undefined, { ...extras, onboardingOnly: true })).sentBy;
     return (await this.consentLinks.createReferralTermsLink(subjectId, staffId, undefined, extras)).sentBy;
   }
@@ -1890,6 +1926,11 @@ export class WhatsAppInboxService {
         return;
       }
       const staffId = row.relatedType === LINK_SENT_BY_STAFF ? row.relatedId : null;
+      // SMS off: there is no other channel, so no SMS is tried; the sender is told.
+      if (!smsCodesAvailable()) {
+        if (staffId) await this.tellLinkFailed(row, staffId, false);
+        return;
+      }
       // A fresh link by SMS; the earlier links keep working; not a contact attempt (hit rule).
       const fallback = { revokeOthers: false, contactAttempt: false, channel: 'sms' } as const;
       let sms: 'sms' | 'whatsapp' | null = null;
@@ -1919,7 +1960,7 @@ export class WhatsAppInboxService {
     await this.notifications.open({
       recipientStaffId: staffId,
       kind: LINK_FAILED_NOTIFICATION_KIND,
-      title: sms ? `WhatsApp did not reach ${subject?.code ?? 'them'}: the link went by SMS` : `WhatsApp did not reach ${subject?.code ?? 'them'}, and SMS failed too`,
+      title: sms ? `WhatsApp did not reach ${subject?.code ?? 'them'}: the link went by SMS` : `WhatsApp did not reach ${subject?.code ?? 'them'}${smsCodesAvailable() ? ', and SMS failed too' : ''}`,
       body: sms ? (freshLink ? 'A fresh link was sent by SMS; the earlier one still works.' : 'The same link went by SMS (at 9 AM when it failed after 9 PM).') : 'Call them and resend the link.',
       link: staff ? notificationLink(staff.role, LINK_FAILED_NOTIFICATION_KIND) : null,
       subjectType: 'message_log',

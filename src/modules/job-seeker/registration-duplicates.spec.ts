@@ -148,7 +148,9 @@ describe('Payment link to another number records who it is (CA08e)', () => {
   const seeker = { id: 's1', code: 'JS-01042', name: 'Kavya Reddy', phone: '9845012345', messageLanguage: 'kn', city: 'Bengaluru' };
   const prisma = () => ({
     jobSeeker: { findUnique: jest.fn().mockResolvedValue(seeker) },
-    payment: { findFirst: jest.fn().mockResolvedValue({ id: 'p1', expectedAmountPaise: 49900 }) },
+    payment: { findMany: jest.fn().mockResolvedValue([{ id: 'p1', expectedAmountPaise: 49900 }]) },
+    // Owner, 28 Dec 2026: staff send only to a number saved on his record; the payer's is saved as an extra number.
+    extraContactNumber: { findMany: jest.fn().mockResolvedValue([{ id: 'x1', name: 'Brother', phone: '+919886041207' }]) },
     // The ID gate before any ₹499 (L-5): a verified ID, no under-18 stop.
     identityVerification: {
       findFirst: jest.fn(async (args: { where: Record<string, unknown> }) => (args.where.status === 'verified' ? { id: 'idv-1' } : null)),
@@ -182,6 +184,15 @@ describe('Payment link to another number records who it is (CA08e)', () => {
     expect(messaging.send).toHaveBeenCalledWith(expect.objectContaining({ recipientPhone: '+919886041207' }));
     await expect(service.createPaymentOnlyLink('s1', '+91 98450 12345', 'staff-1')).rejects.toThrow('The payment-only link must use another number');
     await expect(service.createPaymentOnlyLink('s1', '12345', 'staff-1')).rejects.toThrow('Enter a 10-digit mobile number');
+  });
+
+  it('refuses a payer number that is not saved on his record: nothing is made or sent', async () => {
+    const publicLinks = { revokeActive: jest.fn(), create: jest.fn() };
+    const messaging = withSendingRules({ send: jest.fn() });
+    const { service } = jobSeekerService(prisma(), { publicLinks, messaging });
+    await expect(service.createPaymentOnlyLink('s1', '9886000000', 'staff-1')).rejects.toMatchObject({ response: { code: 'SAVE_NUMBER_FIRST' } });
+    expect(publicLinks.create).not.toHaveBeenCalled();
+    expect(messaging.send).not.toHaveBeenCalled();
   });
 
   it('refuses a relation outside the fixed list', async () => {

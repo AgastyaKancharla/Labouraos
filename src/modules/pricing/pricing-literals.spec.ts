@@ -45,6 +45,15 @@ describe('Pricing Literals Guard (Phase 9 Task 2)', () => {
     }
   });
 
+  it('rejects first-payment (Rs 99) and balance (Rs 400) literals: they come from PricingPolicy', () => {
+    // Not our fees: the trade list's salary ranges and other data files, and the 40,000-character limit of an HR letter.
+    const data = (file: string) => file.endsWith('trade-catalogue.ts') || file.endsWith('.data.ts') || file.endsWith('hr-letters.service.ts');
+    for (const file of productionFiles.filter((f) => !data(f))) {
+      const match = stripComments(fs.readFileSync(file, 'utf-8')).match(/\b(9900|9_900|40000|99\s*\*\s*100|400\s*\*\s*100)\b/);
+      expect(match ? `Found ${match[1]} in ${file}` : null).toBeNull();
+    }
+  });
+
   it('rejects hard-coded rule numbers in services', () => {
     const serviceFiles = productionFiles.filter(
       (file) => file.endsWith('.service.ts') || file.endsWith('-eligibility.ts'),
