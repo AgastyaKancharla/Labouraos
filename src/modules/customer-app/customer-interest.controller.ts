@@ -36,6 +36,13 @@ export class CustomerInterestController {
 
   // ─── Business ─────────────────────────────────────────────────────────
 
+  /** Counts for my live vacancies: who suits, who wants the job, whom I tapped, both. */
+  @Get('me/profiles/:profileId/people-counts')
+  @CustomerRoute()
+  peopleCounts(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.interests.peopleCounts(me.accountId, profileId);
+  }
+
   @Get('me/profiles/:profileId/vacancies/:vacancyId/suitable-people')
   @CustomerRoute()
   suitablePeople(

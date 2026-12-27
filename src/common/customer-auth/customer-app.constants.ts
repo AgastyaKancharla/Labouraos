@@ -106,6 +106,12 @@ export function supportContact(env: NodeJS.ProcessEnv = process.env): { phone: s
   };
 }
 
+/** The owner's own choice of map (MAP_TILES_URL) wins over Google's. */
+export const ownMapTiles = (): boolean => Boolean(process.env.MAP_TILES_URL?.trim());
+
+/** Where the app gets a picture of Google's map from: this server, which keeps the key. */
+export const GOOGLE_TILE_PATH = 'map-tiles';
+
 /** The map pictures of the app: https only, with {z}, {x} and {y}; anything else falls back to OpenStreetMap. */
 export function mapTiles(): { tiles: string; credit: string } {
   const own = process.env.MAP_TILES_URL?.trim() ?? '';

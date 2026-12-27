@@ -2112,7 +2112,7 @@ blocked. Nobody looks. A GST or Udyam number passes nothing here. What does not 
 
 ## 28. Contact (27 Dec 2026)
 
-`GET /config` gives `chat: true` and `map: { tiles, credit }` (picture address with `{z}/{x}/{y}`; the credit must be shown on the map).
+`GET /config` gives `chat: true` and `map: { tiles, credit, google }` (picture address with `{z}/{x}/{y}`; the credit must be shown on the map).
 Every route is about the signed-in account's own chat; there is no chat id. All but `unread` and `read` answer with the same page:
 
 `{ "assistant": { "on", "agreed", "company": "Anthropic" }, "team": { "open", "nextOpensAt" }, "unread", "chat": null | { "id", "status", "messages": [{ "id", "sender", "text", "at", "reported", "name" }] } }`
@@ -2133,3 +2133,29 @@ Every route is about the signed-in account's own chat; there is no chat id. All 
 The person must be told, before the first question to the assistant, that a computer answers and that the question goes to
 Anthropic (`assistant.company`), and say yes. Notification `chat_reply` (`/contact`) goes out with each answer of the team.
 Staff side: `GET /app-chats?view=waiting|assistant|closed`, `GET /app-chats/waiting`, `GET /app-chats/numbers?days=` (CEO), `GET /app-chats/:id`, `POST /app-chats/:id/take|reply|close`.
+
+## 29. The shop on Google, and the agreement at the sign-up (27 Dec 2026)
+
+`GET /config` gives `shopSearch: true` while the server has a Google key, and `map.google: true` while the map pictures are Google's.
+**A place found with Google's search may be shown on a map only when `map.google` is true** (Google's rule); on the OpenStreetMap map
+the app shows the shop as words, with "Google Maps" beside it.
+
+| Route | What |
+|---|---|
+| `POST me/shop-search` | `{ text, sessionToken, latitude?, longitude? }` → up to 5 `suggestions` (`placeId`, `name`, `secondary`). The point is rounded to about 1 km and only puts near shops first |
+| `POST me/shop-search/pick` | `{ placeId, sessionToken }` → `latitude`, `longitude`, `address`, `shopNumber`, `street`, `area`, `city`, `pincode`, `mapsLink` |
+| `GET map-tiles/:z/:x/:y` | one picture of Google's map; public; 404 when there is none (no key, API off, the day's cap) |
+
+`POST me/register/business` takes the `mapsLink`: the shop is then known, and the shop check (§27) asks only for the photo
+(`placeName` is set; send `samePlace=true` with the photo).
+
+**Agreement at the sign-up.** The owner reads the business agreement (`GET /legal/documents/business_agreement?in=app`) on the last step of
+the sign-up and ticks it there. Right after the record is made the app opens its own agreement link and signs with the same text (`POST /consent/submit`
+with `textHash`, the hash of the text shown; 400 when the link holds another text: nothing is signed and the step stays on the home). No selfie or shop photo is asked for this
+signature, and no field visit is requested: the shop check still comes before the first payment. A manager cannot sign.
+
+`GET /legal/documents/business_agreement?in=app` also gives `signupPermissions[]` (`purpose`, `title`, `description`, `required`). They are asked
+apart from the agreement; `POST me/register/business` takes `permissions: [purpose]` and stores each as a consent with its notice version.
+
+`GET me/profiles/:id/people-counts` → `vacancies[]` (`vacancyId`, `suit`, `theyInterested`, `youInterested`, `both`) for the 10 newest live
+vacancies. Counts only; `suit` leaves out the people both sides said yes to, and is kept five minutes. 404 FEATURE_OFF with `app_jobs_and_people` off.

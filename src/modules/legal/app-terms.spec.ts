@@ -36,6 +36,17 @@ describe("the app's own terms wording (paid interviews)", () => {
     expect(t.html).not.toMatch(/\{\{/);
   });
 
+  it('business: nothing is promised that the app or the team does not do (legal check, 27 Dec 2026)', () => {
+    const { html } = render('business_agreement', true);
+    for (const promise of [
+      'attends your first interview', 'No candidates are shown until', 'by 8 PM the same day', 'Kannada, Hindi and English', 'by OTP', 'enters the OTP',
+      '2 or 3 matching candidates', 'verified job seekers', 'checked online', 'a GST invoice is created', 'plus GST)', 'only on our instructions',
+    ]) expect(html).not.toContain(promise);
+    for (const said of ['What Laboura does not promise', 'Data Protection Board of India', 'only the <strong>owner</strong>', 'Accepting in the Laboura app', 'TeleCMI']) expect(html).toContain(said);
+    // The agreement staff send is as it was.
+    expect(render('business_agreement', false).html).toContain('attends your first interview');
+  });
+
   it('the version is not raised, and the normal text is untouched', () => {
     for (const key of ['job_seeker_terms', 'business_agreement'] as const) {
       expect(render(key, true).version).toBe(LEGAL_DOCUMENT_VERSIONS[key]);

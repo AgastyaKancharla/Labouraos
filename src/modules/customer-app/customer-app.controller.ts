@@ -16,6 +16,7 @@ import { CustomerInterviewChangeService } from './customer-interview-change.serv
 import { CustomerProfileDetailsService } from './customer-profile-details.service';
 import { CustomerPermissionsService } from './customer-permissions.service';
 import { CustomerPhoneChangeService } from './customer-phone-change.service';
+import { CustomerShopSearchService } from './customer-shop-search.service';
 
 type Body_ = Record<string, unknown>;
 
@@ -39,6 +40,7 @@ export class CustomerAppController {
     private readonly profileDetails: CustomerProfileDetailsService,
     private readonly phoneChange: CustomerPhoneChangeService,
     private readonly permissions: CustomerPermissionsService,
+    private readonly shops: CustomerShopSearchService,
   ) {}
 
   /** "Edit my details" (owner, 6 Dec 2026): the profile's own details and which are locked, and why. */
@@ -137,6 +139,22 @@ export class CustomerAppController {
   @CustomerRoute()
   placesAround(@Query('lat') lat?: string, @Query('lng') lng?: string) {
     return this.options.placesAround(lat, lng);
+  }
+
+  /** Business sign-up (27 Dec 2026): shops on Google by name, near the point if one is given. */
+  @Post('me/shop-search')
+  @CustomerRoute()
+  @HttpCode(200)
+  shopSearch(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_) {
+    return this.shops.search(me.accountId, body ?? {});
+  }
+
+  /** The picked shop's address and pin, for the owner to check and correct. */
+  @Post('me/shop-search/pick')
+  @CustomerRoute()
+  @HttpCode(200)
+  shopPick(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_) {
+    return this.shops.pick(me.accountId, body ?? {});
   }
 
   @Get('me/form-options')

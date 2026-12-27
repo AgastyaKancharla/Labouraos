@@ -1,3 +1,4 @@
+import { BUSINESS_SIGNUP_NOTICE_VERSION, BUSINESS_SIGNUP_PERMISSIONS } from '../legal/legal-document.service';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -386,6 +387,14 @@ export class CustomerRegistrationService {
       : 'supervisor';
     const profileId = await this.newProfile(accountId, { kind: 'business', businessId: created.id, role });
     const trackerId = await this.markRegistered(accountId, 'business', 'business', created.id);
+    // What he ticked under "Your data" on the last page, each with the words he saw (BUSINESS_SIGNUP_PERMISSIONS). An older app sends none.
+    const ticked = Array.isArray(body.permissions) ? body.permissions : [];
+    for (const permission of BUSINESS_SIGNUP_PERMISSIONS) {
+      if (!ticked.includes(permission.purpose)) continue;
+      await this.prisma.consent.create({
+        data: { subjectType: 'business', subjectId: created.id, purpose: permission.purpose, noticeVersion: BUSINESS_SIGNUP_NOTICE_VERSION, language: 'en', method: 'in_app', granted: true, grantedAt: this.clock.now() },
+      });
+    }
     if (referralCode) {
       await this.prisma.signupTracker.update({ where: { id: trackerId }, data: { referralCode: referralCode.trim().toUpperCase() } });
     }

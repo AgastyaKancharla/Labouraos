@@ -343,11 +343,18 @@ export class ConsentLinkService {
   ) {}
 
   /** Does THIS agreement link still ask for the owner's selfie and shop photo before signing? */
-  private async ownerPhotosRequired(record: { onboardingOnly?: boolean; businessId: string }): Promise<boolean> {
+  private async ownerPhotosRequired(record: { onboardingOnly?: boolean; businessId: string; issuedTo?: string | null }): Promise<boolean> {
+    // Owner, 27 Dec 2026: in the app the agreement is read and signed at the sign-up. The shop check, with its live photo, still comes before the first payment.
+    if (await this.signsInApp(record)) return false;
     // 26 Dec 2026: the shop check in the Laboura app (its own live photo, or staff's call) comes before the agreement there.
     const business = await this.prisma.business.findUnique({ where: { id: record.businessId }, select: { appCheckStatus: true } });
     if (business?.appCheckStatus) return false;
     return this.registrationSteps ? this.registrationSteps.requiredForAgreementLink(record.onboardingOnly ? { onboardingOnly: true } : {}) : true;
+  }
+
+  /** The owner signs inside the Laboura app while its paid interviews are on: the app's own wording and its own shop check. */
+  private async signsInApp(record: { issuedTo?: string | null }): Promise<boolean> {
+    return isAppIssuedLink({ issuedTo: record.issuedTo }) && (await this.legal.appInterviewsOn());
   }
 
   setTtlMs(ttlMs: number) {
@@ -1415,6 +1422,8 @@ export class ConsentLinkService {
     }
     const signedName = dto.signedName?.trim();
     if (!signedName) throw new BadRequestException('signedName is required');
+    // The app shows the text at the sign-up, before this link exists, and sends its hash: another text is never signed.
+    if (dto.textHash && dto.textHash !== record.agreement.termsHash) throw new BadRequestException(TERMS_TEXT_CHANGED_MESSAGE);
     // 25 Nov (rev 211, B1): both owner photos first — before the code is used up.
     // Owner, 21 Dec 2026: not on a call-centre agreement link while the selfie/ID switch is off.
     if (await this.ownerPhotosRequired(record)) await this.assertOwnerPhotosTaken(record.businessId);
@@ -1525,7 +1534,9 @@ export class ConsentLinkService {
     });
 
     await this.publicLinks.markUsed(record.token, signedAt);
-    await this.businessVerificationService.advanceToPendingTlCheckIfReady(business.id);
+    // Signed at the sign-up in the app, before the shop check: the business is checked when that is done (AppShopCheckService),
+    // so no field agent is sent out for every sign-up.
+    if (business.appCheckStatus === 'passed' || !(await this.signsInApp(record))) await this.businessVerificationService.advanceToPendingTlCheckIfReady(business.id);
     // Honest names: "by OTP" only when a code was typed. With no code the row says the owner signed on his link and how
     // his number was proved (ids and field names only; the receipt below says whether it went).
     const receipt = proof ? await this.sendAgreementReceipt(business.id, record.businessPhone, { signedName, version: record.agreement.version, signedAtIst: formatIstDateTime(signedAt) }) : null;
