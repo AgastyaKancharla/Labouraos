@@ -126,7 +126,12 @@ export class CustomerLinkingService {
    * account's. Active: it stays where it is.
    */
   private async joinOne(tx: Tx, rows: ReadonlyArray<{ id: string; status: string }>, data: Prisma.CustomerProfileUncheckedCreateInput): Promise<{ id: string } | null> {
-    if (rows.length === 0) return createOrSkip(() => tx.customerProfile.create({ data }));
+    if (rows.length === 0) {
+      // Every field named here, not the object passed on (prisma-write-check.spec.ts).
+      return createOrSkip(() => tx.customerProfile.create({
+        data: { accountId: data.accountId, kind: data.kind, jobSeekerId: data.jobSeekerId, referralId: data.referralId, role: data.role, linkedVia: data.linkedVia },
+      }));
+    }
     const [cut] = rows;
     if (cut!.status !== 'revoked') return null;
     const revived = await tx.customerProfile.updateMany({

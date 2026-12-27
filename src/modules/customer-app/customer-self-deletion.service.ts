@@ -97,10 +97,6 @@ export class CustomerSelfDeletionService {
   ): Promise<{ id: string; createdAt: Date } | null> {
     const now = this.clock.now();
     const reason = typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 300) : null;
-    const data = {
-      status: 'in_progress', proof: facts.proof, guaranteeRunning: facts.guaranteeRunning,
-      refundLossAcknowledged: facts.acknowledged, refundOwedAtRequest: false, otpVerifiedAt: now,
-    };
     const request = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`customer-deletion:${accountId}`}))`);
       const open = await tx.customerDeletionRequest.findFirst({
@@ -108,10 +104,23 @@ export class CustomerSelfDeletionService {
         select: { id: true, status: true, createdAt: true },
       });
       if (open) {
-        const claimed = await tx.customerDeletionRequest.updateMany({ where: { id: open.id, status: 'requested' }, data });
+        const claimed = await tx.customerDeletionRequest.updateMany({
+          where: { id: open.id, status: 'requested' },
+          data: {
+            status: 'in_progress', proof: facts.proof, guaranteeRunning: facts.guaranteeRunning,
+            refundLossAcknowledged: facts.acknowledged, refundOwedAtRequest: false, otpVerifiedAt: now,
+          },
+        });
         if (claimed.count !== 1) return null;
       }
-      const row = open ?? await tx.customerDeletionRequest.create({ data: { accountId, reason, createdAt: now, ...data }, select: { id: true, createdAt: true } });
+      const row = open ?? await tx.customerDeletionRequest.create({
+        data: {
+          accountId, reason, createdAt: now,
+          status: 'in_progress', proof: facts.proof, guaranteeRunning: facts.guaranteeRunning,
+          refundLossAcknowledged: facts.acknowledged, refundOwedAtRequest: false, otpVerifiedAt: now,
+        },
+        select: { id: true, createdAt: true },
+      });
       // As a waiting request does: other phones out, no push token on any.
       await tx.customerAccount.update({ where: { id: accountId }, data: { status: 'deletion_requested' } });
       await tx.customerSession.updateMany({ where: { accountId, revokedAt: null, id: { not: sessionId } }, data: { revokedAt: now, endedReason: 'deleted' } });
