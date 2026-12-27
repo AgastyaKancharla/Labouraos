@@ -34,7 +34,7 @@ export const contactOutcomesEn = {
   'co.sweep.logout': 'Continue to log out',
   'co.sweep.hint': 'Tap one outcome per chat. You can also do it later.',
   'co.sweep.reasonFor': 'Pick a reason',
-  'co.leads.title': 'People who contacted us today',
+  'co.leads.title': 'Leads today',
   'co.leads.from': 'From',
   'co.leads.to': 'To',
   'co.leads.byAgent': 'By agent',
@@ -79,6 +79,6 @@ export const contactOutcomesEn = {
   'co.chips.change': 'Change',
   'co.chips.keep': 'Keep it',
   'co.chips.changed': 'Outcome changed.',
-  'screen.CO-LeadsToday': 'People who contacted us today',
-  'screen.C-Contacted': 'People who contacted us',
+  'screen.CO-LeadsToday': 'Leads today',
+  'screen.C-Contacted': 'Leads',
 } as const;

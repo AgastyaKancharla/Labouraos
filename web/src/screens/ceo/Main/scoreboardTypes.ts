@@ -23,7 +23,37 @@ export interface ScoreboardData {
   couldNotCloseDetail?: LeadBreakdown;
   /** Added 27 Dec 2026 (B09): the same people split by how they reached us, new or came before, answered or waiting, and how they FIRST reached us. Absent from an older server. */
   contactSplit?: ContactSplit;
+  /** Added 27 Dec 2026: the Leads tile (WhatsApp, calls, both, answered or not, the funnel). Counts of people only. Absent from an older server. */
+  leadsBox?: LeadsBox;
+  /** Added 27 Dec 2026: the people waiting on us right now, ALL days (not the chosen days). Counts of people only. Absent from an older server. */
+  needsUsNow?: NeedsUsNow;
 }
+
+/** GET /ceo/scoreboard → leadsBox. WhatsApp + calls.total - both = leads. Every number is the length of the list it opens (GET /ceo/scoreboard/contacts?line=…). */
+export interface LeadsBox {
+  leads: number;
+  answered: number;
+  notAnswered: number;
+  whatsapp: { total: number; answered: number; notAnswered: number };
+  calls: { total: number; missed: number; calledBack: number; notCalledBack: number; pickedUp: number };
+  both: number;
+  contactedBefore: number;
+  funnel: { leads: number; registered: number; paid: number; meeting: number; selected: number; joined: number };
+}
+
+/** GET /ceo/scoreboard → needsUsNow. chats + missedCalls - both = total. Each opens its list (GET /ceo/scoreboard/contacts?needs=all|chat|missed|both). */
+export interface NeedsUsNow {
+  total: number;
+  chats: number;
+  missedCalls: number;
+  both: number;
+  oldestSince: string | null;
+}
+
+/** What a person waits for right now. */
+export type WaitingFor = 'reply' | 'call_back' | 'both';
+export type LeadLine = 'whatsapp' | 'calls' | 'both' | 'wa_answered' | 'wa_waiting' | 'missed' | 'called_back' | 'not_called_back' | 'picked_up';
+export type LeadStep = 'registered' | 'paid' | 'meeting' | 'selected' | 'joined';
 
 /** How they first reached us, measured from what the software saved. */
 export type FirstReach = 'meta_ad' | 'whatsapp' | 'missed_call' | 'picked_up_call' | 'customer_app' | 'field_visit' | 'referral_link';
@@ -46,7 +76,9 @@ export interface ContactRow {
   firstAt: string;
   channel: ContactChannel;
   isNew: boolean;
+  /** Strict: nobody of ours owes this person a reply or a call back. */
   answered: boolean;
+  waitingFor: WaitingFor | null;
   firstReach: FirstReach;
   kind: 'job_seeker' | 'business' | null;
   record: { type: 'job_seeker' | 'business'; id: string; code: string } | null;
@@ -54,10 +86,29 @@ export interface ContactRow {
   paid: boolean;
 }
 export interface ContactList {
+  scope?: 'range';
   from: string;
   to: string;
   count: number;
   people: ContactRow[];
+}
+
+/** One person in the "Needs us now" list: everyone waiting on us, all days, oldest first. */
+export interface NeedRow {
+  id: string;
+  phone: string | null;
+  name: string | null;
+  since: string;
+  waitingFor: WaitingFor;
+  kind: 'job_seeker' | 'business' | null;
+  record: { type: 'job_seeker' | 'business'; id: string; code: string } | null;
+}
+export interface NeedsList {
+  scope: 'needs';
+  from: string;
+  to: string;
+  count: number;
+  people: NeedRow[];
 }
 
 export type LeadAgeGroup = 'today' | 'yesterday' | 'days_2_7' | 'older';

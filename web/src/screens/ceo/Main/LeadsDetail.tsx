@@ -6,7 +6,7 @@ import './LeadsDetail.css';
 
 /**
  * The box under the eight numbers when the CEO taps Leads or Could not close (owner, 23 Dec 2026): how many people, how many
- * touched and not touched, how long ago they first reached us, how, and what they want. Every line says in plain words what it
+ * answered and not answered, how long ago they first reached us, how, and what they want. Every line says in plain words what it
  * counts. Counts of people only: no rupees and no phone numbers.
  */
 
@@ -32,12 +32,11 @@ function Section({ title, what, children, testId }: { title: string; what: strin
   );
 }
 
-export function LeadsDetail({ kind, data, range, newLeads, now, listHref, onClose }: {
+export function LeadsDetail({ kind, data, range, now, listHref, onClose }: {
   kind: 'leads' | 'not-closed';
   data: LeadBreakdown;
   /** "1–23 Dec" */
   range: string;
-  newLeads?: number;
   now: Date;
   listHref: string;
   onClose: () => void;
@@ -51,7 +50,7 @@ export function LeadsDetail({ kind, data, range, newLeads, now, listHref, onClos
       <div className="ld-head">
         <div>
           <h3 className="ld-title">{sb(kind === 'leads' ? 'sb8.leadsTitle' : 'sb8.notClosedTitle', { range })}</h3>
-          <p className="ld-what">{kind === 'leads' ? sb('sb8.leadsWhat', { new: newLeads ?? 0 }) : sb('sb8.notClosedWhat')}</p>
+          <p className="ld-what">{kind === 'leads' ? sb('sb8.leadsWhat') : sb('sb8.notClosedWhat')}</p>
         </div>
         <button type="button" className="btn" onClick={onClose}>
           {sb('sb8.close')}

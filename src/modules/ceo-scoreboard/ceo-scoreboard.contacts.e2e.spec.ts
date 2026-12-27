@@ -7,7 +7,8 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { encryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { CeoScoreboardClock } from './ceo-scoreboard.clock';
-import { CONTACT_CHANNELS, FIRST_REACH, TOLD_NO_RECORD } from './contact-split';
+import { CONTACT_CHANNELS, FIRST_REACH, LEAD_LINES, LEAD_STEPS, TOLD_NO_RECORD } from './contact-split';
+import { NEEDS_FILTERS } from './needs-us-now';
 
 /**
  * B09, "People who contacted us: the split, and where they really came from" (owner, 27 Dec 2026). A tiny data set on a day
@@ -53,7 +54,7 @@ describe('B09: people who contacted us, the split and how they first reached us'
 
   async function chat(p: string, day: string, hhmm: string, ad?: { at: Date }) {
     const c = await prisma.whatsAppConversation.create({
-      data: { phone: p, status: 'open', openedAt: at(day, hhmm), lastInboundAt: at(day, hhmm), ...(ad ? { adSourceId: `ad-${tag}`, adHeadline: 'Jobs', adAt: ad.at } : {}) },
+      data: { phone: p, status: 'open', openedAt: at(day, hhmm), lastInboundAt: at(day, hhmm), waitingSince: at(day, hhmm), ...(ad ? { adSourceId: `ad-${tag}`, adHeadline: 'Jobs', adAt: ad.at } : {}) },
     });
     convIds.push(c.id);
     await prisma.whatsAppMessage.create({ data: { conversationId: c.id, direction: 'in', kind: 'text', status: 'received', createdAt: at(day, hhmm), body: 'hi' } as never });
@@ -64,10 +65,16 @@ describe('B09: people who contacted us, the split and how they first reached us'
   }
   async function staffReply(conversationId: string, day: string, hhmm: string) {
     await prisma.whatsAppMessage.create({ data: { conversationId, direction: 'out', kind: 'text', status: 'sent', body: 'hello', sentByStaffId: ceoId, createdAt: at(day, hhmm) } as never });
+    await prisma.whatsAppConversation.update({ where: { id: conversationId }, data: { waitingSince: null } }); // a person on staff replied: the wait ends
+  }
+  /** The software (the details bot, an automatic reply) wrote back: it never ends the wait. */
+  async function softwareReply(conversationId: string, day: string, hhmm: string) {
+    await prisma.whatsAppMessage.create({ data: { conversationId, direction: 'out', kind: 'auto', status: 'sent', body: 'auto', sentByStaffId: null, createdAt: at(day, hhmm) } as never });
   }
   async function missed(p: string, day: string, hhmm: string) {
     const t = await prisma.callbackTask.create({ data: { callId: `b9_${tag}_${taskIds.length}`, phone: p, createdAt: at(day, hhmm) } });
     taskIds.push(t.id);
+    return t;
   }
   async function pickedUp(p: string | null, day: string, hhmm: string) {
     const c = await prisma.callRecord.create({
@@ -103,8 +110,9 @@ describe('B09: people who contacted us, the split and how they first reached us'
     // A: wrote from a Meta ad click AND rang (missed): "both"; an agent answered.
     who.A = phone();
     const aConv = await chat(who.A, DAY, '10:00', { at: at(DAY, '10:00') });
-    await missed(who.A, DAY, '11:00');
+    const aTask = await missed(who.A, DAY, '11:00');
     await staffReply(aConv.id, DAY, '10:30');
+    await prisma.callbackTask.update({ where: { id: aTask.id }, data: { status: 'completed' } }); // an agent called A back
     // B: wrote, no ad; nobody answered: "WhatsApp".
     who.B = phone();
     await chat(who.B, DAY, '10:30');
@@ -119,6 +127,7 @@ describe('B09: people who contacted us, the split and how they first reached us'
     const eConv = await chat(who.E, BEFORE, '09:00');
     await prisma.whatsAppConversation.update({ where: { id: eConv.id }, data: { adSourceId: `ad-${tag}`, adAt: at(DAY, '09:30') } });
     await again(eConv.id, DAY, '09:30');
+    await prisma.whatsAppConversation.update({ where: { id: eConv.id }, data: { waitingSince: at(DAY, '09:30') } }); // E wrote last: waiting
     // F: a job seeker made through a referral partner a long time ago, writes now; told the agent "walk_in"; paid in the day.
     who.F = phone();
     await chat(who.F, DAY, '13:00');
@@ -147,6 +156,24 @@ describe('B09: people who contacted us, the split and how they first reached us'
     who.K = phone();
     await missed(who.K, BEFORE, '10:00');
     await pickedUp(who.K, DAY, '16:00');
+    // L: wrote on WhatsApp AND a call we picked up (no missed call). THE live bug: it used to sit under "only wrote on WhatsApp".
+    who.L = phone();
+    await chat(who.L, DAY, '17:00');
+    await pickedUp(who.L, DAY, '17:10');
+    // M: wrote, and only the software (the bot) wrote back: still waiting for a person.
+    who.M = phone();
+    const mConv = await chat(who.M, DAY, '17:20');
+    await softwareReply(mConv.id, DAY, '17:21');
+    // N: wrote (waiting) AND rang with nobody picking up (not called back): waiting for a reply and a call back, counted once.
+    who.N = phone();
+    await chat(who.N, DAY, '17:40');
+    await missed(who.N, DAY, '17:45');
+    // O: a banned job seeker who wrote, rang (missed) and was picked up: counted nowhere (not a lead, not on Needs us now).
+    who.O = phone();
+    await chat(who.O, DAY, '18:00');
+    await missed(who.O, DAY, '18:05');
+    await pickedUp(who.O, DAY, '18:10');
+    await seeker(who.O, { status: 'banned' });
   }, 120000);
 
   afterAll(async () => {
@@ -171,11 +198,12 @@ describe('B09: people who contacted us, the split and how they first reached us'
 
   it('the Home number is the split: WhatsApp + call + both + picked-up-only = contacted, and the same people open as the list', async () => {
     const d = await board();
-    // A, B, C, D, E, F, G, H, I (unreadable call) and K = 10 people; the chat on the next day is not.
-    expect(d.leads).toBe(10);
+    // A, B, C, D, E, F, G, H, I (unreadable call), K, L, M and N = 13 people; the chat on the next day is not.
+    expect(d.leads).toBe(13);
     const s = d.contactSplit;
     expect(s.contacted).toBe(d.leads);
-    expect(s.byChannel).toEqual({ whatsapp: 5, call: 1, both: 1, pickedUpOnly: 3 });
+    // L wrote and was picked up: in "both" (the 27 Dec fix), together with A and N.
+    expect(s.byChannel).toEqual({ whatsapp: 6, call: 1, both: 3, pickedUpOnly: 3 });
     expect(s.byChannel.whatsapp + s.byChannel.call + s.byChannel.both + s.byChannel.pickedUpOnly).toBe(s.contacted);
     expect((await list()).count).toBe(d.leads);
   });
@@ -188,6 +216,7 @@ describe('B09: people who contacted us, the split and how they first reached us'
     expect(s.state.answered + s.state.waiting).toBe(s.contacted);
     expect(s.state.answered).toBe(d.leadsDetail.touched);
     expect(s.state.waiting).toBe(d.leadsDetail.notTouched);
+    expect(s.state).toEqual({ answered: 4, waiting: 9 }); // answered: A (replied, called back), D, I, K (we picked up); M only had the bot, so M waits
     expect(s.novelty.cameBefore).toBe(2); // E wrote the day before, K rang the day before
   });
 
@@ -216,9 +245,9 @@ describe('B09: people who contacted us, the split and how they first reached us'
     expect(s.firstReached.map((r: { reach: string }) => r.reach)).toEqual([...FIRST_REACH]);
     expect(s.firstReached.reduce((sum: number, r: { contacted: number }) => sum + r.contacted, 0)).toBe(s.contacted);
     expect(row('meta_ad')).toMatchObject({ contacted: 1 }); // A only: E's ad click arrived after its first message
-    expect(row('whatsapp')).toMatchObject({ contacted: 2 }); // B and E
+    expect(row('whatsapp')).toMatchObject({ contacted: 5 }); // B, E, L, M and N (their chat came before any call)
     expect(row('missed_call')).toMatchObject({ contacted: 2 }); // C and K
-    expect(row('picked_up_call')).toMatchObject({ contacted: 2 }); // D and the unreadable call
+    expect(row('picked_up_call')).toMatchObject({ contacted: 2 }); // D and the unreadable call (L's chat came first)
     expect(row('customer_app')).toMatchObject({ contacted: 1 }); // H
     expect(row('field_visit')).toMatchObject({ contacted: 1, registered: 1 }); // G
     expect(row('referral_link')).toMatchObject({ contacted: 1, registered: 1, paid: 1 }); // F
@@ -246,9 +275,95 @@ describe('B09: people who contacted us, the split and how they first reached us'
     expect(JSON.stringify(all)).not.toMatch(/paise|amount|rupee/i);
   });
 
+  it('the Leads tile: WhatsApp + Calls - Both = Leads, the picked-up-and-wrote person is in all three, and every line equals its list', async () => {
+    const box = (await board()).leadsBox;
+    expect(box.leads).toBe(13);
+    expect(box.whatsapp).toEqual({ total: 9, answered: 1, notAnswered: 8 });
+    expect(box.calls).toEqual({ total: 7, missed: 3, calledBack: 1, notCalledBack: 2, pickedUp: 4 });
+    expect(box.both).toBe(3);
+    expect(box.whatsapp.total + box.calls.total - box.both).toBe(box.leads);
+    expect(box.answered + box.notAnswered).toBe(box.leads);
+    expect(box.answered).toBe(4);
+    const count = async (query: string) => (await list(query)).count;
+    expect(await count('')).toBe(box.leads);
+    expect(await count('&line=whatsapp')).toBe(box.whatsapp.total);
+    expect(await count('&line=wa_answered')).toBe(box.whatsapp.answered);
+    expect(await count('&line=wa_waiting')).toBe(box.whatsapp.notAnswered);
+    expect(await count('&line=calls')).toBe(box.calls.total);
+    expect(await count('&line=missed')).toBe(box.calls.missed);
+    expect(await count('&line=called_back')).toBe(box.calls.calledBack);
+    expect(await count('&line=not_called_back')).toBe(box.calls.notCalledBack);
+    expect(await count('&line=picked_up')).toBe(box.calls.pickedUp);
+    expect(await count('&line=both')).toBe(box.both);
+    expect(await count('&state=answered')).toBe(box.answered);
+    expect(await count('&state=waiting')).toBe(box.notAnswered);
+    expect(await count('&novelty=came_before')).toBe(box.contactedBefore);
+    const both = (await list('&line=both')).people;
+    expect(byPhone(both, who.L)).toMatchObject({ channel: 'both' }); // wrote, and we picked up their call
+    expect(byPhone((await list('&line=whatsapp')).people, who.L)).toBeTruthy();
+    expect(byPhone((await list('&line=calls')).people, who.L)).toBeTruthy();
+    expect(LEAD_LINES).toHaveLength(9);
+  });
+
+  it('a banned person is not a lead and does not need us: not in any line, not in the Needs us now list', async () => {
+    const all = (await list()).people;
+    expect(byPhone(all, who.O)).toBeUndefined();
+    expect((await board()).leads).toBe(13);
+    const needsAll = (await get(`/ceo/scoreboard/contacts?from=${DAY}&to=${DAY}&needs=all`, 'CEO').expect(200)).body.people as { phone: string }[];
+    expect(needsAll.find((r) => r.phone === who.O)).toBeUndefined();
+  });
+
+  it('Answered is strict: a bot reply does not answer, a person on staff does, a call back does', async () => {
+    const all = (await list()).people;
+    expect(byPhone(all, who.M)).toMatchObject({ answered: false, waitingFor: 'reply' }); // only the bot wrote back
+    expect(byPhone(all, who.A)).toMatchObject({ answered: true, waitingFor: null }); // a person replied and called back
+    expect(byPhone(all, who.C)).toMatchObject({ answered: false, waitingFor: 'call_back' });
+    expect(byPhone(all, who.N)).toMatchObject({ answered: false, waitingFor: 'both' });
+    expect(byPhone(all, who.D)).toMatchObject({ answered: true });
+    expect(byPhone(all, who.L)).toMatchObject({ answered: false, waitingFor: 'reply' }); // picked up, but their chat still waits
+  });
+
+  it('the funnel steps are counts of these leads and equal their lists', async () => {
+    const f = (await board()).leadsBox.funnel;
+    expect(f).toMatchObject({ leads: 13, registered: 2, paid: 1, meeting: 0, selected: 0, joined: 0 }); // F and G have a record; F paid
+    for (const step of LEAD_STEPS) expect((await list(`&step=${step}`)).count).toBe(f[step]);
+  });
+
+  it('Needs us now: all days, a person in both counted once, and every number equals its list', async () => {
+    const d = await board();
+    const strip = d.needsUsNow;
+    expect(strip.chats + strip.missedCalls - strip.both).toBe(strip.total);
+    const needs = async (kind: string) => (await get(`/ceo/scoreboard/contacts?from=${DAY}&to=${DAY}&needs=${kind}`, 'CEO').expect(200)).body;
+    const all = await needs('all');
+    expect(all.scope).toBe('needs');
+    expect(all.count).toBe(strip.total);
+    expect((await needs('chat')).count).toBe(strip.chats);
+    expect((await needs('missed')).count).toBe(strip.missedCalls);
+    expect((await needs('both')).count).toBe(strip.both);
+    const waiting = (kind: string) => needs(kind).then((r) => r.people as { phone: string; waitingFor: string }[]);
+    // N is waiting for a reply AND a call back: one row, "both". C only a call back. B only a reply. K's missed call from the day before is still open (all days).
+    const allRows = await waiting('all');
+    expect(allRows.filter((r) => r.phone === who.N)).toHaveLength(1);
+    expect(allRows.find((r) => r.phone === who.N)?.waitingFor).toBe('both');
+    expect(allRows.find((r) => r.phone === who.C)?.waitingFor).toBe('call_back');
+    expect(allRows.find((r) => r.phone === who.B)?.waitingFor).toBe('reply');
+    expect(allRows.find((r) => r.phone === who.K)?.waitingFor).toBe('call_back');
+    // answered people are not on the list
+    for (const p of [who.A, who.D]) expect(allRows.find((r) => r.phone === p)).toBeUndefined();
+    expect(allRows.find((r) => r.phone === who.N)).toBeTruthy();
+    expect((await waiting('both')).map((r) => r.phone)).toContain(who.N);
+    // it ignores the days chosen: another day gives the same strip
+    const other = (await get(`/ceo/scoreboard?from=${BEFORE}&to=${BEFORE}`, 'CEO').expect(200)).body.needsUsNow;
+    expect(other.total).toBe(strip.total);
+    expect(JSON.stringify(all)).not.toMatch(/paise|amount|rupee/i);
+    expect(NEEDS_FILTERS).toHaveLength(4);
+  });
+
   it('is for the CEO only, and refuses a filter it does not know', async () => {
     for (const key of ['MGR', 'TL', 'CA', 'FIN']) await get(`/ceo/scoreboard/contacts?from=${DAY}&to=${DAY}`, key).expect(403);
     await get(`/ceo/scoreboard/contacts?from=${DAY}&to=${DAY}&channel=sms`, 'CEO').expect(400);
     await get(`/ceo/scoreboard/contacts?from=${DAY}&to=${DAY}&reach=tv`, 'CEO').expect(400);
+    await get(`/ceo/scoreboard/contacts?from=${DAY}&to=${DAY}&line=everyone`, 'CEO').expect(400);
+    await get(`/ceo/scoreboard/contacts?from=${DAY}&to=${DAY}&needs=some`, 'CEO').expect(400);
   });
 });

@@ -51,7 +51,7 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
   const get = (path: string, key: string) => request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${tokens[key]}`);
 
   async function chat(p: string, day: string, hhmm: string, botAnswers?: Record<string, string>) {
-    const c = await prisma.whatsAppConversation.create({ data: { phone: p, status: 'open', openedAt: at(day, hhmm), lastInboundAt: at(day, hhmm), botAnswers } });
+    const c = await prisma.whatsAppConversation.create({ data: { phone: p, status: 'open', openedAt: at(day, hhmm), lastInboundAt: at(day, hhmm), waitingSince: at(day, hhmm), botAnswers } });
     convIds.push(c.id);
     await prisma.whatsAppMessage.create({ data: { conversationId: c.id, direction: 'in', kind: 'text', status: 'received', createdAt: at(day, hhmm), body: 'hi' } as never });
     return c;
@@ -59,6 +59,9 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
   /** A message from the chat to the person: `staff` = an agent wrote it, else the software did (auto reply, bot). */
   async function sent(conversationId: string, day: string, hhmm: string, who: 'staff' | 'software', status = 'sent') {
     await prisma.whatsAppMessage.create({ data: { conversationId, direction: 'out', kind: who === 'staff' ? 'text' : 'auto', status, body: 'hello', sentByStaffId: who === 'staff' ? ceoId : null, createdAt: at(day, hhmm) } as never });
+    // A person on staff who really sent a reply ends the wait (as the inbox does); a bot or automatic message, or a failed one, does not.
+    // A reply sent BEFORE the person's last message does not end the wait (they wrote last).
+    if (who === 'staff' && status !== 'failed') await prisma.whatsAppConversation.updateMany({ where: { id: conversationId, waitingSince: { lte: at(day, hhmm) } }, data: { waitingSince: null } });
   }
   /** A call a staff member made to the number. */
   async function outboundCall(p: string, day: string, hhmm: string) {
@@ -113,13 +116,15 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
     //      E chat that is old (first contact the day before), F pays that day, G (chat the day after: other day) ----
     const A = phone(), B = phone(), C = phone(), D = phone(), E = phone(), F = phone(), G = phone();
     await chat(A, DAY, '10:00');
-    await missed(A, DAY, '11:00');
+    const aTask = await missed(A, DAY, '11:00');
     await inboundCall(A, DAY, '12:00');
+    await prisma.callbackTask.update({ where: { id: aTask.id }, data: { status: 'completed' } }); // we reached A on the call: not waiting for a call back
     const bConv = await chat(B, DAY, '10:30');
     await missed(C, DAY, '10:40');
     await inboundCall(D, DAY, '10:50');
     const eConv = await chat(E, '2031-04-14', '09:00');
     await prisma.whatsAppMessage.create({ data: { conversationId: eConv.id, direction: 'in', kind: 'text', status: 'received', createdAt: at(DAY, '09:30'), body: 'again' } as never });
+    await prisma.whatsAppConversation.update({ where: { id: eConv.id }, data: { waitingSince: at(DAY, '09:30') } }); // E wrote last: waiting again
     await chat(F, DAY, '13:00');
     await chat(G, NEXT, '09:00');
 
@@ -136,8 +141,9 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
     const trade = await prisma.trade.create({ data: { name: tradeName, nameKey: `sb-${tag.toLowerCase()}`, salaryMinPaise: 1200000, salaryMaxPaise: 2000000 } });
     tradeIds.push(trade.id);
     const H = phone(), I = phone(), J = phone(), K = phone(), L = phone();
-    await missed(H, '2031-04-12', '10:00'); // H: missed call, called back by an agent
+    const hTask = await missed(H, '2031-04-12', '10:00'); // H: missed call, called back by an agent
     await outboundCall(H, '2031-04-12', '11:00');
+    await prisma.callbackTask.update({ where: { id: hTask.id }, data: { status: 'completed' } });
     const iSeeker = await seeker(I); // I: chat 13 days ago, a job seeker we know, trade Cook; nobody answered
     await prisma.jobSeekerTrade.create({ data: { jobSeekerId: iSeeker.id, trade: 'Cook', isPrimary: true } });
     await chat(I, '2031-04-03', '09:00');
@@ -152,6 +158,7 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
     // B said fee too high (agent outcome); E has no outcome.
     const o = await prisma.contactOutcome.create({ data: { channel: 'whatsapp', conversationId: bConv.id, staffId: ceoId, outcome: 'not_interested', reasons: ['fee_too_high'], createdAt: at(DAY, '15:00'), openedAt: at(DAY, '10:30') } });
     outcomeIds.push(o.id);
+    await prisma.whatsAppConversation.update({ where: { id: bConv.id }, data: { status: 'closed', waitingSince: null } }); // recording the outcome closed B's chat: handled
 
     // ---- closed: F's Rs 499 on DAY; a refund on DAY and a Rs 499 on the next day are not counted ----
     const fSeeker = await seeker(F);
@@ -254,8 +261,9 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
     expectAddsUp(d);
     expectAddsUp(res.body.couldNotCloseDetail);
     expect(d.total).toBe(res.body.leads);
-    // A (staff reply + answered call), B (an outcome was recorded), D (answered call) are touched; C (missed call, nobody called back),
-    // E (a staff message from the day BEFORE does not count), F (only the software wrote; a staff message that failed) are not.
+    // Strict (27 Dec 2026): answered = nobody of ours owes them a reply or a call back right now.
+    // A (staff reply, and the missed call was reached), B (the chat was closed with an outcome), D (answered call) are answered; C (missed call, nobody called back),
+    // E (a staff message from the day BEFORE does not count: they wrote again and wait), F (only the software wrote; a staff message that failed) are waiting.
     expect(d).toMatchObject({ total: 6, touched: 3, notTouched: 3, needsUsNow: { count: 3 } });
     expect(d.needsUsNow.oldestWaitingSince).toBe(at(DAY, '09:30').toISOString()); // E, whose first contact in the range was 09:30
     // The clock says it is the 16th: everyone first reached us yesterday.
@@ -279,13 +287,13 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
     const d = res.body.leadsDetail;
     expectAddsUp(d);
     expectAddsUp(res.body.couldNotCloseDetail);
-    // Touched: A, B, D, H (an agent called), J (an agent replied), and E (in this wider range E's first contact is the 14th, so the agent's
-    // message of the 14th does count). Not: C, F, G, I, K (only the software wrote), L.
-    expect(d).toMatchObject({ total: 12, touched: 6, notTouched: 6, needsUsNow: { count: 6, oldestWaitingSince: at('2031-04-03', '09:00').toISOString() } });
+    // Answered: A, B, D, H (an agent called back), J (an agent replied). Waiting: C, E (wrote again after the agent's message), F, G, I, K (only the
+    // software wrote), L.
+    expect(d).toMatchObject({ total: 12, touched: 5, notTouched: 7, needsUsNow: { count: 7, oldestWaitingSince: at('2031-04-03', '09:00').toISOString() } });
     expect(d.byAge).toEqual([
       { group: 'today', total: 1, touched: 0, notTouched: 1 }, // G
       { group: 'yesterday', total: 5, touched: 3, notTouched: 2 }, // A B C D F
-      { group: 'days_2_7', total: 5, touched: 3, notTouched: 2 }, // E H J K L
+      { group: 'days_2_7', total: 5, touched: 2, notTouched: 3 }, // E H J K L: H and J answered
       { group: 'older', total: 1, touched: 0, notTouched: 1 }, // I
     ]);
     expect(d.bySource).toEqual([{ source: 'chat', count: 9 }, { source: 'missed_call', count: 2 }, { source: 'answered_call', count: 1 }]);
@@ -294,7 +302,7 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
     expect(d.byTrade.trades).toHaveLength(3);
     expect(d.byTrade.notKnown).toBe(9);
     // Could not close leaves out F only (F paid on the 15th).
-    expect(res.body.couldNotCloseDetail).toMatchObject({ total: 11, touched: 6, notTouched: 5 });
+    expect(res.body.couldNotCloseDetail).toMatchObject({ total: 11, touched: 5, notTouched: 6 });
   });
 
   it('a range of one day is the same as date, and a bad range is refused', async () => {

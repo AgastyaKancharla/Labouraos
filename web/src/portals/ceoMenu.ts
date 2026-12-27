@@ -33,7 +33,7 @@ export const CEO_HUBS: readonly Hub[] = [
     item: 'C-Reports',
     tabs: [
       { screen: 'C-Reports', label: 'Reports' },
-      { screen: 'CO-LeadsToday', label: 'People who contacted us today' },
+      { screen: 'CO-LeadsToday', label: 'Leads today' },
     ],
   },
   {

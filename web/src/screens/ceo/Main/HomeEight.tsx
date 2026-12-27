@@ -11,8 +11,8 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import type { HrToday } from '../../hr/_kit/today';
 import { CountsLine } from '../_kit/CountsLine';
 import type { CcMoney, CcVerticals } from './useCommandCenter';
-import { ContactSplitCard } from './ContactSplitCard';
 import { LeadsDetail } from './LeadsDetail';
+import { LeadsTile, NeedsUsNowStrip } from './LeadsTile';
 import './LeadsDetail.css';
 import type { ScoreboardData } from './scoreboardTypes';
 
@@ -22,7 +22,9 @@ type Q<T> = Pick<UseQueryResult<T>, 'data' | 'isPending' | 'isError'>;
  * The CEO's Home numbers (owner, 23 Dec 2026): the days chosen at the top of the page rule every one of them, and each opens the page behind it.
  * Six come from the CEO scoreboard; the rest come from the Command Center answers already on the page (27 Dec 2026: calls we made and
  * calls to us apart, the missed calls waiting as one number of people, staff as "3 of 5", and the bank money not linked yet).
- * Leads and Could not close open a detail box under the row instead (touched, not touched, age, how they came, what they want).
+ * Leads and Could not close open a detail box under the row instead (answered, not answered, age, how they came, what they want).
+ * 27 Dec 2026: Leads (was "People who contacted us") is its own tile with the "Needs us now" strip above it (LeadsTile.tsx); an older server
+ * that sends no `leadsBox` still gets the plain Leads number.
  * It replaced the old Scoreboard and the four "Today" tiles (the switch ceo_new_menu is gone); everything else on Home stays.
  */
 export function HomeEight({ verticals, today, period, money }: { verticals: Q<CcVerticals>; today: { hr: Q<HrToday> }; period: Period; money?: Q<CcMoney> }) {
@@ -44,9 +46,10 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
       : period.preset === 'custom'
         ? sb('sb8.eyebrowCustom', { range })
         : sb('sb8.eyebrowRange', { when: sb(period.preset === 'week' ? 'sb8.when.week' : 'sb8.when.month'), range });
+  const leadsBox = d?.leadsBox;
   const leadsDetail = d?.leadsDetail;
   const notClosedDetail = d?.couldNotCloseDetail;
-  const tiles: Array<{ id: string; label: string; value: string | number | undefined; foot: string; counts: string; screen: string; opens?: 'leads' | 'not-closed' }> = [
+  const allTiles: Array<{ id: string; label: string; value: string | number | undefined; foot: string; counts: string; screen: string; opens?: 'leads' | 'not-closed' }> = [
     {
       id: 'leads',
       label: sb('sb.leads'),
@@ -98,6 +101,8 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
       screen: 'C-Att-Live',
     },
   ];
+  // The Leads tile has its own component once the server sends `leadsBox`; the plain tile is the fallback while loading or for an older server.
+  const tiles = leadsBox ? allTiles.filter((t) => t.id !== 'leads') : allTiles;
   const detail = open === 'leads' ? leadsDetail : open === 'not-closed' ? notClosedDetail : undefined;
   return (
     <section className="lb-section" aria-labelledby="cc-home-eight" data-testid="ceo-home-eight">
@@ -105,6 +110,9 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
         {eyebrow}
       </div>
       {board.isError && <p role="alert">{sb('sb.error')}</p>}
+      {d?.needsUsNow && <NeedsUsNowStrip needs={d.needsUsNow} period={period} now={now} />}
+      {leadsBox && <LeadsTile box={leadsBox} period={period} detailOpen={open === 'leads'} onToggleDetail={() => setOpen(open === 'leads' ? null : 'leads')} />}
+      {leadsBox && open === 'leads' && detail && <LeadsDetail kind="leads" data={detail} range={range} now={now} listHref={`${to('C-Contacted')}?from=${period.from}&to=${period.to}`} onClose={() => setOpen(null)} />}
       <div className="ceo-minis">
         {tiles.map((tile) =>
           tile.opens ? (
@@ -123,7 +131,6 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
                 <CountsLine>{tile.counts}</CountsLine>
                 <span className="ceo-stage-foot">{sb('sb8.tapToOpen')}</span>
               </button>
-              {tile.id === 'leads' && d?.contactSplit && <ContactSplitCard split={d.contactSplit} period={period} />}
             </div>
           ) : (
             <Link key={tile.id} to={to(tile.screen)} className="stage ceo-stage-link" data-testid={`h8-${tile.id}`}>
@@ -135,7 +142,7 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
           ),
         )}
       </div>
-      {open && detail && <LeadsDetail kind={open} data={detail} range={range} newLeads={d?.newLeads} now={now} listHref={to('CO-LeadsToday')} onClose={() => setOpen(null)} />}
+      {open && detail && !(leadsBox && open === 'leads') && <LeadsDetail kind={open} data={detail} range={range} now={now} listHref={to('CO-LeadsToday')} onClose={() => setOpen(null)} />}
       {open && d && !detail && <p role="status">{sb('sb8.detailMissing')}</p>}
     </section>
   );

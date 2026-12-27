@@ -74,7 +74,6 @@ const REVIEWED_WITHOUT_HELPER = new Set<string>([
   'modules/ceo-portal/ceo-command-center.service.ts',
   'modules/ceo-portal/ceo-team.service.ts',
   'modules/ceo-portal/record-photos.service.ts',
-  'modules/ceo-scoreboard/ceo-scoreboard.service.ts',
   'modules/conduct/conduct.service.ts',
   'modules/contact-outcome/contact-outcome-report.service.ts',
   'modules/contact-summary/contact-summary.service.ts',
