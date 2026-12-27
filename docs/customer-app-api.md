@@ -2073,7 +2073,7 @@ when it is bought. With the switch `app_job_seekers_free` on, step 2 needs only 
 
 | Route | Who | Answer |
 |---|---|---|
-| `GET /me/profiles/:id/matches` | both | `matches[]`: `vacancyId`, `job`, `person { ref, name }` (business), `business { name, address, area, contactPerson, latitude, longitude }` (job seeker, once fixed), `meeting` or null. For the owner a paid `meeting` also has `moneyBack { paidAt, until, days, daysLeft }` until an interview took place (agreement clause 7.0; once for each position) |
+| `GET /me/profiles/:id/matches` | both | `matches[]`: `vacancyId`, `job`, `person { ref, name }` (business), `business { name, address, area, contactPerson, latitude, longitude }` (job seeker, once fixed), `meeting` or null |
 | `GET …/vacancies/:vacancyId/matches/:ref/plans` | owner | `covered { plan, peopleLeft }` or null, `plans[]` with `feePaise`, `gstPaise`, `totalPaise`, `people`, `freeRebookings`, `replacement`, and `agreementSigned`, `paymentsOn`, `seekerHours`, `times` |
 | `POST …/vacancies/:vacancyId/matches/:ref/meeting` `{ plan, times: [{ date, time }] }` | owner | `{ meetingId, state, payment { id, amountPaise, payPageToken } or null }`. `plan` is not needed on a covered position. Sent again: the same meeting and payment |
 | `POST …/meetings/:meetingId/times` `{ times }` | owner | while `waiting_payment` or `needs_times` |

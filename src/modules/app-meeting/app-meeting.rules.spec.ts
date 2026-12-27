@@ -1,4 +1,4 @@
-import { afterMeeting, isPositionPlan, moneyBack, positionOpenForNext, positionPrice, waitingForSeekerAnswer } from './app-meeting.rules';
+import { afterMeeting, isPositionPlan, positionOpenForNext, positionPrice, waitingForSeekerAnswer } from './app-meeting.rules';
 
 const now = new Date('2026-12-28T10:00:00Z');
 const hoursAgo = (n: number) => new Date(now.getTime() - n * 3_600_000);
@@ -45,31 +45,5 @@ describe('Paid interviews in the app: the owner’s rules of 26 Dec 2026', () =>
     expect(positionOpenForNext({ ...position, status: 'waiting_payment' }, [], now)).toBe(false);
     expect(positionOpenForNext({ ...position, peopleUsed: 3 }, [], now)).toBe(false);
     expect(waitingForSeekerAnswer({ status: 'selected', seekerAnswer: null, businessAnsweredAt: hoursAgo(1) }, now)).toBe(false);
-  });
-});
-
-describe('The 30-day money-back clock (owner, 27 Dec 2026)', () => {
-  const paidAt = new Date('2026-12-27T06:00:00.000Z');
-  const at = (iso: string) => new Date(iso);
-  const open = { status: 'open', paidAt };
-
-  it('counts from the payment and ends at 0', () => {
-    expect(moneyBack(open, [], paidAt)).toEqual({ paidAt, until: at('2027-01-26T06:00:00.000Z'), days: 30, daysLeft: 30 });
-    expect(moneyBack(open, [], at('2027-01-25T07:00:00.000Z'))?.daysLeft).toBe(1);
-    expect(moneyBack(open, [], at('2027-02-10T06:00:00.000Z'))?.daysLeft).toBe(0);
-  });
-
-  it('runs on while nobody was met: not taken, did not come, or fixed for a later day', () => {
-    const now = at('2026-12-30T06:00:00.000Z');
-    expect(moneyBack(open, [{ status: 'not_taken', slotStartsAt: null }, { status: 'booked', slotStartsAt: at('2026-12-31T06:00:00.000Z') }], now)?.daysLeft).toBe(27);
-    expect(moneyBack({ status: 'used', paidAt }, [{ status: 'no_show', slotStartsAt: null }], now)?.daysLeft).toBe(27);
-  });
-
-  it('stops when an interview took place, or when nothing is paid or the position is closed', () => {
-    const now = at('2026-12-30T06:00:00.000Z');
-    for (const status of ['selected', 'not_selected', 'check']) expect(moneyBack(open, [{ status, slotStartsAt: null }], now)).toBeNull();
-    expect(moneyBack(open, [{ status: 'booked', slotStartsAt: at('2026-12-30T05:00:00.000Z') }], now)).toBeNull();
-    expect(moneyBack({ status: 'waiting_payment', paidAt: null }, [], now)).toBeNull();
-    expect(moneyBack({ status: 'cancelled', paidAt }, [], now)).toBeNull();
   });
 });

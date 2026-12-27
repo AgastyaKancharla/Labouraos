@@ -50,26 +50,6 @@ export function waitingForSeekerAnswer(meeting: { status: string; seekerAnswer: 
     && now.getTime() < meeting.businessAnsweredAt.getTime() + OTHER_ANSWER_HOURS * HOUR_MS;
 }
 
-/** Clause 7.0 of the business agreement in the app (owner, 27 Dec 2026): paid, and no interview took place in this many days. */
-export const MONEY_BACK_DAYS = 30;
-/** The interview took place, or may have: the money-back promise for its position is over. */
-const TOOK_PLACE = ['check', 'selected', 'not_selected'];
-
-/**
- * The clock of that promise, for the owner's screen. Null when nothing is paid, the position is closed, or an interview took
- * place (also one whose time has passed and waits for an answer). `daysLeft` 0: he can ask for the money now.
- */
-export function moneyBack(
-  position: { status: string; paidAt: Date | null },
-  meetings: ReadonlyArray<{ status: string; slotStartsAt: Date | null }>,
-  now: Date,
-): { paidAt: Date; until: Date; days: number; daysLeft: number } | null {
-  if (position.paidAt === null || ['cancelled', 'filled'].includes(position.status)) return null;
-  if (meetings.some((m) => TOOK_PLACE.includes(m.status) || (m.status === 'booked' && m.slotStartsAt !== null && m.slotStartsAt.getTime() <= now.getTime()))) return null;
-  const until = new Date(position.paidAt.getTime() + MONEY_BACK_DAYS * 24 * HOUR_MS);
-  return { paidAt: position.paidAt, until, days: MONEY_BACK_DAYS, daysLeft: Math.max(0, Math.ceil((until.getTime() - now.getTime()) / (24 * HOUR_MS))) };
-}
-
 /** May the business pick the next person on this position now? */
 export function positionOpenForNext(
   position: { status: string; peopleAllowed: number; peopleUsed: number },
