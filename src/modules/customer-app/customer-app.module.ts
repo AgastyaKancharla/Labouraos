@@ -35,6 +35,7 @@ import { CustomerDetailChangeService } from './customer-detail-change.service';
 import { CustomerHiringService } from './customer-hiring.service';
 import { CustomerDeletionDeskController } from './customer-deletion-desk.controller';
 import { CustomerDeletionDeskService } from './customer-deletion-desk.service';
+import { CustomerSelfDeletionService } from './customer-self-deletion.service';
 import { DataRequestModule } from '../data-request/data-request.module';
 import { AnonymisationModule } from '../../common/anonymisation/anonymisation.module';
 import { NotificationModule } from '../notification/notification.module';
@@ -60,6 +61,6 @@ import { CustomerNotificationModule } from '../customer-notification/customer-no
   imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule, DataRequestModule, AnonymisationModule, AppMeetingModule, MapsLinkModule],
   controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerInterestController, CustomerDeletionDeskController],
   providers: [CustomerShopSearchService, CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerPermissionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
-    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService, CustomerDeletionDeskService],
+    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService, CustomerDeletionDeskService, CustomerSelfDeletionService],
 })
 export class CustomerAppModule {}
