@@ -9,9 +9,9 @@ describe('Business sign-up: the shop on Google', () => {
   afterAll(() => { delete process.env.GOOGLE_PLACES_API_KEY; });
 
   it('puts near shops first with a rounded point, and gives the address and pin of the picked one', async () => {
-    const sent: { url: string; body: any }[] = [];
+    const sent: { url: string; body: { locationBias?: { rectangle?: unknown; circle?: unknown } } & Record<string, unknown> }[] = [];
     const fetch: MapsFetch = async (url, init) => {
-      sent.push({ url, body: init.body ? JSON.parse(init.body) : null });
+      sent.push({ url, body: init.body ? JSON.parse(init.body) : {} });
       return {
         status: 200, headers: { get: () => null }, body: null,
         json: async () => (url.includes('autocomplete')
@@ -24,7 +24,7 @@ describe('Business sign-up: the shop on Google', () => {
     expect(found.suggestions[0]).toMatchObject({ placeId: PLACE, name: 'Example Tiffins' });
     expect(sent[0].body.locationBias).toEqual({ circle: { center: { latitude: 12.92, longitude: 77.61 }, radius: 15000 } });
     await shops.search('acc-1', { text: 'Example', sessionToken: SESSION, latitude: 51.5, longitude: 0 });
-    expect(sent[1].body.locationBias.rectangle).toBeDefined();
+    expect(sent[1].body.locationBias?.rectangle).toBeDefined();
     expect(await shops.pick('acc-1', { placeId: PLACE, sessionToken: SESSION })).toMatchObject({ latitude: 12.91663, street: '4th Cross', shopNumber: '12', area: 'BTM Layout', pincode: '560076', mapsLink: expect.stringContaining(`query_place_id=${PLACE}`) });
   });
 });
