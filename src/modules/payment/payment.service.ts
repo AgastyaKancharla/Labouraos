@@ -36,6 +36,7 @@ import {
 } from './bank-feed-provider.interface';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
+import { closeOtherActivationRequests, CLOSED_OTHER_PAID_REASON } from './close-other-requests';
 import { assertIdReadyForPayment, PAYMENT_STOPPED_MESSAGE, stopActivationIfIdGateFails } from '../job-seeker/id-payment-gate';
 import { assertNoOpenBanReview, openBanReview } from '../conduct/permanent-ban.check';
 import { announceUpgradeCancelled, cancelUpgradeInTx, UPGRADE_TO_CANCEL_SELECT, UpgradeToCancel } from '../placement/cancel-upgrade';
@@ -501,6 +502,10 @@ export class PaymentService {
         subjectType: 'payment', subjectId: paymentId, fromStatus: payment.status, toStatus: 'succeeded',
         changedByStaffId: confirmedByStaffId ?? null, reason: `payment_confirmed_${confirmedBy}`, changedAt: confirmedAt,
       });
+      // Owner, 28 Dec 2026: his Rs 99 and Rs 499 requests can both be open; the one he paid closes the other.
+      const closedRequestIds = payment.type === 'activation' && payment.jobSeekerId
+        ? await closeOtherActivationRequests(tx, { id: paymentId, jobSeekerId: payment.jobSeekerId }, confirmedAt, confirmedByStaffId ?? null)
+        : [];
 
       let updatedSeeker: Awaited<ReturnType<typeof tx.jobSeeker.update>> | null = null;
       // D11 (rev 176): money for a ₹499 that arrives after a permanent ban never reactivates him; the
@@ -609,7 +614,7 @@ export class PaymentService {
       const balanceSeeker = payment.type === BALANCE_PAYMENT_TYPE && payment.jobSeekerId && payment.jobSeeker
         ? { id: payment.jobSeekerId, code: payment.jobSeeker.code, city: payment.jobSeeker.city, status: payment.jobSeeker.status }
         : null;
-      return { alreadyProcessed: false as const, payment, updatedSeeker, placementTransition, bannedActivation, placementNotWaiting, reviewFlagId: reviewActivation?.id ?? null, balanceSeeker };
+      return { alreadyProcessed: false as const, payment, updatedSeeker, placementTransition, bannedActivation, placementNotWaiting, reviewFlagId: reviewActivation?.id ?? null, balanceSeeker, closedRequestIds };
     });
 
     if ('alreadyProcessed' in transition && transition.alreadyProcessed) {
@@ -641,6 +646,13 @@ export class PaymentService {
         },
       });
       return { received: true, confirmed: false, amountMismatch: true, paymentId };
+    }
+    if (transition.closedRequestIds?.length && transition.payment.jobSeeker) {
+      const actorId = await this.fallbackActorId();
+      if (actorId) await this.auditService.log({
+        actorId, action: `payment.${CLOSED_OTHER_PAID_REASON}`, entityType: 'job_seeker', entityCode: transition.payment.jobSeeker.code,
+        before: null, after: { paidPaymentId: paymentId, closedPaymentIds: transition.closedRequestIds }, city: transition.payment.jobSeeker.city,
+      });
     }
     if (transition.placementNotWaiting) {
       await this.flagPaidAfterClosed(paymentId, { confirmedBy, bankUtr: bankUtr ?? null, placementStatus: 'not_awaiting_payment' });

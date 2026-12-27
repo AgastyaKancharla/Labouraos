@@ -73,7 +73,7 @@ describe('Link sends: the Rs 99 stand-in and SMS off', () => {
     const result = await messaging().sendPreferWhatsApp(input);
     expect(tried).toHaveLength(2);
     expect(result).toMatchObject({ channel: null, status: 'failed', errorCode: '132001' });
-    expect(whyNotSent(result)).toEqual({ notSentReason: 'meta_refused', metaCode: '132001' });
+    expect(whyNotSent(result)).toEqual({ notSentReason: 'meta_refused', metaCode: '132001', reason: 'sms_off' });
   });
 
   it('SMS off: no SMS is tried or logged, and the WhatsApp code comes back', async () => {
@@ -82,7 +82,7 @@ describe('Link sends: the Rs 99 stand-in and SMS off', () => {
     expect(result).toMatchObject({ channel: null, errorCode: '131026' });
     expect(sms.sendTemplate).not.toHaveBeenCalled();
     expect(rows.map((r) => r.channel)).toEqual(['whatsapp']);
-    expect(whyNotSent(result)).toEqual({ notSentReason: 'no_whatsapp' });
+    expect(whyNotSent(result)).toEqual({ notSentReason: 'no_whatsapp', reason: 'not_on_whatsapp' });
   });
 
   it('SMS off: "Send by SMS" is refused, not pretended', async () => {
@@ -93,8 +93,8 @@ describe('Link sends: the Rs 99 stand-in and SMS off', () => {
   });
 
   it('names a closed window and a block', () => {
-    expect(whyNotSent({ channel: null, errorCode: '131047' })).toEqual({ notSentReason: 'window_closed' });
-    expect(whyNotSent({ channel: null, status: 'blocked' })).toEqual({ notSentReason: 'blocked' });
+    expect(whyNotSent({ channel: null, errorCode: '131047' })).toEqual({ notSentReason: 'window_closed', reason: 'window_closed' });
+    expect(whyNotSent({ channel: null, status: 'blocked' })).toEqual({ notSentReason: 'blocked', reason: 'blocked' });
     expect(whyNotSent({ channel: 'whatsapp' })).toEqual({});
   });
 });

@@ -20,9 +20,9 @@
 const PAYMENT_WAITING = ['pending', 'processing'];
 
 /** Links that lead to the registration steps up to and including the ₹499. */
-const BEFORE_PAYMENT_TEMPLATES = ['consent_link', 'details_saved_pay_next', 'js_steps_left_details', 'js_steps_left_pay', 'payment_stuck', 'registration_stopped'];
+const BEFORE_PAYMENT_TEMPLATES = ['consent_link', 'js_consent_link', 'js_pay_first', 'js_pay_full', 'details_saved_pay_next', 'js_steps_left_details', 'js_steps_left_pay', 'payment_stuck', 'registration_stopped'];
 /** Links to pay a payment request. */
-const PAYMENT_LINK_TEMPLATES = ['payment_request', 'payment_only_link', 'payment_stuck'];
+const PAYMENT_LINK_TEMPLATES = ['payment_request', 'biz_pay_link', 'js_pay_balance', 'payment_only_link', 'payment_stuck'];
 /** Messages about the ID step, after the ₹499. */
 const ID_STEP_TEMPLATES = ['payment_received_id_left', 'id_check_reminder', 'id_check_failed_refund'];
 

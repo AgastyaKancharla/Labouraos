@@ -13,14 +13,12 @@ import { renderReceiptPage } from '../payment/receipt-page';
 jest.setTimeout(180000);
 
 /**
- * 23 Dec 2026: "Copy link" beside every send-link button. Each copy route gives the same link a send would make, sends
- * nothing (no message row), is guarded like its send route and writes an audit row. A reminder keeps the Rs 99 link kind.
+ * Referral share, partner terms and vacancy confirmation links keep "Copy link" (23 Dec 2026). Every job seeker and business
+ * consent or payment link lost it (owner, 28 Dec 2026): those copy routes answer 410. A reminder keeps the Rs 99 link kind.
  */
 // Scope notes read by common/rbac/route-guard-coverage.spec.ts:
-// POST /payments/:id/resend/copy: an agent who does not hold the account is refused (403)
 // POST /interviews/:id/resend-result-link/copy: scoped by assertCanResendResultLink
-// POST /field-work/businesses/:ref/agreement-link/copy: scoped by ownBusiness
-describe('Copy link beside every send button (owner, 23 Dec 2026)', () => {
+describe('Copy link: kept for partner and vacancy links, retired for consent and payment links', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let links: ConsentLinkService;
@@ -82,22 +80,28 @@ describe('Copy link beside every send button (owner, 23 Dec 2026)', () => {
     return b;
   }
 
-  it('business journey copy: the owner link, nothing sent, same guard as the resend, audited', async () => {
+  it('Copy link is retired for every job seeker and business consent or payment link: 410 COPY_RETIRED, nothing made, nothing sent', async () => {
     const b = await business();
-    await links.createAgreementLink(b.id, agentId, 'en', { sms: false, onboardingOnly: true });
-    const before = await messages([b.id]);
-    const res = await request(server()).post(`/businesses/${b.id}/journey/copy`).set(as(agentToken)).expect(201);
-    expect(res.body.link).toMatch(/^https:\/\/app\.laboura\.in\/p\//);
-    expect(res.body.text).toContain(res.body.link);
-    expect(await messages([b.id])).toBe(before);
-    // The copy keeps the kind of the owner's latest link, like the resend.
-    const latest = await prisma.publicLink.findFirstOrThrow({ where: { purpose: 'business_agreement', subjectId: b.id }, orderBy: { createdAt: 'desc' } });
-    expect(latest.metadata).toMatchObject({ onboardingOnly: true });
-    expect(await prisma.auditLog.count({ where: { action: 'business.link_copied', entityCode: b.id } })).toBe(1);
-    // Guarded like "Resend link": Finance never; nobody signed out.
+    const s = await prisma.jobSeeker.create({
+      data: { code: `JS-CP-${stamp}`, name: 'Copy Payer', phone: `+91${phone()}`, trades: { create: { trade: 'Cook', isPrimary: true } }, status: 'consented', guaranteeFloorPaise: 1500000, minSalary: 1600000, maxSalary: 1800000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '18:00' },
+    });
+    seekerIds.push(s.id);
+    const before = await messages([b.id, s.id]);
+    for (const url of [
+      `/businesses/${b.id}/journey/copy`, `/businesses/${b.id}/agreement-links/copy`, `/businesses/${b.id}/first-hire/payment-request/copy`,
+      '/consent/links/copy', `/job-seekers/${s.id}/resend-payment/copy`, `/job-seekers/${s.id}/payment-only-link/copy`, '/two-part-fee/balance-link/copy',
+    ]) {
+      const res = await request(server()).post(url).set(as(agentToken)).send({ jobSeekerId: s.id, kind: 'registration', phone: `+91${phone()}` });
+      expect([url, res.status, res.body.code]).toEqual([url, 410, 'COPY_RETIRED']);
+      // The same guards as before: Finance never sent these links, and nobody signed out gets an answer.
+      await request(server()).post(url).expect(401);
+    }
+    // POST /payments/:id/resend/copy: retired, 410 and nothing is read (the guards still refuse with 403)
+    await request(server()).post(`/payments/${b.id}/resend/copy`).set(as(agentToken)).expect(410);
     await request(server()).post(`/businesses/${b.id}/journey/copy`).set(as(financeToken)).expect(403);
-    await request(server()).post(`/businesses/${b.id}/journey/resend`).set(as(financeToken)).send({}).expect(403);
-    await request(server()).post(`/businesses/${b.id}/journey/copy`).expect(401);
+    expect(await messages([b.id, s.id])).toBe(before);
+    expect(await prisma.publicLink.count({ where: { subjectId: { in: [b.id, s.id] } } })).toBe(0);
+    expect(await prisma.payment.count({ where: { OR: [{ jobSeekerId: s.id }, { businessId: b.id }] } })).toBe(0);
   });
 
   it('referral partner terms copy: the partner terms link, nothing sent, guarded like Send terms link', async () => {
@@ -134,30 +138,6 @@ describe('Copy link beside every send button (owner, 23 Dec 2026)', () => {
     await request(server()).post(`/vacancies/${v.id}/confirmation-link/copy`).expect(401);
   });
 
-  it('payment copy routes: finance and placement resend, the job seeker resend and the payment-only link send nothing', async () => {
-    const b = await business();
-    const code = `PY-CL-${stamp}`;
-    process.env.COMPANY_UPI_VPA = process.env.COMPANY_UPI_VPA || 'laboura@test';
-    process.env.COMPANY_UPI_PAYEE_NAME = process.env.COMPANY_UPI_PAYEE_NAME || 'LABOURA';
-    const pay = await prisma.payment.create({
-      data: { code, type: 'first_hire_fee', amount: 49900, expectedAmountPaise: 49900, status: 'pending', method: 'upi_direct', upiReference: `${code}-abcd1234`, subjectType: 'business', subjectId: b.id, businessId: b.id },
-    });
-    const before = await messages([b.id]);
-    // Finance: same guard as POST /payments/:id/resend (Finance, call and field agents of the account).
-    const res = await request(server()).post(`/payments/${pay.id}/resend/copy`).set(as(financeToken)).expect(201);
-    expect(res.body.link).toMatch(/^https:\/\/app\.laboura\.in\/p\//);
-    expect(res.body.text).toContain(res.body.link);
-    expect(await messages([b.id])).toBe(before);
-    expect(await prisma.auditLog.count({ where: { action: 'payment.link_copied', entityCode: code } })).toBe(1);
-    // The call agent who holds the account may copy it; once he does not, he is refused, as for the resend.
-    await request(server()).post(`/payments/${pay.id}/resend/copy`).set(as(agentToken)).expect(201);
-    await prisma.business.update({ where: { id: b.id }, data: { leadCreatedByStaffId: null } });
-    await request(server()).post(`/payments/${pay.id}/resend/copy`).set(as(agentToken)).expect(403);
-    await request(server()).post(`/payments/${pay.id}/resend`).set(as(agentToken)).send({}).expect(403);
-    await request(server()).post(`/payments/${pay.id}/resend/copy`).expect(401);
-    await prisma.payment.deleteMany({ where: { id: pay.id } });
-  });
-
   it('a reminder keeps the Rs 99 link kind (it came back as the Rs 499 link with selfie and ID)', async () => {
     const s = await prisma.jobSeeker.create({
       data: { code: `JS-CL-${stamp}`, name: 'Copy Seeker', phone: `+91${phone()}`, trades: { create: { trade: 'Cook', isPrimary: true } }, status: 'consented', guaranteeFloorPaise: 1500000, minSalary: 1600000, maxSalary: 1800000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '18:00' },
@@ -180,30 +160,9 @@ describe('Copy link beside every send button (owner, 23 Dec 2026)', () => {
     expect(await links.latestLinkKind(s.id)).toEqual({ registrationOnly: true, firstPayment: false });
   });
 
-  it('job seeker payment copies: the resend and the payment-only link send nothing and are audited', async () => {
-    process.env.COMPANY_UPI_VPA = process.env.COMPANY_UPI_VPA || 'laboura@test';
-    process.env.COMPANY_UPI_PAYEE_NAME = process.env.COMPANY_UPI_PAYEE_NAME || 'LABOURA';
-    const s = await prisma.jobSeeker.create({
-      data: { code: `JS-CP-${stamp}`, name: 'Copy Payer', phone: `+91${phone()}`, trades: { create: { trade: 'Cook', isPrimary: true } }, status: 'consented', guaranteeFloorPaise: 1500000, minSalary: 1600000, maxSalary: 1800000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '18:00' },
-    });
-    seekerIds.push(s.id);
-    const before = await messages([s.id]);
-    const resend = await request(server()).post(`/job-seekers/${s.id}/resend-payment/copy`).set(as(agentToken)).expect(201);
-    expect(resend.body.link).toMatch(/^https:\/\/app\.laboura\.in\/p\//);
-    expect(resend.body.text).toContain(resend.body.link);
-    const other = await request(server()).post(`/job-seekers/${s.id}/payment-only-link/copy`).set(as(agentToken)).send({ phone: `+91${phone()}` }).expect(201);
-    expect(other.body.link).toMatch(/^https:\/\/app\.laboura\.in\/p\//);
-    expect(other.body.text).toContain(other.body.link);
-    expect(await messages([s.id])).toBe(before);
-    expect(await prisma.auditLog.count({ where: { action: 'job_seeker.link_copied', entityCode: s.code } })).toBe(2);
-    await request(server()).post(`/job-seekers/${s.id}/resend-payment/copy`).set(as(financeToken)).expect(403);
-    await request(server()).post(`/job-seekers/${s.id}/payment-only-link/copy`).send({ phone: '9800000000' }).expect(401);
-    await prisma.payment.deleteMany({ where: { jobSeekerId: s.id } });
-  });
-
   it('the Rs 99 receipt names the amount really paid', () => {
     const base = { paymentCode: 'PAY-1', type: 'activation', status: 'succeeded', confirmedAt: new Date() };
-    expect(renderReceiptPage({ ...base, amountPaise: 9900 })).toContain('Laboura registration · first payment ₹99 · no GST added');
+    expect(renderReceiptPage({ ...base, amountPaise: 9900, firstPaymentPrices: [9900] })).toContain('Laboura registration · first payment ₹99 · no GST added');
     expect(renderReceiptPage({ ...base, amountPaise: 49900 })).toContain('Laboura registration · ₹499 · no GST added');
   });
 });

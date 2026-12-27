@@ -21,6 +21,7 @@ import { VacancyModule } from './modules/vacancy/vacancy.module';
 import { FieldAgentModule } from './modules/field-agent/field-agent.module';
 import { PlacementModule } from './modules/placement/placement.module';
 import { FirstHireModule } from './modules/first-hire/first-hire.module';
+import { PayLinksModule } from './modules/pay-links/pay-links.module';
 import { BusinessJourneyModule } from './modules/business-journey/business-journey.module';
 import { ExtraNumberModule } from './modules/extra-number/extra-number.module';
 import { PaymentProofModule } from './modules/payment-proof/payment-proof.module';
@@ -148,6 +149,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     FieldAgentModule,
     PlacementModule,
     FirstHireModule,
+    PayLinksModule,
     BusinessJourneyModule,
     ExtraNumberModule,
     PaymentProofModule,

@@ -20,6 +20,7 @@ import { renderMarkdown } from './legal-markdown';
 /** The Settings values of the test setup (seed): the numbers the owner's texts quote. */
 const NUMBERS: LegalNumbers = {
   activationFeePaise: 49_900,
+  firstPartPaise: 9_900,
   jobSeekerGuaranteeDays: 30,
   offerReplyHours: 48,
   maxHits: 3,

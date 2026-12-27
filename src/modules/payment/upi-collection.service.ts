@@ -6,9 +6,9 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { Payment, Prisma } from '@prisma/client';
 import * as qrcode from 'qrcode-generator';
 import { publicPageLink } from '../../common/public-pages';
-import { renderTemplate } from '../message/whatsapp-templates';
 import { NotSent, whyNotSent } from '../message/link-not-sent';
 import { PricingService } from '../pricing/pricing.service';
+import { forBusiness, forJobSeeker } from '../pay-links/for-person';
 import { AuditService } from '../../common/audit/audit.service';
 import { firstHireChoice, refuseFirstHirePlanChangeOnLink } from '../first-hire/first-hire-choice';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -44,9 +44,15 @@ export interface CreateUpiRequestInput {
   /** "Send by SMS" picked by the agent; otherwise WhatsApp first with SMS as backup (rev 211). */
   notifyChannel?: 'whatsapp' | 'sms';
   reactivation?: boolean;
-  /** "Copy link" (23 Dec 2026): the request and its link are made, nothing is sent; the answer carries the text to paste. */
-  noSend?: boolean;
 }
+
+/** What a business payment link says it is for. */
+const BUSINESS_LINK_WORDS: Record<string, string> = {
+  first_hire_fee: 'your first hire',
+  placement_fee: 'the placement fee',
+  replacement_upgrade: 'the replacement salary difference',
+  guarantee_upgrade: 'the replacement guarantee for your first hire',
+};
 
 export interface QrMatrix {
   size: number;
@@ -153,8 +159,8 @@ export class UpiCollectionService {
   }
 
   /**
-   * A payment request made and saved but sent to nobody ("Copy link", owner 22 Dec 2026): the agent pastes the link in the
-   * person's own WhatsApp chat. Reuses a pending request for the same amount, like createRequest.
+   * A payment request made and saved but sent to nobody: the app's own "pay now" step opens its pay page. Reuses a pending
+   * request for the same amount, like createRequest.
    */
   async prepareRequest(input: CreateUpiRequestInput) {
     this.getConfiguration();
@@ -177,7 +183,7 @@ export class UpiCollectionService {
   /**
    * The payment request row, inside the caller's transaction (so a record that
    * needs it — a bypass charge — is saved together with it, or not at all).
-   * Reuses a pending request for the same subject. Call deliverRequest after
+   * Reuses a pending request for the same subject (a registration fee: for the same amount). Call deliverRequest after
    * the transaction commits to send the link.
    */
   async createRequestRecord(tx: Prisma.TransactionClient, input: CreateUpiRequestInput) {
@@ -194,11 +200,14 @@ export class UpiCollectionService {
         upiReference: { not: null },
         expectedAmountPaise: { not: null },
         reactivation: input.reactivation ?? false,
+        // Owner, 28 Dec 2026: a link never cancels another. The ₹99 and the ₹499 requests of a job seeker stay open side by
+        // side (one per amount); paying one closes the other (close-other-requests.ts).
+        ...(input.type === 'activation' ? { expectedAmountPaise: input.amountPaise } : {}),
       },
     });
     if (existing && existing.expectedAmountPaise === input.amountPaise) return existing;
-    // Owner, 22 Dec 2026: the Rs 99 link and the Rs 499 link ask for different amounts. An open request for another amount is
-    // closed (nothing was paid on it) and a new one is made, so the page and the QR always show the amount of the link opened.
+    // A business fee whose amount changed (a salary correction): the open request for the old amount is closed (nothing was
+    // paid on it) and a new one is made, so the page and the QR always show the amount of the link opened.
     if (existing) {
       await tx.payment.update({ where: { id: existing.id }, data: { status: 'failed' } });
       await recordStatusChange(tx, {
@@ -252,11 +261,10 @@ export class UpiCollectionService {
     const notifySubjectType = input.notifySubjectType ?? (input.subjectType === 'job_seeker' ? 'job_seeker' : undefined);
     const notifySubjectId = input.notifySubjectId ?? (input.subjectType === 'job_seeker' ? input.subjectId : undefined);
     let sent: { sentBy: 'whatsapp' | 'sms' | null } & NotSent = { sentBy: null };
-    if (!input.noSend && notifySubjectType && notifySubjectId) {
-      sent = await this.sendPaymentLink(payment, notifySubjectType, notifySubjectId, link, payeeName, input.notifyRecipientPhone, input.notifyChannel);
+    if (notifySubjectType && notifySubjectId) {
+      sent = await this.sendPaymentLink({ ...payment, type: input.type }, notifySubjectType, notifySubjectId, link, payeeName, input.notifyRecipientPhone, input.notifyChannel);
     }
     return {
-      ...(input.noSend ? { text: this.paymentLinkText(link, payment.expectedAmountPaise, payeeName) } : {}),
       ...sent,
       paymentId: payment.id,
       paymentCode: payment.code,
@@ -293,22 +301,7 @@ export class UpiCollectionService {
     }
   }
 
-  /** The words a pasted payment link carries: the same text the payment_request message sends. */
-  paymentLinkText(link: string, amountPaise: number | null, payeeName: string): string {
-    return renderTemplate('payment_request', { link, amount: amountInRupees(amountPaise ?? 0), payeeName });
-  }
-
-  /** "Copy link" for a pending request: the same gates and the same link as resendRequest, nothing sent. */
-  async copyRequestLink(paymentId: string, actorId: string) {
-    const answer = await this.resendRequest(paymentId, undefined, undefined, undefined, undefined, true);
-    await this.audit?.log({
-      actorId, action: 'payment.link_copied', entityType: 'payment', entityCode: answer.paymentCode!,
-      after: { paymentId: answer.paymentId }, reason: 'Copy link to paste in the chat',
-    });
-    return { link: answer.paymentLink, text: answer.text!, paymentId: answer.paymentId };
-  }
-
-  async resendRequest(paymentId: string, notifySubjectType?: 'job_seeker' | 'business', notifySubjectId?: string, recipientPhone?: string, channel?: 'whatsapp' | 'sms', noSend = false) {
+  async resendRequest(paymentId: string, notifySubjectType?: 'job_seeker' | 'business', notifySubjectId?: string, recipientPhone?: string, channel?: 'whatsapp' | 'sms') {
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!payment || payment.method !== 'upi_direct' || payment.gatewayReference !== null || payment.status !== 'pending' || !payment.upiReference || payment.expectedAmountPaise === null) {
       throw new NotFoundException('Pending UPI payment request not found');
@@ -347,14 +340,14 @@ export class UpiCollectionService {
       }
     }
     let sent: { sentBy: 'whatsapp' | 'sms' | null } & NotSent = { sentBy: null };
-    if (!noSend && subjectType && subjectId) {
+    if (subjectType && subjectId) {
       sent = await this.sendPaymentLink(payment, subjectType, subjectId, link, payeeName, recipientPhone, channel);
     }
-    return { paymentId: payment.id, paymentLink: link, upiReference: payment.upiReference, ...sent, ...(noSend ? { text: this.paymentLinkText(link, payment.expectedAmountPaise, payeeName), paymentCode: payment.code } : {}) };
+    return { paymentId: payment.id, paymentLink: link, upiReference: payment.upiReference, ...sent };
   }
 
   private async sendPaymentLink(
-    payment: { id: string; expectedAmountPaise: number | null },
+    payment: { id: string; type?: string; expectedAmountPaise: number | null },
     subjectType: 'job_seeker' | 'business',
     subjectId: string,
     link: string,
@@ -362,14 +355,26 @@ export class UpiCollectionService {
     recipientPhone?: string,
     channel?: 'whatsapp' | 'sms',
   ): Promise<{ sentBy: 'whatsapp' | 'sms' | null } & NotSent> {
-    const variables = {
+    const variables: Record<string, string> = {
       link,
       amount: amountInRupees(payment.expectedAmountPaise ?? 0),
       payeeName,
     };
+    // Each link says what it is for (28 Dec 2026); payment_request stands in until Meta approves its own template.
+    let template = 'payment_request';
+    if (payment.type === BALANCE_PAYMENT_TYPE && subjectType === 'job_seeker') {
+      const seeker = await this.prisma.jobSeeker?.findUnique({ where: { id: subjectId }, select: { name: true } });
+      template = 'js_pay_balance';
+      variables.firstName = seeker?.name?.trim().split(/\s+/)[0] ?? 'there';
+    } else if (subjectType === 'business' && payment.type && BUSINESS_LINK_WORDS[payment.type]) {
+      const business = await this.prisma.business?.findUnique({ where: { id: subjectId }, select: { name: true } });
+      template = 'biz_pay_link';
+      variables.businessName = business?.name ?? 'your business';
+      variables.whatFor = BUSINESS_LINK_WORDS[payment.type]!;
+    }
     // WhatsApp first, SMS as backup; "Send by SMS" when the agent picked it (rev 211).
     const sent = await this.messagingService.sendOn(channel, {
-      template: 'payment_request', subjectType, subjectId,
+      template, subjectType, subjectId,
       relatedType: 'payment', relatedId: payment.id, variables, recipientPhone,
     });
     return { sentBy: sent.channel, ...whyNotSent(sent) };
@@ -462,13 +467,13 @@ export class UpiCollectionService {
     const payment = found && await this.prisma.payment.findUnique({
       where: { id: found.id },
       include: {
-        jobSeeker: { select: { name: true, code: true, messageLanguage: true } },
+        jobSeeker: { select: { name: true, code: true, messageLanguage: true, phone: true } },
         placement: {
           select: {
             id: true, agreedSalary: true, placementFee: true, gstAmount: true, feePercentAtCreation: true,
             gstPercentAtCreation: true, paymentDueAt: true, joiningDate: true, firstHireCreditPaise: true, firstHirePlan: true,
             jobSeeker: { select: { name: true } },
-            business: { select: { name: true, contactLanguage: true } },
+            business: { select: { name: true, contactLanguage: true, phone: true } },
           },
         },
       },
@@ -496,8 +501,8 @@ export class UpiCollectionService {
     // business fee page with their own heading (no fee breakdown: the amount is the whole of it).
     const forWhat = payment.type === 'first_hire_fee' ? 'first_hire' as const : payment.type === 'guarantee_upgrade' ? 'guarantee_upgrade' as const : payment.type === 'position_fee' ? 'position' as const : null;
     const placement = forWhat ? null : payment.placement;
-    const forBusiness = forWhat && payment.businessId
-      ? await this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { name: true, contactLanguage: true } })
+    const forBusinessRow = forWhat && payment.businessId
+      ? await this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { name: true, contactLanguage: true, phone: true } })
       : null;
     // 4 Dec 2026 (live test): a first hire fully covered by the business's ₹499 is a ₹0 request
     // confirmed by that earlier payment, not money the bank confirmed today: the page says it was
@@ -512,8 +517,12 @@ export class UpiCollectionService {
       ? await this.firstHireChoiceFor(payment.businessId)
       : null;
     return {
+      // Whose link this is (28 Dec 2026): a first name or the shop name, and the last 4 digits. Nothing else.
+      forPerson: payment.type === 'activation' || payment.type === BALANCE_PAYMENT_TYPE
+        ? forJobSeeker(payment.jobSeeker)
+        : forBusiness(forBusinessRow ?? placement?.business),
       forWhat,
-      businessName: forBusiness?.name ?? null,
+      businessName: forBusinessRow?.name ?? null,
       firstHire,
       coveredByFirstHire,
       // A replacement's salary-upgrade difference (D3) uses the business fee page.
@@ -523,7 +532,7 @@ export class UpiCollectionService {
       amountPaise: payment.expectedAmountPaise,
       upiReference: payment.upiReference,
       confirmedAt: state === 'received' ? payment.confirmedAt : null,
-      language: publicLanguageOf(placement?.business.contactLanguage ?? forBusiness?.contactLanguage ?? payment.jobSeeker?.messageLanguage),
+      language: publicLanguageOf(placement?.business.contactLanguage ?? forBusinessRow?.contactLanguage ?? payment.jobSeeker?.messageLanguage),
       jobSeeker: (payment.type === 'activation' || payment.type === BALANCE_PAYMENT_TYPE) && payment.jobSeeker
         ? { firstName: firstName(payment.jobSeeker.name), code: payment.jobSeeker.code }
         : null,
