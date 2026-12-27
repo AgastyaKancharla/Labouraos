@@ -7,6 +7,7 @@ import { PricingPolicy, PricingService } from '../modules/pricing/pricing.servic
  */
 export const SEEDED_PRICING_POLICY = {
   activationFeePaise: 49900,
+  firstPaymentPaise: 9900,
   placementFeePercent: 50,
   gstPercent: 18,
   referralPayoutPaise: 20000,

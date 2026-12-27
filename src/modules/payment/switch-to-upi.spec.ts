@@ -1,3 +1,4 @@
+import { whatsappTemplateFor } from '../message/template-approval';
 import { withSendingRules } from '../../test-support/messaging-double';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IdService } from '../../common/id/id.service';
@@ -422,17 +423,32 @@ describe('Phase 16 Task 5: Switch Activation and Placement Fees to UPI', () => {
       expect(result.payment?.payPageToken).toBe(payPageTokenFor(result.payment!.id));
 
       // Assert sent to business owner via SMS and WhatsApp
+      // 28 Dec 2026: a business's payment link asks for its own message, which says what it is for.
       expect(messagingService.send).toHaveBeenCalledWith(
         expect.objectContaining({
-          template: 'payment_request',
+          template: 'biz_pay_link',
           subjectType: 'business',
           subjectId: 'biz-1',
           variables: expect.objectContaining({
             amount: '9440.00',
+            whatFor: 'the placement fee',
+            businessName: expect.any(String),
+            payeeName: expect.any(String),
             link: expect.stringContaining(`/p/fee/${payPageTokenFor(result.payment!.id)}`),
           }),
         }),
       );
+      // What goes to Meta: the approved payment_request until biz_pay_link is listed as approved, then biz_pay_link.
+      const saved = process.env.WHATSAPP_APPROVED_TEMPLATES;
+      try {
+        process.env.WHATSAPP_APPROVED_TEMPLATES = 'js_pay_first';
+        expect(whatsappTemplateFor('biz_pay_link')).toBe('payment_request');
+        process.env.WHATSAPP_APPROVED_TEMPLATES = 'js_pay_first,biz_pay_link';
+        expect(whatsappTemplateFor('biz_pay_link')).toBe('biz_pay_link');
+      } finally {
+        if (saved === undefined) delete process.env.WHATSAPP_APPROVED_TEMPLATES;
+        else process.env.WHATSAPP_APPROVED_TEMPLATES = saved;
+      }
     });
   });
 

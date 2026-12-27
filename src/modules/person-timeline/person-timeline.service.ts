@@ -10,7 +10,9 @@ import { OwnTeam } from '../../common/rbac/own-team';
 import { RECEIVED_STATUSES } from '../ceo-portal/ceo-common';
 import { eitherWheres } from '../ceo-portal/record-scope';
 import { COPIED_LINK } from '../consent/consent-link.service';
-import { firstPaymentPaiseOf, FIRST_PAYMENT_PAISE } from '../consent/first-payment';
+import { firstPaymentPaiseOf } from '../consent/first-payment';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
+import { formatINR } from '../../common/money/money';
 import { CONTACT_OUTCOMES } from '../contact-outcome/contact-outcomes';
 import { sectionScope } from '../screens-manager/record-section-scope';
 import { callLaneOf, seesJobSeekerLists } from '../screens-call-agent/call-lane-scope';
@@ -283,6 +285,7 @@ export class PersonTimelineService {
     const chatIds = readable.map((c) => c.id);
     const allChatIds = chats.map((c) => c.id);
 
+    const prices = await firstPaymentPrices(this.prisma);
     const [messages, tasks, calls, outcomes, requests, logs, links, payments, history, interviews, intros] = await Promise.all([
       want('message') && chatIds.length ? this.prisma.whatsAppMessage.findMany({ where: { conversationId: { in: chatIds }, ...older }, ...newest }) : [],
       want('missed') && lookup.length ? this.prisma.callbackTask.findMany({ where: { phone: { in: lookup }, ...older }, ...newest }) : [],
@@ -351,7 +354,7 @@ export class PersonTimelineService {
       const received = RECEIVED_STATUSES.includes(p.status);
       const at = (received ? p.confirmedAt ?? p.paidAt : null) ?? p.createdAt;
       push(p.createdAt, {
-        kind: 'payment', id: p.id, at: at.toISOString(), type: p.type, label: this.paymentLabel(p),
+        kind: 'payment', id: p.id, at: at.toISOString(), type: p.type, label: this.paymentLabel(p, prices),
         state: received ? 'received' : FAILED_PAYMENT.includes(p.status) ? 'failed' : 'waiting', ...(money ? { amountPaise: p.amount } : {}),
       });
     }
@@ -452,13 +455,14 @@ export class PersonTimelineService {
   /** Stage in words, from the real records: consent given, the ₹99 and ₹499 received, the agreement signed. */
   private async stage(s: Subject): Promise<NonNullable<TimelineHeader['stage']>> {
     if (s.kind === 'job_seeker') {
+      const prices = await firstPaymentPrices(this.prisma);
       const [consent, first] = await Promise.all([
         this.prisma.consent.findFirst({ where: { subjectType: 'job_seeker', subjectId: s.id, granted: true, withdrawnAt: null }, select: { id: true } }),
-        this.prisma.payment.findFirst({ where: { jobSeekerId: s.id, type: { in: ['activation', 'reactivation'] }, status: { in: RECEIVED_STATUSES }, OR: [{ amount: FIRST_PAYMENT_PAISE }, { expectedAmountPaise: FIRST_PAYMENT_PAISE }] }, select: { id: true } }),
+        this.prisma.payment.findFirst({ where: { jobSeekerId: s.id, type: { in: ['activation', 'reactivation'] }, status: { in: RECEIVED_STATUSES }, OR: [{ amount: { in: prices } }, { expectedAmountPaise: { in: prices } }] }, select: { id: true, amount: true } }),
       ]);
       const paid499 = s.paid499At !== null;
       const consented = consent !== null || s.status !== 'lead';
-      const label = paid499 ? 'Paid ₹499' : first ? 'Paid ₹99' : consented ? 'Consented' : 'Lead';
+      const label = paid499 ? 'Paid ₹499' : first ? `Paid ${formatINR(first.amount)}` : consented ? 'Consented' : 'Lead';
       return { label, consented, paid99: paid499 || first !== null, paid499, agreementSigned: null };
     }
     const [agreement, fee] = await Promise.all([
@@ -471,10 +475,11 @@ export class PersonTimelineService {
 
   // ------------------------------------------------------------------ links and payments
 
-  private paymentLabel(p: { type: string; amount: number; expectedAmountPaise: number | null }): string {
+  private paymentLabel(p: { type: string; amount: number; expectedAmountPaise: number | null }, prices: readonly number[]): string {
     if (p.type === 'first_hire_fee') return 'First hire payment';
     if (p.type === 'position_fee') return 'Position fee (Laboura app)';
-    if (p.amount === FIRST_PAYMENT_PAISE || p.expectedAmountPaise === FIRST_PAYMENT_PAISE) return '₹99 payment';
+    const first = [p.expectedAmountPaise, p.amount].find((value) => value !== null && prices.includes(value));
+    if (first) return `${formatINR(first)} payment`;
     return p.type === 'reactivation' ? 'Activation again (₹499)' : '₹499 payment';
   }
 
@@ -512,7 +517,7 @@ export class PersonTimelineService {
     const within = (when: Date) => when.getTime() >= l.createdAt.getTime() && when.getTime() <= to.getTime();
     const firstAt = (dates: Date[]) => dates.filter(within).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
     if (l.purpose === 'registration') {
-      label = meta.registrationOnly ? 'Consent link' : firstPayment ? '₹99 payment link' : 'Registration link';
+      label = meta.registrationOnly ? 'Consent link' : firstPayment ? `${formatINR(firstPaymentPaiseOf(l.metadata)!)} payment link` : 'Registration link';
       if (signals) {
         if (firstPayment) at = firstAt(signals.payments.filter((p) => p.type === 'activation' || p.type === 'reactivation').map((p) => p.at));
         else at = signals.consents.find((c) => c.linkId === l.id)?.at ?? firstAt(signals.consents.map((c) => c.at));

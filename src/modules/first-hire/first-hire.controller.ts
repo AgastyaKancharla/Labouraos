@@ -7,6 +7,7 @@ import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { linkChannel } from '../message/link-channel';
+import { copyRetired } from '../pay-links/copy-retired';
 import { FirstHireService } from './first-hire.service';
 
 type Req_ = Request & { user: JwtPayload };
@@ -74,12 +75,12 @@ export class FirstHireController {
     return this.firstHire.requestPayment(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
   }
 
-  /** "Copy link" beside the ₹499 send button (23 Dec 2026): same roles and checks as sending; sends nothing. */
+  /** "Copy link" is retired (owner, 28 Dec 2026): 410, behind the same guards as before. */
   @Post('businesses/:id/first-hire/payment-request/copy')
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
   @RequirePermission('business', 'read')
-  copyPaymentRequest(@Param('id') id: string, @Req() req: Req_) {
-    return this.firstHire.copyPaymentLink(id, { id: req.user.sub, role: req.user.role });
+  copyPaymentRequest() {
+    return copyRetired();
   }
 
   /** Finance or the CEO: the ₹499 was paid before the software asked (owner decision, 1 Dec). */
@@ -100,11 +101,11 @@ export class FirstHireController {
     return this.firstHire.requestUpgrade(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
   }
 
-  /** "Copy link" beside the guarantee upgrade send button (23 Dec 2026): same roles and checks; sends nothing. */
+  /** "Copy link" is retired (owner, 28 Dec 2026): 410, behind the same guards as before. */
   @Post('placements/:id/guarantee-upgrade/copy')
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'ceo')
   @RequirePermission('placement', 'read')
-  copyUpgrade(@Param('id') id: string, @Req() req: Req_) {
-    return this.firstHire.copyUpgradeLink(id, { id: req.user.sub, role: req.user.role });
+  copyUpgrade() {
+    return copyRetired();
   }
 }

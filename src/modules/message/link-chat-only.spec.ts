@@ -78,23 +78,40 @@ describe('Links go as a chat message (switch link_chat_only, owner 22 Dec 2026)'
     expect(wa.texts[0].text).toContain('https://x.test/p/pay/1');
   });
 
-  it('sends nothing (no template) when the 24 hours have passed, and records WINDOW_CLOSED', async () => {
+  it('sends the approved template when the 24 hours have passed', async () => {
     const p = person();
     await chat(p.recipientPhone, new Date(Date.now() - 30 * 3600 * 1000));
     const result = await messaging.sendPreferWhatsApp({ ...p, template: 'consent_link', variables: { link: 'https://x.test/p/abc' } });
-    expect(result.channel).toBeNull();
-    expect(wa.templates).toEqual([]);
+    expect(result.channel).toBe('whatsapp');
+    expect(wa.templates).toEqual(['consent_link']);
     expect(wa.texts).toEqual([]);
     const row = await prisma.messageLog.findFirst({ where: { subjectId: p.subjectId, channel: 'whatsapp' } });
-    expect(row?.status).toBe('failed');
-    expect(row?.errorCode).toBe('WINDOW_CLOSED');
+    expect(row?.status).toBe('sent');
+    expect(row?.errorCode).toBeNull();
   });
 
-  it('sends nothing when the person never wrote to us', async () => {
+  it('sends the template when the person never wrote to us', async () => {
     const p = person();
     await messaging.sendPreferWhatsApp({ ...p, template: 'agreement_link', variables: { link: 'https://x.test/p/a' } });
-    expect(wa.templates).toEqual([]);
+    expect(wa.templates).toEqual(['agreement_link']);
     expect(wa.texts).toEqual([]);
+  });
+
+  it('keeps Meta\'s id for a chat message, so it gets its ticks', async () => {
+    const p = person();
+    await chat(p.recipientPhone, new Date());
+    await messaging.sendPreferWhatsApp({ ...p, template: 'consent_link', variables: { link: 'https://x.test/p/abc' } });
+    const row = await prisma.messageLog.findFirst({ where: { subjectId: p.subjectId, channel: 'whatsapp' } });
+    expect(row?.providerMessageId).toMatch(/^wamid\./);
+  });
+
+  it('falls back to the template when the chat message is refused', async () => {
+    const p = person();
+    await chat(p.recipientPhone, new Date());
+    wa.sendTextMessage = async (phone: string) => ({ messageId: '', status: 'failed', phone, templateName: 'text', timestamp: new Date() });
+    const result = await messaging.sendPreferWhatsApp({ ...p, template: 'consent_link', variables: { link: 'https://x.test/p/abc' } });
+    expect(result.channel).toBe('whatsapp');
+    expect(wa.templates).toEqual(['consent_link']);
   });
 
   it('leaves other messages as templates', async () => {

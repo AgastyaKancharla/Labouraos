@@ -74,7 +74,7 @@ export class FirstHireService {
    * vacancy confirmation link, by phone), a field agent only for his own account (or a lead he
    * created that is still waiting for its visit), the CEO for any.
    */
-  private async assertMaySend(businessId: string, actor: Actor): Promise<void> {
+  async assertMaySend(businessId: string, actor: Actor): Promise<void> {
     if (actor.role !== 'field_agent') return;
     const b = await this.prisma.business.findUnique({
       where: { id: businessId },
@@ -281,36 +281,13 @@ export class FirstHireService {
     });
     return {
       sentBy: request.sentBy,
+      ...(request.notSentReason ? { notSentReason: request.notSentReason, metaCode: request.metaCode } : {}),
       paymentCode: request.paymentCode,
       amountPaise: request.amountPaise,
       upiUri: request.upiUri,
       qrSvg: buildUpiQr(request.upiUri).svg,
       status: await this.status(business.id, now),
     };
-  }
-
-  /**
-   * "Copy link" beside "Send the 499 link" (23 Dec 2026): the same request, amount and link, sent to nobody. The agent pastes
-   * the text into the owner's WhatsApp chat. Same checks as sending; audited.
-   */
-  async copyPaymentLink(ref: string, actor: Actor) {
-    const business = await this.business(ref);
-    await this.assertMaySend(business.id, actor);
-    const amountPaise = await this.firstHireRequestFor(business);
-    const request = await this.upi.createRequest({
-      type: FIRST_HIRE_PAYMENT_TYPE,
-      subjectType: 'business',
-      subjectId: business.id,
-      amountPaise,
-      city: business.city,
-      businessId: business.id,
-      noSend: true,
-    });
-    await this.audit.log({
-      action: 'business.link_copied', entityType: 'Business', entityCode: business.code, actorId: actor.id, city: business.city,
-      after: { kind: 'first_hire_payment', paymentCode: request.paymentCode }, reason: 'Copy link to paste in the chat',
-    });
-    return { link: request.paymentLink, text: request.text!, amountPaise: request.amountPaise };
   }
 
   /**
@@ -516,44 +493,6 @@ export class FirstHireService {
       after: { paymentCode: request.paymentCode, amountPaise: request.amountPaise, sentBy: request.sentBy },
     });
     return this.status(placement.businessId, now);
-  }
-
-  /** "Copy link" beside "Send upgrade link" (23 Dec 2026): the same request and link as requestUpgrade, sent to nobody; audited. */
-  async copyUpgradeLink(placementRef: string, actor: Actor, now: Date = new Date()) {
-    const placement = await this.prisma.placement.findFirst({
-      where: placementRef.startsWith('PL-') ? { code: placementRef } : { id: placementRef },
-      select: {
-        id: true, code: true, city: true, businessId: true, status: true, firstHirePlan: true, firstHireCreditPaise: true,
-        agreedSalary: true, feePercentAtCreation: true, gstPercentAtCreation: true, joinedDate: true,
-      },
-    });
-    if (!placement) throw new NotFoundException(`Placement '${placementRef}' not found`);
-    await this.assertMaySend(placement.businessId, actor);
-    const policy = await this.pricing.current();
-    const check = this.upgradeCheck(placement, policy.replacementWindowDays, now);
-    if (!check.ok) throw new ConflictException(check.reason);
-    const due = guaranteeUpgradeDue({
-      salaryPaise: placement.agreedSalary,
-      feePercent: placement.feePercentAtCreation ?? policy.placementFeePercent,
-      gstPercent: placement.gstPercentAtCreation ?? policy.gstPercent,
-      creditPaise: placement.firstHireCreditPaise,
-    });
-    if (due.dueNow <= 0) throw new ConflictException('Nothing is due for the guarantee: no link is needed.');
-    const request = await this.upi.createRequest({
-      type: GUARANTEE_UPGRADE_PAYMENT_TYPE,
-      subjectType: 'placement',
-      subjectId: placement.id,
-      amountPaise: due.dueNow,
-      city: placement.city,
-      businessId: placement.businessId,
-      placementId: placement.id,
-      noSend: true,
-    });
-    await this.audit.log({
-      action: 'placement.link_copied', entityType: 'Placement', entityCode: placement.code, actorId: actor.id, city: placement.city,
-      after: { kind: 'guarantee_upgrade', paymentCode: request.paymentCode }, reason: 'Copy link to paste in the chat',
-    });
-    return { link: request.paymentLink, text: request.text!, amountPaise: request.amountPaise };
   }
 
   /** The upgrade was paid (PaymentService.onPaymentSucceeded). */

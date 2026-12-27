@@ -22,7 +22,7 @@ function setup(j: unknown, f: unknown, showMoney = true, now = new Date('2026-12
 describe('BusinessSteps', () => {
   it('link sent, not opened: every dot empty; rows only for the steps the link has', async () => {
     setup(journey(), firstHire());
-    expect(await screen.findByText(/Sent 10:42 AM · Not opened yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Link made 10:42 AM · Not opened yet/)).toBeInTheDocument();
     expect(screen.getByText('1 · Sign the agreement')).toBeInTheDocument();
     expect(screen.getByText('2 · Owner ID and proofs')).toBeInTheDocument();
     expect(screen.getByText('3 · Confirm vacancies')).toBeInTheDocument();

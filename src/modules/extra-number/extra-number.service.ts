@@ -12,6 +12,7 @@ import { BusinessJourneyService } from '../business-journey/business-journey.ser
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { FirstHireService } from '../first-hire/first-hire.service';
 import { linkChannel, LINK_SENDING_ROLES } from '../message/link-channel';
+import { saveNumberFirst } from '../pay-links/own-number';
 import {
   EXTRA_NUMBER_RELATIONS,
   MAX_EXTRA_NUMBERS,
@@ -281,6 +282,9 @@ export class ExtraNumberService {
         const created = await this.addToRecord(actor, rec, { phone, name: save.name, relation: save.relation });
         extraNumberId = created.id;
         savedNew = true;
+      } else {
+        // Owner, 28 Dec 2026: a link goes only to a number saved on the record.
+        throw saveNumberFirst();
       }
     }
 

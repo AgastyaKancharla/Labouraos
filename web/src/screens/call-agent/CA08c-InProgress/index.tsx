@@ -1,4 +1,4 @@
-import { SendLinkButtons } from '../../../components/SendLinkButtons';
+import { notSent, SendLinkButtons } from '../../../components/SendLinkButtons';
 import { useState } from 'react';
 import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useParams } from 'react-router-dom';
@@ -61,12 +61,15 @@ export default function RegistrationProgress() {
   const sendLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'registration' });
   // Owner, 22 Dec 2026: the Rs 99 payment link, the first payment of a job seeker on the call-centre link.
   const sendFirstPaymentLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'first_payment' });
+  // 28 Dec 2026: "✓ … link sent" only after a send from this page really went; a link row alone proves nothing.
   const afterSend = (res: unknown) => {
+    if (notSent(res)) return void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) });
     setSent(res as { expiresAt: string });
     setLastSentKind('registration');
     void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) });
   };
   const afterPaySend = (res: unknown) => {
+    if (notSent(res)) return void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) });
     setPaySent(res as { expiresAt: string });
     setLastSentKind('payment');
     void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) });
@@ -143,10 +146,14 @@ export default function RegistrationProgress() {
         <div className="ok" role="status">
           ✓ {t('reg.status.paymentLinkSent', { phone: s.phone, until: formatDateTimeIST(paySent.expiresAt) })}
         </div>
-      ) : linkLiveUntil ? (
+      ) : sent ? (
         <div className="ok" role="status">
-          {/* 23 Dec 2026: the line says which link is live: a payment link is not a "registration link". */}
-          ✓ {t(!sent && s.latestLink?.kind === 'payment' ? 'reg.status.paymentLinkSent' : 'reg.status.linkSent', { phone: s.phone, until: formatDateTimeIST(linkLiveUntil) })}
+          ✓ {t('reg.status.linkSent', { phone: s.phone, until: formatDateTimeIST(sent.expiresAt) })}
+        </div>
+      ) : linkLiveUntil ? (
+        // After a copy, a send that did not go, or a reload: a link is live, but this page cannot say it was sent.
+        <div className="muted" role="status" data-testid="latest-link">
+          {t('reg.status.latestLink', { until: formatDateTimeIST(linkLiveUntil) })}
         </div>
       ) : (
         <div className="ok" role="status">

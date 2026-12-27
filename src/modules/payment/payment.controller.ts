@@ -36,6 +36,7 @@ import { PaymentReceiptGuard } from './payment-receipt.guard';
 import { Public } from '../../common/rbac/public.decorator';
 import { publicPageLink, wantsHtml } from '../../common/public-pages';
 import { renderReceiptPage } from './receipt-page';
+import { copyRetired } from '../pay-links/copy-retired';
 import { PRINTABLE_PAGE_CSP } from '../../common/printable-page';
 import { legalCompanyFrom } from '../legal/legal-document.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -104,6 +105,7 @@ export class PaymentController {
         paymentCode: payment.code, amountPaise: payment.amount, status: payment.status,
         confirmedAt: payment.confirmedAt, type: payment.type,
         forInterviews: await this.paymentService.paidForInterviews(payment),
+        firstPaymentPrices: await this.pricing.firstPaymentPrices(),
         payerName: payer && 'name' in payer ? payer.name : null,
         payerCode: payer && 'code' in payer ? payer.code : null,
         payerPhoneMasked: payerPhone ? maskPublicPhone(payerPhone) : null,
@@ -172,15 +174,12 @@ export class PaymentController {
     return this.upiCollectionService.resendRequest(id, undefined, undefined, undefined, linkChannel(channel));
   }
 
-  /** "Copy link" beside "Send reminder" (23 Dec 2026): same roles and account rule as the resend; sends nothing. */
+  /** "Copy link" is retired (owner, 28 Dec 2026): 410, behind the same guards as before. */
   @Post(':id/resend/copy')
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequireRoles('call_agent', 'field_agent', 'finance')
-  async copyResendLink(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
-    if (req.user.role === 'call_agent' || req.user.role === 'field_agent') {
-      await this.upiCollectionService.assertAccountAgentForPayment(id, req.user.sub);
-    }
-    return this.upiCollectionService.copyRequestLink(id, req.user.sub);
+  copyResendLink() {
+    return copyRetired();
   }
 
   /** Owner, 19 Dec 2026: kept for pages still open; the plan is the agent's, so only the plan already set is accepted (else 409). */
