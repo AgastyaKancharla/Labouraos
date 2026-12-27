@@ -6,7 +6,7 @@ import type { SeekerProfile } from './api';
 import { CopyLinkButton } from './CopyLinkButton';
 import { TermsUpdateBox } from './TermsUpdateBox';
 
-// Copy link stays for links that are not a person's consent or payment link. A copy sends nothing and says "Copied", never "sent".
+// A Copy link button sits beside every Send-link button (owner, 28 Dec 2026). A copy sends nothing and says "Copied", never "sent".
 describe('Copy link beside Send (23 Dec 2026)', () => {
   it('the generic button posts to the copy route, shows Copied and the link, sends nothing', async () => {
     const user = userEvent.setup();
@@ -30,12 +30,12 @@ describe('Copy link beside Send (23 Dec 2026)', () => {
     expect(screen.queryByText(/Nothing was sent/)).toBeNull();
   });
 
-  it('the terms box sends only: a consent link is never copied (28 Dec 2026)', () => {
+  it('shows Copy link next to Send terms link in the terms box', () => {
     mockApi({});
     signInAs('call_agent');
     const profile = { id: 'js-1', name: 'Lakshmi Devi', terms: { currentVersion: '1.3', acceptedVersion: '1.2', needsReconsent: true } } as unknown as SeekerProfile;
     renderScreen(<TermsUpdateBox profile={profile} />, { portal: 'call-agent', path: '/call-agent/people/JS-00011' });
     expect(screen.getByRole('button', { name: 'Send terms link' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('terms-copy-link')).toBeInTheDocument();
   });
 });

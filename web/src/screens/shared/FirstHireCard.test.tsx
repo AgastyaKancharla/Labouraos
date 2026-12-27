@@ -28,7 +28,7 @@ describe('First hire card', () => {
     await waitFor(() => expect(api.calls('POST /businesses/bz-1/first-hire/plan')[0]!.body).toEqual({ plan: 'guarantee' }));
     const row = await screen.findByTestId('pay-link-firstHire');
     expect(row).toHaveTextContent('Send ₹499 first-hire payment');
-    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull();
+    expect(within(row).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
     await user.click(within(row).getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /businesses/bz-1/first-hire/payment-request')[0]!.body).toEqual({ channel: 'whatsapp' }));
     expect(await screen.findByTestId('first-hire-qr')).toBeInTheDocument();

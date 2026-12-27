@@ -51,11 +51,21 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
       },
     );
   const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('error.server'));
-  const plainLink = (k: 'registration' | 'agreement' | 'referral_terms') => (
-    <Button className="lb-ca-small" loading={sendLink.isPending} onClick={() => sendLinkTo(k)}>
-      {t(`wa.sendLink.${k}` as MessageKey)}
-    </Button>
-  );
+  const plainLink = (k: 'registration' | 'agreement' | 'referral_terms') => {
+    const id = c.person?.id ?? '';
+    const copy =
+      k === 'registration' ? { path: '/consent/links/copy', body: { jobSeekerId: id, kind: 'registration' } }
+      : k === 'agreement' ? { path: `/businesses/${encodeURIComponent(id)}/agreement-links/copy`, body: undefined }
+      : { path: `/referrals/${encodeURIComponent(id)}/terms-links/copy`, body: undefined };
+    return (
+      <span style={{ display: 'inline-flex', gap: 6, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <Button className="lb-ca-small" loading={sendLink.isPending} onClick={() => sendLinkTo(k)}>
+          {t(`wa.sendLink.${k}` as MessageKey)}
+        </Button>
+        {c.person ? <CopyLinkButton quiet copyPath={copy.path} copyBody={copy.body} testId={`drawer-copy-${k}`} /> : null}
+      </span>
+    );
+  };
 
   // Job seeker and business open beside the chat (21 Dec 2026); the referral partner keeps its own page.
   const registerPartner = () => {
@@ -113,12 +123,7 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
                 {c.person?.type === 'business' && (
                   <BusinessPayLinks businessId={c.person.id} chat={{ send: sendLinkTo, busy: sendLink.isPending }} fallback={c.links.agreement ? plainLink('agreement') : undefined} />
                 )}
-                {c.links.referral_terms && (
-                  <span style={{ display: 'inline-flex', gap: 6, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                    {plainLink('referral_terms')}
-                    {c.person ? <CopyLinkButton quiet copyPath={`/referrals/${encodeURIComponent(c.person.id)}/terms-links/copy`} testId="drawer-copy-referral_terms" /> : null}
-                  </span>
-                )}
+                {c.links.referral_terms && plainLink('referral_terms')}
               </div>
               {!c.person && (
                 <>

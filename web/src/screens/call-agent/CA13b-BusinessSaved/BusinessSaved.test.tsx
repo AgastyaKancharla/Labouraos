@@ -78,7 +78,7 @@ describe('Business saved (CA13b)', () => {
     await user.click(within(row).getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /businesses/biz-1/journey/resend')[0]?.body).toEqual({ channel: 'whatsapp' }));
     expect(api.calls('POST /businesses/biz-1/agreement-links')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
   });
 
   it('owner, 28 Dec 2026: the agreement link can go to a saved extra number, picked under its button', async () => {

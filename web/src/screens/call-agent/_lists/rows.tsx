@@ -67,13 +67,13 @@ export function SeekerButton({ js }: { js: MySeeker }) {
       const label = row.status === 'link_not_sent' ? t('cl.js.action.sendLink') : t('cl.js.action.registration_link');
       return (
         <PayLinksToggle label={label} testId={`links-${js.code}`}>
-          <JobSeekerPayLinks jobSeekerId={js.id} only={['consent']} fallback={<RowAction name={js.name} label={label} send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel, kind: 'registration' })} />} />
+          <JobSeekerPayLinks jobSeekerId={js.id} only={['consent']} fallback={<RowAction name={js.name} label={label} send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel, kind: 'registration' })} copy={<CopyLinkButton quiet copyPath="/consent/links/copy" copyBody={{ jobSeekerId: js.id, kind: 'registration' }} testId={`copy-registration-${js.code}`} />} />} />
         </PayLinksToggle>
       );
     }
     case 'terms_link':
       // 2 Dec 2026: his link opens on "We've updated our terms"; bookings wait until he accepts.
-      return <RowAction name={js.name} label={t('cl.js.action.terms_link')} send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel })} />;
+      return <RowAction name={js.name} label={t('cl.js.action.terms_link')} send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel })} copy={<CopyLinkButton quiet copyPath="/consent/links/copy" copyBody={{ jobSeekerId: js.id, kind: 'registration' }} testId={`copy-terms-${js.code}`} />} />;
     case 'payment_link':
       return (
         <PayLinksToggle label={t('pl.open.payment')} testId={`links-${js.code}`}>

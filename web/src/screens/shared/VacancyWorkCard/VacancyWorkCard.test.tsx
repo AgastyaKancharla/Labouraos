@@ -75,7 +75,7 @@ describe('Vacancy work card (owner, 26 Dec 2026)', () => {
     await userEvent.setup().click(await screen.findByTestId('wc-payment-open'));
     const row = await screen.findByTestId('pay-link-firstHire');
     expect(await within(row).findByRole('button', { name: 'Send by SMS' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull();
+    expect(within(row).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
   });
 
   it('no payment link for a business that paid, and none for a Team Lead', async () => {

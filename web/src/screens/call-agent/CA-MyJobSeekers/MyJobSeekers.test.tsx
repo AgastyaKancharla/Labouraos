@@ -78,7 +78,7 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
     await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(2));
     expect(api.calls('POST /consent/links')[1]!.body).toEqual({ jobSeekerId: 'js2', channel: 'sms', kind: 'full_payment', to: 'main' });
     // The list is read again so the status line follows.
-    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    expect(within(pooja).getAllByRole('button', { name: 'Copy link' }).length).toBeGreaterThan(0);
   });
 
   it('shows the server’s refusal on the row', async () => {

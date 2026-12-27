@@ -23,14 +23,14 @@ const seeker = (links: unknown, role: 'call_agent' | 'manager' = 'call_agent', e
 const press = async (testId: string) => userEvent.setup().click(within(await screen.findByTestId(testId)).getByRole('button', { name: 'Send on WhatsApp' }));
 
 describe('a job seeker’s link buttons (owner, 28 Dec 2026)', () => {
-  it('unpaid: consent, ₹99 first and ₹499 full, each with where it goes, and no copy button', async () => {
+  it('unpaid: consent, ₹99 first and ₹499 full, each with Send, Copy and where it goes', async () => {
     seeker(jobSeekerLinks());
     expect(await screen.findByText('Send consent link (free)')).toBeInTheDocument();
     expect(screen.getByText('Send ₹99 first payment')).toBeInTheDocument();
     expect(screen.getByText('Send ₹499 full payment')).toBeInTheDocument();
     expect(screen.queryByText(/balance/i)).not.toBeInTheDocument();
     expect(screen.getAllByTestId('pay-link-to')).toHaveLength(3);
-    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Copy link' })).toHaveLength(3);
   });
 
   it.each([
@@ -103,13 +103,13 @@ describe('a business’s link buttons', () => {
     return api;
   };
 
-  it('one button per link, each asking its own route, and no copy button', async () => {
+  it('one button per link, each asking its own route, each with a Copy', async () => {
     const api = business(businessLinks());
     expect(await screen.findByText('Send agreement link')).toBeInTheDocument();
     expect(screen.getByText('Send ₹499 first-hire payment')).toBeInTheDocument();
     expect(screen.getByText('Send placement fee balance (₹4,000) for PL-1')).toBeInTheDocument();
     expect(screen.getByText('Send add-guarantee payment (₹2,000)')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Copy link' })).toHaveLength(4);
     for (const id of ['agreement', 'firstHire', 'atSelection-PL-1', 'guaranteeUpgrade']) await press(`pay-link-${id}`);
     await waitFor(() => expect(api.calls('POST /placements/p2/guarantee-upgrade')).toHaveLength(1));
     expect(api.calls('POST /businesses/b1/journey/resend')).toHaveLength(1);
@@ -127,15 +127,38 @@ describe('a business’s link buttons', () => {
   });
 });
 
-// Owner, 28 Dec 2026: "fix it in the whole software": no screen may offer to copy a consent or payment link.
-const SOURCES = import.meta.glob(['../../../**/*.tsx', '!../../../**/*.test.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+// Owner, 28 Dec 2026: every send keeps a Copy, for when WhatsApp stops a send. Copy sends nothing.
+describe('Copy beside every Send', () => {
+  const copied = { link: 'https://x/l', text: 'Laboura link https://x/l' };
 
-describe('no copy button for a person’s consent or payment link', () => {
-  it('no screen asks a consent, payment or agreement copy route', () => {
-    const banned = /consent\/links\/copy|balance-link\/copy|agreement-links\/copy|journey\/copy|payment-request\/copy|payment-only-link\/copy|resend-payment\/copy|guarantee-upgrade\/copy/;
-    const found = Object.entries(SOURCES)
-      .filter(([, text]) => banned.test(text))
-      .map(([file]) => file.replace(/^.*\/screens\//, ''));
-    expect(found).toEqual([]);
+  it.each([
+    ['consent', 'POST /consent/links/copy', { jobSeekerId: 'js1', kind: 'registration' }],
+    ['first', 'POST /consent/links/copy', { jobSeekerId: 'js1', kind: 'first_payment' }],
+    ['full', 'POST /consent/links/copy', { jobSeekerId: 'js1', kind: 'payment' }],
+    ['balance', 'POST /two-part-fee/balance-link/copy', { jobSeekerId: 'js1' }],
+  ])('%s: makes that link for this person only and sends nothing', async (row, route, body) => {
+    const api = seeker(jobSeekerLinks({ balance: { show: true, canSend: true, reason: null, amountPaise: 40000, toNumbers: [] } }), 'call_agent', { [route]: copied });
+    await userEvent.setup().click(await screen.findByTestId(`copy-pay-link-${row}`));
+    await waitFor(() => expect(api.calls(route)[0]?.body).toEqual(body));
+    expect(api.calls('POST /consent/links')).toHaveLength(0);
+    expect(api.calls('POST /two-part-fee/balance-link')).toHaveLength(0);
+  });
+
+  it.each([
+    ['agreement', 'POST /businesses/b1/journey/copy'],
+    ['firstHire', 'POST /businesses/b1/first-hire/payment-request/copy'],
+    ['atSelection-PL-1', 'POST /placements/p1/resend-payment/copy'],
+    ['guaranteeUpgrade', 'POST /placements/p2/guarantee-upgrade/copy'],
+  ])('business %s: asks its own copy route', async (row, route) => {
+    const api = mockApi({ 'GET /businesses/b1/pay-links': businessLinks(), [route]: copied });
+    signInAs('call_agent');
+    renderScreen(<BusinessPayLinks businessId="b1" />, { portal: 'call-agent', path: '/call-agent' });
+    await userEvent.setup().click(await screen.findByTestId(`copy-pay-link-${row}`));
+    await waitFor(() => expect(api.calls(route)).toHaveLength(1));
+  });
+
+  it('a link that cannot be sent cannot be copied either', async () => {
+    seeker(jobSeekerLinks({ consent: off, first: { show: true, canSend: false, reason: 'do_not_call', toNumbers: [] }, full: off }));
+    expect(await screen.findByTestId('copy-pay-link-first')).toBeDisabled();
   });
 });

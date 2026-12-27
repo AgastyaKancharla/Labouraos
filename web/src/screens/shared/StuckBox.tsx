@@ -77,10 +77,15 @@ export const ACTION: Record<Exclude<StuckAction, 'someone_else_pays'>, { label: 
   partner_terms_link: { label: 'stuck.action.partner_terms_link', run: (id, channel) => api.post(`/referrals/${encodeURIComponent(id)}/terms-links`, { channel }) },
 };
 
-/** Only a referral partner's terms link can be copied (28 Dec 2026: consent and payment links never). */
+/** The copy route that sits next to each send route: the same link for this record, sent to nobody, audited. */
 export function copyButtonFor(action: Exclude<StuckAction, 'someone_else_pays'>, id: string, quiet = false) {
-  if (action !== 'partner_terms_link') return undefined;
-  return <CopyLinkButton quiet={quiet} copyPath={`/referrals/${encodeURIComponent(id)}/terms-links/copy`} testId={`stuck-copy-${action}`} />;
+  const enc = encodeURIComponent(id);
+  const route: { path: string; body?: Record<string, unknown> } =
+    action === 'registration_link' ? { path: '/consent/links/copy', body: { jobSeekerId: id, kind: 'registration' } }
+    : action === 'payment_link' ? { path: '/consent/links/copy', body: { jobSeekerId: id, kind: 'first_payment' } }
+    : action === 'agreement_link' ? { path: `/businesses/${enc}/agreement-links/copy` }
+    : { path: `/referrals/${enc}/terms-links/copy` };
+  return <CopyLinkButton quiet={quiet} copyPath={route.path} copyBody={route.body} testId={`stuck-copy-${action}`} />;
 }
 
 export function stuckQueryKey(kind: StuckKind, id: string) {
@@ -175,6 +180,12 @@ export function StuckBox({ kind, id, linksBelow = false }: { kind: StuckKind; id
             }
             onSent={refresh}
             testId="stuck-send-other-payer"
+          />
+          <CopyLinkButton
+            copyPath={`/job-seekers/${encodeURIComponent(s.id)}/payment-only-link/copy`}
+            copyBody={{ phone: `+91${otherPhone}`, ...(relation ? { relation } : {}) }}
+            disabled={otherPhone.length !== 10}
+            testId="stuck-copy-other-payer"
           />
         </div>
       )}
