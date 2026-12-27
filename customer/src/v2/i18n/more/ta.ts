@@ -2833,4 +2833,10 @@ export const TA: Words = {
   "Show my business": "என் பிசினஸைக் காட்டுவது",
   "Laboura may show my kind of business and area to job seekers. They see the name, the address and who to ask for only after an interview is fixed. They never see my number.": "Laboura என் பிசினஸ் வகையையும் ஏரியாவையும் வேலை தேடுபவர்களுக்குக் காட்டலாம். பெயர், முகவரி, யாரைக் கேட்பது ஆகியவை இன்டர்வியூ உறுதியான பிறகே அவர்களுக்குத் தெரியும். என் எண் அவர்களுக்கு ஒருபோதும் தெரியாது.",
   "Pick the work, then a few details.": "வேலையைத் தேர்வு செய்து, பிறகு சில விவரங்களைத் தாருங்கள்.",
+  "Money back": "பணம் திரும்ப",
+  "{n} days over": "{n} நாட்கள் முடிந்தன",
+  "Paid on {date}. If no interview happens by {until}, you get the full amount back.": "{date} அன்று கட்டினீர்கள். {until} க்குள் இன்டர்வியூ நடக்கவில்லை என்றால், முழுப் பணமும் திரும்பக் கிடைக்கும்.",
+  "Paid on {date}. No interview happened, so you can ask for the full amount back.": "{date} அன்று கட்டினீர்கள். இன்டர்வியூ நடக்கவில்லை, எனவே முழுப் பணத்தையும் திரும்பக் கேட்கலாம்.",
+  "Ask for my money back": "என் பணத்தைத் திரும்பக் கேள்",
+  "Full amount back if no interview happens in 30 days": "30 நாட்களில் இன்டர்வியூ நடக்கவில்லை என்றால் முழுப் பணமும் திரும்ப",
 };

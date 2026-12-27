@@ -40,6 +40,30 @@ const owner = (m: Match, over: Parameters<typeof fakeApi>[0] = {}) => {
 
 beforeEach(() => jest.clearAllMocks());
 
+describe('the 30-day money-back clock of a business', () => {
+  const back = { paidAt: '2026-12-27T06:00:00.000Z', until: '2027-01-26T06:00:00.000Z', days: 30, daysLeft: 29 };
+  const paid = (over = {}) => match({ meeting: meeting({ state: 'not_taken', position: { plan: 'single', totalPaise: 58_882, paid: true, moneyBack: { ...back, ...over } } }) });
+
+  it('says when it was paid, how many days are left and the last day', async () => {
+    await owner(paid());
+    expect(await screen.findByTestId('match-ref-1-money-back')).toHaveTextContent(/29 days left.*Paid on .*27 Dec.*by .*26 Jan.*full amount back/);
+    expect(screen.queryByTestId('match-ref-1-money-back-ask')).toBeNull();
+  });
+
+  it('after the last day: a way to ask for it; nothing where there is no promise to count', async () => {
+    await owner(paid({ daysLeft: 0 }));
+    await fireEvent.press(await screen.findByTestId('match-ref-1-money-back-ask'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/X2Help');
+  });
+
+  it('reads the clock only when the server sent all of it', () => {
+    const read = (moneyBack: unknown) => toMatches({ matches: [{ vacancyId: 'v-1', person: { ref: 'r', name: 'D' }, meeting: { id: 'm', state: 'booked', plan: 'single', totalPaise: 1, paid: true, moneyBack } }] })[0]?.meeting?.position?.moneyBack;
+    expect(read(back)).toEqual(back);
+    expect(read(undefined)).toBeNull();
+    expect(read({ ...back, until: null })).toBeNull();
+  });
+});
+
 describe('paid interviews: the job seeker', () => {
   it('nothing is asked and nothing is paid before the business has picked and paid', async () => {
     await seeker(match({ person: null, key: 'v-1' }));

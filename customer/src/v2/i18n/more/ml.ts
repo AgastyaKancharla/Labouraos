@@ -2833,4 +2833,10 @@ export const ML: Words = {
   "Show my business": "എന്റെ ബിസിനസ് കാണിക്കൽ",
   "Laboura may show my kind of business and area to job seekers. They see the name, the address and who to ask for only after an interview is fixed. They never see my number.": "Laboura-യ്ക്ക് എന്റെ ബിസിനസ് തരവും ഏരിയയും ജോലി തേടുന്നവരെ കാണിക്കാം. പേരും വിലാസവും ആരെ കാണണം എന്നതും ഇന്റർവ്യൂ ഉറപ്പിച്ച ശേഷം മാത്രമേ അവർ കാണൂ. എന്റെ നമ്പർ അവർ ഒരിക്കലും കാണില്ല.",
   "Pick the work, then a few details.": "ജോലി തിരഞ്ഞെടുക്കൂ, അതിന് ശേഷം കുറച്ച് വിവരങ്ങൾ നൽകൂ.",
+  "Money back": "പണം തിരികെ",
+  "{n} days over": "{n} ദിവസം കഴിഞ്ഞു",
+  "Paid on {date}. If no interview happens by {until}, you get the full amount back.": "{date} ന് അടച്ചു. {until} നകം ഇന്റർവ്യൂ നടന്നില്ലെങ്കിൽ, മുഴുവൻ പണവും തിരികെ കിട്ടും.",
+  "Paid on {date}. No interview happened, so you can ask for the full amount back.": "{date} ന് അടച്ചു. ഇന്റർവ്യൂ നടന്നില്ല, അതിനാൽ മുഴുവൻ പണവും തിരികെ ചോദിക്കാം.",
+  "Ask for my money back": "എന്റെ പണം തിരികെ ചോദിക്കൂ",
+  "Full amount back if no interview happens in 30 days": "30 ദിവസത്തിനുള്ളിൽ ഇന്റർവ്യൂ നടന്നില്ലെങ്കിൽ മുഴുവൻ പണവും തിരികെ",
 };

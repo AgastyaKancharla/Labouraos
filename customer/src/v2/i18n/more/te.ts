@@ -2833,4 +2833,10 @@ export const TE: Words = {
   "Show my business": "నా బిజినెస్ చూపించడం",
   "Laboura may show my kind of business and area to job seekers. They see the name, the address and who to ask for only after an interview is fixed. They never see my number.": "Laboura నా బిజినెస్ రకం, ఏరియాను పని వెతికేవారికి చూపించవచ్చు. పేరు, అడ్రస్, ఎవరిని అడగాలో ఇంటర్వ్యూ ఫిక్స్ అయ్యాకే వారికి కనిపిస్తాయి. నా నంబర్ వారికి ఎప్పుడూ కనిపించదు.",
   "Pick the work, then a few details.": "పని ఎంచుకోండి, తర్వాత కొన్ని వివరాలు ఇవ్వండి.",
+  "Money back": "డబ్బు వాపసు",
+  "{n} days over": "{n} రోజులు పూర్తయ్యాయి",
+  "Paid on {date}. If no interview happens by {until}, you get the full amount back.": "{date} న కట్టారు. {until} లోపు ఇంటర్వ్యూ జరగకపోతే, మొత్తం డబ్బు తిరిగి వస్తుంది.",
+  "Paid on {date}. No interview happened, so you can ask for the full amount back.": "{date} న కట్టారు. ఇంటర్వ్యూ జరగలేదు, కాబట్టి మొత్తం డబ్బు తిరిగి అడగవచ్చు.",
+  "Ask for my money back": "నా డబ్బు తిరిగి అడగండి",
+  "Full amount back if no interview happens in 30 days": "30 రోజుల్లో ఇంటర్వ్యూ జరగకపోతే మొత్తం డబ్బు వాపసు",
 };

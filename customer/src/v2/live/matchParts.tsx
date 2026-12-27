@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
 import { interestQueryKeys } from '@/api/interest';
-import { meetingQueryKeys, type Match, type MeetingAnswer, type MeetingPlans, type MeetingTime, type PlanOffer, type PositionPlan } from '@/api/meetings';
+import { meetingQueryKeys, type Match, type MoneyBack, type MeetingAnswer, type MeetingPlans, type MeetingTime, type PlanOffer, type PositionPlan } from '@/api/meetings';
 import { queryKeys } from '@/api/queryClient';
 import type { JourneyEntry, ProfileSummary } from '@/api/types';
 import { v3bQueryKeys } from '@/api/v3b';
@@ -14,7 +14,7 @@ import { useTopOn } from '../fit';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Chip, Col, Icon, Input, Note, NOTE_FG, Pill, Row, Sec, Step, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Avatar, Bar, Between, Btn, C, Card, Chip, Col, Icon, Input, Note, NOTE_FG, Pill, Row, Sec, Step, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { amountText, isBusinessOwner } from './accountParts';
 import { payLine } from './bizParts';
 import { BigTile, DateBox, FactRows, PlaceBlock, VisitCard, VisitHero } from './designVisits';
@@ -209,7 +209,7 @@ function planPoints(p: PlanOffer): string[] {
         t2('Up to {n} people for this position, one after the other', { n: p.people }),
         p.replacement ? t2('Up to {n} free replacements if they leave within {days} days', { n: p.replacement.times, days: p.replacement.days }) : null,
       ];
-  return [...points, again].filter((x): x is string => x !== null);
+  return [...points, again, 'Full amount back if no interview happens in 30 days'].filter((x): x is string => x !== null);
 }
 
 function PlanCard({ plan, on, onPick, testID }: { plan: PlanOffer; on: boolean; onPick: () => void; testID: string }) {
@@ -614,6 +614,30 @@ export function MatchVisit({ match, now, onPress, testID }: { match: Match; now:
   );
 }
 
+/** The money-back promise of a paid position, counted from the day it was paid until an interview takes place. */
+function MoneyBackClock({ back, id }: { back: MoneyBack; id: string }) {
+  const nav = useNav();
+  const over = back.daysLeft === 0;
+  return (
+    <View style={{ gap: 8 }} testID={`${id}-money-back`}>
+      <Between>
+        <Row gap={8} style={{ flexShrink: 1 }}>
+          <Icon d={ic.clock} size={18} color={over ? C.orangeText : C.blue} sw={2} />
+          <Txt v="small" w={700} style={{ flexShrink: 1 }}>Money back</Txt>
+        </Row>
+        <Txt v="small" w={700} color={over ? C.orangeText : C.blue}>{over ? t2('{n} days over', { n: back.days }) : t2(back.daysLeft === 1 ? '1 day left' : '{n} days left', { n: back.daysLeft })}</Txt>
+      </Between>
+      <Bar pct={((back.days - back.daysLeft) / back.days) * 100} />
+      <Txt v="tiny" muted>
+        {over
+          ? t2('Paid on {date}. No interview happened, so you can ask for the full amount back.', { date: formatDayIst(back.paidAt) })
+          : t2('Paid on {date}. If no interview happens by {until}, you get the full amount back.', { date: formatDayIst(back.paidAt), until: formatDayIst(back.until) })}
+      </Txt>
+      {over ? <Btn label="Ask for my money back" variant="line" size="sm" onPress={() => nav.go('X2Help')} testID={`${id}-money-back-ask`} /> : null}
+    </View>
+  );
+}
+
 function MatchCard({ side, profile, match, now, first = true }: { side: Side; profile: ProfileSummary; match: Match; now: number; first?: boolean }) {
   const nav = useNav();
   const api = useCustomerApi();
@@ -687,6 +711,7 @@ function MatchCard({ side, profile, match, now, first = true }: { side: Side; pr
         )
       ) : null}
       {body}
+      {m?.position?.moneyBack ? <MoneyBackClock back={m.position.moneyBack} id={id} /> : null}
       {canLetGo ? (
         <>
           <Problem error={cancel.error} testID={`${id}-cancel-problem`} />
