@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { fonts } from '@/theme';
+import { Text } from '../words';
 
 /** The red number on the Contact tab: answers of our team that were not read yet. Nothing while it is not known. */
 export function ContactDot() {

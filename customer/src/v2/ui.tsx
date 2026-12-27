@@ -4,16 +4,16 @@
  * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
  * Screens use these and never raw colours or font names.
  */
-import { Children, isValidElement, useContext, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
+import { Children, createContext, isValidElement, useContext, useEffect, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
 import {
   Alert,
+  BackHandler,
   Image,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   TextInput,
   View,
   type KeyboardTypeOptions,
@@ -24,7 +24,8 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { usePathname } from 'expo-router';
+import Svg, { Path } from 'react-native-svg';
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
@@ -33,6 +34,9 @@ import { t2, tallScript, trText } from './i18n';
 import { strongParts } from './i18n/emphasis';
 import { ContactDot } from './live/ContactDot';
 import { useNav, type V2Params, type V2Route } from './nav';
+import { PersonFigure, Pic, type PicName } from './pictures';
+import { OLD_ANDROID, SHADOW } from './shadows';
+import { Text } from './words';
 
 export type { Marked } from './fit';
 
@@ -74,7 +78,29 @@ export const C = {
   onHero: '#D6E6FF',
   onHeader: '#CFE4FF',
   scrim: 'rgba(8,22,58,0.6)',
+  /** Soft fills: what is happening, a chosen chip, the quiet button. */
+  tint: '#DDE9FC',
+  tintGood: '#DDF3E8',
+  tintDue: '#FFF0DE',
+  tintRed: '#FDE7E4',
+  /** The dashed "add" card. */
+  add: '#F7FAFF',
+  addLine: '#8FB2E8',
+  chev: '#7385A8',
+  liveDot: '#17A673',
+  liveRing: '#D5F3E6',
+  /** The words on an ID card. */
+  idInk: '#DCE9FF',
+  idKind: '#BFD6FF',
+  idWarn: '#FFE27A',
+  idGood: '#8FF0C6',
+  idFoot: 'rgba(0,14,58,0.34)',
+  bluePressed: '#004AA8',
+  /** Lines between rows. */
+  sep: '#EEF2F9',
 } as const;
+
+export { SHADOW } from './shadows';
 
 export type Tone = 'blue' | 'green' | 'amber' | 'red' | 'grey' | 'orange' | 'white';
 
@@ -151,16 +177,18 @@ interface IconProps {
   sw?: number;
   /** Filled shape instead of a line. */
   fill?: boolean;
+  /** A soft fill under the line (the chosen tab). */
+  tint?: string;
 }
 
-export function Icon({ d, size = 20, color = C.navy, sw = 2.2, fill = false }: IconProps) {
+export function Icon({ d, size = 20, color = C.navy, sw = 2.2, fill = false, tint }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
       <Path
         d={d}
         stroke={fill ? 'none' : color}
         strokeWidth={sw}
-        fill={fill ? color : 'none'}
+        fill={fill ? color : (tint ?? 'none')}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -169,19 +197,19 @@ export function Icon({ d, size = 20, color = C.navy, sw = 2.2, fill = false }: I
 }
 
 /** The Laboura mark (white rounded square with the logo). */
-export function Logo({ size = 40 }: { size?: number }) {
+export function Logo({ size = 40, plain = false }: { size?: number; /** No white border: the small mark on an ID card. */ plain?: boolean }) {
   return (
     <Image
       source={logoMark}
       accessibilityLabel="Laboura"
-      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), borderWidth: 2, borderColor: C.white, backgroundColor: C.white }}
+      style={plain ? { width: size, height: size, borderRadius: Math.round(size * 0.29) } : { width: size, height: size, borderRadius: Math.round(size * 0.3), borderWidth: 2, borderColor: C.white, backgroundColor: C.white }}
     />
   );
 }
 
 // ------------------------------------------------------------------ text
 
-export type TxtVariant = 'body' | 'small' | 'tiny' | 'cap' | 'lbl' | 'note' | 'h2' | 'title' | 'big' | 'link' | 'money' | 'sheetT' | 'hs' | 'kicker';
+export type TxtVariant = 'body' | 'small' | 'tiny' | 'cap' | 'lbl' | 'note' | 'h2' | 'title' | 'big' | 'link' | 'money' | 'sheetT' | 'hs' | 'kicker' | 'sec' | 'row' | 'rowSub';
 
 const TXT: Record<TxtVariant, TextStyle> = {
   body: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 21, color: C.navy },
@@ -189,8 +217,11 @@ const TXT: Record<TxtVariant, TextStyle> = {
   tiny: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: C.navy },
   cap: { fontFamily: fonts.body400, fontSize: 12.5, lineHeight: 17, color: C.navy },
   lbl: { fontFamily: fonts.body600, fontSize: 15, lineHeight: 21, color: C.navy },
-  note: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 22, color: C.grey },
-  h2: { fontFamily: fonts.display700, fontSize: 17, lineHeight: 22, color: C.navy },
+  note: { fontFamily: fonts.body400, fontSize: 14.5, lineHeight: 21, color: C.grey },
+  h2: { fontFamily: fonts.display700, fontSize: 17.5, lineHeight: 23, color: C.navy },
+  sec: { fontFamily: fonts.display700, fontSize: 18, lineHeight: 24, color: C.navy },
+  row: { fontFamily: fonts.body700, fontSize: 15, lineHeight: 21, color: C.navy, letterSpacing: -0.2 },
+  rowSub: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 19, color: C.grey, letterSpacing: -0.1 },
   title: { fontFamily: fonts.display700, fontSize: 19, lineHeight: 25, color: C.navy },
   big: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 28, color: C.navy },
   link: { fontFamily: fonts.body700, fontSize: 15, lineHeight: 21, color: C.blue },
@@ -236,7 +267,11 @@ function weighted(children: ReactNode, muted: boolean | undefined, color: string
   return [cut[0], <Text key="strong" style={[{ fontFamily: fonts.body700 }, ink ? { color: ink } : null]}>{cut[1]}</Text>, cut[2]];
 }
 
+/** Inside a soft filled card (`Card variant="focus"`): grey words are a darker grey there, and a note is white. */
+const Focus = createContext(false);
+
 export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, testID, children }: TxtProps) {
+  const inFocus = useContext(Focus);
   return (
     <Text
       testID={testID}
@@ -248,7 +283,9 @@ export function Txt({ v = 'body', muted, center, color, w, size, style, numberOf
       style={[
         TXT[v],
         tall(TXT[v].lineHeight ?? 21),
-        muted ? { color: C.grey } : null,
+        // Letters of the Indian scripts must not be pushed into each other.
+        TXT[v].letterSpacing && tallScript() ? { letterSpacing: 0 } : null,
+        muted ? { color: inFocus ? C.greyDark : C.grey } : inFocus && (v === 'note' || v === 'rowSub') ? { color: C.greyDark } : null,
         center ? { textAlign: 'center' } : null,
         w ? { fontFamily: WEIGHT[w] } : null,
         size ? { fontSize: size, lineHeight: Math.round(size * 1.35), ...tall(size * 1.35) } : null,
@@ -290,11 +327,17 @@ export function Col({ gap = 0, grow, style, children }: BoxProps & { grow?: bool
 }
 
 /** `.grid2` / `.grid3`: equal columns. */
-export function Grid({ cols = 2, gap = 10, style, children }: BoxProps & { cols?: 2 | 3 }) {
+export function Grid({ cols = 2, gap = 10, fill = false, style, children }: BoxProps & { cols?: 2 | 3; /** Two columns with an odd number of boxes: the last takes the whole width, so no hole is left. */ fill?: boolean }) {
   const width = cols === 3 ? '33.3333%' : '50%';
+  const shown = Children.toArray(children).filter((child) => typeof child !== 'boolean');
+  const lone = fill && shown.length % cols === 1 ? shown.length - 1 : -1;
   return (
     <View style={[{ flexDirection: 'row', flexWrap: 'wrap', margin: -gap / 2 }, style]}>
-      {Children.map(children, (child) => (child === null || child === undefined || child === false ? null : <View style={{ width, padding: gap / 2 }}>{child}</View>))}
+      {shown.map((child, i) => (
+        <View key={isValidElement(child) ? child.key : i} style={{ width: i === lone ? '100%' : width, padding: gap / 2, alignSelf: 'stretch' }}>
+          {child}
+        </View>
+      ))}
     </View>
   );
 }
@@ -445,9 +488,9 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
 export function Sec({ title, link, onLink }: { title: string; link?: string; onLink?: () => void }) {
   return (
     <Between style={{ marginTop: 8, minHeight: 28 }}>
-      <Txt v="h2">{title}</Txt>
+      <Txt v="sec" style={{ flexShrink: 1 }}>{title}</Txt>
       {link ? (
-        <Txt v="link" onPress={onLink} style={{ paddingVertical: 6, paddingLeft: 10 }}>
+        <Txt v="link" onPress={onLink} style={styles.secLink}>
           {link}
         </Txt>
       ) : null}
@@ -472,27 +515,30 @@ interface CardProps {
 }
 
 export function Card({ variant = 'plain', tone, row, gap = 10, onPress, style, testID, children }: CardProps) {
-  const edge = tone === 'good' ? C.green : tone === 'due' ? C.orange : C.blue;
+  const fill = tone === 'good' ? C.tintGood : tone === 'due' ? C.tintDue : C.tint;
   const look: StyleProp<ViewStyle> = [
     styles.card,
     { gap },
     row ? { flexDirection: 'row', alignItems: 'center', gap: 12 } : null,
-    variant === 'lift' ? styles.cardLift : null,
-    variant === 'focus' ? [styles.cardFocus, { borderColor: edge }] : null,
-    variant === 'soft' ? { backgroundColor: C.soft } : null,
-    variant === 'dash' ? { borderStyle: 'dashed', borderWidth: 1.5, borderColor: '#9AAAC8', backgroundColor: '#F9FBFF' } : null,
+    variant === 'plain' ? SHADOW.card : null,
+    variant === 'lift' ? SHADOW.lift : null,
+    variant === 'flat' ? styles.cardFlat : null,
+    variant === 'focus' ? [styles.cardFocus, { backgroundColor: fill }] : null,
+    variant === 'soft' ? styles.cardSoft : null,
+    variant === 'dash' ? styles.cardDash : null,
     style,
   ];
+  const inside = <Focus.Provider value={variant === 'focus'}>{children}</Focus.Provider>;
   if (onPress) {
     return (
-      <Pressable onPress={onPress} accessibilityRole="button" style={look} testID={testID}>
-        {children}
+      <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [look, pressed ? { opacity: 0.92 } : null]} testID={testID}>
+        {inside}
       </Pressable>
     );
   }
   return (
     <View style={look} testID={testID}>
-      {children}
+      {inside}
     </View>
   );
 }
@@ -502,7 +548,7 @@ export function Hero({ tone, gap = 12, style, children }: { tone?: 'good' | 'cal
   const colors: readonly [string, string] = tone === 'good' ? [C.green, '#0B4F37'] : tone === 'calm' ? ['#3B4A6B', '#1B2745'] : [C.blue, C.navy];
   return (
     <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { gap }, style]}>
-      {children}
+      <Focus.Provider value={false}>{children}</Focus.Provider>
     </LinearGradient>
   );
 }
@@ -526,8 +572,8 @@ export function Panel({ style, children }: { style?: StyleProp<ViewStyle>; child
 export function Stat({ value, label, onPress }: { value: string; label: string; onPress?: () => void }) {
   const inside = (
     <>
-      <Txt v="big">{value}</Txt>
-      <Txt v="tiny" muted w={600}>{label}</Txt>
+      <Txt v="big" style={[styles.statValue, tall(28)]}>{value}</Txt>
+      <Txt v="tiny" muted w={600} style={[styles.statLabel, tall(18)]}>{label}</Txt>
     </>
   );
   if (onPress) {
@@ -540,18 +586,14 @@ export function Stat({ value, label, onPress }: { value: string; label: string; 
   return <View style={styles.stat}>{inside}</View>;
 }
 
-/** `.fact`: an icon tile with a small label and a value. */
-export function Fact({ label, value, d, tone = 'blue' }: { label: string; value: string; d?: string; tone?: Tone }) {
+/** `.fact`: a picture or an icon tile with a small label and a value. */
+export function Fact({ label, value, d, tone = 'blue', pic }: { label: string; value: string; d?: string; tone?: Tone; pic?: PicName }) {
   return (
     <View style={styles.fact}>
-      {d ? (
-        <Tile tone={tone} size={36}>
-          <Icon d={d} size={18} color={TONE_FG[tone]} />
-        </Tile>
-      ) : null}
+      {d || pic ? <TileIcon d={d} pic={pic} tone={tone} size={36} /> : null}
       <Col grow>
-        <Txt v="tiny" muted>{label}</Txt>
-        <Txt v="small" w={700}>{value}</Txt>
+        <Txt v="tiny" muted style={[styles.factLabel, tall(18)]}>{label}</Txt>
+        <Txt v="small" w={700} style={tall(20) ?? { lineHeight: 20 }}>{value}</Txt>
       </Col>
     </View>
   );
@@ -559,13 +601,14 @@ export function Fact({ label, value, d, tone = 'blue' }: { label: string; value:
 
 /** The message boxes: `.warn` (amber), `.ok` (green), `.info` (blue), `.bad` (red). Text inside takes the box's colour. */
 export function Note({ tone, onPress, style, children }: { tone: 'warn' | 'ok' | 'info' | 'bad'; onPress?: () => void; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  const inFocus = useContext(Focus);
   const look = {
-    warn: { bg: C.amber100, line: C.amberLine, fg: C.amberText },
-    ok: { bg: C.green100, line: C.greenLine, fg: C.greenText },
-    info: { bg: C.blue100, line: '#CADBF5', fg: '#24345A' },
-    bad: { bg: C.red100, line: C.redLine, fg: '#7A1219' },
+    warn: { bg: C.amber100, fg: C.amberText },
+    ok: { bg: C.green100, fg: C.greenText },
+    info: { bg: C.tint, fg: '#24345A' },
+    bad: { bg: C.red100, fg: '#7A1219' },
   }[tone];
-  const box: StyleProp<ViewStyle> = [styles.note, { backgroundColor: look.bg, borderColor: look.line }, style];
+  const box: StyleProp<ViewStyle> = [styles.note, { backgroundColor: inFocus ? C.white : look.bg }, style];
   const inside = typeof children === 'string' || typeof children === 'number' ? <Txt v="note" color={look.fg}>{children}</Txt> : children;
   if (onPress) {
     return (
@@ -582,12 +625,27 @@ export const NOTE_FG = { warn: C.amberText, ok: C.greenText, info: '#24345A', ba
 
 // ------------------------------------------------------------------ pills, tiles
 
-/** `.pill p-*`: a status word. */
-export function Pill({ tone = 'blue', d, children }: { tone?: Tone; d?: string; children?: ReactNode }) {
+/** The dot and its ring of a `Pill dot`: this is on right now, and there is nothing to do. */
+const DOT: Partial<Record<Tone, readonly [string, string]>> = {
+  green: [C.liveDot, C.liveRing],
+  grey: ['#8A97B4', '#E6EBF4'],
+  blue: [C.blue, '#D6E4FA'],
+  amber: ['#E0A800', '#FFF1BF'],
+};
+
+/** `.pill p-*`: a status word. With `dot`: no fill, a round dot and the word. */
+export function Pill({ tone = 'blue', d, dot = false, children }: { tone?: Tone; d?: string; dot?: boolean; children?: ReactNode }) {
+  const [mark, ring] = DOT[tone] ?? [TONE_FG[tone], TONE_BG[tone]];
   return (
-    <View style={[styles.pill, { backgroundColor: TONE_BG[tone] }]}>
-      {d ? <Icon d={d} size={14} color={TONE_FG[tone]} sw={3} /> : null}
-      <Text numberOfLines={tallScript() ? 2 : 1} style={{ fontFamily: fonts.body700, fontSize: 13.5, color: TONE_FG[tone], flexShrink: 1 }}>
+    <View style={[styles.pill, dot ? styles.pillDot : { backgroundColor: TONE_BG[tone] }]}>
+      {dot ? (
+        <View style={[styles.dotRing, { backgroundColor: ring }]}>
+          <View style={[styles.dotMark, { backgroundColor: mark }]} />
+        </View>
+      ) : d ? (
+        <Icon d={d} size={14} color={TONE_FG[tone]} sw={3} />
+      ) : null}
+      <Text numberOfLines={tallScript() ? 2 : 1} style={{ fontFamily: fonts.body700, fontSize: dot ? 13 : 13.5, color: TONE_FG[tone], flexShrink: 1 }}>
         {trText(children)}
       </Text>
     </View>
@@ -605,16 +663,65 @@ export function Tag({ children }: { children?: ReactNode }) {
   );
 }
 
+/** The soft fill of a tile; the pictures' own tiles are the same colours. */
+const TILE_BG: Record<Tone, string> = {
+  blue: C.blue100,
+  green: C.tintGood,
+  amber: C.amber100,
+  orange: C.tintDue,
+  red: C.tintRed,
+  grey: C.grey100,
+  white: TONE_BG.white,
+};
+
 /** `.tile t-*`: a coloured square that holds an icon, a number or a letter. `small` = `.tile.s`. */
 export function Tile({ tone = 'blue', small, size, style, children }: { tone?: Tone; small?: boolean; size?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const side = size ?? (small ? 38 : 44);
+  const inFocus = useContext(Focus);
   const inside = typeof children === 'string' || typeof children === 'number' ? <Text style={{ fontFamily: fonts.body700, fontSize: 18, color: TONE_FG[tone] }}>{children}</Text> : children;
-  return <View style={[{ width: side, height: side, borderRadius: Math.round(side * 0.29), backgroundColor: TONE_BG[tone], alignItems: 'center', justifyContent: 'center' }, style]}>{inside}</View>;
+  // on a focus card the soft fill of the tile would be the card's own colour, and the tile would be lost
+  return <View style={[{ width: side, height: side, borderRadius: Math.round(side * 0.29), backgroundColor: inFocus ? C.white : TILE_BG[tone], alignItems: 'center', justifyContent: 'center' }, style]}>{inside}</View>;
 }
 
 /** The colour an icon takes inside a <Tile> of this tone. */
 export function tileFg(tone: Tone): string {
   return TONE_FG[tone];
+}
+
+/** A line icon that has a picture. Keyed by the icon's own path, so no page has to change. */
+const TILE_PIC = new Map<string, PicName>([
+  [ic.cal, 'calendar'], [ic.users, 'team'], [ic.user, 'person'], [ic.briefcase, 'work'], [ic.rupee, 'rupee'],
+  [ic.shield, 'shield'], [ic.help, 'help'], [ic.chat, 'chat'], [ic.bell, 'alerts'], [ic.doc, 'document'],
+  [ic.lock, 'privacy'], [ic.trash, 'delete'], [ic.pin, 'place'], [ic.search, 'find'], [ic.clock, 'clock'],
+  [ic.warn, 'warning'], [ic.share, 'mail'], [ic.phone, 'phone'], [ic.mail, 'mail'], [ic.pause, 'pause'],
+  [ic.camera, 'camera'], [ic.star, 'star'], [ic.check, 'done'], [ic.menu, 'all'],
+  // drawn in other files with their own paths:
+  ['M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5', 'shop'],
+  ['M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H5a1 1 0 0 1-1-1zM20 14h-3v5h2a1 1 0 0 0 1-1z', 'talk'],
+  ['M6 13a6 6 0 1 1 12 0v6H6zM4 19h16', 'kitchen'],
+  ['M4 5h10M9 3v2M6 5c1 4 4 7 8 8M12 5c-1 4-4 7-8 8', 'language'],
+  ['M12 8v5M12 16h.01M12 3l9 16H3z', 'warning'],
+  ['M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM3 10h18', 'bank'],
+  ['M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', 'payouts'],
+  ['M12 3v2M12 19v2M5 12H3M21 12h-2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'clock'],
+  ['M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 5s1 4 3 4v9', 'restaurant'],
+  ['M3 11l9-7 9 7M5 10v10h14V10', 'home'],
+  // the two ID card drawings of the job seeker's steps:
+  ['M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 10h4M7 14h6', 'idcard'],
+  ['M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8.5 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM13 10h5M13 13h4M5 16h7', 'idcard'],
+]);
+
+export const tilePic = (d: string): PicName | null => TILE_PIC.get(d) ?? null;
+
+/** The square at the start of a row or card: the picture when the icon has one, else the icon on its tile. */
+export function TileIcon({ d, pic, tone = 'blue', size = 44, sw = 2 }: { d?: string; pic?: PicName; tone?: Tone; size?: number; sw?: number }) {
+  const name = pic ?? (d ? tilePic(d) : null);
+  if (name && size >= 36) return <Pic name={name} size={size} quiet={tone === 'grey'} tile={name === 'find' ? 'B' : undefined} />;
+  return (
+    <Tile tone={tone} size={size}>
+      {d ? <Icon d={d} size={Math.round(size * 0.48)} color={tileFg(tone)} sw={sw} /> : null}
+    </Tile>
+  );
 }
 
 /** `.num`: the round step number. `quiet` = `.num.q`. */
@@ -626,23 +733,31 @@ export function Num({ quiet, children }: { quiet?: boolean; children?: ReactNode
   );
 }
 
-/** `.bigic`: the big round icon of a result ("Paid", "You're verified"). */
+/** `.bigic`: the big round icon of a result ("Paid", "You're verified"): a solid circle in a pale one. */
 export function BigIcon({ bg, d, color, children }: { bg: string; d?: string; color?: string; children?: ReactNode }) {
-  return <View style={[styles.bigic, { backgroundColor: bg }]}>{d ? <Icon d={d} size={50} color={color ?? C.navy} /> : children}</View>;
+  const gold = bg === C.amber100;
+  return (
+    <View style={[styles.bigic, { backgroundColor: bg }]}>
+      {d ? (
+        <View style={[styles.bigicIn, { backgroundColor: gold ? C.gold : (color ?? C.navy) }]}>
+          <Icon d={d} size={32} color={gold ? C.navy : C.white} sw={3} />
+        </View>
+      ) : (
+        children
+      )}
+    </View>
+  );
 }
 
-/** The grey head-and-shoulders picture that stands for a person's photo. */
-export function Avatar({ w = 56, h = 56, radius = 16, bg = '#CFE4FF', fg = '#7FA6DC', ring, uri, style }: { w?: number; h?: number; radius?: number; bg?: string; fg?: string; ring?: string; /** The person's own photo; the drawn figure stays when there is none or it does not load. */ uri?: string | null; style?: StyleProp<ViewStyle> }) {
+/** The drawn head-and-shoulders picture that stands for a person's photo. */
+export function Avatar({ w = 56, h = 56, radius = 16, bg = '#CFE4FF', ring, uri, style }: { w?: number; h?: number; radius?: number; bg?: string; fg?: string; ring?: string; /** The person's own photo; the drawn figure stays when there is none or it does not load. */ uri?: string | null; style?: StyleProp<ViewStyle> }) {
   const [broken, setBroken] = useState<string | null>(null);
   return (
-    <View style={[{ width: w, height: h, borderRadius: radius, backgroundColor: bg, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }, ring ? { borderWidth: 3, borderColor: ring } : null, style]}>
+    <View style={[{ width: w, height: h, borderRadius: radius, backgroundColor: bg, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }, ring ? { borderWidth: 2.5, borderColor: ring } : null, style]}>
       {uri && broken !== uri ? (
         <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBroken(uri)} accessibilityIgnoresInvertColors testID="own-photo" />
       ) : (
-        <Svg width={w * 0.86} height={h * 0.8} viewBox="0 0 24 27" accessibilityElementsHidden importantForAccessibility="no">
-          <Circle cx={12} cy={9} r={5} fill={fg} />
-          <Path d="M2 27c1-6 5-9 10-9s9 3 10 9z" fill={fg} />
-        </Svg>
+        <PersonFigure width={w * 0.86} height={h * 0.8} />
       )}
     </View>
   );
@@ -684,19 +799,20 @@ interface BtnProps {
 
 const BTN: Record<BtnVariant, { bg: string; fg: string; line?: string }> = {
   primary: { bg: C.blue, fg: C.white },
-  sec2: { bg: C.blue100, fg: C.blue },
+  sec2: { bg: C.tint, fg: C.blue },
   line: { bg: C.white, fg: C.blue, line: C.blueLine },
   white: { bg: C.white, fg: C.blue },
   green: { bg: C.green, fg: C.white },
   danger: { bg: C.red, fg: C.white },
   lineDanger: { bg: C.white, fg: C.redText, line: '#EDB9BC' },
   ghost: { bg: 'transparent', fg: C.blue },
-  dis: { bg: C.line, fg: '#4A5878' },
+  dis: { bg: '#E4EAF5', fg: '#4A5878' },
 };
 
 export function Btn({ label, onPress, to, params, variant = 'primary', size, d, flex, block, disabled, style, testID }: BtnProps) {
   const nav = useNav();
-  const look = BTN[disabled ? 'dis' : variant];
+  const shape: BtnVariant = disabled ? 'dis' : variant;
+  const look = BTN[shape];
   const press = disabled ? undefined : (onPress ?? (to ? () => nav.go(to, params) : undefined));
   const small = size === 'sm';
   return (
@@ -708,17 +824,28 @@ export function Btn({ label, onPress, to, params, variant = 'primary', size, d, 
       testID={testID}
       style={({ pressed }) => [
         styles.btn,
-        { backgroundColor: look.bg, opacity: pressed ? 0.85 : 1 },
+        { backgroundColor: look.bg, opacity: pressed && !disabled ? (shape === 'primary' || shape === 'line' ? 1 : shape === 'green' || shape === 'danger' ? 0.88 : 0.85) : 1 },
+        shape === 'primary' ? [SHADOW.btn, pressed ? { backgroundColor: C.bluePressed } : null] : null,
+        shape === 'green' || shape === 'danger' ? SHADOW.btnDark : null,
+        shape === 'line' && pressed ? { backgroundColor: C.soft } : null,
         look.line ? { borderWidth: 1.5, borderColor: look.line } : null,
         size === 'lg' ? { minHeight: 58 } : null,
-        small ? { minHeight: 46, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 14, alignSelf: block || flex ? 'stretch' : 'flex-start' } : null,
+        small ? { minHeight: 46, borderRadius: 13, paddingVertical: 6, paddingHorizontal: 14, alignSelf: block || flex ? 'stretch' : 'flex-start' } : null,
         variant === 'ghost' ? { minHeight: 44 } : null,
         flex ? { flex: 1 } : null,
         style,
       ]}
     >
       {d ? <Icon d={d} size={18} color={look.fg} /> : null}
-      <Text style={{ fontFamily: fonts.body700, fontSize: size === 'lg' ? 17 : small ? 15 : 16, color: look.fg, textAlign: 'center', flexShrink: 1 }}>{t2(label)}</Text>
+      <Text
+        // Two small buttons side by side: a long word is made a little smaller, never broken in the middle.
+        numberOfLines={small && flex ? 2 : undefined}
+        adjustsFontSizeToFit={small && flex}
+        minimumFontScale={small && flex ? 0.85 : undefined}
+        style={{ fontFamily: fonts.body700, fontSize: size === 'lg' ? 17 : small ? 15 : 16, color: look.fg, textAlign: 'center', flexShrink: 1 }}
+      >
+        {t2(label)}
+      </Text>
     </Pressable>
   );
 }
@@ -744,7 +871,7 @@ export function IconBtn({ d, label, onPress, to, params, light, dot, badge }: Ic
   const press = onPress ?? (to ? () => nav.go(to, params) : undefined);
   return (
     <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={t2(label)} style={[styles.ib, light ? { backgroundColor: C.white, borderWidth: 1.5, borderColor: C.blueLine } : null]}>
-      <Icon d={d} size={20} color={light ? C.blue : C.white} sw={2.4} />
+      <Icon d={d} size={21} color={light ? C.blue : C.white} sw={2.2} />
       {dot ? <View style={styles.ibDot} /> : null}
       {badge ? (
         <View style={[styles.badge, { top: -6, right: -6 }]}>
@@ -786,7 +913,7 @@ export function Chip({ label, on, onPress, block, center, style, children }: Chi
       accessibilityRole="button"
       accessibilityLabel={children ? t2(label) : undefined}
       accessibilityState={{ selected: !!on }}
-      style={[styles.chip, on ? { borderColor: C.blue, backgroundColor: C.blue100 } : null, block ? { alignSelf: 'stretch', minHeight: 50, borderRadius: 14 } : null, center ? { justifyContent: 'center' } : null, style]}
+      style={[styles.chip, on ? { borderColor: C.blue, backgroundColor: C.tint } : null, block ? { alignSelf: 'stretch', minHeight: 52, borderRadius: 14 } : null, center ? { justifyContent: 'center' } : null, style]}
     >
       {children ?? <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15, color: on ? C.blue : C.navy, flexShrink: 1 }}>{t2(label)}</Text>}
     </Pressable>
@@ -796,7 +923,7 @@ export function Chip({ label, on, onPress, block, center, style, children }: Chi
 /** `.pick`: a square picture choice (work, kind of business). */
 export function Pick({ label, d, on, onPress }: { label: string; d?: string; on?: boolean; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={[styles.pick, on ? { borderColor: C.blue, backgroundColor: C.blue100 } : null]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={[styles.pick, on ? { borderColor: C.blue, backgroundColor: '#EAF2FF' } : null]}>
       {d ? <Icon d={d} size={26} color={on ? C.blue : C.navy} /> : null}
       <Text style={{ fontFamily: fonts.body600, fontSize: 14, color: on ? C.blue : C.navy, textAlign: 'center' }}>{t2(label)}</Text>
     </Pressable>
@@ -812,7 +939,7 @@ export function Seg({ options, value, onChange, onDark }: { options: readonly st
         const on = option === value;
         return (
           <Pressable key={option} onPress={() => onChange(option)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.segBtn, twoRows ? { flexGrow: 1, flexBasis: '46%' } : null, on ? styles.segOn : null]}>
-            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 14, textAlign: 'center', color: on ? C.blue : onDark ? C.white : C.greyDark }}>{t2(option)}</Text>
+            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 14.5, textAlign: 'center', color: on ? C.blue : onDark ? C.white : C.greyDark }}>{t2(option)}</Text>
           </Pressable>
         );
       })}
@@ -875,10 +1002,11 @@ interface InputProps {
 export function Input({ label, value, onChangeText, placeholder, keyboardType, prefix, readOnly, multiline, secure, maxLength, onFocus, inputRef, bad = false, wrong = null, testID }: InputProps) {
   const red = Boolean(bad) || wrong !== null;
   const spot = useShowWhen(bad);
+  const [focused, setFocused] = useState(false);
   return (
     <View ref={spot} collapsable={false} style={{ gap: 6 }}>
-      {label ? <Txt v="lbl" color={red ? C.redText : undefined}>{label}</Txt> : null}
-      <View testID={red && testID ? `${testID}-red` : undefined} style={[styles.inp, readOnly ? { backgroundColor: C.soft } : null, multiline ? { height: 110, alignItems: 'flex-start', paddingVertical: 10 } : null, red ? styles.inpRed : null]}>
+      {label ? <Txt v="lbl" color={red ? C.redText : undefined} style={[styles.fieldLabel, tall(20)]}>{label}</Txt> : null}
+      <View testID={red && testID ? `${testID}-red` : undefined} style={[styles.inp, focused && !readOnly ? { borderColor: C.blue } : null, readOnly ? { backgroundColor: C.soft } : null, multiline ? { height: 110, alignItems: 'flex-start', paddingVertical: 10 } : null, red ? styles.inpRed : null]}>
         {prefix ? <Txt v="small" w={600}>{prefix}</Txt> : null}
         <TextInput
           ref={inputRef}
@@ -894,8 +1022,12 @@ export function Input({ label, value, onChangeText, placeholder, keyboardType, p
           multiline={multiline}
           secureTextEntry={secure}
           maxLength={maxLength}
-          onFocus={onFocus}
-          style={{ flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0, textAlignVertical: multiline ? 'top' : 'center' }}
+          onFocus={() => {
+            setFocused(true);
+            onFocus?.();
+          }}
+          onBlur={() => setFocused(false)}
+          style={{ flex: 1, fontFamily: fonts.body500, fontSize: 16, color: readOnly ? C.greyDark : C.navy, padding: 0, textAlignVertical: multiline ? 'top' : 'center' }}
         />
       </View>
       {wrong ? <Txt v="tiny" color={C.redText} w={600} testID={testID ? `${testID}-wrong` : undefined}>{wrong}</Txt> : null}
@@ -907,7 +1039,7 @@ export function Input({ label, value, onChangeText, placeholder, keyboardType, p
 export function Select({ label, options, value, onChange, open, onToggle, bad = false }: { bad?: Marked; label?: string; options: readonly string[]; value: string; onChange: (next: string) => void; open: boolean; onToggle: () => void }) {
   return (
     <Col gap={6}>
-      {label ? <Txt v="lbl" color={bad ? C.redText : undefined}>{label}</Txt> : null}
+      {label ? <Txt v="lbl" color={bad ? C.redText : undefined} style={[styles.fieldLabel, tall(20)]}>{label}</Txt> : null}
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label ? `${t2(label)}: ${t2(value)}` : t2(value)} style={[styles.inp, bad ? styles.inpRed : null]}>
         <Txt v="small" w={500} style={{ flex: 1, fontSize: 16 }}>{value}</Txt>
         <Icon d="M6 9l6 6 6-6" size={18} color={C.grey} />
@@ -947,7 +1079,7 @@ export function Tick({ on, onPress, warn, warnText = 'Please tick this to contin
   const spot = useShowWhen(warn === true);
   return (
     <Col gap={4}>
-      <Pressable ref={spot} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[styles.tickRow, warn ? { borderColor: C.red } : null]}>
+      <Pressable ref={spot} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[styles.tickRow, on ? styles.tickRowOn : null, warn ? { borderColor: C.red } : null]}>
         <View style={[styles.tick, on ? { backgroundColor: C.green, borderColor: C.green } : null]}>{on ? <Icon d={ic.check} size={16} color={C.white} sw={3.2} /> : null}</View>
         <View style={{ flex: 1 }}>{typeof children === 'string' ? <Txt v="tiny" w={500}>{children}</Txt> : children}</View>
       </Pressable>
@@ -974,8 +1106,12 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (next: 
 // ------------------------------------------------------------------ lists
 
 /** `.list`: a white box of rows. */
-export function List({ style, children }: { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  return <View style={[styles.list, style]}>{children}</View>;
+export function List({ style, flat = false, children }: { style?: StyleProp<ViewStyle>; /** A list inside a card: a thin line round it, no shadow. */ flat?: boolean; children?: ReactNode }) {
+  return (
+    <View style={[styles.list, flat ? styles.listFlat : OLD_ANDROID ? styles.listFlat : SHADOW.card, style]}>
+      <Focus.Provider value={false}>{children}</Focus.Provider>
+    </View>
+  );
 }
 
 interface LiProps {
@@ -1010,13 +1146,13 @@ export function Li({ left, title, sub, right, chevron, onPress, to, params, last
       <Col grow gap={2}>
         {children ?? (
           <>
-            {title ? <Txt v="small" w={700}>{title}</Txt> : null}
-            {sub ? <Txt v="tiny" muted>{sub}</Txt> : null}
+            {title ? <Txt v="row">{title}</Txt> : null}
+            {sub ? <Txt v="rowSub">{sub}</Txt> : null}
           </>
         )}
       </Col>
       {right}
-      {chevron ? <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} /> : null}
+      {chevron ? <Icon d={ic.chev} size={20} color={C.chev} sw={2.4} /> : null}
     </>
   );
   if (press) {
@@ -1037,19 +1173,24 @@ export function Li({ left, title, sub, right, chevron, onPress, to, params, last
 export function DL({ k, v, last }: { k: string; v: string; last?: boolean }) {
   return (
     <View style={[styles.dl, last ? { borderBottomWidth: 0 } : null]}>
-      <Txt v="small" muted>{k}</Txt>
-      <Txt v="small" w={600} style={{ textAlign: 'right', flexShrink: 1 }}>{v}</Txt>
+      <Txt v="small" muted size={14.5}>{k}</Txt>
+      <Txt v="small" w={700} style={{ textAlign: 'right', flexShrink: 1 }}>{v}</Txt>
     </View>
   );
 }
+
+/** The soft ring round a step's dot; a grey dot has none. */
+const STEP_RING: Readonly<Record<string, string>> = { [C.green]: C.liveRing, [C.blue]: '#D6E4FA', [C.orange]: '#FFE3CC' };
 
 /** `.tl`: one step of a timeline: a dot, a line down to the next step, and the words. */
 export function Step({ color = C.blue, last, title, sub, muted, children }: { color?: string; last?: boolean; title?: string; sub?: string; muted?: boolean; children?: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', gap: 12 }}>
       <View style={{ alignItems: 'center' }}>
-        <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: color, marginTop: 3 }} />
-        {last ? null : <View style={{ width: 2, flex: 1, backgroundColor: C.line, marginTop: 2 }} />}
+        <View style={[styles.stepRing, { backgroundColor: STEP_RING[color] ?? 'transparent' }]}>
+          <View style={[styles.stepDot, { backgroundColor: color }]} />
+        </View>
+        {last ? null : <View style={{ width: 2, flex: 1, backgroundColor: C.line, marginTop: 3 }} />}
       </View>
       <Col grow gap={4} style={{ paddingBottom: last ? 0 : 14 }}>
         {title ? <Txt v="small" w={700} muted={muted}>{title}</Txt> : null}
@@ -1092,56 +1233,81 @@ export interface TabItem {
   to: V2Route;
   params?: V2Params;
   badge?: string;
+  /** The chosen tab's icon has a soft fill: only for a drawing that closes. */
+  soft?: boolean;
 }
 
 /** The last tab of everyone (owner, 27 Dec 2026): answers, the chat and our number, always one tap away. */
 const CONTACT_TAB: TabItem = { key: 'contact', label: 'Contact', d: 'M4 14v-2a8 8 0 0 1 16 0v2M4 13h3v6H5.500A1.500 1.500 0 0 1 4 17.500zM20 13h-3v6h1.500a1.500 1.500 0 0 0 1.500-1.500zM18 19c0 1.700-1.800 2.200-4.500 2.200', to: 'X2Help', params: { tab: '1' } };
 
 export const JS_TABS: readonly TabItem[] = [
-  { key: 'home', label: 'Home', d: ic.home, to: 'J2Home' },
-  { key: 'jobs', label: 'Jobs', d: ic.search, to: 'J3Jobs' },
-  { key: 'interviews', label: 'Interviews', d: ic.chat, to: 'J5Requests', badge: '1' },
-  { key: 'me', label: 'Me', d: ic.user, to: 'J8Me' },
+  { key: 'home', label: 'Home', d: ic.home, to: 'J2Home', soft: true },
+  { key: 'jobs', label: 'Jobs', d: ic.search, to: 'J3Jobs', soft: true },
+  { key: 'interviews', label: 'Interviews', d: ic.chat, to: 'J5Requests', badge: '1', soft: true },
+  { key: 'me', label: 'Me', d: ic.user, to: 'J8Me', soft: true },
   CONTACT_TAB,
 ];
 export const BIZ_TABS: readonly TabItem[] = [
-  { key: 'home', label: 'Home', d: ic.home, to: 'B2Home' },
-  { key: 'people', label: 'People', d: ic.users, to: 'B3People' },
-  { key: 'hiring', label: 'Interviews', d: ic.cal, to: 'B5Hiring', badge: '2' },
-  { key: 'account', label: 'Account', d: ic.user, to: 'B7Account' },
+  { key: 'home', label: 'Home', d: ic.home, to: 'B2Home', soft: true },
+  { key: 'people', label: 'People', d: ic.users, to: 'B3People', soft: true },
+  { key: 'hiring', label: 'Interviews', d: ic.cal, to: 'B5Hiring', badge: '2', soft: true },
+  { key: 'account', label: 'Account', d: ic.user, to: 'B7Account', soft: true },
   CONTACT_TAB,
 ];
 export const REF_TABS: readonly TabItem[] = [
-  { key: 'home', label: 'Home', d: ic.home, to: 'R2Home' },
+  { key: 'home', label: 'Home', d: ic.home, to: 'R2Home', soft: true },
   { key: 'payouts', label: 'Payouts', d: ic.rupee, to: 'R4Payouts' },
-  { key: 'me', label: 'Me', d: ic.user, to: 'R6Me' },
+  { key: 'me', label: 'Me', d: ic.user, to: 'R6Me', soft: true },
   CONTACT_TAB,
 ];
+
+/**
+ * The phone's own back button on a tab: from any tab to Home, from Home out of the app. Without this it went back to what was
+ * open before the person logged in, the first page with "Log in" (phone test, 27 Dec 2026).
+ */
+function useTabBack(kind: 'js' | 'biz' | 'ref', active: string) {
+  const nav = useNav();
+  const path = usePathname();
+  const tabs = kind === 'js' ? JS_TABS : kind === 'biz' ? BIZ_TABS : REF_TABS;
+  const home = tabs[0]?.to ?? 'J2Home';
+  // A page with tabs that is not itself a tab (Your staff) goes back as always, and so does a page opened on top of a tab.
+  const mine = path === `/v2/${tabs.find((tab) => tab.key === active)?.to ?? ''}`;
+  useEffect(() => {
+    if (!mine || !isV2Connected()) return;
+    const listening = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (active === 'home') BackHandler.exitApp();
+      else nav.replace(home);
+      return true;
+    });
+    return () => listening.remove();
+  }, [mine, active, home, nav]);
+}
 
 /**
  * `.tabbar`: the bottom tabs. `kind`: job seeker, business or referral partner; `active`: the tab's key.
  * `plain`: no number on a tab (the connected screens: the numbers here are sample values).
  */
 export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 'ref'; active: string; plain?: boolean }) {
+  useTabBack(kind, active);
   const nav = useNav();
   const insets = useSafeAreaInsets();
   const tabs = kind === 'js' ? JS_TABS : kind === 'biz' ? BIZ_TABS : REF_TABS;
   return (
-    <View style={[styles.tabbar, { paddingBottom: 10 + insets.bottom }]} accessibilityRole="tablist">
+    <View style={[styles.tabbar, { paddingBottom: 8 + insets.bottom }]} accessibilityRole="tablist">
       {tabs.map((tab) => {
         const on = tab.key === active;
         return (
           <Pressable key={tab.key} onPress={() => nav.replace(tab.to, tab.params)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t2(tab.label)} style={styles.tab}>
-            <View style={[styles.tabIcon, on ? { backgroundColor: C.blue100 } : null]}>
-              <Icon d={tab.d} size={22} color={on ? C.blue : C.grey} sw={2} />
+            <View style={styles.tabIcon}>
+              <Icon d={tab.d} size={26} color={on ? C.blue : C.grey} sw={2} tint={on && tab.soft ? '#CFE0FA' : undefined} />
               {tab.badge && !plain ? (
-                <View style={[styles.badge, { top: -3, right: 2 }]}>
+                <View style={[styles.badge, { top: -3, right: -2 }]}>
                   <Text style={styles.badgeText}>{tab.badge}</Text>
                 </View>
               ) : null}
               {tab.key === 'contact' && plain ? <ContactDot /> : null}
             </View>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 12.5, color: on ? C.blue : C.grey }}>{t2(tab.label)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 12.5, lineHeight: 17, color: on ? C.blue : C.grey }, tall(17)]}>{t2(tab.label)}</Text>
           </Pressable>
         );
       })}
@@ -1184,6 +1350,43 @@ export function Sheet({ visible, title, onClose, actions, children }: SheetProps
 
 // ------------------------------------------------------------------ the Laboura ID card
 
+/** The blue of every Laboura ID card, and the stripe on top of it. */
+export const ID_GRADIENT = { colors: ['#021C4D', '#0B4FB4', '#1467D6'], locations: [0, 0.78, 1], start: { x: 0, y: 0.25 }, end: { x: 1, y: 0.75 } } as const;
+export const ID_STRIPE = { colors: [C.gold, C.orange, C.cyan], start: { x: 0, y: 0 }, end: { x: 1, y: 0 } } as const;
+
+/** One look for the four ID cards (this one, the business's, the job seeker's and the one at the end of a sign-up). */
+export const idLook = StyleSheet.create({
+  wrap: { marginTop: 8, borderRadius: 21.5, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.32)', ...SHADOW.id },
+  card: { borderRadius: 20, overflow: 'hidden' },
+  stripe: { height: 5 },
+  body: { paddingTop: 13, paddingHorizontal: 15, gap: 12 },
+  /** A card with no bottom band keeps its space under the words. */
+  bodyEnd: { paddingBottom: 14 },
+  top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  mark: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  brand: { fontFamily: fonts.display700, fontSize: 14, color: C.white },
+  kind: { fontFamily: fonts.body600, fontSize: 11, letterSpacing: 1, color: C.idKind, flexShrink: 1 },
+  /** With `kind`, for Hindi, Kannada and the other tall scripts. */
+  kindTall: { letterSpacing: 0, fontSize: 12 },
+  verified: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9, maxWidth: '100%' },
+  verifiedText: { fontFamily: fonts.body700, fontSize: 11.5, color: C.navy, flexShrink: 1 },
+  notYet: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
+  notYetDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.gold },
+  notYetText: { fontFamily: fonts.body600, fontSize: 12, color: C.idWarn, flexShrink: 1 },
+  mid: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
+  photo: { borderRadius: 15, borderWidth: 2.5, borderColor: C.white, overflow: 'hidden', backgroundColor: '#CFE4FF' },
+  hint: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, paddingHorizontal: 2 },
+  hintText: { fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' },
+  words: { flex: 1, minWidth: 0, gap: 1 },
+  name: { fontFamily: fonts.display800, fontSize: 24, lineHeight: 28, color: C.white, marginTop: -2 },
+  line1: { fontFamily: fonts.body600, fontSize: 14.5, lineHeight: 20, color: C.white },
+  line2: { fontFamily: fonts.body400, fontSize: 14.5, lineHeight: 20, color: C.idInk },
+  fact: { fontFamily: fonts.body600, fontSize: 14, lineHeight: 20, color: C.idInk },
+  factGood: { color: C.idGood },
+  foot: { marginTop: 1, marginHorizontal: -15, paddingHorizontal: 15, paddingVertical: 9, minHeight: 38, backgroundColor: C.idFoot, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 2 },
+  footText: { fontFamily: fonts.body600, fontSize: 13, color: C.white, flexShrink: 1 },
+});
+
 interface IdCardProps {
   /** The small capitals after "Laboura": JOB SEEKER ID, BUSINESS ID, PARTNER ID. */
   kind: string;
@@ -1191,7 +1394,7 @@ interface IdCardProps {
   name: string;
   line1?: string;
   line2?: string;
-  /** The little see-through chips ("Wants ₹16,000", "Day · Full time"). */
+  /** The small facts under the area ("Wants ₹16,000", "Day · Full time"). */
   chips?: readonly string[];
   /** The three words on the bottom line. */
   foot?: readonly [string, string, string];
@@ -1203,120 +1406,122 @@ interface IdCardProps {
 /** The dark blue ID card on Home, at the end of a sign-up and on a result. VERIFIED turns gold. */
 export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, photoHint = 'Add photo', onPress }: IdCardProps) {
   const card = (
-    <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.idcard}>
-      <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
-      <View style={{ padding: 12, paddingHorizontal: 14, gap: 10 }}>
-        <Between style={{ flexWrap: 'wrap' }}>
-          <Row gap={8} style={{ flexShrink: 1 }}>
-            <Logo size={28} />
-            <Text style={{ fontFamily: fonts.display700, fontSize: 15, color: C.white }}>Laboura</Text>
-            <Text style={{ fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85 }}>{kind}</Text>
-          </Row>
+    <LinearGradient {...ID_GRADIENT} style={idLook.card}>
+      <LinearGradient {...ID_STRIPE} style={idLook.stripe} />
+      <View style={[idLook.body, foot ? null : idLook.bodyEnd]}>
+        <View style={idLook.top}>
+          <View style={idLook.mark}>
+            <Logo size={24} plain />
+            <Text style={idLook.brand}>Laboura</Text>
+            <Text style={[idLook.kind, tallScript() ? idLook.kindTall : null]}>{kind}</Text>
+          </View>
           {verified ? (
-            <View style={styles.idVer}>
+            <View style={idLook.verified}>
               <Icon d={ic.check} size={13} color={C.navy} sw={3.5} />
-              <Text style={{ fontFamily: fonts.body700, fontSize: 12, color: C.navy }}>{t2('VERIFIED')}</Text>
+              <Text style={idLook.verifiedText}>{t2('VERIFIED')}</Text>
             </View>
           ) : (
-            <View style={styles.idUnver}>
-              <Text style={{ fontFamily: fonts.body600, fontSize: 12, color: C.white }}>{t2('Not verified yet')}</Text>
+            <View style={idLook.notYet}>
+              <View style={idLook.notYetDot} />
+              <Text style={idLook.notYetText}>{t2('Not verified yet')}</Text>
             </View>
           )}
-        </Between>
-        <Row gap={12}>
-          <View>
-            <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
+        </View>
+        <View style={idLook.mid}>
+          <View style={{ borderRadius: 15, overflow: 'hidden' }}>
+            <Avatar w={84} h={100} radius={15} ring={verified ? C.gold : C.white} />
             {verified ? null : (
-              <View style={styles.idHint}>
-                <Text style={{ fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' }}>{t2(photoHint)}</Text>
+              <View style={idLook.hint}>
+                <Text style={idLook.hintText}>{t2(photoHint)}</Text>
               </View>
             )}
           </View>
-          <Col grow gap={4}>
-            <Text style={{ fontFamily: fonts.display700, fontSize: 20, lineHeight: 24, color: C.white }}>{name}</Text>
-            {line1 ? <Text style={{ fontFamily: fonts.body600, fontSize: 15, color: C.white }}>{line1}</Text> : null}
-            {line2 ? <Text style={{ fontFamily: fonts.body400, fontSize: 13, color: C.white, opacity: 0.9 }}>{line2}</Text> : null}
-            {chips.length ? (
-              <Row wrap gap={6} style={{ marginTop: 2 }}>
-                {chips.map((chip) => (
-                  <View key={chip} style={styles.idChip}>
-                    <Text style={{ fontFamily: fonts.body600, fontSize: 12.5, color: C.white }}>{chip}</Text>
-                  </View>
-                ))}
-              </Row>
-            ) : null}
-          </Col>
-        </Row>
-        {foot ? (
-          <Between style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8, flexWrap: 'wrap' }}>
-            {foot.map((word, i) => (
-              <Text key={i} style={{ fontFamily: fonts.body500, fontSize: 12, color: C.white }}>
-                {word}
-              </Text>
+          <View style={idLook.words}>
+            <Text style={[idLook.name, tall(28)]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
+            {line1 ? <Text style={[idLook.line1, tall(20)]}>{line1}</Text> : null}
+            {line2 ? <Text style={[idLook.line2, tall(20)]}>{line2}</Text> : null}
+            {chips.map((chip) => (
+              <Text key={chip} style={[idLook.fact, tall(20)]}>{chip}</Text>
             ))}
-          </Between>
+          </View>
+        </View>
+        {foot ? (
+          <View style={idLook.foot}>
+            {foot.map((word, i) => (
+              <Text key={i} style={idLook.footText}>{word}</Text>
+            ))}
+          </View>
         ) : null}
       </View>
     </LinearGradient>
   );
   if (onPress) {
     return (
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}. ${kind}`} style={styles.idWrap}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}. ${kind}`} style={idLook.wrap}>
         {card}
       </Pressable>
     );
   }
-  return <View style={styles.idWrap}>{card}</View>;
+  return <View style={idLook.wrap}>{card}</View>;
 }
 
 const styles = StyleSheet.create({
-  hd: { paddingTop: 8, paddingHorizontal: 20, paddingBottom: 14 },
+  hd: { paddingTop: 8, paddingHorizontal: 18, paddingBottom: 16 },
   h1: { fontFamily: fonts.display700, fontSize: 22, lineHeight: 28, color: C.white },
   h1Beside: { flex: 1 },
-  body: { paddingTop: 16, paddingHorizontal: 20, gap: 14 },
-  cta: { backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, paddingHorizontal: 20, gap: 8 },
-  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.white, borderRadius: 18, padding: 16, shadowColor: C.navy, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  cardLift: { borderColor: '#E2E7F3', shadowColor: C.navy, shadowOpacity: 0.09, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
-  cardFocus: { borderWidth: 2, padding: 15, shadowColor: C.blue, shadowOpacity: 0.16, shadowRadius: 11, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
-  hero: { borderRadius: 22, padding: 18 },
+  body: { paddingTop: 16, paddingHorizontal: 18, gap: 12 },
+  cta: { backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, paddingHorizontal: 18, gap: 8 },
+  secLink: { fontSize: 14.5, lineHeight: 20, paddingVertical: 12, paddingLeft: 12, marginVertical: -8 },
+  card: { backgroundColor: C.white, borderRadius: 18, padding: 16 },
+  cardFlat: { borderWidth: 1, borderColor: C.line },
+  cardFocus: { borderRadius: 16, padding: 14 },
+  cardSoft: { backgroundColor: C.soft, borderWidth: 1, borderColor: '#E3EBF8' },
+  cardDash: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.addLine, backgroundColor: C.add },
+  hero: { borderRadius: 20, padding: 18, ...SHADOW.id },
   glass: { flex: 1, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 12, padding: 10, gap: 4, minWidth: 0 },
-  stat: { flex: 1, minWidth: 0, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 12, gap: 2 },
-  fact: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  note: { borderWidth: 1, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+  stat: { flex: 1, minWidth: 0, backgroundColor: C.white, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, gap: 2, ...SHADOW.card },
+  statValue: { fontSize: 24, lineHeight: 28 },
+  statLabel: { fontSize: 13.5, lineHeight: 18 },
+  fact: { flexGrow: 1, minHeight: 60, backgroundColor: C.white, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10, ...SHADOW.card },
+  factLabel: { fontSize: 13.5, lineHeight: 18 },
+  note: { borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
   pill: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, minHeight: 26, paddingVertical: 2, paddingHorizontal: 10, borderRadius: 13, maxWidth: '100%' },
+  pillDot: { gap: 6, paddingHorizontal: 0 },
+  dotRing: { width: 15, height: 15, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  dotMark: { width: 9, height: 9, borderRadius: 5 },
   tag: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', minHeight: 28, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 14, backgroundColor: '#F1F5FC', maxWidth: '100%' },
   num: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' },
-  bigic: { width: 104, height: 104, borderRadius: 52, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginTop: 8 },
-  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, alignSelf: 'stretch', minHeight: 54, paddingVertical: 8, paddingHorizontal: 18, borderRadius: 14 },
-  ib: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  ibDot: { position: 'absolute', top: 7, right: 7, width: 10, height: 10, borderRadius: 5, backgroundColor: C.badge, borderWidth: 2, borderColor: '#0A4DB0' },
+  bigic: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginTop: 8 },
+  bigicIn: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, alignSelf: 'stretch', minHeight: 54, paddingVertical: 8, paddingHorizontal: 18, borderRadius: 15 },
+  ib: { width: 44, height: 44, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  ibDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: C.orange, borderWidth: 2, borderColor: '#1057B8' },
   badge: { position: 'absolute', minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: C.badge, borderWidth: 2, borderColor: C.white, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: fonts.body700, fontSize: 12, lineHeight: 14, color: C.white },
-  x: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.grey100, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 42, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 21, borderWidth: 1.5, borderColor: C.inputLine, backgroundColor: C.white, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6 },
-  pick: { minHeight: 84, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  x: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.grey100, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 44, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1.5, borderColor: C.inputLine, backgroundColor: C.white, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6 },
+  pick: { minHeight: 96, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: '#E3E9F5', backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 5 },
   seg: { flexDirection: 'row', backgroundColor: '#E2E7F3', borderRadius: 14, padding: 4, gap: 4 },
-  segBtn: { flex: 1, minWidth: 0, minHeight: 42, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: C.white, shadowColor: C.navy, shadowOpacity: 0.16, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  segBtn: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: C.white, ...SHADOW.card },
+  fieldLabel: { fontSize: 14.5, lineHeight: 20 },
   inp: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.inputLine, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   inpRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },
   need: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3', borderRadius: 16, padding: 10 },
   tickRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.white },
+  tickRowOn: { backgroundColor: '#F3FBF7', borderColor: C.greenLine },
   tick: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: '#7385A8', backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  list: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 18, overflow: 'hidden' },
-  li: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.lineSoft, minHeight: 58 },
-  dl: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.page },
-  tabbar: { flexDirection: 'row', backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6, paddingHorizontal: 4 },
+  list: { backgroundColor: C.white, borderRadius: 18, overflow: 'hidden' },
+  listFlat: { borderWidth: 1, borderColor: C.line },
+  li: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.sep, minHeight: 60 },
+  dl: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.sep },
+  stepRing: { width: 18, height: 18, borderRadius: 9, marginTop: 1, alignItems: 'center', justifyContent: 'center' },
+  stepDot: { width: 12, height: 12, borderRadius: 6 },
+  tabbar: { flexDirection: 'row', backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 7, paddingHorizontal: 4 },
   tab: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 2 },
-  tabIcon: { paddingVertical: 4, paddingHorizontal: 14, borderRadius: 16 },
+  tabIcon: { paddingHorizontal: 8 },
   scrim: { flex: 1, backgroundColor: C.scrim, justifyContent: 'flex-end' },
-  sheet: { backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 20, maxHeight: '88%', gap: 14 },
-  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.inputLine, alignSelf: 'center' },
-  sheetAct: { marginHorizontal: -20, paddingTop: 12, paddingHorizontal: 20, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.lineSoft, gap: 10 },
-  idWrap: { marginTop: 8, borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
-  idcard: { borderRadius: 22, overflow: 'hidden' },
-  idVer: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  idUnver: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 },
-  idHint: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
-  idChip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9 },
+  sheet: { backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 18, maxHeight: '88%', gap: 14 },
+  grab: { width: 36, height: 4, borderRadius: 2, backgroundColor: C.inputLine, alignSelf: 'center' },
+  sheetAct: { marginHorizontal: -18, paddingTop: 12, paddingHorizontal: 18, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.sep, gap: 10 },
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
@@ -12,10 +12,12 @@ import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatShiftTime } from '../i18n/format';
 import { useNav, type V2Params, type V2Route } from '../nav';
-import { Btn, C, Card, Col, Icon, Li, List, NOTE_FG, Note, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Pic } from '../pictures';
+import { Btn, Card, Col, Li, List, NOTE_FG, Note, Pill, Row, Tile, TileIcon, Txt, ic, tileFg, type Tone } from '../ui';
 import { BUSINESS_KIND_WORDS } from './businessKinds';
 import { payLine } from './bizParts';
 import { plainError } from './jobSeekerForm';
+import { Text } from '../words';
 
 /**
  * What the connected Jobs, Job, People and Person screens share: is the feature on, the lists from
@@ -356,8 +358,8 @@ export function InterestCard({ interest, side, testID }: { interest: Interest; s
   const good = interest !== 'other_side';
   return (
     <Card variant="focus" tone={interest === 'both' ? 'good' : interest === 'other_side' ? 'due' : undefined} testID={testID}>
-      <View style={[styles.stateIcon, { backgroundColor: good ? C.green100 : C.orange100 }]}>
-        <Icon d={good ? ic.check : ic.star} size={30} color={good ? C.green : C.orangeText} sw={2.6} />
+      <View style={styles.stateIcon}>
+        <Pic name={good ? 'done' : 'star'} size={52} tile={false} />
       </View>
       <Txt v="title" center>{state.title}</Txt>
       <Txt v="small" muted center>
@@ -398,11 +400,7 @@ export function ProblemLine({ text, testID }: { text: string; testID: string }) 
 
 /** The blue square with an icon, small at the start of a row and large on an empty page. */
 function RowIcon({ d, size = 38, tone = 'blue' }: { d: string; size?: number; tone?: Tone }) {
-  return (
-    <Tile tone={tone} size={size}>
-      <Icon d={d} size={Math.round(size * 0.5)} color={tileFg(tone)} sw={2} />
-    </Tile>
-  );
+  return <TileIcon d={d} tone={tone} size={size} />;
 }
 
 /** No list to look through (the feature is off): an honest empty state, with who does the looking and where the answers show. */
@@ -527,5 +525,5 @@ export function PeopleWaitingCard({ waiting, testID }: { waiting: PeopleWaiting;
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 },
   fullPill: { width: 'auto', height: 'auto', alignSelf: 'flex-start', borderRadius: 13, paddingVertical: 4, paddingHorizontal: 9 },
-  stateIcon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  stateIcon: { alignSelf: 'center' },
 });

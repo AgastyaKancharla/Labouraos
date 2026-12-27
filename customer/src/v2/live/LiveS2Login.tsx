@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { errorText } from '@/api/errorText';
@@ -21,6 +21,7 @@ import { Avatar, Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, SHORT_
 import { WithTeamCard } from './accountParts';
 import { businessKindWords } from './interestParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
+import { Text } from '../words';
 
 /** Where the person is: what they want, their number, then what the server says to show for that number. */
 type Step = 'kind' | 'number' | 'code' | 'found' | 'none' | PinStartState;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/AuthProvider';
 import { LANGUAGES, useI18n, type Language } from '@/i18n';
@@ -14,6 +14,7 @@ import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
 import { Btn, C, Col, Grid, Icon, Logo, NOTE_FG, Note, Row, Swoosh, Tile, Txt, ic } from '../ui';
 import { useJobsAndPeople } from './interestParts';
+import { Text } from '../words';
 
 /** The three promises of the design's welcome page (the same words as the film "How Laboura works"). */
 const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = [

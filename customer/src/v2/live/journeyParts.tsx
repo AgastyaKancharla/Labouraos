@@ -183,6 +183,8 @@ export function resultDue(e: JourneyEntry, now: number): boolean {
 }
 
 /** The four parts of an interview that came as an offer. `ended`: it stopped there, so no part is "now". */
+/** While the answer to an offer is still awaited, the second part must not say "You said yes". */
+export const WAITING_STEPS = ['Offer', 'Your answer', 'Interview', 'Result'] as const;
 export const OFFER_STEPS = ['Offer', 'You said yes', 'Interview', 'Result'] as const;
 
 /** How far a step of the journey got: how many of the four parts are done. Null when it is not about an interview. */
