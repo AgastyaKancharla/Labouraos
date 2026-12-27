@@ -470,8 +470,10 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
   const props = isValidElement<{ title?: unknown; children?: ReactNode }>(header) ? header.props : null;
   const title = typeof props?.title === 'string' ? props.title : '';
   // A header with more in it (the ID card on Home) moves away with the page: on a small phone it would fill half the screen.
-  const small = useWindowDimensions().height < SHORT_PHONE && whole;
-  const moves = Boolean(props?.children) && !small;
+  const { height } = useWindowDimensions();
+  const small = height < SHORT_PHONE && whole;
+  // So does every page's top on a short phone: with big letters the page's name and its line took a third of the room.
+  const moves = !whole && header != null && header !== false && (Boolean(props?.children) || height < SHORT_PHONE);
   const keyboard = useKeyboardRoom();
   const tight = keyboard === 'tight';
   const pad = tabs || footer ? 24 : 24 + insets.bottom;
@@ -480,7 +482,7 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
       {header ? null : <View style={{ height: insets.top }} />}
       {moves ? null : <Tight.Provider value={tight || small}>{header}</Tight.Provider>}
       <FitScroll
-        top={moves ? header : undefined}
+        top={moves ? <Tight.Provider value={tight}>{header}</Tight.Provider> : undefined}
         page={`${title}|${page}`}
         style={{ flex: 1 }}
         contentStyle={[styles.body, { paddingBottom: pad }]}

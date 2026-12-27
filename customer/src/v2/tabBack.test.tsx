@@ -10,15 +10,13 @@ jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 /** The phone's back button on the tabs: it once opened the log-in page again (phone test, 27 Dec 2026). */
 describe('the back button of the phone on a tab', () => {
   let press: ((event: never) => boolean | null | undefined) | null = null;
-  const exit = jest.fn();
   beforeEach(() => {
     press = null;
     jest.clearAllMocks();
-    jest.spyOn(BackHandler, 'exitApp').mockImplementation(exit);
     jest.spyOn(connected, 'isV2Connected').mockReturnValue(true);
     jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_name, handler) => {
       press = handler as typeof press;
-      return { remove: () => { press = null; } };
+      return { remove: () => { if (press === (handler as typeof press)) press = null; } };
     });
   });
   const on = (path: string) => (usePathname as jest.Mock).mockReturnValue(path);
@@ -28,14 +26,13 @@ describe('the back button of the phone on a tab', () => {
     await render(<Tabs kind="biz" active="people" />);
     act(() => void press?.(undefined as never));
     expect(router.replace).toHaveBeenCalledWith('/v2/B2Home');
-    expect(exit).not.toHaveBeenCalled();
   });
 
-  it('from Home it leaves the app', async () => {
+  it('from Home it opens nothing: the phone takes over (seen on the test phones)', async () => {
     on('/v2/J2Home');
     await render(<Tabs kind="js" active="home" />);
-    act(() => void press?.(undefined as never));
-    expect(exit).toHaveBeenCalledTimes(1);
+    expect(press?.(undefined as never)).toBe(true);
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it('a page that was opened from a tab goes back as always', async () => {
