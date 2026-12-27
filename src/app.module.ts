@@ -59,6 +59,7 @@ import { FieldSellingModule } from './modules/field-selling/field-selling.module
 import { CeoPortalModule } from './modules/ceo-portal/ceo-portal.module';
 import { ListGraphsModule } from './modules/list-graphs/list-graphs.module';
 import { CeoScoreboardModule } from './modules/ceo-scoreboard/ceo-scoreboard.module';
+import { CeoHomeModule } from './modules/ceo-home/ceo-home.module';
 import { DataRequestModule } from './modules/data-request/data-request.module';
 import { ProfileDeletionModule } from './modules/profile-deletion/profile-deletion.module';
 import { AreaModule } from './modules/area/area.module';
@@ -215,6 +216,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     HrJoinersModule,
     // Last on purpose: its imports must be scanned where they already were, so route order (staff/sessions before staff/:id) is unchanged.
     ListGraphsModule,
+    // After everything else: its sections import other modules, which must be scanned where they already were (route order).
+    CeoHomeModule,
   ],
   providers: [
     // M4: one per-address limit across every @Public() route.
