@@ -28,7 +28,7 @@ import { MAX_TRADES } from '@/screens/RegisterJobSeeker/form';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Tile, Txt, ic, tileFg } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, TileIcon, Txt, ic } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
 import { SalaryCard } from './designForms';
 import { COMMON_LANGUAGES } from '../data/languages';
@@ -691,9 +691,7 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
       {sections.map((section) => (
         <Card key={section.title} gap={14}>
           <Row gap={12}>
-            <Tile small tone="blue">
-              <Icon d={SECTION_ICON[section.title] ?? ic.user} size={18} color={tileFg('blue')} sw={2} />
-            </Tile>
+            <TileIcon d={SECTION_ICON[section.title] ?? ic.user} size={38} />
             <Txt v="h2" style={{ flex: 1 }}>{SECTION[section.title] ?? 'Your details'}</Txt>
           </Row>
           {section.fields.some((f) => f.key === 'name' && editable('name')) && kind !== 'business' ? (
@@ -731,9 +729,12 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
                       {shownValue(f, base, lists)}
                     </Txt>
                     {details.canEdit && reason ? (
-                      <Txt v="tiny" muted testID={`j2f-${f.key}-why`}>
-                        {LOCK_WORDS[reason]}
-                      </Txt>
+                      <Row gap={6} align="flex-start" style={{ marginTop: 2 }}>
+                        <Icon d={ic.lock} size={14} color={C.grey} sw={2} />
+                        <Txt v="tiny" muted style={{ flex: 1 }} testID={`j2f-${f.key}-why`}>
+                          {LOCK_WORDS[reason]}
+                        </Txt>
+                      </Row>
                     ) : null}
                   </Col>
                 )}

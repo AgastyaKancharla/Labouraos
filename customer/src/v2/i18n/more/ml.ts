@@ -898,6 +898,7 @@ export const ML: Words = {
   "You have no open vacancy": "നിങ്ങൾക്ക് തുറന്ന ഒഴിവുകളൊന്നുമില്ല",
   "People show here for an open vacancy. Add one, or open Hiring to see where your vacancies stand.": "തുറന്ന ഒഴിവിനുള്ള ആളുകളെ ഇവിടെ കാണാം. ഒരെണ്ണം ചേർക്കൂ, അല്ലെങ്കിൽ നിങ്ങളുടെ ഒഴിവുകളുടെ അവസ്ഥ കാണാൻ 'നിയമനം' തുറക്കൂ.",
   "Go to Hiring": "'നിയമനം' എന്നതിലേക്ക് പോകൂ",
+  "Go to Interviews": "ഇന്റർവ്യൂവിലേക്ക് പോകൂ",
   "For which vacancy?": "ഏത് ഒഴിവിന്?",
   "{n} of {total} filled": "{total}-ൽ {n} നിറഞ്ഞു",
   "People for your vacancy": "നിങ്ങളുടെ ഒഴിവിനുള്ള ആളുകൾ",

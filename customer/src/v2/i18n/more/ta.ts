@@ -898,6 +898,7 @@ export const TA: Words = {
   "You have no open vacancy": "உங்களுக்குத் திறந்த காலியிடம் இல்லை",
   "People show here for an open vacancy. Add one, or open Hiring to see where your vacancies stand.": "திறந்த காலியிடத்துக்கு ஆட்கள் இங்கே தெரிவார்கள். ஒன்றைச் சேருங்கள், அல்லது உங்கள் காலியிடங்களின் நிலை பார்க்க ஆட்சேர்ப்பைத் திறங்கள்.",
   "Go to Hiring": "ஆட்சேர்ப்புக்குச் செல்",
+  "Go to Interviews": "இன்டர்வியூக்குச் செல்",
   "For which vacancy?": "எந்தக் காலியிடத்துக்கு?",
   "{n} of {total} filled": "{total}-இல் {n} நிரப்பப்பட்டன",
   "People for your vacancy": "உங்கள் காலியிடத்துக்கான ஆட்கள்",

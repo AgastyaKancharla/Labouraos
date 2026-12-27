@@ -17,7 +17,7 @@ import { t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
-import { Avatar, Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, SHORT_PHONE, Screen, Tick, Tile, Txt, ic, tileFg } from '../ui';
+import { Avatar, Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, SHORT_PHONE, Screen, Tick, Tile, TileIcon, Txt, ic, tileFg } from '../ui';
 import { WithTeamCard } from './accountParts';
 import { businessKindWords } from './interestParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
@@ -187,9 +187,7 @@ function KindCards({ onPick, not = [] }: { onPick: (card: KindCard) => void; not
 function NumberCard({ label, number, good, action, onAction, testID }: { label: string; number: string; good: boolean; action: string; onAction: () => void; testID: string }) {
   return (
     <Card variant="lift" row testID={testID}>
-      <Tile tone={good ? 'green' : 'orange'}>
-        <Icon d={good ? ic.check : ic.phone} size={24} color={tileFg(good ? 'green' : 'orange')} sw={2.6} />
-      </Tile>
+      <TileIcon pic={good ? 'done' : 'warning'} tone={good ? 'green' : 'orange'} />
       <Col grow gap={2}>
         <Txt v="small" muted>{label}</Txt>
         <Text style={styles.number}>{number}</Text>
@@ -209,9 +207,7 @@ function FoundCard({ item, number, onPress, testID }: { item: FoundProfile; numb
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.name}. ${t2(KIND_NAMES[item.kind])}`} testID={testID} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
       <Card variant="focus" row>
         {item.kind === 'business' ? (
-          <Tile tone="orange">
-            <Icon d={KIND_CARDS[1].icon} size={28} color={tileFg('orange')} sw={2} />
-          </Tile>
+          <TileIcon d={KIND_CARDS[1].icon} tone="orange" />
         ) : (
           <Avatar w={68} h={76} radius={16} uri={item.photoUrl} />
         )}
@@ -819,6 +815,24 @@ export default function LiveS2Login() {
           )}
         </Header>
       }
+      // The PIN button stays in sight on a small phone with large letters: under the keys and the tick it was out of view.
+      footer={
+        step === 'create_pin' ? (
+          <>
+            {problem}
+            {first === null ? (
+              <Btn label="Continue" onPress={keepFirst} disabled={pin.length !== 4} testID="s2-pin-continue" />
+            ) : (
+              <Btn label={busy ? 'Please wait' : 'Save PIN'} onPress={create} disabled={pin.length !== 4 || busy} testID="s2-pin-save" />
+            )}
+          </>
+        ) : step === 'enter_pin' ? (
+          <>
+            {problem}
+            <Btn label={busy ? 'Please wait' : 'Log in'} onPress={enter} disabled={pin.length !== 4 || busy} testID="s2-log-in" />
+          </>
+        ) : undefined
+      }
     >
       {step === 'kind' ? (
         <>
@@ -989,12 +1003,6 @@ export default function LiveS2Login() {
               </Txt>
             </>
           )}
-          {problem}
-          {first === null ? (
-            <Btn label="Continue" onPress={keepFirst} disabled={pin.length !== 4} testID="s2-pin-continue" />
-          ) : (
-            <Btn label={busy ? 'Please wait' : 'Save PIN'} onPress={create} disabled={pin.length !== 4 || busy} testID="s2-pin-save" />
-          )}
           {otherNumber}
         </>
       ) : null}
@@ -1009,8 +1017,6 @@ export default function LiveS2Login() {
           </Col>
           {notice}
           <PinPad pin={pin} onChange={setPin} />
-          {problem}
-          <Btn label={busy ? 'Please wait' : 'Log in'} onPress={enter} disabled={pin.length !== 4 || busy} testID="s2-log-in" />
           <Txt v="link" center onPress={forgot} testID="s2-forgot" style={styles.link}>
             {canReset ? 'Forgot PIN? Get a code on WhatsApp' : 'Forgot PIN? Get help'}
           </Txt>

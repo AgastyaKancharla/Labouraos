@@ -233,7 +233,7 @@ export default function LiveJ5Requests() {
 
           <List>
             <Li left={<RowIcon tone="blue" d={ic.briefcase} />} title="My jobs" sub="Your offers, interviews and results" chevron onPress={() => nav.go('J7MyJobs')} testID="j5-my-jobs" />
-            <Li left={<RowIcon tone="grey" d={ic.help} />} title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID="j5-help" />
+            <Li left={<RowIcon tone="blue" d={ic.help} />} title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID="j5-help" />
           </List>
         </>
       ) : null}

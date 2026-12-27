@@ -172,7 +172,6 @@ function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: Staf
 interface CardFacts {
   kind: string;
   area: string;
-  street: string;
   contact: string;
   /** The works they need, by name. */
   needs: readonly string[];
@@ -288,7 +287,6 @@ export default function LiveB1Register() {
       const card: CardFacts = {
         kind: typedKind ? asTyped(typedKind) : t2(kindLabel(options.data, draft.businessType, t)),
         area: draft.area,
-        street: [draft.shopNumber.trim(), draft.street.trim()].filter(Boolean).join(', '),
         contact: draft.contactName.trim(),
         needs: rows.map((r) => staffTradeName(r)),
       };
@@ -335,7 +333,7 @@ export default function LiveB1Register() {
               done.card.needs.length > 0 ? [t2('Needs: {work}', { work: t2(done.card.needs[0] ?? '') }), done.card.needs.length > 1 ? `+${done.card.needs.length - 1}` : ''].join(' ').trim() : '',
               done.owner && done.card.contact ? t2('Owner: {name}', { name: done.card.contact }) : '',
             ].filter(Boolean)}
-            foot={[done.profile.code ? t2('ID {code}', { code: done.profile.code }) : '', done.card.street]}
+            foot={[done.profile.code ? t2('ID {code}', { code: done.profile.code }) : '']}
             photoHint="Add shop photo"
           />
         </View>

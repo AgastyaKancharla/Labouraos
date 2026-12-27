@@ -13,6 +13,7 @@ import { experienceYears } from '@/screens/shared/choices';
 import { t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
+import { workPic } from '../pictures';
 import { Btn, C, Card, Chip, Col, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, ic, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
 import { Ask, FirstHireNote, PinConfirm, VacancyFieldsForm, belowMinimum, bizProblem, emptyFields, fieldsMissing, payLine, shownStatus, type VacancyFields } from './bizParts';
@@ -327,7 +328,7 @@ export default function LiveB8Setup() {
             <Ask n={1} label="Which work?" />
             {trade ? (
               <Row wrap gap={10}>
-                <IconTile small d={workIcon(trade)} />
+                <IconTile small d={workIcon(trade)} pic={workPic(trade)} />
                 <Chip label={trade} on />
                 <Txt v="link" onPress={() => setTrade('')} style={{ paddingVertical: 10 }} testID="b8-trade-change">
                   Change

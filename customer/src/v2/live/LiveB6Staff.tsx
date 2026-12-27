@@ -430,7 +430,7 @@ export default function LiveB6Staff() {
                 </Row>
                 {boxes.length > 0 ? (
                   <Col gap={8}>
-                    <View style={{ flexDirection: 'row', gap: 8 }} accessible accessibilityLabel={guarantee ?? undefined} testID={`b6-guarantee-${s.placementId}`}>
+                    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }} accessible accessibilityLabel={guarantee ?? undefined} testID={`b6-guarantee-${s.placementId}`}>
                       {boxes.map((box) => (
                         <Panel key={box.k} style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4 }}>
                           <Txt v="small" w={700} center>

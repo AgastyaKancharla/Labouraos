@@ -6,6 +6,7 @@ import { v3bQueryKeys, type VacancyView } from '@/api/v3b';
 import { useI18n } from '@/i18n';
 import { t2, t2Join } from '../i18n';
 import { useParams } from '../nav';
+import { workPic, type PicName } from '../pictures';
 import { Btn, C, Card, Fact, Header, Icon, Note, Num, Row, Screen, Sec, Txt, ic } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
 import { CalmCard, Face, pic, workIcon } from './designBusiness';
@@ -134,8 +135,8 @@ export default function LiveB4Candidate() {
   const years = yearsWords(person.yearsExperience);
   const distance = distanceWords(person.distanceKm);
   const shift = shiftName(person.shift);
-  const facts: { k: string; v: string; d: string }[] = [
-    ...(person.trade ? [{ k: 'Work', v: person.trade, d: workIcon(person.trade) }] : []),
+  const facts: { k: string; v: string; d: string; pic?: PicName }[] = [
+    ...(person.trade ? [{ k: 'Work', v: person.trade, d: workIcon(person.trade), pic: workPic(person.trade) }] : []),
     ...(years ? [{ k: 'Experience', v: years, d: ic.star }] : []),
     ...(person.languages.length > 0 ? [{ k: 'Speaks', v: t2Join(person.languages), d: pic.words }] : []),
     ...(distance ? [{ k: 'Distance', v: distance, d: ic.pin }] : []),
@@ -191,10 +192,10 @@ export default function LiveB4Candidate() {
 
       {facts.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }} testID="b4-facts">
-          {/* Two beside each other as in the design; one under the other where a phone is too narrow for the words. */}
+          {/* Two beside each other as in the design; one under the other where a phone is too narrow for the words. A box alone in its line takes the whole width. */}
           {facts.map((fact) => (
             <View key={fact.k} style={{ flexGrow: 1, flexBasis: 150 }}>
-              <Fact label={fact.k} value={fact.v} d={fact.d} />
+              <Fact label={fact.k} value={fact.v} d={fact.d} pic={fact.pic} />
             </View>
           ))}
         </View>

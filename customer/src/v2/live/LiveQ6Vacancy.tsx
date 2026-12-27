@@ -12,7 +12,8 @@ import { rupees } from '@/lib/money';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Bar, Btn, C, Card, Chip, Col, Header, Icon, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { workPic } from '../pictures';
+import { Bar, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, TileIcon, Txt, ic, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import {
   NotLiveYet,
@@ -305,7 +306,7 @@ export default function LiveQ6Vacancy() {
       >
         <Note tone="info">After you save, you confirm the changes with your PIN. Interviews already fixed stay as they are.</Note>
         <Card row>
-          <IconTile d={workIcon(v.trade)} />
+          <IconTile d={workIcon(v.trade)} pic={workPic(v.trade)} />
           <Txt v="small" muted style={{ flex: 1 }} testID="q6-edit-work">
             {t2('Work: {work}. The work itself cannot be changed here.', { work: t2(v.trade) })}
           </Txt>
@@ -331,9 +332,7 @@ export default function LiveQ6Vacancy() {
         }
       >
         <Row gap={12}>
-          <Tile tone="red">
-            <Icon d={ic.warn} size={22} color={tileFg('red')} sw={2} />
-          </Tile>
+          <TileIcon d={ic.warn} />
           <Txt v="big" style={{ flex: 1 }} testID="q6-close-ask">
             Close this vacancy?
           </Txt>
@@ -420,10 +419,10 @@ export default function LiveQ6Vacancy() {
       <View style={st.details} testID="q6-details">
         <Card gap={12}>
           <Row gap={12} align="flex-start">
-            <IconTile d={workIcon(v.trade)} />
+            <IconTile d={workIcon(v.trade)} pic={workPic(v.trade)} />
             <Col gap={6} grow>
               <Txt v="title">{t2Join([v.trade, v.role], ' · ')}</Txt>
-              <Pill tone={VACANCY_WORDS[status].tone}>{VACANCY_WORDS[status].pill}</Pill>
+              <Pill tone={VACANCY_WORDS[status].tone} dot={status === 'open'}>{VACANCY_WORDS[status].pill}</Pill>
             </Col>
           </Row>
           {v.openings > 0 ? (

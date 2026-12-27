@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { SuitableJob } from '@/api/interest';
 import { useI18n } from '@/i18n';
 import { fonts } from '@/theme';
 import { t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Header, Icon, Note, Pill, Row, Screen, Seg, Tabs, Tag, Tile, Txt, ic, tileFg } from '../ui';
+import { Pic } from '../pictures';
+import { Between, Btn, C, Card, Col, Header, Note, Pill, Row, Screen, Seg, Tabs, Tag, Txt, ic } from '../ui';
+import { Text } from '../words';
 import { LoadingBody } from './accountParts';
 import { IconTile, payRange, seekerFacts, useSeekerDetails } from './designSeeker';
 import { AlmostCards, TeamLooks, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
@@ -141,7 +143,7 @@ export default function LiveJ3Jobs() {
 
           {wanted ? (
             <Card row onPress={() => nav.go('J2fSalaryNudge', { first: 'minSalary' })} testID="j3-salary">
-              <IconTile d={ic.rupee} tone="green" />
+              <IconTile d={ic.rupee} tone="green" size={44} />
               <Col grow gap={2}>
                 <Txt v="tiny" muted w={600}>Salary you want</Txt>
                 <Txt v="small" w={700}>{wanted}</Txt>
@@ -153,9 +155,7 @@ export default function LiveJ3Jobs() {
           {jobs.length === 0 ? <AlmostCards almost={first.almost ?? []} testID="j3-almost" /> : null}
           {jobs.length === 0 ? (
             <Card style={styles.empty} testID="j3-empty">
-              <Tile tone="blue" size={64}>
-                <Icon d={ic.search} size={30} color={tileFg('blue')} sw={2} />
-              </Tile>
+              <Pic name="find" size={64} tile="B" />
               <Txt v="h2" center>No job suits you right now</Txt>
               <Txt v="note" center>New jobs that suit your work, pay and area will show here. Tap Interested on the ones you like: it is free.</Txt>
               <Btn label="Edit my details" variant="line" onPress={() => nav.go('J2fSalaryNudge')} testID="j3-details" />
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   job: { padding: 0, overflow: 'hidden' },
   top: { paddingTop: 12, paddingHorizontal: 14, paddingBottom: 10 },
   bottom: { paddingVertical: 10, paddingHorizontal: 14 },
-  km: { borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10, backgroundColor: C.blue100 },
+  km: { alignSelf: 'flex-start', marginTop: 2, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10, backgroundColor: C.blue100 },
   kmText: { fontFamily: fonts.body700, fontSize: 13, color: C.blue },
   band: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: C.green100, paddingVertical: 10, paddingHorizontal: 14 },
   whiteTag: { minHeight: 28, justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 10, borderRadius: 14, backgroundColor: C.white, maxWidth: '100%' },

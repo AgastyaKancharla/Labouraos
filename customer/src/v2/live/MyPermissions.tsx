@@ -5,7 +5,7 @@ import { PIN_PROOF, type MyPermission } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { plainError } from './jobSeekerForm';
 import { permissionReading, withdrawalReading } from '../i18n/reading';
-import { Between, Btn, Card, Col, Input, Note, NOTE_FG, Pill, Row, Toggle, Txt } from '../ui';
+import { Between, Btn, Card, Col, Input, Note, NOTE_FG, Row, Toggle, Txt } from '../ui';
 
 /**
  * The six permissions of a job seeker (GET /me/profiles/:id/permissions): each is taken back here as easily as it was
@@ -84,7 +84,7 @@ export function MyPermissions({ profileId }: { profileId: string }) {
           </Col>
         );
       })}
-      {list.data.some((p) => p.required && !p.given) ? <Pill tone="orange">Laboura cannot find you a job while one of the first five is off.</Pill> : null}
+      {list.data.some((p) => p.required && !p.given) ? <Note tone="warn">Laboura cannot find you a job while one of the first five is off.</Note> : null}
     </Card>
   );
 }

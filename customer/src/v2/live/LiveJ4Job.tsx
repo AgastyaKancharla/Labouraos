@@ -1,9 +1,11 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useI18n } from '@/i18n';
 import { fonts } from '@/theme';
 import { t2 } from '../i18n';
 import { useNav, useParams } from '../nav';
-import { Btn, C, Card, Col, Fact, Header, Icon, Note, Num, Pill, Row, Screen, Tile, Txt, ic } from '../ui';
+import { Pic, kindPic, type PicName } from '../pictures';
+import { Btn, C, Card, Col, Fact, Header, Icon, Note, Num, Pill, Row, SHADOW, Screen, Txt, ic } from '../ui';
+import { Text } from '../words';
 import { LoadingBody } from './accountParts';
 import { Pairs, fitLines, payRange, paysEnough, seekerFacts, useSeekerDetails } from './designSeeker';
 import {
@@ -43,11 +45,11 @@ const NEXT: readonly { n: string; title: string; body: string }[] = [
   { n: '3', title: 'The interview is fixed', body: 'You see the name of the business, the place and the time.' },
 ];
 
-/** One of the coloured boxes at the top: a small label, the value, and a line under it. */
-function Glance({ label, value, sub, bg, fg }: { label: string; value: string; sub?: string | null; bg: string; fg: string }) {
+/** One of the boxes at the top: a small coloured label, the value, and a line under it. */
+function Glance({ label, value, sub, fg }: { label: string; value: string; sub?: string | null; fg: string }) {
   return (
-    <View style={[styles.glance, { backgroundColor: bg }]}>
-      <Txt v="tiny" w={700} color={fg}>{label}</Txt>
+    <View style={styles.glance}>
+      <Txt v="tiny" w={700} size={13} color={fg}>{label}</Txt>
       <Txt v="h2">{value}</Txt>
       {sub ? <Txt v="tiny" muted>{sub}</Txt> : null}
     </View>
@@ -152,10 +154,10 @@ export default function LiveJ4Job() {
   const shift = shiftName(job.shift);
   const hours = hoursWords(job.workingHours);
   const kind = businessKindWords(job.businessKind);
-  const facts: { k: string; v: string; d: string }[] = [
+  const facts: { k: string; v: string; d: string; pic?: PicName }[] = [
     ...(shift ? [{ k: 'Shift', v: shift, d: FACT_ICON.shift }] : []),
     ...(job.weeklyOff ? [{ k: 'Weekly off', v: job.weeklyOff, d: ic.cal }] : []),
-    ...(kind ? [{ k: 'Business', v: kind, d: ic.briefcase }] : []),
+    ...(kind ? [{ k: 'Business', v: kind, d: ic.briefcase, pic: kindPic(job.businessKind) }] : []),
     ...(job.area ? [{ k: 'Area', v: job.area, d: ic.pin }] : []),
     ...job.extras.map((extra) => ({ k: extraWords(extra), v: 'Given', d: extraIcon(extra) })),
   ];
@@ -187,18 +189,18 @@ export default function LiveJ4Job() {
       {job.interest === 'both' ? <Btn label="See the next step" onPress={() => nav.go('J5Requests')} testID="j4-next" /> : null}
       {hours || gives || job.distanceKm !== null ? (
         <View testID="j4-glance">
-          <Pairs gap={8}>
-            {hours ? <Glance label="Timing" value={hours} bg="#E3EDFB" fg={C.blue} /> : null}
-            {gives ? <Glance label="You get" value={extraWords(gives)} sub={others.map(extraWords).join(', ')} bg="#FFF1E6" fg={C.orangeText} /> : null}
-            {job.distanceKm !== null ? <Glance label="Distance" value={t2('{n} km', { n: Math.round(job.distanceKm * 10) / 10 })} sub="From the place you gave us" bg={C.green100} fg={C.greenText} /> : null}
+          <Pairs gap={8} fill>
+            {hours ? <Glance label="Timing" value={hours} fg={C.blue} /> : null}
+            {gives ? <Glance label="You get" value={extraWords(gives)} sub={others.map(extraWords).join(', ')} fg={C.orangeText} /> : null}
+            {job.distanceKm !== null ? <Glance label="Distance" value={t2('{n} km', { n: Math.round(job.distanceKm * 10) / 10 })} sub="From the place you gave us" fg={C.greenText} /> : null}
           </Pairs>
         </View>
       ) : null}
       {facts.length > 0 ? (
         <View testID="j4-facts">
-          <Pairs>
+          <Pairs fill>
             {facts.map((fact) => (
-              <Fact key={fact.k} label={fact.k} value={fact.v} d={fact.d} />
+              <Fact key={fact.k} label={fact.k} value={fact.v} d={fact.d} pic={fact.pic} />
             ))}
           </Pairs>
         </View>
@@ -215,9 +217,7 @@ export default function LiveJ4Job() {
         </Card>
       ) : null}
       <Card variant="dash" row>
-        <Tile style={{ backgroundColor: C.navy }}>
-          <Icon d={ic.lock} size={22} color={C.white} sw={2} />
-        </Tile>
+        <Pic name="privacy" size={44} />
         <Col grow>
           <Txt v="small" w={600} testID="j4-name-later">
             The name of the business is not shown yet. You see it when the interview is fixed.
@@ -246,5 +246,5 @@ const styles = StyleSheet.create({
   salary: { marginTop: 14, backgroundColor: C.white, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   salaryLabel: { fontFamily: fonts.body600, fontSize: 12.5, color: '#55678C' },
   salaryValue: { fontFamily: fonts.display700, fontSize: 25, color: C.green },
-  glance: { borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, flexGrow: 1 },
+  glance: { backgroundColor: C.white, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12, flexGrow: 1, ...SHADOW.card },
 });

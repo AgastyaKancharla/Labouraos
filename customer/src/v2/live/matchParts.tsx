@@ -14,7 +14,7 @@ import { useTopOn } from '../fit';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Chip, Col, Icon, Input, Note, NOTE_FG, Pill, Row, Sec, Step, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Avatar, Between, Btn, C, Card, Chip, Col, Icon, Input, Note, NOTE_FG, Pill, Row, Sec, Step, TileIcon, Txt, ic, type Tone } from '../ui';
 import { amountText, isBusinessOwner } from './accountParts';
 import { payLine } from './bizParts';
 import { BigTile, DateBox, FactRows, PlaceBlock, VisitCard, VisitHero } from './designVisits';
@@ -483,9 +483,7 @@ const REASONS: readonly { key: string; words: string }[] = [
 function Option({ d, tone, title, sub, on, disabled, onPress, testID }: { d: string; tone: Tone; title: string; sub: string; on: boolean; disabled: boolean; onPress: () => void; testID: string }) {
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ selected: on, disabled }} testID={testID} style={[styles.option, { borderColor: on ? C.blue : C.line, backgroundColor: on ? '#F1F6FE' : C.white }]}>
-      <Tile small tone={tone}>
-        <Icon d={d} size={20} color={tileFg(tone)} sw={2.2} />
-      </Tile>
+      <TileIcon d={d} tone={tone} size={38} sw={2.2} />
       <Col gap={2} grow>
         <Txt v="small" w={700}>{title}</Txt>
         <Txt v="tiny" muted>{sub}</Txt>

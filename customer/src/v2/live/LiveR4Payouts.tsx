@@ -7,7 +7,7 @@ import { v3bQueryKeys, type EarningsAnswer, type EarningsLine, type ReferralTrac
 import { rupees } from '@/lib/money';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
-import { Btn, C, Card, Col, Grid, Header, Icon, Li, List, NOTE_FG, Note, Pill, Screen, Sec, Step, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, C, Card, Col, Grid, Header, Li, List, NOTE_FG, Note, Pill, Screen, Sec, Step, Tabs, Tile, TileIcon, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { HelpNote, PAYOUT_CALL_TEXT, dayOf, rewardWords } from './partnerParts';
 import { PayoutForm } from './PayoutForm';
@@ -135,9 +135,13 @@ function Money({ earnings, onChange, form }: MoneyProps) {
             <Li
               key={`${line.firstName}-${line.joinedOn ?? ''}-${i}`}
               left={
-                <Tile tone={line.status === 'paid' ? 'green' : 'blue'} size={38}>
-                  {line.status === 'paid' ? <Icon d={ic.check} size={18} color={tileFg('green')} sw={3} /> : '…'}
-                </Tile>
+                line.status === 'paid' ? (
+                  <TileIcon pic="done" size={38} />
+                ) : (
+                  <Tile tone="blue" size={38}>
+                    …
+                  </Tile>
+                )
               }
               title={line.firstName ? t2('{name} joined a job', { name: line.firstName }) : 'A person you referred joined a job'}
               sub={[line.joinedOn ? t2('Joined {date}', { date: formatDateKey(line.joinedOn) }) : null, rewardWords(line.status, line.paidAt, line.referenceLast4)].filter(Boolean).join(' · ')}
@@ -165,6 +169,7 @@ function Money({ earnings, onChange, form }: MoneyProps) {
       <List>
         {details ? (
           <Li
+            left={<TileIcon pic="bank" size={38} />}
             title={`${method} · ${details.masked}`}
             sub={changeDay ? t2('A change is waiting. Your new details are used from {day}.', { day: changeDay }) : "From Laboura's records"}
             right={changeLink}
@@ -172,7 +177,7 @@ function Money({ earnings, onChange, form }: MoneyProps) {
             testID="r4-payout"
           />
         ) : (
-          <Li title="No payout details yet" sub="Laboura needs a UPI ID or bank account before it can pay a reward." right={changeLink} last testID="r4-payout-none" />
+          <Li left={<TileIcon pic="bank" size={38} />} title="No payout details yet" sub="Laboura needs a UPI ID or bank account before it can pay a reward." right={changeLink} last testID="r4-payout-none" />
         )}
       </List>
       {onChange ? form : <HelpNote tone="info" text={PAYOUT_CALL_TEXT} testID="r4-payout-help" />}

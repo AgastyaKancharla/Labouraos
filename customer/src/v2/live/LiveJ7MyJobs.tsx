@@ -8,7 +8,8 @@ import { useNow } from '@/lib/useNow';
 import { t2 } from '../i18n';
 import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Bar, Between, Btn, C, Card, Col, Glass, Grid, Header, Hero, Icon, Li, List, Note, Pill, Row, Screen, Sec, Seg, Tabs, Txt, ic } from '../ui';
+import { Bar, Between, Btn, C, Card, Col, Glass, Grid, Header, Hero, Li, List, Note, Pill, Row, Screen, Sec, Seg, Tabs, Txt, ic } from '../ui';
+import { Pic } from '../pictures';
 import { BigTile, EmptyVisits, JourneyCard, RowIcon } from './designVisits';
 import { WARNING_WORDS, newestFirst, openOffers, resultDue, titleOf, upcomingInterviews, useMyJourney, waitingOf } from './journeyParts';
 import { MatchVisit, seekerTab, useMatches } from './matchParts';
@@ -175,7 +176,7 @@ export default function LiveJ7MyJobs() {
 
           <List>
             <Li left={<RowIcon tone="blue" d={ic.cal} />} title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID="j7-offers" />
-            <Li left={<RowIcon tone="grey" d={ic.help} />} title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID="j7-help" />
+            <Li left={<RowIcon tone="blue" d={ic.help} />} title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID="j7-help" />
           </List>
         </>
       ) : null}
@@ -226,9 +227,7 @@ function Warnings({ data, hits, paid }: { data: Journey; hits: Journey['hits']; 
       </Between>
       <Card style={clear ? styles.clear : undefined} testID="j7-warnings">
         <Row gap={12} align="flex-start">
-          <View style={[styles.round, { backgroundColor: clear ? C.green : C.orange }]}>
-            <Icon d={clear ? ic.check : ic.warn} size={22} color={C.white} sw={clear ? 3 : 2.2} />
-          </View>
+          <Pic name={clear ? 'done' : 'warning'} size={44} tile={false} />
           <Col grow gap={4}>
             {clear ? <Txt v="title" color="#0B4F37">No warnings. All clear.</Txt> : null}
             {hits.map((h) => (
@@ -252,6 +251,5 @@ function Warnings({ data, hits, paid }: { data: Journey; hits: Journey['hits']; 
 
 const styles = StyleSheet.create({
   count: { flexGrow: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 8 },
-  clear: { backgroundColor: C.green100, borderColor: '#A9DFC6' },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  clear: { backgroundColor: C.green100 },
 });

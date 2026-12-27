@@ -31,7 +31,7 @@ function PersonCard({ person, onOpen }: { person: SuitablePerson; onOpen: () => 
   const work = t2Join([person.trade, yearsWords(person.yearsExperience)], ' · ');
   const tags = [distanceWords(person.distanceKm), shiftName(person.shift)].filter((x): x is string => x !== null);
   return (
-    <Card gap={12} onPress={onOpen} testID={`b3-person-${person.ref}`}>
+    <Card gap={10} onPress={onOpen} testID={`b3-person-${person.ref}`}>
       <Row gap={14} align="flex-start">
         <Face name={person.firstName} w={72} h={84} radius={16} />
         <Col gap={5} grow>
@@ -46,7 +46,7 @@ function PersonCard({ person, onOpen }: { person: SuitablePerson; onOpen: () => 
         </Col>
       </Row>
       {tags.length > 0 ? (
-        <Row wrap gap={6}>
+        <Row wrap gap={6} style={{ marginTop: 2 }}>
           {tags.map((tag) => (
             <Tag key={tag}>{tag}</Tag>
           ))}

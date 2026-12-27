@@ -12,7 +12,7 @@ import type { PhotoFile } from '@/verify/types';
 import { asTyped, t2 } from '../i18n';
 import { formatShiftTime } from '../i18n/format';
 import { useNav } from '../nav';
-import { BigIcon, Btn, C, Card, Col, Icon, Input, Li, List, Note, NOTE_FG, Num, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { BigIcon, Btn, C, Card, Col, Input, Li, List, Note, NOTE_FG, Num, Row, TileIcon, Txt, ic, type Tone } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { plainError } from './jobSeekerForm';
 import { useMeetingsOn, usePaySwitch } from './payParts';
@@ -41,9 +41,7 @@ const SHOP = 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5';
 function ShopLine({ d, tone, title, body }: { d: string; tone: Tone; title: string; body: string }) {
   return (
     <Row gap={12} align="flex-start">
-      <Tile tone={tone}>
-        <Icon d={d} size={22} color={tileFg(tone)} sw={2} />
-      </Tile>
+      <TileIcon d={d} tone={tone} />
       <Col gap={4} grow>
         <Txt v="h2">{title}</Txt>
         <Txt v="small" muted>{body}</Txt>
@@ -168,7 +166,7 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
       <ShopStep n={1} label={place ? 'Your shop on Google Maps' : 'Find your shop on Google Maps'} />
       {place ? (
         <List>
-          <Li left={<Tile small tone="green"><Icon d={ic.pin} size={18} color={tileFg('green')} sw={2} /></Tile>} title={placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />
+          <Li left={<TileIcon d={ic.pin} size={38} tone="green" />} title={placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />
         </List>
       ) : (
         <PlacePicker profileId={profileId} search={data.placeSearch} onPick={(next, name) => { setPlace(next); setPlaceName(name); }} />
@@ -238,7 +236,7 @@ function PlacePicker({ profileId, search, onPick }: { profileId: string; search:
       {rows.length > 0 ? (
         <List>
           {rows.map((r, i) => (
-            <Li key={r.placeId} left={<Tile small tone="blue"><Icon d={ic.pin} size={18} color={tileFg('blue')} sw={2} /></Tile>} title={asTyped(r.name)} sub={r.area ? asTyped(r.area) : undefined} chevron last={i === rows.length - 1} onPress={() => onPick({ placeId: r.placeId, placeName: r.name, sessionToken: session }, r.name)} testID={`shop-place-${i}`} />
+            <Li key={r.placeId} left={<TileIcon d={ic.pin} size={38} tone="blue" />} title={asTyped(r.name)} sub={r.area ? asTyped(r.area) : undefined} chevron last={i === rows.length - 1} onPress={() => onPick({ placeId: r.placeId, placeName: r.name, sessionToken: session }, r.name)} testID={`shop-place-${i}`} />
           ))}
         </List>
       ) : null}

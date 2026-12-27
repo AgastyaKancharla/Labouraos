@@ -8,7 +8,7 @@ import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Avatar, Btn, C, Card, Header, Icon, Li, List, Pill, Row, Screen, Sec, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Avatar, Btn, C, Card, Header, Li, List, Pill, Row, Screen, Sec, Tabs, Tile, TileIcon, Txt } from '../ui';
 import { ErrorBody, LoadingBody, OtherProfiles, maskedMobile, useMyProfile } from './accountParts';
 import { OFFICE_HOURS, usePartnerDetails } from './designPartner';
 import { LanguageRow } from './LanguageRow';
@@ -100,14 +100,17 @@ export default function LiveR6Me() {
               <List>
                 {checks.map((check, i) => {
                   const isDone = check.state === 'done';
-                  const tone: Tone = isDone ? 'green' : 'orange';
                   return (
                     <Li
                       key={check.key}
                       left={
-                        <Tile small tone={tone}>
-                          {isDone ? <Icon d={ic.check} size={18} color={tileFg(tone)} sw={3} /> : String(i + 1)}
-                        </Tile>
+                        isDone ? (
+                          <TileIcon pic="done" size={38} />
+                        ) : (
+                          <Tile small tone="orange">
+                            {String(i + 1)}
+                          </Tile>
+                        )
                       }
                       title={check.title}
                       sub={isDone ? undefined : check.why}
@@ -124,12 +127,12 @@ export default function LiveR6Me() {
 
           <Sec title="More pages" />
           <List>
-            <Li title="Refer someone" sub="Share your code or QR" chevron onPress={() => nav.go('R3Refer')} testID="r6-refer" />
-            <Li title="Payouts" sub="Money Laboura sent you" chevron onPress={() => nav.go('R4Payouts')} testID="r6-me-payouts" />
-            <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="r6-me-alerts" />
-            <Li title="Help and talk to Laboura" sub={OFFICE_HOURS} chevron onPress={() => nav.go('X2Help')} testID="r6-me-help" />
+            <Li left={<TileIcon pic="refer" size={38} />} title="Refer someone" sub="Share your code or QR" chevron onPress={() => nav.go('R3Refer')} testID="r6-refer" />
+            <Li left={<TileIcon pic="payouts" size={38} />} title="Payouts" sub="Money Laboura sent you" chevron onPress={() => nav.go('R4Payouts')} testID="r6-me-payouts" />
+            <Li left={<TileIcon pic="alerts" size={38} />} title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="r6-me-alerts" />
+            <Li left={<TileIcon pic="talk" size={38} />} title="Help and talk to Laboura" sub={OFFICE_HOURS} chevron onPress={() => nav.go('X2Help')} testID="r6-me-help" />
             <LanguageRow testID="r6-me-language" />
-            <Li title="Privacy and my data" chevron last onPress={() => nav.go('X4Privacy')} testID="r6-me-privacy" />
+            <Li left={<TileIcon pic="privacy" size={38} />} title="Privacy and my data" chevron last onPress={() => nav.go('X4Privacy')} testID="r6-me-privacy" />
           </List>
           <OtherProfiles current={profile} />
 

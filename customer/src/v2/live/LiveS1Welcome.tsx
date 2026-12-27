@@ -119,8 +119,6 @@ export default function LiveS1Welcome() {
             <Text style={styles.soon} testID="s1-lang-note">
               {t2In(current, 'Your choice is saved on this phone.')}
             </Text>
-            <View style={styles.spacer} />
-            <Btn label={t2In(current, 'Continue')} variant="white" size="lg" onPress={keep} testID="s1-continue" />
           </>
         ) : (
           <>
@@ -171,6 +169,12 @@ export default function LiveS1Welcome() {
           </>
         )}
       </FitScroll>
+      {/* Under the scroll, so it stays in sight on a small phone. */}
+      {step === 'lang' ? (
+        <View style={styles.bar}>
+          <Btn label={t2In(current, 'Continue')} variant="white" size="lg" onPress={keep} testID="s1-continue" />
+        </View>
+      ) : null}
       <HowItWorks visible={film} lang={filmIn} onClose={() => setFilm(false)} />
     </View>
   );
@@ -183,6 +187,7 @@ const styles = StyleSheet.create({
   brand: { fontFamily: fonts.display800, fontSize: 30, color: C.white },
   stripe: { marginTop: 18, borderRadius: 2, overflow: 'hidden' },
   spacer: { flex: 1, minHeight: 18 },
+  bar: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 16, backgroundColor: C.blueDark },
 
   h1: { fontFamily: fonts.display800, fontSize: 26, lineHeight: 36, color: C.white, marginTop: 24, marginBottom: 4 },
   lead: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 21, color: C.onHero, marginBottom: 16 },

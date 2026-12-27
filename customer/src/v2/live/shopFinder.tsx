@@ -7,7 +7,7 @@ import { queryKeys } from '@/api/queryClient';
 import type { FoundShop, Pin } from '@/api/types';
 import { useLater } from '@/lib/useLater';
 import { asTyped } from '../i18n';
-import { Btn, C, Card, Col, Icon, Li, List, Row, Tile, Txt, ic, tileFg } from '../ui';
+import { Btn, C, Card, Col, Li, List, Row, TileIcon, Txt, ic } from '../ui';
 import { SearchField } from './designForms';
 
 /**
@@ -67,9 +67,7 @@ export function ShopFinder({ name, near, shop, onPick, onClear, testID }: ShopFi
     return (
       <Card gap={10} testID={`${testID}-picked`}>
         <Row gap={12} align="flex-start">
-          <Tile tone="green">
-            <Icon d={ic.check} size={22} color={tileFg('green')} sw={3} />
-          </Tile>
+          <TileIcon d={ic.check} tone="green" />
           <Col gap={3} grow>
             <Txt v="h2">{asTyped(shop.name)}</Txt>
             {shop.address ? <Txt v="tiny" muted>{asTyped(shop.address)}</Txt> : null}
@@ -94,7 +92,7 @@ export function ShopFinder({ name, near, shop, onPick, onClear, testID }: ShopFi
             {rows.map((row, i) => (
               <Li
                 key={row.placeId}
-                left={<Tile small tone="blue"><Icon d={ic.pin} size={18} color={tileFg('blue')} sw={2} /></Tile>}
+                left={<TileIcon d={ic.pin} size={38} tone="blue" />}
                 title={asTyped(row.name)}
                 sub={row.area ? asTyped(row.area) : undefined}
                 chevron

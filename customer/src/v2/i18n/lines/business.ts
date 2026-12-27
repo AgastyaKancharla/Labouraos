@@ -129,6 +129,7 @@ export const BUSINESS_LINES: readonly Line[] = [
   ['You have no open vacancy', 'आपकी कोई वैकेंसी खुली नहीं है', 'ನಿಮ್ಮ ಯಾವ ಹುದ್ದೆಯೂ ತೆರೆದಿಲ್ಲ'],
   ['People show here for an open vacancy. Add one, or open Hiring to see where your vacancies stand.', 'लोग यहां खुली वैकेंसी के लिए दिखते हैं। एक वैकेंसी जोड़ें, या "भर्ती" खोलकर देखें कि आपकी वैकेंसी कहां तक पहुंची।', 'ತೆರೆದ ಹುದ್ದೆಗೆ ಜನ ಇಲ್ಲಿ ಕಾಣುತ್ತಾರೆ. ಒಂದು ಹುದ್ದೆ ಸೇರಿಸಿ, ಅಥವಾ ನಿಮ್ಮ ಹುದ್ದೆಗಳು ಎಲ್ಲಿಗೆ ಬಂದಿವೆ ಎಂದು ನೋಡಲು "ನೇಮಕಾತಿ" ತೆರೆಯಿರಿ.'],
   ['Go to Hiring', 'भर्ती पर जाएं', 'ನೇಮಕಾತಿಗೆ ಹೋಗಿ'],
+  ['Go to Interviews', 'इंटरव्यू पर जाएं', 'ಇಂಟರ್ವ್ಯೂಗೆ ಹೋಗಿ'],
   ['For which vacancy?', 'किस वैकेंसी के लिए?', 'ಯಾವ ಹುದ್ದೆಗೆ?'],
   ['{n} of {total} filled', '{total} में से {n} भरे', '{total} ರಲ್ಲಿ {n} ಭರ್ತಿ'],
   ['People for your vacancy', 'आपकी वैकेंसी के लिए लोग', 'ನಿಮ್ಮ ಹುದ್ದೆಗೆ ಜನ'],

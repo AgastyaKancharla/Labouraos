@@ -16,7 +16,7 @@ import { asTyped, t2 } from '../i18n';
 import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Grid, Icon, Input, NOTE_FG, Need, Note, Num, Row, Seg, Stepper, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Grid, Input, NOTE_FG, Need, Note, Num, Row, Seg, Stepper, Tick, TileIcon, Txt, ic, type Tone } from '../ui';
 import { LoadingBody, PAY_OFF_TEXT } from './accountParts';
 import { STARTS, startChoiceOf, startDate } from './jobSeekerForm';
 import { useMeetingsOn, usePaySwitch } from './payParts';
@@ -60,9 +60,7 @@ export function NotLiveYet({ trade, testID }: { trade: string | null; testID: st
   return (
     <Card variant="focus" tone="due" gap={14} testID={testID}>
       <Row gap={12} align="flex-start">
-        <Tile tone="orange">
-          <Icon d={ic.lock} size={22} color={tileFg('orange')} sw={2} />
-        </Tile>
+        <TileIcon d={ic.lock} tone="orange" />
         <Col gap={4} grow>
           <Txt v="title">{trade ? t2('Your {work} vacancy is not live yet', { work: t2(trade) }) : 'Your vacancies are not live yet'}</Txt>
           <Txt v="small" muted>No one can see it. Make it live to find people.</Txt>

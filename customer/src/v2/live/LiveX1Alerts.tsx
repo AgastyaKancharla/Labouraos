@@ -8,7 +8,8 @@ import { INBOX_QUERY_KEY } from '@/push/unread';
 import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, type V2Route } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, List, Pill, Row, Screen, Tile, Toggle, Txt, ic, tileFg, type Tone } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Header, List, Pill, Row, Screen, TileIcon, Toggle, Txt, ic, type Tone } from '../ui';
+import { Pic } from '../pictures';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { alertText } from './alertText';
 import { HOME_SCREEN, LIVE_SCREENS } from './liveScreens';
@@ -185,9 +186,7 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
 
       {inbox.data && items.length === 0 ? (
         <Card variant="soft" row>
-          <Tile tone="blue">
-            <Icon d={ic.bell} size={22} color={tileFg('blue')} sw={2.2} />
-          </Tile>
+          <Pic name="alerts" size={44} />
           <Col grow gap={4}>
             <Txt v="h2" testID="x1-empty">You are up to date</Txt>
             <Txt v="small" muted>News about your sign-up and your interviews will come here.</Txt>
@@ -228,9 +227,7 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
                       style={[styles.row, { backgroundColor: isUnread ? C.soft : C.white }, i === day.items.length - 1 ? { borderBottomWidth: 0 } : null]}
                       testID={`x1-item-${message.id}`}
                     >
-                      <Tile small tone={tone}>
-                        <Icon d={look.d} size={19} color={tileFg(tone)} sw={2.2} />
-                      </Tile>
+                      <TileIcon d={look.d} tone={tone} size={38} sw={2.2} />
                       <Col grow gap={4}>
                         <Between align="flex-start">
                           <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(message.title)}</Txt>
@@ -319,6 +316,6 @@ function AlertSwitches({ pushApi, jobs }: { pushApi: PushApi; jobs: boolean }) {
 const styles = StyleSheet.create({
   readAll: { paddingVertical: 11, paddingHorizontal: 4 },
   day: { letterSpacing: 0.6, marginTop: 4, textTransform: 'uppercase' },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.lineSoft, minHeight: 58 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.sep, minHeight: 60 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.badge, marginTop: 6 },
 });

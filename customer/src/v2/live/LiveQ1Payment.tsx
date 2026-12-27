@@ -11,7 +11,8 @@ import { openReceiptPage } from '@/sheet/links';
 import { t2, t2Join } from '../i18n';
 import { formatStampIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Btn, Card, Col, Header, Icon, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import type { PicName } from '../pictures';
+import { Btn, Card, Col, Header, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, TileIcon, Txt, ic, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
 import { CompanyHead, ResultHead } from './designForms';
 import { kindOf } from './LiveJ9Verify';
@@ -57,13 +58,9 @@ export function refundWords(r: Pick<Refund, 'status' | 'dueBy' | 'paidAt' | 'ref
   return r.status === 'approved' ? { pill: 'Being sent', tone: 'blue', line } : { pill: 'Due to you', tone: 'amber', line };
 }
 
-/** The coloured square in front of a row of money. */
-function MoneyTile({ tone, d }: { tone: Tone; d: string }) {
-  return (
-    <Tile small tone={tone}>
-      <Icon d={d} size={18} color={tileFg(tone)} sw={2.4} />
-    </Tile>
-  );
+/** The picture in front of a row of money. */
+function MoneyTile({ tone, pic }: { tone: Tone; pic: PicName }) {
+  return <TileIcon pic={pic} tone={tone} size={38} />;
 }
 
 function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: ProfileKind; onReceipt: (paymentId: string) => void }) {
@@ -73,7 +70,7 @@ function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: Prof
         {paid.map((p, i) => (
           <Li
             key={p.id}
-            left={<MoneyTile tone="green" d={ic.check} />}
+            left={<MoneyTile tone="green" pic="receipt" />}
             title={paymentWords(p.kind)}
             sub={t2Join([paidLine(p), 'Tap for the receipt'], ' · ')}
             right={<Txt v="money">{amountText(p.amountPaise)}</Txt>}
@@ -93,7 +90,7 @@ function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: Prof
         return (
           <Card key={p.id} gap={6} testID={`q1-paid-${p.id}`}>
             <Row gap={12}>
-              <MoneyTile tone="green" d={ic.check} />
+              <MoneyTile tone="green" pic="receipt" />
               <Col grow gap={2}>
                 <Txt v="small" w={700}>{paymentWords(p.kind)}</Txt>
                 <Txt v="tiny" muted>{paidLine(p)}</Txt>
@@ -154,7 +151,7 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
             {data.due.map((d, i) => (
               <Li
                 key={d.id}
-                left={<MoneyTile tone="amber" d={ic.clock} />}
+                left={<MoneyTile tone="amber" pic="rupee" />}
                 title={paymentWords(d.kind)}
                 sub={paySwitch === 'on' ? 'Not paid yet · Tap to pay by UPI' : 'Not paid yet · Tap to see it'}
                 chevron
@@ -194,7 +191,7 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
               return (
                 <Li
                   key={r.id}
-                  left={<MoneyTile tone={words.tone} d={ic.rupee} />}
+                  left={<MoneyTile tone={words.tone} pic="payouts" />}
                   title={amountText(r.amountPaise)}
                   sub={words.line || undefined}
                   right={<Pill tone={words.tone}>{words.pill}</Pill>}
@@ -210,9 +207,9 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
       <Sec title="Where a refund is sent" />
       <List>
         {details ? (
-          <Li left={<MoneyTile tone="blue" d={ic.rupee} />} title={`${details.type === 'bank' ? t2('Bank account') : 'UPI'} · ${details.masked}`} sub="From Laboura's records" last testID="q1-payout" />
+          <Li left={<MoneyTile tone="blue" pic="bank" />} title={`${details.type === 'bank' ? t2('Bank account') : 'UPI'} · ${details.masked}`} sub="From Laboura's records" last testID="q1-payout" />
         ) : (
-          <Li left={<MoneyTile tone="grey" d={ic.rupee} />} title="Not added yet" sub={codes ? 'Add it here, so a refund can reach you.' : 'Adding it needs a code that this app cannot send yet. Our team can help you from Help.'} last testID="q1-payout" />
+          <Li left={<MoneyTile tone="grey" pic="bank" />} title="Not added yet" sub={codes ? 'Add it here, so a refund can reach you.' : 'Adding it needs a code that this app cannot send yet. Our team can help you from Help.'} last testID="q1-payout" />
         )}
       </List>
       {codes ? <PayoutForm profileId={profile.id} onSaved={() => void query.refetch()} /> : null}

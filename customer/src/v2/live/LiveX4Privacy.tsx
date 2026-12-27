@@ -75,7 +75,7 @@ export default function LiveX4Privacy() {
 
       <Card>
         <Txt v="h2">Read in full</Txt>
-        <List>
+        <List flat>
           <Li title="Privacy policy" sub="On Laboura's website. It opens in your browser." chevron last onPress={() => void Linking.openURL(PRIVACY_URL)} testID="x4-privacy-open" />
         </List>
       </Card>
@@ -98,7 +98,7 @@ export default function LiveX4Privacy() {
       <Card>
         <Txt v="h2">Your choices</Txt>
         {profile ? (
-          <List>
+          <List flat>
             <Li title="Choose your alerts" sub="Offers and news are optional" chevron onPress={() => nav.go('X1Alerts')} testID="x4-alerts" />
             <Li title="Correct my details" sub="Change what is wrong or old" chevron onPress={() => nav.go('J2fSalaryNudge', DETAILS_FOR[profile.kind])} testID="x4-details" />
             <Li title="Ask for a copy of my data" sub="Ask from Help. We send it within 30 days" chevron onPress={() => nav.go('X2Help')} testID="x4-copy" />

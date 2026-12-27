@@ -5,7 +5,7 @@ import { queryKeys } from '@/api/queryClient';
 import { rupees } from '@/lib/money';
 import { t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Screen, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, C, Card, Col, Header, Li, List, Note, Pill, Screen, Tile, TileIcon, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { PartnerCard, usePartnerDetails, waitingPaise } from './designPartner';
 import { HelpNote, PAUSED_TEXT, PAYOUT_CALL_TEXT, checksDone, checksLeftHere, partnerChecks, rewardOf, usePartner, type PartnerCheck } from './partnerParts';
@@ -85,14 +85,17 @@ export default function LiveR5Ready() {
           <List>
             {checks.map((check, i) => {
               const pill = checkPill(check);
-              const tone: Tone = check.state === 'done' ? 'green' : 'blue';
               return (
                 <Li
                   key={check.key}
                   left={
-                    <Tile small tone={tone}>
-                      {check.state === 'done' ? <Icon d={ic.check} size={18} color={tileFg(tone)} sw={3} /> : String(i + 1)}
-                    </Tile>
+                    check.state === 'done' ? (
+                      <TileIcon pic="done" size={38} />
+                    ) : (
+                      <Tile small tone="blue">
+                        {String(i + 1)}
+                      </Tile>
+                    )
                   }
                   title={check.title}
                   sub={check.why}

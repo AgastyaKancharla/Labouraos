@@ -7,7 +7,7 @@ import { rupees } from '@/lib/money';
 import { useUnreadCount } from '@/push/unread';
 import { asTyped, t2, t2Join } from '../i18n';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Grid, Header, Hero, IconBtn, Li, List, NOTE_FG, Note, Pill, Row, Screen, Stat, Tabs, Tile, Txt, ic, type Tone } from '../ui';
+import { Between, Btn, C, Card, Col, Grid, Header, Hero, IconBtn, Li, List, NOTE_FG, Note, Pill, Row, Screen, Stat, Tabs, Tile, TileIcon, Txt, ic, type Tone } from '../ui';
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard } from './accountParts';
 import { PartnerCard, usePartnerDetails, waitingPaise } from './designPartner';
 import { personStage } from './LiveR4Payouts';
@@ -71,7 +71,7 @@ function People({ people }: { people: readonly ReferralTrack[] }) {
   return (
     <>
       <Between style={styles.sec}>
-        <Txt v="h2" style={styles.shrink}>Your people</Txt>
+        <Txt v="sec" style={styles.shrink}>Your people</Txt>
         <Txt v="link" onPress={() => nav.go('R4Payouts')} style={styles.link} testID="r2-payouts">
           See payouts
         </Txt>
@@ -183,7 +183,7 @@ export default function LiveR2Home() {
             <People people={people.data} />
           ) : (
             <List>
-              <Li title="Payouts and your people" sub="What Laboura paid you and what is coming" chevron last onPress={() => nav.go('R4Payouts')} testID="r2-payouts" />
+              <Li left={<TileIcon pic="payouts" size={50} />} title="Payouts and your people" sub="What Laboura paid you and what is coming" chevron last onPress={() => nav.go('R4Payouts')} testID="r2-payouts" />
             </List>
           )}
 
@@ -216,8 +216,8 @@ const styles = StyleSheet.create({
   waiting: { backgroundColor: C.gold },
   sec: { marginTop: 8, minHeight: 28 },
   shrink: { flexShrink: 1 },
-  link: { paddingVertical: 11, paddingLeft: 10 },
+  link: { fontSize: 14.5, lineHeight: 20, paddingVertical: 12, paddingLeft: 12, marginVertical: -8 },
   pill: { maxWidth: '46%', flexShrink: 0 },
-  never: { alignItems: 'flex-start', backgroundColor: C.red100, borderColor: C.redLine },
+  never: { alignItems: 'flex-start', backgroundColor: C.red100, borderWidth: 1, borderColor: C.redLine },
   neverTile: { backgroundColor: C.white },
 });

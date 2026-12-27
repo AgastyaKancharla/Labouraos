@@ -234,6 +234,8 @@ export default function LiveJ2Home() {
   const line = data ? leftToDo(data) : null;
   const hits = data?.guarantee.hits ?? 0;
   const talk = [support.phone, code ? t2('ID {code}', { code }) : null].filter(Boolean).join(' · ');
+  // The pictures of the last list are larger when it has one row.
+  const rowPic = line?.to === 'P1Pay' || (hits > 0 && !paused) ? 38 : 50;
   const go = (to: Go) => nav.go(to.screen, to.params);
 
   return (
@@ -347,12 +349,12 @@ export default function LiveJ2Home() {
 
           <List>
             {line?.to === 'P1Pay' ? (
-              <Li left={<IconTile d={ic.rupee} tone="amber" />} title={line.title} sub={line.sub} chevron onPress={() => nav.go('P1Pay')} testID="j2-left" />
+              <Li left={<IconTile d={ic.rupee} tone="amber" size={rowPic} />} title={line.title} sub={line.sub} chevron onPress={() => nav.go('P1Pay')} testID="j2-left" />
             ) : null}
             {hits > 0 && !paused ? (
-              <Li left={<IconTile d={ic.warn} tone="orange" />} title={t2('Warnings: {n} of {max}', { n: hits, max: data.guarantee.maxHits })} sub="My jobs shows each one and its date" chevron onPress={() => nav.go('J7MyJobs')} testID="j2-warnings" />
+              <Li left={<IconTile d={ic.warn} tone="orange" size={rowPic} />} title={t2('Warnings: {n} of {max}', { n: hits, max: data.guarantee.maxHits })} sub="My jobs shows each one and its date" chevron onPress={() => nav.go('J7MyJobs')} testID="j2-warnings" />
             ) : null}
-            <Li left={<IconTile d={HEADSET} />} title="Talk to Laboura" sub={talk ? asTyped(talk) : 'Help, phone and email'} chevron last onPress={() => nav.go('X2Help')} testID="j2-help" />
+            <Li left={<IconTile d={HEADSET} size={rowPic} />} title="Talk to Laboura" sub={talk ? asTyped(talk) : 'Help, phone and email'} chevron last onPress={() => nav.go('X2Help')} testID="j2-help" />
           </List>
         </>
       ) : null}

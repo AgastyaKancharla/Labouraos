@@ -206,7 +206,7 @@ function Bubble({ message: m, day, onReport }: { message: ChatMessage; day: bool
             m.reported ? (
               <Txt v="cap" muted testID={`x5-reported-${m.id}`}>Reported. Thank you.</Txt>
             ) : (
-              <Pressable onPress={onReport} accessibilityRole="button" hitSlop={12} testID={`x5-report-${m.id}`}>
+              <Pressable onPress={onReport} accessibilityRole="button" hitSlop={12} style={styles.report} testID={`x5-report-${m.id}`}>
                 <Txt v="cap" w={700} color={C.blue}>Report this answer</Txt>
               </Pressable>
             )
@@ -222,6 +222,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { padding: 16, gap: 12, paddingBottom: 20 },
   bubble: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 18, borderTopLeftRadius: 6, paddingVertical: 10, paddingHorizontal: 14 },
+  report: { paddingVertical: 10 },
   mine: { alignSelf: 'flex-end', backgroundColor: C.blue, borderColor: C.blue, borderTopLeftRadius: 18, borderTopRightRadius: 6 },
   staff: { backgroundColor: C.blue100, borderColor: C.blueLine },
   bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 12, paddingTop: 10, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line },

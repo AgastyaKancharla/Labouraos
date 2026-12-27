@@ -87,7 +87,7 @@ export function WorkList({ trades, typed, isOn, onPick, testPrefix, children }: 
           {grouped
             ? groups.filter((g) => group === null || g.name === group).map((g) => (
                 <View key={g.name}>
-                  <View style={styles.head}><Txt v="cap" w={700} color={C.blue}>{g.name}</Txt></View>
+                  <View style={styles.head}><Txt v="cap" w={700} color={C.grey}>{g.name}</Txt></View>
                   {g.trades.map((trade) => row({ trade, by: null }))}
                 </View>
               ))

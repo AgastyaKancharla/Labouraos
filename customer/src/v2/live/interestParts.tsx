@@ -12,6 +12,7 @@ import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatShiftTime } from '../i18n/format';
 import { useNav, type V2Params, type V2Route } from '../nav';
+import { Pic } from '../pictures';
 import { Btn, C, Card, Col, Icon, Li, List, NOTE_FG, Note, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { BUSINESS_KIND_WORDS } from './businessKinds';
 import { payLine } from './bizParts';
@@ -356,8 +357,8 @@ export function InterestCard({ interest, side, testID }: { interest: Interest; s
   const good = interest !== 'other_side';
   return (
     <Card variant="focus" tone={interest === 'both' ? 'good' : interest === 'other_side' ? 'due' : undefined} testID={testID}>
-      <View style={[styles.stateIcon, { backgroundColor: good ? C.green100 : C.orange100 }]}>
-        <Icon d={good ? ic.check : ic.star} size={30} color={good ? C.green : C.orangeText} sw={2.6} />
+      <View style={styles.stateIcon}>
+        <Pic name={good ? 'done' : 'star'} size={52} tile={false} />
       </View>
       <Txt v="title" center>{state.title}</Txt>
       <Txt v="small" muted center>
@@ -527,5 +528,5 @@ export function PeopleWaitingCard({ waiting, testID }: { waiting: PeopleWaiting;
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 },
   fullPill: { width: 'auto', height: 'auto', alignSelf: 'flex-start', borderRadius: 13, paddingVertical: 4, paddingHorizontal: 9 },
-  stateIcon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  stateIcon: { alignSelf: 'center' },
 });

@@ -10,9 +10,10 @@ import { callUrl, emailUrl, openUrl, useSupport } from '@/screens/shared/useSupp
 import { t2 } from '../i18n';
 import { formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tabs, TileIcon, Txt, ic, type Tone } from '../ui';
+import { Pic } from '../pictures';
 import { CompanyCard } from './accountParts';
-import { OFFICE_HOURS, RowTile, officeOpen } from './designPartner';
+import { OFFICE_HOURS, officeOpen } from './designPartner';
 import { plainError } from './jobSeekerForm';
 import { useMeetingsOn } from './payParts';
 
@@ -226,7 +227,7 @@ export default function LiveX2Help() {
         <Card variant={unread > 0 ? 'focus' : 'lift'} gap={12} testID="x2-chat">
           <Between>
             <Txt v="title" style={styles.shrink}>{unread > 0 ? 'Laboura answered you' : 'Ask us anything'}</Txt>
-            {unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : going ? <Pill tone="blue">Chat is open</Pill> : null}
+            {unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : going ? <Pill tone="blue" dot>Chat is open</Pill> : null}
           </Between>
           <Txt v="small" muted>
             {chat.data?.assistant.on ? 'Our assistant answers at once, day and night. A person of our team takes over when you want one.' : 'Write to us. A person of our team answers, Monday to Saturday, 9 AM to 7 PM.'}
@@ -238,7 +239,7 @@ export default function LiveX2Help() {
       <Card variant="lift" gap={12}>
         <Between>
           <Txt v="title" style={styles.shrink}>Talk to Laboura</Txt>
-          <Pill tone={isOpen ? 'green' : 'grey'}>{isOpen ? 'Open now' : 'Closed now'}</Pill>
+          <Pill tone={isOpen ? 'green' : 'grey'} dot>{isOpen ? 'Open now' : 'Closed now'}</Pill>
         </Between>
         <Txt v="small" muted testID="x2-hours">{OFFICE_HOURS}</Txt>
         {code ? (
@@ -252,9 +253,7 @@ export default function LiveX2Help() {
             {phone ? (
               <Li
                 left={
-                  <Tile tone="blue" size={40}>
-                    <Icon d={ic.phone} size={20} color={tileFg('blue')} sw={2} />
-                  </Tile>
+                  <Pic name="phone" size={40} />
                 }
                 title="Call Laboura"
                 sub={phone}
@@ -266,9 +265,7 @@ export default function LiveX2Help() {
             {email ? (
               <Li
                 left={
-                  <Tile tone="blue" size={40}>
-                    <Icon d={ic.mail} size={20} color={tileFg('blue')} sw={2} />
-                  </Tile>
+                  <Pic name="mail" size={40} />
                 }
                 right={<Btn label="Email" variant="line" size="sm" onPress={() => openUrl(emailUrl(email, code ? `Help · ${code}` : 'Help'))} testID="x2-email" />}
                 last
@@ -329,7 +326,7 @@ export default function LiveX2Help() {
             >
               <Between>
                 <Txt v="small" w={700} style={styles.faqQ}>{x.q}</Txt>
-                <Txt v="small" w={600} size={22} color={C.blue}>{shown ? '−' : '+'}</Txt>
+                <Icon d={shown ? 'M5 12h14' : ic.plus} size={18} color={C.chev} />
               </Between>
               {shown ? <Txt v="small" muted style={{ marginTop: 8 }}>{x.a}</Txt> : null}
             </Pressable>
@@ -342,7 +339,7 @@ export default function LiveX2Help() {
           <Sec title="Report a problem" />
           <List>
             {REPORTS.map((r, i) => (
-              <Li key={r.n} left={<RowTile d={r.i} tone={r.tone} />} title={r.n} chevron onPress={() => openSheet(r)} last={i === REPORTS.length - 1} testID={`x2-report-${i}`} />
+              <Li key={r.n} left={<TileIcon d={r.i} tone={r.tone} size={38} />} title={r.n} chevron onPress={() => openSheet(r)} last={i === REPORTS.length - 1} testID={`x2-report-${i}`} />
             ))}
           </List>
         </>
@@ -357,6 +354,6 @@ export default function LiveX2Help() {
 
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
-  faq: { paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.lineSoft, minHeight: 58, justifyContent: 'center', backgroundColor: C.white },
+  faq: { paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.sep, minHeight: 60, justifyContent: 'center', backgroundColor: C.white },
   faqQ: { flex: 1, paddingRight: 10 },
 });

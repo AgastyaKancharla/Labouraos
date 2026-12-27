@@ -15,7 +15,8 @@ import { useUnreadCount } from '@/push/unread';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Bar, Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
+import { workPic, type PicName } from '../pictures';
+import { Avatar, Bar, Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Tabs, TileIcon, Txt, ic, type Tone } from '../ui';
 import { OtherProfiles, amountText } from './accountParts';
 import { RowIcon } from './designVisits';
 import { maskedPhone, plainError, useMyJobSeeker } from './jobSeekerForm';
@@ -64,6 +65,15 @@ interface DetailRow {
   label: string;
   value: string;
   d: string;
+  /** A picture that the icon's path cannot say: the one of the person's work. */
+  pic?: PicName;
+}
+
+/** The picture of the first saved work; a plain bag when it is not known. */
+function firstWorkPic(details: ProfileDetails | undefined): PicName {
+  const trades = details?.values.trades;
+  const first: unknown = Array.isArray(trades) ? trades[0] : null;
+  return workPic(typeof first === 'object' && first !== null && 'trade' in first && typeof first.trade === 'string' ? first.trade : null);
 }
 
 /** The saved details as rows, in the design's order. A detail the server does not send has no row. */
@@ -81,10 +91,10 @@ export function detailRows(details: ProfileDetails | undefined, todayKey: string
     { key: 'name', label: 'Full name', value: text(v.name) ? asTyped(text(v.name) ?? '') : null, d: ic.user },
     { key: 'dateOfBirth', label: 'Date of birth', value: born ? dateWords(born) : null, d: ic.cal },
     { key: 'gender', label: 'Gender', value: word(GENDER_WORDS, v.gender), d: ic.user },
-    { key: 'trades', label: 'Work and years', value: workLine(details), d: I_COOK },
+    { key: 'trades', label: 'Work and years', value: workLine(details), d: I_COOK, pic: firstWorkPic(details) },
     { key: 'locality', label: 'Area', value: [text(v.locality), text(v.pincode), km].filter(Boolean).join(' · ') || null, d: ic.pin },
     { key: 'shiftPreference', label: 'Shift and kind of job', value: [word(SHIFT_WORDS, v.shiftPreference), word(JOB_WORDS, v.jobType)].filter(Boolean).join(' · ') || null, d: ic.clock },
-    { key: 'availableFrom', label: 'When you can start', value: from ? (from <= todayKey ? t2('Now') : dateWords(from)) : null, d: ic.briefcase },
+    { key: 'availableFrom', label: 'When you can start', value: from ? (from <= todayKey ? t2('Now') : dateWords(from)) : null, d: ic.cal },
     { key: 'spokenLanguages', label: 'Languages', value: t2Join(spoken) || null, d: I_TALK },
   ];
   return rows.filter((row): row is DetailRow => row.value !== null);
@@ -114,7 +124,7 @@ function checksLink(left: readonly string[]): string | null {
 function DetailLi({ row, checked, locked, last, onPress }: { row: DetailRow; checked: boolean; locked: boolean; last: boolean; onPress: () => void }) {
   return (
     <Li
-      left={<RowIcon tone={checked ? 'green' : 'blue'} d={row.d} />}
+      left={<TileIcon d={row.d} pic={row.pic} size={38} />}
       right={locked ? <Icon d={ic.lock} size={18} color={C.grey} sw={2} /> : <Txt v="link">Change</Txt>}
       onPress={onPress}
       last={last}
@@ -246,7 +256,7 @@ export default function LiveJ8Me() {
             {paid.map((p) => (
               <Li
                 key={p.id}
-                left={<RowIcon tone="green" d={ic.check} />}
+                left={<TileIcon pic="receipt" size={38} />}
                 title={paymentWords(p.kind)}
                 sub={t2('Paid on {date}', { date: formatDayIst(p.paidAt) })}
                 right={<Txt v="small" w={700}>{amountText(p.amountPaise)}</Txt>}
@@ -256,7 +266,7 @@ export default function LiveJ8Me() {
             ))}
             {refunds.map((r) => {
               const pill = REFUND_PILL[r.status] ?? { word: 'Due to you', tone: 'amber' as const };
-              return <Li key={r.id} left={<RowIcon tone="grey" d={I_REFUND} />} title="Refund" sub={amountText(r.amountPaise)} right={<Pill tone={pill.tone}>{pill.word}</Pill>} onPress={() => nav.go('Q1Payment')} testID={`j8-refund-${r.id}`} />;
+              return <Li key={r.id} left={<RowIcon tone="green" d={I_REFUND} />} title="Refund" sub={amountText(r.amountPaise)} right={<Pill tone={pill.tone}>{pill.word}</Pill>} onPress={() => nav.go('Q1Payment')} testID={`j8-refund-${r.id}`} />;
             })}
             {payout ? <Li left={<RowIcon tone="blue" d={I_CARD} />} title="Where a refund is sent" sub={asTyped(payout.masked)} onPress={() => nav.go('Q1Payment')} testID="j8-payout" /> : null}
             <Li left={<RowIcon tone="blue" d={ic.rupee} />} title="My payments" sub="What you paid, and your receipts" chevron last onPress={() => nav.go('Q1Payment')} testID="j8-payments" />
@@ -265,14 +275,14 @@ export default function LiveJ8Me() {
           <Sec title="Settings" />
           <List>
             <LanguageRow testID="j8-language" />
-            <Li title="Alerts" sub="Messages from Laboura" chevron last right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
+            <Li left={<RowIcon tone="blue" d={ic.bell} />} title="Alerts" sub="Messages from Laboura" chevron last right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="j8-alerts" />
           </List>
 
           <Sec title="More" />
           <List>
             <Li left={<RowIcon tone="blue" d={ic.briefcase} />} title="My jobs" sub="Your offers, interviews and results" chevron onPress={() => nav.go('J7MyJobs')} testID="j8-my-jobs" />
             <Li left={<RowIcon tone="green" d={ic.shield} />} title="My photo and ID check" sub="What is done and what is left" chevron onPress={() => nav.go('J9Verify')} testID="j8-checks" />
-            <Li left={<RowIcon tone="grey" d={ic.help} />} title="Help" sub="Talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="j8-help" />
+            <Li left={<RowIcon tone="blue" d={ic.help} />} title="Help" sub="Talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="j8-help" />
             <Li left={<RowIcon tone="blue" d={ic.lock} />} title="Privacy" sub="How Laboura uses your details" chevron onPress={() => nav.go('X4Privacy')} testID="j8-privacy" />
             <Li left={<RowIcon tone="red" d={ic.trash} />} chevron last onPress={() => nav.go('X3Delete')} testID="j8-delete">
               <Txt v="small" w={700} color={C.redText}>Delete my account</Txt>

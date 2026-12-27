@@ -898,6 +898,7 @@ export const TE: Words = {
   "You have no open vacancy": "మీకు ఓపెన్ ఖాళీ ఏదీ లేదు",
   "People show here for an open vacancy. Add one, or open Hiring to see where your vacancies stand.": "ఓపెన్ ఖాళీకి వ్యక్తులు ఇక్కడ కనిపిస్తారు. ఒకటి చేర్చండి, లేదా మీ ఖాళీలు ఎక్కడ ఉన్నాయో చూడటానికి నియామకం తెరవండి.",
   "Go to Hiring": "నియామకానికి వెళ్ళండి",
+  "Go to Interviews": "ఇంటర్వ్యూలకు వెళ్ళండి",
   "For which vacancy?": "ఏ ఖాళీకి?",
   "{n} of {total} filled": "{total} లో {n} భర్తీ అయ్యాయి",
   "People for your vacancy": "మీ ఖాళీకి వ్యక్తులు",
