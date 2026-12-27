@@ -1999,6 +1999,10 @@ staff can offer**: staff matching and booking do not read it.
 **Who waits for the person comes first (owner, 28 Dec 2026).** Jobs whose business already said Interested
 (`interest: other_side`) lead `jobs`, so page 1 always has them: Home shows a small banner for them.
 
+**Similar work (owner, 28 Dec 2026).** `otherOpenings` on page 1 also comes while `jobs` is not empty: then it holds only
+close work (`related-trades.ts`, no missing experience), as for a Store keeper the Store helper jobs. With no job of the
+person's own it holds every other work, close work first. Interested there still needs the work added.
+
 **Never a dead end (owner, 28 Dec 2026).** These lists, the people list, the pair check and Interested work the same way,
 whether `app_interviews` is on or off. The office's matching is not changed.
 

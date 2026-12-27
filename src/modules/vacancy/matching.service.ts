@@ -12,7 +12,7 @@ import { isUnconfirmedVacancyStatus, isVacancyWaitingForTeamLead, VACANCY_WAITS_
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { BusyGate } from '../../common/busy-gate';
 import { jobSeekerHasTrade } from '../job-seeker/job-seeker-legacy-read';
-import { loadTradeResolver } from '../trade/related-trades';
+import { loadTradeResolver, tradeTier } from '../trade/related-trades';
 import { compareMatches, refundPriorityOf } from '../refund-priority/refund-priority.rules';
 import { loadHiddenSeekerIds, loadRemovedPeople } from '../vacancy-marks/vacancy-marks.read';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
@@ -748,8 +748,9 @@ export class MatchingService {
     const shown = (await this.appOpenVacancies(seeker, policy, options))
       .filter(({ vacancy }) => !hidden.has(vacancy.id))
       .sort((a, b) => Number(waitsForHim.has(b.vacancy.id)) - Number(waitsForHim.has(a.vacancy.id)));
-    const others = options.page === 1 && shown.length === 0
-      ? (await this.appOpenVacancies(seeker, policy, { ...options, otherWorks: true })).filter(({ vacancy }) => !hidden.has(vacancy.id)).slice(0, OTHER_OPENINGS)
+    // With jobs of his own: only close work he could do today ("Store keeper" also sees "Store helper", owner 28 Dec 2026).
+    const others = options.page === 1
+      ? (await this.appOpenVacancies(seeker, policy, { ...options, otherWorks: shown.length === 0 ? true : 'similar' })).filter(({ vacancy }) => !hidden.has(vacancy.id)).slice(0, OTHER_OPENINGS)
       : [];
     const card = ({ vacancy, distanceKm, fits, notes }: (typeof shown)[number]): AppJob => {
       const text = (value: string | null) => withoutBusinessDetails(value, vacancy.business.name);
@@ -936,17 +937,22 @@ export class MatchingService {
   }
 
   /**
-   * Every open vacancy of his works (or, with `otherWorks`, of every other work) that may be shown to him: the ones that fit
+   * Every open vacancy of his works (or, with `otherWorks`, of every other work, close work first; 'similar': close work only) that may be shown to him: the ones that fit
    * first (nearest, then best paid), then the others, nearest and then newest. Distance never narrows the read any more.
    */
-  private async appOpenVacancies(seeker: MatchCandidate, policy: PricingPolicy, options: AppMatchOptions & { onlyVacancyId?: string; otherWorks?: boolean } = {}) {
+  private async appOpenVacancies(seeker: MatchCandidate, policy: PricingPolicy, options: AppMatchOptions & { onlyVacancyId?: string; otherWorks?: boolean | 'similar' } = {}) {
     const now = this.clock.now();
     const trades = await loadTradeResolver(this.prisma);
     const listedTrades = await this.listedTradeKeys();
     const status = options.freeMatching ? { in: ['open', 'pending_tl_check'] } : 'open';
     const his = new Set(seeker.trades.map((row) => trades.key(row.trade)));
+    const other = options.otherWorks === true || options.otherWorks === 'similar';
+    const similar = (name: string) => {
+      const tier = tradeTier(seeker.trades, name, trades);
+      return tier?.tier === 'related' && !tier.needsExperience;
+    };
     const names = (await this.prisma.vacancy.groupBy({ by: ['tradeSkill'], where: { status } })).map((row) => row.tradeSkill)
-      .filter((name) => his.has(trades.key(name)) !== (options.otherWorks === true) && listedTrades.has(trades.key(name)));
+      .filter((name) => his.has(trades.key(name)) !== other && listedTrades.has(trades.key(name)) && (options.otherWorks !== 'similar' || similar(name)));
     if (names.length === 0) return [];
     const vacancies = await this.prisma.vacancy.findMany({
       where: { status, tradeSkill: { in: names }, business: { storeReview: seeker.storeReview === true }, ...(options.onlyVacancyId ? { id: options.onlyVacancyId } : {}) },
@@ -956,7 +962,7 @@ export class MatchingService {
     const removed = await loadRemovedPeople(this.prisma, { vacancyIds: vacancies.map((v) => v.id), jobSeekerIds: [seeker.id] });
     const shown: Array<AppLook & { vacancy: (typeof vacancies)[number]; monthlyMax: number }> = [];
     for (const row of vacancies) {
-      if (full.has(row.id) || removed.get(row.id)?.has(seeker.id)) continue;
+      if (!names.includes(row.tradeSkill) || full.has(row.id) || removed.get(row.id)?.has(seeker.id)) continue;
       const asStored = row as unknown as VacancyForMatching;
       const vacancy = withRoughPlace(options.freeMatching ? forFreeMatching(asStored) : asStored);
       const tradeSkill = trades.resolve(vacancy.tradeSkill);
@@ -966,7 +972,9 @@ export class MatchingService {
       shown.push({ ...look, vacancy: row, monthlyMax: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth) });
     }
     const made = (at: Date | undefined) => at?.getTime() ?? 0;
-    return shown.sort((a, b) => Number(b.fits) - Number(a.fits)
+    const close = (row: (typeof shown)[number]) => Number(options.otherWorks === true && similar(row.vacancy.tradeSkill));
+    return shown.sort((a, b) => close(b) - close(a)
+      || Number(b.fits) - Number(a.fits)
       || nearestFirst(a.km, b.km)
       || (a.fits ? b.monthlyMax - a.monthlyMax : made(b.vacancy.createdAt) - made(a.vacancy.createdAt))
       || a.vacancy.code.localeCompare(b.vacancy.code));
