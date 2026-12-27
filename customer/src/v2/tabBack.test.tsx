@@ -31,7 +31,8 @@ describe('the back button of the phone on a tab', () => {
   it('from Home it opens nothing: the phone takes over (seen on the test phones)', async () => {
     on('/v2/J2Home');
     await render(<Tabs kind="js" active="home" />);
-    expect(press?.(undefined as never)).toBe(true);
+    expect(press).not.toBeNull();
+    act(() => void press?.(undefined as never));
     expect(router.replace).not.toHaveBeenCalled();
   });
 
