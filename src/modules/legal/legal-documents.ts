@@ -16,6 +16,7 @@ import {
   jobSeekerTwoPartSource,
 } from './content/two-part-terms.en';
 import { BUSINESS_APP_CHANGES, JOB_SEEKER_APP_CHANGES } from './content/app-terms.en';
+import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 
 /**
  * The three legal documents (Master Guide rev 176, decided 15 Nov), as
@@ -112,8 +113,8 @@ export interface LegalNumbers {
   noBypassPenaltyPercent: number;
   referralPayoutPaise: number;
   payoutDetailsCoolingHours: number;
-  /** Switch terms_two_part: the first part of the two-part payment (PricingPolicy.firstPaymentPaise, ₹99). */
-  firstPartPaise: number;
+  /** Switch terms_two_part: the first part of the two-part payment (₹99). Absent: FIRST_PAYMENT_PAISE. */
+  firstPartPaise?: number;
   /** Paid interviews in the app (the app's own wording only). Absent: the Settings defaults. */
   appSeekerInterviews?: number;
   appSeekerPayHours?: number;
@@ -170,8 +171,8 @@ function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, 
     grievance: grievanceContact(company, language),
     fee: money(numbers.activationFeePaise),
     // Switch terms_two_part only (the normal texts never use these two): ₹99 now and the rest (₹400) when the job is finalised.
-    firstPart: money(numbers.firstPartPaise),
-    secondPart: money(Math.max(0, numbers.activationFeePaise - numbers.firstPartPaise)),
+    firstPart: money(numbers.firstPartPaise ?? FIRST_PAYMENT_PAISE),
+    secondPart: money(Math.max(0, numbers.activationFeePaise - (numbers.firstPartPaise ?? FIRST_PAYMENT_PAISE))),
     seekerInterviews: String(numbers.appSeekerInterviews ?? 3),
     seekerPayHours: String(numbers.appSeekerPayHours ?? 24),
     fullPlanPeople: String(numbers.appFullPlanPeople ?? 3),

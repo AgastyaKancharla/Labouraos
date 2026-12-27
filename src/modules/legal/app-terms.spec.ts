@@ -2,7 +2,7 @@ import { legalCompanyFrom, legalNumbersFrom, LegalDocumentService } from './lega
 import { LEGAL_DOCUMENT_VERSIONS, renderLegalDocument } from './legal-documents';
 
 const POLICY = {
-  activationFeePaise: 49_900, firstPaymentPaise: 9_900, jobSeekerGuaranteeDays: 30, offerReplyHours: 24, maxHits: 3, registrationLinkValidHours: 48, paymentOnlyLinkMinutes: 15,
+  activationFeePaise: 49_900, jobSeekerGuaranteeDays: 30, offerReplyHours: 24, maxHits: 3, registrationLinkValidHours: 48, paymentOnlyLinkMinutes: 15,
   placementFeePercent: 15, gstPercent: 18, placementPaymentDueHours: 24, interviewResultEscalateHours: 24, replacementWindowDays: 60,
   maxFreeReplacements: 2, maxReplacementRejections: 2, replacementSearchDays: 15, claimReportDays: 7, claimDecisionHours: 48, noBypassMonths: 12,
   noBypassPenaltyPercent: 50, referralPayoutPaise: 20_000, payoutDetailsCoolingHours: 24, firstHireFeePaise: 49_900, firstHireRefundDays: 15,
