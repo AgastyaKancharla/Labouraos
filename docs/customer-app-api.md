@@ -101,12 +101,13 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `SERVICE_LOCKED` | 409 | Service notifications cannot be switched off while a guarantee is running |
 | `MESSAGE_NOT_FOUND` | 404 | Not one of my inbox messages (or no such message) |
 | `PUSH_TOKEN_IN_USE` | 409 | `PUT /me/device`: that push token belongs to a phone signed in to another account (a different app installation) |
+| `DELETE_BLOCKED` | 409 | "Delete now": something is in the way. `blockers: [{ code, profileKind }]` (§11) |
 | `DELETION_PENDING` | 409 | A deletion request is open: no new requests, links, drafts or vacancies, and no sign-in on a new phone until it is cancelled |
 | `NOT_IMPLEMENTED` | 501 | Route exists but not built yet on this server |
 | `UNDER_REVIEW` | 409 | The person's details are being checked by Laboura's team: the ID check and the ₹499 wait (including a ₹499 request already sent; its public summary has `underReview: true` and `pay: null`). Show the message as it comes ("being checked … we will call you"); never a ban |
 | `RECONSENT_REQUIRED` | 409 | Accept the updated terms first (§7.4): paying, ID checks, interview bookings and accepting an offer wait until then. `documentKey`, `currentVersion`, `acceptedVersion` included |
 | `INSTALLATION_REQUIRED` | 400 | The `X-Laboura-Installation` header is missing |
-| `HUMAN_CHECK_REQUIRED` | 403 | Show the human check (`provider` says which; `mock` on the test setup), then resend with `humanCheckToken` |
+| `HUMAN_CHECK_REQUIRED` | 403 | Only with a real human-check provider (none yet, so not sent since 28 Dec 2026): show the check (`provider` says which), then resend with `humanCheckToken` |
 | `OTP_PAUSED` | 503 | System-wide code limit reached (abuse protection): show "Try again later or call Laboura" |
 | `APPLE_TOKEN_INVALID` | 401 | Apple sign-in token not valid for Laboura |
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
@@ -214,16 +215,19 @@ linked.** Sessions last 90 days per phone, renewed on every refresh (C16).
 Rules: +91 fixed, 10 digits. Resend after 30 seconds, at most 3 resends (Forms
 rules). Abuse limits (proposal 7.6), each answering `429 OTP_LIMIT` with
 `retryAfterSeconds`: per phone at most 5 codes an hour and 10 a day; per
-internet address at most 60 codes an hour (many phones share a carrier address);
+internet address at most 200 codes an hour (many phones share a carrier address);
 per installation at most 10 codes an hour; 5 wrong codes on one request end that
 request (`OTP_EXPIRED`); 10 wrong codes for one phone from one installation, 50
 for one address or 20 for one installation in an hour block further tries for an
 hour (someone else's wrong codes never lock a person's own phone). A code tried
 with a different phone, flow or installation is refused without counting
-against that phone. From the 4th code in an hour for a phone or installation,
-`403 HUMAN_CHECK_REQUIRED` until the app sends a `humanCheckToken` (only a mock
-provider exists yet: it accepts `mock-human-ok`; a real CAPTCHA or Play
-Integrity / App Attest check must replace it before launch). Above a
+against that phone. With a real human-check provider, from the 4th code in an
+hour for a phone or installation the answer is `403 HUMAN_CHECK_REQUIRED` until
+the app sends a `humanCheckToken`. None exists yet, and since 28 Dec 2026 the
+check is **not asked** while the only one is the mock (or a mode nothing
+implements): the app had no check to show, so every phone was stopped at 3 codes
+an hour. The limits above are what hold. Add a real CAPTCHA or Play Integrity /
+App Attest check before the public launch. Above a
 system-wide daily total (`CUSTOMER_OTP_DAILY_LIMIT`, default 3000) sending
 pauses for new numbers (`503 OTP_PAUSED`) and an alert goes out; numbers that
 already have an account keep getting codes, within their own limits. A send the
@@ -259,7 +263,8 @@ While WhatsApp codes wait for Meta's approval the server runs in PIN mode: `GET 
 | `POST /auth/step-up/pin` | `{ purpose, pin }` | `{ purpose, validUntil }`: the same step-up as §3.6, for deleting the account, confirming a vacancy, accepting updated terms and the rest |
 
 Rules:
-- The number is **not** proven: the account has `phoneVerified: false` and `pinSet: true`; records made in the app have `phoneVerified=false` (a business then goes to the Team Lead check), and records the office made with the same number are **never linked** by a PIN sign-in alone (see "Connect to the app" below).
+- The number is **not** proven: the account has `phoneVerified: false` and `pinSet: true`; records made in the app have `phoneVerified=false` (a business then goes to the Team Lead check), and records the office made with the same number are **never linked** by a PIN alone on a number nobody checked (see "Connect to the app" and "Linking later" below).
+- **Linking later (28 Dec 2026):** `POST /auth/pin/verify` answers `linked` too. For an account whose number a code has proven, a record the office made since joins at that sign-in (`phone_match`). A number staff checked on a call (the 30-minute window) is linked when its PIN is set (`staff_confirmed`), and again when that kind is picked (`POST /me/signups`). A job seeker's or partner's link that was cut because the number was corrected is made again for the account that now proves the new number; a record active on another account is never moved. Only the record's own mobile (and a branch's contact number) links, never a WhatsApp or extra number.
 - 5 wrong PINs lock the account: 15 minutes, then 1 hour, then 24 hours. Wrong PINs also count on the phone, address and installation limits used for codes.
 - **Forgot PIN / an account from before PIN sign-in:** the person calls or WhatsApps Laboura. A Team Lead, Manager or the CEO checks it is them and calls `POST /customer-accounts/pin-reset` `{ phone, reason }` (staff route): a 30-minute window in which `create_pin` is offered; setting the PIN closes it and signs every other phone out. `404 PROFILE_NOT_FOUND` when no app account has the number; `409 NOT_ALLOWED` for a blocked account (no window opens). Audited with the reason.
 - **Connect to the app (owner's call, 25 Dec 2026):** a person the office registered on a call sees a fresh, empty account until a Team Lead, Manager or the CEO checks on a call that the number is theirs and calls `POST /customer-accounts/connect-records` `{ phone, reason }` (staff route) → `{ accountId, allowedUntil, linked: [{ kind, code }] }`. It links the office's records with that number to the number's account (making the account when the person has not opened the app yet; `linkedVia: "staff_confirmed"`), **clears the account's PIN and signs every phone out** (whoever set that PIN was never checked), and opens the same 30-minute window in which `create_pin` is offered. After the window the number answers `needs_help` until staff open it again. `404` when the office has no unlinked record with the number (nothing changes); `409 NOT_ALLOWED` for a blocked or deleting account. Audited with the reason. Known and open until codes are back: on a number with no office record and no account, whoever sets the first PIN owns the account.
@@ -284,7 +289,7 @@ Rules:
 - **No WhatsApp on the number:** staff check the person on a call and open the 30 minutes (`/customer-accounts/pin-reset`; with the switch on it also makes the account of a number the app has never seen). No code is asked for in that window or later: the number is kept as checked by staff (`CustomerIdentity.provider = staff_call`, never listed in `signInMethods`).
 - **New phone, same number:** number + PIN, no code. **New number:** staff change it, as in §3.1b.
 - Codes for anything else in the app (step-up, add or change a number) stay off in PIN mode.
-- The limits are the ones of every customer code (§3.1). From the 4th code in an hour a human check is asked for; while the live site has none, that means waiting, or calling Laboura.
+- The limits are the ones of every customer code (§3.1). A human check is asked for only once a real provider exists.
 
 ### 3.2 Google
 
@@ -350,7 +355,8 @@ Returned by `otp/verify`, `google`, `phone/verify` (when the account changed) an
 - `refreshToken` is shown once. Keep it in secure storage (Expo SecureStore). The
   server keeps only its hash.
 - `linked`: records an agent already made with this verified mobile, attached to
-  the account just now (proposal 3.4). Empty when nothing new was linked.
+  the account just now (proposal 3.4). Empty when nothing new was linked. A PIN
+  sign-in can carry it too (§3.1b, "Linking later").
 - `next` tells the app where to go:
 
 | next | When | Screen |
@@ -479,7 +485,7 @@ the app says so on its privacy page.
 {
   "languages": { "app": ["en"], "spokenSuggestions": ["Kannada", "Hindi", "…"] },
   "areas": [{ "name": "Jayanagar", "pincode": "560041", "latitude": 12.93, "longitude": 77.58 }],
-  "trades": [{ "name": "Cook", "category": "Food & hotel", "alsoCalled": ["chef", "commis"], "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400 }],
+  "trades": [{ "name": "Cook", "category": "Food & hotel", "alsoCalled": ["chef", "commis"], "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400, "paidMaxPaise": 2200000 }],
   "legalMinimumWagePaise": { "unskilled": 2337600, "semi_skilled": 2571400, "skilled": 2828600, "highly_skilled": 3111400 },
   "legalMinimumWageEffectiveFrom": "2026-05-22", "salaryDaysPerMonth": 26, "adultMinimumAge": 18,
   "jobSeeker": { "bestTimeToCall": ["09-12", "12-15", "15-18", "18-21", "09-21"], "shiftPreferences": ["day", "night", "rotational", "any"], "jobTypes": ["full_time", "part_time", "live_in"], "salaryPeriods": ["monthly", "daily"], "maxTrades": 3 },
@@ -489,6 +495,10 @@ the app says so on its privacy page.
   "callbackTopics": ["signup", "…"]
 }
 ```
+
+`trades[].paidMaxPaise` (28 Dec 2026): the highest monthly maximum among the vacancies of that trade saved in the last
+180 days (a daily wage counted per month; drafts, cancelled ones and store review shops left out), only when at least 2
+such vacancies exist, else `null`. It is what was offered, not a promise of pay.
 
 An unlisted trade ("Other") is checked against the unskilled minimum. The
 salary hint under a trade is its market range; a job seeker's guarantee floor
@@ -739,6 +749,7 @@ The answer depends on the profile kind (`kind`).
   "stopped": null,
   "idCheck": { "lastResult": "verified", "waitingForTeamLead": false, "partlyVerified": false, "anotherIdRequested": false },
   "payment": { "state": "confirmed", "amountPaise": 49900, "confirmedAt": "…" },
+  "money": { "state": "full", "feePaise": 49900, "paidPaise": 49900, "leftPaise": 0, "paidAt": "…", "balanceRequest": null },
   "guarantee": { "active": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
   "hits": { "count": 0, "max": 3 },
   "interview": null,
@@ -758,6 +769,15 @@ The answer depends on the profile kind (`kind`).
   the Aadhaar is never sent here. `idCheck.anotherIdRequested`: the Team Lead asked him for another
   ID (PAN, driving licence or voter ID) meanwhile. The same two fields are on the registration
   link's status (`/registration/:token/status`).
+- `money` (28 Dec 2026; job seeker Home only). **The app shows these figures and never works out an amount itself.**
+  - `state`: `unpaid` (nothing received, or given back), `first` (the first payment of ₹99 is in, the balance is not),
+    `full` (the whole fee is in).
+  - `feePaise`: the registration fee. `paidPaise`: what was received for the current registration (0 when `unpaid`).
+  - `leftPaise`: what is left after the first payment; 0 when `full` and also when `unpaid` (Home names no fee to
+    someone who paid nothing).
+  - `paidAt`: when the registration payment was confirmed, or `null`.
+  - `balanceRequest`: `{ paymentId, amountPaise }` when staff have asked for the balance and it is still open, else
+    `null`. It is the same payment as the row in `GET .../payments` `due[]`, paid on the same pay page.
 - `payment.state`: `not_started`, `pending`, `confirming` ("Paid, confirming" until the
   bank credit is matched), `failed`, `confirmed`.
 - **Order (Master Guide rev 211, 25 Nov): Consent → Selfie → Payment → ID check.**
@@ -1264,6 +1284,7 @@ turns it into a call task (CallTask kind `callback`, or `signup_help` during a s
 | `GET /me/deletion` | 🔒 | A |
 | `POST /me/deletion` | 🔒 + step-up `delete_account` (or a fresh Google / Apple sign-in, see below) | A |
 | `POST /me/deletion/cancel` | 🔒 | A |
+| `POST /me/deletion/now` | 🔒 + the same proof as `POST /me/deletion` | A |
 
 `GET /me/deletion` → what to show before confirming:
 
@@ -1274,9 +1295,35 @@ turns it into a call task (CallTask kind `callback`, or `signup_help` during a s
   "warningRequired": true,
   "proof": "otp",
   "keptByLaw": ["payments", "invoices", "refunds", "payouts"],
-  "openRequest": null
+  "openRequest": null,
+  "canDeleteNow": true,
+  "blockers": []
 }
 ```
+
+`canDeleteNow` is `true` when nothing is in the way (and the back office has not already started on a request).
+`blockers` is `[{ "code": "…", "profileKind": "job_seeker" | "business" | "referral" }]`, codes only:
+`refund_owed`, `refund_pending`, `refund_check_failed`, `money_pending`, `open_interview`, `live_placement`,
+`open_vacancy`, `open_claim`, `bypass_flag`, `staff_member` (works for a business, not its owner),
+`shared_business` (other people use the business in the app). A running guarantee is not a blocker: it needs the tick.
+
+### Delete now (28 Dec 2026)
+
+`POST /me/deletion/now` `{ "reason": "…", "refundLossAcknowledged": true, "proof": { … } }` (all optional except as below)
+
+| Answer | When |
+| --- | --- |
+| `200 { "status": "done", "keptByLaw": ["payments", "invoices", "refunds", "payouts"] }` | Erased and the account closed. Every session has ended, this one too: sign the app out |
+| `202 { "status": "in_progress" }` | It stopped part-way, or the back office had already started: the team finishes it |
+| `409 DELETE_BLOCKED` with `blockers` | Something is in the way. The PIN / code proof is **not** used up. Offer `POST /me/deletion` (the request) |
+| `409 GUARANTEE_WARNING_REQUIRED` with `guaranteeRunning`, `refundOwed` | The guarantee is running: show the warning, send `refundLossAcknowledged: true`. Proof not used up |
+| `403 STEP_UP_REQUIRED` | No fresh `delete_account` step-up (PIN or code), or no fresh Google / Apple proof |
+
+It runs the same checks, the same erase (`AnonymisationService`), the same register rows (DR-, logged and closed by
+the software, staff id `system`) and the same closing of the account as the desk (§11.1). Payments, invoices,
+refunds, payouts, permission and terms records, the audit log and permanent bans stay. A waiting `requested` request
+is taken over, not doubled. The CEO gets one bell with no name. Audit: `customer.deletion_requested` (`atOnce`),
+`customer.deletion_records_erased`, `customer.deletion_done` (`by: "self"`).
 
 `POST /me/deletion` `{ "reason": "…", "refundLossAcknowledged": true, "proof": { "provider": "google", "idToken": "…", "nonce": "…" } }` →
 `201 { "id": "uuid", "status": "requested", "createdAt": "…", "completesAfterRefund": false }`.
@@ -1309,7 +1356,7 @@ turns it into a call task (CallTask kind `callback`, or `signup_help` during a s
 
 `customer-deletion-desk.service.ts` / `.controller.ts`, staff routes (never `/customer-api`), **CEO only**, like the
 register of data requests. Screen: Consent & privacy (C-Privacy), card "Delete my account requests from the app".
-Nothing is deleted by itself: a person presses every step.
+The desk handles what "Delete now" (above) could not: something in the way, staff of a business, or a deletion that stopped part-way. On the desk a person presses every step.
 
 | Method and path | What it does |
 | --- | --- |
@@ -1945,19 +1992,39 @@ staff can offer**: staff matching and booking do not read it.
 ```
 { page, pageSize, total, waiting, canSayInterested,
   jobs: [{ id, trade, roleTitle|null, businessKind|null, area|null, salaryMinPaise, salaryMaxPaise, shift|null,
-           workingHours|null, weeklyOff|null, extras: string[], distanceKm, interest }],
+           workingHours|null, weeklyOff|null, extras: string[], distanceKm|null, fits, notes: [note], interest }],
+  otherOpenings: [ the same job card ],
   almost: [{ reason: pay|distance|shift, jobs, payUpToPaise|null, nearestKm|null }] }
 ```
-`almost` (26 Dec 2026): filled only when no job suits. Open jobs in his own work that ONE answer of his keeps away, as counts: his
-lowest pay (`payUpToPaise`, the most any of them pays a month), how far he goes (`nearestKm`, up to 40 km), or his shift.
-A start date that has passed means "now", and someone who can come within 15 days of the start still suits.
-The same suitability as the call agent's "Best matching jobs" (nothing relaxed, salary near misses left out), nearest first. Salaries
-are per month. `distanceKm` is in whole kilometres. `waiting` says why the list is empty:
+**Never a dead end (owner, 28 Dec 2026).** These lists, the people list, the pair check and Interested work the same way,
+whether `app_interviews` is on or off. The office's matching is not changed.
+
+- **Every open job in any of his works is listed.** Distance, pay, shift, start date and kind of job never hide one.
+  The other way round, a business sees every allowed person who does the work.
+- **Order:** `fits: true` first (nearest, then best paid), then the rest by nearest, then newest. A missing map point:
+  shown, `distanceKm: null`, `fits: false`, last. Paging and `total` cover the whole list.
+- **`fits`** is true when distance, pay and shift are all within what was asked (for the people list, the start date too).
+- **`notes`** says what is outside, and can be empty even when `fits` is false (no map point, no pay or shift saved):
+  - `{ code: 'distance', distanceKm, limitKm }`
+  - `{ code: 'pay', payUpToPaise, wantedPaise }` (a month: the most the job pays, and the least the person asked)
+  - `{ code: 'shift', shift }` (the job's shift in the jobs list, the person's choice in the people list)
+  - `{ code: 'start', date }` (people list only: a late start never counts against a job seeker's own list)
+- **Still never shown:** no permission (job matching and profile sharing), under 18 or no date of birth, banned, closed or
+  erased people, a business that may not hire now (suspended, paused, turned down, unpaid where the fee gates it), store
+  review records, someone the business said no to or marked "not for this job", a job he declined or has an interview
+  offered or fixed for, closed or full vacancies, and a language, licence, age or gender the business requires.
+- **`otherOpenings`** (first page; empty otherwise): when no job of his works is listed, up to 10 open jobs of other works,
+  nearest first. Interested on one answers `409 WORK_NOT_ADDED` until the work is added to his details.
+- **`almost`** (for older apps; first page): filled only when no job fits. Counts of the jobs ONE answer keeps from
+  fitting: his lowest pay (`payUpToPaise`), how far he goes (`nearestKm`, up to 40 km) or his shift. Those jobs are also in
+  `jobs`.
+
+Salaries are per month. `distanceKm` is in whole kilometres, rounded up when beyond his limit.
 
 | waiting | why |
 | --- | --- |
 | `consent` | job matching or profile sharing consent is not given (or the first consent step is not finished) |
-| `details` | no listed work, no area or location, or no travel distance on file |
+| `details` | no listed work on file |
 | `placed` | already in a job |
 | `offer_open` | an interview offer is waiting or booked, or a selection is under way |
 | `paused` | paused, deactivated, closed, refunded, banned, details under review, under 18, or the account is being deleted |
@@ -1970,20 +2037,24 @@ Never sent: the business's name, address, pin, phone, contact person, licence or
 ### People for a vacancy
 ```
 { page, pageSize, total, waiting,
-  people: [{ ref, firstName, age|null, trade, yearsExperience|null, languages: string[], distanceKm, shift|null, interest }] }
+  people: [{ ref, firstName, age|null, trade, yearsExperience|null, languages: string[], distanceKm|null, shift|null,
+             availableFrom|null, fits, notes: [note], interest }] }
 ```
-Exactly the people staff matching returns as matches for this vacancy, in the same order, and only while the business may see
-candidates (`businessCandidateAccess`). `waiting`: `not_confirmed` (the vacancy waits for the contact person), `not_approved` (the
+`availableFrom` (28 Dec 2026): the day the person says they can join, `YYYY-MM-DD`, or `null`. Show it: it can be later
+than the vacancy's start date.
+
+Those who fit come first, in the office matching's order; then everyone else who does the work, marked with `fits` and
+`notes` (above). Only while the business may see candidates (`businessCandidateAccess`). `waiting`: `not_confirmed` (the vacancy waits for the contact person), `not_approved` (the
 business is not verified, or the vacancy waits for the Team Lead), `fee_due` (the ₹499 comes first), `paused` (paused or suspended),
 `full`, `closed`. `ref` is random and belongs to this person on this vacancy only (`MatchInterest.ref`, the row is made when the
 person is first listed). Never sent: surname, phone, address or home area, date of birth, photo, score, hits, priority, days left,
-refund state, salary wish, ID data, JS code, near misses or left-out counts. At most 60 openings an hour per account (pages count),
+refund state, salary wish (except `wantedPaise` in a pay note), ID data, JS code, near misses or left-out counts. At most 60 openings an hour per account (pages count),
 then `429 LIMIT_REACHED`.
 
 ### Interested
 `interest`: `none`, `you`, `other_side`, `both`.
 - `POST` → `200 { interest: 'you' | 'both' }`. Saying it again changes nothing. The pair is checked again with the staff matching
-  rules first: `409 SIGN_UP_NOT_FINISHED` (job seeker not active yet), `409 NO_LONGER_SUITABLE` (also for an unknown `ref`, or a
+  rules first (a job that does not fit is allowed): `409 SIGN_UP_NOT_FINISHED` (job seeker not active yet), `409 WORK_NOT_ADDED` (a job from `otherOpenings`), `409 NO_LONGER_SUITABLE` (also for an unknown `ref`, or a
   pair staff closed).
 - `DELETE` → `200 { interest: 'none' | 'other_side' }`, only while not `both`; then `409 ALREADY_BOTH`.
 - `404 PROFILE_NOT_FOUND`, `404 VACANCY_NOT_FOUND`, `409 DELETION_PENDING` as on the other routes.
