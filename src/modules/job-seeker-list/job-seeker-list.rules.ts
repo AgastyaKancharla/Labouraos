@@ -25,6 +25,8 @@ export interface Person {
   salaryMinPaise: number;
   salaryMaxPaise: number;
   salaryPeriod: string | null;
+  /** The lowest salary wanted as a month's figure (a daily rate times the days per month in Settings). */
+  monthlyMinPaise: number;
   area: string | null;
   preferredAreas: string[];
   pincode: string | null;
@@ -272,9 +274,8 @@ export function parseRange(from: unknown, to: unknown): { from: string | null; t
   return { from: f, to: t, ...(f ? { gte: istStartOfDay(f) } : {}), ...(t ? { lt: new Date(istStartOfDay(t).getTime() + DAY_MS) } : {}) };
 }
 
-const monthly = (p: Person) => (p.salaryPeriod === 'daily' ? p.salaryMinPaise * 26 : p.salaryMinPaise);
 export function salaryBand(p: Person): (typeof SALARY_FILTERS)[number] {
-  const m = monthly(p);
+  const m = p.monthlyMinPaise;
   return m <= 1_500_000 ? 'upto_15000' : m <= 2_500_000 ? '15000_25000' : m <= 4_000_000 ? '25000_40000' : 'above_40000';
 }
 export function ageBand(p: Person): (typeof AGE_FILTERS)[number] {

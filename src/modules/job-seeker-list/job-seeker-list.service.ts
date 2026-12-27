@@ -388,6 +388,7 @@ export class JobSeekerListService {
         salaryMinPaise: r.minSalary,
         salaryMaxPaise: r.maxSalary,
         salaryPeriod: r.salaryPeriod,
+        monthlyMinPaise: r.salaryPeriod === 'daily' ? r.minSalary * policy.salaryDaysPerMonth : r.minSalary,
         area: r.locality,
         preferredAreas: r.preferredLocalities,
         pincode: r.pincode,
