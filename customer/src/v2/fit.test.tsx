@@ -19,10 +19,10 @@ describe('fitScale: a screen a little taller than the phone shrinks to fit', () 
   });
 
   it('shrinks a screen that is a little too tall, and the result fits', () => {
-    const scale = fitScale(760, 700);
+    const scale = fitScale(730, 700);
     expect(scale).toBeLessThan(1);
     expect(scale).toBeGreaterThanOrEqual(MIN_FIT);
-    expect(760 * scale).toBeLessThanOrEqual(700);
+    expect(730 * scale).toBeLessThanOrEqual(700);
   });
 
   it('keeps the scroll of a screen that is much longer than the phone', () => {
@@ -45,9 +45,9 @@ describe('FitScroll', () => {
     );
     expect(shrinkOf('fit')).toBe(1);
     await fireEvent(screen.getByTestId('fit'), 'layout', layout(360, 700));
-    await fireEvent(screen.getByTestId('fit-content'), 'layout', layout(360, 760));
+    await fireEvent(screen.getByTestId('fit-content'), 'layout', layout(360, 730));
     const scale = shrinkOf('fit');
-    expect(scale).toBe(fitScale(760, 700));
+    expect(scale).toBe(fitScale(730, 700));
     expect(scale).toBeLessThan(1);
     expect(screen.getByText('Last small line')).toBeTruthy();
   });

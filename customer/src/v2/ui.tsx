@@ -4,16 +4,16 @@
  * languages, straight painted lines. No gradients, no shadows, no pills, no pale icon squares.
  * The board, the name plate and the slat are in board.tsx. Screens use these and never raw colours or font names.
  */
-import { Children, isValidElement, useContext, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
+import { Children, isValidElement, useContext, useEffect, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
 import {
   Alert,
+  BackHandler,
   Image,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   TextInput,
   View,
   type KeyboardTypeOptions,
@@ -22,6 +22,8 @@ import {
   type ViewStyle,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from './words';
+import { usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -482,6 +484,7 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
         page={`${title}|${page}`}
         style={{ flex: 1 }}
         contentStyle={[styles.body, { paddingBottom: pad }]}
+        whole={whole}
         middle={middle && keyboard === 'closed'}
         testID={testID ? `${testID}-body` : undefined}
       >
@@ -1205,6 +1208,28 @@ export const REF_TABS: readonly TabItem[] = [
 ];
 
 /**
+ * The phone's own back button on a tab: from any tab to Home, from Home out of the app. Without this it went back to what was
+ * open before the person logged in, the first page with "Log in" (phone test, 27 Dec 2026).
+ */
+function useTabBack(kind: 'js' | 'biz' | 'ref', active: string) {
+  const nav = useNav();
+  const path = usePathname();
+  const tabs = kind === 'js' ? JS_TABS : kind === 'biz' ? BIZ_TABS : REF_TABS;
+  const home = tabs[0]?.to ?? 'J2Home';
+  // A page with tabs that is not itself a tab (Your staff) goes back as always, and so does a page opened on top of a tab.
+  const mine = path === `/v2/${tabs.find((tab) => tab.key === active)?.to ?? ''}`;
+  useEffect(() => {
+    if (!mine || !isV2Connected()) return;
+    const listening = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (active === 'home') BackHandler.exitApp();
+      else nav.replace(home);
+      return true;
+    });
+    return () => listening.remove();
+  }, [mine, active, home, nav]);
+}
+
+/**
  * `.tabbar`: the bottom tabs. `kind`: job seeker, business or referral partner; `active`: the tab's key.
  * `plain`: no number on a tab (the connected screens: the numbers here are sample values).
  */
@@ -1212,6 +1237,7 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
   const nav = useNav();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
+  useTabBack(kind, active);
   const tabs = kind === 'js' ? JS_TABS : kind === 'biz' ? BIZ_TABS : REF_TABS;
   return (
     <View style={[styles.tabbar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">

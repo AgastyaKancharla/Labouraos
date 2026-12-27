@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Image, Pressable, StyleSheet,  View, type GestureResponderEvent } from 'react-native';
+import { Text } from '../words';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';

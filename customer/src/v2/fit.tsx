@@ -7,15 +7,17 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Keyboard, ScrollView, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { scrollFor } from './keyboard';
 
-/** A screen shrinks by at most this much to fit (0.86 = 14% smaller). Anything longer scrolls as before. */
-export const MIN_FIT = 0.86;
+/** A page shrinks by at most this much to fit. Anything longer scrolls: smaller letters, and edges that no longer line up with the page's name, are worse than a short scroll. */
+export const MIN_FIT = 0.94;
+/** A page that must be seen whole, like the PIN keys, may shrink more. */
+export const WHOLE_FIT = 0.84;
 
 /** How much to shrink content of this height so it fits a phone of that height: 1 means "leave it as it is". */
-export function fitScale(content: number, view: number): number {
+export function fitScale(content: number, view: number, least = MIN_FIT): number {
   if (!(content > 0) || !(view > 0)) return 1;
   if (content <= view + 1) return 1;
   const scale = Math.floor((view / content) * 1000) / 1000;
-  return scale >= MIN_FIT ? scale : 1;
+  return scale >= least ? scale : 1;
 }
 
 type Scroller = ComponentRef<typeof ScrollView>;
@@ -59,6 +61,8 @@ export function useTopOn(page: string | number | null, onOpen = true) {
 }
 
 interface FitScrollProps {
+  /** Must be seen whole: it may shrink more before it scrolls. */
+  whole?: boolean;
   /** Which step or page this is. When it changes, the scroll goes back to the top. */
   page?: string | number;
 
@@ -79,7 +83,7 @@ interface FitScrollProps {
  * The scrolling body of a screen. It measures the phone's room and the content's own height (the content is always
  * laid out at its full size, so the measure never depends on the shrink), and shrinks the picture when it nearly fits.
  */
-export function FitScroll({ page = '', style, contentStyle, grow, middle = false, top, testID, children }: FitScrollProps) {
+export function FitScroll({ page = '', style, contentStyle, grow, whole = false, middle = false, top, testID, children }: FitScrollProps) {
   const scroller = useRef<Scroller>(null);
   const toTop = useCallback(() => scroll.up(scroller.current), []);
   const shown = useRef(page);
@@ -146,7 +150,7 @@ export function FitScroll({ page = '', style, contentStyle, grow, middle = false
   }, []);
 
   const room = top ? view.h - above : view.h;
-  const scale = fitScale(content, room);
+  const scale = fitScale(content, room, whole ? WHOLE_FIT : MIN_FIT);
   const shrunk = scale < 1;
   const free = middle && content > 0 ? Math.max(0, room - content) : 0;
   return (

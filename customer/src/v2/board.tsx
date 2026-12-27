@@ -4,7 +4,8 @@
  * plate under it; everyone and everything else is a slat. Not live: the board is pale, off its hooks, its lamp out.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet,  View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Text } from './words';
 import { fonts } from '@/theme';
 import { wordsWide } from '@/theme/letterWidths';
 import { t2, tallScript } from './i18n';

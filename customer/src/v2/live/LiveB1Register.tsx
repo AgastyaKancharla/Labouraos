@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -21,7 +21,7 @@ import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
 import { Name } from '../board';
-import { Between, Btn, C, Chip, Col, Grid, Header, Hero, Input, Need, Note, Pill, Row, Screen, Stepper, Tick, TickMissing, Txt } from '../ui';
+import { Between, Btn, C, Chip, Col, Grid, Header, Hero, Input, Need, Note, Pill, Row, Screen, Stepper, Tick, TickMissing, Txt, SHORT_PHONE } from '../ui';
 import {
   ErrorBody,
   LoadingBody,
@@ -200,6 +200,7 @@ function kindLabel(options: FormOptions | undefined, value: string, t: Parameter
 
 export default function LiveB1Register() {
   const nav = useNav();
+  const short = useWindowDimensions().height < SHORT_PHONE;
   const api = useCustomerApi();
   const { t, language } = useI18n();
   const steps = useStepsApi();
@@ -498,7 +499,8 @@ export default function LiveB1Register() {
     );
   const footer = (
     <>
-      {step === 3 && rows.length > 0 ? (
+      {/* On a short phone the bar would take a third of the page; the same work stands on the page itself. */}
+      {step === 3 && rows.length > 0 && !short ? (
         <View style={{ gap: 8 }} testID="b1-chosen">
           <Txt v="small" w={700}>You need</Txt>
           <Row wrap gap={8}>
