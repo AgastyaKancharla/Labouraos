@@ -29,12 +29,12 @@ import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
 import { FitScroll, useShowWhen, type Marked } from './fit';
-
-export type { Marked } from './fit';
 import { t2, tallScript, trText } from './i18n';
 import { strongParts } from './i18n/emphasis';
 import { ContactDot } from './live/ContactDot';
 import { useNav, type V2Params, type V2Route } from './nav';
+
+export type { Marked } from './fit';
 
 const logoMark = require('../../assets/logo-mark.png');
 
