@@ -1,3 +1,4 @@
+import { renderTemplate } from '../message/whatsapp-templates';
 import { whyNotSent } from '../message/link-not-sent';
 import { RegistrationPaymentKind } from '../consent/first-payment';
 import { assertOwnNumber, resolveTo } from '../pay-links/own-number';
@@ -581,7 +582,7 @@ export class JobSeekerService {
     };
   }
 
-  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number, recipientPhone?: string) {
+  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number, recipientPhone?: string, noSend = false) {
     void actorId;
     const jobSeeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
@@ -624,8 +625,16 @@ export class JobSeekerService {
       notifySubjectId: jobSeeker.id,
       notifyChannel: channel,
       ...(recipientPhone ? { notifyRecipientPhone: recipientPhone } : {}),
+      ...(noSend ? { noSend: true } : {}),
     });
+    if (noSend && actorId) {
+      await this.auditService.log({
+        actorId, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: jobSeeker.code,
+        after: { kind: 'resend_payment', paymentCode: upiRequest.paymentCode }, reason: 'Copy link to paste in the chat', city: jobSeeker.city,
+      });
+    }
     return {
+      ...(noSend ? { link: upiRequest.paymentLink, text: upiRequest.text } : {}),
       sentBy: upiRequest.sentBy ?? null,
       ...(upiRequest.reason ? { reason: upiRequest.reason } : {}),
       paymentId: upiRequest.paymentId,
@@ -641,10 +650,10 @@ export class JobSeekerService {
   }
 
   /** "Resend payment" for the first payment or the full fee (28 Dec 2026), to a number saved on his record. */
-  async resendPayment(jobSeekerId: string, kind: 'first' | 'full', actorId?: string, channel?: 'whatsapp' | 'sms', to?: unknown) {
+  async resendPayment(jobSeekerId: string, kind: 'first' | 'full', actorId?: string, channel?: 'whatsapp' | 'sms', to?: unknown, noSend = false) {
     const policy = await this.getPolicy();
     const recipient = await resolveTo(this.prisma, 'job_seeker', jobSeekerId, to);
-    return this.createActivationPayment(jobSeekerId, actorId, channel, kind === 'first' ? policy.firstPaymentPaise : policy.activationFeePaise, recipient);
+    return this.createActivationPayment(jobSeekerId, actorId, channel, kind === 'first' ? policy.firstPaymentPaise : policy.activationFeePaise, recipient, noSend);
   }
 
   /** Review H3: no ₹499 request while he must accept the updated terms (RECONSENT_REQUIRED). */
@@ -2108,7 +2117,7 @@ export class JobSeekerService {
     };
   }
 
-  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms', firstPayment = false) {
+  async createPaymentOnlyLink(jobSeekerId: string, recipientPhone: string, actorId: string, relation?: string, channel?: 'whatsapp' | 'sms', firstPayment = false, noSend = false) {
     if (!this.publicLinks || !this.messagingService) throw new BadRequestException('Payment-only links are not configured');
     if (relation !== undefined && relation !== null && !(PAYMENT_PAYER_RELATIONS as readonly string[]).includes(relation)) {
       throw new BadRequestException(`relation must be one of: ${PAYMENT_PAYER_RELATIONS.join(', ')}`);
@@ -2116,6 +2125,7 @@ export class JobSeekerService {
     const phone = requireIndianMobile(recipientPhone, 'phone');
     const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId } });
     if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
+    if (seeker.status === 'banned') throw new ForbiddenException(BANNED_MESSAGE);
     if (sameIndianMobile(phone, seeker.phone)) {
       throw new BadRequestException('The payment-only link must use another number');
     }
@@ -2172,6 +2182,15 @@ export class JobSeekerService {
       amountPaise: String(payment.expectedAmountPaise),
       amount: `${Math.floor((payment.expectedAmountPaise ?? 0) / 100)}.${String((payment.expectedAmountPaise ?? 0) % 100).padStart(2, '0')}`,
     };
+    // "Copy link" (23 Dec 2026): the same link, sent to nobody; the agent pastes the text in the payer's chat.
+    if (noSend) {
+      await this.auditService.log({
+        actorId, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: seeker.code,
+        after: { kind: 'payment_only', expiresAt: expiresAt.toISOString(), ...(relation ? { relation } : {}) },
+        reason: 'Copy link to paste in the chat', city: seeker.city,
+      });
+      return { success: true, expiresAt, validMinutes, sentBy: null, link, text: renderTemplate('payment_only_link', variables) };
+    }
     // "Send on WhatsApp" (SMS as backup) or "Send by SMS" (rev 211).
     const sent = await this.messagingService.sendOn(channel, {
       template: 'payment_only_link',

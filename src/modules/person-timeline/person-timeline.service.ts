@@ -286,6 +286,7 @@ export class PersonTimelineService {
     const allChatIds = chats.map((c) => c.id);
 
     const prices = await firstPaymentPrices(this.prisma);
+    const copies = want('link') && subject ? await this.copiesOf(subject, cursor) : [];
     const [messages, tasks, calls, outcomes, requests, logs, links, payments, history, interviews, intros] = await Promise.all([
       want('message') && chatIds.length ? this.prisma.whatsAppMessage.findMany({ where: { conversationId: { in: chatIds }, ...older }, ...newest }) : [],
       want('missed') && lookup.length ? this.prisma.callbackTask.findMany({ where: { phone: { in: lookup }, ...older }, ...newest }) : [],
@@ -305,7 +306,7 @@ export class PersonTimelineService {
     const staff = await this.names([
       subject?.ownerId, subject?.registeredBy,
       ...messages.map((m) => m.sentByStaffId), ...tasks.map((t) => t.assignedToStaffId), ...calls.map((c) => c.staffId), ...outcomes.map((o) => o.staffId),
-      ...requests.map((r) => r.requestedByStaffId), ...links.map((l) => l.createdByStaffId), ...history.map((h) => h.changedByStaffId), ...interviews.map((i) => i.proposedByStaffId),
+      ...copies.map((c) => c.actorId), ...requests.map((r) => r.requestedByStaffId), ...links.map((l) => l.createdByStaffId), ...history.map((h) => h.changedByStaffId), ...interviews.map((i) => i.proposedByStaffId),
       ...intros.map((i) => i.shownByStaffId), ...chats.map((c) => c.assignedStaffId),
     ]);
     const nameOf = (id: string | null | undefined) => (id ? staff.get(id) ?? null : null);
@@ -349,7 +350,14 @@ export class PersonTimelineService {
       push(last.createdAt, { kind: 'sent', id: last.id, at: last.createdAt.toISOString(), channel: last.channel, template: last.template, status: last.status, times: group.length });
     }
     const now = new Date();
-    for (const l of links) push(l.createdAt, this.linkEvent(l, signals, nameOf(l.createdByStaffId), now));
+    // A link made by "Copy link" was sent to nobody: it shows once, as "Link copied by <name>", from the audit row.
+    for (const l of links) {
+      const event = this.linkEvent(l, signals, nameOf(l.createdByStaffId), now);
+      if (event.kind !== 'link' || !event.copied) push(l.createdAt, event);
+    }
+    for (const c of copies) {
+      push(c.createdAt, { kind: 'link', id: c.id, at: c.createdAt.toISOString(), purpose: 'copy', label: 'Link', staffName: nameOf(c.actorId), copied: true, state: 'sent', opened: false, openedAt: null, finished: false, finishedAt: null });
+    }
     for (const p of payments) {
       const received = RECEIVED_STATUSES.includes(p.status);
       const at = (received ? p.confirmedAt ?? p.paidAt : null) ?? p.createdAt;
@@ -539,6 +547,26 @@ export class PersonTimelineService {
       kind: 'link', id: l.id, at: l.createdAt.toISOString(), purpose: l.purpose, label, staffName, copied: meta.issuedTo === COPIED_LINK,
       state, opened: l.openedAt !== null || finished, openedAt: l.openedAt?.toISOString() ?? null, finished, finishedAt: at?.toISOString() ?? null,
     };
+  }
+
+  /** Every "Copy link" press for this person: audited under their own id or code, or a payment's or placement's code. */
+  private async copiesOf(subject: Subject, cursor: { at: Date } | null) {
+    const [payments, placements] = await Promise.all([
+      this.prisma.payment.findMany({ where: { OR: [{ subjectType: subject.kind, subjectId: subject.id }, subject.kind === 'job_seeker' ? { jobSeekerId: subject.id } : { businessId: subject.id }] }, select: { code: true } }),
+      subject.kind === 'business' ? this.prisma.placement.findMany({ where: { businessId: subject.id }, select: { code: true } }) : [],
+    ]);
+    const codes = [subject.id, ...(subject.code ? [subject.code] : []), ...payments.map((p) => p.code), ...placements.map((p) => p.code)];
+    return this.prisma.auditLog.findMany({
+      where: {
+        entityType: { in: ['job_seeker', 'business', 'Business', 'payment', 'Placement'] },
+        entityCode: { in: codes },
+        action: { in: ['job_seeker.link_copied', 'business.link_copied', 'payment.link_copied', 'placement.link_copied'] },
+        ...(cursor ? { createdAt: { lte: cursor.at } } : {}),
+      },
+      select: { id: true, actorId: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: PAGE + 6,
+    });
   }
 
   // ------------------------------------------------------------------ folding

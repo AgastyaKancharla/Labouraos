@@ -26,7 +26,6 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { copyRetired } from '../pay-links/copy-retired';
 import { resolveTo, saveNumberFirst } from '../pay-links/own-number';
 import { ConsentLinkService, SubmitConsentDto } from './consent-link.service';
 import { ConsentWithdrawalService, AgentConsentWithdrawalDto } from './consent-withdrawal.service';
@@ -111,13 +110,30 @@ export class ConsentController {
     return withoutLinkToken(await this.consentLinkService.createLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub, registrationOnly: req.user.role !== 'field_agent', ...goingTo }));
   }
 
-  /** "Copy link" was retired (owner, 28 Dec 2026): a consent or payment link goes only to the person's own numbers. */
+  /**
+   * "Copy link" beside each send button (owner, 28 Dec 2026: kept, for when Meta stops a send). Makes the link for this job
+   * seeker only, sends nothing and gives the text to paste. No typed number: `to` names a number saved on his record. Same
+   * roles and own-team rules as sending; audited, and shown on his timeline.
+   */
   @Post('links/copy')
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
-  copyLink() {
-    return copyRetired();
+  async copyLink(
+    @Body('jobSeekerId') jobSeekerId: string,
+    @Body('kind') kind: unknown,
+    @Req() req: AuthenticatedRequest,
+    @Body('to') to?: unknown,
+    @Body('phone') typedPhone?: unknown,
+    @Body('recipientPhone') typedRecipient?: unknown,
+  ) {
+    if (kind !== 'registration' && kind !== 'payment' && kind !== 'full_payment' && kind !== 'first_payment') {
+      throw new BadRequestException("kind must be 'registration', 'first_payment' or 'full_payment'");
+    }
+    if (typeof jobSeekerId !== 'string' || jobSeekerId.length === 0 || jobSeekerId.length > 64) throw new BadRequestException('jobSeekerId is required');
+    if (typedPhone !== undefined || typedRecipient !== undefined) throw saveNumberFirst();
+    const recipientPhone = await resolveTo(this.prisma, 'job_seeker', jobSeekerId, to);
+    return this.consentLinkService.copyableLink(jobSeekerId, kind === 'full_payment' ? 'payment' : kind, { id: req.user.sub, role: req.user.role }, recipientPhone);
   }
 
   /**

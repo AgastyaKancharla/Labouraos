@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { hideBanned } from '../../common/banned/not-banned';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
 import { blocksFor } from '../call/contact-block';
 import { PricingService } from '../pricing/pricing.service';
@@ -46,8 +47,9 @@ export class PayLinksService {
   ) {}
 
   async jobSeeker(ref: string, actor: { id: string; role: string }) {
+    // A banned person gets no pay links: their record answers 404 here, like every other staff screen.
     const seeker = await this.prisma.jobSeeker.findFirst({
-      where: { OR: [{ id: ref }, { code: ref }] },
+      where: hideBanned({ OR: [{ id: ref }, { code: ref }] }),
       select: { id: true, phone: true, photoStoragePath: true, paymentReceivedAt: true, guaranteeFloorPaise: true, dateOfBirth: true },
     });
     if (!seeker) throw new NotFoundException(`Job seeker '${ref}' not found`);

@@ -1,4 +1,3 @@
-import { copyRetired } from '../pay-links/copy-retired';
 import { Body, Controller, Get, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { parseAreas } from '../area/area-filter';
 import { Request } from 'express';
@@ -136,11 +135,11 @@ export class ScreensFieldController {
     return this.redesign.resendAgreement(req.user, ref, body ?? {});
   }
 
-  /** "Copy link" was retired (owner, 28 Dec 2026): a link goes only to the business's own numbers ("Resend agreement link"). */
+  /** "Copy link" beside "Resend agreement link" (23 Dec 2026; server only, the Field app screen comes later): own business only; sends nothing. */
   @Post('businesses/:ref/agreement-link/copy')
   @RequireRoles('field_agent')
-  copyAgreement() {
-    return copyRetired();
+  copyAgreement(@Req() req: Authed, @Param('ref') ref: string) {
+    return this.redesign.copyAgreement(req.user, ref);
   }
 
   /** Job seekers tab: the job seekers I registered and where each stands. */
