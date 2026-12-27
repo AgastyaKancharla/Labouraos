@@ -259,7 +259,8 @@ While WhatsApp codes wait for Meta's approval the server runs in PIN mode: `GET 
 | `POST /auth/step-up/pin` | `{ purpose, pin }` | `{ purpose, validUntil }`: the same step-up as §3.6, for deleting the account, confirming a vacancy, accepting updated terms and the rest |
 
 Rules:
-- The number is **not** proven: the account has `phoneVerified: false` and `pinSet: true`; records made in the app have `phoneVerified=false` (a business then goes to the Team Lead check), and records the office made with the same number are **never linked** by a PIN sign-in alone (see "Connect to the app" below).
+- The number is **not** proven: the account has `phoneVerified: false` and `pinSet: true`; records made in the app have `phoneVerified=false` (a business then goes to the Team Lead check), and records the office made with the same number are **never linked** by a PIN alone on a number nobody checked (see "Connect to the app" and "Linking later" below).
+- **Linking later (28 Dec 2026):** `POST /auth/pin/verify` answers `linked` too. For an account whose number a code has proven, a record the office made since joins at that sign-in (`phone_match`). A number staff checked on a call (the 30-minute window) is linked when its PIN is set (`staff_confirmed`), and again when that kind is picked (`POST /me/signups`). A job seeker's or partner's link that was cut because the number was corrected is made again for the account that now proves the new number; a record active on another account is never moved. Only the record's own mobile (and a branch's contact number) links, never a WhatsApp or extra number.
 - 5 wrong PINs lock the account: 15 minutes, then 1 hour, then 24 hours. Wrong PINs also count on the phone, address and installation limits used for codes.
 - **Forgot PIN / an account from before PIN sign-in:** the person calls or WhatsApps Laboura. A Team Lead, Manager or the CEO checks it is them and calls `POST /customer-accounts/pin-reset` `{ phone, reason }` (staff route): a 30-minute window in which `create_pin` is offered; setting the PIN closes it and signs every other phone out. `404 PROFILE_NOT_FOUND` when no app account has the number; `409 NOT_ALLOWED` for a blocked account (no window opens). Audited with the reason.
 - **Connect to the app (owner's call, 25 Dec 2026):** a person the office registered on a call sees a fresh, empty account until a Team Lead, Manager or the CEO checks on a call that the number is theirs and calls `POST /customer-accounts/connect-records` `{ phone, reason }` (staff route) → `{ accountId, allowedUntil, linked: [{ kind, code }] }`. It links the office's records with that number to the number's account (making the account when the person has not opened the app yet; `linkedVia: "staff_confirmed"`), **clears the account's PIN and signs every phone out** (whoever set that PIN was never checked), and opens the same 30-minute window in which `create_pin` is offered. After the window the number answers `needs_help` until staff open it again. `404` when the office has no unlinked record with the number (nothing changes); `409 NOT_ALLOWED` for a blocked or deleting account. Audited with the reason. Known and open until codes are back: on a number with no office record and no account, whoever sets the first PIN owns the account.
@@ -350,7 +351,8 @@ Returned by `otp/verify`, `google`, `phone/verify` (when the account changed) an
 - `refreshToken` is shown once. Keep it in secure storage (Expo SecureStore). The
   server keeps only its hash.
 - `linked`: records an agent already made with this verified mobile, attached to
-  the account just now (proposal 3.4). Empty when nothing new was linked.
+  the account just now (proposal 3.4). Empty when nothing new was linked. A PIN
+  sign-in can carry it too (§3.1b, "Linking later").
 - `next` tells the app where to go:
 
 | next | When | Screen |
@@ -479,7 +481,7 @@ the app says so on its privacy page.
 {
   "languages": { "app": ["en"], "spokenSuggestions": ["Kannada", "Hindi", "…"] },
   "areas": [{ "name": "Jayanagar", "pincode": "560041", "latitude": 12.93, "longitude": 77.58 }],
-  "trades": [{ "name": "Cook", "category": "Food & hotel", "alsoCalled": ["chef", "commis"], "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400 }],
+  "trades": [{ "name": "Cook", "category": "Food & hotel", "alsoCalled": ["chef", "commis"], "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400, "paidMaxPaise": 2200000 }],
   "legalMinimumWagePaise": { "unskilled": 2337600, "semi_skilled": 2571400, "skilled": 2828600, "highly_skilled": 3111400 },
   "legalMinimumWageEffectiveFrom": "2026-05-22", "salaryDaysPerMonth": 26, "adultMinimumAge": 18,
   "jobSeeker": { "bestTimeToCall": ["09-12", "12-15", "15-18", "18-21", "09-21"], "shiftPreferences": ["day", "night", "rotational", "any"], "jobTypes": ["full_time", "part_time", "live_in"], "salaryPeriods": ["monthly", "daily"], "maxTrades": 3 },
@@ -489,6 +491,10 @@ the app says so on its privacy page.
   "callbackTopics": ["signup", "…"]
 }
 ```
+
+`trades[].paidMaxPaise` (28 Dec 2026): the highest monthly maximum among the vacancies of that trade saved in the last
+180 days (a daily wage counted per month; drafts, cancelled ones and store review shops left out), only when at least 2
+such vacancies exist, else `null`. It is what was offered, not a promise of pay.
 
 An unlisted trade ("Other") is checked against the unskilled minimum. The
 salary hint under a trade is its market range; a job seeker's guarantee floor
@@ -739,6 +745,7 @@ The answer depends on the profile kind (`kind`).
   "stopped": null,
   "idCheck": { "lastResult": "verified", "waitingForTeamLead": false, "partlyVerified": false, "anotherIdRequested": false },
   "payment": { "state": "confirmed", "amountPaise": 49900, "confirmedAt": "…" },
+  "money": { "state": "full", "feePaise": 49900, "paidPaise": 49900, "leftPaise": 0, "paidAt": "…", "balanceRequest": null },
   "guarantee": { "active": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
   "hits": { "count": 0, "max": 3 },
   "interview": null,
@@ -758,6 +765,15 @@ The answer depends on the profile kind (`kind`).
   the Aadhaar is never sent here. `idCheck.anotherIdRequested`: the Team Lead asked him for another
   ID (PAN, driving licence or voter ID) meanwhile. The same two fields are on the registration
   link's status (`/registration/:token/status`).
+- `money` (28 Dec 2026; job seeker Home only). **The app shows these figures and never works out an amount itself.**
+  - `state`: `unpaid` (nothing received, or given back), `first` (the first payment of ₹99 is in, the balance is not),
+    `full` (the whole fee is in).
+  - `feePaise`: the registration fee. `paidPaise`: what was received for the current registration (0 when `unpaid`).
+  - `leftPaise`: what is left after the first payment; 0 when `full` and also when `unpaid` (Home names no fee to
+    someone who paid nothing).
+  - `paidAt`: when the registration payment was confirmed, or `null`.
+  - `balanceRequest`: `{ paymentId, amountPaise }` when staff have asked for the balance and it is still open, else
+    `null`. It is the same payment as the row in `GET .../payments` `due[]`, paid on the same pay page.
 - `payment.state`: `not_started`, `pending`, `confirming` ("Paid, confirming" until the
   bank credit is matched), `failed`, `confirmed`.
 - **Order (Master Guide rev 211, 25 Nov): Consent → Selfie → Payment → ID check.**
@@ -1950,7 +1966,9 @@ staff can offer**: staff matching and booking do not read it.
 ```
 `almost` (26 Dec 2026): filled only when no job suits. Open jobs in his own work that ONE answer of his keeps away, as counts: his
 lowest pay (`payUpToPaise`, the most any of them pays a month), how far he goes (`nearestKm`, up to 40 km), or his shift.
-A start date that has passed means "now", and someone who can come within 15 days of the start still suits.
+**A person's start date hides nothing in these lists (owner, 28 Dec 2026)** while `app_interviews` is on: not a job, not
+a person, not the `almost` lines or the pair check. With it off, a passed start date means "now" and someone who can come
+within 15 days of the start still suits. The office's own matching keeps that rule either way.
 The same suitability as the call agent's "Best matching jobs" (nothing relaxed, salary near misses left out), nearest first. Salaries
 are per month. `distanceKm` is in whole kilometres. `waiting` says why the list is empty:
 
@@ -1970,8 +1988,10 @@ Never sent: the business's name, address, pin, phone, contact person, licence or
 ### People for a vacancy
 ```
 { page, pageSize, total, waiting,
-  people: [{ ref, firstName, age|null, trade, yearsExperience|null, languages: string[], distanceKm, shift|null, interest }] }
+  people: [{ ref, firstName, age|null, trade, yearsExperience|null, languages: string[], distanceKm, shift|null, availableFrom|null, interest }] }
 ```
+`availableFrom` (28 Dec 2026): the day the person says they can join, `YYYY-MM-DD`, or `null`. Show it: it can be later
+than the vacancy's start date.
 Exactly the people staff matching returns as matches for this vacancy, in the same order, and only while the business may see
 candidates (`businessCandidateAccess`). `waiting`: `not_confirmed` (the vacancy waits for the contact person), `not_approved` (the
 business is not verified, or the vacancy waits for the Team Lead), `fee_due` (the ₹499 comes first), `paused` (paused or suspended),
