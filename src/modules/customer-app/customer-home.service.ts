@@ -11,6 +11,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CustomerScopeService, ScopedProfile } from '../../common/customer-auth/customer-scope.service';
 import { refundGuaranteeDeadline } from '../../common/money/money';
+import { seekerMoneyView } from '../../common/money/seeker-money';
+import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { ensureShareSlug, shareLinkUrl } from '../referral/referral-share-link';
 import { VacancyConfirmationService } from '../vacancy/vacancy-confirmation.service';
@@ -87,13 +89,17 @@ export class CustomerHomeService {
   async jobSeekerHome(profile: ScopedProfile) {
     const id = profile.jobSeekerId!;
     const now = this.clock.now();
-    const [seeker, policy, journey] = await Promise.all([
+    const [seeker, policy, journey, payments] = await Promise.all([
       this.prisma.jobSeeker.findUniqueOrThrow({
         where: { id },
         select: { code: true, name: true, status: true, hitCount: true, paymentReceivedAt: true, guaranteeStartsAt: true, photoStoragePath: true },
       }),
       this.pricing.current(),
       this.journey.status(id, true),
+      this.prisma.payment.findMany({
+        where: { jobSeekerId: id, type: { in: ['activation', 'reactivation', BALANCE_PAYMENT_TYPE, 'refund'] } },
+        select: { id: true, type: true, status: true, amount: true, expectedAmountPaise: true, createdAt: true, confirmedAt: true, refundsPaymentId: true },
+      }),
     ]);
     const status = journey as Exclude<typeof journey, { otpRequired: true }>;
     const paidAt = seeker.paymentReceivedAt;
@@ -218,6 +224,8 @@ export class CustomerHomeService {
         /** Rev 211: paid, waiting for the ID check — the 30 days have not started. */
         paidWaitingForId: seeker.status === PAID_WAITING_ID,
       },
+      /** What was received and what is left of the fee; the app shows these figures and works none out. */
+      money: seekerMoneyView(seeker, payments, policy.activationFeePaise),
       hits,
       interview: interviewOut,
       refund,
