@@ -31,7 +31,7 @@ import { CHOICE_PIC, kindPic } from '../pictures';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, TileIcon, Txt, ic } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
-import { PayTip, SalaryCard, StartDate, TravelPicker, payLimit, topPays } from './designForms';
+import { LessPayTip, PayTip, SalaryCard, StartDate, TravelPicker, payLimit, topPays } from './designForms';
 import { COMMON_LANGUAGES } from '../data/languages';
 import { LanguagePicker } from './LanguagePicker';
 import { KindPicker } from './kindPicker';
@@ -620,7 +620,7 @@ function EditForm({ profileId, details, lists, first, add, reload }: { profileId
 
   // The most businesses pay for each of the person's works, for a month: the tip, the bar under the lowest salary, and a
   // line when more than the highest of them is asked.
-  const tops = kind === 'job_seeker' && draft.salaryPeriod !== 'daily' ? topPays(lists.trades, rowsOf(draft).map((row) => row.trade)) : [];
+  const tops = kind === 'job_seeker' && draft.salaryPeriod !== 'daily' ? topPays(lists.trades, rowsOf(draft)) : [];
   const limit = payLimit(tops);
   const usual = limit?.usual ?? null;
   const asksMore = usual !== null && typeof draft.minSalary === 'number' && draft.minSalary > usual.maxPaise;
@@ -657,7 +657,10 @@ function EditForm({ profileId, details, lists, first, add, reload }: { profileId
         );
       case 'money': {
         const paise = typeof value === 'number' ? value : null;
-        if (kind === 'job_seeker') return <SalaryCard label={label} paise={paise} onChange={(next) => set(f.key, next)} daily={draft.salaryPeriod === 'daily'} usual={f.key === 'minSalary' ? usual : null} from={f.key === 'minSalary' ? limit?.from : null} testID={testID} />;
+        if (kind === 'job_seeker') {
+          const box = <SalaryCard label={label} paise={paise} onChange={(next) => set(f.key, next)} daily={draft.salaryPeriod === 'daily'} from={f.key === 'minSalary' ? limit?.from : null} testID={testID} />;
+          return f.key === 'minSalary' ? <Col gap={12}>{box}<LessPayTip testID="j2f-less-tip" /></Col> : box;
+        }
         return <Input label={label} prefix="₹" value={rupeesTyped(paise)} onChangeText={(next) => set(f.key, paiseOf(next))} keyboardType="number-pad" maxLength={6} testID={testID} />;
       }
       case 'time':

@@ -349,12 +349,20 @@ function typedPaise(text: string): number | null {
 
 // ------------------------------------------------------------------ the most businesses pay
 
-/** For each chosen work the most that businesses pay a month: what they really asked for, else the server's usual. */
-export function topPays(trades: readonly Trade[], names: readonly string[]): { name: string; minPaise: number; maxPaise: number }[] {
-  return names.flatMap((name) => {
+/**
+ * The most that is usually paid for each chosen work, for THIS person: the figure for new people, or for those with
+ * enough years, and never above what our own businesses offer (owner, 28 Dec 2026: a wrong high figure hurts everyone).
+ */
+export function topPays(trades: readonly Trade[], rows: readonly { trade: string; years?: number | null }[]): { name: string; minPaise: number; maxPaise: number }[] {
+  return rows.flatMap(({ trade: name, years }) => {
     const trade = trades.find((tr) => tr.name === name);
-    const maxPaise = trade ? trade.paidMaxPaise || trade.salaryMaxPaise : 0;
-    return trade && maxPaise > 0 ? [{ name, minPaise: trade.salaryMinPaise, maxPaise }] : [];
+    if (!trade) return [];
+    const skilled = (years ?? 0) >= (trade.experiencedFromYears ?? 2);
+    const level = (skilled ? trade.experiencedMaxPaise : trade.fresherMaxPaise) || trade.salaryMaxPaise;
+    const known = [level, trade.paidMaxPaise ?? 0].filter((paise) => paise > 0);
+    if (known.length === 0) return [];
+    const maxPaise = Math.min(...known);
+    return [{ name, minPaise: Math.min(trade.salaryMinPaise, maxPaise), maxPaise }];
   });
 }
 
@@ -376,7 +384,7 @@ export function PayTip({ works, testID }: { works: ReturnType<typeof topPays>; t
         <Pic name="rupee" size={36} />
         <Col grow>
           <Txt v="h2">Tip</Txt>
-          <Txt v="small" muted>Most businesses pay up to this</Txt>
+          <Txt v="small" muted>Usual top pay for your experience</Txt>
         </Col>
       </Row>
       <Row gap={8} align="stretch">
@@ -387,6 +395,21 @@ export function PayTip({ works, testID }: { works: ReturnType<typeof topPays>; t
             <Txt v="small" w={700} center color={C.blue}>{t2('up to {amount}', { amount: rupees(work.maxPaise) })}</Txt>
           </View>
         ))}
+      </Row>
+    </Card>
+  );
+}
+
+/** Between the two pay boxes: why a lower least pay helps, and that it is not the last word (owner, 28 Dec 2026). No figure here. */
+export function LessPayTip({ testID }: { testID: string }) {
+  return (
+    <Card variant="soft" testID={testID}>
+      <Row gap={10}>
+        <Pic name="work" size={36} />
+        <Col grow gap={2}>
+          <Txt v="small" w={700}>Ask a little less, get a job faster</Txt>
+          <Txt v="tiny" muted>More businesses can call you. You can still talk about pay in the interview.</Txt>
+        </Col>
       </Row>
     </Card>
   );

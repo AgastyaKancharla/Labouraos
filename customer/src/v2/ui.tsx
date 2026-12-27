@@ -29,7 +29,7 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop } from 're
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
-import { FitScroll, useShowWhen, type Marked } from './fit';
+import { FitScroll, MIN_FIT_TABS, useShowWhen, type Marked } from './fit';
 import { t2, tallScript, trText } from './i18n';
 import { strongParts } from './i18n/emphasis';
 import { ContactDot } from './live/ContactDot';
@@ -543,6 +543,7 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
         style={{ flex: 1 }}
         contentStyle={[styles.body, { paddingBottom: pad }]}
         middle={middle && keyboard === 'closed'}
+        least={tabs ? MIN_FIT_TABS : undefined}
         testID={testID ? `${testID}-body` : undefined}
       >
         {children}

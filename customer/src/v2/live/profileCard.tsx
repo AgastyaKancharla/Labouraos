@@ -6,11 +6,11 @@ import type { JobSeekerHome, PaymentsView } from '@/api/types';
 import { t2 } from '../i18n';
 import { useNav, type V2Route } from '../nav';
 import { Pic, type PicName } from '../pictures';
-import { Btn, C, Card, Grid, Icon, Row, Txt, ic } from '../ui';
+import { Btn, C, Card, Icon, Row, Txt, ic } from '../ui';
 import { amountText } from './accountParts';
 
 /**
- * "Your profile" on the job seeker's Home: what is done and what is left, in four tiles, and under them the fee once
+ * "Your profile" on the job seeker's Home: what is done and what is left, in one row of four small pictures (owner, 28 Dec 2026), and under them the fee once
  * money has been received. A person who has paid nothing is shown no fee. Every amount is the server's own; the app
  * never adds or takes away.
  */
@@ -75,19 +75,25 @@ function StepTile({ tile }: { tile: ProfileTile }) {
       accessible
       accessibilityRole={left ? 'button' : 'text'}
       accessibilityLabel={`${t2(tile.title)}: ${t2(STATE_WORDS[tile.state])}`}
-      style={({ pressed }) => [styles.tile, { backgroundColor: fill }, pressed ? { opacity: 0.85 } : null]}
+      style={({ pressed }) => [styles.step, pressed ? { opacity: 0.7 } : null]}
       testID={`j2-profile-${tile.id}`}
     >
-      <Pic name={tile.pic} size={38} />
-      <Txt v="small" w={700} center>
+      <View style={[styles.disc, { backgroundColor: fill }]}>
+        <Pic name={tile.pic} size={30} tile={false} />
+        {tile.state === 'done' ? (
+          <View style={styles.tick}>
+            <Icon d={ic.check} size={11} color={C.white} sw={4} />
+          </View>
+        ) : null}
+      </View>
+      <Txt v="tiny" w={700} center>
         {tile.title}
       </Txt>
-      <Row gap={4} style={{ justifyContent: 'center' }}>
-        {tile.state === 'done' ? <Icon d={ic.check} size={15} color={ink} sw={3} /> : null}
-        <Txt v="tiny" w={700} color={ink} center style={{ flexShrink: 1 }}>
+      {tile.state === 'done' ? null : (
+        <Txt v="tiny" w={700} color={ink} center>
           {STATE_WORDS[tile.state]}
         </Txt>
-      </Row>
+      )}
     </Pressable>
   );
 }
@@ -104,11 +110,11 @@ export function ProfileCard({ profileId, home, detailsMissing, checking }: { pro
   return (
     <Card gap={12} testID="j2-profile">
       <Txt v="h2">Your profile</Txt>
-      <Grid cols={2} gap={8}>
+      <Row gap={4} align="flex-start">
         {tiles.map((tile) => (
           <StepTile key={tile.id} tile={tile} />
         ))}
-      </Grid>
+      </Row>
       {money ? (
         <View style={{ gap: 8 }} testID="j2-money">
           <Row gap={8} align="stretch">
@@ -139,6 +145,8 @@ export function ProfileCard({ profileId, home, detailsMissing, checking }: { pro
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, minHeight: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 6 },
+  step: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4 },
+  disc: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  tick: { position: 'absolute', right: -3, bottom: -1, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: C.white, backgroundColor: C.greenText, alignItems: 'center', justifyContent: 'center' },
   sum: { flex: 1, minHeight: 44, borderRadius: 12, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 8 },
 });

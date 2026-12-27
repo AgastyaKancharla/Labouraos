@@ -158,7 +158,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     // Salary: typed in rupees, starts empty.
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('');
-    expect(screen.getByTestId('j1-range')).toHaveTextContent(/Most businesses pay up to this.*Cook.*up to ₹/);
+    expect(screen.getByTestId('j1-range')).toHaveTextContent(/Usual top pay for your experience.*Cook.*up to ₹/);
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '16000');
     await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '20000');
     await next();
@@ -337,7 +337,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('17000');
     await fireEvent.press(screen.getByLabelText('Lower: Least pay you will accept'));
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('16000');
-    expect(screen.getByTestId('j1-range')).toHaveTextContent(/Most businesses pay up to this.*Cook.*up to ₹/);
+    expect(screen.getByTestId('j1-range')).toHaveTextContent(/Usual top pay for your experience.*Cook.*up to ₹/);
     expect(screen.queryByTestId('j1-usual')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '40000');
     expect(screen.getByTestId('j1-usual')).toHaveTextContent(/^You may not get a job at this pay\. Most businesses pay up to/);

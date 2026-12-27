@@ -24,7 +24,7 @@ import {
   isFeatureOff,
   jobTitle,
   listProblem,
-  shiftName,
+  shiftOnce, areaWords, tidy,
   useJobInterest,
   useJobsAndPeople,
   useKeepLooking,
@@ -86,7 +86,7 @@ export default function LiveJ4Job() {
   const off = feature === 'off' || isFeatureOff(list.error);
   const failed = me.error ?? (!off && job === null && !looking ? list.error : null);
   const problem = interest.error === null ? null : <ProblemLine text={interestProblem(t, interest.error, 'job_seeker')} testID="j4-problem" />;
-  const where = job ? [businessKindWords(job.businessKind), job.area, distanceWords(job.distanceKm)].filter(Boolean).join(' · ') : '';
+  const where = job ? [businessKindWords(job.businessKind), areaWords(job.area), distanceWords(job.distanceKm)].filter(Boolean).join(' · ') : '';
   const pay = job ? payRange(job) : null;
   const header = (
     <Header back title={job ? jobTitle(job) : 'Job'} sub={where || undefined}>
@@ -156,14 +156,14 @@ export default function LiveJ4Job() {
     );
   }
 
-  const shift = shiftName(job.shift);
+  const shift = shiftOnce(job);
   const hours = hoursWords(job.workingHours);
   const kind = businessKindWords(job.businessKind);
   const facts: { k: string; v: string; d: string; pic?: PicName }[] = [
     ...(shift ? [{ k: 'Shift', v: shift, d: FACT_ICON.shift }] : []),
-    ...(job.weeklyOff ? [{ k: 'Weekly off', v: job.weeklyOff, d: ic.cal }] : []),
+    ...(job.weeklyOff ? [{ k: 'Weekly off', v: t2(tidy(job.weeklyOff)), d: ic.cal }] : []),
     ...(kind ? [{ k: 'Business', v: kind, d: ic.briefcase, pic: kindPic(job.businessKind) }] : []),
-    ...(job.area ? [{ k: 'Area', v: job.area, d: ic.pin }] : []),
+    ...(job.area ? [{ k: 'Area', v: areaWords(job.area) ?? job.area, d: ic.pin }] : []),
     ...job.extras.map((extra) => ({ k: extraWords(extra), v: 'Given', d: extraIcon(extra) })),
   ];
   const [gives, ...others] = job.extras;

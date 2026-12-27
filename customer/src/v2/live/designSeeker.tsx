@@ -21,7 +21,7 @@ import { amountText } from './accountParts';
 import { RealMap } from './RealMap';
 import { alertText } from './alertText';
 import { payLine } from './bizParts';
-import { InterestPill, NoteTags, hasNote, businessKindWords, distanceWords, extraWords, jobTitle, shiftName } from './interestParts';
+import { InterestPill, areaWords, shiftOnce, NoteTags, hasNote, businessKindWords, distanceWords, extraWords, jobTitle, shiftName } from './interestParts';
 import { addressOf, businessOf, interviewKind, leftWords, newestFirst, whenIst } from './journeyParts';
 import { mapUrl } from './matchParts';
 import { Text } from '../words';
@@ -455,9 +455,9 @@ export function payRange(job: Pick<SuitableJob, 'salaryMinPaise' | 'salaryMaxPai
 
 /** One job in the two columns of Home. */
 export function HomeJobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void }) {
-  const where = [businessKindWords(job.businessKind), job.area].filter(Boolean).join(' · ');
+  const where = [businessKindWords(job.businessKind), areaWords(job.area)].filter(Boolean).join(' · ');
   const pay = payRange(job);
-  const more = [hasNote(job, 'shift') ? null : shiftName(job.shift), ...job.extras.map(extraWords)].filter(Boolean).join(' · ');
+  const more = [hasNote(job, 'shift') ? null : shiftOnce(job), ...job.extras.map(extraWords)].filter(Boolean).join(' · ');
   const distance = hasNote(job, 'distance') ? null : distanceWords(job.distanceKm);
   return (
     <Card onPress={onOpen} gap={6} style={{ padding: 12, flexGrow: 1 }} testID={`j2-job-${job.id}`}>

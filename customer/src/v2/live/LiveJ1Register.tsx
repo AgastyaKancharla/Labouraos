@@ -26,7 +26,7 @@ import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid,
 import { PlacePicker } from './placePicker';
 import { RealMap } from './RealMap';
 import { AskForCall, RegisteredBefore } from './accountParts';
-import { ALL_PICTURE, KindTile, PayTip, PictureTile, SalaryCard, SearchField, SeekerIdCard, StartDate, TravelPicker, WORK_PICTURES, payLimit, pictured, topPays, type SeekerCard } from './designForms';
+import { ALL_PICTURE, KindTile, LessPayTip, PayTip, PictureTile, SalaryCard, SearchField, SeekerIdCard, StartDate, TravelPicker, WORK_PICTURES, payLimit, pictured, topPays, type SeekerCard } from './designForms';
 import {
   MONTHS,
   STEP,
@@ -284,7 +284,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   // Pay is by the month only (owner, 26 Dec 2026). A form begun before, by the day, still opens as it was typed.
   const byDay = draft.salaryPeriod === 'daily';
   // Every chosen work counts; what is asked is measured against the highest of them.
-  const tops = byDay ? [] : topPays(trades, rows.map((row) => row.trade));
+  const tops = byDay ? [] : topPays(trades, rows);
   const limit = payLimit(tops);
   const usual = limit?.usual ?? null;
 
@@ -677,7 +677,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       {step === STEP.salary && options.data ? (
         <>
           <PayTip works={tops} testID="j1-range" />
-          <SalaryCard label="Least pay you will accept" paise={draft.salaryMinPaise} onChange={(paise) => set('salaryMinPaise', paise)} daily={byDay} usual={usual} from={limit?.from} bad={!draft.salaryMinPaise && tries} testID="j1-salary-min" />
+          <SalaryCard label="Least pay you will accept" paise={draft.salaryMinPaise} onChange={(paise) => set('salaryMinPaise', paise)} daily={byDay} from={limit?.from} bad={!draft.salaryMinPaise && tries} testID="j1-salary-min" />
           {usual && (draft.salaryMinPaise ?? 0) > usual.maxPaise ? (
             <Note tone="bad">
               <Col gap={8}>
@@ -688,6 +688,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               </Col>
             </Note>
           ) : null}
+          <LessPayTip testID="j1-less-tip" />
           <SalaryCard label="Pay you would like" from={draft.salaryMinPaise} paise={draft.salaryMaxPaise} onChange={(paise) => set('salaryMaxPaise', paise)} daily={byDay} bad={!draft.salaryMaxPaise && tries} wrong={tried && draft.salaryMinPaise && draft.salaryMaxPaise && draft.salaryMaxPaise < draft.salaryMinPaise ? 'This is less than your least pay.' : null} testID="j1-salary-max" />
           {usual && (draft.salaryMinPaise ?? 0) <= usual.maxPaise && (draft.salaryMaxPaise ?? 0) > usual.maxPaise ? (
             <Txt v="small" muted testID="j1-like-high">Only a few businesses pay this much. We also show you jobs from your least pay up.</Txt>

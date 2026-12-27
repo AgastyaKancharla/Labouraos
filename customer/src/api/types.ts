@@ -261,6 +261,10 @@ export interface Trade {
   salaryMaxPaise: number;
   /** The most businesses really asked to pay for this trade, paise per month; absent or null until the server knows. */
   paidMaxPaise?: number | null;
+  /** The top pay for someone new, and for someone with `experiencedFromYears` years or more. An older server sends none. */
+  fresherMaxPaise?: number | null;
+  experiencedMaxPaise?: number | null;
+  experiencedFromYears?: number | null;
   /** Legal minimum wage for this trade, paise per month (Zone 1, Greater Bengaluru). */
   legalMinimumPaise: number;
   /** The same for each zone (rev 193): the business's zone picks one (legalMinimumOf). */

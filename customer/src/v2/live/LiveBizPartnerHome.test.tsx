@@ -86,6 +86,8 @@ describe('connected business home (LiveB2Home)', () => {
     // One card says what to do now, and only one.
     await waitFor(() => expect(screen.getByTestId('b2-next-answer')).toHaveTextContent(/How did the interview go\?.*Give your answer/));
     expect(screen.queryAllByTestId(/^b2-next-/)).toHaveLength(1);
+    // A person who wants the job is seen even while something else comes first.
+    expect(screen.getByTestId('b2-wants-you')).toHaveTextContent(/1 person wants your Housekeeping job/);
     expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Housekeeping.*Live.*Needs 2 people.*2 people suit it · 1 wants this job/);
     expect(screen.getByTestId('b2-interview-iv-1')).toHaveTextContent(/Mon.*28.*Dec.*Anil, 24.*Housekeeping · 1 year of work.*11:00 AM · VC-00018.*Fixed/);
     expect(await screen.findByTestId('b2-staff-pl-1')).toHaveTextContent(/18\/60.*Ravi · Housekeeping.*Guarantee day 18 of 60/);

@@ -16,7 +16,7 @@ import { payLine } from './bizParts';
 import {
   EmptyCard, Happening, HomeJobCard, IconTile, JobFoundHero, Latest, NextInterview, Pairs, RefundPart, SeekerIdCard, nextMeeting, payRange, seekerFacts, useLatest, useSeekerDetails,
 } from './designSeeker';
-import { AddWorkButton, AlmostCards, JobsWaitingCard, isFeatureOff, jobTitle, listProblem, otherWorkTitle, splitFits, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { AddWorkButton, AlmostCards, JobsWaitingCard, isFeatureOff, jobTitle, listProblem, otherWorkTitle, splitFits, WaitsForYou, areaWords, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { leftWords, whenIst } from './journeyParts';
 import { fixedNext, interviewTold, matchWords, needsYou, useMatches } from './matchParts';
@@ -203,6 +203,14 @@ function JobsPart({ profileId, off, suitable, works }: { profileId: string; off:
   return (
     <>
       <Sec title="Jobs for you" link={t2('See all {n}', { n: first.total })} onLink={() => nav.replace('J3Jobs')} />
+      {/* The jobs are here on Home, so no card above sends the person to them (owner, 28 Dec 2026). */}
+      {first.canSayInterested ? (
+        <Txt v="small" muted testID="j2-jobs-free">
+          {more.length > 0
+            ? first.total === 1 ? '1 job open in your work. Looking and Interested are free.' : t2('{n} jobs open in your work. Looking and Interested are free.', { n: first.total })
+            : first.total === 1 ? '1 job suits you. Looking and Interested are free.' : t2('{n} jobs suit you. Looking and Interested are free.', { n: first.total })}
+        </Txt>
+      ) : null}
       {top.length > 0 ? <Pairs>{top.map(card)}</Pairs> : null}
       {rest.length > 0 ? (
         <>
@@ -217,7 +225,7 @@ function JobsPart({ profileId, off, suitable, works }: { profileId: string; off:
 /** "Cook · BTM Layout · ₹15,000–18,000 a month": the job a card is about. */
 function aboutJob(job: SuitableJob): string {
   const pay = payRange(job);
-  return [jobTitle(job), job.area, pay ? t2('{amount} a month', { amount: pay }) : null].filter(Boolean).join(' · ');
+  return [jobTitle(job), areaWords(job.area), pay ? t2('{amount} a month', { amount: pay }) : null].filter(Boolean).join(' · ');
 }
 
 const HEADSET = 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H5a1 1 0 0 1-1-1zM20 14h-3v5h2a1 1 0 0 0 1-1z';
@@ -254,10 +262,8 @@ export default function LiveJ2Home() {
 
   const off = feature === 'off' || isFeatureOff(suitable.list.error);
   const { first, jobs } = suitable;
-  const quiet = data !== null && news.length === 0 && meeting === null && !placed && !data.refund;
-  const canLook = quiet && !off && first !== null && first.waiting === null && first.canSayInterested && jobs.length > 0;
-  const total = first?.total ?? jobs.length;
-  const wantsYou = canLook ? (jobs.find((job) => job.interest === 'other_side') ?? null) : null;
+  // Whatever else is on Home: a business that waits for this person's answer is always seen.
+  const wantYou = off || placed || paused || !first?.canSayInterested ? [] : jobs.filter((job) => job.interest === 'other_side');
 
   const line = data ? leftToDo(data) : null;
   const hits = data?.guarantee.hits ?? 0;
@@ -312,6 +318,16 @@ export default function LiveJ2Home() {
           <DeletionCard />
           <TermsChangedCard kind="job_seeker" needed={home.data?.legal?.needsReconsent === true} />
 
+          {wantYou[0] ? (
+            <WaitsForYou
+              pic="shop"
+              title={wantYou.length === 1 ? 'A business is interested in you' : t2('{n} businesses are interested in you', { n: wantYou.length })}
+              sub={wantYou.length === 1 ? aboutJob(wantYou[0]) : 'Tap to see the jobs'}
+              onPress={() => (wantYou.length === 1 && wantYou[0] ? nav.go('J4Job', { jobId: wantYou[0].id }) : nav.replace('J3Jobs'))}
+              testID="j2-wants-you"
+            />
+          ) : null}
+
           {/* A person who got the job sees that first. */}
           {placed ? <JobFoundHero profileId={profileId} /> : null}
 
@@ -340,29 +356,6 @@ export default function LiveJ2Home() {
               testID="j2-left"
             />
           ) : null}
-          {wantsYou ? (
-            <Happening
-              tone="due"
-              title="A business is interested in you"
-              about={aboutJob(wantsYou)}
-              body="Tap Interested if you like this job. It is free."
-              button={{ label: 'See this job', onPress: () => nav.go('J4Job', { jobId: wantsYou.id }), testID: 'j2-wants-you-go' }}
-              testID="j2-wants-you"
-            />
-          ) : canLook ? (
-            <Happening
-              pill="Next step"
-              title="Find a job and tap Interested"
-              body={
-                jobs.some((job) => job.fits === false)
-                  ? total === 1 ? '1 job open in your work. Looking and Interested are free.' : t2('{n} jobs open in your work. Looking and Interested are free.', { n: total })
-                  : total === 1 ? '1 job suits you. Looking and Interested are free.' : t2('{n} jobs suit you. Looking and Interested are free.', { n: total })
-              }
-              button={{ label: 'See the jobs that suit you', onPress: () => nav.replace('J3Jobs'), testID: 'j2-next-go' }}
-              testID="j2-next"
-            />
-          ) : null}
-
           <ProfileCard profileId={profileId} home={data} detailsMissing={suitable.first?.waiting === 'details'} checking={idBeingChecked(data)} />
 
           {meeting ? (

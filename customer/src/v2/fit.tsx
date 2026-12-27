@@ -10,12 +10,15 @@ import { scrollFor } from './keyboard';
 /** A screen shrinks by at most this much to fit (0.86 = 14% smaller). Anything longer scrolls as before. */
 export const MIN_FIT = 0.86;
 
+/** A main page (tabs under it) is a list people scroll anyway: shrunk more than this it looks narrow (owner, 28 Dec 2026). */
+export const MIN_FIT_TABS = 0.96;
+
 /** How much to shrink content of this height so it fits a phone of that height: 1 means "leave it as it is". */
-export function fitScale(content: number, view: number): number {
+export function fitScale(content: number, view: number, least = MIN_FIT): number {
   if (!(content > 0) || !(view > 0)) return 1;
   if (content <= view + 1) return 1;
   const scale = Math.floor((view / content) * 1000) / 1000;
-  return scale >= MIN_FIT ? scale : 1;
+  return scale >= least ? scale : 1;
 }
 
 type Scroller = ComponentRef<typeof ScrollView>;
@@ -71,6 +74,8 @@ interface FitScrollProps {
   middle?: boolean;
   /** A tall page top (the home's ID card) that moves away with the page, so it never eats a small phone's room. */
   top?: ReactNode;
+  /** The least size this page may shrink to, when not the usual one. */
+  least?: number;
   testID?: string;
   children?: ReactNode;
 }
@@ -79,7 +84,7 @@ interface FitScrollProps {
  * The scrolling body of a screen. It measures the phone's room and the content's own height (the content is always
  * laid out at its full size, so the measure never depends on the shrink), and shrinks the picture when it nearly fits.
  */
-export function FitScroll({ page = '', style, contentStyle, grow, middle = false, top, testID, children }: FitScrollProps) {
+export function FitScroll({ page = '', style, contentStyle, grow, middle = false, top, least, testID, children }: FitScrollProps) {
   const scroller = useRef<Scroller>(null);
   const toTop = useCallback(() => scroll.up(scroller.current), []);
   const shown = useRef(page);
@@ -146,7 +151,7 @@ export function FitScroll({ page = '', style, contentStyle, grow, middle = false
   }, []);
 
   const room = top ? view.h - above : view.h;
-  const scale = fitScale(content, room);
+  const scale = fitScale(content, room, least);
   const shrunk = scale < 1;
   const free = middle && content > 0 ? Math.max(0, room - content) : 0;
   return (

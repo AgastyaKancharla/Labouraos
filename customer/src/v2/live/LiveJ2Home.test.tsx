@@ -221,7 +221,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(router.push).toHaveBeenLastCalledWith('/v2/X3Delete');
   });
 
-  it('jobs switched on: the first four, the way to all of them, and the next step', async () => {
+  it('jobs switched on: the first four, the way to all of them, and no card that only repeats them', async () => {
     const rows = [1, 2, 3, 4, 5].map((n) => suitableJob({ id: `job-${n}` }));
     const api = fakeApi({ config: configWith(true), home: async () => meenaHome(), suitableJobs: async () => jobsPage(rows, { total: 5 }) });
     await draw(api);
@@ -229,7 +229,8 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/v2/J3Jobs');
     expect(screen.getAllByTestId(/^j2-job-/)).toHaveLength(4);
     expect(screen.getByTestId('j2-job-job-1')).toHaveTextContent(/1.7 km away.*Housekeeping.*Hospital or clinic · Test Nagar.*₹17,100–19,300 a month.*Day shift · Uniform · PF and ESI/);
-    expect(screen.getByTestId('j2-next')).toHaveTextContent(/Find a job and tap Interested.*5 jobs suit you. Looking and Interested are free./);
+    expect(screen.queryByText('Next step')).toBeNull();
+    expect(screen.getByTestId('j2-jobs-free')).toHaveTextContent(/5 jobs suit you. Looking and Interested are free./);
     await fireEvent.press(screen.getByTestId('j2-job-job-2'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/J4Job?jobId=job-2');
   });
@@ -238,15 +239,24 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     const rows = [suitableJob(), suitableJob({ id: 'job-2', trade: 'Cook', interest: 'other_side' })];
     await draw(fakeApi({ config: configWith(true), home: async () => meenaHome(), suitableJobs: async () => jobsPage(rows) }));
     expect(await screen.findByTestId('j2-wants-you')).toHaveTextContent(/A business is interested in you.*Cook · Test Nagar · ₹17,100–19,300 a month/);
-    expect(screen.queryByTestId('j2-next')).toBeNull();
-    await fireEvent.press(screen.getByTestId('j2-wants-you-go'));
+    await fireEvent.press(screen.getByTestId('j2-wants-you'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/J4Job?jobId=job-2');
+  });
+
+  it('the banner shows whatever else is on Home; several businesses open the Jobs page', async () => {
+    const rows = [suitableJob({ interest: 'other_side' }), suitableJob({ id: 'job-2', trade: 'Cook', interest: 'other_side' })];
+    const interview = { status: 'booked' as const, startsAt: LATER, businessName: 'Test Tiffins', address: '12 Test Road', latitude: null, longitude: null, replyDueAt: null };
+    await draw(fakeApi({ config: configWith(true), home: async () => meenaHome({ interview }), suitableJobs: async () => jobsPage(rows) }));
+    expect(await screen.findByTestId('j2-wants-you')).toHaveTextContent(/2 businesses are interested in you.*Tap to see the jobs/);
+    expect(screen.getByTestId('j2-interview')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('j2-wants-you'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/J3Jobs');
   });
 
   it('jobs that may only be looked at: no card says to tap Interested', async () => {
     await draw(fakeApi({ config: configWith(true), home: async () => meenaHome(), suitableJobs: async () => jobsPage([suitableJob()], { canSayInterested: false }) }));
     expect(await screen.findByTestId('j2-job-job-1')).toBeTruthy();
-    expect(screen.queryByTestId('j2-next')).toBeNull();
+    expect(screen.queryByTestId('j2-jobs-free')).toBeNull();
   });
 
   it('jobs switched on but refused until a step is done: that part says so', async () => {
@@ -294,7 +304,6 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
   it('paid interviews on: a match that waits, and a fixed one that is told once', async () => {
     const waits = await draw(fakeApi({ config: meetingsOn, home: async () => meenaHome(), suitableJobs: async () => jobsPage(), matches: async () => [match()] }));
     expect(await screen.findByTestId('j2-match')).toHaveTextContent(/An interview is waiting for you.*Cook · Test Nagar/);
-    expect(screen.queryByTestId('j2-next')).toBeNull();
     await fireEvent.press(screen.getByTestId('j2-match-go'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/J5Requests');
     await waits.unmount();

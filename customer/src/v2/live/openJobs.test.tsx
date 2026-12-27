@@ -38,7 +38,7 @@ describe('never a dead end (owner, 28 Dec 2026)', () => {
     expect(screen.getByText('More jobs in your work')).toBeTruthy();
     expect(card).toHaveTextContent(/9 km away. You chose 8 km.*Pays up to ₹14,000. You want ₹15,000/);
     expect(card).not.toHaveTextContent(/join|suit/i);
-    expect(screen.getByTestId('j3-count')).toHaveTextContent('2 jobs open in your work');
+    expect(screen.getByText('2 jobs open in your work')).toBeTruthy();
   });
 
   it('with none in the work, shows other openings and adds the work in one tap', async () => {

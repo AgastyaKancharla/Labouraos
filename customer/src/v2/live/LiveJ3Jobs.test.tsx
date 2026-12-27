@@ -32,16 +32,25 @@ describe('connected Jobs for you (LiveJ3Jobs)', () => {
     await show(api);
     const first = await screen.findByTestId('j3-job-job-1');
     expect(api.suitableJobs.mock.calls).toEqual([['p-js', 1]]);
-    expect(first).toHaveTextContent(/Housekeeping.*Hospital or clinic · Test Nagar.*1.7 km away.*Salary every month.*₹17,100–19,300.*Day shift.*9:00 AM to 6:00 PM · Weekly off: Monday.*Uniform.*PF and ESI.*See this job/);
+    expect(first).toHaveTextContent(/Housekeeping.*Hospital or clinic · Test Nagar.*Salary every month.*₹17,100–19,300.*See this job.*1.7 km away.*Day shift · 9:00 AM to 6:00 PM.*Weekly off: Monday.*Uniform.*PF and ESI/);
     expect(first).not.toHaveTextContent(/interested/i);
     const second = screen.getByTestId('j3-job-job-2');
     expect(second).toHaveTextContent(/They are interested.*Cook · Tandoor.*4 km away/);
     expect(second).not.toHaveTextContent(/₹|Salary|shift|Weekly off|null|undefined/);
-    expect(screen.getByTestId('j3-count')).toHaveTextContent('2 jobs suit you');
+    expect(screen.getByText('2 jobs suit you')).toBeTruthy();
+    // The business that waits for an answer stands first.
+    expect(screen.getAllByTestId(/^j3-job-/).map((x) => x.props.testID)).toEqual(['j3-job-job-2', 'j3-job-job-1']);
     expect(screen.queryByTestId('j3-preview')).toBeNull();
     expect(screen.queryByTestId('j3-more')).toBeNull();
     await fireEvent.press(first);
     expect(router.push).toHaveBeenCalledWith('/v2/J4Job?jobId=job-1');
+  });
+
+  it('hours typed as the shift are said once, and names are written as people write them', async () => {
+    await show(fakeApi({ ...on, suitableJobs: async () => jobsPage([suitableJob({ area: 'Btm', shift: '9:10 AM–8:13 PM', workingHours: '09:10-20:13', weeklyOff: 'sunday' })]) }));
+    const card = await screen.findByTestId('j3-job-job-1');
+    expect(card).toHaveTextContent(/· BTM.*9:10 AM to 8:13 PM.*Weekly off: Sunday/);
+    expect(card).not.toHaveTextContent(/9:10 AM–8:13 PM/);
   });
 
   it('shows no sample value', async () => {

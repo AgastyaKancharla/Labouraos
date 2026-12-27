@@ -13,7 +13,7 @@ import { Btn, C, Card, Col, Header, Icon, IconBtn, Li, List, Pill, Row, Screen, 
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, isBusinessOwner, useMyProfile } from './accountParts';
 import { BizCard, Face, IconTile, InterviewCard, Ring, RowCard, VacancyCard, isOver, pic, useBusinessFacts, vacancyRows } from './designBusiness';
 import { RESULT_DUE, homeNext, type NextStep } from './homeNext';
-import { useJobsAndPeople, usePeopleCounts } from './interestParts';
+import { WaitsForYou, useJobsAndPeople, usePeopleCounts } from './interestParts';
 import { guaranteeLine } from './LiveB6Staff';
 import { fixedNext, interviewTold, useMatches } from './matchParts';
 import { useMeetingsOn } from './payParts';
@@ -148,6 +148,10 @@ export default function LiveB2Home() {
     ? homeNext({ matches, resultDue: due.length > 0, drafts: drafts.map((row) => row.trade), live: open.flatMap((row) => (row.id ? [{ id: row.id, trade: row.trade }] : [])), counts, now })
     : !stopped && due.length > 0 ? RESULT_DUE() : null;
 
+  // The people who wait for this business's answer are always seen, also when the one next step is something else.
+  const wanted = stopped ? null : ([...(counts ?? [])].filter((c) => c.theyInterested > 0 && open.some((row) => row.id === c.vacancyId)).sort((a, b) => b.theyInterested - a.theyInterested)[0] ?? null);
+  const wantedWork = open.find((row) => row.id === wanted?.vacancyId)?.trade ?? '';
+
   const working = (staff.data ?? []).filter((s) => s.state !== 'left' && s.state !== 'replaced');
   const toHiring = () => nav.go('B5Hiring');
   const toStaff = () => nav.go('B6Staff');
@@ -204,6 +208,15 @@ export default function LiveB2Home() {
             </Card>
           ) : null}
 
+          {wanted && step?.key !== 'want' ? (
+            <WaitsForYou
+              pic="person"
+              title={t2(wanted.theyInterested === 1 ? '1 person wants your {work} job' : '{n} people want your {work} job', { n: wanted.theyInterested, work: t2(wantedWork) })}
+              sub="Look at them and tap Interested. It is free."
+              onPress={() => nav.replace('B3People', { vacancyId: wanted.vacancyId })}
+              testID="b2-wants-you"
+            />
+          ) : null}
           {step ? <NextCard step={step} /> : null}
           {stopped ? null : <ShopNews profileId={profileId} />}
 

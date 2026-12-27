@@ -12,8 +12,8 @@ import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDayIst, formatShiftTime } from '../i18n/format';
 import { useNav, type V2Params, type V2Route } from '../nav';
-import { Pic } from '../pictures';
-import { Btn, C, Card, Col, Li, List, NOTE_FG, Note, Pill, Row, Tile, TileIcon, Txt, ic, tileFg, type Tone } from '../ui';
+import { Pic, type PicName } from '../pictures';
+import { Btn, C, Card, Col, Icon, Li, List, NOTE_FG, Note, Pill, Row, Tile, TileIcon, Txt, ic, tileFg, type Tone } from '../ui';
 import { BUSINESS_KIND_WORDS } from './businessKinds';
 import { payLine } from './bizParts';
 import { plainError, wholeWords } from './jobSeekerForm';
@@ -71,6 +71,7 @@ export function useSuitableJobs(profileId: string, on: boolean) {
     initialPageParam: 1,
     getNextPageParam: (last: SuitableJobsPage) => nextPage(last, last.jobs.length),
     enabled: on && profileId !== '',
+    refetchOnWindowFocus: true,
   });
   const first = list.data?.pages[0] ?? null;
   const jobs = firstOfEach(list.data?.pages.flatMap((page) => page.jobs) ?? [], (job) => job.id);
@@ -95,7 +96,7 @@ export function useSuitablePeople(profileId: string, vacancyId: string, on: bool
 /** How many people each live vacancy has (counts only): for Home, Vacancies and the vacancy buttons of People. */
 export function usePeopleCounts(profileId: string, on: boolean): PeopleCount[] | null {
   const api = useCustomerApi();
-  const counts = useQuery({ queryKey: interestQueryKeys.counts(profileId), queryFn: () => api.peopleCounts(profileId), enabled: on && profileId !== '', staleTime: 60_000, retry: false });
+  const counts = useQuery({ queryKey: interestQueryKeys.counts(profileId), queryFn: () => api.peopleCounts(profileId), enabled: on && profileId !== '', staleTime: 60_000, retry: false, refetchOnWindowFocus: true });
   return counts.data ?? null;
 }
 
@@ -266,9 +267,26 @@ export function interestProblem(t: T, err: unknown, side: Side): string {
 // ------------------------------------------------------------------ plain words for what the server sent
 
 /** "pf_esi" → "Pf esi": a value this app has no words for, made readable. */
-function tidy(value: string): string {
+export function tidy(value: string): string {
   const text = value.replace(/_/g, ' ').trim();
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const SHORT_AREAS = /\b(btm|hsr|jp|rr|rt|hbr|itpl|mg|hal|aecs)\b/gi;
+
+/** An area as people write it: "Btm" is BTM. */
+export function areaWords(area: string | null): string | null {
+  return area === null || area.trim() === '' ? null : tidy(area).replace(SHORT_AREAS, (short) => short.toUpperCase());
+}
+
+/** "sunday" → "Sunday", in the person's language. */
+export function weeklyOffWords(day: string | null): string | null {
+  return day === null || day.trim() === '' ? null : t2('Weekly off: {day}', { day: t2(tidy(day)) });
+}
+
+/** The shift by its name. Some shops typed the hours as the shift: then the hours are not said twice. */
+export function shiftOnce(job: { shift: string | null; workingHours: string | null }): string | null {
+  return job.shift !== null && job.workingHours !== null && !(job.shift in SHIFT_WORDS) ? null : shiftName(job.shift);
 }
 
 /** The kind of business; null when the server sends none, or only "other". */
@@ -317,6 +335,20 @@ export function jobPay(job: SuitableJob): string | null {
 export function personTitle(person: SuitablePerson): string {
   const name = person.firstName ? asTyped(person.firstName) : t2('A person');
   return person.age === null ? name : `${name}, ${person.age}`;
+}
+
+/** Small, at the top of Home: the other side already said Interested and waits for an answer (owner, 28 Dec 2026). */
+export function WaitsForYou({ pic, title, sub, onPress, testID }: { pic: PicName; title: string; sub: string; onPress: () => void; testID: string }) {
+  return (
+    <Card row onPress={onPress} style={styles.waits} testID={testID}>
+      <Pic name={pic} size={40} tile={false} />
+      <Col grow gap={1}>
+        <Txt v="small" w={700}>{title}</Txt>
+        <Txt v="tiny" muted>{sub}</Txt>
+      </Col>
+      <Icon d={ic.chev} size={20} color={C.amberText} sw={2.4} />
+    </Card>
+  );
 }
 
 const PILL: Record<Exclude<Interest, 'none'>, { words: string; tone: Tone }> = {
@@ -584,6 +616,7 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 },
   fullPill: { width: 'auto', height: 'auto', alignSelf: 'flex-start', borderRadius: 13, paddingVertical: 4, paddingHorizontal: 9 },
   stateIcon: { alignSelf: 'center' },
+  waits: { backgroundColor: C.tintDue, paddingVertical: 10, paddingHorizontal: 12 },
   note: { maxWidth: '100%', borderRadius: 13, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: '#E8EDF6' },
   noteText: { fontFamily: fonts.body600, fontSize: 13.5, color: C.greyDark },
 });
