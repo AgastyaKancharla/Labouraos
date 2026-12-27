@@ -103,7 +103,9 @@ function jobSeekerScreen(kind: string): V2Route | null {
 function businessScreen(kind: string): V2Route | null {
   const k = kind.toLowerCase();
   if (k.startsWith('interest_')) return 'B3People';
-  if (k.startsWith('interview') || k === 'candidates_shared' || k === 'vacancy_confirmed') return 'B5Hiring';
+  if (k.startsWith('interview') ) return 'B5Hiring';
+  if (k === 'candidates_shared') return 'B3People';
+  if (k === 'vacancy_confirmed') return 'B8Setup';
   if (k.startsWith('joining_') || k === 'claim_decided' || k === 'replacement_found' || k === 'replacement_cancelled') return 'B6Staff';
   return null;
 }

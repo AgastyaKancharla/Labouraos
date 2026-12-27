@@ -132,7 +132,21 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist, { withoutCode
             { purpose: 'agreement_terms', required: true, title: 'Terms', description: 'I agree to the terms.' },
             { purpose: 'promotions', required: false, title: 'Offers', description: 'Send me offers (optional).' },
           ]
-        : [],
+        : key === 'business_agreement'
+          ? [
+              { purpose: 'agreement_terms', required: true, title: 'I agree to the Business Hiring Agreement', description: 'I had the chance to read all of it, with the two ways to pay, the replacement rules and the no-bypass rule.' },
+              { purpose: 'agreement_authority', required: true, title: 'I am the owner', description: 'I own this business, or I have the right to agree for it.' },
+              { purpose: 'call_recording', required: true, title: 'Record my calls', description: 'Laboura may record my calls with Laboura, and the calls it connects with workers, to check quality and settle complaints.' },
+            ]
+          : [],
+    ...(key === 'business_agreement'
+      ? {
+          signupPermissions: [
+            { purpose: 'business_matching', required: true, title: 'Use my details', description: 'Laboura may use my business details, my name and my mobile number to find people who fit, fix interviews and take payments.' },
+            { purpose: 'business_profile_sharing', required: true, title: 'Show my business', description: 'Laboura may show my kind of business and area to job seekers. They see the name, the address and who to ask for only after an interview is fixed. They never see my number.' },
+          ],
+        }
+      : {}),
   });
   const refreshPayment = () => {
     if (paidAt && Date.now() - paidAt > 4000 && reg.payment.state !== 'confirmed') {
@@ -357,9 +371,10 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist, { withoutCode
         signed = { signedAt: new Date().toISOString(), signedName };
         return { signedAt: signed.signedAt };
       }),
-    signAgreementWithoutCode: (token, signedName) =>
+    signAgreementWithoutCode: (token, signedName, textHash) =>
       wait(() => {
-        if (!ownerPhotos.selfie || !ownerPhotos.shop) throw new ApiError({ status: 400, messages: ['Take both photos first'], body: { statusCode: 400, code: 'OWNER_PHOTOS_REQUIRED', message: 'Take both photos first' } });
+        // Signed at the sign-up in the app: the shop check comes later, so no photos are asked here.
+        if (!textHash && (!ownerPhotos.selfie || !ownerPhotos.shop)) throw new ApiError({ status: 400, messages: ['Take both photos first'], body: { statusCode: 400, code: 'OWNER_PHOTOS_REQUIRED', message: 'Take both photos first' } });
         report(token, 'agreement_signed');
         signed = { signedAt: new Date().toISOString(), signedName };
         return { signedAt: signed.signedAt };

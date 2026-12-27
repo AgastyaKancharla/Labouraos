@@ -16,7 +16,7 @@ import { asTyped, t2 } from '../i18n';
 import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Grid, Icon, Input, NOTE_FG, Note, Num, Row, Seg, Stepper, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Grid, Icon, Input, NOTE_FG, Need, Note, Num, Row, Seg, Stepper, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { LoadingBody, PAY_OFF_TEXT } from './accountParts';
 import { STARTS, startChoiceOf, startDate } from './jobSeekerForm';
 import { useMeetingsOn, usePaySwitch } from './payParts';
@@ -31,11 +31,11 @@ export type Translate = Parameters<typeof errorText>[0];
 // ------------------------------------------------------------------ plain words
 
 export const VACANCY_WORDS: Record<VacancyStatus, { pill: string; tone: Tone }> = {
-  draft: { pill: 'Not open yet', tone: 'amber' },
-  awaiting_otp: { pill: 'Waiting to be confirmed', tone: 'amber' },
+  draft: { pill: 'Not live yet', tone: 'amber' },
+  awaiting_otp: { pill: 'Not live yet', tone: 'amber' },
   // Confirmed by the business and with Laboura. It is not called open, and nothing here says that anyone waits for the team.
   waiting_for_visit: { pill: 'Confirmed', tone: 'blue' },
-  open: { pill: 'Open', tone: 'green' },
+  open: { pill: 'Live', tone: 'green' },
   filled: { pill: 'Filled', tone: 'blue' },
   closed: { pill: 'Closed', tone: 'grey' },
   being_checked: { pill: 'Being checked by Laboura', tone: 'amber' },
@@ -52,28 +52,23 @@ export function shownStatus(status: VacancyStatus, home: BusinessHome | null, me
 }
 
 /**
- * A vacancy the business typed but has not opened yet (pay under the legal minimum needs the owner's tick, or it left
+ * A vacancy the business typed but has not made live yet (pay under the legal minimum needs the owner's tick, or it left
  * the page half way): nobody sees it, so it is said on Home, People and Hiring, with the one button that opens it.
  */
-export function NotOpenYet({ home, testID }: { home: BusinessHome | null; testID: string }) {
+export function NotLiveYet({ trade, testID }: { trade: string | null; testID: string }) {
   const nav = useNav();
-  const waiting = (home?.vacancies ?? []).filter((v) => v.status === 'draft');
-  if (waiting.length === 0) return null;
-  const only = waiting.length === 1 ? waiting[0]?.trade : null;
   return (
-    <Card variant="focus" tone="due" gap={12} testID={testID}>
+    <Card variant="focus" tone="due" gap={14} testID={testID}>
       <Row gap={12} align="flex-start">
         <Tile tone="orange">
           <Icon d={ic.lock} size={22} color={tileFg('orange')} sw={2} />
         </Tile>
         <Col gap={4} grow>
-          <Txt v="title">{only ? t2('Your {work} vacancy is not open yet', { work: t2(only) }) : 'Your vacancies are not open yet'}</Txt>
-          <Txt v="small" muted>
-            Open it with your PIN. Then you see the people who suit it.
-          </Txt>
+          <Txt v="title">{trade ? t2('Your {work} vacancy is not live yet', { work: t2(trade) }) : 'Your vacancies are not live yet'}</Txt>
+          <Txt v="small" muted>No one can see it. Make it live to find people.</Txt>
         </Col>
       </Row>
-      <Btn label="Open my vacancy" size="lg" onPress={() => nav.go('B8Setup', { open: '1' })} testID={`${testID}-go`} />
+      <Btn label="Make it live" size="lg" onPress={() => nav.go('B8Setup', { open: '1' })} testID={`${testID}-go`} />
     </Card>
   );
 }
@@ -245,6 +240,7 @@ export function PinConfirm({ onConfirm, label, disabled, testID }: PinConfirmPro
   const { t } = useI18n();
   const mode = useSignInMode();
   const [pin, setPin] = useState('');
+  const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -262,9 +258,10 @@ export function PinConfirm({ onConfirm, label, disabled, testID }: PinConfirmPro
   const go = async () => {
     if (busy || disabled) return;
     if (pin.length !== 4) {
-      setError('Type your 4-digit PIN.');
+      setTries((n) => n + 1);
       return;
     }
+    setTries(0);
     const proof: OtpProof = { requestId: PIN_PROOF, code: pin };
     setPin('');
     setBusy(true);
@@ -287,6 +284,7 @@ export function PinConfirm({ onConfirm, label, disabled, testID }: PinConfirmPro
         keyboardType="number-pad"
         secure
         maxLength={4}
+        bad={pin.length !== 4 && tries}
         testID={`${testID}-pin`}
       />
       <Btn label={busy ? 'Checking…' : label} variant={busy || disabled ? 'dis' : 'primary'} onPress={() => void go()} testID={`${testID}-go`} />
@@ -331,7 +329,7 @@ export function ShiftPick({ profileId, value, onChange, testID }: ShiftPickProps
   const [name, setName] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
-  const [tried, setTried] = useState(false);
+  const [tries, setTries] = useState(0);
   const add = useMutation({
     mutationFn: (input: { name: string; startTime: string; endTime: string }) => api.addShift(profileId, input),
     onSuccess: (shift) => {
@@ -339,7 +337,7 @@ export function ShiftPick({ profileId, value, onChange, testID }: ShiftPickProps
       setName('');
       setStart('');
       setEnd('');
-      setTried(false);
+      setTries(0);
       setAdding(false);
       onChange(shift.id);
     },
@@ -351,7 +349,7 @@ export function ShiftPick({ profileId, value, onChange, testID }: ShiftPickProps
   const showForm = adding || (shifts.isSuccess && list.length === 0);
   const save = () => {
     if (add.isPending) return;
-    setTried(true);
+    setTries((n) => n + 1);
     if (!name.trim() || !startTime || !endTime || startTime === endTime) return;
     add.mutate({ name: name.trim(), startTime, endTime });
   };
@@ -389,14 +387,14 @@ export function ShiftPick({ profileId, value, onChange, testID }: ShiftPickProps
       )}
       {showForm ? (
         <Col gap={8}>
-          <Input label="Shift name" placeholder="Morning" value={name} onChangeText={setName} maxLength={40} testID={`${testID}-name`} />
+          <Input label="Shift name" placeholder="Morning" value={name} onChangeText={setName} maxLength={40} bad={!name.trim() && tries} testID={`${testID}-name`} />
           <Grid cols={2}>
-            <Input label="Starts at" placeholder="7 am" value={start} onChangeText={setStart} maxLength={8} testID={`${testID}-start`} />
-            <Input label="Ends at" placeholder="3 pm" value={end} onChangeText={setEnd} maxLength={8} testID={`${testID}-end`} />
+            <Input label="Starts at" placeholder="7 am" value={start} onChangeText={setStart} maxLength={8} bad={!startTime && tries} testID={`${testID}-start`} />
+            <Input label="Ends at" placeholder="3 pm" value={end} onChangeText={setEnd} maxLength={8} bad={(!endTime || endTime === startTime) && tries} testID={`${testID}-end`} />
           </Grid>
-          {tried && (!name.trim() || !startTime || !endTime || startTime === endTime) ? (
+          {tries > 0 && ((start.trim() !== '' && !startTime) || (end.trim() !== '' && !endTime) || (startTime !== null && startTime === endTime)) ? (
             <Txt v="tiny" color={C.redText} w={600} testID={`${testID}-invalid`}>
-              Add a name and real start and end times, like 7 am and 3 pm.
+              Type the times like 7 am and 3 pm.
             </Txt>
           ) : null}
           {add.isError ? (
@@ -586,6 +584,8 @@ interface VacancyFieldsFormProps {
   today: string;
   /** The number of the first question (after "Which work?" it is 2). */
   first?: number;
+  /** What still needs an answer turns red: 0, or how many times Save was tapped. */
+  tries?: number;
   testID: string;
 }
 
@@ -602,7 +602,7 @@ export function Ask({ n, label }: { n: number; label: string }) {
 }
 
 /** How many people, the pay, the shift, the start, the experience and a note: the answers the server takes for a vacancy. */
-export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, usualPay, usual = null, today, first = 1, testID }: VacancyFieldsFormProps) {
+export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, usualPay, usual = null, today, first = 1, tries = 0, testID }: VacancyFieldsFormProps) {
   const period = PERIODS.find((p) => p.value === value.salaryPeriod)?.label ?? 'Each month';
   const start = startChoiceOf(value.startDate, today);
   const below = belowMinimum(value, legalMinimumPaise);
@@ -630,8 +630,8 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
         }}
       />
       <Grid cols={2}>
-        <Input label={value.salaryPeriod === 'daily' ? 'Pay from (₹ a day)' : 'Pay from (₹ a month)'} value={paiseTyped(value.salaryMinPaise)} onChangeText={(text) => onChange({ salaryMinPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} testID={`${testID}-pay-from`} />
-        <Input label="Pay up to (optional)" value={paiseTyped(value.salaryMaxPaise)} onChangeText={(text) => onChange({ salaryMaxPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} testID={`${testID}-pay-to`} />
+        <Input label={value.salaryPeriod === 'daily' ? 'Pay from (₹ a day)' : 'Pay from (₹ a month)'} value={paiseTyped(value.salaryMinPaise)} onChangeText={(text) => onChange({ salaryMinPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} bad={!value.salaryMinPaise && tries} testID={`${testID}-pay-from`} />
+        <Input label="Pay up to (optional)" value={paiseTyped(value.salaryMaxPaise)} onChangeText={(text) => onChange({ salaryMaxPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} wrong={tries > 0 && value.salaryMinPaise && value.salaryMaxPaise && value.salaryMaxPaise < value.salaryMinPaise ? 'This is less than "Pay from".' : null} testID={`${testID}-pay-to`} />
       </Grid>
       {usualPay ? (
         <Txt v="tiny" muted>
@@ -646,26 +646,32 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
               {t2('This pay is below the legal minimum wage. The legal minimum for this work is about {amount} a month. You are the employer and must pay at least the legal minimum wage, PF and ESI.', { amount: rupees(legalMinimumPaise) })}
             </Txt>
           </Note>
-          <Tick on={value.ownerTold} onPress={() => onChange({ ownerTold: !value.ownerTold })}>
+          <Tick on={value.ownerTold} warn={!value.ownerTold && tries > 0} onPress={() => onChange({ ownerTold: !value.ownerTold })}>
             I know the legal minimum wage
           </Tick>
         </Col>
       ) : null}
       <Ask n={first + 2} label="Shift and timing" />
-      <ShiftPick profileId={profileId} value={value.shiftId} onChange={(shiftId) => onChange({ shiftId })} testID={`${testID}-shift`} />
+      <Need on={!value.shiftId && tries} testID={`${testID}-shift-red`}>
+        <ShiftPick profileId={profileId} value={value.shiftId} onChange={(shiftId) => onChange({ shiftId })} testID={`${testID}-shift`} />
+      </Need>
       <Ask n={first + 3} label="When should they start?" />
-      <StartPick value={value.startDate} today={today} onChange={(startDate) => onChange({ startDate })} />
+      <Need on={!value.startDate && tries} testID={`${testID}-start-red`}>
+        <StartPick value={value.startDate} today={today} onChange={(startDate) => onChange({ startDate })} />
+      </Need>
       {value.startDate && !start ? (
         <Txt v="tiny" muted testID={`${testID}-start-now`}>
           {t2('Start date now: {date}. Pick one above to change it.', { date: formatDateKey(value.startDate) })}
         </Txt>
       ) : null}
       <Ask n={first + 4} label="Experience needed" />
-      <Row wrap gap={8}>
-        {EXPERIENCE_NEEDED.map((x) => (
-          <Chip key={x.value} label={EXPERIENCE_WORDS[x.value]} on={value.experience === x.value} onPress={() => onChange({ experience: x.value })} />
-        ))}
-      </Row>
+      <Need on={!value.experience && tries} testID={`${testID}-experience-red`}>
+        <Row wrap gap={8}>
+          {EXPERIENCE_NEEDED.map((x) => (
+            <Chip key={x.value} label={EXPERIENCE_WORDS[x.value]} on={value.experience === x.value} onPress={() => onChange({ experience: x.value })} />
+          ))}
+        </Row>
+      </Need>
       <Input
         label="Anything else the person should know (optional)"
         placeholder="Food, stay, weekly off…"

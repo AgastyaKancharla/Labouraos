@@ -26,7 +26,8 @@ import { formatDayIst, formatStampIst } from '../i18n/format';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, Txt, ic, tall, tileFg, type Tone } from '../ui';
+import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, Txt, ic, tall, tileFg, type Marked, type Tone } from '../ui';
+import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, amountText } from './accountParts';
 
 /**
@@ -103,14 +104,17 @@ interface SearchFieldProps {
   value: string;
   onChangeText: (text: string) => void;
   onFocus?: () => void;
+  /** Still needs an answer: the box is red. */
+  bad?: Marked;
   testID?: string;
 }
 
 /** The design's search field: `.inp` with the search icon inside and a blue edge. */
-export function SearchField({ label, placeholder, value, onChangeText, onFocus, testID }: SearchFieldProps) {
+export function SearchField({ label, placeholder, value, onChangeText, onFocus, bad = false, testID }: SearchFieldProps) {
+  const spot = useShowWhen(bad);
   return (
-    <View style={styles.search}>
-      <Icon d={ic.search} size={20} color={C.blue} sw={2} />
+    <View ref={spot} collapsable={false} style={[styles.search, bad ? styles.searchRed : null]} testID={bad && testID ? `${testID}-red` : undefined}>
+      <Icon d={ic.search} size={20} color={bad ? C.red : C.blue} sw={2} />
       <TextInput testID={testID} accessibilityLabel={t2(label)} value={value} onChangeText={onChangeText} onFocus={onFocus} placeholder={t2(placeholder)} placeholderTextColor="#6B7CA0" style={styles.searchInput} />
     </View>
   );
@@ -157,13 +161,15 @@ interface SalaryCardProps {
   usual?: { minPaise: number; maxPaise: number; work: string } | null;
   /** Where the first tap on + or − starts: the pay hoped for starts at the lowest one, never under it. */
   from?: number | null;
+  bad?: Marked;
+  wrong?: string | null;
   testID: string;
 }
 
 const RUPEE = 100;
 
 /** The design's salary card: − and + around the amount, which can also be typed, over the bar of the usual pay. */
-export function SalaryCard({ label, paise, onChange, daily, usual = null, from = null, testID }: SalaryCardProps) {
+export function SalaryCard({ label, paise, onChange, daily, usual = null, from = null, bad = false, wrong = null, testID }: SalaryCardProps) {
   const step = (daily ? 50 : 1000) * RUPEE;
   const start = from ?? usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
   const move = (by: number) => onChange(paise === null ? start : Math.max(step, Math.min(999_999 * RUPEE, paise + by)));
@@ -173,7 +179,7 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, from =
       <Row gap={10} align="flex-end">
         <IconBtn d="M5 12h14" label={t2('Lower: {what}', { what: t2(label) })} onPress={() => move(-step)} light />
         <Col grow>
-          <Input label={label} prefix="₹" value={paise ? String(Math.round(paise / RUPEE)) : ''} onChangeText={(text) => onChange(typedPaise(text))} keyboardType="number-pad" maxLength={6} testID={testID} />
+          <Input label={label} prefix="₹" value={paise ? String(Math.round(paise / RUPEE)) : ''} onChangeText={(text) => onChange(typedPaise(text))} keyboardType="number-pad" maxLength={6} bad={bad} wrong={wrong} testID={testID} />
         </Col>
         <IconBtn d={ic.plus} label={t2('Raise: {what}', { what: t2(label) })} onPress={() => move(step)} light />
       </Row>
@@ -1632,6 +1638,7 @@ const styles = StyleSheet.create({
   pickOn: { borderColor: C.blue, backgroundColor: C.blue },
   pickTick: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
   search: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  searchRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },
   searchInput: { flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
   idWrap: { borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
   idCard: { borderRadius: 22, overflow: 'hidden' },

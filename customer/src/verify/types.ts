@@ -130,6 +130,8 @@ export interface LegalDocument {
   bodyHtml: string;
   hash: string;
   consents: LegalTick[];
+  /** Business sign-up in the app: what Laboura may use, asked apart from the agreement. */
+  signupPermissions?: LegalTick[];
 }
 
 export interface PaymentPage {

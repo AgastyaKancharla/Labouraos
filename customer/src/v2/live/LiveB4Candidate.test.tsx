@@ -56,7 +56,7 @@ describe('one connected person (LiveB4Candidate)', () => {
   it('how it goes on: with paid interviews but no payment in the app, nothing speaks of paying', async () => {
     const config = async () => ({ ...(await configWith(true)()), appInterviews: true });
     await show(fakeApi({ config, suitablePeople: async () => peoplePage() }));
-    expect(await screen.findByTestId('b4-how')).toHaveTextContent(/You tap Interested. It is free.*pick the times for the interview under Hiring/);
+    expect(await screen.findByTestId('b4-how')).toHaveTextContent(/You tap Interested. It is free.*pick the times for the interview under Interviews/);
     expect(screen.queryByText(/\bfee\b|\bpay\b|paid|GST/i)).toBeNull();
   });
 
@@ -64,7 +64,7 @@ describe('one connected person (LiveB4Candidate)', () => {
     const api = serverWith();
     await show(api);
     await fireEvent.press(await screen.findByTestId('b4-interested'));
-    expect(await screen.findByTestId('b4-state')).toHaveTextContent(/We told this person. If they also say yes, the next step shows under Hiring./);
+    expect(await screen.findByTestId('b4-state')).toHaveTextContent(/We told this person. If they also say yes, they show under Interviews./);
     expect(api.sayInterestedInPerson.mock.calls).toEqual([['p-biz', 'v-1', 'ref-1']]);
     await waitFor(() => expect(api.suitablePeople).toHaveBeenCalledTimes(2));
     await fireEvent.press(screen.getByTestId('b4-take-back'));
@@ -74,9 +74,9 @@ describe('one connected person (LiveB4Candidate)', () => {
 
   it('when the person was interested already, both said yes and nothing is left to press', async () => {
     await show(serverWith({ interest: 'other_side' }));
-    expect(await screen.findByTestId('b4-state')).toHaveTextContent(/This person is interested in your vacancy/);
+    expect(await screen.findByTestId('b4-state')).toHaveTextContent(/This person wants this job/);
     await fireEvent.press(screen.getByTestId('b4-interested'));
-    await waitFor(() => expect(screen.getByTestId('b4-state')).toHaveTextContent('Both said yesPick the interview time under Hiring.'));
+    await waitFor(() => expect(screen.getByTestId('b4-state')).toHaveTextContent('Both said yesPick the interview time under Interviews.'));
     expect(screen.queryByTestId('b4-interested')).toBeNull();
     expect(screen.queryByTestId('b4-take-back')).toBeNull();
   });

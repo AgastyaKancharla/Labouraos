@@ -21,7 +21,7 @@ import { asTyped, t2 } from '../i18n';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, TickMissing, Tile, Txt, ic } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid, Need, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, TickMissing, Tile, Txt, ic } from '../ui';
 import { PlacePicker } from './placePicker';
 import { RealMap } from './RealMap';
 import { AskForCall, RegisteredBefore } from './accountParts';
@@ -155,7 +155,9 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const [q, setQ] = useState('');
   const [allWork, setAllWork] = useState(false);
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
-  const [tried, setTried] = useState(false);
+  /** How many times Continue or Join was tapped on this step with something still missing: those boxes are red. */
+  const [tries, setTries] = useState(0);
+  const tried = tries > 0;
   const [note, setNote] = useState<StepNote | null>(null);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState<{ card: SeekerCard; permission: boolean } | null>(null);
@@ -175,6 +177,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const setRows = (next: TradeRow[]) => setDraft((d) => ({ ...d, trades: tradeRows(next) }));
   const move = (to: number) => {
     setNote(null);
+    setTries(0);
     setStep(to);
   };
 
@@ -186,11 +189,14 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
     setUnder(false);
     setNote(null);
     if (!dobUsable(key, today)) {
-      setNote({ step: STEP.age, text: 'Please enter your full date of birth: day, month and year.' });
+      setTries((n) => n + 1);
+      // All three are there and there is no such day: only that needs words.
+      if (dob.day && dob.month && dob.year.length === 4) setNote({ step: STEP.age, text: 'There is no such date. Please check the day, the month and the year.' });
       return;
     }
     // The same date that already passed: no second check.
     if (draft.ageConfirmed && draft.dateOfBirth === key) {
+      setTries(0);
       setStep(STEP.work);
       return;
     }
@@ -209,6 +215,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
     }
     if (check === 'ok') {
       setDraft((d) => ({ ...d, dateOfBirth: key, ageConfirmed: true }));
+      setTries(0);
       setStep(STEP.work);
     } else {
       // Nothing about a minor is kept on the phone.
@@ -306,14 +313,14 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const send = async (): Promise<void> => {
     if (sending) return;
     if (!ready) {
-      setTried(true);
+      setTries((n) => n + 1);
       return;
     }
     // Every step once more: nothing goes out with an answer missing.
     const missing = firstProblem(draft, today);
     if (missing) {
-      setNote(missing);
       setStep(missing.step);
+      setTries(1);
       return;
     }
     setSending(true);
@@ -381,9 +388,8 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       void confirmAge();
       return;
     }
-    const text = stepProblem(step, draft, today);
-    if (text) {
-      setNote({ step, text });
+    if (stepProblem(step, draft, today)) {
+      setTries((n) => n + 1);
       return;
     }
     move(step + 1);
@@ -398,6 +404,9 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   const progress = Math.round((Math.min(step + 1, 10) / 10) * 100);
   const shown = note && note.step === step ? note : null;
   const supportPhone = support.phone;
+  /** The whole step asks one thing and it is not answered. */
+  const bad = (name: 'work' | 'travel' | 'languages') => step === STEP[name] && stepProblem(step, draft, today) !== null && tries;
+  const dobDone = dobUsable(dobKey(dob.day, dob.month, dob.year), today);
 
   /** One box done, the next one opens by itself (owner, 26 Dec 2026): date, month, year. "4" can only be the 4th, "1" may become 12. */
   const typeDay = (text: string) => {
@@ -503,13 +512,13 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
         <>
           <Row gap={8} align="flex-start">
             <Col style={{ flex: 10 }}>
-              <Input label="Date" value={dob.day} onChangeText={typeDay} placeholder="DD" keyboardType="number-pad" maxLength={2} testID="j1-dob-day" />
+              <Input label="Date" value={dob.day} onChangeText={typeDay} placeholder="DD" keyboardType="number-pad" maxLength={2} bad={!dobDone && !dob.day && tries} testID="j1-dob-day" />
             </Col>
             <Col style={{ flex: 18 }}>
-              <Select label="Month" options={[]} value={dob.month || 'Choose'} onChange={() => undefined} open={false} onToggle={() => setMonthOpen((open) => !open)} />
+              <Select label="Month" options={[]} value={dob.month || 'Choose'} onChange={() => undefined} open={false} onToggle={() => setMonthOpen((open) => !open)} bad={!dobDone && !dob.month && tries} />
             </Col>
             <Col style={{ flex: 13 }}>
-              <Input label="Year" value={dob.year} onChangeText={typeYear} inputRef={yearBox} placeholder="YYYY" keyboardType="number-pad" maxLength={4} testID="j1-dob-year" />
+              <Input label="Year" value={dob.year} onChangeText={typeYear} inputRef={yearBox} placeholder="YYYY" keyboardType="number-pad" maxLength={4} bad={!dobDone && dob.year.length < 4 && tries} testID="j1-dob-year" />
             </Col>
           </Row>
           {monthOpen ? (
@@ -537,7 +546,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
       {step === STEP.work && options.data ? (
         <>
-          <SearchField label="Search work" placeholder="Type your work: cook, driver…" value={q} onChangeText={setQ} testID="j1-work-search" />
+          <SearchField label="Search work" placeholder="Type your work: cook, driver…" value={q} onChangeText={setQ} bad={bad('work')} testID="j1-work-search" />
           {showWorkList ? (
             <>
               <WorkList trades={trades} typed={q} isOn={(name) => rows.some((row) => row.trade === name)} onPick={(name) => applyTrades(toggleTrade(rows, name))} testPrefix="j1-trade">
@@ -590,7 +599,8 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             const y = row.years;
             const setY = (v: number) => setRows(rows.map((x, at) => (at === i ? { ...x, years: v } : x)));
             return (
-              <Card key={`${row.trade}-${row.otherName}`} gap={12}>
+              <Need key={`${row.trade}-${row.otherName}`} on={y === null && tries} testID={`j1-years-red-${i}`}>
+              <Card gap={12}>
                 <Txt v="h2">{name}</Txt>
                 <Stepper
                   value={y === null ? '–' : y === 0 ? 'New' : String(y)}
@@ -605,6 +615,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                   <Txt v="small" w={600} color={y === 0 ? C.blue : C.navy}>I am new, or less than 1 year</Txt>
                 </Chip>
               </Card>
+              </Need>
             );
           })}
         </>
@@ -618,6 +629,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             setDraft((d) => ({ ...d, ...change({ area: d.area, pincode: d.pincode, pin: d.pin }) }));
             setNote(null);
           }}
+          tries={tries}
           testPrefix="j1"
         />
       ) : null}
@@ -630,11 +642,13 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               {rich('You stay in <b>{area}</b>', { area: draft.area })}
             </Txt>
           </Row>
-          <Grid cols={3} gap={8}>
-            {DISTANCES.map((label) => (
-              <Chip key={label} label={label} on={label === `${draft.travelKm} km`} onPress={() => set('travelKm', Number.parseInt(label, 10))} center style={{ alignSelf: 'stretch' }} />
-            ))}
-          </Grid>
+          <Need on={bad('travel')} testID="j1-travel-red">
+            <Grid cols={3} gap={8}>
+              {DISTANCES.map((label) => (
+                <Chip key={label} label={label} on={label === `${draft.travelKm} km`} onPress={() => set('travelKm', Number.parseInt(label, 10))} center style={{ alignSelf: 'stretch' }} />
+              ))}
+            </Grid>
+          </Need>
           {areaPin ? <RealMap at={{ latitude: areaPin.latitude, longitude: areaPin.longitude }} km={draft.travelKm ?? 1} height={250} label={t2('Map of {area}', { area: draft.area })} testID="j1-travel-map" /> : null}
           {covered ? (
             <Card variant="soft" gap={6} testID="j1-covers">
@@ -654,7 +668,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               <Txt v="h2">{t2('{from} to {to} a month', { from: rupees(usual.minPaise), to: rupees(usual.maxPaise) })}</Txt>
             </Card>
           ) : null}
-          <SalaryCard label="Least pay you will accept" paise={draft.salaryMinPaise} onChange={(paise) => set('salaryMinPaise', paise)} daily={byDay} usual={usual} testID="j1-salary-min" />
+          <SalaryCard label="Least pay you will accept" paise={draft.salaryMinPaise} onChange={(paise) => set('salaryMinPaise', paise)} daily={byDay} usual={usual} bad={!draft.salaryMinPaise && tries} testID="j1-salary-min" />
           {usual && (draft.salaryMinPaise ?? 0) > usual.maxPaise ? (
             <Note tone="bad">
               <Col gap={8}>
@@ -665,7 +679,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               </Col>
             </Note>
           ) : null}
-          <SalaryCard label="Pay you would like" from={draft.salaryMinPaise} paise={draft.salaryMaxPaise} onChange={(paise) => set('salaryMaxPaise', paise)} daily={byDay} testID="j1-salary-max" />
+          <SalaryCard label="Pay you would like" from={draft.salaryMinPaise} paise={draft.salaryMaxPaise} onChange={(paise) => set('salaryMaxPaise', paise)} daily={byDay} bad={!draft.salaryMaxPaise && tries} wrong={tried && draft.salaryMinPaise && draft.salaryMaxPaise && draft.salaryMaxPaise < draft.salaryMinPaise ? 'This is less than your least pay.' : null} testID="j1-salary-max" />
           {usual && (draft.salaryMinPaise ?? 0) <= usual.maxPaise && (draft.salaryMaxPaise ?? 0) > usual.maxPaise ? (
             <Txt v="small" muted testID="j1-like-high">Only a few businesses pay this much. We also show you jobs from your least pay up.</Txt>
           ) : null}
@@ -675,6 +689,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
       {step === STEP.when && options.data ? (
         <>
           <Txt v="lbl">Shift</Txt>
+          <Need on={!SHIFTS.some(([, , value]) => value === draft.shift) && tries} testID="j1-shift-red">
           <Grid cols={2} gap={8}>
             {SHIFTS.map(([label, sub, value]) => (
               <Chip key={value} label={label} block on={draft.shift === value} onPress={() => set('shift', value)} style={{ minHeight: 60 }}>
@@ -685,14 +700,17 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               </Chip>
             ))}
           </Grid>
+          </Need>
           <Txt v="lbl">When can you start?</Txt>
+          <Need on={!startChoiceOf(draft.availableFrom, today) && tries} testID="j1-start-red">
           <Grid cols={2} gap={8}>
             {STARTS.map((label) => (
               <Chip key={label} label={label} on={startChoiceOf(draft.availableFrom, today) === label} onPress={() => set('availableFrom', startDate(label, today))} center style={{ alignSelf: 'stretch' }} />
             ))}
           </Grid>
+          </Need>
           <Txt v="lbl">Kind of job</Txt>
-          <Col gap={8}>
+          <Need on={!draft.jobType && tries} gap={8} testID="j1-kind-red">
             {JOB_TYPES.map(([label, sub, value]) => (
               <Chip key={value} label={label} block on={draft.jobType === value} onPress={() => set('jobType', value)} style={{ minHeight: 60 }}>
                 <Col grow>
@@ -701,14 +719,15 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                 </Col>
               </Chip>
             ))}
-          </Col>
+          </Need>
         </>
       ) : null}
 
       {step === STEP.you && options.data ? (
         <>
-          <Input label="Full name, as on your ID card" value={draft.fullName} onChangeText={(text) => set('fullName', text)} testID="j1-name" />
+          <Input label="Full name, as on your ID card" value={draft.fullName} onChangeText={(text) => set('fullName', text)} bad={draft.fullName.trim().length < 2 && tries} testID="j1-name" />
           <Txt v="lbl">Gender</Txt>
+          <Need on={!draft.gender && tries} testID="j1-gender-red">
           <Seg
             options={GENDERS.map(([label]) => label)}
             value={labelOf(GENDERS, draft.gender)}
@@ -717,11 +736,14 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
               if (gender) set('gender', gender);
             }}
           />
+          </Need>
         </>
       ) : null}
 
       {step === STEP.languages && options.data ? (
-        <LanguagePicker values={draft.languagesSpoken} onChange={(next) => set('languagesSpoken', next)} />
+        <Need on={bad('languages')} testID="j1-languages-red">
+          <LanguagePicker values={draft.languagesSpoken} onChange={(next) => set('languagesSpoken', next)} />
+        </Need>
       ) : null}
 
       {step === STEP.permission && options.data ? (

@@ -42,9 +42,8 @@ export function JobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void 
   const when = [hoursWords(job.workingHours), job.weeklyOff ? t2('Weekly off: {day}', { day: t2(job.weeklyOff) }) : null].filter(Boolean).join(' · ');
   const pay = payRange(job);
   const shift = shiftName(job.shift);
-  const theirs = job.interest === 'other_side';
   return (
-    <Card gap={0} onPress={onOpen} style={[styles.job, { borderLeftColor: theirs ? C.orange : C.blue }]} testID={`j3-job-${job.id}`}>
+    <Card gap={0} onPress={onOpen} style={styles.job} testID={`j3-job-${job.id}`}>
       <Col gap={6} style={styles.top}>
         <InterestPill interest={job.interest} full />
         <Between align="flex-end" style={styles.wrap}>
@@ -189,7 +188,7 @@ const styles = StyleSheet.create({
   wrap: { flexWrap: 'wrap' },
   count: { maxWidth: 200 },
   empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 },
-  job: { padding: 0, overflow: 'hidden', borderLeftWidth: 6 },
+  job: { padding: 0, overflow: 'hidden' },
   top: { paddingTop: 12, paddingHorizontal: 14, paddingBottom: 10 },
   bottom: { paddingVertical: 10, paddingHorizontal: 14 },
   km: { borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10, backgroundColor: C.blue100 },

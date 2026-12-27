@@ -188,7 +188,8 @@ describe('the connected Alerts (LiveX1Alerts)', () => {
     expect(alertScreen('payout_paid', 'referral_partner', jobs)).toBe('R2Home');
     expect(alertScreen('payout_paid', 'referral_partner')).toBe('R4Payouts');
     expect(alertScreen('referral_joined', 'referral_partner')).toBe('R4Payouts');
-    expect(alertScreen('candidates_shared', 'business')).toBe('B5Hiring');
+    expect(alertScreen('candidates_shared', 'business')).toBe('B3People');
+    expect(alertScreen('vacancy_confirmed', 'business')).toBe('B8Setup');
     expect(alertScreen('interview_reminder_soon', 'business')).toBe('B5Hiring');
     expect(alertScreen('joining_confirmed', 'business')).toBe('B6Staff');
     expect(alertScreen('visit_booked', 'business')).toBe('B2Home');

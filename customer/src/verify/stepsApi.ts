@@ -70,7 +70,7 @@ export interface StepsApi {
   agreementSigned(token: string): Promise<{ signedAt: string; signedName: string; businessName: string }>;
   signAgreement(token: string, otpRequestId: string, otpCode: string, signedName: string): Promise<{ signedAt: string }>;
   /** The same signature when the link opened without a code (the page gate is open). */
-  signAgreementWithoutCode(token: string, signedName: string): Promise<{ signedAt: string }>;
+  signAgreementWithoutCode(token: string, signedName: string, textHash?: string): Promise<{ signedAt: string }>;
   /** Rev 211: the owner's live selfie, then the shop photo with the phone's place — before signing. */
   agreementOwnerPhoto(token: string, kind: 'selfie' | 'shop', photo: PhotoFile, place?: PhotoPlace, shopKind?: ShopPhotoKind): Promise<{ ownerPhotos: OwnerPhotoState }>;
 
@@ -171,8 +171,9 @@ export function liveStepsApi(baseUrl: string, fetchImpl?: typeof fetch): StepsAp
     // v1.1 "Signing by OTP": terms, authority and call recording — three ticks.
     signAgreement: (token, otpRequestId, otpCode, signedName) =>
       api.post('/consent/submit', { token, otpRequestId, otpCode, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] }, pub(token)),
-    signAgreementWithoutCode: (token, signedName) =>
-      api.post('/consent/submit', { token, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] }, pub(token)),
+    signAgreementWithoutCode: (token, signedName, textHash) =>
+      // `textHash`: the text shown at the sign-up, before this link was made; the server signs no other text.
+      api.post('/consent/submit', { token, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'], ...(textHash ? { textHash } : {}) }, pub(token)),
     agreementOwnerPhoto: (token, kind, photo, place = {}, shopKind) => {
       const fields: Record<string, string> = { kind };
       if (shopKind) fields.shopVariant = SHOP_VARIANT[shopKind];

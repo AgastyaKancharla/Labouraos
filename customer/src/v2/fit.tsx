@@ -26,8 +26,14 @@ export const scroll = { up: (scroller: Scroller | null) => scroller?.scrollTo({ 
 type Spot = ComponentRef<typeof View>;
 const Reveal = createContext<(spot: Spot) => void>(() => {});
 
+/**
+ * How a page marks what still needs an answer: false, or how many times the person tapped the button without it. A new tap
+ * brings the first marked box into sight again.
+ */
+export type Marked = boolean | number;
+
 /** Brings a box that still needs an answer into sight the moment it is marked; of several, the first one on the page. */
-export function useShowWhen(marked: boolean) {
+export function useShowWhen(marked: Marked) {
   const spot = useRef<Spot>(null);
   const reveal = useContext(Reveal);
   useEffect(() => {

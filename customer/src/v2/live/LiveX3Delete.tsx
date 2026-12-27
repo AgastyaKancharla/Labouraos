@@ -210,7 +210,7 @@ export default function LiveX3Delete() {
                   </Txt>
                 </Note>
               ) : null}
-              <Card gap={8} style={{ borderLeftWidth: 6, borderLeftColor: C.red }}>
+              <Card gap={8}>
                 <Txt v="h2">This asks Laboura to delete your account</Txt>
                 <Txt v="small" muted>You can do this any time. Please read what happens first.</Txt>
               </Card>

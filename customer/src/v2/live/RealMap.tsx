@@ -152,6 +152,12 @@ export function RealMap({ at, km = null, onMove, height = 220, label, testID }: 
           <Icon d="M5 12h14" size={20} color={C.navy} sw={2.4} />
         </Pressable>
       </View>
+      {config.data?.map?.google === true ? (
+        // Google asks that its name stands on its map as it is, in every language.
+        <View pointerEvents="none" style={styles.google}>
+          <Text style={styles.googleText}>Google Maps</Text>
+        </View>
+      ) : null}
       <View pointerEvents="none" style={styles.credit}>
         <Text style={styles.creditText}>{source.credit}</Text>
       </View>
@@ -168,6 +174,8 @@ const styles = StyleSheet.create({
   zoom: { position: 'absolute', right: 10, top: 10, borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, overflow: 'hidden' },
   zoomBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   zoomLine: { height: 1, backgroundColor: C.line },
+  google: { position: 'absolute', left: 8, bottom: 4 },
+  googleText: { fontFamily: fonts.body700, fontSize: 13, color: '#3C4043', textShadowColor: '#FFFFFF', textShadowRadius: 3 },
   credit: { position: 'absolute', right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.85)', paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 6 },
   creditText: { fontFamily: fonts.body600, fontSize: 10, color: '#33415F' },
 });

@@ -13,7 +13,7 @@ import type {
   JobSeekerForm,
   Language,
   OtpProof,
-  FoundProfile, Pin, Place,
+  FoundProfile, FoundShop, Pin, Place, ShopHit,
   OtpSent,
   PinStart,
   PhoneVerified,
@@ -99,6 +99,9 @@ export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsAp
   places(query: string, near: Pin | null): Promise<Place[]>;
   /** The known areas around a point, nearest first (up to 20 km). [] from a server without the list. */
   placesAround(point: Pin): Promise<{ name: string; km: number }[]>;
+  /** Shops on Google by name, near ones first. Null: the search is not working now. */
+  findShops(text: string, sessionToken: string, near: Pin | null): Promise<ShopHit[] | null>;
+  pickShop(placeId: string, sessionToken: string): Promise<FoundShop>;
   /** The Contact page's chat (contract 28): always my own. */
   chat(): Promise<ChatPage>;
   chatUnread(): Promise<number>;

@@ -130,8 +130,9 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
   const api = useCustomerApi();
   const client = useQueryClient();
   const { t } = useI18n();
-  const [place, setPlace] = useState<ShopPlace | null>(null);
-  const [placeName, setPlaceName] = useState('');
+  // Picked at the sign-up: he only checks the name and takes the photo.
+  const [place, setPlace] = useState<ShopPlace | null>(data.placeName ? { samePlace: true } : null);
+  const [placeName, setPlaceName] = useState(data.placeName ?? '');
   const save = (next: ShopCheck) => {
     client.setQueryData(shopCheckKey(profileId), next);
     void client.invalidateQueries({ queryKey: ['meeting-plans', profileId] });
@@ -164,7 +165,7 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
     <Col gap={14}>
       {place ? null : said}
       {place || why ? null : <Note tone="info">Why this photo? It shows that your shop is real, so workers can trust it.</Note>}
-      <ShopStep n={1} label="Find your shop on Google Maps" />
+      <ShopStep n={1} label={place ? 'Your shop on Google Maps' : 'Find your shop on Google Maps'} />
       {place ? (
         <List>
           <Li left={<Tile small tone="green"><Icon d={ic.pin} size={18} color={tileFg('green')} sw={2} /></Tile>} title={placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />

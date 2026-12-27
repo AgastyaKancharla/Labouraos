@@ -28,7 +28,9 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
-import { FitScroll, useShowWhen } from './fit';
+import { FitScroll, useShowWhen, type Marked } from './fit';
+
+export type { Marked } from './fit';
 import { t2, tallScript, trText } from './i18n';
 import { strongParts } from './i18n/emphasis';
 import { ContactDot } from './live/ContactDot';
@@ -832,7 +834,24 @@ export function Stepper({ value, unit, onDown, onUp, downLabel = 'Less', upLabel
   );
 }
 
+/**
+ * A question that still needs an answer turns red (owner, 27 Dec 2026: "just make the boxes which need to be filled red").
+ * This is the frame for a question answered with chips, pictures or a list; a box to type in turns red by itself (`bad`).
+ */
+export function Need({ on, gap = 10, children, testID }: { on: Marked; gap?: number; children?: ReactNode; testID?: string }) {
+  const spot = useShowWhen(on);
+  return (
+    <View ref={spot} collapsable={false} style={[{ gap }, on ? styles.need : null]} accessibilityLabel={on ? t2('This still needs an answer') : undefined} testID={on ? testID : undefined}>
+      {children}
+    </View>
+  );
+}
+
 interface InputProps {
+  /** Still needs an answer: the box is red. */
+  bad?: Marked;
+  /** Typed, but it cannot be right: a few words under the red box. */
+  wrong?: string | null;
   /** The label above the field (`.lbl`). */
   label?: string;
   value: string;
@@ -853,16 +872,19 @@ interface InputProps {
 }
 
 /** `.inp` with its `.lbl`. */
-export function Input({ label, value, onChangeText, placeholder, keyboardType, prefix, readOnly, multiline, secure, maxLength, onFocus, inputRef, testID }: InputProps) {
+export function Input({ label, value, onChangeText, placeholder, keyboardType, prefix, readOnly, multiline, secure, maxLength, onFocus, inputRef, bad = false, wrong = null, testID }: InputProps) {
+  const red = Boolean(bad) || wrong !== null;
+  const spot = useShowWhen(bad);
   return (
-    <Col gap={6}>
-      {label ? <Txt v="lbl">{label}</Txt> : null}
-      <View style={[styles.inp, readOnly ? { backgroundColor: C.soft } : null, multiline ? { height: 110, alignItems: 'flex-start', paddingVertical: 10 } : null]}>
+    <View ref={spot} collapsable={false} style={{ gap: 6 }}>
+      {label ? <Txt v="lbl" color={red ? C.redText : undefined}>{label}</Txt> : null}
+      <View testID={red && testID ? `${testID}-red` : undefined} style={[styles.inp, readOnly ? { backgroundColor: C.soft } : null, multiline ? { height: 110, alignItems: 'flex-start', paddingVertical: 10 } : null, red ? styles.inpRed : null]}>
         {prefix ? <Txt v="small" w={600}>{prefix}</Txt> : null}
         <TextInput
           ref={inputRef}
           testID={testID}
           accessibilityLabel={label || placeholder ? t2(label ?? placeholder ?? '') : undefined}
+          accessibilityHint={bad ? t2('This still needs an answer') : undefined}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder ? t2(placeholder) : undefined}
@@ -876,16 +898,17 @@ export function Input({ label, value, onChangeText, placeholder, keyboardType, p
           style={{ flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0, textAlignVertical: multiline ? 'top' : 'center' }}
         />
       </View>
-    </Col>
+      {wrong ? <Txt v="tiny" color={C.redText} w={600} testID={testID ? `${testID}-wrong` : undefined}>{wrong}</Txt> : null}
+    </View>
   );
 }
 
 /** A `<select>` of the design: the picked value in a field; a tap shows the choices as chips under it. */
-export function Select({ label, options, value, onChange, open, onToggle }: { label?: string; options: readonly string[]; value: string; onChange: (next: string) => void; open: boolean; onToggle: () => void }) {
+export function Select({ label, options, value, onChange, open, onToggle, bad = false }: { bad?: Marked; label?: string; options: readonly string[]; value: string; onChange: (next: string) => void; open: boolean; onToggle: () => void }) {
   return (
     <Col gap={6}>
-      {label ? <Txt v="lbl">{label}</Txt> : null}
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label ? `${t2(label)}: ${t2(value)}` : t2(value)} style={styles.inp}>
+      {label ? <Txt v="lbl" color={bad ? C.redText : undefined}>{label}</Txt> : null}
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label ? `${t2(label)}: ${t2(value)}` : t2(value)} style={[styles.inp, bad ? styles.inpRed : null]}>
         <Txt v="small" w={500} style={{ flex: 1, fontSize: 16 }}>{value}</Txt>
         <Icon d="M6 9l6 6 6-6" size={18} color={C.grey} />
       </Pressable>
@@ -1084,7 +1107,7 @@ export const JS_TABS: readonly TabItem[] = [
 export const BIZ_TABS: readonly TabItem[] = [
   { key: 'home', label: 'Home', d: ic.home, to: 'B2Home' },
   { key: 'people', label: 'People', d: ic.users, to: 'B3People' },
-  { key: 'hiring', label: 'Hiring', d: ic.chat, to: 'B5Hiring', badge: '2' },
+  { key: 'hiring', label: 'Interviews', d: ic.cal, to: 'B5Hiring', badge: '2' },
   { key: 'account', label: 'Account', d: ic.user, to: 'B7Account' },
   CONTACT_TAB,
 ];
@@ -1276,6 +1299,8 @@ const styles = StyleSheet.create({
   segBtn: { flex: 1, minWidth: 0, minHeight: 42, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: C.white, shadowColor: C.navy, shadowOpacity: 0.16, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   inp: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.inputLine, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  inpRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },
+  need: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3', borderRadius: 16, padding: 10 },
   tickRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.white },
   tick: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: '#7385A8', backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
   list: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 18, overflow: 'hidden' },

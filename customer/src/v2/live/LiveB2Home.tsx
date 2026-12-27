@@ -4,23 +4,24 @@ import { queryKeys } from '@/api/queryClient';
 import type { BusinessHome } from '@/api/types';
 import { v3bQueryKeys, type StaffMember } from '@/api/v3b';
 import { useUnreadCount } from '@/push/unread';
+import { useNow } from '@/lib/useNow';
 import { useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Header, Icon, IconBtn, Li, List, Pill, Row, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
+import { Btn, C, Card, Col, Header, Icon, IconBtn, Li, List, Pill, Row, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, isBusinessOwner, useMyProfile } from './accountParts';
-import { NotOpenYet, countsLine } from './bizParts';
-import { BizCard, CalmCard, Face, IconTile, InterviewCard, Ring, RowCard, VacancyLines, isOver, pic, useBusinessFacts, vacancyRows, vacancyTitle, type VacancyRow } from './designBusiness';
-import { useJobsAndPeople, useSuitablePeople } from './interestParts';
+import { BizCard, Face, IconTile, InterviewCard, Ring, RowCard, VacancyCard, isOver, pic, useBusinessFacts, vacancyRows } from './designBusiness';
+import { RESULT_DUE, homeNext, type NextStep } from './homeNext';
+import { useJobsAndPeople, usePeopleCounts } from './interestParts';
 import { guaranteeLine } from './LiveB6Staff';
-import { MatchNews, fixedNext, interviewTold, useMatches } from './matchParts';
+import { fixedNext, interviewTold, useMatches } from './matchParts';
 import { useMeetingsOn } from './payParts';
 import { ShopNews, useShopCheck } from './shopParts';
 
 /**
  * The business home, connected to Laboura's server (GET /me/profiles/:id/home) and drawn as the approved design: the
- * business card in the header, what is happening now, what needs an answer, the next interviews, the staff, the
- * vacancies with their real counts, and Laboura's help. It is the normal home from the first minute after sign-up
+ * business card in the header, the one thing to do next (homeNext), the vacancies with how many people they have, the
+ * interviews, the staff and Laboura's help. It is the normal home from the first minute after sign-up
  * (owner, 25 Dec 2026: no status card in the way, and no call button; the call-back is under Help). A business on hold
  * or paused is told so at the top. The vacancies' own pages and counts come from GET …/hiring, the staff from
  * GET …/staff and the card's address from GET …/details: when one of them does not come, only its part is left out.
@@ -47,70 +48,25 @@ export function businessStatus(home: BusinessHome): HomeStatus {
     tone: 'amber',
     pill: 'Not checked yet',
     title: 'Left to do: your photos and the agreement',
-    next: 'Do them under Set up and vacancies. Nothing is paid in these steps.',
+    next: 'Do them under Vacancies. Nothing is paid in these steps.',
   };
 }
 
-/** People to look at now: how many the server found for the one open vacancy, or the way to pick a vacancy. */
-function PeopleNews({ profileId, open, on }: { profileId: string; open: readonly VacancyRow[]; on: boolean }) {
+/** The one thing to do next. Everything under it is plain, so nobody has to choose between cards that shout. */
+function NextCard({ step }: { step: NextStep }) {
   const nav = useNav();
-  const only = open.length === 1 ? (open[0] ?? null) : null;
-  const { first, people } = useSuitablePeople(profileId, only?.id ?? '', on);
-  const total = first !== null && first.waiting === null ? first.total : 0;
-  // Counted only when every person of the list is here: half a list would give a wrong number.
-  const keen = people.length >= total ? people.filter((p) => p.interest === 'other_side').length : 0;
-  const go = () => nav.replace('B3People');
-  if (only === null || total === 0) {
-    return (
-      <Card gap={12} testID="b2-people-card">
-        <Row gap={12} align="flex-start">
-          <IconTile d={ic.users} />
-          <Col gap={4} grow>
-            <Txt v="h2">People for your vacancies</Txt>
-            <Txt v="small" muted>People who suit your open vacancies</Txt>
-          </Col>
-        </Row>
-        <Btn label="See people" variant="line" onPress={go} testID="b2-people" />
-      </Card>
-    );
-  }
+  const tabs = ['B3People', 'B5Hiring'];
+  const go = () => (tabs.includes(step.to) ? nav.replace(step.to, step.params) : nav.go(step.to, step.params));
   return (
-    <Card variant="focus" gap={14} testID="b2-people-card">
-      <Pill tone="blue">What is happening now</Pill>
+    <Card variant="focus" tone={step.tone === 'orange' ? 'due' : step.tone === 'green' ? 'good' : undefined} gap={14} testID={`b2-next-${step.key}`}>
       <Row gap={12} align="flex-start">
-        <IconTile d={ic.users} />
+        <IconTile d={step.icon} tone={step.tone} />
         <Col gap={4} grow>
-          <Txt v="title">{t2(total === 1 ? '1 person suits your {work} vacancy' : '{n} people suit your {work} vacancy', { n: total, work: t2(only.trade) })}</Txt>
-          {keen > 0 ? <Txt v="small" muted>{t2(keen === 1 ? '1 of them is interested in your vacancy' : '{n} of them are interested in your vacancy', { n: keen })}</Txt> : null}
+          <Txt v="title">{step.title}</Txt>
+          {step.line ? <Txt v="small" muted>{step.line}</Txt> : null}
         </Col>
       </Row>
-      <Row gap={0} style={{ paddingLeft: 4 }}>
-        {people.slice(0, 5).map((p) => (
-          <Face key={p.ref} name={p.firstName} w={44} h={44} radius={22} style={{ marginRight: -8, borderWidth: 3, borderColor: C.white }} />
-        ))}
-      </Row>
-      <Btn label="See people" size="lg" onPress={go} testID="b2-people" />
-      <Txt v="tiny" muted center>Looking and tapping Interested is free.</Txt>
-    </Card>
-  );
-}
-
-/** How far the vacancy that moves most got: filled places in the ring, and the server's own counts beside it. */
-function VacancyNow({ row, meetings }: { row: VacancyRow; meetings: boolean }) {
-  if (!row.counts || !row.openings || row.filled === null) return null;
-  return (
-    <Card gap={14} testID="b2-now">
-      <Txt v="h2">{vacancyTitle(row)}</Txt>
-      <Row gap={16}>
-        <Ring size={92} edge={10} color={row.filled >= row.openings ? C.green : C.blue}>
-          <Txt v="title">{`${row.filled}/${row.openings}`}</Txt>
-          <Txt v="cap" muted>filled</Txt>
-        </Ring>
-        <Col gap={6} grow>
-          <Txt v="small" w={700}>{countsLine({ counts: row.counts }, meetings)}</Txt>
-          <Txt v="tiny" muted>See every step under Hiring.</Txt>
-        </Col>
-      </Row>
+      {step.button ? <Btn label={step.button} size="lg" onPress={go} testID="b2-next" /> : null}
     </Card>
   );
 }
@@ -138,13 +94,6 @@ function StaffCard({ member, onPress }: { member: StaffMember; onPress: () => vo
   );
 }
 
-/** Only what the app itself holds to while paid interviews are on (contract §26). */
-const PROTECT: readonly { title: string; body: string; d: string }[] = [
-  { title: 'You look first', body: 'Looking and tapping Interested is free.', d: ic.search },
-  { title: 'ID check before the interview', body: "The person's government ID is checked before your interview is fixed.", d: ic.shield },
-  { title: 'Numbers stay private', body: 'Calls between you and the person go through Laboura.', d: ic.lock },
-];
-
 export default function LiveB2Home() {
   const nav = useNav();
   const api = useCustomerApi();
@@ -162,6 +111,8 @@ export default function LiveB2Home() {
   const facts = useBusinessFacts(profileId);
   const shop = useShopCheck(profileId);
   const { matches } = useMatches(profileId);
+  const counts = usePeopleCounts(profileId, people === 'on');
+  const now = useNow();
 
   const name = data?.name || mine.profile?.displayName || '';
   const code = data?.code ?? mine.profile?.code ?? null;
@@ -173,7 +124,7 @@ export default function LiveB2Home() {
   const rows = vacancyRows(data, hiring.data, meetings);
   const active = rows.filter((row) => !isOver(row));
   const open = active.filter((row) => row.status === 'open');
-  const moving = active.find((row) => row.counts !== null && row.counts.interviews + row.counts.selected + row.counts.joined > 0) ?? null;
+  const drafts = active.filter((row) => row.status === 'draft' || row.status === 'awaiting_otp');
   const signed = data?.tracker.agreement === 'signed';
   const photoDue = data !== null && data.tracker.approval !== 'approved' && (meetings ? shop.data?.state === 'photo' && shop.data.canDo : !signed && owner);
 
@@ -184,7 +135,13 @@ export default function LiveB2Home() {
   const interviews = data?.interviews ?? [];
   const coming = interviews.filter((iv) => (iv.state === 'upcoming' || iv.state === 'waiting_for_candidate') && !(Date.parse(iv.startsAt) === fixedAt && iv.candidate.firstName === fixedWho));
   const due = interviewTold(matches) ? [] : interviews.filter((iv) => iv.state === 'result_due');
-  const someInterview = coming.length > 0 || due.length > 0 || fixed !== null;
+  const someInterview = coming.length > 0 || due.length > 0 || matches.length > 0;
+
+  // One card, once everything it is chosen from is known: it must not change under the finger.
+  const known = hiring.data !== undefined || hiring.isError;
+  const step = !stopped && data !== null && known && people === 'on' && (meetings || active.length === open.length)
+    ? homeNext({ matches, resultDue: due.length > 0, drafts: drafts.map((row) => row.trade), live: open.flatMap((row) => (row.id ? [{ id: row.id, trade: row.trade }] : [])), counts, now })
+    : !stopped && due.length > 0 ? RESULT_DUE() : null;
 
   const working = (staff.data ?? []).filter((s) => s.state !== 'left' && s.state !== 'replaced');
   const toHiring = () => nav.go('B5Hiring');
@@ -214,7 +171,7 @@ export default function LiveB2Home() {
               street={facts.street}
               verified={data?.tracker.approval === 'approved'}
               chips={[
-                ...(hiring.data ? [open.length === 0 ? t2('No open vacancy') : t2(open.length === 1 ? '1 open vacancy' : '{n} open vacancies', { n: open.length })] : []),
+                ...(hiring.data ? [open.length === 0 ? t2('No live vacancy') : t2(open.length === 1 ? '1 live vacancy' : '{n} live vacancies', { n: open.length })] : []),
                 ...(facts.owner ? [`${t2('Owner')}: ${facts.owner}`] : []),
               ]}
               photoDue={photoDue}
@@ -242,47 +199,33 @@ export default function LiveB2Home() {
             </Card>
           ) : null}
 
-          <MatchNews side="business" profileId={profileId} testID="b2-match" />
-          {meetings && !stopped ? <NotOpenYet home={data} testID="b2-draft" /> : null}
+          {step ? <NextCard step={step} /> : null}
           {stopped ? null : <ShopNews profileId={profileId} />}
-          {people === 'off' ? (
-            <CalmCard d={ic.users} title="People who suit you will show here" body="We look for people for your vacancies. Your interviews are under Hiring." testID="b2-people-off" />
-          ) : (
-            <PeopleNews profileId={profileId} open={open} on={people === 'on'} />
-          )}
-          {moving ? <VacancyNow row={moving} meetings={meetings} /> : null}
 
-          {due.length > 0 ? (
-            <>
-              <Between style={{ marginTop: 8, minHeight: 28 }}>
-                <Txt v="h2">Also needs you</Txt>
-                <Pill tone="red">{String(due.length)}</Pill>
-              </Between>
-              <List>
-                {due.map((iv, i) => (
-                  <Li
-                    key={iv.id}
-                    left={<IconTile small d={pic.ask} tone="amber" />}
-                    title={iv.candidate.firstName ? t2('How did the interview with {name} go?', { name: iv.candidate.firstName }) : 'How did the interview go?'}
-                    sub="Tell us: Selected or Not selected."
-                    chevron
-                    last={i === due.length - 1}
-                    onPress={toHiring}
-                    testID={`b2-due-${iv.id}`}
-                  />
-                ))}
-              </List>
-            </>
-          ) : null}
+          <Sec title="Your vacancies" link={active.length > 0 ? 'See all' : undefined} onLink={active.length > 0 ? () => nav.go('B8Setup') : undefined} />
+          {active.slice(0, 2).map((row) => (
+            <VacancyCard
+              key={row.key}
+              trade={row.trade}
+              role={row.role}
+              openings={row.openings}
+              pay={null}
+              status={row.status}
+              people={counts?.find((c) => c.vacancyId === row.id) ?? null}
+              onPress={() => (row.id && row.status !== 'draft' ? nav.go('Q6Vacancy', { vacancyId: row.id }) : nav.go('B8Setup'))}
+              testID={`b2-vac-${row.key}`}
+            />
+          ))}
+          <RowCard d={ic.plus} title={active.length > 0 ? 'Add another vacancy' : 'Add a vacancy'} sub="Tell us who you need" onPress={() => nav.go('B8Setup', { add: '1' })} testID="b2-add" />
 
           <Sec title="Interviews" />
-          {coming.slice(0, 3).map((iv) => (
+          {coming.slice(0, 2).map((iv) => (
             <InterviewCard key={iv.id} iv={iv} onPress={toHiring} testID={`b2-interview-${iv.id}`} />
           ))}
           <RowCard
             d={ic.cal}
-            title={someInterview ? 'Hiring' : 'No interviews yet'}
-            sub={someInterview ? 'Your vacancies, the people shown and interviews' : 'When an interview is fixed, its day and time show here.'}
+            title={someInterview ? 'Your interviews' : 'No interview yet'}
+            sub={someInterview ? 'To do, coming and done' : 'People who said yes too show here.'}
             onPress={toHiring}
             testID="b2-hiring"
           />
@@ -300,36 +243,8 @@ export default function LiveB2Home() {
             testID="b2-staff"
           />
 
-          <Sec title="Your vacancies" link="Manage" onLink={() => nav.go('B8Setup')} />
           <List>
-            <VacancyLines rows={active.slice(0, 4)} meetings={meetings} last={false} testID="b2-vac" />
-            <Li left={<IconTile small d={ic.plus} />} chevron last onPress={() => nav.go('B8Setup', { add: '1' })} testID="b2-add">
-              <Txt v="small" w={700} color={C.blue}>
-                {active.length > 0 ? 'Add another vacancy' : 'Add a vacancy'}
-              </Txt>
-              <Txt v="tiny" muted>Tell us who you need</Txt>
-            </Li>
-          </List>
-
-          {meetings ? (
-            <>
-              <Sec title="How Laboura protects you" />
-              <Card variant="soft" gap={14} testID="b2-protect">
-                {PROTECT.map((item) => (
-                  <Row key={item.title} gap={12} align="flex-start">
-                    <IconTile small d={item.d} tone="green" />
-                    <Col grow>
-                      <Txt v="small" w={700}>{item.title}</Txt>
-                      <Txt v="tiny" muted>{item.body}</Txt>
-                    </Col>
-                  </Row>
-                ))}
-              </Card>
-            </>
-          ) : null}
-
-          <List>
-            <Li left={<IconTile small d={pic.shop} />} title="Set up and vacancies" sub={meetings ? 'Your vacancies, your shop and the agreement' : status.title} chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />
+            {meetings ? null : <Li left={<IconTile small d={pic.shop} />} title="Your shop and the agreement" sub={status.title} chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />}
             <Li
               left={<IconTile small d={pic.talk} />}
               title="Talk to Laboura"

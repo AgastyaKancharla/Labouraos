@@ -113,7 +113,7 @@ interface VisitCardProps {
 /** The card of one interview, as My jobs and Interviews draw it. */
 export function VisitCard({ pill, tone, when, title, sub, steps, notes = [], hit = false, quiet = false, onPress, testID }: VisitCardProps) {
   return (
-    <Card variant={quiet ? 'flat' : 'plain'} onPress={onPress} style={[styles.visit, { borderLeftColor: quiet ? C.blueLine : C.blue }]} testID={testID}>
+    <Card variant={quiet ? 'flat' : 'plain'} onPress={onPress} testID={testID}>
       <Between style={{ flexWrap: 'wrap' }}>
         <Pill tone={tone}>{pill}</Pill>
         {when ? <Txt v="tiny" muted>{when}</Txt> : null}
@@ -250,6 +250,5 @@ const styles = StyleSheet.create({
   date: { minWidth: 78, minHeight: 82, borderRadius: 18, paddingVertical: 6, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
   step: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   stepBar: { height: 6, borderRadius: 3 },
-  visit: { borderLeftWidth: 6 },
   factValue: { flexShrink: 1, textAlign: 'right', maxWidth: '65%' },
 });

@@ -113,15 +113,16 @@ describe('the connected screens in the other languages', () => {
     );
 
   it.each([
-    ['hi', 'आपका जन्म कब हुआ?', 'महीना: चुनें', 'मार्च', '1 / 10', 'कृपया जन्म की पूरी तारीख लिखें: दिन, महीना और साल।'],
-    ['kn', 'ನೀವು ಯಾವಾಗ ಹುಟ್ಟಿದಿರಿ?', 'ತಿಂಗಳು: ಆರಿಸಿ', 'ಮಾರ್ಚ್', '1 / 10', 'ದಯವಿಟ್ಟು ಹುಟ್ಟಿದ ದಿನಾಂಕ ಪೂರ್ತಿ ಹಾಕಿ: ದಿನ, ತಿಂಗಳು ಮತ್ತು ವರ್ಷ.'],
+    ['hi', 'आपका जन्म कब हुआ?', 'महीना: चुनें', 'मार्च', '1 / 10', 'इसका जवाब बाकी है'],
+    ['kn', 'ನೀವು ಯಾವಾಗ ಹುಟ್ಟಿದಿರಿ?', 'ತಿಂಗಳು: ಆರಿಸಿ', 'ಮಾರ್ಚ್', '1 / 10', 'ಇದಕ್ಕೆ ಇನ್ನೂ ಉತ್ತರ ಬೇಕು'],
   ] as const)('sign-up step 1 (%s): the question, the months, the step and what is missing', async (language, question, month, march, step, problem) => {
     await signUp(language);
     expect(await screen.findByText(question)).toBeTruthy();
     expect(screen.getByText(step)).toBeTruthy();
-    // Nothing filled in: the person is told what is missing, in their language.
+    // Nothing filled in: the boxes are red, and a screen reader says so in their language.
     await fireEvent.press(screen.getByTestId('j1-next'));
-    expect(await screen.findByText(problem)).toBeTruthy();
+    expect(await screen.findByTestId('j1-dob-day-red')).toBeTruthy();
+    expect(screen.getByTestId('j1-dob-day').props.accessibilityHint).toBe(problem);
     expect(englishLeft()).toEqual([]);
     // The months of the list are in the language, and picking one still works.
     await fireEvent.press(screen.getByLabelText(month));

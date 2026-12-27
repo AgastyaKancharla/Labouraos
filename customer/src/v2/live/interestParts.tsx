@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
 import type { errorText } from '@/api/errorText';
-import { interestQueryKeys, nextPage, type AlmostJobs, type Interest, type JobsWaiting, type PeopleWaiting, type SuitableJob, type SuitableJobsPage, type SuitablePeoplePage, type SuitablePerson } from '@/api/interest';
+import { interestQueryKeys, nextPage, type AlmostJobs, type Interest, type JobsWaiting, type PeopleCount, type PeopleWaiting, type SuitableJob, type SuitableJobsPage, type SuitablePeoplePage, type SuitablePerson } from '@/api/interest';
 import { queryKeys } from '@/api/queryClient';
 import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
@@ -88,6 +88,13 @@ export function useSuitablePeople(profileId: string, vacancyId: string, on: bool
   const first = list.data?.pages[0] ?? null;
   const people = firstOfEach(list.data?.pages.flatMap((page) => page.people) ?? [], (person) => person.ref);
   return { list, first, people };
+}
+
+/** How many people each live vacancy has (counts only): for Home, Vacancies and the vacancy buttons of People. */
+export function usePeopleCounts(profileId: string, on: boolean): PeopleCount[] | null {
+  const api = useCustomerApi();
+  const counts = useQuery({ queryKey: interestQueryKeys.counts(profileId), queryFn: () => api.peopleCounts(profileId), enabled: on && profileId !== '', staleTime: 60_000, retry: false });
+  return counts.data ?? null;
 }
 
 interface MorePages {
@@ -235,7 +242,7 @@ export function interestProblem(t: T, err: unknown, side: Side): string {
     case 'NO_LONGER_SUITABLE':
       return gone;
     case 'ALREADY_BOTH':
-      return "You both said yes already, so it cannot be taken back here. If you changed your mind, say no under Interviews or Hiring.";
+      return "You both said yes already, so it cannot be taken back here. If you changed your mind, say no under Interviews.";
     case 'PROFILE_NOT_FOUND':
       return 'We could not find your profile. Talk to Laboura in Help.';
     case 'VACANCY_NOT_FOUND':
@@ -315,8 +322,9 @@ const PILL: Record<Exclude<Interest, 'none'>, { words: string; tone: Tone }> = {
 };
 
 /** `full`: in a narrow card, so the words go on a second line and are never cut. */
-export function InterestPill({ interest, full = false }: { interest: Interest; full?: boolean }) {
+export function InterestPill({ interest, side = 'job_seeker', full = false }: { interest: Interest; side?: Side; full?: boolean }) {
   if (interest === 'none') return null;
+  if (side === 'business' && interest === 'other_side') return <Pill tone="orange">Wants this job</Pill>;
   if (full) {
     const { words, tone } = PILL[interest];
     return (
@@ -335,9 +343,9 @@ const STATE_WORDS: Record<Side, Record<Exclude<Interest, 'none'>, { title: strin
     both: { title: 'Both said yes', body: 'The next step shows under Interviews.' },
   },
   business: {
-    you: { title: 'You said you are interested', body: 'We told this person. If they also say yes, the next step shows under Hiring.' },
-    other_side: { title: 'This person is interested in your vacancy', body: 'Tap Interested if you want to meet this person. It is free.' },
-    both: { title: 'Both said yes', body: 'Pick the interview time under Hiring.' },
+    you: { title: 'You said you are interested', body: 'We told this person. If they also say yes, they show under Interviews.' },
+    other_side: { title: 'This person wants this job', body: 'Tap Interested if you want to meet this person. It is free.' },
+    both: { title: 'Both said yes', body: 'Pick the interview time under Interviews.' },
   },
 };
 
@@ -407,14 +415,14 @@ export function TeamLooks({ side, testID }: { side: Side; testID: string }) {
         <RowIcon d={seeker ? ic.briefcase : ic.users} size={64} />
         <Txt v="h2" center>{seeker ? 'Jobs that suit you will show here' : 'People who suit you will show here'}</Txt>
         <Txt v="small" muted center>
-          {seeker ? 'When a business wants to meet you, it shows under Interviews.' : 'We look for people for your vacancies. Your interviews are under Hiring.'}
+          {seeker ? 'When a business wants to meet you, it shows under Interviews.' : 'We look for people for your vacancies. Fixed interviews show under Interviews.'}
         </Txt>
       </Card>
       <List>
         {seeker ? (
           <Li left={<RowIcon d={ic.cal} />} title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID={`${testID}-offers`} />
         ) : (
-          <Li left={<RowIcon d={ic.briefcase} />} title="Hiring" sub="Your vacancies, the people shown and interviews" chevron onPress={() => nav.go('B5Hiring')} testID={`${testID}-hiring`} />
+          <Li left={<RowIcon d={ic.cal} />} title="Interviews" sub="People who said yes too" chevron onPress={() => nav.go('B5Hiring')} testID={`${testID}-hiring`} />
         )}
         <Li left={<RowIcon d={ic.help} />} title="Help" sub="Talk to Laboura" chevron last onPress={() => nav.go('X2Help')} testID={`${testID}-help`} />
       </List>
@@ -443,13 +451,13 @@ const JOBS_WAITING_WORDS: Record<JobsWaiting, WaitingWords> = {
 };
 
 const PEOPLE_WAITING_WORDS: Record<PeopleWaiting, WaitingWords> = {
-  not_confirmed: { title: 'This vacancy is not confirmed yet', body: 'People show here once the vacancy is confirmed. See the vacancy to know what is left.', button: 'See this vacancy', to: 'Q6Vacancy' },
-  not_approved: { title: 'People are not showing for this vacancy right now', body: 'See what is left under Set up and vacancies, or talk to Laboura in Help.', button: 'Set up and vacancies', to: 'B8Setup' },
+  not_confirmed: { title: 'This vacancy is not live yet', body: 'No one can see it. Make it live to find people.', button: 'Make it live', to: 'B8Setup' },
+  not_approved: { title: 'People are not showing for this vacancy right now', body: 'See what is left under Vacancies, or talk to Laboura in Help.', button: 'See my vacancies', to: 'B8Setup' },
   // An older server still asks for a fee before it shows people. The owner's rule is that looking is free, so no page asks for it.
   fee_due: { title: 'People are not showing for this vacancy right now', body: 'Talk to Laboura in Help to know what is left for this vacancy.', ...TALK },
   paused: { title: 'People are not showing for your business right now', body: 'Your business is on hold. Talk to Laboura to know why and what to do next.', ...TALK },
-  full: { title: 'This vacancy is full', body: 'It has the people it needs for now, so no more people show here.', button: 'Go to Hiring', to: 'B5Hiring' },
-  closed: { title: 'This vacancy is closed', body: 'People show only for an open vacancy.', button: 'Go to Hiring', to: 'B5Hiring' },
+  full: { title: 'This vacancy is full', body: 'It has the people it needs for now, so no more people show here.', button: 'See my vacancies', to: 'B8Setup' },
+  closed: { title: 'This vacancy is closed', body: 'People show only for a live vacancy.', button: 'See my vacancies', to: 'B8Setup' },
   other: { title: 'People are not showing for this vacancy right now', body: 'Talk to Laboura to know why and what to do next.', ...TALK },
 };
 
@@ -510,9 +518,9 @@ export function JobsWaitingCard({ waiting, testID }: { waiting: JobsWaiting; tes
   return <WaitingCard words={JOBS_WAITING_WORDS[waiting]} testID={testID} />;
 }
 
-export function PeopleWaitingCard({ waiting, vacancyId, testID }: { waiting: PeopleWaiting; vacancyId: string; testID: string }) {
+export function PeopleWaitingCard({ waiting, testID }: { waiting: PeopleWaiting; testID: string }) {
   return (
-    <WaitingCard words={PEOPLE_WAITING_WORDS[waiting]} params={waiting === 'not_confirmed' ? { vacancyId } : undefined} testID={testID} />
+    <WaitingCard words={PEOPLE_WAITING_WORDS[waiting]} params={waiting === 'not_confirmed' ? { open: '1' } : undefined} testID={testID} />
   );
 }
 

@@ -7,10 +7,12 @@ import type { Area, Pin, Place } from '@/api/types';
 import { postalCodeAt, readPin } from '@/device/location';
 import { areaFromLocation, roughPin } from '@/lib/areaFromLocation';
 import { useLater } from '@/lib/useLater';
+import { isPincode } from '@/lib/validate';
 import { t2 } from '../i18n';
 import { Btn, C, Card, Chip, Col, Icon, Input, Note, NOTE_FG, Row, Txt, ic } from '../ui';
 import { SearchField } from './designForms';
 import { RealMap } from './RealMap';
+import { OwnPinButton } from './shopFinder';
 
 /**
  * Where a person lives, a shop stands or a partner works: one picker for the three sign-ups (owner, 27 Dec 2026). "Use my
@@ -35,6 +37,10 @@ interface PlacePickerProps {
   exact?: boolean;
   /** "Your area" over the picked one. */
   title?: string;
+  /** How many times the button was tapped with something missing here: it turns red. */
+  tries?: number;
+  /** The kept pin came from Google's search: it is drawn on Google's map only. */
+  googlePin?: boolean;
   /** j1, b1 or r1. */
   testPrefix: string;
   children?: ReactNode;
@@ -45,7 +51,7 @@ export function placePoint(areas: readonly Area[], value: PlaceValue): { latitud
   return value.pin ?? areas.find((a) => a.name === value.area) ?? null;
 }
 
-export function PlacePicker({ areas, value, onChange, exact = false, title = 'Your area', testPrefix, children }: PlacePickerProps) {
+export function PlacePicker({ areas, value, onChange, exact = false, title = 'Your area', tries = 0, googlePin = false, testPrefix, children }: PlacePickerProps) {
   const api = useCustomerApi();
   const [q, setQ] = useState('');
   const [locating, setLocating] = useState(false);
@@ -82,6 +88,7 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
     }
   };
 
+  const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
   const point = placePoint(areas, value);
   const near = point ? { latitude: point.latitude, longitude: point.longitude } : null;
   const wanted = useLater(q.trim(), 300);
@@ -104,6 +111,9 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
 
   const low = q.trim().toLowerCase();
   const listed = areas.filter((a) => !low || a.name.toLowerCase().includes(low) || a.pincode.includes(low)).slice(0, 40);
+  // An area that is in no list of the phone's own has its middle from the server's areas.
+  const middle = placePoint(areas, { ...value, pin: null }) ?? (partsOf.data ?? []).find((place) => place.name.toLowerCase() === value.area.toLowerCase()) ?? null;
+  const noMap = googlePin && config.data?.map?.google !== true;
   const more = low.length > 2 ? (found.data ?? []).filter((place) => !listed.some((a) => a.name.toLowerCase() === place.name.toLowerCase())) : [];
   /** Laboura works all over India: an area that is in no list can be typed. */
   const typed = q.trim().replace(/\s+/g, ' ').slice(0, 120);
@@ -119,7 +129,9 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
       ) : null}
       {value.area ? (
         <Card gap={8}>
-          {near ? (
+          {near && noMap ? (
+            middle ? <OwnPinButton onPress={() => onChange((old) => ({ ...old, pin: keep(middle) }))} testID={`${testPrefix}-own-pin`} /> : null
+          ) : near ? (
             <>
               <RealMap
                 at={near}
@@ -144,10 +156,10 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
               </Row>
             </Col>
           ) : null}
-          <Input label="PIN code" value={value.pincode} onChangeText={(text) => onChange((old) => ({ ...old, pincode: text.replace(/\D/g, '').slice(0, 6) }))} keyboardType="number-pad" maxLength={6} testID={`${testPrefix}-pincode`} />
+          <Input label="PIN code" value={value.pincode} onChangeText={(text) => onChange((old) => ({ ...old, pincode: text.replace(/\D/g, '').slice(0, 6) }))} keyboardType="number-pad" maxLength={6} bad={value.area !== '' && !isPincode(value.pincode) && tries} testID={`${testPrefix}-pincode`} />
         </Card>
       ) : null}
-      <SearchField label="Type your area" placeholder={value.area ? 'Not right? Type another area' : 'Type your area or PIN code'} value={q} onChangeText={setQ} testID={`${testPrefix}-area-search`} />
+      <SearchField label="Type your area" placeholder={value.area ? 'Not right? Type another area' : 'Type your area or PIN code'} value={q} onChangeText={setQ} bad={!value.area && tries} testID={`${testPrefix}-area-search`} />
       {low.length > 0 || !value.area ? (
         <View style={styles.box}>
           <ScrollView style={{ maxHeight: 320 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">

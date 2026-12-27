@@ -101,7 +101,7 @@ function NothingDue({ kind, feePaise = 0, children }: { kind: 'job_seeker' | 'bu
                 ]
               : [
                   { title: 'Look at people and tap Interested', body: 'It is free, for as many people as you like.' },
-                  { title: 'A person says yes too', body: 'You see it under Hiring and pick the interview times.' },
+                  { title: 'A person says yes too', body: 'You see it under Interviews and pick the times.' },
                   { title: 'Pay for that position', body: 'You see the price and choose before you pay.' },
                 ]
           }

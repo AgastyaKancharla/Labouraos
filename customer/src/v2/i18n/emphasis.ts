@@ -37,11 +37,14 @@ export const EMPHASIS: readonly Row[] = [
   ['Like a job? Tap Interested. When the business says yes too, you fix the interview here.', 'Tap Interested', 'Interested दबाएं', 'Interested ಒತ್ತಿ'],
   ['Tap Interested if you like this job. It is free.', 'It is free', 'यह मुफ्त है', 'ಇದು ಉಚಿತ'],
   ['Tap Interested if you want to meet this person. It is free.', 'It is free', 'यह मुफ्त है', 'ಇದು ಉಚಿತ'],
-  ['We look for people for your vacancies. Your interviews are under Hiring.', 'under Hiring', 'भर्ती में', 'ನೇಮಕಾತಿಯಲ್ಲಿವೆ'],
   ['The person\'s government ID is checked before your interview is fixed.', 'government ID is checked', 'सरकारी ID जांची जाती है', 'ಸರ್ಕಾರಿ ID ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ'],
   ['Reply before the time ends. No reply in time can count as a warning.', 'Reply before the time ends', 'समय खत्म होने से पहले जवाब दें', 'ಸಮಯ ಮುಗಿಯುವ ಮೊದಲು ಉತ್ತರಿಸಿ'],
   ['If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.', 'tell Laboura before the interview starts', 'इंटरव्यू शुरू होने से पहले Laboura को बताएं', 'ಇಂಟರ್ವ್ಯೂ ಶುರುವಾಗುವ ಮೊದಲು Laboura ಗೆ ತಿಳಿಸಿ'],
   ['One photo at your shop. It takes a minute, and you need it before you fix your first interview.', 'One photo at your shop', 'आपकी दुकान पर एक फोटो', 'ನಿಮ್ಮ ಅಂಗಡಿಯಲ್ಲಿ ಒಂದು ಫೋಟೋ'],
+  ['No one can see it. Make it live to find people.', 'No one can see it', 'कोई नहीं देख सकता', 'ಯಾರೂ ನೋಡಲು ಆಗುವುದಿಲ್ಲ'],
+  ['Not live yet. No one can see it. Type your PIN to make it live.', 'No one can see it', 'कोई नहीं देख सकता', 'ಯಾರೂ ನೋಡಲು ಆಗುವುದಿಲ್ಲ'],
+  ['No one can see it. Type your PIN to make it live.', 'No one can see it', 'कोई नहीं देख सकता', 'ಯಾರೂ ನೋಡಲು ಆಗುವುದಿಲ್ಲ'],
+  ['Your vacancy is not live yet. No one can see it. Make it live with your PIN to find people.', 'No one can see it', 'कोई नहीं देख सकता', 'ಯಾರೂ ನೋಡಲು ಆಗುವುದಿಲ್ಲ'],
   // Money
   ['Looking at jobs and tapping Interested is free. You pay only when an interview is waiting for you.', 'You pay only when an interview is waiting for you', 'पैसे तभी देने हैं जब कोई इंटरव्यू', 'ಇಂಟರ್ವ್ಯೂ ನಿಮಗಾಗಿ ಕಾಯುತ್ತಿರುವಾಗ ಮಾತ್ರ'],
   ['Looking at people and tapping Interested is free. You pay only after you and a person both say yes.', 'only after you and a person both say yes', 'जब आप और वह व्यक्ति दोनों हां कहें', 'ಇಬ್ಬರೂ ಹೌದು ಎಂದ ಮೇಲೆ ಮಾತ್ರ'],
@@ -55,6 +58,10 @@ export const EMPHASIS: readonly Row[] = [
 
 /** Strong words in the languages that have a file of their own (`more/`), by the English sentence. */
 export const MORE_STRONG: Readonly<Record<string, readonly string[]>> = {
+  "No one can see it. Make it live to find people.": ["ఎవరూ చూడలేరు", "யாரும் பார்க்க முடியாது", "ആർക്കും കാണാനാവില്ല"],
+  "Not live yet. No one can see it. Type your PIN to make it live.": ["ఎవరూ చూడలేరు", "யாரும் பார்க்க முடியாது", "ആർക്കും കാണാനാവില്ല"],
+  "No one can see it. Type your PIN to make it live.": ["ఎవరూ చూడలేరు", "யாரும் பார்க்க முடியாது", "ആർക്കും കാണാനാവില്ല"],
+  "Your vacancy is not live yet. No one can see it. Make it live with your PIN to find people.": ["ఎవరూ చూడలేరు", "யாரும் பார்க்க முடியாது", "ആർക്കും കാണാനാവില്ല"],
   "If you cannot go, tell Laboura before the interview starts. Missing it without telling us counts as a warning.": ["ఇంటర్వ్యూ మొదలయ్యే ముందే Laboura కి చెప్పండి", "இன்டர்வியூ தொடங்கும் முன் Laboura-விடம் சொல்லுங்கள்", "ഇന്റർവ്യൂ തുടങ്ങുന്നതിന് മുമ്പ് Laboura-യെ അറിയിക്കൂ"],
   "The reward is only for a person who joins a job. A business lead has no reward today.": ["ఉద్యోగంలో చేరే వ్యక్తికి మాత్రమే", "வேலையில் சேரும் நபருக்கு மட்டுமே", "ജോലിയിൽ ചേരുന്ന ആൾക്ക് വേണ്ടി മാത്രം"],
   "Do not pay again. It shows as paid here once our team finds it in Laboura's bank.": ["మళ్ళీ డబ్బు కట్టకండి", "மீண்டும் பணம் செலுத்தாதீர்கள்", "വീണ്ടും പണം അടയ്ക്കരുത്"],
@@ -79,7 +86,6 @@ export const MORE_STRONG: Readonly<Record<string, readonly string[]>> = {
   "You decide what we may use.": ["మీరే నిర్ణయిస్తారు", "நீங்களே முடிவு செய்யுங்கள்", "നിങ്ങൾ തീരുമാനിക്കും"],
   "You help someone find work. We thank you with money.": ["మేము డబ్బుతో ధన్యవాదాలు చెబుతాం", "நாங்கள் பணம் கொடுத்து நன்றி சொல்கிறோம்", "ഞങ്ങൾ പണം തന്ന് നന്ദി പറയും"],
   "When a business wants to meet you, we tell you.": ["మీకు చెబుతాం", "நாங்கள் சொல்வோம்", "ഞങ്ങൾ അറിയിക്കും"],
-  "We look for people for your vacancies. Your interviews are under Hiring.": ["నియామకం కింద", "'ஆட்சேர்ப்பு' பகுதியில்", "'നിയമനം' എന്നതിലാണ്"],
   "Finish it now and be ready for your first interview": ["మీ మొదటి ఇంటర్వ్యూకు సిద్ధంగా", "உங்கள் முதல் இன்டர்வியூவுக்குத் தயாராகுங்கள்", "ആദ്യ ഇന്റർവ്യൂവിന് തയ്യാറാകൂ"],
   "When a business wants to meet you, it shows under Interviews.": ["ఇంటర్వ్యూలు కింద", "'இன்டர்வியூக்கள்' பகுதியில்", "'ഇന്റർവ്യൂകൾ' എന്നതിൽ"],
   "Like a job? Tap Interested. When the business says yes too, you fix the interview here.": ["ఆసక్తి ఉంది నొక్కండి", "'விருப்பம்' தட்டுங்கள்", "താൽപ്പര്യമുണ്ട് ടാപ്പ് ചെയ്യുക"],

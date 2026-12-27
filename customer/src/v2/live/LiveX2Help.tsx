@@ -51,7 +51,7 @@ const OWN_QA: Record<ProfileKind, readonly (Question & { meetings?: true })[]> =
   business: [
     { q: 'How do I find people?', a: 'Open a vacancy, then tap Interested on the people you like. When a person is also interested, you offer times for the interview.', meetings: true },
     { q: 'When do I pay?', a: 'Only after you and a person are both interested. Posting vacancies and looking at people are free. You see the amount before you pay.', meetings: true },
-    { q: 'Can I change a vacancy?', a: 'Yes. Open Hiring, tap the vacancy and change it.' },
+    { q: 'Can I change a vacancy?', a: 'Yes. Open Home, then Vacancies. Tap the vacancy and change it.' },
   ],
   referral_partner: [
     { q: 'When do I earn?', a: 'When a person you referred joins a job. Registering alone is not paid.' },

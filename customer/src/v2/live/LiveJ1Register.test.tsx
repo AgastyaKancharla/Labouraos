@@ -131,7 +131,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await fireEvent.press(screen.getByTestId('j1-trade-Cook'));
     await next();
     await next();
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('Set the years for each work, or tap "I am new".');
+    expect(screen.getByTestId('j1-years-red-0')).toBeTruthy();
     for (let n = 0; n < 5; n += 1) await fireEvent.press(screen.getByLabelText('More years as Cook'));
     await next();
     // Where you stay: an area from the server's list, with its PIN code.
@@ -468,7 +468,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await draw(api);
     await typeDob('30', 'February', '1995');
     await next();
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('Please enter your full date of birth: day, month and year.');
+    expect(screen.getByTestId('j1-note')).toHaveTextContent('There is no such date. Please check the day, the month and the year.');
     expect(api.ageCheck).not.toHaveBeenCalled();
   });
 
@@ -477,27 +477,27 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await draw(api);
     await passAge();
     await next(); // no work picked
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('Please pick the work you do.');
+    expect(screen.queryByTestId('j1-note')).toBeNull();
     expect(screen.getByText('2 of 10')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('j1-trade-Cook'));
     await next();
     await fireEvent.press(screen.getByText('I am new, or less than 1 year'));
     await next();
     await next(); // no area picked
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('Pick your area from the list.');
+    expect(screen.getByTestId('j1-area-search-red')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('j1-area-JP Nagar'));
     await next();
     await next(); // no distance picked
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('Please pick how far you can travel.');
+    expect(screen.getByTestId('j1-travel-red')).toBeTruthy();
     await fireEvent.press(screen.getByText('3 km'));
     await next();
     // The salary he hopes for cannot be below the lowest one.
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '20000');
     await next();
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('Please add the pay you hope for.');
+    expect(screen.getByTestId('j1-salary-max-red')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '15000');
     await next();
-    expect(screen.getByTestId('j1-note')).toHaveTextContent('The salary you hope for cannot be less than your lowest salary.');
+    expect(screen.getByText('This is less than your least pay.')).toBeTruthy();
     expect(screen.getByText('6 of 10')).toBeTruthy();
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
   });

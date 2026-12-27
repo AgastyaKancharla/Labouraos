@@ -670,6 +670,8 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
     chatRead: () => wait(undefined),
     chatClose: () => wait(() => (chatPage = { ...chatPage, chat: chatPage.chat ? { ...chatPage.chat, status: 'closed' } : null })),
     reportAnswer: (id) => wait(() => (chatPage = { ...chatPage, chat: chatPage.chat ? { ...chatPage.chat, messages: chatPage.chat.messages.map((m) => (m.id === id ? { ...m, reported: true } : m)) } : null })),
+    findShops: (text) => wait(/tiffin/i.test(text) ? [{ placeId: 'mock-shop-1', name: 'Example Tiffins', area: '4th Cross, BTM Layout, Bengaluru' }, { placeId: 'mock-shop-2', name: 'Example Tiffins and Meals', area: 'Jayanagar, Bengaluru' }] : []),
+    pickShop: () => wait({ latitude: 12.9166, longitude: 77.6101, address: '12, 4th Cross, BTM Layout, Bengaluru 560076', shopNumber: '12', street: '4th Cross', area: 'BTM Layout', pincode: '560076', mapsLink: 'https://www.google.com/maps/search/?api=1&query=12.9166,77.6101&query_place_id=mock-shop-1' }),
     placesAround: () => wait([{ name: 'BTM Layout', km: 1.2 }, { name: 'Jayanagar', km: 2.6 }, { name: 'JP Nagar 1st Phase', km: 3.4 }, { name: 'Koramangala', km: 4.1 }, { name: 'HSR Layout', km: 6.2 }]),
     ageCheck: (dateOfBirth) =>
       wait(() => {

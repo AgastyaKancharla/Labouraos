@@ -28,7 +28,7 @@ export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<Custo
     // Redesign (7 Dec 2026): the business's signed agreement and its numbers
     'agreement',
     // Jobs for me, people for my vacancy, Interested (src/api/interest.ts)
-    'suitableJobs', 'sayInterestedInJob', 'takeBackInterestInJob', 'suitablePeople', 'sayInterestedInPerson', 'takeBackInterestInPerson',
+    'suitableJobs', 'sayInterestedInJob', 'takeBackInterestInJob', 'suitablePeople', 'peopleCounts', 'findShops', 'pickShop', 'sayInterestedInPerson', 'takeBackInterestInPerson',
     // Paid interviews (src/api/meetings.ts)
     'matches', 'meetingPlans', 'startMeeting', 'offerMeetingTimes', 'cancelMeeting', 'acceptMeeting', 'declineMeeting', 'answerMeeting',
     // The shop check (src/api/shopCheck.ts)
@@ -41,6 +41,7 @@ export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<Custo
   api.places = jest.fn(async () => []) as never;
   api.placesAround = jest.fn(async () => []) as never;
   api.chatUnread = jest.fn(async () => 0) as never;
+  api.peopleCounts = jest.fn(async () => null) as never;
   api.signOut = jest.fn(async () => undefined);
   api.setLastProfile = jest.fn(async (_profileId: string) => undefined);
   api.ageCheck = jest.fn(async (_dateOfBirth: string) => ({ adult: true }));

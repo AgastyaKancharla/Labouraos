@@ -6,9 +6,11 @@ import { emptyStaffRow } from '@/screens/RegisterBusiness/form';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile, formOptions } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
+import { StepsApiProvider } from '@/verify/StepsApiProvider';
+import { mockStepsApi } from '@/verify/mockSteps';
 import { V2Provider } from '../store';
 import { ALREADY_WITH_TEAM } from './accountParts';
-import LiveB1Register, { B1_TICKS, staffRowMissing } from './LiveB1Register';
+import LiveB1Register, { B1_CONTACT_TICK, staffRowMissing } from './LiveB1Register';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -72,14 +74,23 @@ async function fillCook() {
   await next();
 }
 
-const tickNeeded = async () => {
-  await pressText(B1_TICKS[0]);
-  await pressText(B1_TICKS[1]);
+const AGREEMENT = ['I agree to the Business Hiring Agreement', 'I am the owner', 'Record my calls'];
+const PERMISSIONS = ['Use my details', 'Show my business'];
+/** The agreement (the owner's alone) and the permissions, each ticked by hand. */
+const tickNeeded = async (owner = true) => {
+  await screen.findByText(PERMISSIONS[0]!);
+  for (const title of [...(owner ? AGREEMENT : []), ...PERMISSIONS]) await pressText(title);
 };
+const CONTACT = `${B1_CONTACT_TICK} (if you want)`;
 
 const send = () => fireEvent.press(screen.getByTestId('b1-send'));
 
-const show = (api: ReturnType<typeof fakeApi>) => renderWithApp(<V2Provider><LiveB1Register /></V2Provider>, { api, account: account({ pinSet: true, phoneVerified: false }) });
+const link = async () => ({ url: 'https://app.laboura.in/business/agreement/tok-1234567890abcdef' }) as never;
+const spied = () => {
+  const steps = mockStepsApi(0, undefined, { withoutCode: true });
+  return { ...steps, signAgreementWithoutCode: jest.fn(async () => undefined as never) };
+};
+const show = (api: ReturnType<typeof fakeApi>, steps: ReturnType<typeof mockStepsApi> = spied()) => renderWithApp(<V2Provider><StepsApiProvider api={steps}><LiveB1Register /></StepsApiProvider></V2Provider>, { api, account: account({ pinSet: true, phoneVerified: false }) });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -100,7 +111,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     expect(screen.getByTestId('b1-skip')).toBeTruthy();
   });
 
-  it('a manager is told that the owner has to do the photos and sign', async () => {
+  it('a manager cannot sign: he gives only the permissions and is told what the owner has to do', async () => {
     const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
     await show(api);
     await fireEvent.changeText(await screen.findByTestId('b1-name'), 'Asha Rao');
@@ -109,7 +120,9 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fillBusiness();
     await fillWhere();
     await fireEvent.press(screen.getByTestId('b1-skip'));
-    await tickNeeded();
+    expect(await screen.findByText(/^Only the owner can sign the business agreement/)).toBeTruthy();
+    expect(screen.queryByTestId('b1-legal')).toBeNull();
+    await tickNeeded(false);
     await send();
     expect(await screen.findByText(/^The owner has to do the photo, the check and the business agreement/)).toBeTruthy();
     expect(screen.queryByText(/^Owner: /)).toBeNull();
@@ -138,7 +151,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fillWhere();
     await fillCook();
     await tickNeeded();
-    await pressText(B1_TICKS[2]);
+    await pressText(CONTACT);
     await send();
 
     await waitFor(() => expect(api.registerBusiness).toHaveBeenCalledTimes(1));
@@ -165,6 +178,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
         billingEmail: '',
         heardFrom: 'laboura_app',
         visitPreferredAt: null,
+        permissions: ['business_matching', 'business_profile_sharing'],
       },
       { requestId: PIN_PROOF, code: '' },
     );
@@ -213,26 +227,28 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fillCook();
     await tickNeeded();
     await send();
-    expect(await screen.findByText(/^Your vacancy is open\. Now you can see/)).toBeTruthy();
+    expect(await screen.findByText(/^Your vacancy is live\. Now you can see/)).toBeTruthy();
     expect(screen.queryByTestId('b1-open-vacancy')).toBeNull();
     await fireEvent.press(screen.getByTestId('b1-people'));
     expect(router.replace).toHaveBeenCalledWith('/v2/B3People');
   });
 
-  it('a missing answer sends nothing and says what to add', async () => {
+  it('a missing answer sends nothing and turns the boxes red', async () => {
     const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
     await show(api);
     await screen.findByTestId('b1-name');
     await next();
-    expect(screen.getByTestId('b1-missing')).toHaveTextContent('Please add: your name, what you are at the business.');
+    // No list of words: the boxes that still need an answer are red.
+    for (const red of ['b1-name-red', 'b1-role-red']) expect(screen.getByTestId(red)).toBeTruthy();
+    expect(screen.queryByText(/Please add/)).toBeNull();
     expect(screen.getByText('1 of 5')).toBeTruthy();
 
     await fillYou();
     await next();
-    expect(screen.getByTestId('b1-missing')).toHaveTextContent('Please add: the business name, the kind of business, how many people work there now.');
+    for (const red of ['b1-biz-name-red', 'b1-band-red']) expect(screen.getByTestId(red)).toBeTruthy();
     await fillBusiness();
     await next();
-    expect(screen.getByTestId('b1-missing')).toHaveTextContent('Please add: the street, the area, a 6-digit PIN code.');
+    expect(screen.getByTestId('b1-street-red')).toBeTruthy();
     expect(screen.getByText('3 of 5')).toBeTruthy();
     expect(api.registerBusiness).not.toHaveBeenCalled();
   });
@@ -245,7 +261,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fillWhere();
     await pressText('Cook');
     await next();
-    expect(screen.getByTestId('b1-missing')).toHaveTextContent('Please add: Cook: pay from, Cook: pay up to, Cook: when they should start, Cook: experience needed.');
+    for (const red of ['b1-staff-min-0-red', 'b1-staff-max-0-red', 'b1-staff-start-red-0', 'b1-staff-experience-red-0']) expect(screen.getByTestId(red)).toBeTruthy();
     expect(screen.getByText('4 of 5')).toBeTruthy();
     expect(api.registerBusiness).not.toHaveBeenCalled();
   });
@@ -258,7 +274,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     expect(staffRowMissing({ ...row, salaryMaxPaise: 2_000_000, startDate: '2026-12-01' }, today)).toEqual(['when they should start']);
   });
 
-  it('needs the two ticks before sending; with no staff picked it sends none and promises no call', async () => {
+  it('needs every tick before sending, none of them ticked for him; with no staff picked it sends none and promises no call', async () => {
     const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered });
     await show(api);
     await fillYou();
@@ -266,22 +282,65 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fillWhere();
     await fireEvent.press(screen.getByTestId('b1-skip'));
     expect(screen.getByText('5 of 5')).toBeTruthy();
+    expect(await screen.findByTestId('b1-legal')).toBeTruthy();
 
     await send();
-    expect(screen.getAllByText('Please tick this to continue')).toHaveLength(2);
+    expect(screen.getAllByText('Please tick this to continue')).toHaveLength(5);
     expect(api.registerBusiness).not.toHaveBeenCalled();
-
-    await pressText(B1_TICKS[0]);
+    for (const title of AGREEMENT) await pressText(title);
     await send();
     expect(api.registerBusiness).not.toHaveBeenCalled();
-
-    await pressText(B1_TICKS[1]);
+    for (const title of PERMISSIONS) await pressText(title);
     await send();
     await waitFor(() => expect(api.registerBusiness).toHaveBeenCalledTimes(1));
-    expect(api.registerBusiness).toHaveBeenCalledWith(expect.objectContaining({ boardName: 'Asha Stores', staffNeeded: [] }), { requestId: PIN_PROOF, code: '' });
+    expect(api.registerBusiness).toHaveBeenCalledWith(expect.objectContaining({ boardName: 'Asha Stores', staffNeeded: [], permissions: ['business_matching', 'business_profile_sharing'] }), { requestId: PIN_PROOF, code: '' });
     expect(api.updateMe).not.toHaveBeenCalled();
     expect(await screen.findByText('Want help with the next steps? You can ask for a call from Help.')).toBeTruthy();
     expect(screen.queryByText(/will call you/)).toBeNull();
+  });
+
+  it('the owner signs the very text he read, on his own link; when that fails the sign-up still stands and nothing says "signed"', async () => {
+    const steps = spied();
+    const api = fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered, sheetLink: link });
+    const first = await show(api, steps);
+    const toTheEnd = async () => {
+      await fillYou();
+      await fillBusiness();
+      await fillWhere();
+      await fireEvent.press(screen.getByTestId('b1-skip'));
+      await tickNeeded();
+      await send();
+    };
+    await toTheEnd();
+    expect(await screen.findByTestId('b1-signed')).toHaveTextContent(/Your agreement is signed/);
+    expect(api.sheetLink).toHaveBeenCalledWith('p-new', 'business_agreement');
+    expect(steps.signAgreementWithoutCode).toHaveBeenCalledWith(expect.any(String), 'Asha Rao', 'mock-hash');
+    await first.unmount();
+
+    const failing = { ...spied(), signAgreementWithoutCode: jest.fn().mockRejectedValue(new ApiError({ status: 400, messages: ['x'] })) };
+    await show(fakeApi({ formOptions: async () => options, config: pinConfig, registerBusiness: async () => registered, sheetLink: link }), failing);
+    await toTheEnd();
+    expect(await screen.findByTestId('b1-done-card', {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.queryByTestId('b1-signed')).toBeNull();
+  });
+
+  it('the shop on Google: picked by its name, it fills the address and is sent with its link', async () => {
+    const found = { name: 'Asha Stores', address: '12, 4th Cross, JP Nagar', street: '4th Cross', shopNumber: '12', area: 'JP Nagar', pincode: '560078', latitude: 12.9061, longitude: 77.5851, mapsLink: 'https://maps.google.com/?cid=1' };
+    const api = fakeApi({
+      formOptions: async () => options, config: async () => ({ ...(await pinConfig()), shopSearch: true }), registerBusiness: async () => registered,
+      findShops: async () => [{ placeId: 'g-1', name: 'Asha Stores', area: 'JP Nagar, Bengaluru' }], pickShop: async () => found,
+    } as never);
+    await show(api);
+    await fillYou();
+    await fillBusiness();
+    await fireEvent.press(await screen.findByTestId('b1-shop-0', {}, { timeout: 3000 }));
+    expect(await screen.findByTestId('b1-shop-picked')).toHaveTextContent(/Asha Stores/);
+    expect(screen.getByTestId('b1-street').props.value).toBe('4th Cross');
+    await next();
+    await fireEvent.press(screen.getByTestId('b1-skip'));
+    await tickNeeded();
+    await send();
+    await waitFor(() => expect(api.registerBusiness).toHaveBeenCalledWith(expect.objectContaining({ mapsLink: 'https://maps.google.com/?cid=1', area: 'JP Nagar', pincode: '560078' }), expect.anything()));
   });
 
   it('never offers a household, and a typed kind goes as "other" with the typed words', async () => {

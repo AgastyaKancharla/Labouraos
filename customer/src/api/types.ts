@@ -126,7 +126,9 @@ export interface AppConfig {
   /** 27 Dec 2026: the Contact page has a chat (contract 28). False or missing = an older server: Help without a chat. */
   chat?: boolean;
   /** Where the map pictures come from ({z}/{x}/{y}) and the credit that must stand on the map. */
-  map?: { tiles: string; credit: string } | null;
+  map?: { tiles: string; credit: string; google?: boolean } | null;
+  /** The business sign-up can look for the shop on Google. */
+  shopSearch?: boolean;
   /**
    * 10 Dec 2026: the registered company and its Grievance Officer (GET /config `company`), for
    * Privacy, Help and receipts. Every field but legalName may be null (not set): the app hides it.
@@ -346,7 +348,30 @@ export interface StaffNeeded {
   experienceYears: number;
 }
 
+/** A shop found on Google: its name and area. */
+export interface ShopHit {
+  placeId: string;
+  name: string;
+  area: string;
+}
+
+/** The picked shop's address and place. */
+export interface FoundShop {
+  latitude: number;
+  longitude: number;
+  address: string;
+  shopNumber: string;
+  street: string;
+  area: string;
+  pincode: string;
+  mapsLink: string;
+}
+
 export interface BusinessForm {
+  /** The shop on Google Maps, when the owner picked it there. */
+  mapsLink?: string;
+  /** What was ticked under "Your permissions", by the server's names. */
+  permissions?: string[];
   contactName: string;
   contactRole: BusinessContactRole;
   boardName: string;

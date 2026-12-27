@@ -12,10 +12,10 @@ import { isPincode } from '@/lib/validate';
 import { shareOnWhatsApp } from '@/screens/partner/share';
 import { emptyReferral, toReferralForm, validateReferral, type ReferralDraft } from '@/screens/RegisterReferral/form';
 import { businessTypeChoices } from '@/screens/shared/choices';
-import { asTyped, t2, t2Join } from '../i18n';
+import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Note, NOTE_FG, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Need, Note, NOTE_FG, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
 import {
   ErrorBody,
   LoadingBody,
@@ -97,7 +97,8 @@ export default function LiveR1Register() {
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
 
   const [step, setStep] = useState(0);
-  const [tried, setTried] = useState<readonly number[]>([]);
+  /** How many times the button was tapped on this step with something still missing: those boxes are red. */
+  const [tries, setTries] = useState(0);
   const [kindQ, setKindQ] = useState('');
   const [ticks, setTicks] = useState<readonly boolean[]>([false, false, false]);
   const [problem, setProblem] = useState<RegisterProblem | null>(null);
@@ -261,20 +262,21 @@ export default function LiveR1Register() {
   };
 
   const missing = missingOn(step);
-  const showMissing = tried.includes(step) && missing.length > 0;
   const ticksReady = ticks.slice(0, NEEDED_TICKS).every(Boolean);
-  const ticksTried = tried.includes(3);
+  const ticksTried = step === 3 && tries > 0;
 
   const next = () => {
     if (missing.length > 0) {
-      setTried((x) => (x.includes(step) ? x : [...x, step]));
+      setTries((n) => n + 1);
       return;
     }
+    setTries(0);
     setStep(Math.min(3, step + 1));
   };
   const back = () => {
     if (step === 0) nav.back();
     else setStep(step - 1);
+    setTries(0);
     setProblem(null);
   };
   const submit = () => {
@@ -282,12 +284,12 @@ export default function LiveR1Register() {
     // Every earlier step is checked again: nothing is sent with a needed answer missing.
     const firstBad = [1, 2].find((at) => missingOn(at).length > 0);
     if (firstBad !== undefined) {
-      setTried((x) => (x.includes(firstBad) ? x : [...x, firstBad]));
+      setTries(1);
       setStep(firstBad);
       return;
     }
     if (!ticksReady) {
-      setTried((x) => (x.includes(3) ? x : [...x, 3]));
+      setTries((n) => n + 1);
       return;
     }
     if (!account?.phone) {
@@ -303,16 +305,8 @@ export default function LiveR1Register() {
     send.mutate();
   };
 
-  // Always in sight, with what is missing beside it (phone run, 26 Dec 2026).
   const footer = (
     <>
-      {showMissing ? (
-        <Note tone="bad">
-          <Txt v="note" color={NOTE_FG.bad} testID="r1-missing">
-            {t2('Please add: {things}.', { things: t2Join(missing) })}
-          </Txt>
-        </Note>
-      ) : null}
       {step === 3 && problem ? <ProblemNote problem={problem} testID="r1-error" /> : null}
       <TickMissing show={step === 3 && ticksTried && !ticksReady} testID="r1-tick-missing" />
       {step < 3 ? (
@@ -348,18 +342,20 @@ export default function LiveR1Register() {
 
       {step === 1 ? (
         <>
-          <Input label="Your name" value={draft.name} onChangeText={(text) => set('name', text)} testID="r1-name" />
+          <Input label="Your name" value={draft.name} onChangeText={(text) => set('name', text)} bad={draft.name.trim().length < 2 && tries} testID="r1-name" />
           <Txt v="tiny" muted>You must be 18 or older.</Txt>
           <Txt v="lbl">You are a</Txt>
+          <Need on={(!draft.partnerType || (draft.partnerType === 'individual' && !draft.individualKind)) && tries} testID="r1-role-red">
           <Row wrap gap={8}>
             {roles.map((role) => (
               <Chip key={role} label={PARTNER_ROLE_WORDS[role] ?? 'Other'} on={draft.partnerType === 'individual' && draft.individualKind === role} onPress={() => pickRole(role)} />
             ))}
             <Chip label="A business" on={business} onPress={pickBusiness} />
           </Row>
+          </Need>
           {business ? (
             <>
-              <Input label="Business name" value={draft.businessName} onChangeText={(text) => set('businessName', text)} testID="r1-biz-name" />
+              <Input label="Business name" value={draft.businessName} onChangeText={(text) => set('businessName', text)} bad={draft.businessName.trim().length < 2 && tries} testID="r1-biz-name" />
               {pickedKind ? (
                 <Row wrap gap={8}>
                   <Txt v="small" muted w={600}>
@@ -372,7 +368,7 @@ export default function LiveR1Register() {
                 </Row>
               ) : (
                 <>
-                  <Input label="What kind of business?" placeholder="Type it: shop, security agency, office…" value={kindQ} onChangeText={setKindQ} testID="r1-kind-search" />
+                  <Input label="What kind of business?" placeholder="Type it: shop, security agency, office…" value={kindQ} onChangeText={setKindQ} bad={!draft.businessType && tries} testID="r1-kind-search" />
                   {kindHits.map((g) => (
                     <Col key={g.key} gap={6}>
                       {g.label ? (
@@ -413,6 +409,7 @@ export default function LiveR1Register() {
             areas={areas}
             value={{ area: draft.area, pincode: draft.pincode, pin: draft.pin }}
             onChange={(change) => setDraft((d) => ({ ...d, ...change({ area: d.area, pincode: d.pincode, pin: d.pin }) }))}
+            tries={tries}
             testPrefix="r1"
           />
           <Note tone="info">Your area is saved with your partner details.</Note>
