@@ -61,7 +61,7 @@ type SubjectType = 'job_seeker' | 'business' | 'referral';
 const REQUIRED_CONSENTS = ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'job_updates'];
 // S10 (rev 176): the legacy offer_rejected is offer_declined everywhere.
 const REFUND_ENDING_HITS = [...REFUND_FORFEITING_HIT_REASONS];
-const MATCHING_PURPOSES = ['offer', 'follow_up', 'interview_result', 'joining_confirmation'];
+const MATCHING_PURPOSES = ['offer', 'follow_up', 'interview_result', 'joining_confirmation', 'match_call'];
 
 
 /** No refund to come: the one shared list (refunded included). */

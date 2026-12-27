@@ -30,7 +30,7 @@ import { whatsappProblemOf } from './whatsapp-problem';
 import { NotificationService } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
-import { renderTemplate } from './whatsapp-templates';
+import { renderTemplate, TEMPLATES_AWAITING_APPROVAL } from './whatsapp-templates';
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
 
 export interface SendMessageInput {
@@ -362,6 +362,39 @@ export class MessagingService {
 
   async send(input: SendMessageInput) {
     return (await this.deliver(input)).row;
+  }
+
+  /**
+   * Matches desk messages (owner, 28 Dec 2026). The order: a chat message while the person's 24-hour window is open; else the
+   * template, only when Meta has approved it (TEMPLATES_AWAITING_APPROVAL); else nothing is sent and the caller makes a call
+   * task with the text as the script (`call_task`). No SMS. Never a contact attempt, so it can never count towards a hit.
+   */
+  async sendChatFirst(input: Omit<SendMessageInput, 'channel' | 'contactAttempt'>): Promise<{ status: 'sent' | 'call_task' | 'blocked'; messageLogId: string | null }> {
+    if (await this.messagingBlocked(input.subjectType, input.subjectId, input.template)) return { status: 'blocked', messageLogId: null };
+    const phone = normaliseIndianMobile(input.recipientPhone ?? (await this.defaultPhoneFor(input.template, input.subjectType, input.subjectId)));
+    if (!phone) return { status: 'call_task', messageLogId: null };
+    const conversation = this.whatsapp.sendTextMessage
+      ? await this.prisma.whatsAppConversation.findFirst({
+          where: { phone: { in: mobileLookupValues(phone) } },
+          select: { phone: true, lastInboundAt: true },
+          orderBy: { lastInboundAt: 'desc' },
+        })
+      : null;
+    if (conversation?.lastInboundAt && conversation.lastInboundAt.getTime() + 24 * 60 * 60 * 1000 > Date.now()) {
+      const row = await this.prisma.messageLog.create({
+        data: {
+          channel: 'whatsapp', template: input.template, subjectType: input.subjectType, subjectId: input.subjectId,
+          relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null, status: 'queued',
+        },
+      });
+      const result = await this.whatsapp.sendTextMessage!(conversation.phone, renderTemplate(input.template, input.variables ?? {}));
+      const status = result.status === 'failed' ? 'failed' : 'sent';
+      await this.mark(row.id, status, null, false);
+      if (status === 'sent') return { status: 'sent', messageLogId: row.id };
+    }
+    if (TEMPLATES_AWAITING_APPROVAL.has(input.template)) return { status: 'call_task', messageLogId: null };
+    const row = await this.send({ ...input, channel: 'whatsapp', contactAttempt: false });
+    return row?.status === 'sent' ? { status: 'sent', messageLogId: row.id } : { status: 'call_task', messageLogId: row?.id ?? null };
   }
 
   /** True when the switch `auto_messages` is off and this is one of the messages the software sends by itself. */

@@ -460,9 +460,88 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['firstName', 'code', 'amount', 'days', 'link'],
     samples: { amount: 'Rs 499', code: 'JS-00123', days: '30' },
   },
+  // ---- Matches desk (owner, 28 Dec 2026). NOT approved by Meta yet: TEMPLATES_AWAITING_APPROVAL below. ----
+  interview_in_person_js: {
+    name: 'interview_in_person_js',
+    label: 'Matches: in-person interview booked (job seeker)',
+    text: 'Hi {{firstName}}, your Laboura interview is booked. Job: {{job}} at {{shopName}}, {{address}}. Map: {{mapLink}} Time: {{interviewTime}}. Owner: {{ownerName}}, phone {{ownerPhone}}. Please reach 10 minutes early and keep this message. If you cannot come, call Laboura before the time.',
+    variables: ['firstName', 'job', 'shopName', 'address', 'mapLink', 'interviewTime', 'ownerName', 'ownerPhone'],
+  },
+  interview_phone_js: {
+    name: 'interview_phone_js',
+    label: 'Matches: phone interview booked (job seeker)',
+    text: 'Hi {{firstName}}, your Laboura phone interview for {{job}} is booked on {{interviewTime}}. Laboura will call you and connect the owner. Please keep your phone free. If you cannot attend, call Laboura before the time.',
+    variables: ['firstName', 'job', 'interviewTime'],
+  },
+  interview_in_person_owner: {
+    name: 'interview_in_person_owner',
+    label: 'Matches: in-person interview booked (owner)',
+    text: 'Hello {{ownerName}}, Laboura has booked an interview for your {{job}} vacancy. Candidate: {{candidateName}}, phone {{candidatePhone}}, coming on {{interviewTime}}. Photo: {{photoLink}} Please tell Laboura the result on our call or in the Laboura app.',
+    variables: ['ownerName', 'job', 'candidateName', 'candidatePhone', 'interviewTime', 'photoLink'],
+  },
+  interview_phone_owner: {
+    name: 'interview_phone_owner',
+    label: 'Matches: phone interview booked (owner)',
+    text: 'Hello {{ownerName}}, Laboura has booked a phone interview with {{candidateName}} for your {{job}} vacancy on {{interviewTime}}. Laboura will call you and connect the candidate. Please tell us the result on the call or in the Laboura app.',
+    variables: ['ownerName', 'candidateName', 'job', 'interviewTime'],
+  },
+  interview_reminder_js: {
+    name: 'interview_reminder_js',
+    label: 'Matches: interview reminder (job seeker)',
+    text: 'Reminder from Laboura: your {{job}} interview is on {{interviewTime}}, {{place}}. Reply YES if you are coming, or call Laboura now if you cannot come.',
+    variables: ['job', 'interviewTime', 'place'],
+  },
+  interview_reminder_owner: {
+    name: 'interview_reminder_owner',
+    label: 'Matches: interview reminder (owner)',
+    text: 'Reminder from Laboura: {{candidateName}} has an interview with you for {{job}} on {{interviewTime}}. Please tell Laboura if this time no longer works.',
+    variables: ['candidateName', 'job', 'interviewTime'],
+  },
+  backout_warning: {
+    name: 'backout_warning',
+    label: 'Warning: told us they will not go (no hit)',
+    text: 'Laboura note for {{firstName}}: you told us you will not go to the {{job}} interview on {{interviewTime}}. This time it is not a hit. Next time, backing out after saying yes will count as a hit.',
+    variables: ['firstName', 'job', 'interviewTime'],
+  },
+  hit_recorded: {
+    name: 'hit_recorded',
+    label: 'Hit notice (first hit)',
+    text: 'Laboura notice for {{firstName}}: a hit was added to your account on {{hitDate}}. Reason: {{reason}}. You now have {{hitCount}} of 3 hits. At 3 hits your account is forfeited and any fee paid is not refunded. If this is wrong, reply here or call Laboura within 7 days.',
+    variables: ['firstName', 'hitDate', 'reason', 'hitCount'],
+  },
+  hit_final_warning: {
+    name: 'hit_final_warning',
+    label: 'Hit notice: final warning (second hit)',
+    text: 'Laboura final warning for {{firstName}}: a second hit was added on {{hitDate}}. Reason: {{reason}}. One more hit and your account is forfeited: no more job offers and any fee paid is not refunded. If this is wrong, reply here or call Laboura within 7 days.',
+    variables: ['firstName', 'hitDate', 'reason'],
+  },
+  account_forfeited: {
+    name: 'account_forfeited',
+    label: 'Hit notice: account forfeited (third hit)',
+    text: 'Laboura notice for {{firstName}}: a third hit was added on {{hitDate}}, reason {{reason}}, so your account is forfeited from today. You will not get job offers and any fee paid is not refunded. If this is wrong, reply here or call Laboura within 7 days.',
+    variables: ['firstName', 'hitDate', 'reason'],
+  },
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 
 export type WhatsAppTemplateName = keyof typeof WHATSAPP_TEMPLATES;
+
+/**
+ * Templates Meta has not approved (`npm run whatsapp:status` shows where each stands). One of these is never sent as a
+ * template: it goes as a chat message inside the open 24-hour window, else it becomes a call task for staff. Take a name
+ * out of this list only when Meta shows it APPROVED.
+ */
+export const TEMPLATES_AWAITING_APPROVAL: ReadonlySet<string> = new Set([
+  'interview_in_person_js',
+  'interview_phone_js',
+  'interview_in_person_owner',
+  'interview_phone_owner',
+  'interview_reminder_js',
+  'interview_reminder_owner',
+  'backout_warning',
+  'hit_recorded',
+  'hit_final_warning',
+  'account_forfeited',
+]);
 
 export const NEW_WHATSAPP_TEMPLATE_NAMES = Object.keys(WHATSAPP_TEMPLATES) as WhatsAppTemplateName[];
 
@@ -529,6 +608,16 @@ export const SAMPLE_VALUES: Record<string, string> = {
   decision: 'approved',
   photoLink: 'https://app.laboura.com/photo/k7m4q2px',
   result: 'selected, salary ₹15,000, joining 1 Dec 2026',
+  job: 'Cook',
+  shopName: 'Sri Ganesh Hotel',
+  mapLink: 'https://maps.google.com/?q=12.9063,77.5857',
+  ownerName: 'Prakash',
+  ownerPhone: '98765 43210',
+  candidatePhone: '98765 43210',
+  place: 'by phone, Laboura will call you',
+  hitDate: '27 Dec 2026',
+  reason: 'you did not come to the interview',
+  hitCount: '1',
 };
 
 /** The example value for one variable of one template. */
