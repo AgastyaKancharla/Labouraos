@@ -60,4 +60,9 @@ export const PAY_LINES: readonly Line[] = [
   ['Cash', 'नकद', 'ನಗದು'],
   ['Card', 'कार्ड', 'ಕಾರ್ಡ್'],
   ['Bank transfer', 'बैंक ट्रांसफर', 'ಬ್ಯಾಂಕ್ ವರ್ಗಾವಣೆ'],
+  ['{amount} left', '{amount} बाकी', '{amount} ಬಾಕಿ'],
+  ['Left to pay', 'देना बाकी', 'ಕೊಡಬೇಕಾದ ಬಾಕಿ'],
+  ['Pay {amount} now', '{amount} अभी भरें', '{amount} ಈಗ ಪಾವತಿಸಿ'],
+  ['Laboura fee', 'Laboura फीस', 'Laboura ಶುಲ್ಕ'],
+  ['You pay the rest when you get the job.', 'बाकी पैसा नौकरी मिलने पर देना है।', 'ಉಳಿದ ಹಣವನ್ನು ಕೆಲಸ ಸಿಕ್ಕಾಗ ಕೊಡುತ್ತೀರಿ.'],
 ];

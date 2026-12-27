@@ -19,6 +19,7 @@ import { AlmostCards, JobsWaitingCard, isFeatureOff, jobTitle, listProblem, useJ
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { leftWords, whenIst } from './journeyParts';
 import { fixedNext, interviewTold, matchWords, needsYou, useMatches } from './matchParts';
+import { ProfileCard } from './profileCard';
 
 /**
  * Job seeker home, connected (the remade J2Home on Laboura's real server), drawn as in the approved design: the ID card
@@ -330,6 +331,8 @@ export default function LiveJ2Home() {
               testID="j2-next"
             />
           ) : null}
+
+          <ProfileCard profileId={profileId} home={data} detailsMissing={suitable.first?.waiting === 'details'} checking={idBeingChecked(data)} />
 
           {meeting ? (
             <NextInterview

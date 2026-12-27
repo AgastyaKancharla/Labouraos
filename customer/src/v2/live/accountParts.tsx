@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'expo-router';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
 import { errorText } from '@/api/errorText';
+import { queryKeys } from '@/api/queryClient';
 import type { Area, CallbackTopic, CustomerAccount, FormOptions, ProfileKind, ProfileSummary } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { useI18n } from '@/i18n';
@@ -15,7 +16,7 @@ import { useCompany } from '@/screens/shared/useCompany';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2 } from '../i18n';
 import { useNav, type V2Route } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Side, Tabs, Txt, ic } from '../ui';
 import { LanguageRow } from './LanguageRow';
 
 /**
@@ -128,6 +129,8 @@ export function ProblemNote({ problem, testID }: { problem: RegisterProblem; tes
 
 // ------------------------------------------------------------------ the number is already with the team
 
+const OTHER_NUMBER_NOTE = 'Says they joined on a call with another number. Wants to use the app.';
+
 /** Sent with the call-back request, for the agent. */
 const WITH_TEAM_NOTE = 'Was registered by the team on a call before. Wants to use the app.';
 
@@ -151,13 +154,45 @@ export function WithTeamCard({ known, testID }: { known: boolean; testID: string
   );
 }
 
+/**
+ * With the WhatsApp code on, a record made on a call joins by itself when the person logs in with that number. So a
+ * person on the form has another number with the team: they are sent to log in with it, or to a call.
+ */
+function OtherNumberCard({ testID }: { testID: string }) {
+  const phone = useSupport().phone;
+  const nav = useNav();
+  const { signOut } = useAuth();
+  const [leaving, setLeaving] = useState(false);
+  const goToLogin = async () => {
+    setLeaving(true);
+    await signOut();
+    nav.replace('S2Login', { mode: 'Returning user' });
+  };
+  return (
+    <Card variant="focus" tone="due" gap={10} testID={testID}>
+      <Txt v="h2">Joined with another number?</Txt>
+      <Txt v="small" muted>
+        Log in with that number. Your details are already there.
+      </Txt>
+      <Btn label="Use that number" disabled={leaving} onPress={() => void goToLogin()} testID={`${testID}-use`} />
+      <Side>
+        {phone ? <Btn label={t2('Call Laboura · {phone}', { phone })} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={`${testID}-call`} /> : null}
+        <AskForCall profileId={null} topic="registration" variant="line" note={OTHER_NUMBER_NOTE} testID={`${testID}-ask`} />
+      </Side>
+    </Card>
+  );
+}
+
 /** On the first step of each sign-up: the way out for someone the team already registered, before any typing. */
 export function RegisteredBefore({ testID }: { testID: string }) {
   const [open, setOpen] = useState(false);
-  if (open) return <WithTeamCard known={false} testID={`${testID}-card`} />;
+  const api = useCustomerApi();
+  const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
+  const codes = config.data?.pinNeedsCode === true;
+  if (open) return codes ? <OtherNumberCard testID={`${testID}-card`} /> : <WithTeamCard known={false} testID={`${testID}-card`} />;
   return (
     <Txt v="link" center onPress={() => setOpen(true)} testID={testID}>
-      Already joined on a call with us?
+      {codes ? 'Joined on a call with another number?' : 'Already joined on a call with us?'}
     </Txt>
   );
 }

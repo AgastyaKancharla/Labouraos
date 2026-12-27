@@ -1,3 +1,4 @@
+import { AadhaarScanner } from '@/verify/AadhaarScanner';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -6,7 +7,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { apiBaseUrl } from '@/api/config';
-import type { ProfileDetails } from '@/api/types';
+import type { ProfileDetails, Trade } from '@/api/types';
+import { todayKeyIst } from '@/components/form';
 import { useI18n, type MessageKey } from '@/i18n';
 import { isUpiUri } from '@/sheet/links';
 import { rupees } from '@/lib/money';
@@ -22,11 +24,11 @@ import { useStepsApi } from '@/verify/StepsApiProvider';
 import type { AadhaarQrResult, OtherIdResult, OtherIdType, PhotoFile, RegistrationOpen, RegistrationStep } from '@/verify/types';
 import { useRun } from '@/verify/useRun';
 import { asTyped, t2, tallScript } from '../i18n';
-import { formatDayIst, formatStampIst } from '../i18n/format';
+import { formatDateKey, formatDayIst, formatStampIst } from '../i18n/format';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { TRAVEL_SLIDER_MAX, TRAVEL_START_KM, WHOLE_BENGALURU_KM, WHOLE_KARNATAKA_KM, distanceWords, wholeWords } from './jobSeekerForm';
+import { MONTHS, TRAVEL_SLIDER_MAX, TRAVEL_START_KM, WHOLE_BENGALURU_KM, WHOLE_KARNATAKA_KM, distanceWords, lastStartDay, wholeWords } from './jobSeekerForm';
 import { Pic, ShopFront, kindPic, workPic, type PicName } from '../pictures';
 import { Avatar, Between, BigIcon, Btn, C, Card, Chip, Col, Grid, DL, Header, ID_GRADIENT, ID_STRIPE, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone, Wordmark } from '../ui';
 import { useShowWhen } from '../fit';
@@ -285,8 +287,8 @@ interface SalaryCardProps {
   onChange: (paise: number | null) => void;
   /** Paid by the day: smaller steps. */
   daily: boolean;
-  /** The server's usual pay for this work, for a month. */
-  usual?: { minPaise: number; maxPaise: number; work: string } | null;
+  /** The server's usual pay for this work, for a month. Without a lowest one (job seekers), only the most is shown. */
+  usual?: { minPaise?: number; maxPaise: number; work: string } | null;
   /** Where the first tap on + or − starts: the pay hoped for starts at the lowest one, never under it. */
   from?: number | null;
   bad?: Marked;
@@ -301,7 +303,8 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, from =
   const step = (daily ? 50 : 1000) * RUPEE;
   const start = from ?? usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
   const move = (by: number) => onChange(paise === null ? start : Math.max(step, Math.min(999_999 * RUPEE, paise + by)));
-  const dot = usual && paise !== null ? (`${salaryDot(paise, usual)}%` as const) : null;
+  const topOnly = !!usual && usual.minPaise === undefined;
+  const dot = usual && paise !== null ? (`${salaryDot(paise, { minPaise: usual.minPaise ?? 0, maxPaise: usual.maxPaise })}%` as const) : null;
   return (
     <Card gap={12}>
       <Row gap={10} align="flex-end">
@@ -314,16 +317,20 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, from =
       {usual ? (
         <Col gap={8}>
           <View style={styles.salBar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <View style={styles.salTrack}>
-              {SALARY_BAR.map(([flex, color]) => (
-                <View key={color} style={{ flex, backgroundColor: color }} />
-              ))}
-            </View>
+            {topOnly ? (
+              <LinearGradient colors={['#1C9A6C', '#1C9A6C', '#F0B429', '#D64545']} locations={[0, 0.5, 0.8, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.salTrack} />
+            ) : (
+              <View style={styles.salTrack}>
+                {SALARY_BAR.map(([flex, color]) => (
+                  <View key={color} style={{ flex, backgroundColor: color }} />
+                ))}
+              </View>
+            )}
             {dot ? <View style={[styles.salDot, { left: dot }]} /> : null}
           </View>
           <Between gap={6} align="flex-start">
-            <Txt v="tiny" muted w={600}>{rupees(usual.minPaise)}</Txt>
-            <Txt v="tiny" muted w={600} center style={{ flex: 1 }}>What businesses pay</Txt>
+            {usual.minPaise === undefined ? null : <Txt v="tiny" muted w={600}>{rupees(usual.minPaise)}</Txt>}
+            <Txt v="tiny" muted w={600} center={!topOnly} style={{ flex: 1 }}>What businesses pay</Txt>
             <Txt v="tiny" muted w={600}>{rupees(usual.maxPaise)}</Txt>
           </Between>
         </Col>
@@ -335,6 +342,172 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, from =
 function typedPaise(text: string): number | null {
   const digits = text.replace(/\D/g, '').slice(0, 6);
   return digits && Number(digits) > 0 ? Number(digits) * RUPEE : null;
+}
+
+// ------------------------------------------------------------------ the most businesses pay
+
+/** For each chosen work the most that businesses pay a month: what they really asked for, else the server's usual. */
+export function topPays(trades: readonly Trade[], names: readonly string[]): { name: string; minPaise: number; maxPaise: number }[] {
+  return names.flatMap((name) => {
+    const trade = trades.find((tr) => tr.name === name);
+    const maxPaise = trade ? trade.paidMaxPaise || trade.salaryMaxPaise : 0;
+    return trade && maxPaise > 0 ? [{ name, minPaise: trade.salaryMinPaise, maxPaise }] : [];
+  });
+}
+
+/** What the pay boxes measure against: the highest of the chosen works, and where the first tap on + starts. */
+export function payLimit(tops: ReturnType<typeof topPays>): { usual: { maxPaise: number; work: string }; from: number } | null {
+  const [first, ...rest] = tops;
+  if (!first) return null;
+  const top = rest.reduce((a, b) => (b.maxPaise > a.maxPaise ? b : a), first);
+  const lowest = Math.min(...tops.map((w) => w.minPaise).filter((paise) => paise > 0), top.maxPaise);
+  return { usual: { maxPaise: top.maxPaise, work: top.name }, from: lowest };
+}
+
+/** The tip above the pay boxes: every chosen work side by side, each with the most that is paid for it. Never a lowest. */
+export function PayTip({ works, testID }: { works: ReturnType<typeof topPays>; testID: string }) {
+  if (works.length === 0) return null;
+  return (
+    <Card variant="soft" gap={10} testID={testID}>
+      <Row gap={10}>
+        <Pic name="rupee" size={36} />
+        <Col grow>
+          <Txt v="h2">Tip</Txt>
+          <Txt v="small" muted>Most businesses pay up to this</Txt>
+        </Col>
+      </Row>
+      <Row gap={8} align="stretch">
+        {works.map((work) => (
+          <View key={work.name} style={styles.payTile} testID={`${testID}-${work.name}`}>
+            <Pic name={workPic(work.name)} size={40} />
+            <Txt v="tiny" w={600} center>{work.name}</Txt>
+            <Txt v="small" w={700} center color={C.blue}>{t2('up to {amount}', { amount: rupees(work.maxPaise) })}</Txt>
+          </View>
+        ))}
+      </Row>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ kind of job, three side by side
+
+/** Picture on top, name, one short line. */
+export function KindTile({ label, sub, pic, on, onPress }: { label: string; sub: string; pic: PicName; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.pick, styles.kindTile, on ? styles.pickOn : null]}>
+      <Pic name={pic} size={40} />
+      <Txt v="small" w={700} center size={14} color={on ? C.blue : C.navy}>{label}</Txt>
+      <Txt v="cap" muted center size={12}>{sub}</Txt>
+      {on ? (
+        <View style={styles.pickTick}>
+          <Icon d={ic.check} size={12} color={C.white} sw={3.6} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+// ------------------------------------------------------------------ when a person can start
+
+const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+/** "Mon 4 Jan": the date without its year. */
+const shortDay = (key: string): string => formatDateKey(key).replace(/ \d{4}$/, '');
+
+interface StartDateProps {
+  /** YYYY-MM-DD; "" = nothing picked. */
+  value: string;
+  today?: string;
+  onChange: (date: string) => void;
+  /** A saved day that has passed means the person can start now (edit details); in the sign-up it is asked again. */
+  pastIsNow?: boolean;
+  /** {testID}-calendar, -day-YYYY-MM-DD. */
+  testID: string;
+  /** The line that says the chosen day. */
+  lineTestID?: string;
+}
+
+/** "Now" or "Pick a date", with a month calendar on the page: today and up to three months ahead. */
+export function StartDate({ value, today = todayKeyIst(), onChange, pastIsNow = false, testID, lineTestID = `${testID}-line` }: StartDateProps) {
+  const last = lastStartDay(today);
+  const later = value > today;
+  const now = value === today || (pastIsNow && value !== '' && value < today);
+  const [open, setOpen] = useState(false);
+  /** The month on show, "YYYY-MM". */
+  const [month, setMonth] = useState(() => (value > today && value <= last ? value : today).slice(0, 7));
+  const [year = 0, at = 1] = month.split('-').map(Number);
+  const blanks = (new Date(Date.UTC(year, at - 1, 1)).getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(year, at, 0)).getUTCDate();
+  const turn = (by: number) => setMonth(new Date(Date.UTC(year, at - 1 + by, 1)).toISOString().slice(0, 7));
+  const first = month <= today.slice(0, 7);
+  const final = month >= last.slice(0, 7);
+  return (
+    <Col gap={8}>
+      <Grid cols={2} gap={8}>
+        <Chip
+          label="Now"
+          on={now}
+          onPress={() => {
+            onChange(today);
+            setOpen(false);
+          }}
+          center
+          style={{ alignSelf: 'stretch' }}
+        />
+        <Chip label="Pick a date" on={later} onPress={() => setOpen((o) => !o)} center style={{ alignSelf: 'stretch' }} />
+      </Grid>
+      {open ? (
+        <View style={styles.calendar} testID={`${testID}-calendar`}>
+          <Between>
+            <View style={first ? styles.calOff : null}>
+              <IconBtn d="M15 6l-6 6 6 6" label={t2('Month before')} onPress={first ? undefined : () => turn(-1)} light />
+            </View>
+            <Txt v="h2" center style={{ flex: 1 }}>{`${t2(MONTHS[at - 1] ?? '')} ${year}`}</Txt>
+            <View style={final ? styles.calOff : null}>
+              <IconBtn d="M9 6l6 6-6 6" label={t2('Month after')} onPress={final ? undefined : () => turn(1)} light />
+            </View>
+          </Between>
+          <View style={styles.calGrid}>
+            {WEEK.map((day) => (
+              <View key={day} style={styles.calHead}>
+                <Txt v="cap" muted center size={11.5}>{day}</Txt>
+              </View>
+            ))}
+            {Array.from({ length: blanks }, (_, i) => (
+              <View key={`blank-${i}`} style={styles.calCell} />
+            ))}
+            {Array.from({ length: days }, (_, i) => {
+              const key = `${month}-${String(i + 1).padStart(2, '0')}`;
+              const off = key < today || key > last;
+              const on = key === value;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => onChange(key)}
+                  disabled={off}
+                  accessibilityRole="button"
+                  accessibilityLabel={formatDateKey(key)}
+                  accessibilityState={{ selected: on, disabled: off }}
+                  style={styles.calCell}
+                  testID={`${testID}-day-${key}`}
+                >
+                  <View style={[styles.calDay, on ? { backgroundColor: C.blue } : null]}>
+                    <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15, color: on ? C.white : off ? '#A7B1C9' : C.navy }}>{String(i + 1)}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+      {later ? (
+        <Txt v="small" w={700} testID={lineTestID}>{t2('You can start on {date}', { date: shortDay(value) })}</Txt>
+      ) : pastIsNow ? (
+        <Txt v="tiny" muted testID={lineTestID}>{value ? t2('From {date}', { date: formatDateKey(value) }) : 'Not given'}</Txt>
+      ) : null}
+      <Txt v="small" muted>You see all jobs now. This only tells the business when you can join.</Txt>
+    </Col>
+  );
 }
 
 // ------------------------------------------------------------------ the Laboura ID card
@@ -1160,72 +1333,6 @@ function SelfieStep({ token, requestId, place, onCodeExpired, refresh }: StepPro
 }
 
 /** Reads the Secure QR on an Aadhaar card. Only the QR's text leaves the phone, once; no photo is taken. */
-function ScanPage({ place, onText, onCancel }: { place: Place; onText: (text: string) => void; onCancel: () => void }) {
-  const { t } = useI18n();
-  const box = useCameraBox(true);
-  const [permission, requestPermission] = useCameraPermissions();
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const done = useRef(false);
-  const back = <Btn label={t('camera.back')} variant="line" onPress={onCancel} testID="qr-back" />;
-
-  if (!permission) {
-    return (
-      <StepPage title="Check your ID" {...place} page="scan" footer={back}>
-        <View style={[styles.camera, box]} />
-      </StepPage>
-    );
-  }
-  if (!permission.granted) {
-    return (
-      <StepPage
-        title="Check your ID"
-        {...place}
-        page="scan"
-        footer={
-          <>
-            {permission.canAskAgain ? (
-              <Btn label={t('camera.allow')} onPress={() => void requestPermission()} testID="qr-allow" />
-            ) : (
-              <Btn label={t('camera.openSettings')} onPress={() => void Linking.openSettings()} testID="qr-settings" />
-            )}
-            {back}
-          </>
-        }
-      >
-        <CameraAsk testID="qr-permission" />
-      </StepPage>
-    );
-  }
-  return (
-    <StepPage title="Check your ID" {...place} page="scan" testID="qr-scanner" footer={back}>
-      <View style={[styles.camera, box]}>
-        <CameraView
-          key={attempt}
-          style={StyleSheet.absoluteFill}
-          facing="back"
-          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          onMountError={() => setFailed(true)}
-          onCameraReady={() => setFailed(false)}
-          onBarcodeScanned={(result) => {
-            if (done.current || !result.data) return;
-            done.current = true;
-            onText(result.data);
-          }}
-          testID="qr-camera"
-        />
-        <View pointerEvents="none" style={styles.qrLive} />
-        <View pointerEvents="none" style={[styles.onCamera, { bottom: 14 }]}>
-          <Hint>{t2('Point at the QR on your Aadhaar')}</Hint>
-        </View>
-      </View>
-      {failed ? <CameraFailed onRetry={() => setAttempt((n) => n + 1)} /> : null}
-      <Txt v="note">{t('qr.tips')}</Txt>
-      <Txt v="tiny" muted>{t('qr.noPhoto')}</Txt>
-    </StepPage>
-  );
-}
-
 // ------------------------------------------------------------------ the ID check
 
 type IdMode = 'choose' | 'scan' | 'other' | 'card';
@@ -1331,8 +1438,13 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
 
   if (mode === 'scan') {
     return (
-      <ScanPage
-        place={place}
+      <AadhaarScanner
+        onOtherId={() => setMode('other')}
+        frame={({ testID, children, footer }) => (
+          <StepPage title="Check your ID" {...place} page="scan" testID={testID} footer={footer}>
+            {children}
+          </StepPage>
+        )}
         onCancel={() => setMode('choose')}
         onText={(text) => {
           setMode('choose');
@@ -1763,6 +1875,14 @@ const styles = StyleSheet.create({
   areaRing: { minWidth: 170, minHeight: 120, padding: 12, borderRadius: 60, backgroundColor: 'rgba(0,85,192,0.18)', borderWidth: 2, borderStyle: 'dashed', borderColor: C.blue, alignItems: 'center', justifyContent: 'center' },
   areaPill: { backgroundColor: C.blue, borderRadius: 13, paddingVertical: 4, paddingHorizontal: 10, maxWidth: 170 },
   areaText: { fontFamily: fonts.body700, fontSize: 13.5, color: C.white, textAlign: 'center' },
+  payTile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14, backgroundColor: C.white, borderWidth: 1, borderColor: C.line },
+  kindTile: { justifyContent: 'flex-start', paddingTop: 12, paddingHorizontal: 5 },
+  calendar: { backgroundColor: C.white, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 8, gap: 6 },
+  calOff: { opacity: 0.3 },
+  calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  calHead: { width: '14.2857%', paddingVertical: 4 },
+  calCell: { width: '14.2857%', height: 46, alignItems: 'center', justifyContent: 'center' },
+  calDay: { width: '92%', maxWidth: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   salBar: { height: 24, justifyContent: 'center' },
   salTrack: { height: 14, borderRadius: 7, overflow: 'hidden', flexDirection: 'row' },
   salDot: { position: 'absolute', top: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: C.white, borderWidth: 4, borderColor: C.navy, marginLeft: -12 },

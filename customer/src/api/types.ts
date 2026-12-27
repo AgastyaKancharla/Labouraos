@@ -259,6 +259,8 @@ export interface Trade {
   /** Typical Bengaluru range, paise per month (the hint under salary boxes). */
   salaryMinPaise: number;
   salaryMaxPaise: number;
+  /** The most businesses really asked to pay for this trade, paise per month; absent or null until the server knows. */
+  paidMaxPaise?: number | null;
   /** Legal minimum wage for this trade, paise per month (Zone 1, Greater Bengaluru). */
   legalMinimumPaise: number;
   /** The same for each zone (rev 193): the business's zone picks one (legalMinimumOf). */
@@ -435,6 +437,17 @@ export interface SheetLink {
 
 // ---------------------------------------------------------------- homes
 
+/** Home `money` of a job seeker. The app never works out an amount itself. */
+export interface SeekerMoney {
+  state: 'unpaid' | 'first' | 'full';
+  feePaise: number;
+  paidPaise: number;
+  leftPaise: number;
+  paidAt: string | null;
+  /** Laboura has asked for the rest: the open request. */
+  balanceRequest: { paymentId: string; amountPaise: number } | null;
+}
+
 export interface JobSeekerHome {
   kind: 'job_seeker';
   /** Their own selfie: a private link that ends after a short time. Null or missing: none, or an older server. */
@@ -451,6 +464,8 @@ export interface JobSeekerHome {
   /** 5 Dec: he sent another ID (PAN, driving licence, voter ID); a Team Lead checks it. */
   idWaitingForTeamLead?: boolean;
   payment: { status: 'not_paid' | 'confirming' | 'paid'; amountPaise: number };
+  /** The fee as the server holds it (part paid, what is left). Older servers send none: null or missing. */
+  money?: SeekerMoney | null;
   guarantee: {
     /** waiting_id (rev 211): paid, the 30 days start only once his ID check passes. */
     status: 'not_started' | 'waiting_id' | 'running' | 'placed' | 'ended' | 'deactivated';

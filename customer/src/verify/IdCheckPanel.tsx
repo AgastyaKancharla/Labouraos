@@ -129,6 +129,7 @@ export function IdCheckPanel({ busy, qrResult, otherIdFailed, onQr, onOtherId, g
           onQr(text);
         }}
         onCancel={() => setMode('choose')}
+        onOtherId={() => setMode('other')}
       />
     );
   }

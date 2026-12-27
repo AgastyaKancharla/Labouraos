@@ -77,6 +77,13 @@ async function setKm(km: number) {
   while (now() !== km) await fireEvent.press(screen.getByLabelText(now() < km ? 'More distance' : 'Less distance'));
 }
 
+/** Opens the calendar and taps a day, turning to its month first. */
+async function pickDay(day: string) {
+  await fireEvent.press(screen.getByText('Pick a date'));
+  if (!screen.queryByTestId(`j1-start-day-${day}`)) await fireEvent.press(screen.getByLabelText('Month after'));
+  await fireEvent.press(screen.getByTestId(`j1-start-day-${day}`));
+}
+
 /** Every step answered up to the permission step (Cook, 5 years, BTM Layout, 10 km, ₹16,000 to ₹20,000 a month…). */
 async function fillToPermission() {
   await passAge();
@@ -92,7 +99,7 @@ async function fillToPermission() {
   await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '20000');
   await next();
   await fireEvent.press(screen.getByText('Day'));
-  await fireEvent.press(screen.getByText('In 1 week'));
+  await pickDay(addDays(todayKeyIst(), 7));
   await fireEvent.press(screen.getByText('Full time'));
   await next();
   await fireEvent.changeText(screen.getByTestId('j1-name'), 'Meena Kumari');
@@ -149,12 +156,12 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     // Salary: typed in rupees, starts empty.
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('');
-    expect(screen.getByTestId('j1-range')).toHaveTextContent(/What businesses in Bengaluru pay: Cook/);
+    expect(screen.getByTestId('j1-range')).toHaveTextContent(/Most businesses pay up to this.*Cook.*up to ₹/);
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '16000');
     await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '20000');
     await next();
     await fireEvent.press(screen.getByText('Day'));
-    await fireEvent.press(screen.getByText('In 1 week'));
+    await pickDay(addDays(todayKeyIst(), 7));
     await fireEvent.press(screen.getByText('Full time'));
     await next();
     expect(screen.getByTestId('j1-name').props.value).toBe('');
@@ -320,7 +327,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('17000');
     await fireEvent.press(screen.getByLabelText('Lower: Least pay you will accept'));
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('16000');
-    expect(screen.getByTestId('j1-range')).toHaveTextContent(/What businesses in Bengaluru pay: Cook/);
+    expect(screen.getByTestId('j1-range')).toHaveTextContent(/Most businesses pay up to this.*Cook.*up to ₹/);
     expect(screen.queryByTestId('j1-usual')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '40000');
     expect(screen.getByTestId('j1-usual')).toHaveTextContent(/^You may not get a job at this pay\. Most businesses pay up to/);
@@ -340,6 +347,19 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith(expect.objectContaining({ profileId: null, topic: 'registration', when: 'now' })));
     expect(await screen.findByTestId('j1-before-card-ask-done')).toBeTruthy();
     expect(api.registerJobSeeker).not.toHaveBeenCalled();
+  });
+
+  it('with WhatsApp codes on, another number: "Use that number" signs out and opens log-in', async () => {
+    const api = fakeApi({ config: async () => ({ ...(await withSupport()), pinNeedsCode: true }) });
+    await draw(api);
+    expect(await screen.findByText('Joined on a call with another number?')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('j1-before'));
+    expect(screen.getByTestId('j1-before-card')).toHaveTextContent(/Joined with another number\?.*Log in with that number\. Your details are already there\./);
+    expect(await screen.findByTestId('j1-before-card-call')).toBeTruthy();
+    expect(screen.getByTestId('j1-before-card-ask')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('j1-before-card-use'));
+    await waitFor(() => expect(router.replace).toHaveBeenLastCalledWith('/v2/S2Login?mode=Returning%20user'));
+    expect(api.signOut).toHaveBeenCalled();
   });
 
   it('an area with phases asks which part; the distance says which areas it covers', async () => {

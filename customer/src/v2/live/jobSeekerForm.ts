@@ -73,6 +73,18 @@ export function startChoiceOf(availableFrom: string, todayKey: string): StartCho
   return STARTS.find((choice) => startDate(choice, todayKey) === availableFrom) ?? '';
 }
 
+/** The last day the calendar offers: three months from today (31 January gives 30 April). */
+export function lastStartDay(todayKey: string): string {
+  const [y = 0, m = 1, d = 1] = todayKey.split('-').map(Number);
+  const days = new Date(Date.UTC(y, m + 3, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m + 2, Math.min(d, days))).toISOString().slice(0, 10);
+}
+
+/** A start date the sign-up takes: today, or a day up to three months ahead. */
+export function usableStart(availableFrom: string, todayKey: string): boolean {
+  return availableFrom >= todayKey && availableFrom <= lastStartDay(todayKey);
+}
+
 // ------------------------------------------------------------------ the choices this form offers
 
 /** How far from home, in km (the remade design's choices; the server takes any whole number above 0). */
@@ -200,7 +212,7 @@ export function stepProblem(step: number, d: JobSeekerDraft, todayKey: string): 
       return e.salaryMax ? 'Please add the pay you hope for.' : null;
     case STEP.when:
       if (e.shift || !SHIFT_CHOICES.some((shift) => shift === d.shift)) return 'Please pick when you can work.';
-      if (!startChoiceOf(d.availableFrom, todayKey)) return 'Please pick when you can start.';
+      if (!usableStart(d.availableFrom, todayKey)) return 'Please pick when you can start.';
       return e.jobType ? 'Please pick the kind of job.' : null;
     case STEP.you:
       if (e.fullName) return 'Please add your full name.';

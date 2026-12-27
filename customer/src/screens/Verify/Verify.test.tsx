@@ -103,6 +103,8 @@ describe('Job seeker steps in the app', () => {
     await fireEvent.press(screen.getByTestId('reg-paid-id-now'));
     // ID: the Aadhaar QR's text only.
     await fireEvent.press(await screen.findByTestId('id-scan'));
+    const start = screen.queryByTestId('qr-start'); // the scanner's first page
+    if (start) await fireEvent.press(start);
     await screen.findByTestId('qr-scanner');
     await act(async () => {
       (globalThis as unknown as { __scanQr: (text: string) => void }).__scanQr('<qr text>');
@@ -292,6 +294,8 @@ describe('Referral partner steps in the app', () => {
     await waitFor(() => expect(steps.partnerSelfie).toHaveBeenCalled());
 
     await fireEvent.press(await screen.findByTestId('id-scan'));
+    const start = screen.queryByTestId('qr-start'); // the scanner's first page
+    if (start) await fireEvent.press(start);
     await screen.findByTestId('qr-scanner');
     await act(async () => {
       (globalThis as unknown as { __scanQr: (text: string) => void }).__scanQr('<partner qr>');

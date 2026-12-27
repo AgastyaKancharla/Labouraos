@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type Dispatch, type SetStateAction } from 'react';
-import { Keyboard, Pressable, StyleSheet, View, TextInput } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View, TextInput, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -11,7 +11,7 @@ import { roughPin } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { findWork, WorkList } from './workSearch';
-import { MAX_TRADES, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, type JobSeekerDraft, type TradeRow } from '@/screens/RegisterJobSeeker/form';
+import { MAX_TRADES, checkAge, emptyJobSeeker, toJobSeekerForm, type JobSeekerDraft, type TradeRow } from '@/screens/RegisterJobSeeker/form';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { LegalBox } from '@/verify/LegalBox';
 import { openWithoutCode, PAGE_PASS_REQUEST_ID, tokenFromLink } from '@/verify/stepsApi';
@@ -26,10 +26,9 @@ import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid,
 import { PlacePicker } from './placePicker';
 import { RealMap } from './RealMap';
 import { AskForCall, RegisteredBefore } from './accountParts';
-import { ALL_PICTURE, PictureTile, SalaryCard, SearchField, SeekerIdCard, TravelPicker, WORK_PICTURES, pictured, type SeekerCard } from './designForms';
+import { ALL_PICTURE, KindTile, PayTip, PictureTile, SalaryCard, SearchField, SeekerIdCard, StartDate, TravelPicker, WORK_PICTURES, payLimit, pictured, topPays, type SeekerCard } from './designForms';
 import {
   MONTHS,
-  STARTS,
   STEP,
   TRAVEL_KM,
   TRAVEL_START_KM,
@@ -45,10 +44,9 @@ import {
   pickedTrades,
   plainError,
   registerProblem,
-  startChoiceOf,
-  startDate,
   stepProblem,
   toggleTrade,
+  usableStart,
   tradeLabel,
   tradeRows,
 } from './jobSeekerForm';
@@ -139,6 +137,7 @@ interface StepNote {
 function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch<SetStateAction<JobSeekerDraft>> }) {
   const nav = useNav();
   const meetings = useMeetingsOn();
+  const { width, fontScale } = useWindowDimensions();
   const { t, language } = useI18n();
   const api = useCustomerApi();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
@@ -285,9 +284,15 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   // Pay is by the month only (owner, 26 Dec 2026). A form begun before, by the day, still opens as it was typed.
   const byDay = draft.salaryPeriod === 'daily';
-  const firstTrade = trades.find((tr) => tr.name === rows[0]?.trade);
-  const hint = salaryHint(firstTrade, draft);
-  const usual = hint && hint.maxPaise > 0 && firstTrade ? { minPaise: hint.minPaise, maxPaise: hint.maxPaise, work: firstTrade.name } : null;
+  // Every chosen work counts; what is asked is measured against the highest of them.
+  const tops = byDay ? [] : topPays(trades, rows.map((row) => row.trade));
+  const limit = payLimit(tops);
+  const usual = limit?.usual ?? null;
+
+  // ---------------------------------------------------------------- step 6: the kind of job
+
+  // Three tiles side by side only when no word would break: not with large letters, a very narrow phone or long words.
+  const kindsFit = width >= 340 && fontScale <= 1.15 && JOB_TYPES.every(([label, sub]) => `${t2(label)} ${t2(sub)}`.split(/\s+/).every((word) => word.length <= 11));
 
   // ---------------------------------------------------------------- step 9: send
 
@@ -675,13 +680,8 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
       {step === STEP.salary && options.data ? (
         <>
-          {usual ? (
-            <Card variant="soft" gap={2} testID="j1-range">
-              <Txt v="small" muted>{t2('What businesses in Bengaluru pay: {work}', { work: t2(usual.work) })}</Txt>
-              <Txt v="h2">{t2('{from} to {to} a month', { from: rupees(usual.minPaise), to: rupees(usual.maxPaise) })}</Txt>
-            </Card>
-          ) : null}
-          <SalaryCard label="Least pay you will accept" paise={draft.salaryMinPaise} onChange={(paise) => set('salaryMinPaise', paise)} daily={byDay} usual={usual} bad={!draft.salaryMinPaise && tries} testID="j1-salary-min" />
+          <PayTip works={tops} testID="j1-range" />
+          <SalaryCard label="Least pay you will accept" paise={draft.salaryMinPaise} onChange={(paise) => set('salaryMinPaise', paise)} daily={byDay} usual={usual} from={limit?.from} bad={!draft.salaryMinPaise && tries} testID="j1-salary-min" />
           {usual && (draft.salaryMinPaise ?? 0) > usual.maxPaise ? (
             <Note tone="bad">
               <Col gap={8}>
@@ -715,16 +715,18 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           </Grid>
           </Need>
           <Txt v="lbl">When can you start?</Txt>
-          <Need on={!startChoiceOf(draft.availableFrom, today) && tries} testID="j1-start-red">
-          <Grid cols={2} gap={8}>
-            {STARTS.map((label) => (
-              <Chip key={label} label={label} on={startChoiceOf(draft.availableFrom, today) === label} onPress={() => set('availableFrom', startDate(label, today))} center style={{ alignSelf: 'stretch' }} />
-            ))}
-          </Grid>
+          <Need on={!usableStart(draft.availableFrom, today) && tries} testID="j1-start-red">
+            <StartDate value={draft.availableFrom} today={today} onChange={(date) => set('availableFrom', date)} testID="j1-start" />
           </Need>
           <Txt v="lbl">Kind of job</Txt>
           <Need on={!draft.jobType && tries} gap={8} testID="j1-kind-red">
-            {JOB_TYPES.map(([label, sub, value]) => (
+            {kindsFit ? (
+              <Grid cols={3} gap={8}>
+                {JOB_TYPES.map(([label, sub, value]) => (
+                  <KindTile key={value} label={label} sub={sub} pic={CHOICE_PIC[value ?? ''] ?? 'work'} on={draft.jobType === value} onPress={() => set('jobType', value)} />
+                ))}
+              </Grid>
+            ) : JOB_TYPES.map(([label, sub, value]) => (
               <Chip key={value} label={label} block pic={value ? CHOICE_PIC[value] : undefined} on={draft.jobType === value} onPress={() => set('jobType', value)} style={{ minHeight: 60 }}>
                 <Col grow>
                   <Txt v="small" w={600} size={16}>{label}</Txt>

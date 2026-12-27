@@ -125,7 +125,7 @@ export const verifyEn = {
   'id.neverTitle': 'Never kept:',
   'id.never': 'your full Aadhaar number, any picture of your Aadhaar card, the e-Aadhaar PDF or XML, your full address, or the full number of another ID.',
   'qr.scanning': 'Point the camera at the big QR code on your Aadhaar.',
-  'qr.tips': 'Good light, no shine on the card. Bring the phone close so the QR code fills the square, and hold still.',
+  'qr.tips': 'Good light, no shine on the card. Hold the phone one hand (15 to 20 cm) away from the card, and keep it still.',
   'qr.noPhoto': 'The camera only reads the QR code — no photo is taken or sent.',
   'qr.checking': "Checking UIDAI's digital signature…",
   'qr.verified': 'Aadhaar verified by UIDAI',

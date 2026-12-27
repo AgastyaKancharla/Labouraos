@@ -49,6 +49,8 @@ async function draw(kind: 'job_seeker' | 'business' | 'referral_partner', steps:
 
 async function scan(text: string) {
   await fireEvent.press(await screen.findByTestId('id-scan'));
+  const start = screen.queryByTestId('qr-start'); // the scanner's first page
+  if (start) await fireEvent.press(start);
   await screen.findByTestId('qr-scanner');
   await act(async () => {
     (globalThis as unknown as { __scanQr: (value: string) => void }).__scanQr(text);
@@ -143,6 +145,8 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     await draw('job_seeker', steps);
     await fireEvent.press(await screen.findByTestId('reg-resume-continue'));
     await fireEvent.press(await screen.findByTestId('id-scan'));
+    const start = screen.queryByTestId('qr-start'); // the scanner's first page
+    if (start) await fireEvent.press(start);
     await screen.findByTestId('qr-scanner');
     await act(async () => {
       (globalThis as unknown as { __scanQr: (value: string) => void }).__scanQr('<qr text>');

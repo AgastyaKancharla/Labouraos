@@ -31,10 +31,10 @@ import { CHOICE_PIC } from '../pictures';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, TileIcon, Txt, ic } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
-import { SalaryCard, TravelPicker } from './designForms';
+import { PayTip, SalaryCard, StartDate, TravelPicker, payLimit, topPays } from './designForms';
 import { COMMON_LANGUAGES } from '../data/languages';
 import { LanguagePicker } from './LanguagePicker';
-import { MONTHS, STARTS, dobKey, dobParts, dobUsable, distanceWords, nearBengaluru, paiseOf, plainError, rupeesTyped, startChoiceOf, startDate, toggleTrade, tradeLabel } from './jobSeekerForm';
+import { MONTHS, dobKey, dobParts, dobUsable, distanceWords, nearBengaluru, paiseOf, plainError, rupeesTyped, toggleTrade, tradeLabel } from './jobSeekerForm';
 import { kindOf } from './LiveJ9Verify';
 
 /**
@@ -576,9 +576,11 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
     if (!place.pincode) setPlaceNote('Now type your 6-digit PIN code.');
   };
 
-  // The server's usual pay for his first work, for a month: the bar under the lowest salary, and a line when he asks for more.
-  const firstWork = lists.trades.find((tr) => tr.name === rowsOf(draft)[0]?.trade);
-  const usual = kind === 'job_seeker' && draft.salaryPeriod !== 'daily' && firstWork && firstWork.salaryMaxPaise > 0 ? { minPaise: firstWork.salaryMinPaise, maxPaise: firstWork.salaryMaxPaise, work: firstWork.name } : null;
+  // The most businesses pay for each of the person's works, for a month: the tip, the bar under the lowest salary, and a
+  // line when more than the highest of them is asked.
+  const tops = kind === 'job_seeker' && draft.salaryPeriod !== 'daily' ? topPays(lists.trades, rowsOf(draft).map((row) => row.trade)) : [];
+  const limit = payLimit(tops);
+  const usual = limit?.usual ?? null;
   const asksMore = usual !== null && typeof draft.minSalary === 'number' && draft.minSalary > usual.maxPaise;
 
   const control = (f: FieldSpec): ReactNode => {
@@ -598,10 +600,8 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
         if (f.key === 'dateOfBirth') return <DobField value={text} onChange={(key) => set(f.key, key)} today={today} />;
         return (
           <Col gap={6}>
-            <Choices label={label} choices={STARTS.map((start) => ({ value: start, label: start }))} values={[startChoiceOf(text, today)]} onPick={(start) => set(f.key, startDate(STARTS.find((s) => s === start) ?? 'Now', today))} />
-            <Txt v="tiny" muted testID={`${testID}-now`}>
-              {text ? t2('From {date}', { date: formatDateKey(text) }) : 'Not given'}
-            </Txt>
+            <Txt v="lbl">{label}</Txt>
+            <StartDate value={text} today={today} onChange={(date) => set(f.key, date)} pastIsNow testID={testID} lineTestID={`${testID}-now`} />
           </Col>
         );
       case 'gender':
@@ -615,7 +615,7 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
         );
       case 'money': {
         const paise = typeof value === 'number' ? value : null;
-        if (kind === 'job_seeker') return <SalaryCard label={label} paise={paise} onChange={(next) => set(f.key, next)} daily={draft.salaryPeriod === 'daily'} usual={f.key === 'minSalary' ? usual : null} testID={testID} />;
+        if (kind === 'job_seeker') return <SalaryCard label={label} paise={paise} onChange={(next) => set(f.key, next)} daily={draft.salaryPeriod === 'daily'} usual={f.key === 'minSalary' ? usual : null} from={f.key === 'minSalary' ? limit?.from : null} testID={testID} />;
         return <Input label={label} prefix="₹" value={rupeesTyped(paise)} onChangeText={(next) => set(f.key, paiseOf(next))} keyboardType="number-pad" maxLength={6} testID={testID} />;
       }
       case 'time':
@@ -715,12 +715,13 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
               <Col key={`${f.key}-${round}`} gap={6}>
                 {editable(f.key) ? (
                   <>
+                    {f.key === 'minSalary' ? <PayTip works={tops} testID="j2f-pay-tip" /> : null}
                     {control(f)}
                     <Problem text={problemOf(f)} testID={`j2f-${f.key}-problem`} />
                     {f.key === 'minSalary' && usual && asksMore ? (
                       <Note tone="warn">
                         <Txt v="note" color={NOTE_FG.warn} testID="j2f-asks-more">
-                          {t2('Usual pay for {work} in Bengaluru: {from} to {to} a month.', { work: t2(usual.work), from: rupees(usual.minPaise), to: rupees(usual.maxPaise) })}
+                          {t2('Most businesses pay up to {to} a month for {work}.', { to: rupees(usual.maxPaise), work: t2(usual.work) })}
                           {` ${t2('You ask for more than that, so fewer jobs will suit you.')}`}
                         </Txt>
                       </Note>

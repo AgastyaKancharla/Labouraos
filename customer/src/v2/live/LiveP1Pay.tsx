@@ -210,6 +210,31 @@ function JobSeekerPage({ profile, payId }: { profile: ProfileSummary; payId: str
   const token = request?.payPageToken ?? null;
   const waits = matches.data ? interviewWaits(matches.data) : false;
 
+  // Part of the fee is in and part is left: both as the server says them, and the rest is paid only from its own request.
+  if (js.money?.state === 'first') {
+    const { paidPaise, leftPaise, balanceRequest } = js.money;
+    const days = daysLine(js.guarantee);
+    return (
+      <PayPage title="Your payment" payer={profile} second={<PaymentsButton kind="job_seeker" />}>
+        <PayingTo title="Laboura fee" amount={null} pill={null} tone="green" testID="p1-fee">
+          <Col gap={0}>
+            <DL k="Paid" v={amountText(paidPaise)} />
+            <DL k="Left to pay" v={amountText(leftPaise)} last />
+          </Col>
+          <Txt v="small" muted>
+            You pay the rest when you get the job.
+          </Txt>
+          {days ? (
+            <Txt v="small" muted testID="p1-days">
+              {days}
+            </Txt>
+          ) : null}
+        </PayingTo>
+        {balanceRequest ? <Btn label={t2('Pay {amount} now', { amount: amountText(balanceRequest.amountPaise) })} onPress={() => nav.go('P1Pay', { pay: balanceRequest.paymentId })} testID="p1-balance" /> : null}
+      </PayPage>
+    );
+  }
+
   if (status === 'not_paid' && !request && !waits) {
     if (asked.isLoading || matches.isLoading) return <PayPage title="Payments"><LoadingBody /></PayPage>;
     // Not known whether a request is open or an interview waits: never said that there is nothing to pay.

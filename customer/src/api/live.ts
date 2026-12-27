@@ -19,6 +19,7 @@ import type { ChatPage, MyPermission , BusinessInterview,
   ProfileKind,
   ProfileSummary,
   ReferralHome,
+  SeekerMoney,
   SheetLink,
   StepState,
   VacancyStatus,
@@ -232,6 +233,22 @@ export function interviewTypeOf(v: unknown): InterviewType | null {
 }
 const ID_RESULTS = ['none', 'verified', 'pending', 'name_mismatch', 'under_18', 'photo_expired', 'failed'];
 
+const isPaise = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+/** Money is read strictly: anything odd, and the app shows none of it. */
+function toSeekerMoney(m: any): SeekerMoney | null {
+  if (!m || !['unpaid', 'first', 'full'].includes(m.state) || ![m.feePaise, m.paidPaise, m.leftPaise].every(isPaise)) return null;
+  const r = m.balanceRequest;
+  return {
+    state: m.state,
+    feePaise: m.feePaise,
+    paidPaise: m.paidPaise,
+    leftPaise: m.leftPaise,
+    paidAt: typeof m.paidAt === 'string' ? m.paidAt : null,
+    balanceRequest: r && typeof r.paymentId === 'string' && r.paymentId !== '' && isPaise(r.amountPaise) ? { paymentId: r.paymentId, amountPaise: r.amountPaise } : null,
+  };
+}
+
 /* Wire home shapes are read loosely: the contract lets fields be added at any time (1.1). */
 export function toJobSeekerHome(w: any): JobSeekerHome {
   const steps = w.steps ?? {};
@@ -281,6 +298,7 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
     // Another ID (PAN, driving licence, voter ID) sent: a Team Lead checks it by eye.
     idWaitingForTeamLead: !steps.idCheck && w.idCheck?.waitingForTeamLead === true,
     payment: { status: paid ? 'paid' : payState === 'confirming' ? 'confirming' : 'not_paid', amountPaise },
+    money: toSeekerMoney(w.money),
     guarantee: {
       status,
       day: w.guarantee?.day ?? null,

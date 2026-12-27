@@ -99,7 +99,7 @@ describe('connected "Edit my details" (LiveJ2fSalaryNudge)', () => {
     await fireEvent.press(screen.getByLabelText('Lower: Lowest salary you will take'));
     expect(screen.getByTestId('j2f-minSalary').props.value).toBe('17000');
     await fireEvent.changeText(screen.getByTestId('j2f-minSalary'), '30000');
-    expect(screen.getByTestId('j2f-asks-more')).toHaveTextContent(/₹16,000 to ₹26,000 a month\. You ask for more than that/);
+    expect(screen.getByTestId('j2f-asks-more')).toHaveTextContent(/Most businesses pay up to ₹26,000 a month for Cook\. You ask for more than that/);
     expect(screen.queryByText(/\d+ jobs/)).toBeNull();
     expect(api.updateProfileDetails).not.toHaveBeenCalled();
   });
