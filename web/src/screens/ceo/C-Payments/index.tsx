@@ -148,7 +148,7 @@ export default function PaymentsIn() {
             { value: 'activation_balance', label: 'Registration balance (Rs 400)' },
             { value: 'placement_fee', label: 'Placement fee' },
             { value: 'first_hire_fee', label: '₹499 first hire (business)' },
-            { value: 'position_fee', label: 'Position fee (Laboura app)' },
+            { value: 'position_fee', label: 'Fee per person needed (Laboura app)' },
             { value: 'guarantee_upgrade', label: 'Guarantee added (business)' },
             { value: 'bypass_charge', label: 'No-bypass charge' },
           ]}
@@ -172,7 +172,7 @@ export default function PaymentsIn() {
               ...((t?.bypassChargeCount ?? 0) > 0 ? [[`No-bypass charges (${t?.bypassChargeCount ?? 0})`, formatINR(t?.bypassChargePaise ?? 0)] as [string, string]] : []),
               [(t?.bypassChargeCount ?? 0) > 0 ? 'GST on fees and charges' : 'GST on placement fees', t ? formatINR(t.gstPaise) : '—'],
               ['Refunds paid', t ? `− ${formatINR(t.refundsPaidPaise)}` : '—'],
-              ['Net revenue (ex-GST)', t ? <b>{formatINR(t.netPaise)}</b> : '—'],
+              ['Money earned (without GST, after refunds)', t ? <b>{formatINR(t.netPaise)}</b> : '—'],
             ]}
           />
         </Card>

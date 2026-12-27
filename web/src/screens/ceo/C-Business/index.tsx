@@ -102,7 +102,7 @@ function outcomeLabel(o: string): { label: string; tone: 'good' | 'info' | 'mute
   if (o === 'not_selected') return { label: 'Not selected', tone: 'muted' };
   if (o === 'no_show') return { label: "Didn't turn up", tone: 'warn' };
   if (o === 'shown') return { label: 'Shown', tone: 'muted' };
-  return { label: `Interview · ${humanize(o).toLowerCase()}`, tone: 'info' };
+  return { label: `Meeting · ${humanize(o).toLowerCase()}`, tone: 'info' };
 }
 
 export default function BusinessDetail() {
@@ -173,7 +173,7 @@ export default function BusinessDetail() {
     { label: 'Account agent', value: d.accountAgent?.name ?? 'Not assigned' },
     { label: 'Hiring', value: hiring },
     {
-      label: `Open vacancies · ${liveVacancies.positions} positions`,
+      label: `Open vacancies · ${liveVacancies.positions === 1 ? '1 person needed' : `${liveVacancies.positions} people needed`}`,
       value: (
         <>
           {liveVacancies.count} {vacancyWaitingText(liveVacancies) && <span className="ceo-sub">{vacancyWaitingText(liveVacancies)}</span>}
@@ -181,7 +181,7 @@ export default function BusinessDetail() {
       ),
     },
     { label: `Candidates shown (${d.tiles.noBypassMonths}-month no-bypass)`, value: d.tiles.candidatesShown },
-    { label: 'Interviews', value: d.tiles.interviews },
+    { label: 'Meetings', value: d.tiles.interviews },
     { label: 'Placements', value: d.tiles.placements },
     ...(ceo ? ([{ label: 'Fees paid + GST', value: formatINR(d.tiles.feesPaidPaise ?? 0) }] as ProfileFact[]) : []),
     { label: 'Replacements used', value: d.tiles.replacementsUsed },
@@ -234,7 +234,7 @@ export default function BusinessDetail() {
                 label="Pause business"
                 variant="danger"
                 title="Pause the business"
-                description="No matching and no new interviews until it is unpaused."
+                description="No matching and no new meetings until it is unpaused."
                 reason
                 run={({ reason }) => api.post(`/businesses/${d.id}/pause`, { reason })}
                 success="Business paused"
@@ -287,7 +287,7 @@ export default function BusinessDetail() {
               ['Account agent', d.accountAgent ? `${d.accountAgent.name ?? '—'}${d.accountAgent.since ? ` · since ${formatDateIST(d.accountAgent.since)}` : ''}` : 'Not assigned'],
               ['How they heard', humanize(d.heardFrom ?? d.leadChannel)],
               ...(d.status === 'paused' ? ([['Paused', d.pauseReason ?? '—']] as [string, string][]) : []),
-              ...(d.check ? ([['Verification check', `${d.check.label}${d.check.onboardedBy ? ` · onboarded by ${d.check.onboardedBy.name}` : ' · nobody onboarded it'}`]] as [string, string][]) : []),
+              ...(d.check ? ([['Verification check', `${d.check.label}${d.check.onboardedBy ? ` · registered by ${d.check.onboardedBy.name}` : ' · nobody registered it'}`]] as [string, string][]) : []),
             ]}
           />
         </ProfileSection>
@@ -341,7 +341,7 @@ export default function BusinessDetail() {
               <tr>
                 <th scope="col">Code</th>
                 <th scope="col">Role</th>
-                <th scope="col">Positions</th>
+                <th scope="col">People needed</th>
                 <th scope="col">Salary</th>
                 <th scope="col">Confirmed</th>
                 <th scope="col">Open for</th>
@@ -358,7 +358,7 @@ export default function BusinessDetail() {
                   <td>
                     {money(v.salaryMinPaise, v.salaryMaxPaise)} {v.belowLegalMinimum && <StatusPill tone="warn">below legal min</StatusPill>}
                   </td>
-                  <td>{v.confirmed ? <StatusPill tone="good">{v.confirmationMethod ? humanize(v.confirmationMethod) : 'Owner OTP'}</StatusPill> : <StatusPill tone="warn">Waiting</StatusPill>}</td>
+                  <td>{v.confirmed ? <StatusPill tone="good">{v.confirmationMethod ? humanize(v.confirmationMethod) : 'Owner confirmed'}</StatusPill> : <StatusPill tone="warn">Waiting</StatusPill>}</td>
                   <td>{v.openDays === 1 ? '1 day' : `${v.openDays} days`}</td>
                   <td>
                     <StatusPill tone={VACANCY_STATUS[v.status]?.tone ?? 'muted'}>{VACANCY_STATUS[v.status]?.label ?? humanize(v.status)}</StatusPill>

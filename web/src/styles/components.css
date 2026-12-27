@@ -1698,6 +1698,8 @@ img.lb-staffphoto {
 /* Row menus ("Edit ▾", "Access ▾") on Team & access and Staff & access (17 Nov): RowMenu.tsx */
 .lb-menu { position: relative; display: inline-flex; }
 .lb-menu__button { min-height: 44px; gap: 6px; white-space: nowrap; }
+.lb-menu__button--link { min-height: 32px; padding: 4px 6px; background: none; border: 0; color: var(--royal); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; }
+.lb-menu__note { margin: 0; padding: 8px 12px; font-size: 12px; color: var(--text-soft); max-width: 280px; }
 .lb-menu__list {
   position: fixed;
   z-index: 90;

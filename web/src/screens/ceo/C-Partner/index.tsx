@@ -144,7 +144,7 @@ export default function PartnerDetail() {
               ['Type', `${humanize(d.type)}${d.role ? ` · ${humanize(d.role).toLowerCase()}` : ''}${d.businessName ? ` · ${d.businessName}` : ''}`],
               ['Area', d.area ?? '—'],
               ['Registered', `${formatDateIST(d.createdAt)}${d.registeredBy ? ` · by ${d.registeredBy}` : ''}`],
-              ['Terms + call recording', d.terms?.granted ? <StatusPill tone="good">{`Agreed by OTP${d.terms.at ? ` ${formatDateIST(d.terms.at)}` : ''}`}</StatusPill> : <StatusPill tone="warn">Not agreed yet</StatusPill>],
+              ['Terms + call recording', d.terms?.granted ? <StatusPill tone="good">{`Agreed with a code${d.terms.at ? ` ${formatDateIST(d.terms.at)}` : ''}`}</StatusPill> : <StatusPill tone="warn">Not agreed yet</StatusPill>],
               [
                 'Selfie / ID',
                 d.identity ? (

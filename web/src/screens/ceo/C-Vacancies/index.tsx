@@ -136,12 +136,12 @@ export default function VacanciesList() {
     { key: 'open', header: 'Open for', cell: (r) => (r.openDays === 1 ? '1 day' : `${r.openDays} days`), csv: (r) => (r.openDays === 1 ? '1 day' : `${r.openDays} days`) },
     { key: 'matches', header: 'Matches', cell: (r) => r.matches, csv: (r) => r.matches, hideOnPhone: true },
     { key: 'shown', header: 'Shown', cell: (r) => r.shown, csv: (r) => r.shown, hideOnPhone: true },
-    { key: 'interviews', header: 'Interviews', cell: (r) => r.interviews, csv: (r) => r.interviews, hideOnPhone: true },
+    { key: 'interviews', header: 'Meetings', cell: (r) => r.interviews, csv: (r) => r.interviews, hideOnPhone: true },
     { key: 'status', header: 'Status', cell: statusPill, csv: (r) => VACANCY_STATUS[r.status]?.label ?? r.status },
     { key: 'go', header: '', cell: (r) => <OpenLink to={to('C-Vacancy', { id: r.id })} /> },
   ];
 
-  const funnel = (r: Row) => `In trade ${r.matches} → Shown ${r.shown} → Interviews ${r.interviews} → Filled ${r.filled ?? 0} of ${r.headcount}`;
+  const funnel = (r: Row) => `In trade ${r.matches} → Shown ${r.shown} → Meetings ${r.interviews} → Filled ${r.filled ?? 0} of ${r.headcount}`;
   const card = (r: Row): RecordCardSpec => {
     const st = statusView(r);
     return {

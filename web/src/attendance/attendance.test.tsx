@@ -127,7 +127,7 @@ describe('header status menu (call agent console)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^My status: Active/ }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'End my day' }));
     const dialog = screen.getByRole('dialog', { name: 'End your day?' });
-    expect(dialog).toHaveTextContent('Production so far: 3h 34m of 8h 00m.');
+    expect(dialog).toHaveTextContent('Hours worked so far: 3h 34m of 8h 00m.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(api.calls('POST /attendance/logout')).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: /^My status: Active/ }));

@@ -40,8 +40,8 @@ const KIND_LABEL: Record<JobSeekerGraphsAnswer['paymentKinds'][number]['kind'], 
 };
 
 const STAGES = [
-  { name: 'Not paid yet', tone: 'light', meaning: 'Registered, and the first payment has not been received.' },
-  { name: 'Paid, looking', tone: 'royal', meaning: 'Paid, and still looking for a job.' },
+  { name: 'Registered, not paid', tone: 'light', meaning: 'Registered, and the first payment has not been received.' },
+  { name: 'Paid, not placed yet', tone: 'royal', meaning: 'Paid the first part, and not placed in a job yet.' },
   { name: 'Placed', tone: 'green', meaning: 'Has been placed in a job.' },
   { name: 'Ended', tone: 'grey', meaning: 'Switched off, closed or refunded.' },
 ] as const;

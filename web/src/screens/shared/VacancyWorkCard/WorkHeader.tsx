@@ -63,7 +63,7 @@ export function WorkHeader({ v, callAgent, canClose, hideClose, showPayment = tr
             label="Close vacancy"
             variant="danger"
             title="Close this vacancy"
-            description="No more matching or interviews for it. The reason is kept in the history."
+            description="No more matching or meetings for it. The reason is kept in the history."
             reason
             run={({ reason }) => api.post(`/vacancies/${v.id}/close`, { reason })}
             success="Vacancy closed"

@@ -92,7 +92,7 @@ describe('Missed calls summary cards', () => {
     expect(alt).toContain('Reached 60');
     expect(alt).toContain('Waiting for reply 8');
     expect(alt).toContain('No reply after 24 hours 0');
-    expect(alt).toContain('Not touched yet 90');
+    expect(alt).toContain('Waiting for us 90');
   });
 
   it('the one-line explanation of each stage is in the page, no hover needed; zero stages are hidden in the legend only', async () => {
@@ -114,12 +114,12 @@ describe('Missed calls summary cards', () => {
     expect(within(card).getByText('people rang and were missed', { exact: false })).toBeInTheDocument();
   });
 
-  it('"Needs us now" shows not touched yet, in chat waiting for us (and says they are counted above) and the oldest wait', async () => {
+  it('"Needs us now" shows waiting for us, in chat they wrote last (and says they are counted above) and the longest wait', async () => {
     const card = await show(summary(today, yesterday));
     const needs = within(card).getByTestId('strip-needs');
     expect(within(needs).getByText('Needs us now')).toBeInTheDocument();
-    expect(within(needs).getByTestId('strip-untouched')).toHaveTextContent('Not touched yet90');
-    expect(within(needs).getByTestId('strip-inChat')).toHaveTextContent('In chat, waiting for us');
+    expect(within(needs).getByTestId('strip-untouched')).toHaveTextContent('Waiting for us90');
+    expect(within(needs).getByTestId('strip-inChat')).toHaveTextContent('In chat, they wrote last');
     expect(within(needs).getByTestId('strip-inChat')).toHaveTextContent('33');
     expect(within(needs).getByTestId('strip-inChat')).toHaveTextContent('also counted above');
     expect(within(needs).getByTestId('strip-oldest')).toHaveTextContent('20 h');

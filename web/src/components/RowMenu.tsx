@@ -20,7 +20,7 @@ const ITEMS = '[role="menuitem"]:not([disabled])';
  * Placed with fixed positioning so a scrolling table never clips it; items
  * and the button are at least 44 px tall (comfortable to tap).
  */
-export function RowMenu({ label, name, children, testId }: { label: string; /** Whose menu it is, for screen readers: "Edit · Deepa Nair". */ name: string; children: ReactNode; testId?: string }) {
+export function RowMenu({ label, name, children, testId, link = false }: { label: string; /** Whose menu it is, for screen readers: "Edit · Deepa Nair". */ name: string; children: ReactNode; testId?: string; /** A small text link instead of a button (the Reports bar's "Saved weekly reports"). */ link?: boolean }) {
   const [open, setOpen] = useState(false);
   const [style, setStyle] = useState<CSSProperties>({});
   const id = useId();
@@ -127,7 +127,7 @@ export function RowMenu({ label, name, children, testId }: { label: string; /** 
       <button
         ref={button}
         type="button"
-        className="btn2 lb-btn lb-menu__button"
+        className={link ? 'lb-menu__button lb-menu__button--link' : 'btn2 lb-btn lb-menu__button'}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={id}

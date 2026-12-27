@@ -143,7 +143,7 @@ describe('Job Seekers graph strip', () => {
     expect(tip).toHaveTextContent('People');
     expect(tip).toHaveTextContent('29');
     expect(tip).toHaveTextContent('Job seekers who have this trade. A person with two trades is counted in each.');
-    expect(tip).toHaveTextContent('Not paid yet');
+    expect(tip).toHaveTextContent('Registered, not paid');
     expect(tip).toHaveTextContent('Registered, and the first payment has not been received.');
     // the day charts give details too
     await user.unhover(panel);

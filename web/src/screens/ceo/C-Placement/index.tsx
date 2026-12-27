@@ -70,7 +70,7 @@ interface Detail {
 }
 
 const EVENT: Record<string, string> = {
-  selected: 'Selected at interview (owner OTP)',
+  selected: 'Selected at the meeting (owner’s code)',
   fee_paid: 'Fee paid',
   joined: 'Joined',
   placement_check_in_day_7: 'Day-7 check-in',

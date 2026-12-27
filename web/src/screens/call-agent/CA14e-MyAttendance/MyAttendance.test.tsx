@@ -52,7 +52,7 @@ describe('My attendance (CA14e)', () => {
     expect(screen.getByRole('link', { name: 'Request leave' })).toHaveAttribute('href', '/call-agent/attendance/leave');
     expect(screen.getByRole('link', { name: 'Request a correction' })).toHaveAttribute('href', '/call-agent/attendance/correction');
     expect(screen.getByRole('link', { name: 'Payslips' })).toHaveAttribute('href', '/call-agent/attendance/payslip');
-    expect(screen.getByText(/8 production hours = a full day; under 4\.5 hours = a half day/)).toBeInTheDocument();
+    expect(screen.getByText(/8 hours worked = a full day; under 4\.5 hours = a half day/)).toBeInTheDocument();
   });
 
   it('goes back a month, never into the future', async () => {

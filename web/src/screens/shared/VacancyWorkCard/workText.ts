@@ -52,7 +52,7 @@ export function removedText(mark: { kind: string; reason: string | null; note: s
   return [head, mark.note, mark.kind === 'not_looking' && mark.untilDate ? `until ${formatDayMonthIST(mark.untilDate)}` : null, `${mark.by ? `by ${mark.by}, ` : ''}${formatDayMonthIST(mark.at)}`].filter(Boolean).join(' · ');
 }
 
-const INTERVIEW: Record<string, string> = { walk_in: 'Walk-in interview', scheduled: 'Interview at a set time' };
+const INTERVIEW: Record<string, string> = { walk_in: 'Walk-in meeting', scheduled: 'Meeting at a set time' };
 
 /** The facts under the vacancy title: pay, shift and hours, weekly off, who is wanted, how the interview goes. */
 export function vacancyFacts(v: WorkVacancy, label: { weeklyOff: (day: string) => string; extras: (xs: string[]) => string }): string[] {

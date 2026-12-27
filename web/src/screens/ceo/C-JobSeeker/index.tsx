@@ -105,10 +105,10 @@ const CANCEL_REASON: Record<string, string> = {
 };
 const ACTIVITY: Record<string, string> = {
   offered: 'Offer sent · waiting for reply',
-  confirmed: 'Interview booked',
+  confirmed: 'Meeting fixed',
   declined: 'Offer declined',
   no_reply: 'No reply to the offer',
-  completed: 'Interview done',
+  completed: 'Meeting held',
   no_show: "Didn't turn up",
   no_result: 'Waiting for the owner’s result',
   cancelled: 'Booking cancelled',
@@ -229,9 +229,9 @@ export default function JobSeekerDetail() {
       label: g.daysLeft !== null ? `${g.days}-day guarantee · ${g.daysLeft} days left` : `${g.days}-day guarantee`,
       value: day !== null ? `Day ${Math.max(1, day)} of ${g.days}` : g.paidWaitingForId ? 'Paid, waiting for ID' : 'Not started',
     },
-    { label: 'Hits', value: `${d.hits.count} of ${d.hits.max}` },
+    { label: 'No-shows', value: `${d.hits.count} of ${d.hits.max}` },
     { label: 'Offers made', value: d.offersMade },
-    { label: 'Interviews', value: d.interviews },
+    { label: 'Meetings', value: d.interviews },
     ...(ceo
       ? ([
           {
@@ -384,10 +384,10 @@ export default function JobSeekerDetail() {
           </ProfileSection>
           <AadhaarCheckCard jobSeekerId={d.id} />
           <LegalAcceptanceCard subjectType="job_seeker" subjectId={d.id} />
-        <ProfileSection title="Offers, interviews and hits" count={d.activity.length} wide>
+        <ProfileSection title="Offers, meetings and hits" count={d.activity.length} wide>
           <div className="scrollx">
             <table>
-              <caption className="sr-only">Offers, interviews and hits</caption>
+              <caption className="sr-only">Offers, meetings and hits</caption>
               <thead>
                 <tr>
                   <th scope="col">Date</th>
@@ -413,7 +413,7 @@ export default function JobSeekerDetail() {
                 {d.activity.length === 0 && (
                   <tr>
                     <td colSpan={4} className="ceo-sub">
-                      No offers, interviews or hits yet.
+                      No offers, meetings or hits yet.
                     </td>
                   </tr>
                 )}
@@ -464,7 +464,7 @@ function SendTermsLinkBox({ jobSeekerId, firstName, terms }: { jobSeekerId: stri
       <strong>
         {firstName} accepted terms {terms.acceptedVersion ?? 'an older version'} · version {terms.currentVersion} is new.
       </strong>{' '}
-      No interview can be booked and no offer accepted until {firstName} accepts it on the link (a 1-minute step).
+      No meeting can be fixed and no offer accepted until {firstName} accepts it on the link (a 1-minute step).
       <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
         <Button size="compact" variant="primary" loading={busy} onClick={() => void send('whatsapp')}>
           Send terms link

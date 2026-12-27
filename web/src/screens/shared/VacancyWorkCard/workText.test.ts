@@ -56,7 +56,7 @@ describe('work card wording', () => {
   it('the vacancy facts: pay, shift and hours, weekly off, food and stay, who is wanted, interview, days open', () => {
     const facts = vacancyFacts(job({ shiftStartTime: '07:00', shiftEndTime: '15:00', weeklyOff: 'tuesday', extras: ['food', 'accommodation'], genderRequirement: 'male', ageMin: 20, ageMax: 40, experienceRequiredYears: 2, interviewType: 'walk_in', daysOpen: 3 }), label);
     expect(facts).toEqual([
-      '₹15,000–₹18,000 a month', 'morning shift 7:00 AM – 3:00 PM', 'Weekly off tuesday', 'food, accommodation', 'Men only · Age 20–40 · 2+ yrs experience', 'Walk-in interview', 'Open 3 days',
+      '₹15,000–₹18,000 a month', 'morning shift 7:00 AM – 3:00 PM', 'Weekly off tuesday', 'food, accommodation', 'Men only · Age 20–40 · 2+ yrs experience', 'Walk-in meeting', 'Open 3 days',
     ]);
     expect(vacancyFacts(job({ daysOpen: 0 }), label).at(-1)).toBe('Opened today');
     expect(vacancyFacts(job({ experienceRequiredYears: 0 }), label)).toContain('Fresher is fine');

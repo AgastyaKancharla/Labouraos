@@ -587,7 +587,7 @@ describe('Targets and leaderboard', () => {
     expect(screen.getAllByText('Manager: Priya Sharma')).toHaveLength(2);
     expect(screen.getByText('Adds up')).toBeInTheDocument();
     expect(screen.getByText('5 not split')).toBeInTheDocument();
-    expect(screen.getByLabelText('Plan: Paid (Rs 99 now + Rs 400 later)')).toHaveValue('320');
+    expect(screen.getByLabelText('Plan: Paid first ₹99')).toHaveValue('320');
     const placed = screen.getByLabelText('Plan: Placements');
     await userEvent.clear(placed);
     await userEvent.type(placed, '40');
@@ -948,7 +948,7 @@ describe('Pricing & policy', () => {
     });
     render(<Pricing />, '/ceo/pricing');
     expect(await screen.findByText('₹499 · no GST')).toBeInTheDocument();
-    expect(screen.getByText(/9:30 AM – 6:30 PM · 8 production hours/)).toBeInTheDocument();
+    expect(screen.getByText(/9:30 AM – 6:30 PM · 8 hours worked/)).toBeInTheDocument();
     expect(screen.getByText(/No-bypass · Penalty % on top of the fee 0 → 50/)).toBeInTheDocument();
     expect(await screen.findByText(/Kannada Rajyotsava/)).toBeInTheDocument();
     expect(screen.getByText('48 hours · payment-only link 20 minutes')).toBeInTheDocument();
