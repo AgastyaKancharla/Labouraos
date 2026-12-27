@@ -1,4 +1,5 @@
 import { NIGHT_REPLY_TEMPLATE_NAME, NIGHT_REPLY_TEXT, nightStartOf } from '../missed-call-rule/night-reply';
+import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { notBannedChat } from '../../common/banned/banned-callers';
 import { ContactOutcomeService } from '../contact-outcome/contact-outcome.service';
 import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
@@ -37,6 +38,8 @@ import { WhatsAppBotService } from './whatsapp-bot.service';
 import { botDetailsOf } from './whatsapp-bot';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { takesChats } from '../staff/work-queue';
+import { chatFollowsCall } from './chat-follows-call';
+import { decryptDialledNumber } from './dialled-number';
 import { AUTO_CHAT_REASONS, LeadAgent, MORNING_SHARE_WAIT_MINUTES, OWNER_ESCALATION_SECONDS, callAgentHolders, loadLeadAgents, morningShare, ownAgentsOf, pickLeadAgent } from './lead-assignment';
 import { shiftFor, shiftStartOn } from '../attendance/staff-shift';
 import { istDateKey } from '../signup-tracker/signup-timing';
@@ -725,6 +728,37 @@ export class WhatsAppInboxService {
   }
 
   // ------------------------------------------------------------------ sweep
+
+  /**
+   * Owner, 25 Dec 2026: the agent who talks to a person keeps that person's chat. The call save already does this at the moment
+   * a call is answered; this is the safety net for every other way a call can be saved (the browser phone reports "answered"
+   * first, the report arrives twice, a record made by hand) so no spoken-to chat stays with the holding account. It looks at the
+   * answered calls of the last 40 minutes, oldest first (the first speaker keeps), and is safe to run again and again: a chat
+   * already held by the agent, or by a call agent who spoke first, is left alone.
+   */
+  async sweepChatsFollowingCalls(now: Date = this.clock.now()): Promise<{ looked: number; moved: number }> {
+    const since = new Date(now.getTime() - 40 * 60_000);
+    const calls = await this.prisma.callRecord.findMany({
+      where: { answered: true, staffId: { not: null }, updatedAt: { gte: since } },
+      orderBy: { startedAt: 'asc' },
+      take: 300,
+      select: { staffId: true, subjectType: true, subjectId: true, extraNumberId: true, dialledPhoneEncrypted: true },
+    });
+    let moved = 0;
+    for (const call of calls) {
+      const phones: (string | null)[] = [];
+      if (call.dialledPhoneEncrypted) {
+        try { phones.push(decryptDialledNumber(call.dialledPhoneEncrypted)); } catch { /* not readable: the record is enough */ }
+      }
+      if (call.extraNumberId) {
+        phones.push((await this.prisma.extraContactNumber.findUnique({ where: { id: call.extraNumberId }, select: { phone: true } }))?.phone ?? null);
+      }
+      const subject = call.extraNumberId ? undefined : { type: call.subjectType, id: call.subjectId };
+      const result = await chatFollowsCall(this.prisma, { staffId: call.staffId, phones, subject }, now, this.live);
+      if (result) moved += 1;
+    }
+    return { looked: calls.length, moved };
+  }
 
   /**
    * Every couple of minutes: link new leads that have since been registered,
@@ -1844,7 +1878,7 @@ export class WhatsAppInboxService {
       },
     });
     await this.noteOutgoing(conversation, `${label} sent`, now);
-    if (!sentBy) throw codedError(HttpStatus.BAD_GATEWAY, 'SEND_FAILED', 'The link goes only to a person who wrote to us in the last 24 hours. Ask them to send us a message on WhatsApp first, then send it again (or call them).');
+    if (!sentBy) throw codedError(HttpStatus.BAD_GATEWAY, 'SEND_FAILED', 'The link did not go. Use Copy link and paste it in the chat, or call them.');
     await this.answered(conversation, actor, now, null);
     return { sent: true, sentBy };
   }
@@ -1890,6 +1924,11 @@ export class WhatsAppInboxService {
         return;
       }
       const staffId = row.relatedType === LINK_SENT_BY_STAFF ? row.relatedId : null;
+      // SMS off: there is no other channel, so no SMS is tried; the sender is told.
+      if (!smsCodesAvailable()) {
+        if (staffId) await this.tellLinkFailed(row, staffId, false);
+        return;
+      }
       // A fresh link by SMS; the earlier links keep working; not a contact attempt (hit rule).
       const fallback = { revokeOthers: false, contactAttempt: false, channel: 'sms' } as const;
       let sms: 'sms' | 'whatsapp' | null = null;
@@ -1919,7 +1958,7 @@ export class WhatsAppInboxService {
     await this.notifications.open({
       recipientStaffId: staffId,
       kind: LINK_FAILED_NOTIFICATION_KIND,
-      title: sms ? `WhatsApp did not reach ${subject?.code ?? 'them'}: the link went by SMS` : `WhatsApp did not reach ${subject?.code ?? 'them'}, and SMS failed too`,
+      title: sms ? `WhatsApp did not reach ${subject?.code ?? 'them'}: the link went by SMS` : `WhatsApp did not reach ${subject?.code ?? 'them'}${smsCodesAvailable() ? ', and SMS failed too' : ''}`,
       body: sms ? (freshLink ? 'A fresh link was sent by SMS; the earlier one still works.' : 'The same link went by SMS (at 9 AM when it failed after 9 PM).') : 'Call them and resend the link.',
       link: staff ? notificationLink(staff.role, LINK_FAILED_NOTIFICATION_KIND) : null,
       subjectType: 'message_log',
