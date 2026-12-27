@@ -211,6 +211,101 @@ describe('Customer PIN sign-in with a code before the PIN', () => {
     expect(started.body).toMatchObject({ code: 'PROFILE_EXISTS', profileId: expect.any(String) });
   });
 
+  it('28 Dec: a record the team makes later joins at the next PIN sign-in, once', async () => {
+    const phone = newPhone();
+    await setPin(phone, '4826', await proven(phone)).expect(200);
+    const seeker = await officeSeeker(phone);
+    const first = (await signIn(phone, '4826').expect(200)).body;
+    expect(first.linked).toEqual([expect.objectContaining({ kind: 'job_seeker', code: seeker.code, linkedVia: 'phone_match' })]);
+    expect(first.account.profiles).toHaveLength(1);
+    expect((await signIn(phone, '4826').expect(200)).body.linked ?? []).toEqual([]);
+    expect(await prisma.customerProfile.count({ where: { jobSeekerId: seeker.id } })).toBe(1);
+  });
+
+  it('28 Dec: a number nobody proved links nothing at sign-in', async () => {
+    codesOn = false;
+    const phone = newPhone();
+    await setPin(phone, '4826').expect(200);
+    const seeker = await officeSeeker(phone);
+    expect((await signIn(phone, '4826').expect(200)).body.linked ?? []).toEqual([]);
+    codesOn = true;
+    expect((await signIn(phone, '4826').expect(403)).body.code).toBe('PIN_CODE_NEEDED');
+    expect(await prisma.customerProfile.count({ where: { jobSeekerId: seeker.id } })).toBe(0);
+  });
+
+  it('28 Dec: a number staff checked gets its office record with the PIN, and no "with our team" wall', async () => {
+    const phone = newPhone();
+    const seeker = await officeSeeker(phone);
+    await pins.allowPinReset(staff, { phone, reason });
+    const set = (await setPin(phone, '4826').expect(200)).body;
+    expect(set.linked).toEqual([expect.objectContaining({ code: seeker.code, linkedVia: 'staff_confirmed' })]);
+    const started = await auth(http().post(`${API}/me/signups`), set.accessToken as string).send({ kind: 'job_seeker' }).expect(409);
+    expect(started.body.code).toBe('PROFILE_EXISTS');
+  });
+
+  it('28 Dec: a staff-checked number gets a record made later when that kind is picked', async () => {
+    const phone = newPhone();
+    await pins.allowPinReset(staff, { phone, reason });
+    const set = (await setPin(phone, '4826').expect(200)).body;
+    const seeker = await officeSeeker(phone);
+    await auth(http().post(`${API}/me/signups`), set.accessToken as string).send({ kind: 'job_seeker' }).expect(409);
+    expect((await prisma.customerProfile.findFirstOrThrow({ where: { jobSeekerId: seeker.id } })).linkedVia).toBe('staff_confirmed');
+  });
+
+  it('28 Dec: a link cut because the number was corrected is made again for the new number, as the same row', async () => {
+    const before = newPhone();
+    const seeker = await officeSeeker(before);
+    const old = (await setPin(before, '4826', await proven(before)).expect(200)).body;
+    const profileId = old.account.profiles[0].id as string;
+    const after = newPhone();
+    await prisma.jobSeeker.update({ where: { id: seeker.id }, data: { phone: `+91${after}` } });
+    // The old account's next request cuts its link.
+    await auth(http().get(`${API}/me/profiles/${profileId}/home`), old.accessToken as string).expect(404);
+    const { requestId } = (await send(after).expect(200)).body as { requestId: string };
+    expect((await check(after, requestId, otp.getCode(requestId)!).expect(200)).body.found).toEqual([expect.objectContaining({ kind: 'job_seeker' })]);
+    const mine = (await setPin(after, '4826', requestId).expect(200)).body;
+    expect(mine.account.profiles.map((p: { id: string }) => p.id)).toEqual([profileId]);
+    expect(await prisma.customerProfile.findUniqueOrThrow({ where: { id: profileId } })).toMatchObject({ accountId: mine.account.id, status: 'active', revokedAt: null, linkedVia: 'phone_match' });
+    await auth(http().get(`${API}/me/profiles/${profileId}/home`), old.accessToken as string).expect(404);
+  });
+
+  it('28 Dec: a record active on another account is never moved', async () => {
+    const phone = newPhone();
+    const seeker = await officeSeeker(phone);
+    const other = await prisma.customerAccount.create({ data: { phone: `+91${newPhone()}`, createdVia: 'pin', language: 'en' } });
+    const theirs = await prisma.customerProfile.create({ data: { accountId: other.id, kind: 'job_seeker', jobSeekerId: seeker.id, role: 'self', linkedVia: 'staff_confirmed' } });
+    const set = (await setPin(phone, '4826', await proven(phone)).expect(200)).body;
+    expect(set.linked ?? []).toEqual([]);
+    expect((await signIn(phone, '4826').expect(200)).body.linked ?? []).toEqual([]);
+    expect((await prisma.customerProfile.findUniqueOrThrow({ where: { id: theirs.id } })).accountId).toBe(other.id);
+  });
+
+  it('28 Dec: before the code the answers are the same with or without an office record; an extra WhatsApp number opens nothing', async () => {
+    const known = newPhone();
+    await officeSeeker(known);
+    const unknown = newPhone();
+    expect(await start(known)).toEqual(await start(unknown));
+    const sentKnown = (await send(known).expect(200)).body;
+    const sentUnknown = (await send(unknown).expect(200)).body;
+    expect(Object.keys(sentKnown).sort()).toEqual(Object.keys(sentUnknown).sort());
+
+    const whatsapp = newPhone();
+    const seeker = await officeSeeker(newPhone());
+    await prisma.jobSeeker.update({ where: { id: seeker.id }, data: { whatsappPhone: `+91${whatsapp}` } });
+    const { requestId } = (await send(whatsapp).expect(200)).body as { requestId: string };
+    expect((await check(whatsapp, requestId, otp.getCode(requestId)!).expect(200)).body.found).toEqual([]);
+    expect((await setPin(whatsapp, '4826', requestId).expect(200)).body.linked ?? []).toEqual([]);
+  });
+
+  it('28 Dec: a banned job seeker is linked like any other and Home opens', async () => {
+    const phone = newPhone();
+    const seeker = await officeSeeker(phone);
+    await prisma.jobSeeker.update({ where: { id: seeker.id }, data: { status: 'banned' } });
+    const set = (await setPin(phone, '4826', await proven(phone)).expect(200)).body;
+    const home = (await auth(http().get(`${API}/me/profiles/${set.account.profiles[0].id}/home`), set.accessToken as string).expect(200)).body;
+    expect(home).toMatchObject({ kind: 'job_seeker', status: 'banned', money: { state: 'unpaid', paidPaise: 0, leftPaise: 0, balanceRequest: null } });
+  });
+
   it('a PIN made before codes: the old PIN stops, the code comes once, and the old phone is signed out', async () => {
     codesOn = false;
     const phone = newPhone();
@@ -273,10 +368,11 @@ describe('Customer PIN sign-in with a code before the PIN', () => {
 
   it('too many codes: a wait in plain words, not a dead end', async () => {
     const phone = newPhone();
-    for (let i = 0; i < 3; i += 1) await send(phone).expect(200);
-    expect((await send(phone).expect(403)).body.code).toBe('HUMAN_CHECK_REQUIRED');
-    for (let i = 0; i < 2; i += 1) await send(phone, { humanCheckToken: 'mock-human-ok' }).expect(200);
-    expect((await send(phone, { humanCheckToken: 'mock-human-ok' }).expect(429)).body).toMatchObject({ code: 'OTP_LIMIT', retryAfterSeconds: expect.any(Number) });
+    // 28 Dec 2026: the mock check is never asked for (the app has none to show).
+    for (let i = 0; i < 5; i += 1) await send(phone).expect(200);
+    expect((await send(phone).expect(429)).body).toMatchObject({ code: 'OTP_LIMIT', retryAfterSeconds: expect.any(Number) });
+    // The same installation may still ask for another number (10 an hour).
+    await send(newPhone()).expect(200);
   });
 
   it('someone signed in on a number nobody checked is asked for the code once the switch is on', async () => {

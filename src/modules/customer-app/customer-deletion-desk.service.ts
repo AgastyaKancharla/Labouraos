@@ -5,51 +5,24 @@ import { AuditService } from '../../common/audit/audit.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { DataRequestActor, DataRequestService, istDateKey, LONG_NUMBER } from '../data-request/data-request.service';
-import { checkEraseBlockers, disputeAndMoneyBlockers } from '../../common/anonymisation/erase-blockers';
+import { closeCustomerAccount, linkedRecords, LinkedRecord, MoneyFlags, PROFILE_SELECT, recordBlockers, RecordKind } from './customer-account-closure';
 import { CustomerRequestsService } from './customer-requests.service';
 
 const OPEN_STATUSES = ['requested', 'in_progress'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const RECORD_SELECT = { select: { id: true, code: true, name: true, anonymisedAt: true } } as const;
 const REQUEST_SELECT = {
   id: true, accountId: true, status: true, reason: true, proof: true, guaranteeRunning: true, refundLossAcknowledged: true,
   refundOwedAtRequest: true, dataRequestId: true, handledByStaffId: true, createdAt: true,
   account: {
     select: {
       id: true, phone: true, displayName: true,
-      profiles: {
-        orderBy: { createdAt: 'asc' },
-        select: {
-          id: true, kind: true, role: true, branchId: true, status: true, revokedAt: true,
-          jobSeeker: RECORD_SELECT, referral: RECORD_SELECT, business: RECORD_SELECT,
-        },
-      },
+      profiles: { orderBy: { createdAt: 'asc' }, select: PROFILE_SELECT },
     },
   },
 } as const satisfies Prisma.CustomerDeletionRequestSelect;
 
 type RequestRow = Prisma.CustomerDeletionRequestGetPayload<{ select: typeof REQUEST_SELECT }>;
-type RecordKind = 'job_seeker' | 'business' | 'referral';
-
-interface LinkedRecord {
-  profileId: string;
-  kind: RecordKind;
-  /** owner, manager, hr, supervisor (business); self (others). */
-  role: string;
-  /** A business profile that is not the owner of the whole business. */
-  staffMember: boolean;
-  recordId: string;
-  code: string;
-  name: string;
-  erasedAt: Date | null;
-}
-
-interface MoneyFlags {
-  guaranteeRunning: boolean;
-  refundOwed: boolean;
-}
-
 export interface DeletionDeskRow {
   id: string;
   /** requested, in_progress, done, refused */
@@ -192,7 +165,7 @@ export class CustomerDeletionDeskService {
       if (dataRequest.status !== 'closed') await this.dataRequests.close(actor, dataRequest.id, { outcome, outcomeNote: note });
     }
     const now = this.clock.now();
-    if (outcome === 'done') await this.closeAccount(row, actor.id, note, now);
+    if (outcome === 'done') await closeCustomerAccount(this.prisma, row, { staffId: actor.id, note, now });
     else await this.reopenAccount(row, actor.id, note, now);
     await this.audit.log({
       actorId: actor.id, action: outcome === 'done' ? 'customer.deletion_done' : 'customer.deletion_refused',
@@ -204,36 +177,6 @@ export class CustomerDeletionDeskService {
   }
 
   // ─── Closing ──────────────────────────────────────────────────────────
-
-  /**
-   * The app account itself: no personal data, no way to sign in, every phone signed out. The mobile's
-   * identity goes, so the number can sign up again as a new person (§11). "A worker left" reports and
-   * partners' leads stay without the account (§7.3b, §8.2).
-   */
-  private async closeAccount(row: RequestRow, staffId: string, note: string, now: Date): Promise<void> {
-    const accountId = row.accountId;
-    await this.prisma.$transaction(async (tx) => {
-      const closed = await tx.customerDeletionRequest.updateMany({
-        where: { id: row.id, status: 'in_progress' },
-        data: { status: 'done', handledByStaffId: staffId, handledAt: now, outcomeNote: note },
-      });
-      if (closed.count !== 1) throw new ConflictException('This request was closed by someone else');
-      await tx.customerIdentity.deleteMany({ where: { accountId } });
-      await tx.customerSession.updateMany({ where: { accountId, revokedAt: null }, data: { revokedAt: now, endedReason: 'deleted' } });
-      await tx.customerDevice.updateMany({ where: { accountId }, data: { pushToken: null, pushTokenUpdatedAt: now, revokedAt: now } });
-      await tx.customerProfile.updateMany({ where: { accountId, status: 'active' }, data: { status: 'revoked', revokedAt: now } });
-      await tx.appChat.deleteMany({ where: { accountId } });
-      await tx.customerWorkerLeftReport.updateMany({ where: { accountId }, data: { accountId: null } });
-      await tx.customerReferralLead.updateMany({ where: { accountId }, data: { accountId: null } });
-      await tx.customerAccount.update({
-        where: { id: accountId },
-        data: {
-          status: 'deleted', deletedAt: now, phone: null, phoneVerifiedAt: null, email: null, displayName: null, lastProfileId: null,
-          pinHash: null, pinSetAt: null, pinFailedAttempts: 0, pinLockedUntil: null, pinLockCount: 0, pinSetupAllowedUntil: null,
-        },
-      });
-    });
-  }
 
   /** Refused: the account works again, as after a cancel in the app. */
   private async reopenAccount(row: RequestRow, staffId: string, note: string, now: Date): Promise<void> {
@@ -250,28 +193,8 @@ export class CustomerDeletionDeskService {
   // ─── What stands in the way ───────────────────────────────────────────
 
   private async blockers(row: RequestRow, record: LinkedRecord, flags: MoneyFlags | null): Promise<string[]> {
-    if (record.erasedAt) return [];
-    const { code, recordId } = record;
-    if (record.kind === 'business') {
-      if (record.staffMember) return [`${code}: this person works for the business in the app and is not its owner, so erasing the business is not what they asked. There is no rule for this yet.`];
-      const others = await this.prisma.customerProfile.count({ where: { businessId: recordId, status: 'active', accountId: { not: row.accountId } } });
-      if (others) return [`${code}: other people use this business in the app too. There is no rule for this yet.`];
-    }
-    const out: string[] = [];
-    // One check for every way of erasing (erase-blockers.ts): money, refunds, the guarantee, a live placement,
-    // an open interview, an open vacancy, an open claim and a bypass flag. A referral partner has only the
-    // flag and the money checks. The two money facts come from the app account (deletionInfo), as before.
-    if (record.kind === 'referral') {
-      for (const b of await disputeAndMoneyBlockers(this.prisma, 'referral', recordId)) out.push(`${code}: ${b.text}`);
-      return out;
-    }
-    const check = await checkEraseBlockers(this.prisma, null, record.kind, recordId, {
-      flags: record.kind === 'job_seeker' ? flags : { guaranteeRunning: false, refundOwed: false },
-      guaranteeAcknowledged: row.refundLossAcknowledged,
-      now: this.clock.now(),
-    });
-    for (const b of check.reasons) out.push(`${code}: ${b.text}`);
-    return out;
+    const found = await recordBlockers(this.prisma, row.accountId, record, { flags, guaranteeAcknowledged: row.refundLossAcknowledged, now: this.clock.now() });
+    return found.map((b) => `${record.code}: ${b.text}`);
   }
 
   private async doneBlockers(row: RequestRow, records: LinkedRecord[], flags: MoneyFlags | null): Promise<string[]> {
@@ -315,25 +238,8 @@ export class CustomerDeletionDeskService {
     return row;
   }
 
-  /**
-   * The person's records: every active link, plus a link that ended after they asked because the record
-   * was erased (the app cuts an erased record off by itself). A link that ended for another reason, like
-   * a corrected number, is no longer theirs.
-   */
   private records(row: RequestRow): LinkedRecord[] {
-    const out: LinkedRecord[] = [];
-    for (const p of row.account.profiles) {
-      const record = p.jobSeeker ?? p.referral ?? p.business;
-      if (!record) continue;
-      const erasedAfterAsking = Boolean(record.anonymisedAt && p.revokedAt && p.revokedAt.getTime() >= row.createdAt.getTime());
-      if (p.status !== 'active' && !erasedAfterAsking) continue;
-      const kind: RecordKind = p.jobSeeker ? 'job_seeker' : p.referral ? 'referral' : 'business';
-      out.push({
-        profileId: p.id, kind, role: p.role, staffMember: kind === 'business' && (p.role !== 'owner' || Boolean(p.branchId)),
-        recordId: record.id, code: record.code, name: record.name, erasedAt: record.anonymisedAt,
-      });
-    }
-    return out;
+    return linkedRecords(row.account.profiles, row.createdAt);
   }
 
   private async linkedDataRequests(row: RequestRow, records: LinkedRecord[]) {
