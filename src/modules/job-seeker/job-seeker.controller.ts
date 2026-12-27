@@ -1,5 +1,4 @@
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
-import { copyRetired } from '../pay-links/copy-retired';
 import {
   BadRequestException,
   Body,
@@ -115,12 +114,7 @@ export class JobSeekerController {
     @Body('kind') kind?: unknown,
     @Body('to') to?: unknown,
   ) {
-    // Owner, 28 Dec 2026: say which amount. A field agent's button asks the full fee as before.
-    const asked = kind === undefined && req.user?.role === 'field_agent' ? 'full_payment' : kind;
-    if (asked !== 'first_payment' && asked !== 'full_payment' && asked !== 'payment') {
-      throw new BadRequestException("kind must be 'first_payment' or 'full_payment'");
-    }
-    return this.jobSeekerService.resendPayment(id, asked === 'first_payment' ? 'first' : 'full', req.user?.sub, linkChannel(channel), to);
+    return this.jobSeekerService.resendPayment(id, this.paymentKind(kind, req.user?.role), req.user?.sub, linkChannel(channel), to);
   }
 
   /**
@@ -143,19 +137,30 @@ export class JobSeekerController {
     return this.jobSeekerService.getRegistrationStatus(id);
   }
 
-  /** "Copy link" is retired (owner, 28 Dec 2026): 410, behind the same guards as before. */
+  /** "Copy link" beside "Resend payment" (23 Dec 2026; kept 28 Dec): same amount choice, roles and checks; sends nothing. */
   @Post(':id/resend-payment/copy')
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write')
-  copyResendPayment() {
-    return copyRetired();
+  async copyResendPayment(
+    @Param('id') id: string,
+    @Req() req: Request & { user?: JwtPayload },
+    @Body('kind') kind?: unknown,
+    @Body('to') to?: unknown,
+  ) {
+    return this.jobSeekerService.resendPayment(id, this.paymentKind(kind, req.user?.role), req.user?.sub, undefined, to, true);
   }
 
+  /** "Copy link" beside "Send payment-only link" (23 Dec 2026): same roles and checks; sends nothing. */
   @Post(':id/payment-only-link/copy')
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write')
-  copyPaymentOnlyLink() {
-    return copyRetired();
+  async copyPaymentOnlyLink(
+    @Param('id') id: string,
+    @Body('phone') phone: string,
+    @Req() req: Request & { user: JwtPayload },
+    @Body('relation') relation?: string,
+  ) {
+    return this.jobSeekerService.createPaymentOnlyLink(id, phone, req.user.sub, relation, undefined, req.user.role !== 'field_agent', true);
   }
 
   @Post(':id/payment-only-link')
@@ -396,6 +401,15 @@ export class JobSeekerController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.jobSeekerService.deleteLanguage(id, languageId, req.user.sub);
+  }
+
+  /** Owner, 28 Dec 2026: say which amount. A field agent's button asks the full fee as before. */
+  private paymentKind(kind: unknown, role?: string): 'first' | 'full' {
+    const asked = kind === undefined && role === 'field_agent' ? 'full_payment' : kind;
+    if (asked !== 'first_payment' && asked !== 'full_payment' && asked !== 'payment') {
+      throw new BadRequestException("kind must be 'first_payment' or 'full_payment'");
+    }
+    return asked === 'first_payment' ? 'first' : 'full';
   }
 }
 

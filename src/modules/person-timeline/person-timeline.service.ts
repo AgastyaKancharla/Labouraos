@@ -28,8 +28,6 @@ const RING_GAP_MS = 30 * 60 * 1000;
 const FAILED_PAYMENT = ['failed', 'rejected', 'cancelled', 'expired', 'reversed'];
 /** The edit audit rows the timeline reads, by kind of record. */
 const EDIT_ACTIONS = { job_seeker: ['job_seeker.update', 'job_seeker.details_changed'], business: ['business.update'] };
-/** A copied link and its audit row are written together. */
-const COPY_GAP_MS = 60 * 1000;
 const FILTER_KINDS: Record<TimelineFilter, ReadonlySet<string> | null> = {
   all: null,
   talk: new Set(['message', 'sent', 'call', 'missed', 'call_request', 'outcome']),
@@ -296,6 +294,7 @@ export class PersonTimelineService {
     const allChatIds = chats.map((c) => c.id);
 
     const prices = await firstPaymentPrices(this.prisma);
+    const copies = want('link') && subject ? await this.copiesOf(subject, cursor) : [];
     const [messages, tasks, calls, outcomes, requests, logs, links, payments, history, interviews, intros] = await Promise.all([
       want('message') && chatIds.length ? this.prisma.whatsAppMessage.findMany({ where: { conversationId: { in: chatIds }, ...older }, ...newest }) : [],
       want('missed') && lookup.length ? this.prisma.callbackTask.findMany({ where: { phone: { in: lookup }, ...older }, ...newest }) : [],
@@ -312,13 +311,12 @@ export class PersonTimelineService {
     ]);
 
     const edits = want('change') && subject ? await this.prisma.auditLog.findMany({ where: { entityType: subject.kind, entityCode: subject.code, action: { in: EDIT_ACTIONS[subject.kind] }, ...older }, ...newest }) : [];
-    const copies = subject && links.length ? await this.prisma.auditLog.findMany({ where: { entityType: subject.kind, action: `${subject.kind}.link_copied`, entityCode: { in: [subject.id, subject.code] } }, select: { actorId: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: take * 5 }) : [];
 
     const signals = want('link') && subject && links.length ? await this.finishSignals(subject) : null;
     const staff = await this.names([
       subject?.ownerId, subject?.registeredBy,
       ...messages.map((m) => m.sentByStaffId), ...tasks.map((t) => t.assignedToStaffId), ...calls.map((c) => c.staffId), ...outcomes.map((o) => o.staffId),
-      ...requests.map((r) => r.requestedByStaffId), ...links.map((l) => l.createdByStaffId), ...history.map((h) => h.changedByStaffId), ...interviews.map((i) => i.proposedByStaffId),
+      ...copies.map((c) => c.actorId), ...requests.map((r) => r.requestedByStaffId), ...links.map((l) => l.createdByStaffId), ...history.map((h) => h.changedByStaffId), ...interviews.map((i) => i.proposedByStaffId),
       ...intros.map((i) => i.shownByStaffId), ...chats.map((c) => c.assignedStaffId), ...edits.map((e) => e.actorId),
     ]);
     const nameOf = (id: string | null | undefined) => (id ? staff.get(id) ?? null : null);
@@ -362,10 +360,13 @@ export class PersonTimelineService {
       push(last.createdAt, { kind: 'sent', id: last.id, at: last.createdAt.toISOString(), channel: last.channel, template: last.template, status: last.status, times: group.length });
     }
     const now = new Date();
+    // A link made by "Copy link" was sent to nobody: it shows once, as "Link copied by <name>", from the audit row.
     for (const l of links) {
       const event = this.linkEvent(l, signals, nameOf(l.createdByStaffId), now);
-      const copied = copies.some((c) => c.actorId === l.createdByStaffId && Math.abs(c.createdAt.getTime() - l.createdAt.getTime()) <= COPY_GAP_MS);
-      push(l.createdAt, event.kind === 'link' && copied ? { ...event, copied: true } : event);
+      if (event.kind !== 'link' || !event.copied) push(l.createdAt, event);
+    }
+    for (const c of copies) {
+      push(c.createdAt, { kind: 'link', id: c.id, at: c.createdAt.toISOString(), purpose: 'copy', label: 'Link', staffName: nameOf(c.actorId), copied: true, state: 'sent', opened: false, openedAt: null, finished: false, finishedAt: null });
     }
     for (const e of edits) {
       const changes = changesOf(e);
@@ -560,6 +561,26 @@ export class PersonTimelineService {
       kind: 'link', id: l.id, at: l.createdAt.toISOString(), purpose: l.purpose, label, staffName, copied: meta.issuedTo === COPIED_LINK,
       state, opened: l.openedAt !== null || finished, openedAt: l.openedAt?.toISOString() ?? null, finished, finishedAt: at?.toISOString() ?? null,
     };
+  }
+
+  /** Every "Copy link" press for this person: audited under their own id or code, or a payment's or placement's code. */
+  private async copiesOf(subject: Subject, cursor: { at: Date } | null) {
+    const [payments, placements] = await Promise.all([
+      this.prisma.payment.findMany({ where: { OR: [{ subjectType: subject.kind, subjectId: subject.id }, subject.kind === 'job_seeker' ? { jobSeekerId: subject.id } : { businessId: subject.id }] }, select: { code: true } }),
+      subject.kind === 'business' ? this.prisma.placement.findMany({ where: { businessId: subject.id }, select: { code: true } }) : [],
+    ]);
+    const codes = [subject.id, ...(subject.code ? [subject.code] : []), ...payments.map((p) => p.code), ...placements.map((p) => p.code)];
+    return this.prisma.auditLog.findMany({
+      where: {
+        entityType: { in: ['job_seeker', 'business', 'Business', 'payment', 'Placement'] },
+        entityCode: { in: codes },
+        action: { in: ['job_seeker.link_copied', 'business.link_copied', 'payment.link_copied', 'placement.link_copied'] },
+        ...(cursor ? { createdAt: { lte: cursor.at } } : {}),
+      },
+      select: { id: true, actorId: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: PAGE + 6,
+    });
   }
 
   // ------------------------------------------------------------------ folding

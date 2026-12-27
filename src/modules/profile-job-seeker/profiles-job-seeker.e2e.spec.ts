@@ -104,10 +104,10 @@ describe('One-page job seeker profile (GET /profiles/job-seekers/:id)', () => {
     for (const filter of ['all', 'talk', 'money', 'jobs', 'changes', 'milestones']) {
       await w.as(w.agent).get(`/person-timeline/job-seekers/${id}?filter=${filter}`).expect(200);
     }
-    const made = await w.prisma.publicLink.create({ data: { tokenHash: `pr-c-${w.stamp}`, purpose: 'registration', subjectType: 'job_seeker', subjectId: id, createdByStaffId: w.agent2.id, metadata: { registrationOnly: true }, expiresAt: new Date(Date.now() + 3600000) } });
+    await w.prisma.publicLink.create({ data: { tokenHash: `pr-c-${w.stamp}`, purpose: 'registration', subjectType: 'job_seeker', subjectId: id, createdByStaffId: w.agent2.id, metadata: { registrationOnly: true }, expiresAt: new Date(Date.now() + 3600000) } });
     await w.prisma.auditLog.create({ data: { code: `AU-PR-${w.stamp}`, actorId: w.agent2.id, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: id, after: { kind: 'registration' } } });
     const events = (await w.as(w.agent).get(`/person-timeline/job-seekers/${id}?filter=money`).expect(200)).body.events;
-    expect(events.find((e: { id: string }) => e.id === made.id)).toMatchObject({ copied: true, staffName: 'CBPR Person' });
+    expect(events.find((e: { copied?: boolean }) => e.copied)).toMatchObject({ kind: 'link', staffName: 'CBPR Person' });
     const row = link('consent', await read()) as unknown as { copied: { by: string } | null };
     expect(row.copied).toMatchObject({ by: 'CBPR Person' });
   });

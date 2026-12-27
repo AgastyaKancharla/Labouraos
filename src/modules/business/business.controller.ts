@@ -2,7 +2,6 @@ import { isFirstHirePlan } from '../first-hire/first-hire.rules';
 import { feePlanAtSelectionOn, FEE_PLAN_AT_SELECTION_OFF_MESSAGE } from '../first-hire/fee-plan-switch';
 import { otpChannel } from '../../common/otp/otp.controller';
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
-import { copyRetired } from '../pay-links/copy-retired';
 import { withoutLinkToken } from '../../common/public-link-response';
 import {
   BadRequestException,
@@ -175,12 +174,12 @@ export class BusinessController {
     return withoutLinkToken(issued);
   }
 
-  /** "Copy link" is retired (owner, 28 Dec 2026): 410, behind the same guards as before. */
+  /** Owner, 22 Dec 2026: "Copy link" beside the send button: a fresh link, sent to nobody, to paste in the owner's chat. */
   @Post(':id/agreement-links/copy')
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('business', 'write')
-  copyAgreementLink() {
-    return copyRetired();
+  copyAgreementLink(@Param('id') businessId: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.consentLinkService.copyableAgreementLink(businessId, { id: req.user.sub, role: req.user.role });
   }
 
   @Post(':id/visit-assignments')

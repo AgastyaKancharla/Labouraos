@@ -14,7 +14,6 @@ import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { withoutLinkToken } from '../../common/public-link-response';
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { linkChannel } from '../message/link-channel';
-import { copyRetired } from '../pay-links/copy-retired';
 import { BusinessJourneyService } from './business-journey.service';
 import { JOURNEY_PROOF_HEADER } from './journey-proof';
 
@@ -124,11 +123,18 @@ export class BusinessJourneyStaffController {
     return { ...withoutLinkToken(issued), step: view.current, stepLabel: view.stepLabel };
   }
 
-  /** "Copy link" is retired (owner, 28 Dec 2026): 410, behind the same guards as before. */
+  /**
+   * "Copy link" beside "Resend link" (23 Dec 2026): the owner's one link of the same kind as his latest, sent to nobody, to paste
+   * in his chat. Same roles, same permission and same "nothing left to send" refusal as the resend; audited.
+   */
   @Post(':id/journey/copy')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   @RequirePermission('business', 'read')
-  copy() {
-    return copyRetired();
+  async copy(@Param('id') id: string, @Req() req: Authed) {
+    const view = await this.journey.agentView(id);
+    if (!view.canResend) {
+      throw codedError(HttpStatus.CONFLICT, 'JOURNEY_ALREADY_DONE', 'The owner has finished every step. Nothing to send.');
+    }
+    return { ...(await this.consentLinks.copyableAgreementLink(id, { id: req.user.sub, role: req.user.role })), step: view.current, stepLabel: view.stepLabel };
   }
 }

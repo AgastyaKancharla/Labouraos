@@ -42,6 +42,8 @@ import { BusinessOwnerPhotoService, OwnerPhotoState } from '../business/business
 import { BusinessOwnerCheckService } from '../business/business-owner-check.service';
 import { publicPageLink, PublicPage } from '../../common/public-pages';
 import { renderTemplate } from '../message/whatsapp-templates';
+import { isBanned } from '../../common/banned/not-banned';
+import { BANNED_MESSAGE } from '../conduct/permanent-ban.check';
 import { NotSent, whyNotSent } from '../message/link-not-sent';
 import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
 import { testModeFields } from '../../common/otp/otp-test-mode';
@@ -309,7 +311,7 @@ export const LINK_CHAT_LABEL: Record<string, string> = {
 
 /** MessageLog.relatedType of a link an agent sent on WhatsApp: relatedId is the agent. */
 export const LINK_SENT_BY_STAFF = 'sent_by_staff';
-/** metadata.issuedTo of a link made with "Copy link" (referral partners only since 28 Dec 2026): it never uses up the sending limit. */
+/** metadata.issuedTo of a link made with "Copy link" it is sent to nobody, so it never uses up the sending limit. */
 export const COPIED_LINK = 'copied';
 
 import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
@@ -473,6 +475,8 @@ export class ConsentLinkService {
     if (!seeker) {
       throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
     }
+    // A banned person gets no consent or payment link, sent or copied.
+    if (isBanned(seeker)) throw new ForbiddenException(BANNED_MESSAGE);
     // 21 Nov fixes (call results): nothing is sent to someone marked "do not call" or to a number
     // marked wrong (src/modules/call/contact-block.ts). A link opened inside his own app is not a send.
     if (options.sms !== false) await this.refuseBlocked('job_seeker', seeker.id);
@@ -585,6 +589,58 @@ export class ConsentLinkService {
       throw new ConflictException({ message: 'He is under 18: registration stops before any payment.', reason: 'under_18' });
     }
     return this.createLink(seeker.id, { ...options, issuedTo: 'payment_link' });
+  }
+
+  /**
+   * Owner, 22 Dec 2026: Meta caps the template messages, so an agent can copy the person's link and paste it into the chat
+   * (after asking the person to send "Hi" on WhatsApp). Makes a fresh link, sends nothing, and returns the text to paste.
+   * kind 'registration' = the consent link; 'first_payment' and 'payment' = the first-payment and full-fee links (same rules as sending
+   * them). Owner, 28 Dec 2026: the link is bound to his record; `recipientPhone` can only be a number saved on it. A person marked "do not
+   * call" or a wrong number gets none. Audited. The earlier links keep working.
+   */
+  async copyableLink(jobSeekerId: string, kind: 'registration' | 'payment' | 'first_payment', staff: { id: string; role: string }, recipientPhone?: string) {
+    await this.refuseBlocked('job_seeker', jobSeekerId);
+    const extras = { sms: false, channel: 'whatsapp' as const, sentByStaffId: staff.id, ...(recipientPhone ? { recipientPhone } : {}) };
+    const created = kind === 'first_payment'
+      ? await this.createPaymentLink(jobSeekerId, { ...extras, firstPayment: true })
+      : kind === 'payment'
+      ? await this.createPaymentLink(jobSeekerId, extras)
+      : await this.createLink(jobSeekerId, { ...extras, registrationOnly: staff.role !== 'field_agent' });
+    const link = publicPageLink('registration', created.token);
+    await this.auditService.log({
+      actorId: staff.id,
+      action: 'job_seeker.link_copied',
+      entityType: 'job_seeker',
+      entityCode: jobSeekerId,
+      after: { kind },
+      reason: 'Copy link to paste in the chat',
+    });
+    // Owner, 22 Dec 2026: the payment copy must not read like the consent copy. The payment link opens at consent, then the
+    // selfie, then ends with the payment; the registration link stops after consent. Each gets its own words.
+    const text = kind === 'first_payment'
+      ? renderTemplate('first_payment_link', { link })
+      : kind === 'payment'
+      ? `Your Laboura payment link: ${link} It continues from the step you stopped at and ends with the payment.`
+      : renderTemplate('consent_link', { link });
+    return { link, text, expiresAt: created.expiresAt };
+  }
+
+  /**
+   * Owner, 22 Dec 2026: "Copy link" for a business too. The owner's one link (sign, ID and proofs, vacancies; the same kind as
+   * his latest link), made fresh and sent to nobody: the text is pasted in his WhatsApp chat. Refused for a "do not call" or
+   * a wrong number. Audited. Links already sent keep working.
+   */
+  async copyableAgreementLink(businessId: string, staff: { id: string; role: string }) {
+    await this.refuseBlocked('business', businessId);
+    const earlier = await this.prisma.publicLink.count({ where: { purpose: 'business_agreement', subjectType: 'business', subjectId: businessId } });
+    const onboardingOnly = earlier > 0 ? await this.latestAgreementLinkIsOnboardingOnly(businessId) : staff.role !== 'field_agent';
+    const created = await this.createAgreementLink(businessId, staff.id, undefined, { sms: false, issuedTo: COPIED_LINK, sentByStaffId: staff.id, onboardingOnly });
+    const link = publicPageLink('businessAgreement', created.token);
+    await this.auditService.log({
+      actorId: staff.id, action: 'business.link_copied', entityType: 'business', entityCode: businessId,
+      after: { kind: 'agreement' }, reason: 'Copy link to paste in the chat',
+    });
+    return { link, text: renderTemplate('agreement_link', { link }), expiresAt: created.expiresAt };
   }
 
   /**

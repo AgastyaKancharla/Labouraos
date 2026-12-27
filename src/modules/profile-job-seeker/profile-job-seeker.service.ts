@@ -44,12 +44,15 @@ const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() 
 const day = (d: Date | null | undefined): string | null => (d ? d.toISOString().slice(0, 10) : null);
 const istDayMonth = (d: Date): string => d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
 
-type PaymentRow = { id: string; type: string; status: string; amount: number; expectedAmountPaise: number | null; createdAt: Date; confirmedAt: Date | null; paidAt: Date | null };
+type PaymentRow = { id: string; code: string; type: string; status: string; amount: number; expectedAmountPaise: number | null; createdAt: Date; confirmedAt: Date | null; paidAt: Date | null };
 /** The audit's word for a copied job seeker link, as the profile's rows. */
+/** A copied link and its audit row are written together. */
+const COPY_GAP_MS = 60 * 1000;
 const COPIED_KIND: Record<string, ProfileLinkKind> = { registration: 'consent', first_payment: 'first', payment: 'full', full_payment: 'full', balance: 'balance' };
 const istDate = (d: Date): string => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 interface LinkSend {
+  copy: boolean;
   at: Date;
   staffId: string | null;
   messageId: string | null;
@@ -466,11 +469,16 @@ export class ProfileJobSeekerService {
         select: { id: true, channel: true, status: true, relatedType: true, relatedId: true, createdAt: true },
       }),
       this.prisma.auditLog.findMany({
-        // The copy route writes the record's id here; its code is read too.
-        where: { entityType: 'job_seeker', action: 'job_seeker.link_copied', entityCode: { in: [seeker.id, seeker.code] } },
+        // The copy routes write the record's id or code here; a copied UPI request is written under its payment's code.
+        where: {
+          OR: [
+            { entityType: 'job_seeker', action: 'job_seeker.link_copied', entityCode: { in: [seeker.id, seeker.code] } },
+            { entityType: 'payment', action: 'payment.link_copied', entityCode: { in: ctx.payments.map((p) => p.code) } },
+          ],
+        },
         orderBy: { createdAt: 'desc' },
         take: 50,
-        select: { createdAt: true, actorId: true, after: true },
+        select: { createdAt: true, actorId: true, entityCode: true, after: true },
       }),
     ]);
     const meta = (l: { metadata: unknown }) => (l.metadata && typeof l.metadata === 'object' ? l.metadata : {}) as { registrationOnly?: boolean; issuedTo?: string; payKind?: string };
@@ -481,14 +489,25 @@ export class ProfileJobSeekerService {
     };
     const copyIds = await this.names(copies.map((c) => c.actorId));
 
+    const copyKind = (c: (typeof copies)[number]): string | undefined => {
+      const after = (c.after ?? {}) as { kind?: string; paymentCode?: string };
+      const known = COPIED_KIND[after.kind ?? ''];
+      if (known) return known;
+      const payment = ctx.payments.find((p) => p.code === (after.paymentCode ?? c.entityCode));
+      return payment ? kindOf(payment) : undefined;
+    };
+    /** "Copy link" makes a link and sends it to nobody: it must not read as "sent". */
+    const madeByCopy = (l: { createdAt: Date; createdByStaffId: string | null }) =>
+      copies.some((c) => c.actorId === l.createdByStaffId && Math.abs(c.createdAt.getTime() - l.createdAt.getTime()) <= COPY_GAP_MS);
+
     const sendsOf = (kind: ProfileLinkKind): LinkSend[] => {
       const fromLinks = ctx.links.filter((l) => meta(l).issuedTo !== COPIED_LINK && linkKind(l) === kind).map((l): LinkSend => {
         const message = [...messages].reverse().find((m) => m.relatedType !== 'payment' && m.createdAt >= l.createdAt && m.createdAt.getTime() - l.createdAt.getTime() <= LINK_MESSAGE_WINDOW_MS);
-        return { at: l.createdAt, staffId: l.createdByStaffId, messageId: message?.id ?? null, openedAt: l.openedAt, expiresAt: l.revokedAt ?? l.expiresAt, channel: message?.channel ?? null, delivery: message?.status ?? null };
+        return { copy: madeByCopy(l), at: l.createdAt, staffId: l.createdByStaffId, messageId: message?.id ?? null, openedAt: l.openedAt, expiresAt: l.revokedAt ?? l.expiresAt, channel: message?.channel ?? null, delivery: message?.status ?? null };
       });
       const ids = new Set(ctx.payments.filter((p) => kind !== 'consent' && kindOf(p) === kind).map((p) => p.id));
       const fromRequests = messages.filter((m) => m.relatedType === 'payment' && m.relatedId && ids.has(m.relatedId)).map((m): LinkSend => (
-        { at: m.createdAt, staffId: null, messageId: m.id, openedAt: null, expiresAt: null, channel: m.channel, delivery: m.status }
+        { copy: false, at: m.createdAt, staffId: null, messageId: m.id, openedAt: null, expiresAt: null, channel: m.channel, delivery: m.status }
       ));
       return [...fromLinks, ...fromRequests].sort((a, b) => b.at.getTime() - a.at.getTime());
     };
@@ -519,7 +538,8 @@ export class ProfileJobSeekerService {
       const state = finished ? 'done' as const : notNeeded ? 'not_needed' as const : !latest ? 'not_sent' as const : expired ? 'expired' as const : 'waiting' as const;
       const press = state === 'done' || state === 'not_needed' || !button.show ? 'none' as const
         : state === 'not_sent' ? 'send' as const : state === 'expired' ? 'send_again' as const : 'resend' as const;
-      const copy = copies.find((c) => COPIED_KIND[(c.after as { kind?: string } | null)?.kind ?? ''] === kind) ?? null;
+      const copy = copies.find((c) => copyKind(c) === kind) ?? null;
+      const lastSent = sends.find((x) => !x.copy) ?? null;
       const opened = sends.find((x) => x.openedAt)?.openedAt ?? null;
       return {
         kind,
@@ -527,7 +547,7 @@ export class ProfileJobSeekerService {
         button: press,
         canSend: press !== 'none' && button.canSend,
         reason: press === 'none' ? null : button.reason,
-        sent: latest ? { at: latest.at.toISOString(), by: ctx.nameOf(latest.staffId), channel: latest.channel, delivery: latest.delivery } : null,
+        sent: lastSent ? { at: lastSent.at.toISOString(), by: ctx.nameOf(lastSent.staffId), channel: lastSent.channel, delivery: lastSent.delivery } : null,
         opened: opened ? { at: opened.toISOString() } : null,
         finished: finished ? { at: finished.toISOString() } : null,
         copied: copy ? { at: copy.createdAt.toISOString(), by: copyIds.get(copy.actorId) ?? null } : null,
