@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { routes } from '@/navigation/routes';
 import { useNav } from '../nav';
-import { Btn, Header, Note, Screen, Txt } from '../ui';
+import { Btn, Header, Screen, Txt } from '../ui';
 
 /**
  * Shown in the connected build for a remade screen that does not work with Laboura's server (an old link: nothing in
@@ -22,9 +22,9 @@ export default function NotYet() {
         </>
       }
     >
-      <Txt v="big">This page is not in the app</Txt>
-      <Txt v="note" size={16}>Do not worry, nothing was sent and nothing was paid.</Txt>
-      <Note tone="info">Need something now? Our team can help you on a call.</Note>
+      <Txt v="title">This page is not in the app</Txt>
+      <Txt>Do not worry, nothing was sent and nothing was paid.</Txt>
+      <Txt v="note">Need something now? Our team can help you on a call.</Txt>
     </Screen>
   );
 }

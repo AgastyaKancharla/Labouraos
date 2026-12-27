@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -20,7 +20,8 @@ import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices
 import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Need, Note, NOTE_FG, Row, Screen, Stepper, Tick, TickMissing, Txt, ic } from '../ui';
+import { Name } from '../board';
+import { Between, Btn, C, Chip, Col, Grid, Header, Hero, Input, Need, Note, Pill, Row, Screen, Stepper, Tick, TickMissing, Txt } from '../ui';
 import {
   ErrorBody,
   LoadingBody,
@@ -32,7 +33,7 @@ import {
   type KindGroup,
   type RegisterProblem,
 } from './accountParts';
-import { ALL_PICTURE, KIND_PICTURES, LabouraCard, PictureTile, SalaryCard, SearchField, WORK_PICTURES, pictured } from './designForms';
+import { ALL_PICTURE, ChoiceCard, KIND_PICTURES, LabouraCard, PickHead, PickList, PickRow, Picked, PictureTile, SalaryCard, SearchField, WORK_PICTURES, pictured } from './designForms';
 import { LowPay, StartPick } from './bizParts';
 import { startChoiceOf } from './jobSeekerForm';
 import { PlacePicker } from './placePicker';
@@ -120,12 +121,10 @@ function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: Staf
   const count = row.count ?? 1;
   const usual = trade && trade.salaryMinPaise > 0 && trade.salaryMaxPaise > 0 ? { minPaise: trade.salaryMinPaise, maxPaise: trade.salaryMaxPaise, work: trade.name } : null;
   return (
-    <Card gap={10} testID={`b1-staff-${index}`}>
-      <Between>
-        <Txt v="h2" style={{ flexShrink: 1 }}>
-          {name}
-        </Txt>
-        <Txt v="link" onPress={onRemove} testID={`b1-staff-remove-${index}`}>
+    <Col gap={12} style={{ borderTopWidth: 2, borderColor: C.navy, paddingTop: 12 }} testID={`b1-staff-${index}`}>
+      <Between align="flex-start">
+        <Name size={44} room={220} style={{ flexShrink: 1 }}>{name}</Name>
+        <Txt v="link" onPress={onRemove} style={{ paddingVertical: 12 }} testID={`b1-staff-remove-${index}`}>
           Remove
         </Txt>
       </Between>
@@ -144,12 +143,7 @@ function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: Staf
       <Txt v="lbl">Shift</Txt>
       <Grid cols={2} gap={8}>
         {SHIFTS.map((s) => (
-          <Chip key={s.value} label={s.label} block on={row.shift === s.value} onPress={() => onChange({ shift: s.value })} style={{ minHeight: 60 }}>
-            <Col grow>
-              <Txt v="small" w={600} size={16}>{s.label}</Txt>
-              <Txt v="cap" muted size={13}>{s.sub}</Txt>
-            </Col>
-          </Chip>
+          <ChoiceCard key={s.value} label={s.label} sub={s.sub} on={row.shift === s.value} onPress={() => onChange({ shift: s.value })} />
         ))}
       </Grid>
       <Txt v="lbl">When should they start?</Txt>
@@ -164,7 +158,7 @@ function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: Staf
           ))}
         </Row>
       </Need>
-    </Card>
+    </Col>
   );
 }
 
@@ -191,16 +185,6 @@ interface Done {
   staffSent: number;
   /** All of them are open already (the server's own word). */
   opened: number;
-}
-
-/** One row of the open list. */
-function ListRow({ label, on = false, onPress }: { label: string; on?: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.listRow, on ? { backgroundColor: C.blue100 } : null]}>
-      <Txt v="small" w={600} style={{ flex: 1 }}>{label}</Txt>
-      {on ? <Icon d={ic.check} size={18} color={C.blue} sw={3} /> : null}
-    </Pressable>
-  );
 }
 
 /** The kinds the form offers: the server's own list (never a household); an older server sends none, so the old form's list. */
@@ -303,7 +287,7 @@ export default function LiveB1Register() {
   });
 
   const help = (
-    <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="b1-help">
+    <Txt v="link" onPress={() => nav.go('X2Help')} testID="b1-help">
       Need help?
     </Txt>
   );
@@ -321,9 +305,7 @@ export default function LiveB1Register() {
           </>
         }
       >
-        <Col gap={4}>
-          <Txt v="big" center>Your Business ID is ready</Txt>
-        </Col>
+        <Txt v="title">Your Business ID is ready</Txt>
         <View testID="b1-done-card">
           <LabouraCard
             kind="BUSINESS ID"
@@ -339,32 +321,33 @@ export default function LiveB1Register() {
             photoHint="Add shop photo"
           />
         </View>
-        {done.signed ? <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID="b1-signed">Your agreement is signed. You can read it any time under Account.</Txt></Note> : null}
+        {done.signed ? <Txt v="note" testID="b1-signed">Your agreement is signed. You can read it any time under Account.</Txt> : null}
         {meetings ? (
-          <Note tone="info">
-            {done.opened > 0
-              ? done.opened === 1
-                ? 'Your vacancy is live. Now you can see the people who suit it. Looking and tapping Interested is free.'
-                : 'Your vacancies are live. Now you can see the people who suit them. Looking and tapping Interested is free.'
-              : done.staffSent > 0
-              ? 'Your vacancy is not live yet. No one can see it. Make it live with your PIN to find people.'
-              : 'Next: add a vacancy. Then you see the people who suit it. Looking and tapping Interested is free.'}
-          </Note>
+          done.opened === 0 && done.staffSent > 0 ? (
+            <Hero gap={8}>
+              <Pill tone="orange">Not live yet</Pill>
+              <Txt>Your vacancy is not live yet. No one can see it. Make it live with your PIN to find people.</Txt>
+            </Hero>
+          ) : (
+            <Txt>
+              {done.opened > 0
+                ? done.opened === 1
+                  ? 'Your vacancy is live. Now you can see the people who suit it. Looking and tapping Interested is free.'
+                  : 'Your vacancies are live. Now you can see the people who suit them. Looking and tapping Interested is free.'
+                : 'Next: add a vacancy. Then you see the people who suit it. Looking and tapping Interested is free.'}
+            </Txt>
+          )
         ) : (
           <>
-            <Card variant="focus" gap={6} testID="b1-done-next">
+            <Col gap={4} testID="b1-done-next">
               <Txt v="h2">Shop photo, owner check, then your vacancies</Txt>
               <Txt v="small" muted>
                 {done.owner
                   ? 'Do them now, or later from your home screen, under Vacancies.'
                   : 'The owner has to do the photo, the check and the business agreement. Your vacancies are on your home screen, under Vacancies.'}
               </Txt>
-            </Card>
-            {done.willCall ? (
-              <Note tone="ok">{"Laboura's team will call you to help you finish the checks."}</Note>
-            ) : (
-              <Note tone="info">Want help with the next steps? You can ask for a call from Help.</Note>
-            )}
+            </Col>
+            <Txt v="note">{done.willCall ? "Laboura's team will call you to help you finish the checks." : 'Want help with the next steps? You can ask for a call from Help.'}</Txt>
           </>
         )}
       </Screen>
@@ -520,10 +503,7 @@ export default function LiveB1Register() {
           <Txt v="small" w={700}>You need</Txt>
           <Row wrap gap={8}>
             {rows.map((row) => (
-              <View key={`${row.trade}-${staffTradeName(row)}`} style={styles.chosen}>
-                <Icon d={ic.check} size={16} color={C.white} sw={3.2} />
-                <Txt v="small" w={700} color={C.white} style={{ flexShrink: 1 }}>{`${t2(staffTradeName(row))} · ${row.count ?? 1}`}</Txt>
-              </View>
+              <Picked key={`${row.trade}-${staffTradeName(row)}`} label={`${t2(staffTradeName(row))} · ${row.count ?? 1}`} />
             ))}
           </Row>
         </View>
@@ -548,7 +528,7 @@ export default function LiveB1Register() {
               ))}
             </Row>
           </Need>
-          <Note tone="info">We will call you on the number you logged in with.</Note>
+          <Txt v="note">We will call you on the number you logged in with.</Txt>
         </>
       ) : null}
 
@@ -571,32 +551,20 @@ export default function LiveB1Register() {
               <SearchField label="What kind of business?" placeholder="Type it: restaurant, shop, hospital…" value={kindQ} onChangeText={setKindQ} bad={!draft.businessType && tries} testID="b1-kind-search" />
               {showKindList ? (
                 <>
-                  <View style={styles.listBox}>
-                    <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
-                      {kindHits.map((g) => (
-                        <View key={g.key}>
-                          {g.label ? (
-                            <View style={styles.listHead}>
-                              <Txt v="cap" w={700} muted>{g.label}</Txt>
-                            </View>
-                          ) : null}
-                          {g.types.map((k) => (
-                            <ListRow key={k.value} label={k.label} onPress={() => pickKind(k.value)} />
-                          ))}
-                        </View>
-                      ))}
-                      {kindHits.length === 0 && otherOffered && kindQq.length > 1 ? (
-                        <Pressable onPress={takeTypedKind} accessibilityRole="button" style={styles.addRow} testID="b1-kind-typed">
-                          <Icon d={ic.plus} size={20} color={C.orangeText} />
-                          <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}"', { words: kindQ.trim() })}</Txt>
-                        </Pressable>
-                      ) : null}
-                    </ScrollView>
-                  </View>
+                  <PickList max={380}>
+                    {kindHits.map((g) => (
+                      <View key={g.key}>
+                        {g.label ? <PickHead>{g.label}</PickHead> : null}
+                        {g.types.map((k) => (
+                          <PickRow key={k.value} label={k.label} onPress={() => pickKind(k.value)} />
+                        ))}
+                      </View>
+                    ))}
+                    {kindHits.length === 0 && otherOffered && kindQq.length > 1 ? <PickRow add label={t2('Use "{words}"', { words: kindQ.trim() })} onPress={takeTypedKind} testID="b1-kind-typed" /> : null}
+                  </PickList>
                   {kindTiles.length > 0 ? (
                     <Btn
-                      variant="line"
-                      size="sm"
+                      variant="ghost"
                       label="Show the pictures"
                       onPress={() => {
                         setAllKindsOpen(false);
@@ -675,11 +643,7 @@ export default function LiveB1Register() {
           <Input label="Door or shop number (optional)" value={draft.shopNumber} onChangeText={(text) => set('shopNumber', text)} testID="b1-door" />
           <Input label="Street" value={draft.street} onChangeText={(text) => set('street', text)} bad={draft.street.trim().length < 2 && tries} testID="b1-street" />
           <Input label="Landmark (optional)" value={draft.landmark} onChangeText={(text) => set('landmark', text)} testID="b1-landmark" />
-          <Note tone="info">
-            <Txt v="note" color={NOTE_FG.info}>
-              {rich('We save the <b>address</b> so the people you choose can reach you. Job seekers see only the area until an interview is fixed.')}
-            </Txt>
-          </Note>
+          <Txt v="note">{rich('We save the <b>address</b> so the people you choose can reach you. Job seekers see only the area until an interview is fixed.')}</Txt>
         </>
       ) : null}
 
@@ -690,14 +654,13 @@ export default function LiveB1Register() {
           <SearchField label="Which staff do you need?" placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b1-trade-search" />
           {/* Once some work is picked its card comes right under the box, not under a long list. */}
           {rows.length > 0 && !tradeQq && !moreWork ? (
-            <Btn variant="line" size="sm" label="Add another work" onPress={() => setMoreWork(true)} testID="b1-more-work" />
+            <Btn variant="line" label="Add another work" onPress={() => setMoreWork(true)} testID="b1-more-work" />
           ) : showWorkList ? (
             <>
               <WorkList trades={trades} typed={tradeQ} isOn={(name) => rows.some((r) => r.trade === name)} onPick={toggleTrade} testPrefix="b1-trade" />
               {workTiles.length > 0 ? (
                 <Btn
-                  variant="line"
-                  size="sm"
+                  variant="ghost"
                   label="Show the pictures"
                   onPress={() => {
                     setAllWork(false);
@@ -738,7 +701,7 @@ export default function LiveB1Register() {
             />
           ))}
           {/* Only while nothing is filled in: a tap here must never throw away what was typed. */}
-          {rows.length === 0 ? <Btn variant="line" size="sm" label="Not sure yet · skip" onPress={() => setStep(4)} testID="b1-skip" /> : null}
+          {rows.length === 0 ? <Btn variant="ghost" label="Not sure yet · skip" onPress={() => setStep(4)} testID="b1-skip" /> : null}
         </>
       ) : null}
 
@@ -769,7 +732,7 @@ export default function LiveB1Register() {
                 {`${t2(B1_CONTACT_TICK)} ${t2('(if you want)')}`}
               </Tick>
               <Txt v="small" muted>You can take a permission back at any time: ask us under Contact.</Txt>
-              <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="b1-privacy">
+              <Txt v="link" onPress={() => nav.go('X4Privacy')} style={{ paddingVertical: 10 }} testID="b1-privacy">
                 Read the privacy notice
               </Txt>
             </>
@@ -779,11 +742,3 @@ export default function LiveB1Register() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  listBox: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
-  listHead: { backgroundColor: C.page, paddingVertical: 6, paddingHorizontal: 14 },
-  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
-  chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, backgroundColor: C.blue, maxWidth: '100%' },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
-});

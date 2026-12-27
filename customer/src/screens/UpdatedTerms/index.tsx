@@ -61,7 +61,7 @@ export function UpdatedTerms({ profileId, legal }: { profileId: string; legal: L
       {doc.isLoading ? <LoadingState /> : null}
       {d ? (
         <>
-          <Card title={t('terms.inShort')} accent="royal" testID="terms-in-short">
+          <Card title={t('terms.inShort')} testID="terms-in-short">
             <View style={styles.gap}>
               {d.summary.map((line, i) => (
                 <Text key={i}>• {htmlToText(line)}</Text>

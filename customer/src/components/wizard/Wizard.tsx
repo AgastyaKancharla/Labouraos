@@ -92,10 +92,10 @@ export function Wizard({ title, steps, index, onIndex, validate, onTry, onFinish
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.bg },
   bars: { flexDirection: 'row', gap: 4, paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.bg },
-  bar: { flex: 1, height: 5, borderRadius: 3, backgroundColor: colors.navy100 },
+  bar: { flex: 1, height: 6, backgroundColor: colors.unlit },
   barOn: { backgroundColor: colors.blue },
   content: { padding: space.lg, paddingBottom: space.xl, gap: 14 },
-  bottom: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: space.lg, paddingTop: space.md, gap: 8 },
-  skip: { textAlign: 'center', color: colors.blue, fontFamily: fonts.body600, fontSize: 15, paddingVertical: 6 },
+  bottom: { backgroundColor: colors.surface, borderTopWidth: 2, borderTopColor: colors.navy, paddingHorizontal: space.lg, paddingTop: space.md, gap: 8 },
+  skip: { textAlign: 'center', color: colors.navy, fontFamily: fonts.body700, fontSize: 16, textDecorationLine: 'underline', paddingVertical: 12 },
   saved: { textAlign: 'center', color: colors.faint },
 });

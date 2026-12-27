@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { Banner, Card, ListRow, StatusChip, Text } from '@/components';
+import { Banner, ListRow, StatusChip, Text } from '@/components';
+import { colors } from '@/theme';
 import { useI18n } from '@/i18n';
 import { stepErrorText } from '@/verify/errors';
 import type { OtpSent } from '@/verify/types';
@@ -39,12 +40,13 @@ export function LinkCode({
       <Text variant="muted">{intro}</Text>
       {codeRanOut ? <Banner tone="info" message={t('verify.codeRanOut')} testID={`${testID}-ran-out`} /> : null}
       {warning ? <Banner tone="warn" message={warning} /> : null}
-      <Card>
+      <View style={styles.rows}>
         {steps.map((label, i) => (
           <ListRow key={label} title={label} last={i === steps.length - 1} />
         ))}
-      </Card>
-      <Card title={t('verify.codeTitle')} accent="royal">
+      </View>
+      <View style={styles.gap}>
+        <Text variant="h2" accessibilityRole="header">{t('verify.codeTitle')}</Text>
         <OtpCodeCard
           testID={`${testID}-otp`}
           send={send}
@@ -56,7 +58,7 @@ export function LinkCode({
         >
           <Text variant="muted">{t('verify.codeIntro', { phone: maskedPhone })}</Text>
         </OtpCodeCard>
-      </Card>
+      </View>
     </View>
   );
 }
@@ -67,4 +69,4 @@ export function DoneChip({ done, label }: { done: boolean; label?: string }) {
   return <StatusChip label={label ?? (done ? t('verify.done') : t('verify.toDo'))} tone={done ? 'green' : label ? 'amber' : 'neutral'} />;
 }
 
-const styles = StyleSheet.create({ gap: { gap: 14 } });
+const styles = StyleSheet.create({ gap: { gap: 14 }, rows: { borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.navy } });

@@ -13,12 +13,14 @@ import { isMobile } from '@/lib/validate';
 import { useSignInMode } from '@/screens/shared/useSignInMode';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { fonts } from '@/theme';
-import { t2 } from '../i18n';
+import { Board, Label, Word, type BoardTone } from '../board';
+import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
-import { Avatar, Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, SHORT_PHONE, Screen, Tick, Tile, Txt, ic, tileFg } from '../ui';
+import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, SHORT_PHONE, Screen, Tick, Txt, ic } from '../ui';
 import { WithTeamCard } from './accountParts';
+import { Face } from './designBusiness';
 import { businessKindWords } from './interestParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
 
@@ -32,42 +34,14 @@ interface KindCard {
   t: string;
   s: string;
   tag?: string;
-  bg: string;
-  ink: string;
-  icon: string;
+  tone: BoardTone;
 }
 
-/** The three choices of "How can we help you?". No amount and no "verified" on them: only what is true for everyone. */
+/** The three choices of "How can we help you?", each a board. No amount and no "verified" on them: only what is true for everyone. */
 const KIND_CARDS: readonly KindCard[] = [
-  {
-    key: 'job',
-    kind: 'job_seeker',
-    t: 'I want a job',
-    s: 'Find work near you: cook, driver, helper and more',
-    tag: 'Free to join',
-    bg: C.blue,
-    ink: C.blue,
-    icon: 'M4 7h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18',
-  },
-  {
-    key: 'biz',
-    kind: 'business',
-    t: 'I need staff',
-    s: 'Meet people who suit your shop, hotel or office',
-    tag: 'Free to join',
-    bg: '#E85D00',
-    ink: '#C24E00',
-    icon: 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5',
-  },
-  {
-    key: 'ref',
-    kind: 'referral_partner',
-    t: 'I want to refer people',
-    s: 'Help someone you know find work, and earn',
-    bg: '#0E7A55',
-    ink: '#0E7A55',
-    icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c1-4 4-6 7-6M17 11v6M14 14h6',
-  },
+  { key: 'job', kind: 'job_seeker', t: 'I want a job', s: 'Find work near you: cook, driver, helper and more', tag: 'Free to join', tone: 'blue' },
+  { key: 'biz', kind: 'business', t: 'I need staff', s: 'Meet people who suit your shop, hotel or office', tag: 'Free to join', tone: 'white' },
+  { key: 'ref', kind: 'referral_partner', t: 'I want to refer people', s: 'Help someone you know find work, and earn', tone: 'navy' },
 ];
 
 const ROLE: Record<ProfileKind, V2State['role']> = { job_seeker: 'job', business: 'biz', referral_partner: 'ref' };
@@ -90,8 +64,6 @@ const TITLES: Record<Step, string> = {
 const KIND_NAMES: Record<ProfileKind, string> = { job_seeker: 'Job seeker', business: 'Business', referral_partner: 'Referral partner' };
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
-/** The design's WhatsApp bubble. */
-const WHATSAPP = 'M4 20l1.3-3.8A8 8 0 1 1 8 19z';
 const BACKSPACE = 'M9 5h11v14H9l-6-7zM13 9.5l5 5M18 9.5l-5 5';
 
 /** Free to leave empty (the terms call it optional; legal check, 26 Dec 2026). */
@@ -141,89 +113,56 @@ function pickProfile(account: CustomerAccount, wanted: ProfileKind | null): Prof
 function Loading() {
   return (
     <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel={t2('Loading')} testID="s2-loading">
-      <ActivityIndicator color={C.blue} />
+      <ActivityIndicator color={C.navy} />
       <Txt v="note">One moment</Txt>
     </View>
   );
 }
 
-/** `.rolecard`: the big coloured choices of "How can we help you?". */
+/** The choices of "How can we help you?": one hanging board each. */
 function KindCards({ onPick, not = [] }: { onPick: (card: KindCard) => void; not?: readonly ProfileKind[] }) {
   return (
     <>
       {KIND_CARDS.filter((card) => !not.includes(card.kind)).map((card) => (
-        <Pressable
-          key={card.key}
-          onPress={() => onPick(card)}
-          accessibilityRole="button"
-          accessibilityLabel={`${t2(card.t)}. ${t2(card.s)}`}
-          testID={`s2-role-${card.key}`}
-          style={({ pressed }) => [styles.role, { backgroundColor: card.bg, shadowColor: card.bg, opacity: pressed ? 0.9 : 1 }]}
-        >
-          <View style={styles.bubbleA} />
-          <View style={styles.bubbleB} />
-          <View style={styles.roleIcon}>
-            <Icon d={card.icon} size={36} color={card.ink} sw={2} />
-          </View>
-          <Col grow gap={4}>
-            <Text style={styles.roleT}>{t2(card.t)}</Text>
-            <Text style={styles.roleS}>{t2(card.s)}</Text>
-            {card.tag ? (
-              <View style={styles.roleTag}>
-                <Text style={styles.roleTagT}>{t2(card.tag)}</Text>
-              </View>
-            ) : null}
-          </Col>
-          <View style={styles.roleGo}>
-            <Icon d={ic.chev} size={20} color={card.ink} sw={2.8} />
-          </View>
-        </Pressable>
+        <Board key={card.key} tone={card.tone} onPress={() => onPick(card)} accessibilityLabel={`${t2(card.t)}. ${t2(card.s)}`} testID={`s2-role-${card.key}`}>
+          {card.tag ? <Label>{card.tag}</Label> : null}
+          <Word tone={card.tone} size={62} style={styles.roleWord}>{t2(card.t)}</Word>
+          <Txt w={600}>{card.s}</Txt>
+        </Board>
       ))}
     </>
   );
 }
 
-/** The number in use, large and with a mark: which number is logged in, or which one has no account. */
-function NumberCard({ label, number, good, action, onAction, testID }: { label: string; number: string; good: boolean; action: string; onAction: () => void; testID: string }) {
+/** The number in use, painted large: which number is logged in, or which one has no account. */
+function NumberCard({ label, number, action, onAction, testID }: { label: string; number: string; good: boolean; action: string; onAction: () => void; testID: string }) {
   return (
-    <Card variant="lift" row testID={testID}>
-      <Tile tone={good ? 'green' : 'orange'}>
-        <Icon d={good ? ic.check : ic.phone} size={24} color={tileFg(good ? 'green' : 'orange')} sw={2.6} />
-      </Tile>
-      <Col grow gap={2}>
-        <Txt v="small" muted>{label}</Txt>
-        <Text style={styles.number}>{number}</Text>
-        <Txt v="link" onPress={onAction} testID={`${testID}-change`} style={styles.numberLink}>
-          {action}
-        </Txt>
-      </Col>
-    </Card>
+    <Col testID={testID}>
+      <Txt v="small" muted>{label}</Txt>
+      <Text style={styles.number}>{number}</Text>
+      <Txt v="link" onPress={onAction} testID={`${testID}-change`} style={styles.numberLink}>
+        {action}
+      </Txt>
+    </Col>
   );
 }
 
-/** A profile this number already has, as a card to tap. Shown only after the code was right. */
+/** A profile this number already has: its own board, to tap. Shown only after the code was right. */
 function FoundCard({ item, number, onPress, testID }: { item: FoundProfile; number: string; onPress: () => void; testID: string }) {
   const work = item.kind === 'business' ? businessKindWords(item.work) : item.work ? t2(item.work) : '';
   const facts = [work, item.area].filter(Boolean).join(' · ');
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.name}. ${t2(KIND_NAMES[item.kind])}`} testID={testID} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
-      <Card variant="focus" row>
-        {item.kind === 'business' ? (
-          <Tile tone="orange">
-            <Icon d={KIND_CARDS[1].icon} size={28} color={tileFg('orange')} sw={2} />
-          </Tile>
-        ) : (
-          <Avatar w={68} h={76} radius={16} uri={item.photoUrl} />
-        )}
-        <Col grow gap={3}>
-          <Txt v="h2">{item.name}</Txt>
-          <Txt v="small" w={700}>{KIND_NAMES[item.kind]}</Txt>
-          {facts ? <Txt v="small" muted>{facts}</Txt> : null}
-          <Txt v="small" muted>{number}</Txt>
+    <Board onPress={onPress} accessibilityLabel={`${item.name}. ${t2(KIND_NAMES[item.kind])}`} testID={testID}>
+      <Row gap={12} align="flex-start">
+        <Col grow>
+          <Label>{KIND_NAMES[item.kind]}</Label>
+          <Word size={54} room={item.photoUrl && item.kind !== 'business' ? 190 : undefined} style={styles.roleWord}>{asTyped(item.name)}</Word>
         </Col>
-        <Icon d={ic.chev} size={22} color={C.blue} sw={2.8} />
-      </Card>
-    </Pressable>
+        {item.kind === 'business' ? null : <Face photoUrl={item.photoUrl} />}
+      </Row>
+      {facts ? <Txt w={600}>{facts}</Txt> : null}
+      <Txt>{number}</Txt>
+    </Board>
   );
 }
 
@@ -238,7 +177,7 @@ function PinPad({ pin, onChange }: { pin: string; onChange: (next: string) => vo
     <>
       <Row gap={12} style={styles.pins}>
         {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={[styles.pin, i === pin.length ? { borderColor: C.blue } : null]}>
+          <View key={i} style={[styles.pin, i === pin.length ? styles.pinNow : null]}>
             <Text style={styles.pinCh}>{i < pin.length ? '•' : ''}</Text>
           </View>
         ))}
@@ -254,9 +193,9 @@ function PinPad({ pin, onChange }: { pin: string; onChange: (next: string) => vo
               accessibilityRole="button"
               accessibilityLabel={key === 'del' ? t2('Delete') : key}
               testID={`s2-key-${key}`}
-              style={({ pressed }) => [styles.key, short ? styles.keyShort : null, pressed ? { backgroundColor: C.blue100 } : null]}
+              style={({ pressed }) => [styles.key, short ? styles.keyShort : null, pressed ? { backgroundColor: C.soft } : null]}
             >
-              {key === 'del' ? <Icon d={BACKSPACE} size={24} color={C.navy} sw={2} /> : <Text style={styles.keyT}>{key}</Text>}
+              {key === 'del' ? <Icon d={BACKSPACE} size={26} color={C.navy} sw={2.2} /> : <Text style={styles.keyT}>{key}</Text>}
             </Pressable>
           ),
         )}
@@ -724,8 +663,8 @@ export default function LiveS2Login() {
             {problem}
             {newKind ? (
               <>
-                {mine.profiles.map((profile) => (
-                  <Btn key={profile.id} label={profile.displayName ? t2('Open {name}', { name: profile.displayName }) : 'Open my account'} testID={`s2-open-${profile.id}`} onPress={() => openHome(profile)} />
+                {mine.profiles.map((profile, i) => (
+                  <Btn key={profile.id} variant={i === 0 ? 'primary' : 'line'} label={profile.displayName ? t2('Open {name}', { name: profile.displayName }) : 'Open my account'} testID={`s2-open-${profile.id}`} onPress={() => openHome(profile)} />
                 ))}
                 <Btn label={NEW_KIND_WORDS[newKind]} variant="line" testID="s2-start-kind" onPress={() => void begin(newKind)} />
               </>
@@ -809,15 +748,7 @@ export default function LiveS2Login() {
       page={first === null ? 'one' : 'again'}
       whole={step === 'create_pin' || step === 'enter_pin'}
       header={
-        <Header back onBack={back} kicker={returning ? 'Log in' : t2('Step {n} of {total}', { n: place, total })} title={TITLES[step]}>
-          {returning ? null : (
-            <Row gap={6} style={styles.dots}>
-              {Array.from({ length: total }, (_, i) => i + 1).map((i) => (
-                <View key={i} style={[styles.dot, i <= place ? { backgroundColor: C.white } : null]} />
-              ))}
-            </Row>
-          )}
-        </Header>
+        <Header back onBack={back} kicker={returning ? 'Log in' : t2('Step {n} of {total}', { n: place, total })} title={TITLES[step]} progress={returning ? undefined : Math.round((place * 100) / total)} />
       }
     >
       {step === 'kind' ? (
@@ -832,7 +763,7 @@ export default function LiveS2Login() {
 
       {step === 'number' ? (
         <>
-          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Which number do you use for WhatsApp?'}</Txt>
+          <Txt v="title">{returning ? 'Type the number you signed up with' : 'Which number do you use for WhatsApp?'}</Txt>
           <Input
             label="Mobile number"
             prefix="+91"
@@ -848,9 +779,6 @@ export default function LiveS2Login() {
           />
           {codes || !returning ? (
             <Row align="flex-start">
-              <Tile small tone="green">
-                <Icon d={WHATSAPP} size={18} color={tileFg('green')} sw={2} />
-              </Tile>
               <Col grow gap={6}>
                 {codes ? (
                   <Txt v="note" testID="s2-code-note">
@@ -883,7 +811,7 @@ export default function LiveS2Login() {
       {step === 'code' ? (
         <>
           <Col gap={4}>
-            <Txt v="big">{sent ? 'Type the 6-digit code' : 'Get a code on WhatsApp'}</Txt>
+            <Txt v="title">{sent ? 'Type the 6-digit code' : 'Get a code on WhatsApp'}</Txt>
             <Txt v="small" muted testID="s2-code-where">
               {sent ? t2('We sent it on WhatsApp to {number}. It works for 5 minutes.', { number: shown }) : t2('For {number}', { number: shown })}
             </Txt>
@@ -918,7 +846,7 @@ export default function LiveS2Login() {
             <Btn label={busy ? 'Please wait' : 'Send the code'} onPress={sendCodeAgain} disabled={busy} testID="s2-code-send" />
           )}
           <View testID="s2-code-help" style={styles.help}>
-            <Note tone="info">{CODE_NONE}</Note>
+            <Txt v="note">{CODE_NONE}</Txt>
             <CallLaboura phone={supportPhone} />
           </View>
           <Txt v="tiny" muted center>
@@ -931,7 +859,7 @@ export default function LiveS2Login() {
       {step === 'found' ? (
         <>
           <Col gap={4}>
-            <Txt v="big">We found your account</Txt>
+            <Txt v="title">We found your account</Txt>
             <Txt v="small" muted>{found.length > 1 ? 'Tap the one you want to open.' : 'Tap it to log in. You do not need to register again.'}</Txt>
           </Col>
           {found.map((item, i) => (
@@ -955,8 +883,8 @@ export default function LiveS2Login() {
       {step === 'none' ? (
         <>
           <NumberCard good={false} label="No account with this number" number={shown} action="Use another number" onAction={changeNumber} testID="s2-none" />
-          <Col gap={4}>
-            <Txt v="big">Do you want to create one?</Txt>
+          <Col gap={4} style={styles.ask}>
+            <Txt v="title">Do you want to create one?</Txt>
             <Txt v="small" muted>Tap what you want. It is free to join.</Txt>
           </Col>
           <KindCards onPick={pick} />
@@ -1061,54 +989,21 @@ export default function LiveS2Login() {
 }
 
 const styles = StyleSheet.create({
-  link: { paddingVertical: 10 },
-  number: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 28, color: C.navy },
-  numberLink: { paddingVertical: 6 },
-  dots: { marginTop: 16 },
-  dot: { flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
+  link: { paddingVertical: 12 },
+  number: { fontFamily: fonts.display700, fontSize: 32, lineHeight: 38, color: C.navy },
+  numberLink: { paddingVertical: 10 },
+  ask: { marginTop: 4 },
   loading: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48 },
   help: { gap: 10 },
-
-  role: {
-    overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    minHeight: 152,
-    paddingVertical: 18,
-    paddingHorizontal: 16,
-    borderRadius: 24,
-    shadowOpacity: 0.35,
-    shadowRadius: 11,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 5,
-  },
-  bubbleA: { position: 'absolute', right: -34, top: -34, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.14)' },
-  bubbleB: { position: 'absolute', right: 36, bottom: -50, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.10)' },
-  roleIcon: { width: 68, height: 68, borderRadius: 22, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  roleT: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 27, color: C.white },
-  roleS: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: C.white, opacity: 0.95 },
-  roleTag: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 12 },
-  roleTagT: { fontFamily: fonts.body700, fontSize: 13, color: C.white },
-  roleGo: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  roleWord: { marginTop: 2, marginBottom: 2 },
 
   pins: { justifyContent: 'center' },
-  pin: { width: 58, height: 62, borderRadius: 14, backgroundColor: C.white, borderWidth: 2, borderColor: C.inputLine, alignItems: 'center', justifyContent: 'center' },
-  pinCh: { fontFamily: fonts.display700, fontSize: 30, lineHeight: 36, color: C.navy },
-  key: {
-    height: 56,
-    borderRadius: 14,
-    backgroundColor: C.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: C.navy,
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
+  pin: { width: 58, height: 62, borderRadius: 4, backgroundColor: C.white, borderWidth: 2, borderColor: C.navy, alignItems: 'center', justifyContent: 'center' },
+  pinNow: { borderWidth: 3, borderColor: C.blue },
+  pinCh: { fontFamily: fonts.display700, fontSize: 34, lineHeight: 38, color: C.navy },
+  key: { height: 56, borderRadius: 4, backgroundColor: C.white, borderWidth: 2, borderColor: C.navy, alignItems: 'center', justifyContent: 'center' },
   /** Still 48, the least a finger needs. */
   keyShort: { height: 48 },
   keyBlank: { height: 48 },
-  keyT: { fontFamily: fonts.display600, fontSize: 22, color: C.navy },
+  keyT: { fontFamily: fonts.display700, fontSize: 28, lineHeight: 32, color: C.navy },
 });

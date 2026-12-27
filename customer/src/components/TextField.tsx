@@ -1,6 +1,6 @@
 import { forwardRef, useState } from 'react';
 import { StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
-import { colors, fonts, fontSize, touch } from '@/theme';
+import { colors, fonts, fontSize, radius, touch } from '@/theme';
 import { Text } from './Text';
 
 interface Props extends TextInputProps {
@@ -11,7 +11,7 @@ interface Props extends TextInputProps {
   required?: boolean;
 }
 
-/** `.fld`: bold small label above a 48 px input. Font 16 so iPhone does not zoom. */
+/** A bold label above a box with a navy line. In use: a blue line. Wrong or missing: red. */
 export const TextField = forwardRef<TextInputInstance, Props>(function TextField({ label, error, hint, required, style, onFocus, onBlur, ...rest }, ref) {
   const [focused, setFocused] = useState(false);
   return (
@@ -48,20 +48,20 @@ export const TextField = forwardRef<TextInputInstance, Props>(function TextField
 
 const styles = StyleSheet.create({
   field: { gap: 6 },
-  label: { fontFamily: fonts.body700, color: colors.navy, fontSize: 14 },
+  label: { fontFamily: fonts.body700, color: colors.navy, fontSize: 16, lineHeight: 21 },
   req: { color: colors.tomato },
   input: {
-    minHeight: Math.max(touch.min, 56),
-    borderWidth: 1.5,
-    borderColor: '#C9D6EE',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    minHeight: Math.max(touch.min, 54),
+    borderWidth: 2,
+    borderColor: colors.navy,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     backgroundColor: colors.surface,
     color: colors.ink,
-    fontFamily: fonts.body400,
+    fontFamily: fonts.body600,
     fontSize: fontSize.input,
   },
-  inputFocus: { borderColor: colors.blue, boxShadow: '0 0 0 4px rgba(0,85,192,0.14)' },
-  inputError: { borderColor: colors.tomato },
+  inputFocus: { borderColor: colors.blue, borderWidth: 3, paddingHorizontal: 13 },
+  inputError: { borderColor: colors.tomato, borderWidth: 2.5, backgroundColor: colors.tomato100 },
 });

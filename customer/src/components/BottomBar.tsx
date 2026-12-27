@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts, shadow } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
@@ -72,13 +72,14 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingHorizontal: 2,
     backgroundColor: colors.surface,
-    ...shadow.bar,
+    borderTopWidth: 2,
+    borderTopColor: colors.navy,
   },
   item: { flex: 1, alignItems: 'center', gap: 4, minHeight: 52 },
-  pill: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  pillOn: { backgroundColor: colors.blue100 },
-  label: { fontFamily: fonts.body600, fontSize: 11, lineHeight: 14, color: colors.soft, textAlign: 'center' },
+  pill: { width: 56, height: 32, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  pillOn: { backgroundColor: colors.gold },
+  label: { fontFamily: fonts.body600, fontSize: 13, lineHeight: 17, color: colors.navy, textAlign: 'center' },
   labelOn: { color: colors.navy, fontFamily: fonts.body700 },
   centre: { flex: 1, alignItems: 'center', gap: 4, marginTop: -30 },
-  fab: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center', ...shadow.fab },
+  fab: { width: 60, height: 60, borderRadius: 4, backgroundColor: colors.gold, borderWidth: 2, borderColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
 });

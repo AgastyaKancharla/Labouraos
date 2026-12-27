@@ -69,5 +69,5 @@ export function AadhaarScanner({ onText, onCancel }: { onText: (text: string) =>
 const styles = StyleSheet.create({
   gap: { gap: 12 },
   frame: { width: '100%', aspectRatio: 1, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.navy },
-  square: { position: 'absolute', left: '12%', right: '12%', top: '12%', bottom: '12%', borderRadius: 12, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
+  square: { position: 'absolute', left: '12%', right: '12%', top: '12%', bottom: '12%', borderRadius: 5, borderWidth: 3, borderStyle: 'dashed', borderColor: '#FFFFFF' },
 });

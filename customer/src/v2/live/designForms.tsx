@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { apiBaseUrl } from '@/api/config';
@@ -21,12 +20,13 @@ import { isCodeExpired, openWithoutCode, PAGE_PASS_REQUEST_ID, receiptUrl } from
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import type { AadhaarQrResult, OtherIdResult, OtherIdType, PhotoFile, RegistrationOpen, RegistrationStep } from '@/verify/types';
 import { useRun } from '@/verify/useRun';
-import { asTyped, t2, tallScript } from '../i18n';
+import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatStampIst } from '../i18n/format';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
+import { Board, Label, Word } from '../board';
 import { useNav } from '../nav';
-import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, Txt, ic, tall, tileFg, type Marked, type Tone } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, DL, Header, Hero, Icon, IconBtn, Input, Li, List, Note, NOTE_FG, Pill, Row, Screen, Seg, Tick, Tile, Txt, ic, pageName, type Marked, type Tone } from '../ui';
 import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, amountText } from './accountParts';
 
@@ -81,20 +81,95 @@ export function pictured(pictures: Readonly<Record<string, string>>, offered: re
     .slice(0, PICTURES_SHOWN);
 }
 
-/** `.pick` with a name to find it by: a square picture choice. */
+/** A square picture choice with a name to find it by. Chosen: navy with white words. */
 export function PictureTile({ label, d, on = false, onPress, testID }: { label: string; d: string; on?: boolean; onPress: () => void; testID: string }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.pick, on ? styles.pickOn : null]} testID={testID}>
-      <Icon d={d} size={26} color={on ? C.white : C.navy} />
+      <Icon d={d} size={28} color={on ? C.white : C.navy} />
       <Txt v="tiny" w={on ? 700 : 600} center color={on ? C.white : C.navy}>
         {label}
       </Txt>
-      {on ? (
-        <View style={styles.pickTick}>
-          <Icon d={ic.check} size={14} color={C.blue} sw={3.6} />
-        </View>
-      ) : null}
     </Pressable>
+  );
+}
+
+/** A list to pick from: lines between the rows, a navy line on top. It scrolls inside the page when `max` is given. */
+export function PickList({ max, children, testID }: { max?: number; children?: ReactNode; testID?: string }) {
+  return (
+    <View style={styles.rows} testID={testID}>
+      {max ? (
+        <ScrollView style={{ maxHeight: max }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+      ) : (
+        children
+      )}
+    </View>
+  );
+}
+
+interface PickRowProps {
+  label: string;
+  /** A second line under the name ("also called: chef"). */
+  sub?: string | null;
+  /** At the end of the line: a PIN code, a city. */
+  right?: string;
+  on?: boolean;
+  /** Words the person typed themselves, offered as a choice: a plus in front. */
+  add?: boolean;
+  onPress?: () => void;
+  testID?: string;
+}
+
+/** One line of a list to pick from. Chosen: navy with white words. Give `label` in the app's language when it is a sentence with a name in it. */
+export function PickRow({ label, sub, right, on = false, add = false, onPress, testID }: PickRowProps) {
+  const ink = on ? C.white : C.navy;
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityState={onPress ? { selected: on } : undefined} style={[styles.row, on ? styles.rowOn : null]} testID={testID}>
+      {add ? <Icon d={ic.plus} size={20} color={ink} sw={2.6} /> : null}
+      <Col grow>
+        <Txt v="small" w={on || add ? 700 : 600} color={ink}>{label}</Txt>
+        {sub ? <Txt v="cap" color={on ? C.onHero : C.grey}>{sub}</Txt> : null}
+      </Col>
+      {right ? <Txt v="tiny" color={on ? C.onHero : C.grey}>{right}</Txt> : null}
+      {on ? <Icon d={ic.check} size={18} color={C.white} sw={3} /> : null}
+    </Pressable>
+  );
+}
+
+/** The head of a group inside a list to pick from. */
+export function PickHead({ children }: { children: string }) {
+  return (
+    <View style={styles.rowHead}>
+      <Label>{children}</Label>
+    </View>
+  );
+}
+
+/** What was picked, to take away with one tap: navy with white words and a cross. */
+export function Picked({ label, onRemove, removeLabel }: { label: string; onRemove?: () => void; removeLabel?: string }) {
+  const inside = (
+    <>
+      <Txt v="small" w={700} color={C.white} style={{ flexShrink: 1 }}>{label}</Txt>
+      {onRemove ? <Icon d={ic.x} size={16} color={C.white} sw={2.8} /> : null}
+    </>
+  );
+  return onRemove ? (
+    <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={removeLabel} style={styles.picked}>{inside}</Pressable>
+  ) : (
+    <View style={styles.picked}>{inside}</View>
+  );
+}
+
+/** A choice with a second line under its name (a shift, a kind of job). Chosen: navy with white words. */
+export function ChoiceCard({ label, sub, on, onPress }: { label: string; sub: string; on: boolean; onPress: () => void }) {
+  return (
+    <Chip label={label} block on={on} onPress={onPress} style={{ minHeight: 62 }}>
+      <Col grow>
+        <Txt v="small" w={700}>{label}</Txt>
+        <Txt v="cap" muted>{sub}</Txt>
+      </Col>
+    </Chip>
   );
 }
 
@@ -109,40 +184,28 @@ interface SearchFieldProps {
   testID?: string;
 }
 
-/** The design's search field: `.inp` with the search icon inside and a blue edge. */
+/** A box to type a search in: the same box as every field, with the glass in front. */
 export function SearchField({ label, placeholder, value, onChangeText, onFocus, bad = false, testID }: SearchFieldProps) {
   const spot = useShowWhen(bad);
   return (
     <View ref={spot} collapsable={false} style={[styles.search, bad ? styles.searchRed : null]} testID={bad && testID ? `${testID}-red` : undefined}>
-      <Icon d={ic.search} size={20} color={bad ? C.red : C.blue} sw={2} />
-      <TextInput testID={testID} accessibilityLabel={t2(label)} value={value} onChangeText={onChangeText} onFocus={onFocus} placeholder={t2(placeholder)} placeholderTextColor="#6B7CA0" style={styles.searchInput} />
+      <Icon d={ic.search} size={20} color={bad ? C.red : C.navy} sw={2.4} />
+      <TextInput testID={testID} accessibilityLabel={t2(label)} value={value} onChangeText={onChangeText} onFocus={onFocus} placeholder={t2(placeholder)} placeholderTextColor={C.peg} style={styles.searchInput} />
     </View>
   );
 }
 
-/** The dashed circle around an area's name: Laboura keeps the area, never the exact place. */
+/** An area's name where a map would stand: Laboura keeps the area, never the exact place. */
 export function AreaRing({ area }: { area: string }) {
   return (
     <View style={styles.areaMap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={styles.areaRing}>
-        <View style={styles.areaPill}>
-          <Text style={styles.areaText}>{area}</Text>
-        </View>
-      </View>
+      <Icon d={ic.pin} size={24} />
+      <Txt v="h2" center>{area}</Txt>
     </View>
   );
 }
 
 // ------------------------------------------------------------------ salary
-
-/** The colours of the salary bar: green where the usual pay starts, red where it ends. */
-const SALARY_BAR: readonly (readonly [flex: number, color: string])[] = [
-  [55, '#1C9A6C'],
-  [12, '#8FA94B'],
-  [11, '#F0B429'],
-  [11, '#E37D37'],
-  [11, '#D64545'],
-];
 
 /** Where an amount stands between the two ends of the usual pay, in percent (never quite off the bar). */
 export function salaryDot(paise: number, usual: { minPaise: number; maxPaise: number }): number {
@@ -168,15 +231,15 @@ interface SalaryCardProps {
 
 const RUPEE = 100;
 
-/** The design's salary card: − and + around the amount, which can also be typed, over the bar of the usual pay. */
+/** One pay: − and + around the amount, which can also be typed, over a line that shows where it stands in the usual pay. */
 export function SalaryCard({ label, paise, onChange, daily, usual = null, from = null, bad = false, wrong = null, testID }: SalaryCardProps) {
   const step = (daily ? 50 : 1000) * RUPEE;
   const start = from ?? usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
   const move = (by: number) => onChange(paise === null ? start : Math.max(step, Math.min(999_999 * RUPEE, paise + by)));
   const dot = usual && paise !== null ? (`${salaryDot(paise, usual)}%` as const) : null;
   return (
-    <Card gap={12}>
-      <Row gap={10} align="flex-end">
+    <Col gap={10}>
+      <Row gap={8} align="flex-end">
         <IconBtn d="M5 12h14" label={t2('Lower: {what}', { what: t2(label) })} onPress={() => move(-step)} light />
         <Col grow>
           <Input label={label} prefix="₹" value={paise ? String(Math.round(paise / RUPEE)) : ''} onChangeText={(text) => onChange(typedPaise(text))} keyboardType="number-pad" maxLength={6} bad={bad} wrong={wrong} testID={testID} />
@@ -184,23 +247,19 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, from =
         <IconBtn d={ic.plus} label={t2('Raise: {what}', { what: t2(label) })} onPress={() => move(step)} light />
       </Row>
       {usual ? (
-        <Col gap={8}>
+        <Col gap={4}>
           <View style={styles.salBar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <View style={styles.salTrack}>
-              {SALARY_BAR.map(([flex, color]) => (
-                <View key={color} style={{ flex, backgroundColor: color }} />
-              ))}
-            </View>
+            <View style={styles.salTrack} />
             {dot ? <View style={[styles.salDot, { left: dot }]} /> : null}
           </View>
           <Between gap={6} align="flex-start">
-            <Txt v="tiny" muted w={600}>{rupees(usual.minPaise)}</Txt>
-            <Txt v="tiny" muted w={600} center style={{ flex: 1 }}>What businesses pay</Txt>
-            <Txt v="tiny" muted w={600}>{rupees(usual.maxPaise)}</Txt>
+            <Txt v="tiny" w={700}>{rupees(usual.minPaise)}</Txt>
+            <Txt v="tiny" muted center style={{ flex: 1 }}>What businesses pay</Txt>
+            <Txt v="tiny" w={700}>{rupees(usual.maxPaise)}</Txt>
           </Between>
         </Col>
       ) : null}
-    </Card>
+    </Col>
   );
 }
 
@@ -226,71 +285,32 @@ interface LabouraCardProps {
   photoHint: string;
 }
 
-/** A shop front, in place of a face, on a business's card. */
-const SHOP = 'M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M10 20v-5h4v5';
-
 /**
- * The design's blue ID card. Drawn here and not with ui.tsx's <IdCard>: that one keeps its top and bottom lines on one row,
- * so on a small phone, or in Hindi and Kannada, "Not verified yet" is cut off; here both lines wrap.
+ * The person's or the shop's own Board: what it is and whether it is checked on top, the name painted big, then their own
+ * answers. No drawn face and no empty picture: a photo is shown only where there is one.
  */
-export function LabouraCard({ kind, verified, name, line1, line2, chips = [], foot = [], photoHint }: LabouraCardProps) {
+export function LabouraCard({ kind, verified, name, line1, line2, chips = [], foot = [] }: LabouraCardProps) {
   const words = foot.filter((word) => word !== '');
   return (
-    <View style={styles.idWrap}>
-      <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.idCard}>
-        <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
-        <View style={styles.idBody}>
-          <View style={styles.idLine}>
-            <Row gap={8} style={{ flexShrink: 1 }}>
-              <Logo size={28} />
-              <Text style={styles.idBrand}>Laboura</Text>
-              <Text style={[styles.idKind, tallScript() ? { letterSpacing: 0, fontSize: 12 } : null]}>{t2(kind)}</Text>
-            </Row>
-            <View style={verified ? styles.idVerified : styles.idNotVerified}>
-              {verified ? <Icon d={ic.check} size={13} color={C.navy} sw={3.5} /> : null}
-              <Text style={{ fontFamily: verified ? fonts.body700 : fonts.body600, fontSize: 12, color: verified ? C.navy : C.white, flexShrink: 1 }}>{t2(verified ? 'VERIFIED' : 'Not verified yet')}</Text>
-            </View>
-          </View>
-          <Row gap={12} align="flex-start">
-            <View>
-              {kind === 'BUSINESS ID' ? (
-                <View style={[styles.idShop, verified ? { borderColor: C.gold } : null]}>
-                  <Icon d={SHOP} size={42} color="#7FA6DC" sw={1.8} />
-                </View>
-              ) : (
-                <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
-              )}
-              {verified ? null : (
-                <View style={styles.idHint}>
-                  <Text style={styles.idHintText}>{t2(photoHint)}</Text>
-                </View>
-              )}
-            </View>
-            <Col grow gap={4}>
-              <Text style={[styles.idName, tall(24)]}>{name}</Text>
-              {line1 ? <Text style={styles.idLine1}>{line1}</Text> : null}
-              {line2 ? <Text style={styles.idLine2}>{line2}</Text> : null}
-              {chips.length > 0 ? (
-                <Row wrap gap={6} style={{ marginTop: 2 }}>
-                  {chips.map((chip) => (
-                    <View key={chip} style={styles.idChip}>
-                      <Text style={styles.idChipText}>{chip}</Text>
-                    </View>
-                  ))}
-                </Row>
-              ) : null}
-            </Col>
-          </Row>
-          {words.length > 0 ? (
-            <View style={[styles.idLine, styles.idFoot]}>
-              {words.map((word) => (
-                <Text key={word} style={styles.idFootText}>{word}</Text>
-              ))}
-            </View>
-          ) : null}
+    <Board accessibilityLabel={`${name}. ${t2(kind)}`}>
+      <View style={styles.idTop}>
+        <Label style={{ flexShrink: 1 }}>{kind}</Label>
+        <Label style={{ flexShrink: 1 }}>{verified ? 'VERIFIED' : 'Not verified yet'}</Label>
+      </View>
+      <Word size={56} style={{ marginTop: 8 }}>{asTyped(name)}</Word>
+      {line1 ? <Txt w={700} style={{ marginTop: 6 }}>{line1}</Txt> : null}
+      {line2 ? <Txt>{line2}</Txt> : null}
+      {chips.map((chip) => (
+        <Txt key={chip} w={600}>{chip}</Txt>
+      ))}
+      {words.length > 0 ? (
+        <View style={styles.idFoot}>
+          {words.map((word) => (
+            <Txt key={word} v="tiny" style={{ flexShrink: 1 }}>{word}</Txt>
+          ))}
         </View>
-      </LinearGradient>
-    </View>
+      ) : null}
+    </Board>
   );
 }
 
@@ -374,40 +394,38 @@ export function MyIdCard({ profileId, name, code, verified }: { profileId: strin
 
 // ------------------------------------------------------------------ result head, numbered list, "Paying to"
 
-const RESULT = {
-  ok: { bg: C.green100, fg: C.green },
-  wait: { bg: C.amber100, fg: C.amberText },
-  info: { bg: C.blue100, fg: C.blue },
-  bad: { bg: C.red100, fg: C.redText },
-} as const;
+type ResultTone = 'ok' | 'wait' | 'info' | 'bad';
 
-/** The big round icon of a result with its title and one sentence. */
-export function ResultHead({ tone, d, title, body, testID }: { tone: keyof typeof RESULT; d: string; title: string; body?: string | null; testID?: string }) {
+/** A result, painted on a navy plate: what happened, and one sentence. Something that went wrong stands in red on the page. */
+export function ResultHead({ tone, title, body, testID }: { tone: ResultTone; d?: string; title: string; body?: string | null; testID?: string }) {
+  if (tone === 'bad') {
+    return (
+      <View style={styles.resultBad} testID={testID}>
+        <Text accessibilityRole="header" style={[pageName(t2(title)), { color: C.red }]}>{t2(title)}</Text>
+        {body ? <Txt color={C.redText}>{body}</Txt> : null}
+      </View>
+    );
+  }
   return (
-    <View style={styles.result} testID={testID}>
-      <BigIcon bg={RESULT[tone].bg} d={d} color={RESULT[tone].fg} />
-      <Txt v="big" center>{title}</Txt>
-      {body ? <Txt v="note" center>{body}</Txt> : null}
-    </View>
+    <Hero gap={8} testID={testID}>
+      <Text accessibilityRole="header" style={[pageName(t2(title)), { color: C.white }]}>{t2(title)}</Text>
+      {body ? <Txt color={C.onHero}>{body}</Txt> : null}
+    </Hero>
   );
 }
 
-/** `.card.soft` with numbered lines: how something works, or what a fee pays for. */
+/** Numbered lines under a head: how something works, or what a fee pays for. */
 export function Numbered({ title, lead, items, testID }: { title: string; lead?: string; items: readonly { title: string; body: string }[]; testID?: string }) {
   return (
-    <Card variant="soft" gap={12} testID={testID}>
+    <Col gap={8} testID={testID}>
       <Txt v="h2">{title}</Txt>
       {lead ? <Txt v="small" muted>{lead}</Txt> : null}
-      {items.map((item, i) => (
-        <Row key={item.title} gap={12} align="flex-start">
-          <Num>{String(i + 1)}</Num>
-          <Col grow gap={4}>
-            <Txt v="small" w={700}>{item.title}</Txt>
-            <Txt v="tiny" muted>{item.body}</Txt>
-          </Col>
-        </Row>
-      ))}
-    </Card>
+      <List>
+        {items.map((item, i) => (
+          <Li key={item.title} last={i === items.length - 1} left={<Tile small>{String(i + 1)}</Tile>} title={item.title} sub={item.body} />
+        ))}
+      </List>
+    </Col>
   );
 }
 
@@ -416,7 +434,7 @@ export function CompanyHead() {
   const company = useCompany();
   if (!company.cin && !company.registeredOffice) return null;
   return (
-    <Col gap={6}>
+    <Col gap={4}>
       <Row wrap gap={8} style={{ justifyContent: 'space-between' }}>
         <Txt v="small" muted>Paying to</Txt>
         {company.cin ? <Pill tone="green">Registered company</Pill> : null}
@@ -427,10 +445,10 @@ export function CompanyHead() {
   );
 }
 
-/** The design's "Paying to" card: the company, what the money is for, where it stands and the amount. */
+/** Who is paid, what the money is for, where it stands and the amount: between two navy lines, like a bill. */
 export function PayingTo({ title, sub, amount, pill, tone, testID, children }: { title: string; sub?: string; amount: string | null; pill: string | null; tone: Tone; testID?: string; children?: ReactNode }) {
   return (
-    <Card gap={12} testID={testID}>
+    <View style={styles.bill} testID={testID}>
       <CompanyHead />
       <View style={styles.fee}>
         <Row wrap gap={8} style={{ justifyContent: 'space-between' }}>
@@ -438,16 +456,15 @@ export function PayingTo({ title, sub, amount, pill, tone, testID, children }: {
           {pill ? <Pill tone={tone}>{pill}</Pill> : null}
         </Row>
         {sub ? <Txt v="tiny" muted>{sub}</Txt> : null}
-        {amount ? <Txt v="big">{amount}</Txt> : null}
+        {amount ? <Txt v="big" size={34}>{amount}</Txt> : null}
       </View>
       {children}
-    </Card>
+    </View>
   );
 }
 
 // ------------------------------------------------------------------ the job seeker's own steps
 
-const ID_CARD_ICON = 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 10h4M7 14h6';
 const CARD_ICON = 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8.5 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM13 10h5M13 13h4M5 16h7';
 const QR_ICON = 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2';
 
@@ -476,7 +493,7 @@ export function StepPage({ title, kicker, progress, footer, page, testID, childr
           title={title}
           progress={progress}
           right={
-            <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} testID="j9-help">
+            <Txt v="link" onPress={() => nav.go('X2Help')} testID="j9-help">
               Need help?
             </Txt>
           }
@@ -645,7 +662,6 @@ const STEP_WHY: Record<Exclude<StepKey, 'payment'>, string> = {
   selfie: 'The business can recognise you at the interview. It goes on your Laboura ID.',
   id: 'It shows you are a real person, 18 or older. Businesses trust a checked profile.',
 };
-const STEP_ICON: Record<StepKey, string> = { consent: ic.doc, selfie: ic.user, id: ID_CARD_ICON, payment: ic.rupee };
 const STEP_GO: Record<StepKey, string> = { consent: 'Give my permission', selfie: 'Start with my selfie', id: 'Check my ID now', payment: 'Go to the payment' };
 
 /** What is done and what is next, with the reason for each step (the design's first page). */
@@ -655,11 +671,12 @@ function StepList({ status, step, order, title, onContinue, onLater }: { status:
   const left = order.filter((key) => !isDone[key]).length;
   const next = STEP_OF[step] ?? 'id';
   const pays = order.includes('payment');
-  const stateOf = (key: StepKey): { pill: string; tone: Tone } => {
+  // A tag only where something happened; a step still to do needs none.
+  const stateOf = (key: StepKey): { pill: string; tone: Tone } | null => {
     if (isDone[key]) return { pill: 'Done', tone: 'green' };
     if (key === 'payment' && status.payment.state === 'failed') return { pill: t('reg.lastTryFailed'), tone: 'amber' };
     if (key === 'payment' && status.payment.state === 'confirming') return { pill: 'Being checked', tone: 'blue' };
-    return { pill: 'To do', tone: 'grey' };
+    return null;
   };
   return (
     <StepPage
@@ -674,41 +691,26 @@ function StepList({ status, step, order, title, onContinue, onLater }: { status:
         </>
       }
     >
-      <Card variant="focus" gap={10}>
+      <Hero gap={8}>
         <Pill tone="orange">{pays ? 'Before your interview' : 'For your Laboura ID'}</Pill>
-        <Txt v="h2">{t2(pays ? '{name}, you are close. Finish these to confirm your interview.' : '{name}, let us get your profile ready.', { name: status.firstName })}</Txt>
-        <Txt v="small" muted>Each step is saved as soon as you finish it, so you can stop and come back.</Txt>
-      </Card>
+        <Txt v="title">{t2(pays ? '{name}, you are close. Finish these to confirm your interview.' : '{name}, let us get your profile ready.', { name: status.firstName })}</Txt>
+        <Txt v="hs">Each step is saved as soon as you finish it, so you can stop and come back.</Txt>
+      </Hero>
       <List>
         {order.map((key, i) => {
           const state = stateOf(key);
           return (
-            <Li
-              key={key}
-              last={i === order.length - 1}
-              left={
-                <Tile small tone={isDone[key] ? 'green' : 'blue'}>
-                  <Icon d={isDone[key] ? ic.check : STEP_ICON[key]} size={20} color={tileFg(isDone[key] ? 'green' : 'blue')} sw={2} />
-                </Tile>
-              }
-            >
+            <Li key={key} last={i === order.length - 1} left={<Tile small tone={isDone[key] ? 'green' : 'blue'}>{String(i + 1)}</Tile>}>
               <Row wrap gap={6} style={{ justifyContent: 'space-between' }}>
-                <Txt v="small" w={700} style={{ flexShrink: 1 }}>{`${i + 1}. ${t2(STEP_TITLE[key])}`}</Txt>
-                <Pill tone={state.tone}>{state.pill}</Pill>
+                <Txt v="small" w={700} style={{ flexShrink: 1 }}>{STEP_TITLE[key]}</Txt>
+                {state ? <Pill tone={state.tone}>{state.pill}</Pill> : null}
               </Row>
               <Txt v="tiny" muted>{key === 'payment' ? t2('The interview fee of {amount}, paid once, for up to 3 interviews.', { amount: rupees(status.payment.amountPaise) }) : STEP_WHY[key]}</Txt>
             </Li>
           );
         })}
       </List>
-      <Note tone="ok">
-        <Row gap={10}>
-          <Icon d={ic.check} size={20} color={NOTE_FG.ok} sw={2.6} />
-          <Txt v="note" color={NOTE_FG.ok} style={{ flex: 1 }}>
-            {rich('Once your ID is checked, your Laboura ID says <b>VERIFIED</b>.')}
-          </Txt>
-        </Row>
-      </Note>
+      <Txt v="note">{rich('Once your ID is checked, your Laboura ID says <b>VERIFIED</b>.')}</Txt>
     </StepPage>
   );
 }
@@ -778,13 +780,13 @@ function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }
         const words = permissionReading(c) ?? c;
         if (given.has(c.purpose)) {
           return (
-            <Card key={c.purpose} gap={6} testID={`reg-consent-given-${c.purpose}`}>
+            <View key={c.purpose} style={styles.given} testID={`reg-consent-given-${c.purpose}`}>
               <Row wrap gap={8} style={{ justifyContent: 'space-between' }}>
                 <Txt v="small" w={700} style={{ flexShrink: 1 }}>{words.title}</Txt>
                 <Pill tone="green">{t('verify.given')}</Pill>
               </Row>
               <Txt v="tiny" muted>{words.description}</Txt>
-            </Card>
+            </View>
           );
         }
         const optional = c.required || c.title.includes('(optional)') ? '' : ` ${t2('(if you want)')}`;
@@ -795,11 +797,11 @@ function ConsentStep({ token, requestId, status, place, onCodeExpired, refresh }
         );
       })}
       {d.consents.some((c) => permissionReading(c)) ? (
-        <Card gap={6} testID="reg-consent-english">
+        <Col gap={6} testID="reg-consent-english">
           <Txt v="tiny" muted>This is the English text in your language, to help you read it. You agree to the English text.</Txt>
-          <Txt v="link" onPress={() => setEnglish((on) => !on)} testID="reg-consent-english-toggle">{english ? 'Hide the English text' : 'See the English text'}</Txt>
+          <Txt v="link" onPress={() => setEnglish((on) => !on)} style={styles.linkRow} testID="reg-consent-english-toggle">{english ? 'Hide the English text' : 'See the English text'}</Txt>
           {english ? d.consents.map((c) => <Txt key={c.purpose} v="tiny">{`${c.title}: ${c.description}`}</Txt>) : null}
-        </Card>
+        </Col>
       ) : null}
     </StepPage>
   );
@@ -983,13 +985,10 @@ function Hint({ children }: { children: string }) {
 function CameraAsk({ testID }: { testID: string }) {
   const { t } = useI18n();
   return (
-    <Card variant="focus" gap={10} testID={testID}>
-      <Tile tone="blue">
-        <Icon d={ic.camera} size={22} color={tileFg('blue')} sw={2} />
-      </Tile>
-      <Txt v="h2">{t('camera.permissionTitle')}</Txt>
-      <Txt v="small" muted>{t('camera.permissionBody')}</Txt>
-    </Card>
+    <Col gap={8} testID={testID}>
+      <Txt v="title">{t('camera.permissionTitle')}</Txt>
+      <Txt muted>{t('camera.permissionBody')}</Txt>
+    </Col>
   );
 }
 
@@ -1028,17 +1027,8 @@ function SelfieStep({ token, requestId, place, onCodeExpired, refresh }: StepPro
       stepID="reg-selfie"
       testID="reg-selfie-camera"
     >
-      <Note tone="info">
-        <Txt v="note" color={NOTE_FG.info}>
-          {rich('<b>Why a selfie?</b> The business can recognise you at the interview. It goes on your Laboura ID.')}
-        </Txt>
-      </Note>
-      <Row wrap gap={8}>
-        <Tag>Good light</Tag>
-        <Tag>No cap</Tag>
-        <Tag>No sunglasses</Tag>
-        <Tag>Only you</Tag>
-      </Row>
+      <Txt v="small" w={700}>{['Good light', 'No cap', 'No sunglasses', 'Only you'].map((words) => t2(words)).join(' · ')}</Txt>
+      <Txt v="note">{rich('<b>Why a selfie?</b> The business can recognise you at the interview. It goes on your Laboura ID.')}</Txt>
     </CapturePage>
   );
 }
@@ -1202,12 +1192,12 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
         <ResultHead tone="ok" d={ic.check} title={t('qr.verified')} body={qrResult.maskedReference} />
         <MyIdCard profileId={profileId} name={status.firstName} code={status.jobSeekerCode} verified />
         {person ? (
-          <Card gap={0}>
-            <Txt v="small" muted>Your ID says</Txt>
+          <View>
+            <Txt v="h2">Your ID says</Txt>
             <DL k={t('qr.name')} v={asTyped(person.name)} />
-            <DL k={t('qr.dob')} v={formatDob(person.dateOfBirth)} last={!gender} />
-            {gender ? <DL k={t('qr.gender')} v={t(gender)} last /> : null}
-          </Card>
+            <DL k={t('qr.dob')} v={formatDob(person.dateOfBirth)} />
+            {gender ? <DL k={t('qr.gender')} v={t(gender)} /> : null}
+          </View>
         ) : null}
       </StepPage>
     );
@@ -1365,13 +1355,13 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
           {wrong ? <Txt v="tiny" color={C.redText} w={600}>{t('id.numberWrong')}</Txt> : null}
         </View>
         <List>
-          <Li left={<Tile small tone="blue">1</Tile>}>
+          <Li left={<Tile small>1</Tile>}>
             <Txt v="small">{rich('Only a photo of the card. <b>No selfie with the card</b>: your selfie is already taken.')}</Txt>
           </Li>
-          <Li left={<Tile small tone="blue">2</Tile>}>
+          <Li left={<Tile small>2</Tile>}>
             <Txt v="small">Our team compares the card with your selfie, and tells you in Alerts.</Txt>
           </Li>
-          <Li last left={<Tile small tone="green">3</Tile>}>
+          <Li last left={<Tile small>3</Tile>}>
             <Txt v="small">We keep only the kind of ID and its last 4 digits. The photo is deleted after the check, in 30 days at most.</Txt>
           </Li>
         </List>
@@ -1394,31 +1384,12 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
       {top}
       {busy ? <Txt v="note">{t('qr.checking')}</Txt> : null}
       <CameraDrawing d={QR_ICON} size={90} frame="qr" hint={t2('Point at the QR on your Aadhaar')} />
-      <List>
-        <Li
-          left={
-            <Tile small tone="green">
-              <Icon d={ic.check} size={18} color={tileFg('green')} sw={2.4} />
-            </Tile>
-          }
-        >
-          <Txt v="small">{rich('<b>Why your ID?</b> It proves you are a real person and 18 or older.')}</Txt>
-        </Li>
-        <Li
-          last
-          left={
-            <Tile small tone="blue">
-              <Icon d={ic.lock} size={18} color={tileFg('blue')} sw={2} />
-            </Tile>
-          }
-        >
-          <Txt v="small">Aadhaar is your choice. We keep your name, date of birth, gender, area, PIN code and only the last 4 digits. The photo inside the QR is deleted after our check, in 30 days at most. We never keep the full number or a picture of the card.</Txt>
-        </Li>
-      </List>
+      <Txt v="small">{rich('<b>Why your ID?</b> It proves you are a real person and 18 or older.')}</Txt>
+      <Txt v="note">Aadhaar is your choice. We keep your name, date of birth, gender, area, PIN code and only the last 4 digits. The photo inside the QR is deleted after our check, in 30 days at most. We never keep the full number or a picture of the card.</Txt>
       <Txt v="link" center onPress={() => setMode('other')} style={styles.linkRow} testID="id-other">
         No Aadhaar, or QR not working? Use PAN, driving licence or voter ID
       </Txt>
-      <Card variant="soft" gap={8} testID="id-privacy">
+      <View style={styles.fine} testID="id-privacy">
         {(
           [
             ['id.readTitle', 'id.read'],
@@ -1431,7 +1402,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
             {` ${t(words)}`}
           </Txt>
         ))}
-      </Card>
+      </View>
     </StepPage>
   );
 }
@@ -1517,8 +1488,8 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
       <StepError text={error} testID="reg-pay-error" />
       {accepted && pay ? (
         <>
-          <Card variant="focus" gap={12} testID="reg-pay-qr">
-            <Txt v="h2" center>{t2('Scan to pay {amount}', { amount: amountText(pay.amountPaise) })}</Txt>
+          <Card gap={12} testID="reg-pay-qr">
+            <Txt v="title" center>{t2('Scan to pay {amount}', { amount: amountText(pay.amountPaise) })}</Txt>
             <View style={styles.qr} accessible accessibilityLabel={t2('UPI QR code for {amount}', { amount: amountText(pay.amountPaise) })}>
               <SvgXml xml={pay.qrSvg} width={220} height={220} />
             </View>
@@ -1533,7 +1504,7 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
           <Btn label={t('pay.paidButton')} variant="line" onPress={onPaid} testID="reg-pay-paid" />
           <Btn label={t('pay.someoneElse')} variant="ghost" onPress={() => setOtherOpen((open) => !open)} testID="reg-pay-other" />
           {otherOpen ? (
-            <Card gap={10} testID="reg-pay-other-form">
+            <Col gap={10} testID="reg-pay-other-form">
               {otherSent ? (
                 <Note tone="ok">
                   <Txt v="note" color={NOTE_FG.ok} testID="reg-pay-other-sent">{t('pay.otherSent', { minutes })}</Txt>
@@ -1544,6 +1515,7 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
                   <Txt v="tiny" muted>{t('pay.otherHint', { minutes })}</Txt>
                   {other.error ? <Note tone="bad">{other.error}</Note> : null}
                   <Btn
+                    variant="line"
                     label={other.busy ? 'Sending…' : t('pay.otherSend')}
                     disabled={otherPhone.length !== 10 || other.busy}
                     onPress={() =>
@@ -1556,7 +1528,7 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
                   />
                 </>
               )}
-            </Card>
+            </Col>
           ) : null}
           <Txt v="tiny" muted>{t('paid.noScreenshot')}</Txt>
           {agreed}
@@ -1585,11 +1557,11 @@ function PaidPage({ status, onBackToPay, onIdCheck, onFinished }: { status: Regi
       <StepPage title="Confirm your interview" kicker="Done" progress={100} testID="reg-paid" footer={<Btn label="Back to home" onPress={onFinished} testID="reg-paid-home" />}>
         <ResultHead tone="ok" d={ic.check} title={t('paid.done', { amount: rupees(p.amountPaise) })} body={t('paid.next')} />
         {p.confirmedAt || p.guaranteeEndsAt || receipt ? (
-          <Card gap={0}>
-            {p.confirmedAt ? <DL k={t('paid.confirmedBy')} v={formatStampIst(p.confirmedAt)} last={!p.guaranteeEndsAt} /> : null}
-            {p.guaranteeEndsAt ? <DL k={t('paid.daysEnd')} v={formatDayIst(p.guaranteeEndsAt)} last /> : null}
+          <View>
+            {p.confirmedAt ? <DL k={t('paid.confirmedBy')} v={formatStampIst(p.confirmedAt)} /> : null}
+            {p.guaranteeEndsAt ? <DL k={t('paid.daysEnd')} v={formatDayIst(p.guaranteeEndsAt)} /> : null}
             {receipt ? <Btn label={t('paid.viewReceipt')} variant="line" onPress={() => void Linking.openURL(receipt)} style={{ marginTop: 10 }} testID="reg-paid-receipt" /> : null}
-          </Card>
+          </View>
         ) : null}
       </StepPage>
     );
@@ -1609,18 +1581,18 @@ function PaidPage({ status, onBackToPay, onIdCheck, onFinished }: { status: Regi
     <StepPage title="Confirm your interview" kicker="Being checked" progress={80} testID="reg-confirming" footer={<Btn label="Back to home" variant="line" onPress={onFinished} testID="reg-confirming-home" />}>
       <ResultHead tone="wait" d={ic.clock} title="Our team is checking your payment" body={t('paid.confirmingBody')} />
       {!status.steps.idCheck ? (
-        <Card variant="focus" tone="due" gap={8}>
+        <Col gap={8} style={styles.given}>
           <Txt v="h2">{t('paid.idNextTitle')}</Txt>
           <Txt v="small" muted>{t('paid.idNext')}</Txt>
           <Btn label={t('paid.idNextButton')} onPress={onIdCheck} testID="reg-paid-id-now" />
-        </Card>
+        </Col>
       ) : null}
       {payPageToken && !utrSaved ? (
-        <Card gap={10}>
+        <Col gap={10}>
           <Input label={t('paid.utrLabel')} value={utr} onChangeText={(text) => setUtr(text.replace(/\D/g, '').slice(0, 12))} keyboardType="number-pad" maxLength={14} testID="reg-paid-utr" />
           {utrError ? <Note tone="bad">{utrError}</Note> : null}
           <Btn label={utrBusy ? 'Sending…' : t('paid.utrSend')} variant="line" disabled={utr.length !== 12 || utrBusy} onPress={() => send(payPageToken)} testID="reg-paid-utr-send" />
-        </Card>
+        </Col>
       ) : null}
       {utrSaved ? <Note tone="ok">{t('paid.utrSaved')}</Note> : null}
       <Txt v="tiny" muted>{t('paid.noScreenshot')}</Txt>
@@ -1629,54 +1601,40 @@ function PaidPage({ status, onBackToPay, onIdCheck, onFinished }: { status: Regi
   );
 }
 
-/** The dark colour of a camera view. */
-const CAMERA = '#0B1E4A';
-
 const styles = StyleSheet.create({
   gap: { gap: 14 },
-  pick: { minHeight: 84, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  pickOn: { borderColor: C.blue, backgroundColor: C.blue },
-  pickTick: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  search: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  searchRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },
-  searchInput: { flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
-  idWrap: { borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
-  idCard: { borderRadius: 22, overflow: 'hidden' },
-  idBody: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
-  idLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  idBrand: { fontFamily: fonts.display700, fontSize: 15, color: C.white },
-  idKind: { fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85, flexShrink: 1 },
-  idVerified: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, maxWidth: '100%' },
-  idNotVerified: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10, maxWidth: '100%' },
-  idShop: { width: 84, height: 100, borderRadius: 14, borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: '#CFE4FF', alignItems: 'center', paddingTop: 16 },
-  idHint: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
-  idHintText: { fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' },
-  idName: { fontFamily: fonts.display700, fontSize: 20, lineHeight: 24, color: C.white },
-  idLine1: { fontFamily: fonts.body600, fontSize: 15, color: C.white },
-  idLine2: { fontFamily: fonts.body400, fontSize: 13, color: C.white, opacity: 0.9 },
-  idChip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9, maxWidth: '100%' },
-  idChipText: { fontFamily: fonts.body600, fontSize: 12.5, color: C.white },
-  idFoot: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8 },
-  idFootText: { fontFamily: fonts.body500, fontSize: 12, color: C.white, flexShrink: 1 },
-  areaMap: { minHeight: 150, paddingVertical: 14, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
-  areaRing: { minWidth: 170, minHeight: 120, padding: 12, borderRadius: 60, backgroundColor: 'rgba(0,85,192,0.18)', borderWidth: 2, borderStyle: 'dashed', borderColor: C.blue, alignItems: 'center', justifyContent: 'center' },
-  areaPill: { backgroundColor: C.blue, borderRadius: 13, paddingVertical: 4, paddingHorizontal: 10, maxWidth: 170 },
-  areaText: { fontFamily: fonts.body700, fontSize: 13.5, color: C.white, textAlign: 'center' },
-  salBar: { height: 24, justifyContent: 'center' },
-  salTrack: { height: 14, borderRadius: 7, overflow: 'hidden', flexDirection: 'row' },
-  salDot: { position: 'absolute', top: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: C.white, borderWidth: 4, borderColor: C.navy, marginLeft: -12 },
-  result: { gap: 8 },
-  fee: { gap: 6, backgroundColor: C.soft, borderRadius: 14, padding: 14 },
-  camera: { width: '100%', borderRadius: 26, backgroundColor: CAMERA, overflow: 'hidden' },
-  cameraPicture: { width: '100%', borderRadius: 26, backgroundColor: CAMERA },
+  pick: { minHeight: 88, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 4, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  pickOn: { backgroundColor: C.navy },
+  rows: { borderTopWidth: 2, borderColor: C.navy },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 12, borderBottomWidth: 1.5, borderBottomColor: C.line, backgroundColor: C.white },
+  rowOn: { backgroundColor: C.navy, borderBottomColor: C.navy },
+  rowHead: { paddingTop: 14, paddingBottom: 6, paddingHorizontal: 12, borderBottomWidth: 2, borderBottomColor: C.navy },
+  picked: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderRadius: 4, paddingVertical: 6, paddingHorizontal: 14, backgroundColor: C.navy, maxWidth: '100%' },
+  search: { minHeight: 54, borderRadius: 4, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  searchRed: { borderWidth: 2.5, borderColor: C.red, backgroundColor: C.red100 },
+  searchInput: { flex: 1, minHeight: 50, fontFamily: fonts.body600, fontSize: 18, color: C.navy, padding: 0 },
+  idTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 2 },
+  idFoot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 2, marginTop: 10 },
+  areaMap: { paddingVertical: 20, borderRadius: 5, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.peg, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  salBar: { height: 18, justifyContent: 'center' },
+  salTrack: { height: 6, backgroundColor: C.unlit },
+  salDot: { position: 'absolute', top: 0, width: 10, height: 18, backgroundColor: C.navy, marginLeft: -5 },
+  resultBad: { gap: 8, borderWidth: 2.5, borderColor: C.red, backgroundColor: C.red100, borderRadius: 5, paddingVertical: 16, paddingHorizontal: 18 },
+  bill: { gap: 12, borderTopWidth: 2, borderBottomWidth: 2, borderColor: C.navy, paddingVertical: 14 },
+  fee: { gap: 4 },
+  given: { gap: 4, paddingVertical: 12, borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: C.line },
+  fine: { gap: 8, paddingTop: 12, borderTopWidth: 1.5, borderColor: C.line },
+  camera: { width: '100%', borderRadius: 5, backgroundColor: C.navy, overflow: 'hidden' },
+  cameraPicture: { width: '100%', borderRadius: 5, backgroundColor: C.navy },
+  // The shape of a face, to stand in: a guide for the camera, not an ornament.
   oval: { position: 'absolute', alignSelf: 'center', height: '72%', aspectRatio: 0.76, top: '18%', borderRadius: 999, borderWidth: 3, borderColor: C.white },
-  cardFrame: { position: 'absolute', left: '6%', right: '6%', top: '22%', bottom: '26%', borderRadius: 14, borderWidth: 3, borderColor: C.white },
-  qrLive: { position: 'absolute', left: '14%', right: '14%', top: '8%', bottom: '18%', borderRadius: 18, borderWidth: 3, borderStyle: 'dashed', borderColor: C.cyan },
+  cardFrame: { position: 'absolute', left: '6%', right: '6%', top: '22%', bottom: '26%', borderRadius: 5, borderWidth: 3, borderColor: C.white },
+  qrLive: { position: 'absolute', left: '14%', right: '14%', top: '8%', bottom: '18%', borderRadius: 5, borderWidth: 3, borderStyle: 'dashed', borderColor: C.white },
   onCamera: { position: 'absolute', left: 10, right: 10, alignItems: 'center' },
-  hint: { backgroundColor: 'rgba(8,22,58,0.72)', borderRadius: 14, paddingVertical: 5, paddingHorizontal: 12 },
-  drawing: { borderRadius: 26, backgroundColor: CAMERA, alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 20, paddingHorizontal: 16 },
-  qrFrame: { width: 160, height: 160, borderWidth: 3, borderStyle: 'dashed', borderColor: C.cyan, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  cardDrawing: { width: '84%', maxWidth: 280, height: 140, borderWidth: 3, borderColor: C.white, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  hint: { backgroundColor: C.navy, borderRadius: 2, paddingVertical: 5, paddingHorizontal: 12 },
+  drawing: { borderRadius: 5, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 20, paddingHorizontal: 16 },
+  qrFrame: { width: 160, height: 160, borderWidth: 3, borderStyle: 'dashed', borderColor: C.white, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  cardDrawing: { width: '84%', maxWidth: 280, height: 140, borderWidth: 3, borderColor: C.white, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   qr: { alignItems: 'center', paddingVertical: 8 },
   linkRow: { paddingVertical: 12 },
 });

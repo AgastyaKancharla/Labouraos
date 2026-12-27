@@ -17,10 +17,9 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
 }
 
 /**
- * `.btn` from the designs: `.bp` primary blue, `.bs` white with blue text,
- * `.bn` navy, `.bg` green, `.bd` red outline; `light` is white on the navy
- * welcome screen. Drawn as the approved design's button (v2/ui.tsx Btn): 54 px
- * tall, 14 px corners, flat.
+ * The older pieces' button in the app's look: `primary` (and `success`) is the ONE gold button of a page, with navy
+ * words; `secondary` and `light` are white with a navy line; `navy` is a chosen answer (navy, white words); `danger` is
+ * white with a red line. 54 high, corners 4, flat. One that cannot be pressed is pale grey.
  */
 export function Button({ label, variant = 'primary', loading = false, fullWidth = false, disabled, icon, arrow = false, style, ...rest }: Props) {
   const v = variants[variant];
@@ -42,18 +41,14 @@ export function Button({ label, variant = 'primary', loading = false, fullWidth 
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator color={v.text.color} />
+        <ActivityIndicator color={variant === 'navy' ? colors.white : colors.navy} />
       ) : (
         <View style={[styles.row, arrow && styles.rowArrow]}>
           {icon}
-          <Text style={[styles.text, v.text, arrow && styles.textArrow]} numberOfLines={2}>
+          <Text style={[styles.text, v.text, isDisabled && styles.textDisabled, arrow && styles.textArrow]}>
             {label}
           </Text>
-          {arrow ? (
-            <View style={[styles.arrow, { backgroundColor: v.arrow }]}>
-              <Icon name="chevron-right" size={18} color={variant === 'light' ? colors.white : v.text.color} />
-            </View>
-          ) : null}
+          {arrow ? <Icon name="chevron-right" size={20} color={isDisabled ? colors.soft : v.text.color} /> : null}
         </View>
       )}
     </Pressable>
@@ -63,70 +58,49 @@ export function Button({ label, variant = 'primary', loading = false, fullWidth 
 const styles = StyleSheet.create({
   base: {
     minHeight: Math.max(touch.min, 54),
-    borderRadius: 14,
+    borderRadius: 4,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: 'transparent',
+    borderWidth: 2,
+    borderColor: colors.navy,
   },
   full: { alignSelf: 'stretch' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rowArrow: { alignSelf: 'stretch', justifyContent: 'space-between', paddingLeft: 6 },
-  text: { fontFamily: fonts.body700, fontSize: 16.5, textAlign: 'center' },
+  rowArrow: { alignSelf: 'stretch', justifyContent: 'space-between' },
+  text: { fontFamily: fonts.body700, fontSize: 18, lineHeight: 24, textAlign: 'center', flexShrink: 1 },
   textArrow: { flex: 1, textAlign: 'left' },
-  arrow: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
-  disabled: { opacity: 0.5 },
+  disabled: { backgroundColor: colors.unlit, borderColor: colors.unlit },
+  textDisabled: { color: colors.soft },
+});
+
+const down = { transform: [{ translateY: 2 }] };
+const gold = StyleSheet.create({
+  container: { backgroundColor: colors.gold },
+  pressed: { backgroundColor: colors.goldPressed, ...down },
+  text: { color: colors.navy },
+});
+const line = StyleSheet.create({
+  container: { backgroundColor: colors.surface },
+  pressed: { backgroundColor: colors.blue100, ...down },
+  text: { color: colors.navy },
 });
 
 const variants = {
-  primary: {
-    ...StyleSheet.create({
-      container: { backgroundColor: colors.blue },
-      pressed: { backgroundColor: colors.bluePressed, transform: [{ translateY: 1 }] },
-      text: { color: colors.white },
-    }),
-    arrow: 'rgba(255,255,255,0.22)',
-  },
-  secondary: {
-    ...StyleSheet.create({
-      container: { backgroundColor: colors.surface, borderColor: '#B9CAE8' },
-      pressed: { backgroundColor: colors.blue100, transform: [{ translateY: 1 }] },
-      text: { color: colors.blue },
-    }),
-    arrow: colors.blue100,
-  },
-  navy: {
-    ...StyleSheet.create({
-      container: { backgroundColor: colors.navy },
-      pressed: { opacity: 0.9, transform: [{ translateY: 1 }] },
-      text: { color: colors.white },
-    }),
-    arrow: 'rgba(255,255,255,0.18)',
-  },
-  success: {
-    ...StyleSheet.create({
-      container: { backgroundColor: colors.green },
-      pressed: { opacity: 0.9, transform: [{ translateY: 1 }] },
-      text: { color: colors.white },
-    }),
-    arrow: 'rgba(255,255,255,0.22)',
-  },
-  danger: {
-    ...StyleSheet.create({
-      container: { backgroundColor: colors.surface, borderColor: 'rgba(187,35,43,0.4)' },
-      pressed: { backgroundColor: colors.tomato100 },
-      text: { color: colors.tomato },
-    }),
-    arrow: colors.tomato100,
-  },
-  light: {
-    ...StyleSheet.create({
-      container: { backgroundColor: colors.white },
-      pressed: { backgroundColor: colors.blue100, transform: [{ translateY: 1 }] },
-      text: { color: colors.navy },
-    }),
-    arrow: colors.blue,
-  },
+  primary: gold,
+  success: gold,
+  secondary: line,
+  // A chosen answer among a few: navy with white words.
+  navy: StyleSheet.create({
+    container: { backgroundColor: colors.navy },
+    pressed: { backgroundColor: colors.navy, ...down },
+    text: { color: colors.white },
+  }),
+  light: line,
+  danger: StyleSheet.create({
+    container: { backgroundColor: colors.surface, borderColor: colors.tomato },
+    pressed: { backgroundColor: colors.tomato100, ...down },
+    text: { color: colors.tomato },
+  }),
 };

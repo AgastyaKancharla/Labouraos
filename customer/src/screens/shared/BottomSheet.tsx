@@ -40,11 +40,11 @@ export function BottomSheet({ visible, onClose, title, children, testID }: { vis
   );
 }
 
-/** A round icon in a soft tile, used on sheet rows. */
-export function SheetIcon({ name, color = colors.blue, bg = colors.blue100 }: { name: Parameters<typeof Icon>[0]['name']; color?: string; bg?: string }) {
+/** The drawing in front of a sheet row. It stands on the sheet itself: no shape behind it (`bg` is kept for the older callers). */
+export function SheetIcon({ name, color = colors.navy }: { name: Parameters<typeof Icon>[0]['name']; color?: string; bg?: string }) {
   return (
-    <View style={[styles.icon, { backgroundColor: bg }]}>
-      <Icon name={name} size={20} color={color} />
+    <View style={styles.icon}>
+      <Icon name={name} size={24} color={color} />
     </View>
   );
 }
@@ -52,12 +52,12 @@ export function SheetIcon({ name, color = colors.blue, bg = colors.blue100 }: { 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: 8 },
-  grip: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: 6 },
+  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderTopWidth: 2, borderColor: colors.navy, paddingTop: 10 },
+  grip: { alignSelf: 'center', width: 40, height: 4, backgroundColor: colors.navy, marginBottom: 6 },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12 },
-  title: { flex: 1, fontFamily: fonts.display700, fontSize: 20, color: colors.navy },
-  close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.neutral100 },
+  title: { flex: 1, fontFamily: fonts.body700, fontSize: 22, lineHeight: 27, color: colors.navy },
+  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   closeText: { fontSize: 18, color: colors.navy },
   body: { paddingHorizontal: 20, paddingTop: 12, gap: 14 },
-  icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
 });

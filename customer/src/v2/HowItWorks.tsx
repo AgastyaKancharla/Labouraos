@@ -1,6 +1,7 @@
 /**
  * The short film "How Laboura works" that the welcome screen's play button opens (owner, 25 Dec 2026).
- * It is drawn by the app itself: six moving pictures with one line of words each, 30 seconds, no sound. So it needs
+ * It is drawn by the app itself, in the app's own look (little boards, painted words): six moving pictures with one line
+ * of words each, 30 seconds, no sound. So it needs
  * no video file and no player, adds nothing to the app's size, and a new language is only a new line of words
  * (see data/howItWorks.ts). A filmed video with a voice can take its place later.
  */
@@ -31,25 +32,32 @@ function rise(t: Animated.Value, from: number, to: number) {
   };
 }
 
-interface BubbleProps {
+type Paint = 'blue' | 'white';
+
+interface SignProps {
   t: Animated.Value;
   from: number;
   size?: number;
-  bg: string;
+  /** Blue with a white line, like a board; or white. */
+  paint?: Paint;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }
 
-/** One round piece of a picture. */
-function Bubble({ t, from, size = 72, bg, style, children }: BubbleProps) {
+/** One piece of a picture: a little painted board. */
+function Sign({ t, from, size = 72, paint = 'blue', style, children }: SignProps) {
   return (
-    <Animated.View style={[st.bubble, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }, pop(t, from, from + 0.12), style]}>
+    <Animated.View style={[st.sign, { width: size, height: size, backgroundColor: paint === 'blue' ? C.blue : C.white }, pop(t, from, from + 0.12), style]}>
+      {paint === 'blue' ? <View pointerEvents="none" style={st.signLine} /> : null}
       {children}
     </Animated.View>
   );
 }
 
-/** A small green tick on the corner of a bubble. */
+/** What is drawn on a little board: white on blue, navy on white. */
+const ink = (paint: Paint): string => (paint === 'blue' ? C.white : C.navy);
+
+/** A small green tick on the corner of a board. */
 function Tick({ t, from }: { t: Animated.Value; from: number }) {
   return (
     <Animated.View style={[st.tick, pop(t, from, from + 0.1)]}>
@@ -69,32 +77,32 @@ function Art({ kind, t }: { kind: FilmArt; t: Animated.Value }) {
   if (kind === 'bridge') {
     return (
       <View style={st.artRow}>
-        <Bubble t={t} from={0} bg={C.gold}>
-          <Icon d={ic.users} size={34} color={C.navy} />
-        </Bubble>
+        <Sign t={t} from={0} paint="white">
+          <Icon d={ic.users} size={34} color={ink('white')} />
+        </Sign>
         <Link t={t} from={0.2} />
         <Animated.View style={pop(t, 0.36, 0.5)}>
           <Logo size={64} />
         </Animated.View>
         <Link t={t} from={0.2} />
-        <Bubble t={t} from={0.1} bg={C.cyan}>
-          <Icon d={ic.briefcase} size={34} color={C.navy} />
-        </Bubble>
+        <Sign t={t} from={0.1}>
+          <Icon d={ic.briefcase} size={34} color={ink('blue')} />
+        </Sign>
       </View>
     );
   }
   if (kind === 'look') {
     return (
       <View style={st.artCol}>
-        <Bubble t={t} from={0} bg={C.white}>
-          <Icon d={ic.search} size={34} color={C.blue} />
-        </Bubble>
+        <Sign t={t} from={0} paint="white">
+          <Icon d={ic.search} size={34} color={ink('white')} />
+        </Sign>
         {[0.14, 0.24, 0.34].map((from, i) => (
           <Animated.View key={from} style={[st.rowCard, rise(t, from, from + 0.12)]}>
-            <View style={[st.rowDot, { backgroundColor: i === 1 ? C.cyan : C.gold }]} />
+            <View style={[st.rowDot, { backgroundColor: i === 1 ? C.blue : C.white }]} />
             <View style={st.rowLines}>
               <View style={[st.rowLine, { width: '70%' }]} />
-              <View style={[st.rowLine, { width: '45%', opacity: 0.6 }]} />
+              <View style={[st.rowLine, { width: '45%', backgroundColor: C.onHero }]} />
             </View>
           </Animated.View>
         ))}
@@ -104,26 +112,26 @@ function Art({ kind, t }: { kind: FilmArt; t: Animated.Value }) {
   if (kind === 'check') {
     return (
       <View style={st.artRow}>
-        <Bubble t={t} from={0} bg={C.white}>
-          <Icon d={ic.doc} size={32} color={C.blue} />
+        <Sign t={t} from={0} paint="white">
+          <Icon d={ic.doc} size={32} color={ink('white')} />
           <Tick t={t} from={0.34} />
-        </Bubble>
-        <Bubble t={t} from={0.2} size={96} bg={C.green} style={st.gapSide}>
-          <Icon d={ic.shield} size={48} color={C.white} />
-        </Bubble>
-        <Bubble t={t} from={0.1} bg={C.white}>
-          <Icon d={ic.camera} size={32} color={C.blue} />
+        </Sign>
+        <Sign t={t} from={0.2} size={96} style={st.gapSide}>
+          <Icon d={ic.shield} size={48} color={ink('blue')} />
+        </Sign>
+        <Sign t={t} from={0.1} paint="white">
+          <Icon d={ic.camera} size={32} color={ink('white')} />
           <Tick t={t} from={0.42} />
-        </Bubble>
+        </Sign>
       </View>
     );
   }
   if (kind === 'pay') {
     return (
       <View style={st.artCol}>
-        <Bubble t={t} from={0} size={96} bg={C.gold}>
-          <Icon d={ic.rupee} size={48} color={C.navy} />
-        </Bubble>
+        <Sign t={t} from={0} size={96}>
+          <Icon d={ic.rupee} size={48} color={ink('blue')} />
+        </Sign>
         <Animated.Text style={[st.price, rise(t, 0.16, 0.3)]}>₹499</Animated.Text>
         <Animated.View style={[st.once, pop(t, 0.32, 0.44)]}>
           <Text style={st.onceT}>1×</Text>
@@ -134,19 +142,19 @@ function Art({ kind, t }: { kind: FilmArt; t: Animated.Value }) {
   if (kind === 'interested') {
     return (
       <View style={st.artRow}>
-        <Bubble t={t} from={0} bg={C.gold}>
-          <Icon d={ic.user} size={34} color={C.navy} />
+        <Sign t={t} from={0} paint="white">
+          <Icon d={ic.user} size={34} color={ink('white')} />
           <Tick t={t} from={0.24} />
-        </Bubble>
+        </Sign>
         <Link t={t} from={0.44} />
-        <Bubble t={t} from={0.5} size={84} bg={C.white}>
-          <Icon d={ic.phone} size={38} color={C.blue} />
-        </Bubble>
+        <Sign t={t} from={0.5} size={84} paint="white">
+          <Icon d={ic.phone} size={38} color={ink('white')} />
+        </Sign>
         <Link t={t} from={0.44} />
-        <Bubble t={t} from={0.1} bg={C.cyan}>
-          <Icon d={ic.briefcase} size={34} color={C.navy} />
+        <Sign t={t} from={0.1}>
+          <Icon d={ic.briefcase} size={34} color={ink('blue')} />
           <Tick t={t} from={0.34} />
-        </Bubble>
+        </Sign>
       </View>
     );
   }
@@ -154,19 +162,19 @@ function Art({ kind, t }: { kind: FilmArt; t: Animated.Value }) {
     <View style={st.artCol}>
       <View style={st.artRow}>
         {[0, 0.1, 0.2].map((from, i) => (
-          <Bubble key={from} t={t} from={from} size={64} bg={C.white} style={i === 1 ? st.gapSide : null}>
+          <Sign key={from} t={t} from={from} size={64} paint="white" style={i === 1 ? st.gapSide : null}>
             <Text style={st.slot}>{i + 1}</Text>
-          </Bubble>
+          </Sign>
         ))}
       </View>
       <View style={[st.artRow, st.gapTop]}>
-        <Bubble t={t} from={0.4} size={64} bg={C.gold}>
-          <Icon d={ic.rupee} size={30} color={C.navy} />
-        </Bubble>
+        <Sign t={t} from={0.4} size={64}>
+          <Icon d={ic.rupee} size={30} color={ink('blue')} />
+        </Sign>
         <Animated.View style={[st.orLine, pop(t, 0.5, 0.6)]} />
-        <Bubble t={t} from={0.56} size={64} bg={C.cyan}>
-          <Text style={st.slot}>+3</Text>
-        </Bubble>
+        <Sign t={t} from={0.56} size={64}>
+          <Text style={[st.slot, { color: C.white }]}>+3</Text>
+        </Sign>
       </View>
     </View>
   );
@@ -267,7 +275,7 @@ function Film({ lang, onClose }: FilmProps) {
         <View style={st.art}>
           <Art kind={scene.art} t={t} />
         </View>
-        <Animated.Text accessibilityRole="header" style={[st.title, rise(t, 0, 0.08)]} testID="film-title">
+        <Animated.Text accessibilityRole="header" style={[st.title, lang === 'en' ? st.titleEn : null, rise(t, 0, 0.08)]} testID="film-title">
           {scene.title[lang]}
         </Animated.Text>
         <Animated.Text style={[st.line, rise(t, 0.04, 0.14)]} testID="film-line">
@@ -281,8 +289,8 @@ function Film({ lang, onClose }: FilmProps) {
           <Pressable onPress={() => show(0)} accessibilityRole="button" style={[st.wide, st.wideLine]} testID="film-again">
             <Text style={[st.wideT, { color: C.white }]}>{words.again}</Text>
           </Pressable>
-          <Pressable onPress={onClose} accessibilityRole="button" style={[st.wide, { backgroundColor: C.white }]} testID="film-done">
-            <Text style={[st.wideT, { color: C.blue }]}>{words.close}</Text>
+          <Pressable onPress={onClose} accessibilityRole="button" style={[st.wide, { backgroundColor: C.gold }]} testID="film-done">
+            <Text style={[st.wideT, { color: C.navy }]}>{words.close}</Text>
           </Pressable>
         </View>
       ) : (
@@ -297,7 +305,7 @@ function Film({ lang, onClose }: FilmProps) {
             style={st.big}
             testID="film-pause"
           >
-            {paused ? <Icon d={PLAY} size={26} color={C.blue} fill /> : <Icon d={ic.pause} size={26} color={C.blue} sw={3} />}
+            {paused ? <Icon d={PLAY} size={26} color={C.navy} fill /> : <Icon d={ic.pause} size={26} color={C.navy} sw={3} />}
           </Pressable>
           <Pressable onPress={next} accessibilityRole="button" accessibilityLabel={words.next} style={st.round} testID="film-next">
             <Icon d={ic.chev} size={22} color={C.white} sw={2.6} />
@@ -324,15 +332,15 @@ export function HowItWorks({ visible, lang, onClose }: HowItWorksProps) {
 }
 
 const st = StyleSheet.create({
-  page: { flex: 1, backgroundColor: C.blueDark, paddingHorizontal: 20 },
+  page: { flex: 1, backgroundColor: C.navy, paddingHorizontal: 20 },
   bars: { flexDirection: 'row', gap: 5 },
-  bar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' },
-  barFill: { height: 4, borderRadius: 2, backgroundColor: C.white },
+  bar: { flex: 1, height: 6, backgroundColor: C.blue, overflow: 'hidden' },
+  barFill: { height: 6, backgroundColor: C.white },
   full: { width: '100%' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
-  heading: { flex: 1, fontFamily: fonts.body700, fontSize: 16, lineHeight: 24, color: C.white },
-  round: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  big: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  heading: { flex: 1, fontFamily: fonts.body700, fontSize: 17, lineHeight: 24, color: C.white },
+  round: { width: 48, height: 48, borderRadius: 4, borderWidth: 2, borderColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  big: { width: 72, height: 56, borderRadius: 4, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
 
   stage: { flex: 1, justifyContent: 'center' },
   art: { height: 230, alignItems: 'center', justifyContent: 'center' },
@@ -340,48 +348,28 @@ const st = StyleSheet.create({
   artCol: { alignItems: 'center', justifyContent: 'center', gap: 10 },
   gapSide: { marginHorizontal: 14 },
   gapTop: { marginTop: 16 },
-  bubble: { alignItems: 'center', justifyContent: 'center' },
-  tick: {
-    position: 'absolute',
-    right: -4,
-    top: -4,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: C.green,
-    borderWidth: 2,
-    borderColor: C.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  link: { width: 34, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.7)', marginHorizontal: 6 },
-  rowCard: {
-    width: 220,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-    borderRadius: 14,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
-  rowDot: { width: 26, height: 26, borderRadius: 8 },
+  sign: { borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  signLine: { position: 'absolute', top: 4, left: 4, right: 4, bottom: 4, borderWidth: 2, borderRadius: 2, borderColor: C.white },
+  tick: { position: 'absolute', right: -6, top: -6, width: 26, height: 26, borderRadius: 2, backgroundColor: C.green, borderWidth: 2, borderColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  link: { width: 34, height: 4, backgroundColor: C.white, marginHorizontal: 6 },
+  rowCard: { width: 220, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderColor: C.white, borderRadius: 5, paddingVertical: 8, paddingHorizontal: 10 },
+  rowDot: { width: 26, height: 26, borderRadius: 3, borderWidth: 2, borderColor: C.white },
   rowLines: { flex: 1, gap: 6 },
-  rowLine: { height: 6, borderRadius: 3, backgroundColor: C.white },
-  price: { fontFamily: fonts.display800, fontSize: 40, lineHeight: 48, color: C.white },
-  once: { paddingVertical: 4, paddingHorizontal: 16, borderRadius: 16, backgroundColor: C.white },
-  onceT: { fontFamily: fonts.body700, fontSize: 18, lineHeight: 24, color: C.blue },
-  slot: { fontFamily: fonts.display800, fontSize: 24, lineHeight: 30, color: C.navy },
-  orLine: { width: 28, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.7)', marginHorizontal: 10 },
+  rowLine: { height: 6, backgroundColor: C.white },
+  // The price is painted like a board's word: white with the gold shadow.
+  price: { fontFamily: fonts.display800, fontSize: 56, lineHeight: 62, color: C.white, textShadowColor: C.gold, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0.1 },
+  once: { paddingVertical: 2, paddingHorizontal: 14, borderRadius: 2, backgroundColor: C.white },
+  onceT: { fontFamily: fonts.display700, fontSize: 20, lineHeight: 26, color: C.navy },
+  slot: { fontFamily: fonts.display800, fontSize: 30, lineHeight: 34, color: C.navy },
+  orLine: { width: 28, height: 4, backgroundColor: C.white, marginHorizontal: 10 },
 
-  title: { fontFamily: fonts.display800, fontSize: 26, lineHeight: 38, color: C.white, textAlign: 'center', marginTop: 8 },
-  line: { fontFamily: fonts.body400, fontSize: 18, lineHeight: 29, color: C.onHero, textAlign: 'center', marginTop: 10 },
-  never: { fontFamily: fonts.body700, fontSize: 15, lineHeight: 24, color: C.gold, textAlign: 'center', marginTop: 14 },
+  title: { fontFamily: fonts.display800, fontSize: 30, lineHeight: 42, color: C.white, textAlign: 'center', marginTop: 8 },
+  titleEn: { fontSize: 36, lineHeight: 40, textTransform: 'uppercase', letterSpacing: 0.4 },
+  line: { fontFamily: fonts.body500, fontSize: 18, lineHeight: 29, color: C.onHero, textAlign: 'center', marginTop: 10 },
+  never: { fontFamily: fonts.body700, fontSize: 16, lineHeight: 24, color: C.white, textAlign: 'center', marginTop: 14 },
 
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22, minHeight: 64 },
-  wide: { flex: 1, minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  wideLine: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.6)' },
-  wideT: { fontFamily: fonts.body700, fontSize: 16, lineHeight: 24, textAlign: 'center' },
+  wide: { flex: 1, minHeight: 54, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  wideLine: { borderWidth: 2, borderColor: C.white },
+  wideT: { fontFamily: fonts.body700, fontSize: 18, lineHeight: 24, textAlign: 'center' },
 });

@@ -72,8 +72,8 @@ module.exports = () => ({
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
-  backgroundColor: '#EEF3FC',
-  primaryColor: '#0055C0',
+  backgroundColor: '#FFFFFF',
+  primaryColor: '#035CC4',
   ios: {
     bundleIdentifier: IOS_BUNDLE_ID,
     supportsTablet: false,
@@ -91,7 +91,7 @@ module.exports = () => ({
     ...(GOOGLE_SERVICES_FILE ? { googleServicesFile: GOOGLE_SERVICES_FILE } : {}),
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
-      backgroundColor: '#0055C0',
+      backgroundColor: '#035CC4',
     },
     // Camera: the native selfie, Aadhaar QR scan and ID card photo (21 Nov). Location only for "Use my location".
     permissions: ['CAMERA', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION'],
@@ -102,8 +102,8 @@ module.exports = () => ({
     bundler: 'metro',
     name: 'Laboura',
     shortName: 'Laboura',
-    themeColor: '#0055C0',
-    backgroundColor: '#EEF3FC',
+    themeColor: '#035CC4',
+    backgroundColor: '#FFFFFF',
     favicon: './assets/favicon.png',
   },
   plugins: [
@@ -115,7 +115,7 @@ module.exports = () => ({
     // Native verification steps (21 Nov): live camera only, never the gallery or the microphone.
     ['expo-camera', { cameraPermission: CAMERA_REASON, microphonePermission: false, recordAudioAndroid: false }],
     // Push (Agent C, customer/src/push/): small icon tint and the default Android channel.
-    ['expo-notifications', { color: '#0055C0', defaultChannel: 'service' }],
+    ['expo-notifications', { color: '#035CC4', defaultChannel: 'service' }],
   ],
   extra: {
     apiUrl: API_URL,

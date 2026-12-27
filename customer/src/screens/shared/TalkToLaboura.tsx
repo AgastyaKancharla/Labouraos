@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Icon, Text } from '@/components';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 import { ContactSheet } from './ContactSheet';
 import { callUrl, openUrl, useSupport } from './useSupport';
 
@@ -22,12 +21,8 @@ export function TalkToLaboura({ code }: { code: string }) {
   const [sheet, setSheet] = useState(false);
   return (
     <View style={styles.wrap} testID="talk-to-laboura">
-      <LinearGradient colors={[colors.blue, colors.navy]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
-        <View style={styles.glow} pointerEvents="none" />
+      <View style={styles.card}>
         <View style={styles.head}>
-          <View style={styles.headIcon}>
-            <Icon name="headset" size={24} color={colors.white} />
-          </View>
           <View style={styles.flex}>
             <Text style={styles.title} accessibilityRole="header">
               {t('talk.title')}
@@ -45,9 +40,7 @@ export function TalkToLaboura({ code }: { code: string }) {
                 style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
                 testID="talk-call"
               >
-                <View style={styles.tileIcon}>
-                  <Icon name="phone" size={20} color={colors.blue} />
-                </View>
+                <Icon name="phone" size={22} color={colors.white} />
                 <View>
                   <Text style={styles.tileTitle}>{t('talk.call')}</Text>
                   <Text style={styles.tileSub} numberOfLines={1}>
@@ -58,9 +51,7 @@ export function TalkToLaboura({ code }: { code: string }) {
             ) : null}
             {support.email ? (
               <Pressable accessibilityRole="button" accessibilityLabel={t('talk.email')} onPress={() => setSheet(true)} style={({ pressed }) => [styles.tile, pressed && styles.pressed]} testID="talk-email">
-                <View style={styles.tileIcon}>
-                  <Icon name="mail" size={20} color={colors.blue} />
-                </View>
+                <Icon name="mail" size={22} color={colors.white} />
                 <View>
                   <Text style={styles.tileTitle}>{t('talk.email')}</Text>
                   <Text style={styles.tileSub}>{t('talk.emailSub')}</Text>
@@ -81,30 +72,28 @@ export function TalkToLaboura({ code }: { code: string }) {
             <Text style={styles.moreText}>{t('talk.moreHelp')}</Text>
           </Pressable>
         </View>
-      </LinearGradient>
+      </View>
       <ContactSheet visible={sheet} onClose={() => setSheet(false)} code={code} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderRadius: 24, boxShadow: '0 12px 28px rgba(3,43,115,0.25)' },
-  card: { borderRadius: 24, padding: 18, overflow: 'hidden' },
-  glow: { position: 'absolute', top: -90, right: -90, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(2,208,248,0.30)' },
+  wrap: {},
+  // A navy plate, flat.
+  card: { borderRadius: radius.card, backgroundColor: colors.navy, paddingVertical: 16, paddingHorizontal: 18 },
   flex: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  headIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: fonts.display700, fontSize: 18, color: colors.white },
-  sub: { fontFamily: fonts.body400, fontSize: 13, color: '#CFE0FF' },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  tile: { flex: 1, minHeight: 44, gap: 10, padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
-  pressed: { opacity: 0.8 },
-  tileIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  tileTitle: { fontFamily: fonts.body700, fontSize: 16, color: colors.white },
-  tileSub: { fontFamily: fonts.body400, fontSize: 12, color: '#CFE0FF', marginTop: 2 },
-  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)' },
-  footText: { flex: 1, fontFamily: fonts.body400, fontSize: 13, color: '#CFE0FF' },
+  title: { fontFamily: fonts.body700, fontSize: 21, lineHeight: 26, color: colors.white },
+  sub: { fontFamily: fonts.body500, fontSize: 15, lineHeight: 20, color: colors.navSoft },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
+  tile: { flexGrow: 1, flexBasis: 130, minHeight: 54, gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.md, borderWidth: 2, borderColor: colors.white },
+  pressed: { transform: [{ translateY: 2 }] },
+  tileTitle: { fontFamily: fonts.body700, fontSize: 17, color: colors.white },
+  tileSub: { fontFamily: fonts.body500, fontSize: 14, lineHeight: 18, color: colors.navSoft, marginTop: 2 },
+  foot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12 },
+  footText: { flex: 1, fontFamily: fonts.body500, fontSize: 15, color: colors.navSoft },
   code: { fontFamily: fonts.body700, color: colors.white, letterSpacing: 0.5 },
-  more: { minHeight: 44, justifyContent: 'center' },
-  moreText: { fontFamily: fonts.body600, fontSize: 14, color: colors.white },
+  more: { minHeight: 48, justifyContent: 'center' },
+  moreText: { fontFamily: fonts.body700, fontSize: 16, color: colors.white, textDecorationLine: 'underline' },
 });

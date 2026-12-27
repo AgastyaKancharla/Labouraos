@@ -81,7 +81,7 @@ export function ContactSheet({ visible, onClose, code, topic: startTopic }: { vi
             style={styles.copy}
             testID="contact-copy"
           >
-            <Icon name={copied ? 'check' : 'copy'} size={18} color={colors.blue} />
+            <Icon name={copied ? 'check' : 'copy'} size={18} color={colors.navy} />
             <Text style={styles.copyText}>{copied ? t('contact.copied') : t('contact.copy')}</Text>
           </Pressable>
         </View>
@@ -113,7 +113,7 @@ export function ContactSheet({ visible, onClose, code, topic: startTopic }: { vi
 
       {support.phone ? (
         <Pressable accessibilityRole="button" onPress={() => openUrl(callUrl(support.phone!))} style={[styles.action, styles.callAction]} testID="contact-call">
-          <Icon name="phone" size={20} color={colors.white} />
+          <Icon name="phone" size={20} color={colors.navy} />
           <Text style={styles.actionTextOn}>{t('contact.callNumber', { phone: support.phone })}</Text>
         </Pressable>
       ) : null}
@@ -160,20 +160,20 @@ const styles = StyleSheet.create({
   gap: { gap: 10 },
   idBox: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.neutral100, borderRadius: radius.md, padding: 14 },
   id: { fontFamily: fonts.display700, fontSize: 20, color: colors.navy, letterSpacing: 0.6 },
-  copy: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  copyText: { fontFamily: fonts.body600, color: colors.blue },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.navy },
+  copyText: { fontFamily: fonts.body700, fontSize: 16, color: colors.navy },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1.5, borderColor: colors.border, justifyContent: 'center', backgroundColor: colors.surface },
-  chipOn: { borderColor: colors.blue, backgroundColor: colors.blue100 },
-  chipText: { fontFamily: fonts.body500, color: colors.ink },
-  chipTextOn: { fontFamily: fonts.body700, color: colors.blue },
-  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 54, borderRadius: 16, paddingHorizontal: 16 },
-  callAction: { backgroundColor: colors.blue },
-  mailAction: { backgroundColor: colors.navy100 },
-  actionTextOn: { fontFamily: fonts.body700, fontSize: 16, color: colors.white },
-  actionText: { fontFamily: fonts.body700, fontSize: 16, color: colors.navy },
-  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  linkText: { fontFamily: fonts.body600, color: colors.blue },
+  chip: { minHeight: 48, paddingHorizontal: 14, borderRadius: radius.md, borderWidth: 2, borderColor: colors.navy, justifyContent: 'center', backgroundColor: colors.surface },
+  chipOn: { backgroundColor: colors.navy },
+  chipText: { fontFamily: fonts.body600, fontSize: 16, color: colors.ink },
+  chipTextOn: { fontFamily: fonts.body700, color: colors.white },
+  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 54, borderRadius: radius.md, borderWidth: 2, borderColor: colors.navy, paddingHorizontal: 16 },
+  callAction: { backgroundColor: colors.gold },
+  mailAction: { backgroundColor: colors.surface },
+  actionTextOn: { fontFamily: fonts.body700, fontSize: 18, color: colors.navy },
+  actionText: { fontFamily: fonts.body700, fontSize: 18, color: colors.navy },
+  link: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  linkText: { fontFamily: fonts.body700, fontSize: 16, color: colors.navy, textDecorationLine: 'underline' },
   fraud: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.amber100, borderRadius: radius.md, padding: 12 },
-  reportBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  reportBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 6 },
 });

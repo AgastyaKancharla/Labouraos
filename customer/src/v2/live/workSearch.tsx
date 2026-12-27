@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import type { Trade } from '@/api/types';
 import { ALL_WORK } from '../data/lists';
 import { t2 } from '../i18n';
-import { C, Chip, Col, Icon, ic, Txt } from '../ui';
+import { Chip } from '../ui';
+import { PickHead, PickList, PickRow } from './designForms';
 
 /** Other words people use for a work (the design's list), so "chef" finds the server's "Cook". */
 const DESIGN_WORDS: ReadonlyMap<string, string> = new Map(ALL_WORK.flatMap(([, entries]) => entries.map(([name, words]) => [name.toLowerCase(), words] as const)));
@@ -63,16 +64,7 @@ export function WorkList({ trades, typed, isOn, onPick, testPrefix, children }: 
   const groups = workGroups(trades);
   const grouped = !searching && groups.length > 1;
   const row = ({ trade, by }: WorkHit) => {
-    const on = isOn(trade.name);
-    return (
-      <Pressable key={trade.id} onPress={() => onPick(trade.name)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.row, on ? { backgroundColor: C.blue100 } : null]} testID={`${testPrefix}-${trade.name}`}>
-        <Col grow>
-          <Txt v="small" w={600} size={15.5}>{trade.name}</Txt>
-          {by ? <Txt v="cap" muted>{t2('also called: {words}', { words: by })}</Txt> : null}
-        </Col>
-        {on ? <Icon d={ic.check} size={18} color={C.blue} sw={3} /> : null}
-      </Pressable>
-    );
+    return <PickRow key={trade.id} label={trade.name} sub={by ? t2('also called: {words}', { words: by }) : null} on={isOn(trade.name)} onPress={() => onPick(trade.name)} testID={`${testPrefix}-${trade.name}`} />;
   };
   return (
     <>
@@ -82,25 +74,17 @@ export function WorkList({ trades, typed, isOn, onPick, testPrefix, children }: 
           {groups.map((g) => <Chip key={g.name} label={g.name} on={group === g.name} onPress={() => setGroup(g.name)} />)}
         </ScrollView>
       ) : null}
-      <View style={styles.box}>
-        <ScrollView style={{ maxHeight: 400 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+      <PickList max={400}>
           {grouped
             ? groups.filter((g) => group === null || g.name === group).map((g) => (
                 <View key={g.name}>
-                  <View style={styles.head}><Txt v="cap" w={700} color={C.blue}>{g.name}</Txt></View>
+                  <PickHead>{g.name}</PickHead>
                   {g.trades.map((trade) => row({ trade, by: null }))}
                 </View>
               ))
             : findWork(trades, typed).map(row)}
           {children}
-        </ScrollView>
-      </View>
+      </PickList>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  box: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
-  head: { paddingTop: 12, paddingBottom: 6, paddingHorizontal: 14, backgroundColor: C.page },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
-});

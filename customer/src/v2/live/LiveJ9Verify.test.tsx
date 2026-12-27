@@ -110,7 +110,9 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
     await steps.submitConsent(TOKEN, PAGE_PASS_REQUEST_ID, []);
     await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
     await draw('job_seeker', steps);
-    expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/1\. Take a selfie.*Done.*2\. Show your ID.*To do.*It shows you are a real person/);
+    // The new look: the number stands in front of the step, and only a finished step has a tag.
+    expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/1Take a selfie.*Done.*2Show your ID.*It shows you are a real person/);
+    expect(screen.getAllByText('Done')).toHaveLength(1);
     expect(screen.getByText('One short step')).toBeTruthy();
     noFee();
     await fireEvent.press(screen.getByTestId('reg-resume-continue'));
@@ -313,7 +315,7 @@ describe('connected "Finish your sign-up" (LiveJ9Verify)', () => {
       await steps.registrationSelfie(TOKEN, PAGE_PASS_REQUEST_ID, { uri: 'file:///s.jpg', name: 'selfie.jpg', type: 'image/jpeg' });
       const config = async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, appPayments: true, appInterviews: true });
       await draw('job_seeker', steps, undefined, { config }, {}, { pay: '1' });
-      expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/1\. Take a selfie.*2\. Show your ID.*3\. Confirm your interview.*₹499/);
+      expect(await screen.findByTestId('reg-resume')).toHaveTextContent(/1Take a selfie.*2Show your ID.*3Confirm your interview.*₹499/);
       await fireEvent.press(screen.getByTestId('reg-resume-continue'));
       expect(await screen.findByTestId('reg-id')).toBeTruthy();
       expect(screen.queryByTestId('reg-pay')).toBeNull();

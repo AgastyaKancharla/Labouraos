@@ -5,7 +5,7 @@ import { PIN_PROOF, type MyPermission } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { plainError } from './jobSeekerForm';
 import { permissionReading, withdrawalReading } from '../i18n/reading';
-import { Between, Btn, Card, Col, Input, Note, NOTE_FG, Pill, Row, Toggle, Txt } from '../ui';
+import { Between, Btn, Col, Input, Li, List, Note, NOTE_FG, Row, Sec, Toggle, Txt } from '../ui';
 
 /**
  * The six permissions of a job seeker (GET /me/profiles/:id/permissions): each is taken back here as easily as it was
@@ -44,21 +44,24 @@ export function MyPermissions({ profileId }: { profileId: string }) {
 
   if (list.isError) {
     return (
-      <Card gap={10}>
+      <Col gap={10}>
         <Txt v="small" muted>We could not load your permissions. Check your internet and try again.</Txt>
-        <Btn label="Try again" variant="line" size="sm" onPress={() => void list.refetch()} testID="mp-retry" />
-      </Card>
+        <Btn label="Try again" variant="line" onPress={() => void list.refetch()} testID="mp-retry" />
+      </Col>
     );
   }
   if (!list.data) return null;
+  const all = list.data;
   return (
-    <Card gap={14} testID="mp-list">
-      <Txt v="h2">My permissions</Txt>
-      {list.data.map((p) => {
+    <Col testID="mp-list">
+      <Sec title="My permissions" />
+      <List>
+      {all.map((p, at) => {
         const words = permissionReading(p) ?? p;
         const open = asked?.purpose === p.purpose;
         return (
-          <Col key={p.purpose} gap={8}>
+          <Li key={p.purpose} last={at === all.length - 1}>
+            <Col gap={8}>
             <Between gap={12}>
               <Col grow gap={2}>
                 <Txt v="small" w={700}>{words.title}</Txt>
@@ -67,7 +70,7 @@ export function MyPermissions({ profileId }: { profileId: string }) {
               <Toggle on={p.given} onChange={() => ask(p)} label={words.title} />
             </Between>
             {open ? (
-              <Card variant="soft" gap={10} testID={`mp-ask-${p.purpose}`}>
+              <Col gap={10} testID={`mp-ask-${p.purpose}`}>
                 {p.given ? (
                   <Note tone="warn"><Txt v="note" color={NOTE_FG.warn}>{withdrawalReading(p.withdrawal) ?? p.withdrawal}</Txt></Note>
                 ) : (
@@ -76,15 +79,21 @@ export function MyPermissions({ profileId }: { profileId: string }) {
                 <Input label="Your 4-digit PIN" value={pin} onChangeText={(text) => setPin(text.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" maxLength={4} secure testID="mp-pin" />
                 {problem ? <Txt v="tiny" color={NOTE_FG.bad} testID="mp-problem">{problem}</Txt> : null}
                 <Row gap={10}>
-                  <Btn label="Keep as it is" variant="line" size="sm" onPress={() => setAsked(null)} testID="mp-keep" />
-                  <Btn label={busy ? 'Saving…' : p.given ? 'Take it back' : 'Give it again'} variant={pin.length === 4 && !busy ? 'primary' : 'dis'} size="sm" onPress={() => void save()} testID="mp-save" />
+                  <Btn label="Keep as it is" variant="line" flex onPress={() => setAsked(null)} testID="mp-keep" />
+                  <Btn label={busy ? 'Saving…' : p.given ? 'Take it back' : 'Give it again'} variant={pin.length === 4 && !busy ? 'primary' : 'dis'} flex onPress={() => void save()} testID="mp-save" />
                 </Row>
-              </Card>
+              </Col>
             ) : null}
-          </Col>
+            </Col>
+          </Li>
         );
       })}
-      {list.data.some((p) => p.required && !p.given) ? <Pill tone="orange">Laboura cannot find you a job while one of the first five is off.</Pill> : null}
-    </Card>
+      </List>
+      {all.some((p) => p.required && !p.given) ? (
+        <Note tone="warn" style={{ marginTop: 10 }}>
+          <Txt v="note" color={NOTE_FG.warn}>Laboura cannot find you a job while one of the first five is off.</Txt>
+        </Note>
+      ) : null}
+    </Col>
   );
 }
