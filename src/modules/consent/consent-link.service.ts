@@ -502,9 +502,10 @@ export class ConsentLinkService {
       template,
       subjectType: 'job_seeker',
       subjectId: seeker.id,
+      // Only what the message's own text names: the approved consent_link has the link and nothing else.
       variables: {
-        firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name,
-        ...(amountPaise ? { amount: String(amountPaise / 100) } : {}),
+        ...(template === 'consent_link' ? {} : { firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name }),
+        ...(template !== 'consent_link' && amountPaise ? { amount: String(amountPaise / 100) } : {}),
         token,
         link: publicPageLink('registration', token),
       },

@@ -63,6 +63,30 @@ describe('Link sends: the Rs 99 stand-in and SMS off', () => {
     expect(result.id).toBe(rows[1].id);
   });
 
+  describe('the new link messages (28 Dec 2026): only an approved template ever goes to Meta', () => {
+    const saved = process.env.WHATSAPP_APPROVED_TEMPLATES;
+    afterAll(() => {
+      if (saved === undefined) delete process.env.WHATSAPP_APPROVED_TEMPLATES;
+      else process.env.WHATSAPP_APPROVED_TEMPLATES = saved;
+    });
+    const cases = [['js_pay_first', 'consent_link'], ['js_pay_full', 'consent_link'], ['js_consent_link', 'consent_link'], ['js_pay_balance', 'payment_request'], ['biz_pay_link', 'payment_request']] as const;
+
+    it.each(cases)('%s not approved yet: the old approved %s goes, and the log says so', async (name, old) => {
+      process.env.WHATSAPP_APPROVED_TEMPLATES = '';
+      const result = await messaging().sendPreferWhatsApp({ ...input, template: name });
+      expect(result.channel).toBe('whatsapp');
+      expect(tried.map((t) => t.template)).toEqual([old]);
+      expect(rows.map((r) => [r.template, r.status])).toEqual([[old, 'sent']]);
+    });
+
+    it.each(cases)('%s once listed as approved: it goes as itself, not as %s', async (name) => {
+      process.env.WHATSAPP_APPROVED_TEMPLATES = name;
+      await messaging().sendPreferWhatsApp({ ...input, template: name });
+      expect(tried.map((t) => t.template)).toEqual([name]);
+      expect(rows.map((r) => [r.template, r.status])).toEqual([[name, 'sent']]);
+    });
+  });
+
   it('once Meta has approved it there is no retry', async () => {
     await messaging().sendPreferWhatsApp(input);
     expect(tried.map((t) => t.template)).toEqual(['first_payment_link']);
