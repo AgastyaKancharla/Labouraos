@@ -19,6 +19,7 @@ import { emptyBusiness, emptyStaffRow, staffTradeName, toBusinessForm, type Busi
 import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices';
 import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
+import { CHOICE_PIC, Pic, workPic } from '../pictures';
 import { useNav } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Need, Note, NOTE_FG, Row, Screen, Stepper, Tick, TickMissing, Txt, ic } from '../ui';
 import {
@@ -122,9 +123,12 @@ function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: Staf
   return (
     <Card gap={10} testID={`b1-staff-${index}`}>
       <Between>
-        <Txt v="h2" style={{ flexShrink: 1 }}>
-          {name}
-        </Txt>
+        <Row gap={10} style={{ flex: 1 }}>
+          <Pic name={workPic(staffTradeName(row))} size={38} />
+          <Txt v="h2" style={{ flex: 1 }}>
+            {name}
+          </Txt>
+        </Row>
         <Txt v="link" onPress={onRemove} testID={`b1-staff-remove-${index}`}>
           Remove
         </Txt>
@@ -144,7 +148,7 @@ function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: Staf
       <Txt v="lbl">Shift</Txt>
       <Grid cols={2} gap={8}>
         {SHIFTS.map((s) => (
-          <Chip key={s.value} label={s.label} block on={row.shift === s.value} onPress={() => onChange({ shift: s.value })} style={{ minHeight: 60 }}>
+          <Chip key={s.value} label={s.label} block half pic={CHOICE_PIC[s.value]} on={row.shift === s.value} onPress={() => onChange({ shift: s.value })} style={{ minHeight: 60 }}>
             <Col grow>
               <Txt v="small" w={600} size={16}>{s.label}</Txt>
               <Txt v="cap" muted size={13}>{s.sub}</Txt>

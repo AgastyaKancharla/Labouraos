@@ -20,6 +20,7 @@ import { LanguagePicker } from './LanguagePicker';
 import { asTyped, t2 } from '../i18n';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
+import { CHOICE_PIC, Pic, workPic } from '../pictures';
 import { useNav } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid, Need, Note, NOTE_FG, Row, Screen, Seg, Select, Stepper, Tick, TickMissing, Tile, Txt, ic } from '../ui';
 import { PlacePicker } from './placePicker';
@@ -601,7 +602,10 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             return (
               <Need key={`${row.trade}-${row.otherName}`} on={y === null && tries} testID={`j1-years-red-${i}`}>
               <Card gap={12}>
-                <Txt v="h2">{name}</Txt>
+                <Row gap={10}>
+                  <Pic name={workPic(tradeLabel(row))} size={38} />
+                  <Txt v="h2" style={{ flex: 1 }}>{name}</Txt>
+                </Row>
                 <Stepper
                   value={y === null ? '–' : y === 0 ? 'New' : String(y)}
                   unit={y === null ? 'tap + or −' : y === 0 ? 'or less than 1 year' : y === 1 ? 'year' : 'years'}
@@ -692,7 +696,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           <Need on={!SHIFTS.some(([, , value]) => value === draft.shift) && tries} testID="j1-shift-red">
           <Grid cols={2} gap={8}>
             {SHIFTS.map(([label, sub, value]) => (
-              <Chip key={value} label={label} block on={draft.shift === value} onPress={() => set('shift', value)} style={{ minHeight: 60 }}>
+              <Chip key={value} label={label} block half pic={CHOICE_PIC[value]} on={draft.shift === value} onPress={() => set('shift', value)} style={{ minHeight: 60 }}>
                 <Col grow>
                   <Txt v="small" w={600} size={16}>{label}</Txt>
                   <Txt v="cap" muted size={13}>{sub}</Txt>
@@ -712,7 +716,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           <Txt v="lbl">Kind of job</Txt>
           <Need on={!draft.jobType && tries} gap={8} testID="j1-kind-red">
             {JOB_TYPES.map(([label, sub, value]) => (
-              <Chip key={value} label={label} block on={draft.jobType === value} onPress={() => set('jobType', value)} style={{ minHeight: 60 }}>
+              <Chip key={value} label={label} block pic={value ? CHOICE_PIC[value] : undefined} on={draft.jobType === value} onPress={() => set('jobType', value)} style={{ minHeight: 60 }}>
                 <Col grow>
                   <Txt v="small" w={600} size={16}>{label}</Txt>
                   <Txt v="cap" muted size={13}>{sub}</Txt>

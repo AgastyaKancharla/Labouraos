@@ -226,7 +226,10 @@ export default function LiveX2Help() {
       {chatOn ? (
         <Card variant={unread > 0 ? 'focus' : 'lift'} gap={12} testID="x2-chat">
           <Between>
-            <Txt v="title" style={styles.shrink}>{unread > 0 ? 'Laboura answered you' : 'Ask us anything'}</Txt>
+            <Row gap={10} style={styles.shrink}>
+              <Pic name="chat" size={44} />
+              <Txt v="title" style={styles.shrink}>{unread > 0 ? 'Laboura answered you' : 'Ask us anything'}</Txt>
+            </Row>
             {unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : going ? <Pill tone="blue" dot>Chat is open</Pill> : null}
           </Between>
           <Txt v="small" muted>
@@ -238,7 +241,10 @@ export default function LiveX2Help() {
 
       <Card variant="lift" gap={12}>
         <Between>
-          <Txt v="title" style={styles.shrink}>Talk to Laboura</Txt>
+          <Row gap={10} style={styles.shrink}>
+              <Pic name="talk" size={44} />
+              <Txt v="title" style={styles.shrink}>Talk to Laboura</Txt>
+            </Row>
           <Pill tone={isOpen ? 'green' : 'grey'} dot>{isOpen ? 'Open now' : 'Closed now'}</Pill>
         </Between>
         <Txt v="small" muted testID="x2-hours">{OFFICE_HOURS}</Txt>

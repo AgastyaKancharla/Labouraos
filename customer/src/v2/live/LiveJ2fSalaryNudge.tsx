@@ -27,6 +27,7 @@ import {
 import { MAX_TRADES } from '@/screens/RegisterJobSeeker/form';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
+import { CHOICE_PIC } from '../pictures';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, TileIcon, Txt, ic } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
@@ -245,13 +246,13 @@ function Problem({ text, testID }: { text: string | null; testID: string }) {
 }
 
 /** A few choices as chips; `values` = the picked ones. */
-function Choices({ label, choices, values, onPick }: { label: string; choices: readonly KindOption[]; values: readonly string[]; onPick: (value: string) => void }) {
+function Choices({ label, choices, values, onPick, pictured }: { label: string; choices: readonly KindOption[]; values: readonly string[]; onPick: (value: string) => void; pictured?: boolean }) {
   return (
     <Col gap={6}>
       <Txt v="lbl">{label}</Txt>
       <Row wrap gap={8}>
         {choices.map((c) => (
-          <Chip key={c.value} label={c.label} on={values.includes(c.value)} onPress={() => onPick(c.value)} />
+          <Chip key={c.value} label={c.label} pic={pictured ? CHOICE_PIC[c.value] : undefined} on={values.includes(c.value)} onPress={() => onPick(c.value)} />
         ))}
       </Row>
     </Col>
@@ -638,13 +639,13 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
             </Col>
           );
         }
-        return <Choices label={label} choices={withSaved(choicesOf(f.choices, lists), listOf(base[f.key]))} values={picked} onPick={flip} />;
+        return <Choices label={label} choices={withSaved(choicesOf(f.choices, lists), listOf(base[f.key]))} values={picked} onPick={flip} pictured={f.choices === 'shift' || f.choices === 'jobType'} />;
       }
       case 'select': {
         const now = value === null || value === undefined ? '' : String(value);
         const saved = base[f.key] === null || base[f.key] === undefined ? '' : String(base[f.key]);
         const choices = withSaved(choicesOf(f.choices, lists), [saved]).map((c) => (f.choices === 'travel' && c.value === saved ? { value: saved, label: `${saved} km` } : c));
-        return <Choices label={label} choices={choices} values={[now]} onPick={(next) => set(f.key, f.choices === 'travel' ? Number(next) : next)} />;
+        return <Choices label={label} choices={choices} values={[now]} onPick={(next) => set(f.key, f.choices === 'travel' ? Number(next) : next)} pictured={f.choices === 'shift' || f.choices === 'jobType'} />;
       }
       case 'trades':
         return <TradesField rows={rowsOf(draft)} works={lists.trades} onChange={(rows) => set('trades', rows)} />;

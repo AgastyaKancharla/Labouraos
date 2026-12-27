@@ -14,6 +14,7 @@ import { emptyReferral, toReferralForm, validateReferral, type ReferralDraft } f
 import { businessTypeChoices } from '@/screens/shared/choices';
 import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
+import { Pic } from '../pictures';
 import { useNav } from '../nav';
 import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Need, Note, NOTE_FG, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
 import {
@@ -328,11 +329,16 @@ export default function LiveR1Register() {
             <Li left={<Tile tone="green">₹</Tile>} title={reward ? t2('{amount} for you', { amount: reward }) : 'You earn a reward'} sub="After your checks, when Laboura approves it" last />
           </List>
           {reward ? (
-            <Hero gap={8}>
-              <Txt v="money" size={30} color={C.white} testID="r1-reward">
-                {reward}
-              </Txt>
-              <Txt v="hs">for each person you refer who joins a job.</Txt>
+            <Hero>
+              <Row gap={12}>
+                <Col gap={8} grow>
+                  <Txt v="money" size={30} color={C.white} testID="r1-reward">
+                    {reward}
+                  </Txt>
+                  <Txt v="hs">for each person you refer who joins a job.</Txt>
+                </Col>
+                <Pic name="gift" size={44} />
+              </Row>
             </Hero>
           ) : null}
           <Note tone="info">After you sign up you can share your code from the app and do your ID check. You add your payout details under Payouts.</Note>

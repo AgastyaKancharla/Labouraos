@@ -12,6 +12,7 @@ import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { rich } from '../i18n/rich';
 import { Tight, useKeyboardRoom } from '../keyboard';
+import { Pic } from '../pictures';
 import { Btn, C, Card, Chip, Col, Header, Icon, NOTE_FG, Note, Row, Txt } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { plainError } from './jobSeekerForm';
@@ -120,7 +121,10 @@ export default function LiveX5Chat() {
 
             {askFirst ? (
               <Card variant="lift" gap={12} testID="x5-ask-first">
-                <Txt v="title">Ask our assistant first?</Txt>
+                <Row gap={10}>
+                  <Pic name="chat" size={44} />
+                  <Txt v="title" style={styles.flex}>Ask our assistant first?</Txt>
+                </Row>
                 <Txt v="small" muted>{rich('It is a <b>computer</b>, not a person. It answers at once, day and night, in your language.')}</Txt>
                 <Txt v="small" muted>
                   {rich('To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. We never send it your number, address or ID.', { company: data.assistant.company })}
