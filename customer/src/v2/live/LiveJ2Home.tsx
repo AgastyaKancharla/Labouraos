@@ -239,7 +239,7 @@ export default function LiveJ2Home() {
       header={
         <HomeTop
           name={data ? t2('Hello, {name}', { name: data.firstName }) : t2('Home')}
-          sub={data ? [t2(idWords(data.steps.idCheck === 'done', idBeingChecked(data))), code ? t2('ID {code}', { code }) : null].filter(Boolean).join(' · ') : null}
+          sub={data ? [code ? t2('ID {code}', { code }) : null, t2(idWords(data.steps.idCheck === 'done', idBeingChecked(data)))].filter(Boolean).join(' · ') : null}
           onPress={data ? () => nav.go('J2fSalaryNudge') : undefined}
           testID="j2-id-card"
         />

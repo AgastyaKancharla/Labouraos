@@ -439,7 +439,7 @@ export function JobBoard({ job, big = false, tone = 'blue', width, brief = false
       {job.interest === 'none' ? <BoardTop label="Wanted" /> : <InterestPill interest={job.interest} />}
       <Word tone={tone} size={big ? 98 : width ? 44 : 56} room={width ? width - 36 : undefined} style={{ marginTop: big ? 8 : 4 }}>{t2(job.trade || 'Job')}</Word>
       {role ? <Txt w={700}>{role}</Txt> : null}
-      {pay ? <Txt v={big ? 'big' : 'money'} fit={big} style={{ marginTop: 4 }}>{pay}</Txt> : null}
+      {pay ? <Txt v={big ? 'big' : 'money'} style={{ marginTop: 4 }}>{pay}</Txt> : null}
       {where ? <Txt w={600} style={{ marginTop: 4 }}>{where}</Txt> : null}
       {more ? <Txt>{more}</Txt> : null}
       {children}

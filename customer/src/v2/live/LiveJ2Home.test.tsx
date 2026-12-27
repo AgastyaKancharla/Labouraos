@@ -99,7 +99,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     // The saved details themselves stand on the name board of "Me" (LiveJ8Me.test).
     await screen.findByText('Hello, Meena');
     const card = screen.getByTestId('j2-id-card');
-    expect(card).toHaveTextContent(/Hello, Meena.*Not verified yet.*ID JS-7001/);
+    expect(card).toHaveTextContent(/Hello, Meena.*ID JS-7001.*Not verified yet/);
     await fireEvent.press(card);
     expect(router.push).toHaveBeenLastCalledWith('/v2/J2fSalaryNudge');
     await first.unmount();
@@ -111,7 +111,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
     await second.unmount();
 
     await draw(fakeApi({ home: async () => runningJsHome() }));
-    await waitFor(() => expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/^Hello, [A-Za-z]+VERIFIED · ID /));
+    await waitFor(() => expect(screen.getByTestId('j2-id-card')).toHaveTextContent(/ · VERIFIED$/));
   });
 
   it('a detail that was not saved is left out of the card', () => {

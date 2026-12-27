@@ -58,7 +58,8 @@ describe('the connected interview (LiveJ6Interview)', () => {
     await draw(api);
     expect(await screen.findByTestId('j6-when')).toHaveTextContent(/Sat.*3.*Jan.*11:00 AM.*Starts in \d+ days.*Walk-in/);
     expect(api.journey).toHaveBeenCalledWith('p-js');
-    expect(screen.getByText('Housekeeping · Test Tiffins')).toBeTruthy();
+    // The work stands on the board, the business under it with its place.
+    expect(screen.getByTestId('j6-when')).toHaveTextContent(/Housekeeping/);
     expect(screen.getByTestId('j6-place')).toHaveTextContent(/Test Tiffins.*12 Test Road, BTM Layout/);
     expect(screen.getByTestId('j6-job')).toHaveTextContent(/Job.*Housekeeping.*Salary.*₹17,000 – ₹19,000 a month.*Area.*BTM Layout/);
     expect(screen.queryByText(/Other Stores/)).toBeNull();

@@ -149,11 +149,7 @@ export default function LiveJ6Interview() {
 
       {visit ? (
         <>
-          {done ? <ResultPart e={over ?? visit} /> : (
-            <VisitHero startsAt={visit.startsAt} kind={interviewKind(visit)} now={now} testID="j6-when">
-              <Txt v="h2" style={{ marginTop: 6 }}>{jobLine(visit)}</Txt>
-            </VisitHero>
-          )}
+          {done ? <ResultPart e={over ?? visit} /> : <VisitHero startsAt={visit.startsAt} kind={interviewKind(visit)} what={visit.trade ? t2(visit.trade) : null} now={now} testID="j6-when" />}
 
           <View testID="j6-place">
             <PlaceBlock

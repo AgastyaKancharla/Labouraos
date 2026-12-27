@@ -6,7 +6,7 @@ import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Board, BoardTop, Label, Name, Word } from '../board';
 import { useDark } from '../ink';
-import { Between, Btn, C, Col, DL, Icon, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Between, Btn, C, Col, Icon, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { RealMap, type MapPoint } from './RealMap';
 import { OFFER_STEPS, detailsOf, jobLine, leftWords, progressOf, resultDue, statusOf, subLine, type Waiting } from './journeyParts';
 
@@ -52,13 +52,14 @@ export function DateBox({ iso, hero = false }: { iso: string; hero?: boolean }) 
 }
 
 /** The board of a fixed interview: its day on the top line, its time painted big, and how long until it starts. */
-export function VisitHero({ startsAt, kind, now, testID, children }: { startsAt: string | null; kind: string | null; now: number; testID?: string; children?: ReactNode }) {
+export function VisitHero({ startsAt, kind, what, now, testID, children }: { startsAt: string | null; kind: string | null; /** The work it is for, under the time. */ what?: string | null; now: number; testID?: string; children?: ReactNode }) {
   const left = leftWords(startsAt, now);
   const line = !startsAt ? null : left ? t2('Starts {left}', { left }) : t2('The interview time has come.');
   return (
     <Board testID={testID}>
       <BoardTop label={startsAt ? 'Interview fixed' : 'Interview'} right={startsAt ? <Label>{formatDayIst(startsAt)}</Label> : undefined} />
       <Word size={startsAt ? 76 : 40} style={{ marginTop: 6 }}>{startsAt ? formatTimeIst(startsAt) : t2('The time is not fixed yet')}</Word>
+      {what ? <Txt v="h2" style={{ marginTop: 4 }}>{what}</Txt> : null}
       {line || kind ? <Txt w={600} style={{ marginTop: 4 }}>{[line, kind].filter(Boolean).join(' · ')}</Txt> : null}
       {children}
     </Board>
@@ -155,13 +156,22 @@ export function JourneyCard({ e, now, running = null, accepted = false, quiet, o
 
 /** "Job ...... Cook", "Salary ...... ₹17,000 a month": the facts of an offer or an interview as lines of a rate list. */
 export function FactRows({ rows }: { rows: readonly { k: string; v: string | null; pay?: boolean }[] }) {
+  const dark = useDark();
   const shown = rows.filter((row): row is { k: string; v: string; pay?: boolean } => !!row.v);
   if (shown.length === 0) return null;
   return (
     <View>
-      {shown.map((row) => (
-        <DL key={row.k} k={row.k} v={row.v} />
-      ))}
+      {shown.map((row) => {
+        // A long answer (a day and a time, a pay range) goes under its name when the line has no room for both.
+        const long = t2(row.v).length > 14;
+        return (
+          <View key={row.k} style={[styles.fact, long ? { flexWrap: 'wrap' } : null]}>
+            <Txt v="small" muted>{row.k}</Txt>
+            <View style={[styles.dots, dark ? { borderColor: C.onHero } : null]} />
+            <Txt v={long ? 'body' : 'money'} w={long ? 700 : undefined} style={{ textAlign: 'right', flexShrink: 1 }}>{row.v}</Txt>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -234,6 +244,8 @@ const styles = StyleSheet.create({
   stepBar: { height: 6, backgroundColor: C.unlit },
   stepNow: { backgroundColor: C.gold, borderWidth: 1.5, borderColor: C.navy },
   checks: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, borderTopWidth: 2, borderTopColor: C.navy },
+  fact: { flexDirection: 'row', alignItems: 'center', columnGap: 10, minHeight: 44, paddingVertical: 4 },
+  dots: { flex: 1, minWidth: 24, height: 0, borderBottomWidth: 2, borderStyle: 'dotted', borderColor: C.dots },
   visit: { borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 12, gap: 6 },
   map: { borderWidth: 2, borderColor: C.navy, borderRadius: 3, overflow: 'hidden' },
 });
