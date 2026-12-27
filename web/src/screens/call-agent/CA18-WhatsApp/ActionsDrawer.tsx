@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { sentResultKey, sentResultVars } from '../../../components/SendLinkButtons';
 import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/Button';
@@ -42,7 +43,8 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
   const waNumber = useNumberChoice(personKind ?? 'business', c.person?.id ?? '', 'whatsapp', personKind !== null);
   // registration / agreement go to a picked extra number through the one-time "send to another number" route.
   const sendLinkTo = (k: LinkKind) => {
-    const onOk = (res: { sentBy: 'whatsapp' | 'sms' | null }) => toast.success(t(res.sentBy === 'sms' ? 'wa.sentBySms' : 'wa.sentOnWhatsApp'));
+    const onOk = (res: { sentBy: 'whatsapp' | 'sms' | null }) =>
+      res.sentBy === null ? toast.error(t(sentResultKey('whatsapp', res), sentResultVars(res))) : toast.success(t(res.sentBy === 'sms' ? 'wa.sentBySms' : 'wa.sentOnWhatsApp'));
     const purpose = k === 'registration' && personKind === 'job_seeker' ? 'registration' : k === 'agreement' && personKind === 'business' ? 'agreement' : null;
     if (waNumber.extraNumberId && purpose && c.person) {
       const base = personKind === 'business' ? 'businesses' : 'job-seekers';

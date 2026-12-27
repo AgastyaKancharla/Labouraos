@@ -69,7 +69,7 @@ describe('Vacancy work card (owner, 26 Dec 2026)', () => {
     mockApi({ 'GET /matches/vacancies/v1/job-seekers': answer({ vacancy: vacancy({ businessPayment: pay('Not paid yet', { paid: false, paidCount: 0, paidVacancies: 0, notPaidVacancies: 1 }) }) }) });
     mount();
     expect(await screen.findByTestId('wc-payment-copy')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send by SMS' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Send by SMS' })).toBeInTheDocument();
   });
 
   it('no payment link for a business that paid, and none for a Team Lead', async () => {

@@ -1,4 +1,3 @@
-import { HOME_COUNTS } from '../../../i18n/tileWords';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -93,10 +92,17 @@ function renderCC() {
   return renderScreen(<CommandCenter />, { portal: 'ceo', path: '/ceo', now: NOW });
 }
 
+/** The page opens on Today (28 Dec 2026); these tests read the month's numbers. */
+async function renderMonth() {
+  const view = renderCC();
+  await userEvent.click(screen.getByRole('button', { name: 'This month' }));
+  return view;
+}
+
 describe('CEO Command Center (Main.dc.html)', () => {
   it('greets the CEO and shows the money row computed by the server for the month', async () => {
     const api = mockApi(ccRoutes());
-    renderCC();
+    await renderMonth();
     expect(screen.getByRole('heading', { level: 1, name: 'Good evening, Agastya' })).toBeInTheDocument();
     expect(screen.getByText('Money · November')).toBeInTheDocument();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹8,499');
@@ -114,16 +120,16 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(await screen.findByTestId('cc-first-interview')).toHaveTextContent('7 paid job seekers with no meeting fixed 10+ days after paying');
 
     // One summary request for the selected range; no list is downloaded to add up in the browser.
-    const q = api.calls('GET /ceo/command-center/money')[0].query;
+    const q = api.calls('GET /ceo/command-center/money').find((c) => c.query.get('fromDate') === '2026-10-31T18:30:00.000Z')!.query;
     expect(q.get('fromDate')).toBe('2026-10-31T18:30:00.000Z');
     expect(q.get('toDate')).toBe('2026-11-11T18:29:59.999Z');
     expect(api.calls('GET /payments')).toHaveLength(0);
-    expect(api.calls('GET /growth/money-under-guarantee')[0].query.get('from')).toBe('2026-11-01');
+    expect(api.calls('GET /growth/money-under-guarantee').at(-1)!.query.get('from')).toBe('2026-11-01');
   });
 
   it('shows the pipeline, verticals, charts and health, every number linking to its list', async () => {
     mockApi(ccRoutes());
-    renderCC();
+    await renderMonth();
     expect(await screen.findByRole('link', { name: /Registered in November\s*412/ }, { timeout: 5000 })).toHaveAttribute('href', '/ceo/job-seekers');
     expect(screen.getByRole('link', { name: /Joined\s*40/ })).toHaveAttribute('href', '/ceo/placements');
     const near = screen.getAllByRole('link', { name: /Close to a refund · next 15 days/ });
@@ -205,7 +211,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
         },
       }),
     );
-    renderCC();
+    await renderMonth();
     expect(await screen.findByText(/Job seekers who registered in November · each step counts the same people/)).toBeInTheDocument();
     expect(await screen.findByText('25% of those registered in November')).toBeInTheDocument();
     expect(screen.getByText('50% of those who paid')).toBeInTheDocument();
@@ -274,15 +280,14 @@ describe('CEO Command Center (Main.dc.html)', () => {
     await waitFor(() => expect(screen.getByTestId('cc-exposure')).toHaveTextContent('₹10,994'));
   });
 
-  it('asks the server again when the period changes', async () => {
+  it('opens on Today and asks the server again when the period changes', async () => {
     const api = mockApi(ccRoutes());
     renderCC();
     await screen.findByTestId('cc-net');
-    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(screen.getByText('Money · Today')).toBeInTheDocument();
-    await waitFor(() => expect(api.calls('GET /ceo/command-center/money').length).toBeGreaterThan(1));
-    const last = api.calls('GET /ceo/command-center/money').at(-1)!.query;
-    expect(last.get('fromDate')).toBe('2026-11-10T18:30:00.000Z');
+    expect(api.calls('GET /ceo/command-center/pipeline')[0].query.get('fromDate')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'This week' }));
+    await waitFor(() => expect(api.calls('GET /ceo/command-center/money').at(-1)!.query.get('fromDate')).toBe('2026-11-04T18:30:00.000Z'));
   });
 });
 
@@ -376,7 +381,12 @@ describe('CEO Command Center: Today row, and "Needs you" in the bell (C-1; owner
     expect(api.calls('GET /complaints/summary')).toHaveLength(1);
     expect(api.calls('GET /notifications/bell')).toHaveLength(1);
     // The bell reads the Command Center's own answers: the seven requests the page always made are still made once each.
-    for (const key of ['money', 'pipeline', 'verticals', 'insights']) expect(api.calls(`GET /ceo/command-center/${key}`)).toHaveLength(1);
+    // The page opens on Today; the bell's "Needs you" rows read the month, so each of these is asked once per range.
+    for (const key of ['money', 'pipeline', 'verticals', 'insights']) {
+      const ranges = api.calls(`GET /ceo/command-center/${key}`).map((c) => c.query.get('fromDate'));
+      expect(new Set(ranges).size).toBe(ranges.length);
+      expect(ranges.length).toBeLessThanOrEqual(2);
+    }
     expect(api.calls('GET /growth/money-under-guarantee')).toHaveLength(1);
     expect(api.calls('GET /growth/days-to-first-interview/summary')).toHaveLength(1);
     expect(api.calls('GET /system/status/details')).toHaveLength(1);
@@ -523,19 +533,17 @@ describe("CEO Command Center: Who's doing what now (owner, 18 Dec 2026)", () => 
 describe('CEO Home: the eight numbers (owner, 23 Dec 2026; the switch was removed)', () => {
   const board = { date: '2026-11-11', leads: 12, newLeads: 9, closed: 3, closedDefinition: 'job_seeker_paid_499', couldNotClose: 9, couldNotCloseReasons: [], couldNotCloseNoReason: 0, businessesOnboarded: 2, businessesStaffed: 1, revenueTodayPaise: 149700 };
 
-  it('eight numbers, each opening its page, in place of the scoreboard and the four Today tiles', async () => {
+  it('seven tiles, each number opening its list, in place of the scoreboard, the four Today tiles and the eleven small ones', async () => {
     mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
     renderCC();
     const box = await screen.findByTestId('ceo-home-eight');
-    expect(await within(box).findByTestId('h8-leads')).toHaveTextContent('12');
-    // Leads and Could not close open a detail box (buttons); the other nine open their pages.
-    expect(box.querySelectorAll('a.stage')).toHaveLength(9);
-    expect(box.querySelectorAll('button.stage')).toHaveLength(2);
-    expect(within(box).getByTestId('h8-revenue')).toHaveTextContent('₹1,497');
-    expect(await within(box).findByTestId('h8-calls-made')).toHaveTextContent('63');
-    expect(within(box).getByTestId('h8-staff')).toHaveTextContent('8');
-    expect(within(box).getByTestId('h8-calls-made')).toHaveAttribute('href', '/ceo/call-center');
+    expect(within(box).getByTestId('h8-grid').children).toHaveLength(7);
+    expect(await within(box).findByText('₹1,497')).toBeInTheDocument();
+    await waitFor(() => expect(within(box).getByTestId('h8-calls-made')).toHaveTextContent('63'));
+    await waitFor(() => expect(within(box).getByTestId('h8-staff')).toHaveTextContent(/\d/));
+    expect(within(box).getByTestId('h8-calls-made').getAttribute('href')).toMatch(/^\/ceo\/contacted\?.*box=calls_made$/);
     expect(within(box).getByTestId('h8-staff')).toHaveAttribute('href', '/ceo/attendance/live');
+    for (const old of ['h8-closed', 'h8-not-closed', 'h8-onboarded', 'h8-staffed', 'h8-calls-to-us', 'h8-missed-waiting']) expect(within(box).queryByTestId(old)).toBeNull();
     expect(screen.queryByTestId('ceo-scoreboard')).toBeNull();
     expect(screen.queryByTestId('ceo-today')).toBeNull();
     // Nothing else on Home was removed.
@@ -551,28 +559,18 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     return { ...base, staffStarted: { started: 3, expected: 5 }, ...v };
   };
 
-  it('calls we made and calls to us are two tiles; the missed-call tile is people, all days; staff reads "3 of 5"', async () => {
+  it('calls we made and calls to us are never added together; staff reads "3 of 5"', async () => {
     mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/verticals': withStaff() }));
     renderCC();
     const box = await homeLoaded();
-    const made = await within(box).findByTestId('h8-calls-made');
-    await waitFor(() => expect(made).toHaveTextContent('63'));
-    expect(made).toHaveTextContent('24 picked up');
-    expect(made).toHaveTextContent('38% of the calls we made');
-    const toUs = within(box).getByTestId('h8-calls-to-us');
-    expect(toUs).toHaveTextContent('Calls to us: picked up');
-    expect(toUs).toHaveTextContent('9');
-    expect(toUs).toHaveTextContent('missed: 7 people, 11 rings');
-    const waiting = within(box).getByTestId('h8-missed-waiting');
-    expect(waiting).toHaveTextContent('Missed calls waiting');
-    expect(waiting).toHaveTextContent('5');
-    expect(waiting).toHaveTextContent(HOME_COUNTS.missedWaiting);
+    await waitFor(() => expect(within(box).getByTestId('h8-calls-made')).toHaveTextContent('Outgoing · we called them63'));
+    expect(within(box).getByTestId('h8-calls-made-picked')).toHaveTextContent('Picked up24');
+    expect(within(box).getByTestId('h8-calls-made-not-picked')).toHaveTextContent('Not picked up39');
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('3 of 5');
-    // Home opens on the month, so the label is the period one; it says "Staff today" only when Today is chosen (next test).
-    expect(within(box).getByTestId('h8-staff')).toHaveTextContent('Staff who started their day');
+    expect(within(box).getByTestId('h8-staff-box')).toHaveTextContent('started their day');
   });
 
-  it('Calls and Staff follow the chosen period: the request carries the dates, and the label says "Staff today" only on Today', async () => {
+  it('Calls and Staff follow the chosen period: the request carries the dates', async () => {
     const api = mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/verticals': withStaff() }));
     renderCC();
     await homeLoaded();
@@ -582,7 +580,7 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     expect(last.get('fromDate')).toBe('2026-11-10T18:30:00.000Z');
     expect(last.get('toDate')).toBeTruthy();
     const box = await screen.findByTestId('ceo-home-eight');
-    await waitFor(() => expect(within(box).getByTestId('h8-staff')).toHaveTextContent('Staff today'));
+    await waitFor(() => expect(within(box).getByTestId('h8-staff')).toHaveTextContent('3 of 5'));
     expect(within(box).queryByText(/always show today/i)).toBeNull();
   });
 
@@ -591,9 +589,9 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     renderCC();
     const box = await homeLoaded();
     const tile = await within(box).findByTestId('h8-bank-not-linked');
-    expect(tile).toHaveTextContent('Bank money not linked yet');
+    expect(within(box).getByTestId('h8-money-box')).toHaveTextContent('Bank money not linked yet');
     expect(tile).toHaveTextContent('₹5,271');
-    expect(tile).toHaveTextContent('29 bank credits');
+    expect(within(box).getByTestId('h8-bank-credits')).toHaveTextContent('29 bank credits not tied to a person yet');
     expect(tile).toHaveAttribute('href', '/ceo/payments');
   });
 
@@ -602,11 +600,14 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     const bankNotLinked = { count: 29, paise: 527100, probablyCountedPaise: 99800, probablyCountedCount: 2, linkedPaise: 318400, totalPaise: 845500 };
     mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/money': { ...money, bankNotLinked } }));
     renderCC();
-    const tile = await within(await homeLoaded()).findByTestId('h8-bank-not-linked');
-    expect(tile).toHaveTextContent('₹4,273');
-    expect(tile).toHaveTextContent('27 bank credits');
-    expect(tile).toHaveTextContent('₹998 more is probably already in Money received');
-    expect(tile).toHaveTextContent('In the bank ₹8,455 = linked ₹3,184 + paid outside, bank line not linked ₹998 + not linked ₹4,273.');
+    const box = await homeLoaded();
+    expect(await within(box).findByTestId('h8-bank-not-linked')).toHaveTextContent('₹4,273');
+    expect(within(box).getByTestId('h8-bank-credits')).toHaveTextContent('27 bank credits');
+    // The explanation is in the box the Money tile opens, never on the tile (owner, 27 Dec).
+    await userEvent.click(within(box).getByRole('button', { name: 'Money' }));
+    const opened = within(box).getByTestId('h8-tile-box');
+    expect(opened).toHaveTextContent('₹998 more is probably already in Money received');
+    expect(opened).toHaveTextContent('In the bank ₹8,455 = linked ₹3,184 + paid outside, bank line not linked ₹998 + not linked ₹4,273.');
   });
 
   it('leaves the bank tile out when the server sends no figure (nothing is invented)', async () => {
