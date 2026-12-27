@@ -61,6 +61,8 @@ export class InterviewReplyJob implements OnModuleInit, OnModuleDestroy {
     const replies = await this.interviews.processDueReplies();
     // 5 Dec 2026: a yes whose interview details failed to go out is sent again.
     const details = await this.interviews.processUnsentConfirmationDetails();
+    // Owner, 28 Dec 2026: reminders of bookings made from both yeses. A problem here never stops the rest.
+    await this.interviews.processMatchReminders().catch((error: Error) => this.logger.warn(`Interview reminders failed: ${error.message}`));
     const results = await this.interviews.processResultDeadlines();
     const payments = await this.placements.processPaymentDeadlines();
     // Phone interviews (Laboura Field, FA15g): ring both sides at the set time.

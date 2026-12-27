@@ -1,3 +1,4 @@
+import { istDateValue } from '../telephony/call-agent-load';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { automaticHitsOn } from '../../common/runtime-switch/automatic-hits';
 import { renderTemplate } from '../message/whatsapp-templates';
@@ -105,6 +106,10 @@ interface BookInterviewDto {
   onBehalfOfStaffId?: string;
   /** 21 Dec 2026 (owner, decision 8): the person booking ticked "I know this shop is not field-checked yet". */
   acknowledgeNotFieldChecked?: boolean;
+  /** Owner, 28 Dec 2026: the ₹99 is asked, never blocking. Why he is booked without it (kept on the interview and audited). */
+  unpaidBookingReason?: string;
+  /** The matchmaker desk: any date and time instead of a listed slot (set by POST /matchmaking/book only). */
+  slotAt?: Date;
 }
 
 /** Interview types that do not take the candidate to the workplace. */
@@ -240,6 +245,110 @@ export class InterviewService {
   }
 
   /**
+   * Owner, 28 Dec 2026: null when he paid (the old gate still applies). For a person who has not paid: the reason he is booked
+   * anyway. No reason: with the pay switch on the gate refuses as before (SEEKER_NOT_PAID); with it off a consented person who
+   * is not active yet needs a reason (UNPAID_BOOKING_REASON_REQUIRED).
+   */
+  private async unpaidReason(seeker: { id: string; status: string }, raw: string | undefined): Promise<string | null> {
+    const waiting = seeker.status === 'consented' || seeker.status === 'pending_activation';
+    const gatesOn = Boolean(await this.payGates?.on());
+    const unpaid = this.payGates ? (await this.payGates.state(seeker.id)) === 'unpaid' && (waiting || gatesOn) : waiting;
+    const reason = typeof raw === 'string' ? raw.trim() : '';
+    if (!unpaid) {
+      await this.payGates?.assertBookable([seeker.id]);
+      return null;
+    }
+    if (!reason) {
+      if (gatesOn) await this.payGates?.assertBookable([seeker.id]);
+      throw codedError(HttpStatus.BAD_REQUEST, 'UNPAID_BOOKING_REASON_REQUIRED', 'He has not paid the ₹99. Ask him to pay, or say why you are booking without it.');
+    }
+    if (reason.length < 3 || reason.length > 200 || /\d(?:[\s.-]?\d){7,}/.test(reason)) {
+      throw new BadRequestException('unpaidBookingReason must be 3 to 200 characters with no phone number');
+    }
+    return reason;
+  }
+
+  /** His yes on an answered call, with the owner's yes: what lets a booking skip the 48-hour offer. */
+  private async yesOnCall(vacancyId: string, jobSeekerId: string) {
+    const interest = await this.prisma.matchInterest.findUnique({
+      where: { vacancyId_jobSeekerId: { vacancyId, jobSeekerId } },
+      select: { id: true, seekerSaidAt: true, businessSaidAt: true, seekerCallRecordId: true, followUpTaskId: true, status: true },
+    });
+    if (!interest?.seekerSaidAt || !interest.businessSaidAt || !interest.seekerCallRecordId || interest.status === 'closed') return null;
+    const call = await this.prisma.callRecord.findUnique({
+      where: { id: interest.seekerCallRecordId },
+      select: { id: true, answered: true, subjectType: true, subjectId: true },
+    });
+    if (!call?.answered || call.subjectType !== 'job_seeker' || call.subjectId !== jobSeekerId) return null;
+    // One call can confirm several bookings; Interview.callRecordId holds it once (unique).
+    const used = await this.prisma.interview.findFirst({ where: { callRecordId: call.id }, select: { id: true } });
+    return { matchInterestId: interest.id, followUpTaskId: interest.followUpTaskId, callRecordId: used ? null : call.id };
+  }
+
+  /** The desk books any time of day: the one 60-minute slot of this vacancy at that time. */
+  private async exactSlotFor(vacancyId: string, startsAt: Date): Promise<string> {
+    const now = this.clock.now();
+    if (startsAt.getTime() <= now.getTime()) throw new BadRequestException('Pick a time in the future');
+    if (startsAt.getTime() > now.getTime() + WALK_IN_DAYS_AHEAD * 24 * 60 * 60 * 1000) throw new BadRequestException(`Pick a day within ${WALK_IN_DAYS_AHEAD} days`);
+    const endsAt = new Date(startsAt.getTime() + 60 * 60 * 1000);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`desk-slot:${vacancyId}:${startsAt.toISOString()}`}))`);
+      const existing = await tx.vacancyInterviewSlot.findFirst({ where: { vacancyId, startsAt, endsAt }, select: { id: true } });
+      if (existing) return existing.id;
+      const slot = await tx.vacancyInterviewSlot.create({ data: { vacancyId, startsAt, endsAt, capacity: null } });
+      return slot.id;
+    });
+  }
+
+  private async auditBooking(
+    booked: {
+      interview: { code: string }; actor: { id: string; role: string }; followUp: { id: string; name: string; code: string } | null | undefined;
+      vacancy: { id: string; businessId: string; city: string; business: { verificationStatus?: string | null } };
+      seekerId: string; slotId: string; notFieldChecked: boolean; unpaidBookingReason: string | null; now: Date;
+    },
+    action: string,
+    status: string,
+    why: string,
+  ) {
+    const { interview, actor, followUp, vacancy } = booked;
+    const base = { entityType: 'Interview', entityCode: interview.code, actorId: actor.id, city: vacancy.city };
+    await this.auditService.log({
+      ...base,
+      action,
+      after: { status, vacancyId: vacancy.id, businessId: vacancy.businessId, jobSeekerId: booked.seekerId, vacancyInterviewSlotId: booked.slotId },
+      changedFields: ['status', 'vacancyId', 'businessId', 'jobSeekerId', 'vacancyInterviewSlotId'],
+      reason: why,
+    });
+    if (booked.unpaidBookingReason) {
+      await this.auditService.log({
+        ...base,
+        action: 'interview.booked_unpaid',
+        after: { jobSeekerId: booked.seekerId },
+        changedFields: ['unpaidBookingReason'],
+        reason: booked.unpaidBookingReason,
+      });
+    }
+    if (followUp) {
+      await this.auditService.log({
+        ...base,
+        action: 'interview.booked_for_agent',
+        after: { bookedBy: actor.id, bookedByRole: actor.role, followUpAgentId: followUp.id },
+        changedFields: ['proposedByStaffId'],
+        reason: `Booked by ${actor.role} for ${followUp.name} (${followUp.code}), who follows up`,
+      });
+    }
+    if (booked.notFieldChecked) {
+      await this.auditService.log({
+        ...base,
+        action: 'interview.booked_not_field_checked',
+        after: { businessId: vacancy.businessId, verificationStatus: vacancy.business.verificationStatus ?? null, acknowledged: true },
+        changedFields: ['businessId'],
+        reason: 'Booked at a shop that paid the ₹499 but is not field-checked yet; the warning was confirmed',
+      });
+    }
+  }
+
+  /**
    * 1 Dec: a walk-in vacancy with no open slot (a vacancy added in Laboura Field has none) —
    * the slot for the picked day at the usual walk-in hours from Settings (Master Guide: walk-in
    * 10:30 AM–6:00 PM by default), made once per day, so the call agent can book it like the field
@@ -276,7 +385,7 @@ export class InterviewService {
   }
 
   async book(dto: BookInterviewDto, staffId: string) {
-    if (!dto?.vacancyId || !dto?.jobSeekerId || (!dto?.slotId && !dto?.walkInDate)) {
+    if (!dto?.vacancyId || !dto?.jobSeekerId || (!dto?.slotId && !dto?.walkInDate && !dto?.slotAt)) {
       throw new BadRequestException('vacancyId, jobSeekerId and slotId are required');
     }
 
@@ -333,17 +442,18 @@ export class InterviewService {
     });
     if (!seeker) throw new NotFoundException(`Job seeker '${dto.jobSeekerId}' not found`);
     await this.assertTermsCurrent(seeker.id, true);
-    // 22 Dec 2026 (switch pay_before_interview): only a job seeker who paid at least the Rs 99 can be booked. Off: nothing here.
-    await this.payGates?.assertBookable([seeker.id]);
+    // Owner, 28 Dec 2026: the ₹99 is asked, never blocking. A job seeker who has not paid it can be booked when the person
+    // booking says why; he gets no 30-day promise and no refund, and hits still count. Without a reason the old gate applies.
+    const unpaidBookingReason = await this.unpaidReason(seeker, dto.unpaidBookingReason);
 
     // 1 Dec: a walk-in day is turned into its slot only after every check above and the matching
     // rules pass, so a refused booking never leaves a slot behind.
     let walkInMatch: Awaited<ReturnType<InterviewService['findMatchingCandidate']>> | null = null;
     let slotId = dto.slotId;
     if (!slotId) {
-      walkInMatch = await this.findMatchingCandidate(vacancy.id, seeker.id);
+      walkInMatch = await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null);
       if (!walkInMatch) throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
-      slotId = await this.walkInSlotFor(vacancy.id, dto.walkInDate as string);
+      slotId = dto.slotAt ? await this.exactSlotFor(vacancy.id, dto.slotAt) : await this.walkInSlotFor(vacancy.id, dto.walkInDate as string);
     }
     const slot = await this.prisma.vacancyInterviewSlot.findUnique({ where: { id: slotId } });
     if (!slot || slot.vacancyId !== vacancy.id) {
@@ -358,7 +468,7 @@ export class InterviewService {
       throw new BadRequestException('The interview slot must end after it starts');
     }
 
-    const match = walkInMatch ?? await this.findMatchingCandidate(vacancy.id, seeker.id);
+    const match = walkInMatch ?? await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null);
     if (!match) {
       throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
     }
@@ -367,6 +477,9 @@ export class InterviewService {
     // 12 Dec 2026: chase from the next morning (no 8 PM same-day rule), see interview-result-chase.ts.
     const resultDueAt = resultChaseFrom(slot.endsAt);
     const agentAttendanceRequired = await this.requiresAttendance(vacancy.business);
+    // Owner, 28 Dec 2026: both said yes and his yes is on an answered call, so that call is his confirmation: no 48-hour offer.
+    const yes = await this.yesOnCall(vacancy.id, seeker.id);
+    const firstStatus = yes ? 'confirmed' : 'offered';
 
     const created = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`
@@ -430,9 +543,11 @@ export class InterviewService {
               passed: true,
             },
           },
-          status: 'offered',
+          status: firstStatus,
           offerSentAt: now,
-          replyDueAt,
+          replyDueAt: yes ? now : replyDueAt,
+          ...(yes ? { candidateRespondedAt: now, callRecordId: yes.callRecordId, confirmedVia: 'call', matchInterestId: yes.matchInterestId } : {}),
+          unpaidBookingReason,
           resultDueAt,
           agentAttendanceRequired,
           interviewType: dto.interviewType && ['at_shop', 'walk_in', 'phone', 'laboura_office'].includes(dto.interviewType) ? dto.interviewType : null,
@@ -442,10 +557,14 @@ export class InterviewService {
         subjectType: 'interview',
         subjectId: interview.id,
         fromStatus: null,
-        toStatus: 'offered',
+        toStatus: firstStatus,
         changedByStaffId: actor.id,
         changedAt: now,
       });
+      if (yes) {
+        await tx.matchInterest.update({ where: { id: yes.matchInterestId }, data: { status: 'booked' } });
+        if (yes.followUpTaskId) await tx.followUpTask.updateMany({ where: { id: yes.followUpTaskId, status: 'pending' }, data: { status: 'done' } });
+      }
       if (vacancy.replacementForPlacementId) {
         await tx.replacementCandidate.create({
           data: {
@@ -461,6 +580,33 @@ export class InterviewService {
     });
 
     if (!created.created) {
+      return created.interview;
+    }
+
+    const booked = {
+      interview: created.interview, actor, followUp, proposer, now, notFieldChecked, unpaidBookingReason,
+      vacancy, seekerId: seeker.id, slotId: slot.id, match,
+    };
+    if (yes) {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.candidateIntroduction.create({
+          data: {
+            businessId: vacancy.businessId, vacancyId: vacancy.id, jobSeekerId: seeker.id, shownByStaffId: proposer.id, shownAt: now,
+            rank: match.rank, score: match.score, matchReasons: match.matchReasons as unknown as Prisma.InputJsonValue, channel: 'interview',
+          },
+        });
+      });
+      await this.auditBooking(booked, 'interview.booked_on_call', 'confirmed', 'Both said yes; his yes is on an answered call');
+      if (agentAttendanceRequired) {
+        await this.businessVerification.createInterviewAttendanceAssignment(vacancy.businessId, created.interview.id, proposer.id);
+      }
+      // The booking stands whatever happens to the messages: the sweep (processUnsentConfirmationDetails) sends them again.
+      try {
+        const full = await this.prisma.interview.findUniqueOrThrow({ where: { id: created.interview.id }, include: { business: true, jobSeeker: true, vacancy: true } });
+        await this.sendConfirmationDetails(full, now);
+      } catch (error) {
+        this.resultReminderLogger.warn(`Interview ${created.interview.code}: details not sent (${(error as Error).message})`);
+      }
       return created.interview;
     }
 
@@ -511,47 +657,7 @@ export class InterviewService {
         },
       });
     });
-    await this.auditService.log({
-      action: 'interview.offered',
-      entityType: 'Interview',
-      entityCode: created.interview.code,
-      actorId: actor.id,
-      city: vacancy.city,
-      after: {
-        status: 'offered',
-        vacancyId: vacancy.id,
-        businessId: vacancy.businessId,
-        jobSeekerId: seeker.id,
-        vacancyInterviewSlotId: slot.id,
-        replyDueAt: replyDueAt.toISOString(),
-      },
-      changedFields: ['status', 'vacancyId', 'businessId', 'jobSeekerId', 'vacancyInterviewSlotId'],
-      reason: 'Suitable candidate offered an interview slot',
-    });
-    if (followUp) {
-      await this.auditService.log({
-        action: 'interview.booked_for_agent',
-        entityType: 'Interview',
-        entityCode: created.interview.code,
-        actorId: actor.id,
-        city: vacancy.city,
-        after: { bookedBy: actor.id, bookedByRole: actor.role, followUpAgentId: followUp.id },
-        changedFields: ['proposedByStaffId'],
-        reason: `Booked by ${actor.role} for ${followUp.name} (${followUp.code}), who follows up`,
-      });
-    }
-    if (notFieldChecked) {
-      await this.auditService.log({
-        action: 'interview.booked_not_field_checked',
-        entityType: 'Interview',
-        entityCode: created.interview.code,
-        actorId: actor.id,
-        city: vacancy.city,
-        after: { businessId: vacancy.businessId, verificationStatus: vacancy.business.verificationStatus ?? null, acknowledged: true },
-        changedFields: ['businessId'],
-        reason: 'Booked at a shop that paid the ₹499 but is not field-checked yet; the warning was confirmed',
-      });
-    }
+    await this.auditBooking(booked, 'interview.offered', 'offered', 'Suitable candidate offered an interview slot');
     // Customer app notification (Agent C): an urgent push on top of the offer's call, SMS and
     // WhatsApp. The offer, its 48-hour clock and every hit rule are unchanged; never a contact attempt.
     await this.customerNotifications?.interviewOffered(created.interview.id);
@@ -1906,6 +2012,7 @@ export class InterviewService {
     interview: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
     now: Date,
   ) {
+    if (interview.confirmedVia === 'call') return this.sendDeskDetails(interview, now);
     const time = formatDateTime12IST(interview.slotStartsAt);
     const branch = interview.vacancy.branchId
       ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId } })
@@ -1942,6 +2049,130 @@ export class InterviewService {
     }
     if (held) return;
     await this.prisma.interview.update({ where: { id: interview.id }, data: { businessDetailsSentAt: now } });
+  }
+
+  /**
+   * Owner, 28 Dec 2026: the details of a booking made from both yeses. In person: he gets the shop, address, map and the owner's
+   * name and number; the owner gets his name, photo and number. Phone: no number goes to either side. Chat window, else an
+   * approved template, else a call task for the person following up (sendChatFirst). businessDetailsSentAt then stops the sweep.
+   * The old messages are never sent for these.
+   */
+  private async sendDeskDetails(
+    interview: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
+    now: Date,
+  ) {
+    const { business, jobSeeker, vacancy } = interview;
+    const branch = vacancy.branchId ? await this.prisma.businessBranch.findUnique({ where: { id: vacancy.branchId } }) : null;
+    const owner = branch?.contactPersonPhone
+      ? { name: branch.contactPersonName || business.ownerName || business.name, phone: branch.contactPersonPhone }
+      : business.additionalContactName && business.additionalContactPhone
+        ? { name: business.additionalContactName, phone: business.additionalContactPhone }
+        : { name: business.ownerName || business.name, phone: business.phone };
+    const phoneInterview = interview.interviewType === 'phone';
+    const job = vacancy.roleTitle?.trim() || vacancy.tradeSkill;
+    const interviewTime = formatDateTime12IST(interview.slotStartsAt);
+    const firstName = jobSeeker.name.trim().split(/\s+/)[0];
+    const latitude = vacancy.latitude ?? branch?.latitude ?? business.latitude;
+    const longitude = vacancy.longitude ?? branch?.longitude ?? business.longitude;
+    const address = messageAddressAndArea(business.address, vacancy.locality ?? business.locality);
+    const related = { relatedType: 'interview', relatedId: interview.id } as const;
+    const done = new Set(
+      (await this.prisma.messageLog.findMany({
+        where: { relatedType: 'interview', relatedId: interview.id, status: { in: ['sent', 'delivered', 'read'] } },
+        select: { template: true },
+      })).map((row) => row.template),
+    );
+    const sides = [
+      {
+        template: phoneInterview ? ('interview_phone_js' as const) : ('interview_in_person_js' as const),
+        subjectType: 'job_seeker' as const,
+        subjectId: interview.jobSeekerId,
+        recipientPhone: undefined as string | undefined,
+        variables: (phoneInterview
+          ? { firstName, job, interviewTime }
+          : {
+              firstName, job, shopName: business.name, address: address.address,
+              mapLink: latitude != null && longitude != null ? `https://maps.google.com/?q=${latitude},${longitude}` : 'ask Laboura',
+              interviewTime, ownerName: owner.name, ownerPhone: owner.phone,
+            }) as Record<string, string>,
+      },
+      {
+        template: phoneInterview ? ('interview_phone_owner' as const) : ('interview_in_person_owner' as const),
+        subjectType: 'business' as const,
+        subjectId: interview.businessId,
+        recipientPhone: branch?.contactPersonPhone ?? undefined,
+        variables: (phoneInterview
+          ? { ownerName: owner.name, candidateName: jobSeeker.name, job, interviewTime }
+          : {
+              ownerName: owner.name, job, candidateName: jobSeeker.name, candidatePhone: jobSeeker.phone, interviewTime,
+              photoLink: jobSeeker.photoStoragePath && this.photoStorage ? candidatePhotoLink(interview.id, interview.slotStartsAt, now) : 'not available yet.',
+            }) as Record<string, string>,
+      },
+    ];
+    for (const side of sides) {
+      if (done.has(side.template)) continue;
+      const { recipientPhone, ...message } = side;
+      const result = await this.messagingService.sendChatFirst({ ...message, ...related, ...(recipientPhone ? { recipientPhone } : {}) });
+      if (result.status !== 'call_task') continue;
+      const open = await this.prisma.callTask.findFirst({
+        where: { staffId: interview.proposedByStaffId, subjectType: side.subjectType, subjectId: side.subjectId, kind: 'callback', status: 'open' },
+        select: { id: true },
+      });
+      if (open) await this.prisma.callTask.update({ where: { id: open.id }, data: { dueAt: now } });
+      else await this.prisma.callTask.create({ data: { staffId: interview.proposedByStaffId, subjectType: side.subjectType, subjectId: side.subjectId, kind: 'callback', dueAt: now } });
+    }
+    await this.prisma.interview.update({ where: { id: interview.id }, data: { businessDetailsSentAt: now } });
+  }
+
+  /**
+   * Owner, 28 Dec 2026: the two reminders of a booking made from both yeses (the sweep): the evening before (7 PM to 9 PM IST,
+   * to him) and in the two hours before the time (9 AM to 9 PM IST, to both). Each is claimed first, so it goes once.
+   */
+  async processMatchReminders(now = this.clock.now()) {
+    const due = await this.prisma.interview.findMany({
+      where: {
+        confirmedVia: 'call', status: 'confirmed', needsNewTimeAt: null,
+        slotStartsAt: { gt: now, lte: new Date(now.getTime() + 36 * 60 * 60 * 1000) },
+        OR: [{ reminderEveSentAt: null }, { reminder2hSentAt: null }],
+      },
+      include: { business: true, jobSeeker: true, vacancy: true },
+      orderBy: { slotStartsAt: 'asc' },
+      take: 200,
+    });
+    // Minutes of the day in IST (UTC+5:30, no daylight saving).
+    const minutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + 330) % (24 * 60);
+    let eve = 0;
+    let soon = 0;
+    for (const interview of due) {
+      const job = interview.vacancy.roleTitle?.trim() || interview.vacancy.tradeSkill;
+      const interviewTime = formatDateTime12IST(interview.slotStartsAt);
+      const place = interview.interviewType === 'phone' ? 'on the phone' : `at ${interview.business.name}`;
+      const jsReminder = {
+        template: 'interview_reminder_js' as const, subjectType: 'job_seeker' as const, subjectId: interview.jobSeekerId,
+        relatedType: 'interview', relatedId: interview.id, variables: { job, interviewTime, place },
+      };
+      const left = interview.slotStartsAt.getTime() - now.getTime();
+      const dayBefore = istDateValue(interview.slotStartsAt).getTime() - istDateValue(now).getTime() === 24 * 60 * 60 * 1000;
+      if (!interview.reminderEveSentAt && dayBefore && minutes >= 19 * 60 && minutes < 21 * 60) {
+        const claim = await this.prisma.interview.updateMany({ where: { id: interview.id, reminderEveSentAt: null }, data: { reminderEveSentAt: now } });
+        if (claim.count) {
+          await this.messagingService.sendChatFirst(jsReminder);
+          eve += 1;
+        }
+      }
+      if (!interview.reminder2hSentAt && left <= 2 * 60 * 60 * 1000 && minutes >= 9 * 60 && minutes < 21 * 60) {
+        const claim = await this.prisma.interview.updateMany({ where: { id: interview.id, reminder2hSentAt: null }, data: { reminder2hSentAt: now } });
+        if (!claim.count) continue;
+        await this.messagingService.sendChatFirst(jsReminder);
+        await this.messagingService.sendChatFirst({
+          template: 'interview_reminder_owner', subjectType: 'business', subjectId: interview.businessId,
+          relatedType: 'interview', relatedId: interview.id,
+          variables: { candidateName: interview.jobSeeker.name, job, interviewTime },
+        });
+        soon += 1;
+      }
+    }
+    return { eve, soon };
   }
 
   /** The confirmation messages of this interview that already went out (sent, delivered or read). */
@@ -2007,11 +2238,12 @@ export class InterviewService {
     return this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
   }
 
-  private async findMatchingCandidate(vacancyId: string, jobSeekerId: string) {
-    const firstPage = await this.matchingService.match(vacancyId, { page: 1, allowPaidNotFieldChecked: true });
+  private async findMatchingCandidate(vacancyId: string, jobSeekerId: string, unpaid = false) {
+    const options = { allowPaidNotFieldChecked: true, ...(unpaid ? { allowConsentedId: jobSeekerId } : {}) };
+    const firstPage = await this.matchingService.match(vacancyId, { page: 1, ...options });
     const pageCount = Math.ceil(firstPage.total / firstPage.pageSize);
     for (let page = 1; page <= pageCount; page += 1) {
-      const result = page === 1 ? firstPage : await this.matchingService.match(vacancyId, { page, allowPaidNotFieldChecked: true });
+      const result = page === 1 ? firstPage : await this.matchingService.match(vacancyId, { page, ...options });
       const index = result.matches.findIndex((row) => row.jobSeekerId === jobSeekerId);
       if (index >= 0) {
         const match = result.matches[index] as MatchForBooking;
