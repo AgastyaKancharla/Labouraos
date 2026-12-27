@@ -157,7 +157,7 @@ export function RegisteredBefore({ testID }: { testID: string }) {
   if (open) return <WithTeamCard known={false} testID={`${testID}-card`} />;
   return (
     <Txt v="link" center onPress={() => setOpen(true)} testID={testID}>
-      Did Laboura register you on a call before? Tap here
+      Already joined on a call with us?
     </Txt>
   );
 }
@@ -229,20 +229,42 @@ interface AreaPickerProps {
   pincode: string;
   onPick: (area: string, pincode: string) => void;
   onPincode: (pincode: string) => void;
+  /** "Use my location" inside the picker (a page with its own button leaves it out). */
+  onLocate?: () => void;
+  locating?: boolean;
+  /** Why the place was not found, or what to do next. */
+  note?: string;
   testID: string;
 }
 
 /** Most areas shown at once; typing narrows the list. */
-const AREAS_SHOWN = 30;
+const AREAS_SHOWN = 12;
 
 /** A real area from Laboura's own list (searched by name or PIN code), and its PIN code. */
-export function AreaPicker({ areas, area, pincode, onPick, onPincode, testID }: AreaPickerProps) {
+export function AreaPicker({ areas, area, pincode, onPick, onPincode, onLocate, locating = false, note, testID }: AreaPickerProps) {
   const [q, setQ] = useState('');
   const qq = q.trim().toLowerCase();
   const hits = qq ? areas.filter((a) => a.name.toLowerCase().includes(qq) || a.pincode.includes(qq)) : areas;
   const shown = hits.slice(0, AREAS_SHOWN);
+  const own = q.trim().replace(/\s+/g, ' ');
+  const canUseOwn = own.length > 2 && !/^\d+$/.test(own) && !areas.some((a) => a.name.toLowerCase() === own.toLowerCase());
+  const typePincode = (text: string) => {
+    const code = text.replace(/\D/g, '').slice(0, 6);
+    // The PIN code of one listed area says which area it is.
+    const same = !area && code.length === 6 ? areas.filter((a) => a.pincode === code) : [];
+    if (same.length === 1) onPick(same[0]!.name, code);
+    else onPincode(code);
+  };
   return (
     <>
+      {onLocate ? <Btn label={locating ? 'Finding your area…' : 'Use my location'} d={ic.pin} disabled={locating} onPress={onLocate} testID={`${testID}-locate`} /> : null}
+      {note ? (
+        <Note tone="warn">
+          <Txt v="note" color={NOTE_FG.warn} testID={`${testID}-note`}>
+            {note}
+          </Txt>
+        </Note>
+      ) : null}
       {area ? (
         <Row wrap gap={8}>
           <Txt v="small" muted w={600}>
@@ -267,8 +289,17 @@ export function AreaPicker({ areas, area, pincode, onPick, onPincode, testID }: 
                 }}
               />
             ))}
+            {canUseOwn ? (
+              <Chip
+                label={t2('Use "{words}" as my area', { words: own })}
+                onPress={() => {
+                  onPick(own, pincode);
+                  setQ('');
+                }}
+              />
+            ) : null}
           </Row>
-          {hits.length === 0 ? (
+          {hits.length === 0 && !canUseOwn ? (
             <Txt v="tiny" muted>
               No area matches. Check the spelling, or pick the nearest area.
             </Txt>
@@ -280,7 +311,7 @@ export function AreaPicker({ areas, area, pincode, onPick, onPincode, testID }: 
           ) : null}
         </>
       )}
-      <Input label="PIN code" value={pincode} onChangeText={(text) => onPincode(text.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} testID={`${testID}-pincode`} />
+      <Input label="PIN code" value={pincode} onChangeText={typePincode} keyboardType="number-pad" maxLength={6} testID={`${testID}-pincode`} />
     </>
   );
 }
@@ -297,7 +328,7 @@ export function AskForCall({ profileId, topic, testID, note = null, variant = 'g
     return (
       <Note tone="ok">
         <Txt v="note" color={NOTE_FG.ok} testID={`${testID}-done`}>
-          We have your request. A Laboura agent will call you back.
+          We have your request. Someone from our team will call you.
         </Txt>
       </Note>
     );

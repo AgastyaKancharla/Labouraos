@@ -133,8 +133,8 @@ export default function LiveR2Home() {
       tabs={<Tabs kind="ref" active="home" plain />}
       header={
         <Header
-          kicker={home ? (home.name ? t2('Hello, {name} · tap your card to change details', { name: home.name }) : 'Tap your card to change details') : 'Referral partner'}
-          title={home ? undefined : name ? asTyped(name) : 'Home'}
+          title={home?.name ? t2('Hello, {name}', { name: home.name }) : 'Home'}
+          inline
           right={
             <>
               <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />

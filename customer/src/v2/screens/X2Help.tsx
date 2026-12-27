@@ -81,7 +81,7 @@ function SampleX2Help() {
         </Between>
         <Txt v="small" muted>Monday to Saturday, 9 am – 7 pm</Txt>
         <Panel style={styles.idRow}>
-          <Txt v="tiny" muted>Tell them your ID</Txt>
+          <Txt v="tiny" muted>Keep your Laboura ID ready</Txt>
           <Txt v="h2" style={{ letterSpacing: 1 }}>LB-20481</Txt>
         </Panel>
         <List>

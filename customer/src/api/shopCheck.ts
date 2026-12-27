@@ -24,8 +24,8 @@ export interface ShopCheck {
 }
 
 export interface ShopPlaceChoice { placeId: string; name: string; area: string }
-/** The shop on Google Maps: picked in the search, or the link "Share" gives. */
-export type ShopPlace = { placeId: string; placeName: string; sessionToken: string } | { mapsLink: string };
+/** The shop on Google Maps: the one the server already knows from the sign-up, picked in the search, or the link "Share" gives. */
+export type ShopPlace = { placeId: string; placeName: string; sessionToken: string } | { mapsLink: string } | { samePlace: true };
 
 export interface ShopCheckApi {
   shopCheck(profileId: string): Promise<ShopCheck>;

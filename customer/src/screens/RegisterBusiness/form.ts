@@ -41,6 +41,10 @@ export interface BusinessDraft {
   area: string;
   pincode: string;
   pin: Pin | null;
+  /** The shop as Google knows it, when it was picked there. */
+  googleShop?: { name: string; address: string; mapsLink: string } | null;
+  /** The pin is Google's own and the owner has not moved it: it may be drawn on Google's map only. */
+  pinIsGoogles?: boolean;
   gstin: string;
   fssai: string;
   shopEstablishment: string;
@@ -156,6 +160,7 @@ export function toBusinessForm(d: BusinessDraft, areas: Area[] = []): BusinessFo
     area: d.area,
     pincode: d.pincode.trim(),
     pin: d.pin ?? (area ? { latitude: area.latitude, longitude: area.longitude } : null),
+    ...(d.googleShop?.mapsLink ? { mapsLink: d.googleShop.mapsLink } : {}),
     documents: docs,
     noDocuments: d.noDocuments,
     staffNeeded: d.staffNeeded.map((row) => ({

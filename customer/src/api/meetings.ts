@@ -28,6 +28,8 @@ export interface Meeting {
   startsAt: string | null;
   /** What the job seeker still has to do before the interview is fixed. */
   needs: { payment: boolean; idCheck: boolean; /** Another ID is with Laboura's team: his hours stop. */ idWithTeam: boolean };
+  /** The business owner only: what was bought for this position, so the pay page can say it. */
+  position?: { plan: PositionPlan; totalPaise: number | null; paid: boolean };
 }
 
 export interface Match {
@@ -117,6 +119,7 @@ function toMeeting(raw: unknown): Meeting | null {
     payBy: str(m.payBy),
     startsAt: str(m.startsAt),
     needs: { payment: needs.payment === true, idCheck: needs.idCheck === true, idWithTeam: needs.idWithTeam === true },
+    ...(m.plan === 'single' || m.plan === 'full' ? { position: { plan: m.plan, totalPaise: num(m.totalPaise), paid: m.paid === true } } : {}),
   };
 }
 

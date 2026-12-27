@@ -44,7 +44,7 @@ async function fillYou() {
 }
 
 async function fillArea() {
-  await pressText('BTM Layout · 560076');
+  await fireEvent.press(screen.getByTestId('r1-area-BTM Layout'));
   await cta();
 }
 
@@ -148,7 +148,7 @@ describe('connected referral partner sign-up (LiveR1Register)', () => {
     await fireEvent.changeText(screen.getByTestId('r1-name'), 'Kiran Rao');
     await pressText('A business');
     await cta();
-    expect(screen.getByTestId('r1-missing')).toHaveTextContent('Please add: the kind of business, the business name.');
+    expect(screen.getByTestId('r1-biz-name-red')).toBeTruthy();
     expect(screen.queryByText('Household (home)')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('r1-biz-name'), 'Kiran Stores');
     await pressText('Restaurant');
@@ -162,7 +162,7 @@ describe('connected referral partner sign-up (LiveR1Register)', () => {
       { requestId: PIN_PROOF, code: '' },
     );
     expect(api.updateMe).not.toHaveBeenCalled();
-    expect(await screen.findByText('Want help with the next steps? You can ask for a call from Help.')).toBeTruthy();
+    expect(await screen.findByText('Your partner code is ready')).toBeTruthy();
   });
 
   it('a missing answer sends nothing and says what to add', async () => {
@@ -171,13 +171,14 @@ describe('connected referral partner sign-up (LiveR1Register)', () => {
     await screen.findByText('1 of 4');
     await cta();
     await cta();
-    expect(screen.getByTestId('r1-missing')).toHaveTextContent('Please add: your name, what you do.');
+    expect(screen.getByTestId('r1-name-red')).toBeTruthy();
+    expect(screen.getByTestId('r1-role-red')).toBeTruthy();
     expect(screen.getByText('2 of 4')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('r1-name'), 'Kiran Rao');
     await pressText('Auto or cab driver');
     await cta();
     await cta();
-    expect(screen.getByTestId('r1-missing')).toHaveTextContent('Please add: your area, a 6-digit PIN code.');
+    expect(screen.getByTestId('r1-area-search-red')).toBeTruthy();
     expect(screen.getByText('3 of 4')).toBeTruthy();
     expect(api.registerReferralPartner).not.toHaveBeenCalled();
   });

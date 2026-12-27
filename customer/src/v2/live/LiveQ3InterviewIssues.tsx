@@ -68,7 +68,7 @@ export default function LiveQ3InterviewIssues() {
         </Card>
       )}
       {phone ? <Btn label="Call Laboura" variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID="q3-call-laboura" /> : null}
-      <Note tone="warn"><Txt v="note" color={NOTE_FG.warn}>Never pay the other side for an interview or a job. Pay only Laboura, in this app.</Txt></Note>
+      <Note tone="warn"><Txt v="note" color={NOTE_FG.warn}>Never pay the other side for an interview or a job. Pay only Laboura.</Txt></Note>
     </Screen>
   );
 }

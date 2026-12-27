@@ -12,6 +12,7 @@ import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Btn, Card, Col, Header, Li, List, Note, Screen, Sec, Txt, ic } from '../ui';
 import { CompanyCard } from './accountParts';
+import { MyPermissions } from './MyPermissions';
 
 /**
  * Privacy, in the connected build: opens without signing in, and again from Me or Account. It says only what this
@@ -21,9 +22,10 @@ import { CompanyCard } from './accountParts';
  * page the app knows; the terms show as the exact copies the person agreed to.
  */
 const IN_THIS_APP: readonly { title: string; text: string }[] = [
-  { title: 'What this app takes', text: 'Your mobile number, and the answers you type when you sign up: your name, date of birth, gender, work, area, salary and languages, or your business details.' },
+  { title: 'What this app takes', text: 'Your mobile number, and the answers you type when you sign up: your name, date of birth, gender, work, area, salary and languages, or your business details. Also a random ID for this app on your phone, and your notification address.' },
   { title: 'For your checks', text: 'With your permission: a selfie and your government ID. A business may be asked for a photo of the shop and its place on the map. The camera and your location are used only when you tap for them.' },
-  { title: 'What it is used for', text: 'To register you with Laboura, to check that it is really you, and to let our team call you about jobs or staff.' },
+  { title: 'What it is used for', text: 'To register you with Laboura, to check that it is really you, to show your profile to the right businesses or people, and to call or message you about jobs or staff.' },
+  { title: 'Who gets it', text: 'The businesses or people you are matched with, and the companies that run our servers, calls, WhatsApp, notifications and bank. We never sell it.' },
   { title: 'Payments', text: 'If you pay Laboura, you pay by UPI from your own UPI app. This app never asks for your UPI PIN, card number or bank password.' },
 ];
 
@@ -79,6 +81,7 @@ export default function LiveX4Privacy() {
       </Card>
 
       {profile ? <SignedDocuments profileId={profile.id} /> : null}
+      {profile?.kind === 'job_seeker' ? <MyPermissions profileId={profile.id} /> : null}
 
       <Card variant="soft">
         <Txt v="h2">In short</Txt>
@@ -98,8 +101,8 @@ export default function LiveX4Privacy() {
           <List>
             <Li title="Choose your alerts" sub="Offers and news are optional" chevron onPress={() => nav.go('X1Alerts')} testID="x4-alerts" />
             <Li title="Correct my details" sub="Change what is wrong or old" chevron onPress={() => nav.go('J2fSalaryNudge', DETAILS_FOR[profile.kind])} testID="x4-details" />
-            <Li title="Ask for a copy of my data" sub="Ask our team from Help" chevron onPress={() => nav.go('X2Help')} testID="x4-copy" />
-            <Li title="Delete my account" sub="Our team does it by hand after you ask" chevron last onPress={() => nav.go('X3Delete')} testID="x4-delete" />
+            <Li title="Ask for a copy of my data" sub="Ask from Help. We send it within 30 days" chevron onPress={() => nav.go('X2Help')} testID="x4-copy" />
+            <Li title="Delete my account" sub="Our team finishes it within 30 days" chevron last onPress={() => nav.go('X3Delete')} testID="x4-delete" />
           </List>
         ) : (
           <Txt v="small" muted>You can ask us to delete your account from the Me or Account page, or by calling Laboura.</Txt>
@@ -107,6 +110,7 @@ export default function LiveX4Privacy() {
       </Card>
 
       <CompanyCard testID="x4-company" title="Who we are" />
+      <Txt v="tiny" muted>Area names: © OpenStreetMap contributors (openstreetmap.org/copyright).</Txt>
       {signedIn ? (
         <Btn label="Talk to Laboura" variant="line" onPress={() => nav.go('X2Help')} testID="x4-help" />
       ) : phone ? (

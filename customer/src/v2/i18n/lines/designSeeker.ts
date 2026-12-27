@@ -18,7 +18,7 @@ export const DESIGN_SEEKER_LINES: readonly Line[] = [
   ['Next interview', 'अगला इंटरव्यू', 'ಮುಂದಿನ ಇಂಟರ್ವ್ಯೂ'],
   ['All', 'सभी', 'ಎಲ್ಲಾ'],
   ['Latest', 'नई खबर', 'ಹೊಸ ಸುದ್ದಿ'],
-  ['News about your jobs and interviews will show here.', 'आपकी नौकरियों और इंटरव्यू की खबर यहां दिखेगी।', 'ನಿಮ್ಮ ಕೆಲಸ ಮತ್ತು ಇಂಟರ್ವ್ಯೂಗಳ ಸುದ್ದಿ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ.'],
+  ['We tell you here as soon as something happens.', 'कुछ भी होते ही हम आपको यहां बताते हैं।', 'ಏನಾದರೂ ಆದ ತಕ್ಷಣ ಇಲ್ಲಿ ತಿಳಿಸುತ್ತೇವೆ.'],
   ['Warnings: {n} of {max}', 'चेतावनियां: {max} में से {n}', 'ಎಚ್ಚರಿಕೆಗಳು: {max} ರಲ್ಲಿ {n}'],
   ['My jobs shows each one and its date', 'हर चेतावनी और उसकी तारीख "मेरी नौकरियां" में है', 'ಪ್ರತಿ ಎಚ್ಚರಿಕೆ ಮತ್ತು ಅದರ ದಿನಾಂಕ "ನನ್ನ ಕೆಲಸಗಳು" ನಲ್ಲಿದೆ'],
   // Home: a job found

@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { errorText } from '@/api/errorText';
 import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
-import { numberReady, type AuthResult, type CustomerAccount, type OtpSent, type PinStartState, type ProfileKind, type ProfileSummary } from '@/api/types';
+import { numberReady, type AuthResult, type CustomerAccount, type FoundProfile, type OtpSent, type PinStartState, type ProfileKind, type ProfileSummary } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { signupIntent } from '@/auth/signupIntent';
 import { useI18n } from '@/i18n';
@@ -17,12 +17,13 @@ import { t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
-import { Btn, C, Col, Grid, Header, Icon, Input, Note, Row, SHORT_PHONE, Screen, Tick, Tile, Txt, ic, tileFg } from '../ui';
+import { Avatar, Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, SHORT_PHONE, Screen, Tick, Tile, Txt, ic, tileFg } from '../ui';
 import { WithTeamCard } from './accountParts';
+import { businessKindWords } from './interestParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
 
 /** Where the person is: what they want, their number, then what the server says to show for that number. */
-type Step = 'kind' | 'number' | 'code' | PinStartState;
+type Step = 'kind' | 'number' | 'code' | 'found' | 'none' | PinStartState;
 
 interface KindCard {
   /** The short name the remade screens use for this kind (the v2 store's `role`). */
@@ -36,13 +37,13 @@ interface KindCard {
   icon: string;
 }
 
-/** The three choices of "What are you looking for?". No amount and no "verified" on them: only what is true for everyone. */
+/** The three choices of "How can we help you?". No amount and no "verified" on them: only what is true for everyone. */
 const KIND_CARDS: readonly KindCard[] = [
   {
     key: 'job',
     kind: 'job_seeker',
     t: 'I want a job',
-    s: 'Cook, helper, waiter, driver, cleaner and more',
+    s: 'Find work near you: cook, driver, helper and more',
     tag: 'Free to join',
     bg: C.blue,
     ink: C.blue,
@@ -52,7 +53,7 @@ const KIND_CARDS: readonly KindCard[] = [
     key: 'biz',
     kind: 'business',
     t: 'I need staff',
-    s: 'For your shop, hotel, restaurant or office',
+    s: 'Meet people who suit your shop, hotel or office',
     tag: 'Free to join',
     bg: '#E85D00',
     ink: '#C24E00',
@@ -62,7 +63,7 @@ const KIND_CARDS: readonly KindCard[] = [
     key: 'ref',
     kind: 'referral_partner',
     t: 'I want to refer people',
-    s: 'Bring people who need work',
+    s: 'Help someone you know find work, and earn',
     bg: '#0E7A55',
     ink: '#0E7A55',
     icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c1-4 4-6 7-6M17 11v6M14 14h6',
@@ -75,21 +76,26 @@ const ROLE: Record<ProfileKind, V2State['role']> = { job_seeker: 'job', business
 const NEW_KIND_WORDS: Record<ProfileKind, string> = { job_seeker: 'Sign up to find a job too', business: 'Sign up my business too', referral_partner: 'Sign up as a partner too' };
 
 const TITLES: Record<Step, string> = {
-  kind: 'What are you looking for?',
+  kind: 'How can we help you?',
   number: 'Your mobile number',
   code: 'Type the code',
+  found: 'Welcome back',
+  none: 'No account yet',
   create_pin: 'Create a PIN',
   enter_pin: 'Enter your PIN',
   locked: 'Sign-in is locked',
   needs_help: 'Call Laboura',
 };
 
+const KIND_NAMES: Record<ProfileKind, string> = { job_seeker: 'Job seeker', business: 'Business', referral_partner: 'Referral partner' };
+
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
 /** The design's WhatsApp bubble. */
 const WHATSAPP = 'M4 20l1.3-3.8A8 8 0 1 1 8 19z';
 const BACKSPACE = 'M9 5h11v14H9l-6-7zM13 9.5l5 5M18 9.5l-5 5';
 
-const CONSENT = 'Laboura may call or WhatsApp me to help me finish registering.';
+/** Free to leave empty (the terms call it optional; legal check, 26 Dec 2026). */
+const CONSENT = 'Laboura may call or WhatsApp me to help me finish signing up. (If you want)';
 const HAS_PIN = 'This number already has a PIN. Enter it to log in.';
 /** Wrong codes in a row before the server takes no more for one code. */
 const CODE_TRIES = 5;
@@ -99,14 +105,14 @@ const RESEND_AFTER_MS = 30_000;
 const CODE_OLD = 'This code is too old now. Ask for a new code.';
 /** Being deleted, and this is not the phone it was used on (the server opens it only there). */
 const BEING_DELETED = 'This account is being deleted, as you asked. To stop that, open the app on the phone you used before, or call us.';
-const SERVER_AWAY = 'Laboura is not answering right now. Try again in a few minutes, or call us.';
+const SERVER_AWAY = 'We cannot connect right now. Try again in a few minutes, or call us.';
 /** The server answered that it is not working (or something in between did). */
 const away = (err: unknown): boolean => isApiError(err) && err.status >= 500;
 const CODE_WRONG = 'Wrong code. Look at the newest WhatsApp message from Laboura and type it again.';
 const CODE_WRONG_END = 'Too many wrong codes. Ask for a new code.';
 const CODE_NOT_SENT = 'We could not send the code on WhatsApp. Check that this number has WhatsApp and try again, or call Laboura.';
 const CODE_WAIT = 'Too many codes were asked for. Try again after an hour, or call Laboura.';
-const CODE_NONE = 'No code after 2 minutes, or no WhatsApp on this number? Call Laboura. We will check it is you and help you make a PIN without a code.';
+const CODE_NONE = 'No code yet? Call us. We will check it is you and help you in.';
 const FORGOT = 'Call or WhatsApp Laboura. We will check it is you and help you set a new PIN.';
 
 /** The ten digits of a number as typed ("98765 43210", "+91 98765 43210"), or '' when it is not a full mobile number. */
@@ -141,7 +147,7 @@ function Loading() {
   );
 }
 
-/** `.rolecard`: the big coloured choices of "What are you looking for?". */
+/** `.rolecard`: the big coloured choices of "How can we help you?". */
 function KindCards({ onPick, not = [] }: { onPick: (card: KindCard) => void; not?: readonly ProfileKind[] }) {
   return (
     <>
@@ -174,6 +180,50 @@ function KindCards({ onPick, not = [] }: { onPick: (card: KindCard) => void; not
         </Pressable>
       ))}
     </>
+  );
+}
+
+/** The number in use, large and with a mark: which number is logged in, or which one has no account. */
+function NumberCard({ label, number, good, action, onAction, testID }: { label: string; number: string; good: boolean; action: string; onAction: () => void; testID: string }) {
+  return (
+    <Card variant="lift" row testID={testID}>
+      <Tile tone={good ? 'green' : 'orange'}>
+        <Icon d={good ? ic.check : ic.phone} size={24} color={tileFg(good ? 'green' : 'orange')} sw={2.6} />
+      </Tile>
+      <Col grow gap={2}>
+        <Txt v="small" muted>{label}</Txt>
+        <Text style={styles.number}>{number}</Text>
+        <Txt v="link" onPress={onAction} testID={`${testID}-change`} style={styles.numberLink}>
+          {action}
+        </Txt>
+      </Col>
+    </Card>
+  );
+}
+
+/** A profile this number already has, as a card to tap. Shown only after the code was right. */
+function FoundCard({ item, number, onPress, testID }: { item: FoundProfile; number: string; onPress: () => void; testID: string }) {
+  const work = item.kind === 'business' ? businessKindWords(item.work) : item.work ? t2(item.work) : '';
+  const facts = [work, item.area].filter(Boolean).join(' · ');
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.name}. ${t2(KIND_NAMES[item.kind])}`} testID={testID} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+      <Card variant="focus" row>
+        {item.kind === 'business' ? (
+          <Tile tone="orange">
+            <Icon d={KIND_CARDS[1].icon} size={28} color={tileFg('orange')} sw={2} />
+          </Tile>
+        ) : (
+          <Avatar w={68} h={76} radius={16} uri={item.photoUrl} />
+        )}
+        <Col grow gap={3}>
+          <Txt v="h2">{item.name}</Txt>
+          <Txt v="small" w={700}>{KIND_NAMES[item.kind]}</Txt>
+          {facts ? <Txt v="small" muted>{facts}</Txt> : null}
+          <Txt v="small" muted>{number}</Txt>
+        </Col>
+        <Icon d={ic.chev} size={22} color={C.blue} sw={2.8} />
+      </Card>
+    </Pressable>
   );
 }
 
@@ -233,6 +283,8 @@ function CallLaboura({ phone }: { phone: string | null }) {
  *   another kind than the one just asked for, the person chooses: open it, or sign up for the new kind too.
  * - When the server says so (`codeNeeded`, contract 3.1c), a WhatsApp code comes once before the PIN is made, and "Forgot PIN"
  *   works by a code. A server that sends no codes never shows that step.
+ * - After a right code the server says which profiles the number has: the person sees their own and taps it, or reads that
+ *   there is no account and chooses what to do, before the PIN (owner, 26 Dec 2026). A server that does not say: the PIN page.
  * - No fingerprint: it does not exist today.
  */
 export default function LiveS2Login() {
@@ -259,14 +311,18 @@ export default function LiveS2Login() {
   /** Making a PIN: the first entry, once typed; the second is `pin`. */
   const [first, setFirst] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
-  const [consentWarn, setConsentWarn] = useState(false);
   const [lock, setLock] = useState('');
   /** The WhatsApp code asked for last (null: none is waiting), what is typed, and how many were wrong. */
   const [sent, setSent] = useState<OtpSent | null>(null);
   const [code, setCode] = useState('');
   const [wrongCodes, setWrongCodes] = useState(0);
+  const triedCode = useRef('');
   /** The code was right: the PIN is made with this request. */
   const [proof, setProof] = useState<string | null>(null);
+  /** The profiles the checked number has. */
+  const [found, setFound] = useState<FoundProfile[]>([]);
+  /** They saw their profiles and chose to sign up for another kind: no second question after the PIN. */
+  const [alsoNew, setAlsoNew] = useState(false);
   /** The person has a PIN and is making a new one by code ("Forgot PIN"). */
   const [resetting, setResetting] = useState(false);
   const [canReset, setCanReset] = useState(false);
@@ -348,10 +404,13 @@ export default function LiveS2Login() {
     const profiles = result.account.profiles;
     const profile = pickProfile(result.account, kind);
     // They asked for a kind this number does not have, and it has another: they choose, nothing is opened by itself.
-    if (kind && profiles.length > 0 && !profiles.some((item) => item.kind === kind)) setGoing(false);
+    if (kind && profiles.length > 0 && !profiles.some((item) => item.kind === kind)) {
+      if (alsoNew) await begin(kind);
+      else setGoing(false);
+    }
     else if (profile) openHome(profile);
     else if (kind) await begin(kind);
-    // Logged in with no profile and nothing picked yet: "What are you looking for?" shows.
+    // Logged in with no profile and nothing picked yet: "How can we help you?" shows.
     else setGoing(false);
   };
 
@@ -361,6 +420,7 @@ export default function LiveS2Login() {
     setError(null);
     setInfo(null);
     setCode('');
+    triedCode.current = '';
     setProof(null);
     // The server sends one request again up to 3 times; after that, or after too many wrong codes, it is a new one.
     const same = again && sent && sent.resendsLeft !== 0 && wrongCodes < CODE_TRIES ? sent.requestId : undefined;
@@ -492,13 +552,29 @@ export default function LiveS2Login() {
 
   const checkCode = () => {
     if (!sent || code.length !== 6) return;
+    triedCode.current = code;
     void run(async () => {
-      await api.checkPinCode({ phone, requestId: sent.requestId, code });
+      const answer = await api.checkPinCode({ phone, requestId: sent.requestId, code });
       setProof(sent.requestId);
       setCode('');
       clearPin();
-      setStep('create_pin');
+      const profiles = answer?.found ?? null;
+      setFound(profiles ?? []);
+      setAlsoNew(false);
+      // "Forgot PIN" is about an account they know, and a new person who said what they want has nothing more to answer.
+      if (resetting || !profiles) setStep('create_pin');
+      else if (profiles.length > 0) setStep('found');
+      else setStep(kind ? 'create_pin' : 'none');
     });
+  };
+
+  /** Their own profile, tapped: the PIN next, and that profile opens. */
+  const openFound = (item: FoundProfile) => {
+    setKind(item.kind);
+    setAlsoNew(false);
+    signupIntent.clear();
+    set({ role: ROLE[item.kind] });
+    setStep('create_pin');
   };
 
   const sendCodeAgain = () => void run(() => askCode(phone, true));
@@ -520,16 +596,21 @@ export default function LiveS2Login() {
     setError(null);
   };
 
+  // The sixth digit is the end of the code, and the fourth of the first PIN: the page goes on by itself (owner, 26 Dec 2026).
+  // The pause lets the last digit show. A code that was tried is not sent again by itself.
+  useEffect(() => {
+    const codeDone = step === 'code' && code.length === 6 && !busy && triedCode.current !== code && wrongCodes < CODE_TRIES;
+    const pinDone = step === 'create_pin' && first === null && pin.length === 4;
+    if (!codeDone && !pinDone) return;
+    const timer = setTimeout(codeDone ? checkCode : keepFirst, 250);
+    return () => clearTimeout(timer);
+  });
+
   const create = () => {
     if (first === null || pin.length !== 4) return;
     if (pin !== first) {
       clearPin();
       setError('The two PINs are not the same. Type them again.');
-      return;
-    }
-    // Someone making a new PIN answered this when they signed up.
-    if (!consent && !resetting) {
-      setConsentWarn(true);
       return;
     }
     void run(async () => afterSignIn(await api.pinSet({ phone, pin: first, pinAgain: pin, contactConsent: consent, ...(proof ? { otpRequestId: proof } : {}) })));
@@ -546,7 +627,8 @@ export default function LiveS2Login() {
     set({ role: card.key });
     setError(null);
     if (mine) void begin(card.kind);
-    else setStep('number');
+    // The number was checked and has no account: only the PIN is left.
+    else setStep(step === 'none' ? 'create_pin' : 'number');
   };
 
   const changeNumber = () => {
@@ -561,6 +643,10 @@ export default function LiveS2Login() {
     setCode('');
     setProof(null);
     setResetting(false);
+    setFound([]);
+    setAlsoNew(false);
+    // Chosen on a page about the number before: asked again for the next one.
+    if (returning) setKind(null);
   };
 
   const leave = () => {
@@ -579,10 +665,12 @@ export default function LiveS2Login() {
   };
 
   const shown = phone ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : '';
+  /** The own number on a card: enough to know it by, not all of it. */
+  const hidden = phone ? `+91 ${phone.slice(0, 2)}••• ••${phone.slice(7)}` : '';
   /** With codes on there is one step more: number, code, PIN. */
   const codes = config.data?.pinNeedsCode === true;
   const total = codes ? 4 : 3;
-  const place = step === 'kind' ? 1 : step === 'number' ? 2 : step === 'code' ? 3 : total;
+  const place = step === 'kind' ? 1 : step === 'number' ? 2 : step === 'code' || step === 'found' || step === 'none' ? 3 : total;
   const supportPhone = support.phone;
   const view =
     status === 'loading' || going || (status === 'signed_in' && !account && !accountError)
@@ -659,12 +747,24 @@ export default function LiveS2Login() {
 
         {view === 'pick' && mine ? (
           <>
-            <Txt muted>{mine.phoneLast4 ? t2('Tap one. You are signed in with the number ending {last4}.', { last4: mine.phoneLast4 }) : 'Tap one.'}</Txt>
+            {mine.phoneLast4 ? (
+              <NumberCard
+                good
+                label="You are logged in with"
+                number={phone.endsWith(mine.phoneLast4) ? shown : `+91 ••••• •${mine.phoneLast4}`}
+                action="Not your number? Sign out"
+                onAction={leave}
+                testID="s2-number"
+              />
+            ) : null}
+            <Txt v="big">{mine.profiles.length > 0 ? 'What do you want to add?' : 'What do you want to do?'}</Txt>
             {problem}
             <KindCards onPick={pick} not={mine.profiles.map((profile) => profile.kind)} />
-            <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
-              Not you? Sign out
-            </Txt>
+            {mine.phoneLast4 ? null : (
+              <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
+                Not you? Sign out
+              </Txt>
+            )}
           </>
         ) : null}
 
@@ -722,7 +822,7 @@ export default function LiveS2Login() {
     >
       {step === 'kind' ? (
         <>
-          <Txt muted>Tap one. You can add another later from Me or Account.</Txt>
+          <Txt muted>Choose one. You can add another any time.</Txt>
           <KindCards onPick={pick} />
           <Txt v="link" center onPress={() => nav.go('S2Login', { mode: 'Returning user' })} testID="s2-have-account" style={styles.link}>
             I already have an account · Log in
@@ -732,7 +832,7 @@ export default function LiveS2Login() {
 
       {step === 'number' ? (
         <>
-          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Use your WhatsApp mobile number'}</Txt>
+          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Which number do you use for WhatsApp?'}</Txt>
           <Input
             label="Mobile number"
             prefix="+91"
@@ -754,12 +854,12 @@ export default function LiveS2Login() {
               <Col grow gap={6}>
                 {codes ? (
                   <Txt v="note" testID="s2-code-note">
-                    We send a 6-digit code to this number on WhatsApp the first time. After that you use your PIN.
+                    We send a 6-digit code on WhatsApp, only this first time. After that, your PIN is enough.
                   </Txt>
                 ) : null}
                 {returning ? null : (
                   <Txt v="note">
-                    {'We use this number to sign you in and to reach you. '}
+                    {'We use it to sign you in. If you stop here, we may call or WhatsApp you in the next 7 days to help. No one else in the app sees it. '}
                     <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="s2-privacy">
                       Read the privacy policy
                     </Txt>
@@ -828,14 +928,49 @@ export default function LiveS2Login() {
         </>
       ) : null}
 
+      {step === 'found' ? (
+        <>
+          <Col gap={4}>
+            <Txt v="big">We found your account</Txt>
+            <Txt v="small" muted>{found.length > 1 ? 'Tap the one you want to open.' : 'Tap it to log in. You do not need to register again.'}</Txt>
+          </Col>
+          {found.map((item, i) => (
+            <FoundCard key={`${item.kind}-${i}`} item={item} number={hidden} onPress={() => openFound(item)} testID={`s2-found-${i}`} />
+          ))}
+          {kind && !found.some((item) => item.kind === kind) ? (
+            <Btn
+              label={NEW_KIND_WORDS[kind]}
+              variant="line"
+              testID="s2-found-new"
+              onPress={() => {
+                setAlsoNew(true);
+                setStep('create_pin');
+              }}
+            />
+          ) : null}
+          {otherNumber}
+        </>
+      ) : null}
+
+      {step === 'none' ? (
+        <>
+          <NumberCard good={false} label="No account with this number" number={shown} action="Use another number" onAction={changeNumber} testID="s2-none" />
+          <Col gap={4}>
+            <Txt v="big">Do you want to create one?</Txt>
+            <Txt v="small" muted>Tap what you want. It is free to join.</Txt>
+          </Col>
+          <KindCards onPick={pick} />
+        </>
+      ) : null}
+
       {step === 'create_pin' ? (
         <>
           <Col gap={4}>
             <Txt v="h2" center>
-              {first === null ? 'Create a 4-digit PIN' : 'Type the PIN again'}
+              {first === null ? 'Choose your 4-digit PIN' : 'Type the PIN again'}
             </Txt>
             <Txt v="small" muted center>
-              {first === null ? 'You will use it to open the app. Keep it secret.' : 'Type the same 4 digits once more.'}
+              {first === null ? 'It keeps your account safe. Do not tell it to anyone, not even us.' : 'Type the same 4 digits once more.'}
             </Txt>
             <Txt v="tiny" muted center>{t2('For {number}', { number: shown })}</Txt>
           </Col>
@@ -845,11 +980,7 @@ export default function LiveS2Login() {
             <>
               <Tick
                 on={consent}
-                warn={consentWarn && !consent}
-                onPress={() => {
-                  setConsent(!consent);
-                  setConsentWarn(false);
-                }}
+                onPress={() => setConsent(!consent)}
               >
                 {CONSENT}
               </Tick>
@@ -931,6 +1062,8 @@ export default function LiveS2Login() {
 
 const styles = StyleSheet.create({
   link: { paddingVertical: 10 },
+  number: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 28, color: C.navy },
+  numberLink: { paddingVertical: 6 },
   dots: { marginTop: 16 },
   dot: { flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
   loading: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48 },

@@ -25,17 +25,20 @@ describe('connected People for your vacancy (LiveB3People)', () => {
   it('shows the server\'s people for that vacancy with only what it sent, and opens one', async () => {
     const api = fakeApi({
       ...base,
-      suitablePeople: async () => peoplePage([suitablePerson(), suitablePerson({ ref: 'ref-2', firstName: 'Mohan', age: null, yearsExperience: 0, languages: [], distanceKm: null, shift: null, interest: 'both' })]),
+      suitablePeople: async () => peoplePage([suitablePerson(), suitablePerson({ ref: 'ref-2', firstName: 'Mohan', age: null, yearsExperience: 0, languages: [], distanceKm: null, shift: null, interest: 'other_side' })]),
     });
     await show(api);
     const first = await screen.findByTestId('b3-person-ref-1');
     expect(api.suitablePeople.mock.calls).toEqual([['p-biz', 'v-1', 1]]);
     expect(first).toHaveTextContent(/Deepa, 33.*Housekeeping · 5 years of work.*Speaks Kannada, Tamil.*2.3 km away.*Night shift/);
     const second = screen.getByTestId('b3-person-ref-2');
-    expect(second).toHaveTextContent(/Mohan.*Both said yes.*New to this work/);
+    expect(second).toHaveTextContent(/Mohan.*Wants this job.*New to this work/);
     expect(second).not.toHaveTextContent(/km|shift|Speaks|null/);
     expect(screen.getByTestId('b3-count')).toHaveTextContent('2 people suit this vacancy');
-    expect(await screen.findByText('Housekeeping · VC-00018')).toBeTruthy();
+    expect(await screen.findByText('Job seekers for your Housekeeping vacancy')).toBeTruthy();
+    // Who already wants this job stands first.
+    const page = JSON.stringify(screen.toJSON());
+    expect(page.indexOf('b3-person-ref-2')).toBeLessThan(page.indexOf('b3-person-ref-1'));
     // Nothing of the sample: its people, pay, photos or money.
     for (const sample of [/JP Nagar/, /₹/, /Aadhaar/, /photo/i, /Verified/i, /WhatsApp/, /Ready to talk/]) expect(screen.queryByText(sample)).toBeNull();
     await fireEvent.press(first);
@@ -61,11 +64,14 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     expect(screen.getByTestId('b3-person-ref-1')).toBeTruthy();
   });
 
-  it('more than one open vacancy: the box in the header leads to another one', async () => {
-    const two = hiringAnswer();
-    await show(fakeApi({ ...base, suitablePeople: async () => peoplePage(), hiring: async () => ({ ...two, vacancies: [...two.vacancies, { ...two.vacancies[0]!, id: 'v-3', code: 'VC-00019', trade: 'Waiter' }] }) }));
-    await fireEvent.press(await screen.findByTestId('b3-change'));
-    expect(router.replace).toHaveBeenCalledWith('/v2/B3People');
+  it('both said yes: that person is under Interviews, not here a second time', async () => {
+    await show(fakeApi({ ...base, suitablePeople: async () => peoplePage([suitablePerson(), suitablePerson({ ref: 'ref-2', firstName: 'Mohan', interest: 'both' })]) }));
+    expect(await screen.findByTestId('b3-person-ref-1')).toBeTruthy();
+    expect(screen.queryByTestId('b3-person-ref-2')).toBeNull();
+    expect(screen.getByTestId('b3-count')).toHaveTextContent('1 person suits this vacancy');
+    expect(screen.getByTestId('b3-agreed')).toHaveTextContent(/1 person also said yes.*See them under Interviews/);
+    await fireEvent.press(screen.getByTestId('b3-agreed'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/B5Hiring');
   });
 
   it('"Show more people" asks for the next page', async () => {
@@ -77,17 +83,28 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     expect(screen.queryByTestId('b3-more')).toBeNull();
   });
 
-  it('with no vacancy it asks which open one, when there is more than one', async () => {
+  it('always people, never a list of vacancies: it opens on the vacancy most people want, and the buttons change it', async () => {
     searchParams.current = {};
     const two = hiringAnswer();
-    const api = fakeApi({ ...base, hiring: async () => ({ ...two, vacancies: [...two.vacancies, { ...two.vacancies[0]!, id: 'v-3', code: 'VC-00019', trade: 'Waiter' }] }) });
+    const api = fakeApi({
+      ...base,
+      hiring: async () => ({ ...two, vacancies: [...two.vacancies, { ...two.vacancies[0]!, id: 'v-3', code: 'VC-00019', trade: 'Waiter' }] }),
+      home: async () => bizHome({ vacancies: [{ id: 'd-1', code: null, trade: 'Cook', openings: 1, status: 'draft', belowLegalMinimum: false }] }),
+      peopleCounts: async () => [{ vacancyId: 'v-1', suit: 5, theyInterested: 0, youInterested: 0, both: 0 }, { vacancyId: 'v-3', suit: 2, theyInterested: 1, youInterested: 0, both: 0 }],
+      suitablePeople: async (_p: string, v: string) => peoplePage([suitablePerson({ ref: `of-${v}` })]),
+    });
     await show(api);
-    expect(await screen.findByTestId('b3-pick-v-1')).toHaveTextContent(/Housekeeping.*VC-00018 · 1 of 2 filled/);
-    // The closed one is not offered, and nobody is asked for yet.
-    expect(screen.queryByTestId('b3-pick-v-2')).toBeNull();
-    expect(api.suitablePeople).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('b3-person-of-v-3')).toBeTruthy();
+    expect(screen.getByTestId('b3-pick-v-1')).toHaveTextContent('Housekeeping · 5');
+    expect(screen.getByTestId('b3-pick-v-3')).toHaveTextContent('Waiter · 2');
+    expect(screen.queryByTestId('b3-pick-v-2')).toBeNull(); // the closed one
     await fireEvent.press(screen.getByTestId('b3-pick-v-1'));
-    expect(router.push).toHaveBeenCalledWith('/v2/B3People?vacancyId=v-1');
+    expect(await screen.findByTestId('b3-person-of-v-1')).toBeTruthy();
+    // Not live: only that, and nobody of another vacancy under it.
+    await fireEvent.press(screen.getByTestId('b3-pick-d-1'));
+    expect(await screen.findByTestId('b3-draft')).toHaveTextContent(/Your Cook vacancy is not live yet/);
+    expect(screen.queryByTestId('b3-person-of-v-1')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('one open vacancy: straight to its people, nothing to pick', async () => {
@@ -96,13 +113,13 @@ describe('connected People for your vacancy (LiveB3People)', () => {
     await show(api);
     expect(await screen.findByTestId('b3-person-ref-1')).toBeTruthy();
     expect(api.suitablePeople.mock.calls).toEqual([['p-biz', 'v-1', 1]]);
-    expect(screen.queryByText('For which vacancy?')).toBeNull();
+    expect(screen.queryByTestId('b3-vacancies')).toBeNull();
   });
 
-  it('a vacancy the business has not opened yet: it says so and leads to opening it, never "Open"', async () => {
+  it('a vacancy that is not live: it says that no one can see it and leads to making it live', async () => {
     searchParams.current = {};
     await show(fakeApi({ ...base, hiring: async () => hiringAnswer({ vacancies: [] }), home: async () => bizHome({ vacancies: [{ id: 'd-1', code: null, trade: 'Cook', openings: 1, status: 'draft', belowLegalMinimum: true }] }) }));
-    expect(await screen.findByTestId('b3-draft')).toHaveTextContent(/Your Cook vacancy is not open yet/);
+    expect(await screen.findByTestId('b3-draft')).toHaveTextContent(/Your Cook vacancy is not live yet.*No one can see it/);
     await fireEvent.press(screen.getByTestId('b3-draft-go'));
     expect(router.push).toHaveBeenCalledWith('/v2/B8Setup?open=1');
   });
@@ -110,17 +127,15 @@ describe('connected People for your vacancy (LiveB3People)', () => {
   it('with no open vacancy it says so and leads to adding one', async () => {
     searchParams.current = {};
     await show(fakeApi({ ...base, hiring: async () => hiringAnswer({ vacancies: [] }) }));
-    expect(await screen.findByTestId('b3-no-vacancy')).toHaveTextContent(/You have no open vacancy/);
+    expect(await screen.findByTestId('b3-no-vacancy')).toHaveTextContent(/Tell us who you need/);
     await fireEvent.press(screen.getByTestId('b3-add'));
     expect(router.push).toHaveBeenCalledWith('/v2/B8Setup?add=1');
-    await fireEvent.press(screen.getByTestId('b3-hiring'));
-    expect(router.push).toHaveBeenCalledWith('/v2/B5Hiring');
   });
 
   it('switched off in the config: an honest empty state, never "coming soon", and no list is asked for', async () => {
     const api = fakeApi({ config: configWith(undefined) });
     await show(api);
-    expect(await screen.findByTestId('b3-soon')).toHaveTextContent(/No people to look through yet.*People who suit your vacancies will show here.*under Hiring/);
+    expect(await screen.findByTestId('b3-soon')).toHaveTextContent(/People who suit you will show here.*We look for people for your vacancies.*under Interviews/);
     expect(screen.queryByText(/coming soon/i)).toBeNull();
     expect(api.suitablePeople).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('b3-soon-hiring'));
@@ -139,12 +154,12 @@ describe('connected People for your vacancy (LiveB3People)', () => {
   });
 
   it.each<[PeopleWaiting, RegExp, string]>([
-    ['not_confirmed', /This vacancy is not confirmed yet/, '/v2/Q6Vacancy?vacancyId=v-1'],
+    ['not_confirmed', /This vacancy is not live yet.*No one can see it/, '/v2/B8Setup?open=1'],
     ['not_approved', /People are not showing for this vacancy right now/, '/v2/B8Setup'],
     ['fee_due', /People are not showing for this vacancy right now/, '/v2/X2Help'],
     ['paused', /People are not showing for your business right now/, '/v2/X2Help'],
-    ['full', /This vacancy is full/, '/v2/B5Hiring'],
-    ['closed', /This vacancy is closed/, '/v2/B5Hiring'],
+    ['full', /This vacancy is full/, '/v2/B8Setup'],
+    ['closed', /This vacancy is closed/, '/v2/B8Setup'],
     ['other', /People are not showing for this vacancy right now/, '/v2/X2Help'],
   ])('waiting "%s" says why in plain words and leads on', async (waiting, words, route) => {
     await show(fakeApi({ ...base, suitablePeople: async () => peoplePage([], { waiting }) }));
@@ -164,7 +179,7 @@ describe('connected People for your vacancy (LiveB3People)', () => {
 
   it('no one suits, a vacancy that is not there, and a list that did not load', async () => {
     const empty = await show(fakeApi({ ...base, suitablePeople: async () => peoplePage([]) }));
-    expect(await screen.findByTestId('b3-empty')).toHaveTextContent(/No one suits this vacancy right now/);
+    expect(await screen.findByTestId('b3-empty')).toHaveTextContent(/No one suits this vacancy yet/);
     await empty.unmount();
 
     const missing = await show(fakeApi({ ...base, suitablePeople: jest.fn().mockRejectedValue(refused(404, { code: 'VACANCY_NOT_FOUND' })) }));

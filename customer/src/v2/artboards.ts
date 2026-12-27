@@ -2,7 +2,7 @@
  * Every artboard of the design "Laboura app redesign prototype" (25 Dec 2026), and the screen and
  * starting state that draws it. Made from the design's own index; screens added after it say so.
  */
-export const V2_SCREENS = ['S1Welcome', 'S2Login', 'X1Alerts', 'X2Help', 'Q1Payment', 'Q2Problems', 'Q3InterviewIssues', 'Q4Appeal', 'Q6Vacancy', 'J0Details', 'J1Register', 'J9Verify', 'J9jOtherID', 'J2Home', 'J2fSalaryNudge', 'J3Jobs', 'J4Job', 'J5Requests', 'J6Interview', 'J7MyJobs', 'J8Me', 'P1Pay', 'B1Register', 'B8Setup', 'B2Home', 'B3People', 'B4Candidate', 'B5Hiring', 'B6Staff', 'B7Account', 'R1Register', 'R5Ready', 'R2Home', 'R3Refer', 'R4Payouts', 'R6Me', 'X3Delete', 'X4Privacy'] as const;
+export const V2_SCREENS = ['S1Welcome', 'S2Login', 'X1Alerts', 'X2Help', 'X5Chat', 'Q1Payment', 'Q2Problems', 'Q3InterviewIssues', 'Q4Appeal', 'Q6Vacancy', 'J0Details', 'J1Register', 'J9Verify', 'J9jOtherID', 'J2Home', 'J2fSalaryNudge', 'J3Jobs', 'J4Job', 'J5Requests', 'J6Interview', 'J7MyJobs', 'J8Me', 'P1Pay', 'B1Register', 'B8Setup', 'B2Home', 'B3People', 'B4Candidate', 'B5Hiring', 'B6Staff', 'B7Account', 'R1Register', 'R5Ready', 'R2Home', 'R3Refer', 'R4Payouts', 'R6Me', 'X3Delete', 'X4Privacy'] as const;
 
 export type V2Route = (typeof V2_SCREENS)[number];
 
@@ -26,6 +26,7 @@ export const ARTBOARDS: readonly Artboard[] = [
   { name: 'S2e_Return', screen: 'S2Login', params: { mode: 'Returning user' }, title: 'Next time · Log in with PIN or fingerprint', page: 'start' },
   { name: 'X1Alerts', screen: 'X1Alerts', params: {}, title: '1 · Notifications', page: 'shared' },
   { name: 'X2Help', screen: 'X2Help', params: {}, title: '2 · Help and talk to Laboura', page: 'shared' },
+  { name: 'X5Chat', screen: 'X5Chat', params: {}, title: '3 · Chat with Laboura', page: 'shared' },
   { name: 'Q1Payment', screen: 'Q1Payment', params: {}, title: '2 · Payment: pending, failed, paid', page: 'states' },
   { name: 'Q2Problems', screen: 'Q2Problems', params: {}, title: '1 · Sign-up problems: offline, ID, selfie, under 18, duplicate, stopped', page: 'states' },
   { name: 'Q3InterviewIssues', screen: 'Q3InterviewIssues', params: {}, title: '3 · Interview day: safety, cancelled, closed', page: 'states' },

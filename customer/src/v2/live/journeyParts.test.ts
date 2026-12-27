@@ -100,8 +100,8 @@ describe('the words of a journey (journeyParts)', () => {
 
   it('an empty page is calm on every server: nothing waits for a sign-up step and no fee is named', () => {
     const empty = waitingOf(jsHome());
-    expect(empty).toEqual({ paused: false, title: 'No interview yet', body: 'When a business wants to meet you, it shows here.', checks: 'Your permission, photo and ID check' });
-    expect(waitingOf(jsHome(), true).body).toBe('Say Interested in jobs you like. When the business says yes too, the next step shows here.');
+    expect(empty).toEqual({ paused: false, title: 'No interview yet', body: 'When a business wants to meet you, we show it here first.', checks: 'Your permission, photo and ID check' });
+    expect(waitingOf(jsHome(), true).body).toBe('Like a job? Tap Interested. When the business says yes too, you fix the interview here.');
     expect(waitingOf(runningJsHome()).checks).toBeNull();
     expect(waitingOf(null)).toMatchObject({ paused: false, title: 'No interview yet', checks: null });
     for (const home of [jsHome(), runningJsHome(), null]) for (const on of [true, false]) expect(JSON.stringify(waitingOf(home, on))).not.toMatch(/fee|pay|₹|sign-up|still to do/i);

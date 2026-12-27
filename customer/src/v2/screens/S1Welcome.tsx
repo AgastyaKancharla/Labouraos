@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts } from '@/theme';
 import { isV2Connected } from '../connected';
 import { FILM_WORDS, filmLang } from '../data/howItWorks';
@@ -29,8 +30,8 @@ const LANGS: readonly { n: string; en: string }[] = [
 
 const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = [
   { t: 'Free to join and look around', s: 'You pay only when an interview is ready for you.', bg: C.gold, icon: ic.rupee },
-  { t: 'Checked before an interview', s: 'Workers show a government ID and a live selfie. Shops are checked too.', bg: C.cyan, icon: ic.shield },
-  { t: 'Never pay anyone outside the app', s: 'Anyone who asks is not from Laboura.', bg: '#FFB27A', icon: ic.warn },
+  { t: 'Checked before an interview', s: 'We check the worker\'s ID and the shop before they meet.', bg: C.cyan, icon: ic.shield },
+  { t: 'Your number stays private', s: 'We never show it to the other side.', bg: '#FFB27A', icon: ic.warn },
 ];
 
 /** The paler blue-white of the small lines on this dark page. */
@@ -38,17 +39,18 @@ const PALE = '#C4D8F7';
 
 /** The first screen: choose a language, then the welcome page. Its own dark-blue full page, no header. */
 function SampleS1Welcome() {
+  const insets = useSafeAreaInsets();
   const nav = useNav();
   const p = useParams();
   const { set } = useV2();
   const [lang, setLang] = useState('हिन्दी');
   const [step, setStep] = useState<'lang' | 'welcome'>(p.step === 'welcome' ? 'welcome' : 'lang');
   const [film, setFilm] = useState(false);
-  /** The film plays in English, Hindi or Kannada; any other language picked gets the English one for now. */
+  /** The film plays in the app's six languages; any other language picked gets the English one for now. */
   const filmIn = filmLang(lang);
 
   return (
-    <View style={styles.app} testID="s1-welcome">
+    <View style={[styles.app, { paddingBottom: insets.bottom }]} testID="s1-welcome">
       <FitScroll style={styles.fill} contentStyle={styles.page} grow testID="s1-body">
         <Row>
           <Logo size={64} />
@@ -107,7 +109,7 @@ function SampleS1Welcome() {
             <Text accessibilityRole="header" style={styles.h1Big}>
               {'Verified workers.\nReal jobs nearby.'}
             </Text>
-            <Text style={styles.leadBig}>For businesses that need staff, and for people who want work.</Text>
+            <Text style={styles.leadBig}>Laboura brings workers and businesses together, and stays with you till the interview.</Text>
             <Pressable onPress={() => setFilm(true)} accessibilityRole="button" testID="s1-video" style={styles.video}>
               <View style={styles.play}>
                 <Icon d="M8 5v14l11-7z" size={22} color={C.blue} fill />

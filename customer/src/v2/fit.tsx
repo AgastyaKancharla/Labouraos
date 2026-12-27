@@ -26,8 +26,14 @@ export const scroll = { up: (scroller: Scroller | null) => scroller?.scrollTo({ 
 type Spot = ComponentRef<typeof View>;
 const Reveal = createContext<(spot: Spot) => void>(() => {});
 
+/**
+ * How a page marks what still needs an answer: false, or how many times the person tapped the button without it. A new tap
+ * brings the first marked box into sight again.
+ */
+export type Marked = boolean | number;
+
 /** Brings a box that still needs an answer into sight the moment it is marked; of several, the first one on the page. */
-export function useShowWhen(marked: boolean) {
+export function useShowWhen(marked: Marked) {
   const spot = useRef<Spot>(null);
   const reveal = useContext(Reveal);
   useEffect(() => {
@@ -61,6 +67,8 @@ interface FitScrollProps {
   contentStyle?: StyleProp<ViewStyle>;
   /** The content is at least as tall as the phone, so a `flex: 1` spacer inside it pushes the last buttons down. */
   grow?: boolean;
+  /** Short content stands a little above the middle of the free room; content that fills the phone starts at the top as always. */
+  middle?: boolean;
   /** A tall page top (the home's ID card) that moves away with the page, so it never eats a small phone's room. */
   top?: ReactNode;
   testID?: string;
@@ -71,7 +79,7 @@ interface FitScrollProps {
  * The scrolling body of a screen. It measures the phone's room and the content's own height (the content is always
  * laid out at its full size, so the measure never depends on the shrink), and shrinks the picture when it nearly fits.
  */
-export function FitScroll({ page = '', style, contentStyle, grow, top, testID, children }: FitScrollProps) {
+export function FitScroll({ page = '', style, contentStyle, grow, middle = false, top, testID, children }: FitScrollProps) {
   const scroller = useRef<Scroller>(null);
   const toTop = useCallback(() => scroll.up(scroller.current), []);
   const shown = useRef(page);
@@ -140,6 +148,7 @@ export function FitScroll({ page = '', style, contentStyle, grow, top, testID, c
   const room = top ? view.h - above : view.h;
   const scale = fitScale(content, room);
   const shrunk = scale < 1;
+  const free = middle && content > 0 ? Math.max(0, room - content) : 0;
   return (
     <ScrollView ref={scroller} style={style} onLayout={onView} onScroll={onScroll} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" testID={testID}>
       {top ? <View collapsable={false} onLayout={onTop}>{top}</View> : null}
@@ -148,7 +157,7 @@ export function FitScroll({ page = '', style, contentStyle, grow, top, testID, c
         their look only while the page is shrunk, so a page that starts or stops shrinking (an error line comes or goes under
         a box) would move every box to a new parent, and the box being typed in would lose the keyboard after one letter.
       */}
-      <View collapsable={false} style={shrunk ? { height: Math.floor(content * scale), overflow: 'hidden' } : null}>
+      <View collapsable={false} style={shrunk ? { height: Math.floor(content * scale), overflow: 'hidden' } : free > 40 ? { marginTop: Math.round(free * 0.4) } : null}>
         <View
           collapsable={false}
           onLayout={onContent}

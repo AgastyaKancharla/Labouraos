@@ -285,7 +285,7 @@ function LeadList({ leads }: { leads: readonly ReferralLead[] }) {
       <Sec title="People you sent" />
       {leads.length === 0 ? (
         <Txt v="note" testID="r3-leads-none">
-          You have not sent anyone yet.
+          Know someone who needs work? Send us their number.
         </Txt>
       ) : (
         <>

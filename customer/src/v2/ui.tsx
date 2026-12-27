@@ -4,7 +4,7 @@
  * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
  * Screens use these and never raw colours or font names.
  */
-import { Children, isValidElement, useContext, type ReactNode } from 'react';
+import { Children, isValidElement, useContext, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
 import {
   Alert,
   Image,
@@ -28,9 +28,13 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
 import { Tight, useKeyboardRoom } from './keyboard';
-import { FitScroll, useShowWhen } from './fit';
+import { FitScroll, useShowWhen, type Marked } from './fit';
 import { t2, tallScript, trText } from './i18n';
+import { strongParts } from './i18n/emphasis';
+import { ContactDot } from './live/ContactDot';
 import { useNav, type V2Params, type V2Route } from './nav';
+
+export type { Marked } from './fit';
 
 const logoMark = require('../../assets/logo-mark.png');
 
@@ -224,6 +228,14 @@ export function tall(lineHeight: number): TextStyle | null {
   return tallScript() ? { lineHeight: Math.round(lineHeight * 1.18) } : null;
 }
 
+/** The words of a <Txt> in the app's language, the few that matter most bold: navy on a page, white on the blue top. */
+function weighted(children: ReactNode, muted: boolean | undefined, color: string | undefined): ReactNode {
+  const cut = typeof children === 'string' ? strongParts(children, t2(children)) : null;
+  if (!cut) return trText(children);
+  const ink = color === C.onHeader || color === C.onHero ? C.white : muted ? C.navy : undefined;
+  return [cut[0], <Text key="strong" style={[{ fontFamily: fonts.body700 }, ink ? { color: ink } : null]}>{cut[1]}</Text>, cut[2]];
+}
+
 export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, testID, children }: TxtProps) {
   return (
     <Text
@@ -244,7 +256,7 @@ export function Txt({ v = 'body', muted, center, color, w, size, style, numberOf
         style,
       ]}
     >
-      {trText(children)}
+      {weighted(children, muted || v === 'note', v === 'hs' ? C.onHero : color)}
     </Text>
   );
 }
@@ -312,6 +324,8 @@ interface HeaderProps {
   backTo?: V2Route;
   backParams?: V2Params;
   onBack?: () => void;
+  /** The page name stays on the logo's line although there are buttons on the right too: for a short name. */
+  inline?: boolean;
   /** Buttons on the top row, left of the logo (`.ib` buttons, a "Need help?" link). */
   right?: ReactNode;
   /** Buttons on the top row, next to the back button. */
@@ -324,7 +338,7 @@ interface HeaderProps {
 }
 
 /** `.hd` + `.sw`: the blue header with the Laboura mark, and the stripe under it. */
-export function Header({ title, sub, kicker, back, backTo, backParams, onBack, right, left, progress, logo = true, children }: HeaderProps) {
+export function Header({ title, sub, kicker, inline = false, back, backTo, backParams, onBack, right, left, progress, logo = true, children }: HeaderProps) {
   const nav = useNav();
   const goBack = onBack ?? (backTo ? () => nav.go(backTo, backParams) : nav.back);
   if (useContext(Tight)) {
@@ -341,27 +355,26 @@ export function Header({ title, sub, kicker, back, backTo, backParams, onBack, r
       </LinearGradient>
     );
   }
+  // The page name stands on the logo's own line, as in the design: no empty blue above it (owner, 26 Dec 2026).
+  const beside = title !== undefined && !kicker && !left && (!right || inline);
+  const name = title ? (
+    <Text accessibilityRole="header" style={[styles.h1, tall(28), beside ? styles.h1Beside : { marginTop: 8 }]}>
+      {t2(title)}
+    </Text>
+  ) : null;
   return (
     <View>
       <LinearGradient colors={[C.blue, C.blueDark]} style={styles.hd}>
-        <Between>
-          <Row gap={8}>
-            {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
-            {left}
-          </Row>
-          <Row gap={8}>
-            {right}
-            {logo ? <Logo /> : null}
-          </Row>
-        </Between>
-        {kicker ? <Txt v="kicker" style={{ marginTop: 12 }}>{kicker}</Txt> : null}
-        {title ? (
-          <Text accessibilityRole="header" style={[styles.h1, tall(28), { marginTop: kicker ? 2 : 12 }]}>
-            {t2(title)}
-          </Text>
-        ) : null}
+        <Row gap={10}>
+          {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
+          {left ? <Row gap={8}>{left}</Row> : null}
+          {beside ? name : kicker ? <Txt v="kicker" style={styles.h1Beside}>{kicker}</Txt> : <View style={styles.h1Beside} />}
+          {right}
+          {logo ? <Logo /> : null}
+        </Row>
+        {beside ? null : name}
         {sub ? <Txt v="tiny" color={C.onHeader} style={{ marginTop: 4 }}>{sub}</Txt> : null}
-        {typeof progress === 'number' ? <Bar pct={progress} on="header" style={{ marginTop: 12 }} /> : null}
+        {typeof progress === 'number' ? <Bar pct={progress} on="header" style={{ marginTop: 10 }} /> : null}
         {children}
       </LinearGradient>
       <Swoosh />
@@ -382,6 +395,8 @@ interface ScreenProps {
   page?: string | number;
   /** A page that must be seen whole, like the PIN keys: on a short phone its top is one small line. */
   whole?: boolean;
+  /** A short page with one question and nothing to type: it stands in the middle (owner, 26 Dec 2026). A longer one scrolls as always. */
+  middle?: boolean;
   /** Page colour; the design's light blue unless given. */
   bg?: string;
   testID?: string;
@@ -395,7 +410,7 @@ export const SHORT_PHONE = 720;
  * `.app` + `.body`: one phone screen. The body scrolls; header, footer and tabs stay. A body that is only a little
  * taller than the phone shrinks to fit instead of scrolling for one last line (see fit.tsx).
  */
-export function Screen({ header, footer, tabs, sheet, page = '', whole = false, bg = C.page, testID, children }: ScreenProps) {
+export function Screen({ header, footer, tabs, sheet, page = '', whole = false, middle = false, bg = C.page, testID, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   // A new title is a new step (sign-up, log in), so the page opens at its top.
   const props = isValidElement<{ title?: unknown; children?: ReactNode }>(header) ? header.props : null;
@@ -414,6 +429,7 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
         page={`${title}|${page}`}
         style={{ flex: 1 }}
         contentStyle={[styles.body, { paddingBottom: pad }]}
+        middle={middle && keyboard === 'closed'}
         testID={testID ? `${testID}-body` : undefined}
       >
         {children}
@@ -616,13 +632,18 @@ export function BigIcon({ bg, d, color, children }: { bg: string; d?: string; co
 }
 
 /** The grey head-and-shoulders picture that stands for a person's photo. */
-export function Avatar({ w = 56, h = 56, radius = 16, bg = '#CFE4FF', fg = '#7FA6DC', ring, style }: { w?: number; h?: number; radius?: number; bg?: string; fg?: string; ring?: string; style?: StyleProp<ViewStyle> }) {
+export function Avatar({ w = 56, h = 56, radius = 16, bg = '#CFE4FF', fg = '#7FA6DC', ring, uri, style }: { w?: number; h?: number; radius?: number; bg?: string; fg?: string; ring?: string; /** The person's own photo; the drawn figure stays when there is none or it does not load. */ uri?: string | null; style?: StyleProp<ViewStyle> }) {
+  const [broken, setBroken] = useState<string | null>(null);
   return (
     <View style={[{ width: w, height: h, borderRadius: radius, backgroundColor: bg, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }, ring ? { borderWidth: 3, borderColor: ring } : null, style]}>
-      <Svg width={w * 0.86} height={h * 0.8} viewBox="0 0 24 27" accessibilityElementsHidden importantForAccessibility="no">
-        <Circle cx={12} cy={9} r={5} fill={fg} />
-        <Path d="M2 27c1-6 5-9 10-9s9 3 10 9z" fill={fg} />
-      </Svg>
+      {uri && broken !== uri ? (
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBroken(uri)} accessibilityIgnoresInvertColors testID="own-photo" />
+      ) : (
+        <Svg width={w * 0.86} height={h * 0.8} viewBox="0 0 24 27" accessibilityElementsHidden importantForAccessibility="no">
+          <Circle cx={12} cy={9} r={5} fill={fg} />
+          <Path d="M2 27c1-6 5-9 10-9s9 3 10 9z" fill={fg} />
+        </Svg>
+      )}
     </View>
   );
 }
@@ -813,7 +834,24 @@ export function Stepper({ value, unit, onDown, onUp, downLabel = 'Less', upLabel
   );
 }
 
+/**
+ * A question that still needs an answer turns red (owner, 27 Dec 2026: "just make the boxes which need to be filled red").
+ * This is the frame for a question answered with chips, pictures or a list; a box to type in turns red by itself (`bad`).
+ */
+export function Need({ on, gap = 10, children, testID }: { on: Marked; gap?: number; children?: ReactNode; testID?: string }) {
+  const spot = useShowWhen(on);
+  return (
+    <View ref={spot} collapsable={false} style={[{ gap }, on ? styles.need : null]} accessibilityLabel={on ? t2('This still needs an answer') : undefined} testID={on ? testID : undefined}>
+      {children}
+    </View>
+  );
+}
+
 interface InputProps {
+  /** Still needs an answer: the box is red. */
+  bad?: Marked;
+  /** Typed, but it cannot be right: a few words under the red box. */
+  wrong?: string | null;
   /** The label above the field (`.lbl`). */
   label?: string;
   value: string;
@@ -828,19 +866,25 @@ interface InputProps {
   secure?: boolean;
   maxLength?: number;
   onFocus?: () => void;
+  /** The field itself, for a page that moves on to it by itself. */
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
   testID?: string;
 }
 
 /** `.inp` with its `.lbl`. */
-export function Input({ label, value, onChangeText, placeholder, keyboardType, prefix, readOnly, multiline, secure, maxLength, onFocus, testID }: InputProps) {
+export function Input({ label, value, onChangeText, placeholder, keyboardType, prefix, readOnly, multiline, secure, maxLength, onFocus, inputRef, bad = false, wrong = null, testID }: InputProps) {
+  const red = Boolean(bad) || wrong !== null;
+  const spot = useShowWhen(bad);
   return (
-    <Col gap={6}>
-      {label ? <Txt v="lbl">{label}</Txt> : null}
-      <View style={[styles.inp, readOnly ? { backgroundColor: C.soft } : null, multiline ? { height: 110, alignItems: 'flex-start', paddingVertical: 10 } : null]}>
+    <View ref={spot} collapsable={false} style={{ gap: 6 }}>
+      {label ? <Txt v="lbl" color={red ? C.redText : undefined}>{label}</Txt> : null}
+      <View testID={red && testID ? `${testID}-red` : undefined} style={[styles.inp, readOnly ? { backgroundColor: C.soft } : null, multiline ? { height: 110, alignItems: 'flex-start', paddingVertical: 10 } : null, red ? styles.inpRed : null]}>
         {prefix ? <Txt v="small" w={600}>{prefix}</Txt> : null}
         <TextInput
+          ref={inputRef}
           testID={testID}
           accessibilityLabel={label || placeholder ? t2(label ?? placeholder ?? '') : undefined}
+          accessibilityHint={bad ? t2('This still needs an answer') : undefined}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder ? t2(placeholder) : undefined}
@@ -854,16 +898,17 @@ export function Input({ label, value, onChangeText, placeholder, keyboardType, p
           style={{ flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0, textAlignVertical: multiline ? 'top' : 'center' }}
         />
       </View>
-    </Col>
+      {wrong ? <Txt v="tiny" color={C.redText} w={600} testID={testID ? `${testID}-wrong` : undefined}>{wrong}</Txt> : null}
+    </View>
   );
 }
 
 /** A `<select>` of the design: the picked value in a field; a tap shows the choices as chips under it. */
-export function Select({ label, options, value, onChange, open, onToggle }: { label?: string; options: readonly string[]; value: string; onChange: (next: string) => void; open: boolean; onToggle: () => void }) {
+export function Select({ label, options, value, onChange, open, onToggle, bad = false }: { bad?: Marked; label?: string; options: readonly string[]; value: string; onChange: (next: string) => void; open: boolean; onToggle: () => void }) {
   return (
     <Col gap={6}>
-      {label ? <Txt v="lbl">{label}</Txt> : null}
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label ? `${t2(label)}: ${t2(value)}` : t2(value)} style={styles.inp}>
+      {label ? <Txt v="lbl" color={bad ? C.redText : undefined}>{label}</Txt> : null}
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label ? `${t2(label)}: ${t2(value)}` : t2(value)} style={[styles.inp, bad ? styles.inpRed : null]}>
         <Txt v="small" w={500} style={{ flex: 1, fontSize: 16 }}>{value}</Txt>
         <Icon d="M6 9l6 6 6-6" size={18} color={C.grey} />
       </Pressable>
@@ -883,6 +928,17 @@ export function Select({ label, options, value, onChange, open, onToggle }: { la
         </Row>
       ) : null}
     </Col>
+  );
+}
+
+/** The twelve months, three in a row over the whole page: under the Day, Month and Year boxes, not squeezed into the middle one. */
+export function MonthGrid({ months, value, onPick }: { months: readonly string[]; value: string; onPick: (month: string) => void }) {
+  return (
+    <Grid cols={3} gap={8}>
+      {months.map((month) => (
+        <Chip key={month} label={month} on={month === value} onPress={() => onPick(month)} center style={{ alignSelf: 'stretch', paddingHorizontal: 4 }} />
+      ))}
+    </Grid>
   );
 }
 
@@ -1034,25 +1090,32 @@ export interface TabItem {
   label: string;
   d: string;
   to: V2Route;
+  params?: V2Params;
   badge?: string;
 }
+
+/** The last tab of everyone (owner, 27 Dec 2026): answers, the chat and our number, always one tap away. */
+const CONTACT_TAB: TabItem = { key: 'contact', label: 'Contact', d: 'M4 14v-2a8 8 0 0 1 16 0v2M4 13h3v6H5.500A1.500 1.500 0 0 1 4 17.500zM20 13h-3v6h1.500a1.500 1.500 0 0 0 1.500-1.500zM18 19c0 1.700-1.800 2.200-4.500 2.200', to: 'X2Help', params: { tab: '1' } };
 
 export const JS_TABS: readonly TabItem[] = [
   { key: 'home', label: 'Home', d: ic.home, to: 'J2Home' },
   { key: 'jobs', label: 'Jobs', d: ic.search, to: 'J3Jobs' },
   { key: 'interviews', label: 'Interviews', d: ic.chat, to: 'J5Requests', badge: '1' },
   { key: 'me', label: 'Me', d: ic.user, to: 'J8Me' },
+  CONTACT_TAB,
 ];
 export const BIZ_TABS: readonly TabItem[] = [
   { key: 'home', label: 'Home', d: ic.home, to: 'B2Home' },
   { key: 'people', label: 'People', d: ic.users, to: 'B3People' },
-  { key: 'hiring', label: 'Hiring', d: ic.chat, to: 'B5Hiring', badge: '2' },
+  { key: 'hiring', label: 'Interviews', d: ic.cal, to: 'B5Hiring', badge: '2' },
   { key: 'account', label: 'Account', d: ic.user, to: 'B7Account' },
+  CONTACT_TAB,
 ];
 export const REF_TABS: readonly TabItem[] = [
   { key: 'home', label: 'Home', d: ic.home, to: 'R2Home' },
   { key: 'payouts', label: 'Payouts', d: ic.rupee, to: 'R4Payouts' },
   { key: 'me', label: 'Me', d: ic.user, to: 'R6Me' },
+  CONTACT_TAB,
 ];
 
 /**
@@ -1068,7 +1131,7 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
       {tabs.map((tab) => {
         const on = tab.key === active;
         return (
-          <Pressable key={tab.key} onPress={() => nav.replace(tab.to)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t2(tab.label)} style={styles.tab}>
+          <Pressable key={tab.key} onPress={() => nav.replace(tab.to, tab.params)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t2(tab.label)} style={styles.tab}>
             <View style={[styles.tabIcon, on ? { backgroundColor: C.blue100 } : null]}>
               <Icon d={tab.d} size={22} color={on ? C.blue : C.grey} sw={2} />
               {tab.badge && !plain ? (
@@ -1076,8 +1139,9 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
                   <Text style={styles.badgeText}>{tab.badge}</Text>
                 </View>
               ) : null}
+              {tab.key === 'contact' && plain ? <ContactDot /> : null}
             </View>
-            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 12.5, color: on ? C.blue : C.grey }}>{t2(tab.label)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 12.5, color: on ? C.blue : C.grey }}>{t2(tab.label)}</Text>
           </Pressable>
         );
       })}
@@ -1206,11 +1270,12 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
 }
 
 const styles = StyleSheet.create({
-  hd: { paddingTop: 14, paddingHorizontal: 20, paddingBottom: 18 },
+  hd: { paddingTop: 8, paddingHorizontal: 20, paddingBottom: 14 },
   h1: { fontFamily: fonts.display700, fontSize: 22, lineHeight: 28, color: C.white },
+  h1Beside: { flex: 1 },
   body: { paddingTop: 16, paddingHorizontal: 20, gap: 14 },
   cta: { backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, paddingHorizontal: 20, gap: 8 },
-  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 18, padding: 16 },
+  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.white, borderRadius: 18, padding: 16, shadowColor: C.navy, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   cardLift: { borderColor: '#E2E7F3', shadowColor: C.navy, shadowOpacity: 0.09, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   cardFocus: { borderWidth: 2, padding: 15, shadowColor: C.blue, shadowOpacity: 0.16, shadowRadius: 11, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   hero: { borderRadius: 22, padding: 18 },
@@ -1234,6 +1299,8 @@ const styles = StyleSheet.create({
   segBtn: { flex: 1, minWidth: 0, minHeight: 42, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: C.white, shadowColor: C.navy, shadowOpacity: 0.16, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   inp: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.inputLine, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  inpRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },
+  need: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3', borderRadius: 16, padding: 10 },
   tickRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.white },
   tick: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: '#7385A8', backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
   list: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 18, overflow: 'hidden' },
@@ -1241,7 +1308,7 @@ const styles = StyleSheet.create({
   dl: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.page },
   tabbar: { flexDirection: 'row', backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6, paddingHorizontal: 4 },
   tab: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 2 },
-  tabIcon: { paddingVertical: 4, paddingHorizontal: 16, borderRadius: 16 },
+  tabIcon: { paddingVertical: 4, paddingHorizontal: 14, borderRadius: 16 },
   scrim: { flex: 1, backgroundColor: C.scrim, justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 20, maxHeight: '88%', gap: 14 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.inputLine, alignSelf: 'center' },

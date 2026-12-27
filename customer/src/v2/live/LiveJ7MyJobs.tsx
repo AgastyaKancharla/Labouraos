@@ -154,7 +154,7 @@ export default function LiveJ7MyJobs() {
                 <BigTile tone="grey" d={tab === 'joined' ? ic.briefcase : ic.cal} />
                 <Col grow gap={4}>
                   <Txt v="h2">Nothing here yet</Txt>
-                  <Txt v="small" muted>{tab === 'joined' ? 'When you join a job, it shows here.' : tab === 'closed' ? 'Interviews that are over show here, with what came of them.' : 'Every step of your job search will show here.'}</Txt>
+                  <Txt v="small" muted>{tab === 'joined' ? 'When you join a job, it shows here.' : tab === 'closed' ? 'Interviews that are over show here, with what came of them.' : 'We keep every step of your job search here for you.'}</Txt>
                 </Col>
               </Card>
             )

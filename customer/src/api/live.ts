@@ -1,13 +1,6 @@
 import { deviceInfo, installationId } from '@/auth/installation';
-import type { SessionStore } from '@/auth/session';
-import type { ApiClient } from './client';
-import type { CustomerApi } from './customerApi';
-import { isApiError } from './errors';
-import { liveInterestApi } from './interest';
-import { liveMeetingsApi } from './meetings';
-import { liveShopCheckApi } from './shopCheck';
-import { liveBusinessPartnerApi } from './v3b';
-import type { BusinessInterview,
+import { usableAreas } from '@/lib/areaFromLocation';
+import type { ChatPage, MyPermission , BusinessInterview,
   PinStartState,
   Trade,
   BusinessShift,
@@ -20,6 +13,7 @@ import type { BusinessInterview,
   JobSeekerHome,
   KeptItem,
   Language,
+  FoundProfile, Place,
   OtpSent,
   ProfileHome,
   ProfileKind,
@@ -30,6 +24,14 @@ import type { BusinessInterview,
   VacancyStatus,
   VacancySummary,
   LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact, CompanyDetails } from './types';
+import type { SessionStore } from '@/auth/session';
+import type { ApiClient } from './client';
+import type { CustomerApi } from './customerApi';
+import { isApiError } from './errors';
+import { liveInterestApi } from './interest';
+import { liveMeetingsApi } from './meetings';
+import { liveShopCheckApi } from './shopCheck';
+import { liveBusinessPartnerApi } from './v3b';
 import { PIN_PROOF } from './types';
 
 /**
@@ -263,6 +265,7 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
   return {
     kind: 'job_seeker',
     code: w.code ?? null,
+    photoUrl: typeof w.photoUrl === 'string' && w.photoUrl.startsWith('https://') ? w.photoUrl : null,
     firstName: w.firstName ?? '',
     steps: {
       phone: st(steps.phone, 'phone'),
@@ -620,7 +623,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appInterviews?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
+      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appInterviews?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown; chat?: boolean; shopSearch?: boolean; map?: { tiles?: unknown; credit?: unknown; google?: unknown } | null }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -637,6 +640,9 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         smsCodes: c.smsCodes !== false,
         support: toSupport(c.support),
         company: toCompany(c.company),
+        chat: c.chat === true,
+        map: typeof c.map?.tiles === 'string' && c.map.tiles.startsWith('https://') ? { tiles: c.map.tiles, credit: typeof c.map.credit === 'string' ? c.map.credit : '', google: c.map.google === true } : null,
+        shopSearch: c.shopSearch === true,
       };
       return result;
     },
@@ -648,7 +654,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     },
     sendPinCode: async (phone, resendOf) => toOtp(await api.post<WireOtp>('/auth/pin/code/send', { phone, ...(resendOf ? { requestId: resendOf } : {}) }, { auth: false })),
     checkPinCode: async ({ phone, requestId, code }) => {
-      await api.post('/auth/pin/code/check', { phone, requestId, code }, { auth: false });
+      const answer = await api.post<{ found?: (Omit<FoundProfile, 'kind'> & { kind: WireKind })[] }>('/auth/pin/code/check', { phone, requestId, code }, { auth: false });
+      return { found: Array.isArray(answer?.found) ? answer.found.map((item) => ({ ...item, kind: toKind(item.kind) })) : null };
     },
     pinSet: async ({ phone, pin, pinAgain, contactConsent, otpRequestId }) => {
       const session = await api.post<WireSession>('/auth/pin/set', { phone, pin, pinAgain, ...(otpRequestId ? { otpRequestId } : {}), device: await device(), language: await language() }, { auth: false });
@@ -720,10 +727,48 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     },
     // The server names a trade's usual pay marketSalaryMin/MaxPaise and sends no id; the screens read
     // salaryMin/MaxPaise and id (17 Nov: "Usual pay ₹NaN" on Add a vacancy).
+    places: async (query, near) => {
+      const at = near ? `&lat=${near.latitude}&lng=${near.longitude}` : '';
+      try {
+        return (await api.get<{ places?: Place[] }>(`/me/places?q=${encodeURIComponent(query)}${at}`)).places ?? [];
+      } catch (err) {
+        if (isApiError(err) && err.status === 404) return [];
+        throw err;
+      }
+    },
+    chat: () => api.get<ChatPage>('/me/chat'),
+    chatUnread: async () => (await api.get<{ unread: number }>('/me/chat/unread')).unread,
+    sendChat: (message) => api.post<ChatPage>('/me/chat/messages', { ...message }, { timeoutMs: 40_000 }),
+    chatPerson: () => api.post<ChatPage>('/me/chat/person', {}),
+    chatRead: async () => {
+      await api.post('/me/chat/read', {});
+    },
+    chatClose: () => api.post<ChatPage>('/me/chat/close', {}),
+    reportAnswer: (messageId) => api.post<ChatPage>(`/me/chat/messages/${encodeURIComponent(messageId)}/report`, {}),
+    findShops: async (text, sessionToken, near) => {
+      const said = await api.post<{ enabled?: boolean; unavailable?: boolean; suggestions?: { placeId?: unknown; name?: unknown; secondary?: unknown }[] }>('/me/shop-search', { text, sessionToken, ...(near ? { latitude: near.latitude, longitude: near.longitude } : {}) });
+      if (said.enabled !== true || said.unavailable === true) return null;
+      return (said.suggestions ?? []).flatMap((s) => (typeof s.placeId === 'string' && typeof s.name === 'string' ? [{ placeId: s.placeId, name: s.name, area: typeof s.secondary === 'string' ? s.secondary : '' }] : []));
+    },
+    pickShop: async (placeId, sessionToken) => {
+      const s = await api.post<Record<string, unknown>>('/me/shop-search/pick', { placeId, sessionToken });
+      const words = (key: string) => (typeof s[key] === 'string' ? (s[key] as string).trim() : '');
+      if (typeof s.latitude !== 'number' || typeof s.longitude !== 'number') throw new Error('no place');
+      return { latitude: s.latitude, longitude: s.longitude, address: words('address'), shopNumber: words('shopNumber'), street: words('street'), area: words('area'), pincode: words('pincode'), mapsLink: words('mapsLink') };
+    },
+    placesAround: async (point) => {
+      try {
+        return (await api.get<{ areas?: { name: string; km: number }[] }>(`/me/places/around?lat=${point.latitude}&lng=${point.longitude}`)).areas ?? [];
+      } catch (err) {
+        if (isApiError(err) && err.status === 404) return [];
+        throw err;
+      }
+    },
     formOptions: async () => {
       const raw = await api.get<Omit<FormOptions, 'trades'> & { trades?: (Partial<Trade> & { name: string; marketSalaryMinPaise?: number; marketSalaryMaxPaise?: number })[] }>('/me/form-options');
       return {
         ...raw,
+        areas: usableAreas(raw.areas),
         trades: (raw.trades ?? []).map((t) => ({
           ...t,
           id: t.id ?? t.name,
@@ -792,6 +837,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
           ...(f.openingTime ? { openingTime: f.openingTime } : {}),
           ...(f.closingTime ? { closingTime: f.closingTime } : {}),
           noDocuments: f.noDocuments,
+          ...(f.mapsLink ? { mapsLink: f.mapsLink } : {}),
+          ...(f.permissions ? { permissions: f.permissions } : {}),
           ...(f.documents.gstin ? { gstNumber: f.documents.gstin } : {}),
           ...(f.documents.fssai ? { fssaiNumber: f.documents.fssai } : {}),
           ...(f.documents.shopEstablishment ? { shopEstablishmentNumber: f.documents.shopEstablishment } : {}),
@@ -834,6 +881,19 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     signedCopies: async (profileId) => {
       const r = await api.get<{ documents?: { kind: string; title: string; signedAt: string | null; copyUrl?: string | null }[] }>(`${profilePath(profileId)}/documents`);
       return (r.documents ?? []).map((d) => ({ kind: d.kind, title: d.title, signedAt: d.signedAt, copyUrl: d.copyUrl ?? null }));
+    },
+
+    myPermissions: async (profileId) => {
+      try {
+        return (await api.get<{ permissions: MyPermission[] }>(`${profilePath(profileId)}/permissions`)).permissions;
+      } catch (err) {
+        if (isApiError(err) && err.status === 404) return null;
+        throw err;
+      }
+    },
+    setPermission: async (profileId, purpose, given, otp) => {
+      await verifyStepUp('permissions', otp.requestId, otp.code);
+      return (await api.post<{ permissions: MyPermission[] }>(`${profilePath(profileId)}/permissions/${enc(purpose)}`, { given })).permissions;
     },
 
     home: async (profileId) => toHome(await api.get<unknown>(`${profilePath(profileId)}/home`)),

@@ -24,7 +24,7 @@ const ROLE_CARDS: readonly RoleCardData[] = [
   {
     key: 'job',
     t: 'I want a job',
-    s: 'Cook, helper, waiter, driver, cleaner and more',
+    s: 'Find work near you: cook, driver, helper and more',
     tag: 'Free to join',
     bg: C.blue,
     ink: C.blue,
@@ -33,7 +33,7 @@ const ROLE_CARDS: readonly RoleCardData[] = [
   {
     key: 'biz',
     t: 'I need staff',
-    s: 'For your shop, hotel, restaurant or office',
+    s: 'Meet people who suit your shop, hotel or office',
     tag: 'Verified people',
     bg: '#E85D00',
     ink: '#C24E00',
@@ -42,7 +42,7 @@ const ROLE_CARDS: readonly RoleCardData[] = [
   {
     key: 'ref',
     t: 'I want to refer people',
-    s: 'Bring people who need work',
+    s: 'Help someone you know find work, and earn',
     tag: 'Earn ₹150 each',
     bg: '#0E7A55',
     ink: '#0E7A55',
@@ -68,7 +68,7 @@ export function tenDigits(typed: string): string {
   return /^[6-9]\d{9}$/.test(ten) ? ten : '';
 }
 
-const TITLES = ['What are you looking for?', 'Your mobile number', 'Create a PIN'] as const;
+const TITLES = ['How can we help you?', 'Your mobile number', 'Create a PIN'] as const;
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
 
@@ -76,7 +76,7 @@ const FINGERPRINT = 'M7 11a5 5 0 0 1 10 0v2M12 11v5M9.5 13.5c0 3 .7 5.2 2 6.5M14
 const WHATSAPP = 'M4 20l1.3-3.8A8 8 0 1 1 8 19z';
 const BACKSPACE = 'M9 5h11v14H9l-6-7zM13 9.5l5 5M18 9.5l-5 5';
 
-/** `.rolecard`: one big coloured choice of "What are you looking for?". */
+/** `.rolecard`: one big coloured choice of "How can we help you?". */
 function RoleCard({ card, onPress }: { card: RoleCardData; onPress: () => void }) {
   return (
     <Pressable
@@ -221,7 +221,7 @@ function SampleS2Login() {
 
       {s === 1 && !codeStep ? (
         <>
-          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Use your WhatsApp mobile number'}</Txt>
+          <Txt v="big">{returning ? 'Type the number you signed up with' : 'Which number do you use for WhatsApp?'}</Txt>
           <Input label="Mobile number" prefix="+91" value={phone} onChangeText={typePhone} placeholder="10-digit number" keyboardType="number-pad" maxLength={16} testID="s2-phone" />
           {returning ? null : <Row align="flex-start">
             <Tile small tone="green">
@@ -248,10 +248,10 @@ function SampleS2Login() {
         <>
           <Col gap={4}>
             <Txt v="h2" center>
-              {returning ? 'Enter your PIN' : 'Create a 4-digit PIN'}
+              {returning ? 'Enter your PIN' : 'Choose your 4-digit PIN'}
             </Txt>
             <Txt v="small" muted center>
-              {returning ? 'Or use your fingerprint' : 'You will use it to open the app. Keep it secret.'}
+              {returning ? 'Or use your fingerprint' : 'It keeps your account safe. Do not tell it to anyone, not even us.'}
             </Txt>
           </Col>
           <Row gap={12} style={styles.pins}>

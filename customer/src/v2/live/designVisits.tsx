@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Journey, JourneyEntry } from '@/api/types';
 import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Hero, Icon, Li, List, MapBox, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Between, Btn, C, Card, Col, Hero, Icon, Li, List, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { RealMap, type MapPoint } from './RealMap';
 import { OFFER_STEPS, detailsOf, jobLine, leftWords, progressOf, resultDue, statusOf, subLine, type Waiting } from './journeyParts';
 
 /**
@@ -112,7 +113,7 @@ interface VisitCardProps {
 /** The card of one interview, as My jobs and Interviews draw it. */
 export function VisitCard({ pill, tone, when, title, sub, steps, notes = [], hit = false, quiet = false, onPress, testID }: VisitCardProps) {
   return (
-    <Card variant={quiet ? 'flat' : 'plain'} onPress={onPress} style={[styles.visit, { borderLeftColor: quiet ? C.blueLine : C.blue }]} testID={testID}>
+    <Card variant={quiet ? 'flat' : 'plain'} onPress={onPress} testID={testID}>
       <Between style={{ flexWrap: 'wrap' }}>
         <Pill tone={tone}>{pill}</Pill>
         {when ? <Txt v="tiny" muted>{when}</Txt> : null}
@@ -182,8 +183,8 @@ interface PlaceProps {
   name: string;
   address: string | null;
   contact?: string | null;
-  /** The server sent the place on the map. */
-  pin: boolean;
+  /** The place on the map, when the server sent it. */
+  pin: MapPoint | null;
   onDirections?: () => void;
   directionsID?: string;
   /** Next to Directions. */
@@ -194,11 +195,7 @@ interface PlaceProps {
 export function PlaceBlock({ name, address, contact, pin, onDirections, directionsID, beside }: PlaceProps) {
   return (
     <Col gap={8}>
-      {pin && onDirections ? (
-        <Pressable onPress={onDirections} accessibilityRole="button" accessibilityLabel={t2('Directions')}>
-          <MapBox height={120} />
-        </Pressable>
-      ) : null}
+      {pin ? <RealMap at={pin} height={180} label={t2('Map of {area}', { area: name })} /> : null}
       <Txt v="h2">{name}</Txt>
       {address ? <Txt v="small" muted>{asTyped(address)}</Txt> : null}
       {contact ? (
@@ -239,7 +236,7 @@ export function EmptyVisits({ waiting, title, body, testID, children }: { waitin
           </Tile>
           <Col grow gap={2}>
             <Txt v="small" w={700}>{waiting.checks}</Txt>
-            <Txt v="small" muted>Do it now, and no interview has to wait for it</Txt>
+            <Txt v="small" muted>Finish it now and be ready for your first interview</Txt>
           </Col>
           <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} />
         </Card>
@@ -253,6 +250,5 @@ const styles = StyleSheet.create({
   date: { minWidth: 78, minHeight: 82, borderRadius: 18, paddingVertical: 6, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
   step: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   stepBar: { height: 6, borderRadius: 3 },
-  visit: { borderLeftWidth: 6 },
   factValue: { flexShrink: 1, textAlign: 'right', maxWidth: '65%' },
 });

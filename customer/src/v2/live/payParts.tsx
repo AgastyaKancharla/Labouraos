@@ -8,6 +8,7 @@ import { isApiError } from '@/api/errors';
 import { meetingQueryKeys } from '@/api/meetings';
 import { queryKeys } from '@/api/queryClient';
 import { useI18n } from '@/i18n';
+import { isUpiUri } from '@/sheet/links';
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import type { PaymentSummary } from '@/verify/types';
 import { isPayOn, isV2Connected } from '../connected';
@@ -70,6 +71,7 @@ export function UpiCard({ amountPaise, qrSvg, upiUri, payee, checking, onCheck }
   const open = async (uri: string) => {
     setNoUpiApp(false);
     try {
+      if (!isUpiUri(uri)) throw new Error("not a UPI link");
       await Linking.openURL(uri);
     } catch {
       setNoUpiApp(true);

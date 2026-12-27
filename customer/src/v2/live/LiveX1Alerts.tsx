@@ -103,7 +103,9 @@ function jobSeekerScreen(kind: string): V2Route | null {
 function businessScreen(kind: string): V2Route | null {
   const k = kind.toLowerCase();
   if (k.startsWith('interest_')) return 'B3People';
-  if (k.startsWith('interview') || k === 'candidates_shared' || k === 'vacancy_confirmed') return 'B5Hiring';
+  if (k.startsWith('interview') ) return 'B5Hiring';
+  if (k === 'candidates_shared') return 'B3People';
+  if (k === 'vacancy_confirmed') return 'B8Setup';
   if (k.startsWith('joining_') || k === 'claim_decided' || k === 'replacement_found' || k === 'replacement_cancelled') return 'B6Staff';
   return null;
 }
@@ -116,12 +118,15 @@ function partnerScreen(kind: string): V2Route | null {
 
 const OWN_SCREEN: Record<ProfileKind, (kind: string) => V2Route | null> = { job_seeker: jobSeekerScreen, business: businessScreen, referral_partner: partnerScreen };
 
+/** The team answered in the Contact chat: the same page for everyone. */
+export const CHAT_ALERT = 'chat_reply';
+
 /**
  * Where a tap on a message goes: its own remade screen only when that screen is connected, else the
  * home of that kind of profile. A message can never open an address of its own.
  */
 export function alertScreen(kind: string, role: ProfileKind, live: ReadonlySet<V2Route> = LIVE_SCREENS): V2Route {
-  const own = OWN_SCREEN[role](kind);
+  const own = kind.toLowerCase() === CHAT_ALERT ? 'X5Chat' : OWN_SCREEN[role](kind);
   return own && live.has(own) ? own : HOME_SCREEN[role];
 }
 
@@ -184,7 +189,7 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
             <Icon d={ic.bell} size={22} color={tileFg('blue')} sw={2.2} />
           </Tile>
           <Col grow gap={4}>
-            <Txt v="h2" testID="x1-empty">No alerts yet</Txt>
+            <Txt v="h2" testID="x1-empty">You are up to date</Txt>
             <Txt v="small" muted>News about your sign-up and your interviews will come here.</Txt>
           </Col>
         </Card>
@@ -306,7 +311,7 @@ function AlertSwitches({ pushApi, jobs }: { pushApi: PushApi; jobs: boolean }) {
         </Col>
         <Toggle on={s.promotions} onChange={(value) => change('promotions', value)} label="Offers and promotions" />
       </Between>
-      {saveError ? <Txt v="tiny" w={600} color={C.redText} testID="x1-settings-error">Could not save. Please try again.</Txt> : null}
+      {saveError ? <Txt v="tiny" w={600} color={C.redText} testID="x1-settings-error">That did not save. Please try once more.</Txt> : null}
     </Card>
   );
 }

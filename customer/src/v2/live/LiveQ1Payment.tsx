@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
@@ -8,7 +7,7 @@ import type { PaymentsView, ProfileKind, ProfileSummary } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { routes } from '@/navigation/routes';
 import { useCompany } from '@/screens/shared/useCompany';
-import { openSecureSheet } from '@/sheet/openSheet';
+import { openReceiptPage } from '@/sheet/links';
 import { t2, t2Join } from '../i18n';
 import { formatStampIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
@@ -58,15 +57,6 @@ export function refundWords(r: Pick<Refund, 'status' | 'dueBy' | 'paidAt' | 'ref
   return r.status === 'approved' ? { pill: 'Being sent', tone: 'blue', line } : { pill: 'Due to you', tone: 'amber', line };
 }
 
-/** A receipt or invoice: Laboura's own page in the secure sheet, else the browser (as the present Payments screen opens it). */
-async function openPage(url: string): Promise<void> {
-  try {
-    await openSecureSheet(url);
-  } catch {
-    await Linking.openURL(url).catch(() => undefined);
-  }
-}
-
 /** The coloured square in front of a row of money. */
 function MoneyTile({ tone, d }: { tone: Tone; d: string }) {
   return (
@@ -112,8 +102,8 @@ function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: Prof
             </Row>
             {receiptUrl || invoiceUrl ? (
               <Row wrap gap={8}>
-                {receiptUrl ? <Btn label="Receipt" variant="line" size="sm" onPress={() => void openPage(receiptUrl)} testID={`q1-receipt-${p.id}`} /> : null}
-                {invoiceUrl ? <Btn label="Invoice" variant="line" size="sm" onPress={() => void openPage(invoiceUrl)} testID={`q1-invoice-${p.id}`} /> : null}
+                {receiptUrl ? <Btn label="Receipt" variant="line" size="sm" onPress={() => void openReceiptPage(receiptUrl)} testID={`q1-receipt-${p.id}`} /> : null}
+                {invoiceUrl ? <Btn label="Invoice" variant="line" size="sm" onPress={() => void openReceiptPage(invoiceUrl)} testID={`q1-invoice-${p.id}`} /> : null}
               </Row>
             ) : null}
           </Card>

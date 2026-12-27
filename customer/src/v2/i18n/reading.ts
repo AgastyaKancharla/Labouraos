@@ -40,6 +40,9 @@ export function summaryReading(summaryHtml: string | null | undefined): string[]
   return items.length > 0 && items.every((item): item is string => item !== null) ? items : null;
 }
 
+/** What taking a permission back means, in the app's language. */
+export const withdrawalReading = (text: string): string | null => legal(text);
+
 /** A permission in the app's language: its name and what it says; null when either has no reading. */
 export function permissionReading(consent: { title: string; description: string }): { title: string; description: string } | null {
   const title = legal(consent.title);

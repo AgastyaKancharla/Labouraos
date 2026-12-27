@@ -137,7 +137,7 @@ describe('the connected Alerts (LiveX1Alerts)', () => {
   it('an empty inbox says so', async () => {
     const api = fakePushApi();
     await draw(api);
-    expect(await screen.findByTestId('x1-empty')).toHaveTextContent('No alerts yet');
+    expect(await screen.findByTestId('x1-empty')).toHaveTextContent('You are up to date');
     expect(screen.queryByTestId('x1-read-all')).toBeNull();
     expect(screen.queryByTestId('x1-unread')).toBeNull();
     expect(api.markRead).not.toHaveBeenCalled();
@@ -188,7 +188,8 @@ describe('the connected Alerts (LiveX1Alerts)', () => {
     expect(alertScreen('payout_paid', 'referral_partner', jobs)).toBe('R2Home');
     expect(alertScreen('payout_paid', 'referral_partner')).toBe('R4Payouts');
     expect(alertScreen('referral_joined', 'referral_partner')).toBe('R4Payouts');
-    expect(alertScreen('candidates_shared', 'business')).toBe('B5Hiring');
+    expect(alertScreen('candidates_shared', 'business')).toBe('B3People');
+    expect(alertScreen('vacancy_confirmed', 'business')).toBe('B8Setup');
     expect(alertScreen('interview_reminder_soon', 'business')).toBe('B5Hiring');
     expect(alertScreen('joining_confirmed', 'business')).toBe('B6Staff');
     expect(alertScreen('visit_booked', 'business')).toBe('B2Home');

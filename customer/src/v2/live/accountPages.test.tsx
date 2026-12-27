@@ -112,7 +112,7 @@ describe('a page the app does not have (NotYet)', () => {
   it('says so plainly, that nothing was sent or paid, and promises nothing', async () => {
     await render(<NotYet />);
     expect(screen.getByText('This page is not in the app')).toBeTruthy();
-    expect(screen.getByText('Nothing was sent and nothing was paid.')).toBeTruthy();
+    expect(screen.getByText('Do not worry, nothing was sent and nothing was paid.')).toBeTruthy();
     expect(screen.queryByText(/coming soon|still building|yet/i)).toBeNull();
   });
 });

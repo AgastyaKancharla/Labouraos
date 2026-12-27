@@ -43,7 +43,7 @@ describe('Referral partner registration', () => {
     await fireEvent.press(screen.getByTestId('ref-form-next'));
     // Step 3: where you are (the area is needed).
     await fireEvent.press(screen.getByTestId('ref-form-next'));
-    expect(await screen.findByText('Please fill this in.')).toBeTruthy();
+    expect(await screen.findByText('This one is still empty.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('ref-area'));
     await fireEvent.press(screen.getByTestId('ref-area-option-BTM Layout'));
     await fireEvent.press(screen.getByTestId('ref-form-next'));
@@ -79,7 +79,7 @@ describe('Referral partner registration', () => {
     await fireEvent.press(screen.getByTestId('ref-form-next'));
     await fireEvent.press(screen.getByTestId('ref-form-next'));
     expect(screen.getByTestId('ref-biz-type-error')).toBeTruthy();
-    expect(screen.getAllByText('Please fill this in.')).toHaveLength(2);
+    expect(screen.getAllByText('This one is still empty.')).toHaveLength(2);
     await fireEvent.press(screen.getByTestId('ref-biz-type-bakery'));
     await fireEvent.changeText(screen.getByTestId('ref-biz-name'), 'Sri Bakery');
     await fireEvent.press(screen.getByTestId('ref-form-next'));

@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
-import type { DetailsLockReason, FormOptions, ProfileDetails, ProfileKind } from '@/api/types';
+import type { DetailsLockReason, FormOptions, ProfileDetails, ProfileKind, Trade } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { formatClock, todayKeyIst } from '@/components/form';
+import { placeOfArea, readPin } from '@/device/location';
 import { useI18n, type MessageKey } from '@/i18n';
+import { areaFromLocation } from '@/lib/areaFromLocation';
 import { rupees } from '@/lib/money';
 import {
   OTHER_TRADE,
@@ -26,9 +28,11 @@ import { MAX_TRADES } from '@/screens/RegisterJobSeeker/form';
 import { t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Tile, Txt, ic, tileFg } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, Tile, Txt, ic, tileFg } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
 import { SalaryCard } from './designForms';
+import { COMMON_LANGUAGES } from '../data/languages';
+import { LanguagePicker } from './LanguagePicker';
 import { MONTHS, STARTS, TRAVEL_KM, dobKey, dobParts, dobUsable, paiseOf, plainError, rupeesTyped, startChoiceOf, startDate, toggleTrade, tradeLabel } from './jobSeekerForm';
 import { kindOf } from './LiveJ9Verify';
 
@@ -49,6 +53,7 @@ import { kindOf } from './LiveJ9Verify';
 
 // ------------------------------------------------------------------ plain words
 
+import { findWork } from './workSearch';
 const LABEL: Record<string, string> = {
   name: 'Full name',
   dateOfBirth: 'Date of birth',
@@ -111,7 +116,7 @@ export const LOCK_WORDS: Record<DetailsLockReason, string> = {
 };
 
 const PROBLEM: Partial<Record<MessageKey, string>> = {
-  'form.required': 'Please fill this in.',
+  'form.required': 'This one is still empty.',
   'form.pincodeInvalid': 'Type the 6-digit PIN code.',
   'details.emailInvalid': 'Please type a correct email address.',
   'details.under18': 'Laboura can register only people aged 18 and above. Please check the date of birth.',
@@ -124,13 +129,13 @@ const options = (pairs: readonly (readonly [value: string, label: string])[]): K
 
 const GENDERS = options([['male', 'Male'], ['female', 'Female'], ['other', 'Other']]);
 const PERIODS = options([['monthly', 'Each month'], ['daily', 'Each day']]);
-const SHIFTS = options([['day', 'Day'], ['night', 'Night'], ['rotational', 'Changes'], ['any', 'Any shift']]);
+const SHIFTS = options([['day', 'Day'], ['night', 'Night'], ['rotational', 'Rotational'], ['any', 'Any shift']]);
 const JOB_TYPES = options([['full_time', 'Full time'], ['part_time', 'Part time'], ['live_in', 'Stay at the workplace']]);
 const BANDS = options([['1-5', '1-5'], ['6-20', '6-20'], ['21-50', '21-50'], ['51-200', '51-200'], ['200+', '200+']]);
 const DAYS = options([['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']]);
 const ROLES = options([['shop_owner', 'Shop owner'], ['shop_staff', 'Shop staff'], ['auto_driver', 'Auto or cab driver'], ['security_guard', 'Security guard'], ['existing_worker', 'Working person'], ['other', 'Other']]);
 /** The English names the server keeps (the sign-up's list). */
-const LANGUAGES = options(['Kannada', 'Hindi', 'English', 'Tamil', 'Telugu', 'Urdu', 'Malayalam', 'Marathi', 'Bengali', 'Odia'].map((name) => [name, name] as const));
+const LANGUAGES = options([...COMMON_LANGUAGES].map((name) => [name, name] as const));
 const TRAVEL = options([...new Set([2, ...TRAVEL_KM, 30])].sort((a, b) => a - b).map((km) => [String(km), `${km} km`] as const));
 /** The picture beside the title of each part. */
 const SECTION_ICON: Partial<Record<MessageKey, string>> = {
@@ -273,7 +278,17 @@ function DobField({ value, onChange, today }: { value: string; onChange: (key: s
           <Input label="Year" value={parts.year} onChangeText={(text) => change({ ...parts, year: text.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" maxLength={4} testID="j2f-dob-year" />
         </Col>
       </Row>
-      <Select label="Month" options={MONTHS} value={parts.month} onChange={(month) => change({ ...parts, month })} open={open} onToggle={() => setOpen((o) => !o)} />
+      <Select label="Month" options={[]} value={parts.month || 'Choose'} onChange={() => undefined} open={false} onToggle={() => setOpen((o) => !o)} />
+      {open ? (
+        <MonthGrid
+          months={MONTHS}
+          value={parts.month}
+          onPick={(month) => {
+            change({ ...parts, month });
+            setOpen(false);
+          }}
+        />
+      ) : null}
     </Col>
   );
 }
@@ -308,13 +323,14 @@ function TimeSelect({ label, value, from, to, onChange }: { label: string; value
 const WORKS_SHOWN = 20;
 
 /** Up to three kinds of work, each with its years: from the server's list, or typed in the person's own words. */
-function TradesField({ rows, listed, onChange }: { rows: TradeRow[]; listed: readonly string[]; onChange: (rows: TradeRow[]) => void }) {
+function TradesField({ rows, works, onChange }: { rows: TradeRow[]; works: readonly Trade[]; onChange: (rows: TradeRow[]) => void }) {
   const [q, setQ] = useState('');
   const own = q.trim().replace(/\s+/g, ' ');
   const low = own.toLowerCase();
   const full = rows.length >= MAX_TRADES;
   const has = (name: string) => rows.some((row) => tradeLabel(row).toLowerCase() === name.toLowerCase());
-  const hits = listed.filter((name) => (name.toLowerCase().includes(low) || t2(name).includes(low)) && !has(name));
+  const listed = works.map((tr) => tr.name);
+  const hits = findWork(works, own).map((h) => h.trade.name).filter((name) => !has(name));
   const canAddOwn = own.length > 1 && !has(own) && !listed.some((name) => name.toLowerCase() === low || t2(name) === low);
   const add = (next: TradeRow[]) => {
     onChange(next);
@@ -432,6 +448,8 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
   const [refused, setRefused] = useState<DetailsErrors>({});
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [placeNote, setPlaceNote] = useState('');
 
   const draft = edited ?? base;
   const today = todayKeyIst();
@@ -459,6 +477,7 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
     const key = f.type === 'trades' ? Object.keys(errors).find((k) => /^(trades|(trade|tradeOther|years)\d+)$/.test(k)) : f.key;
     const word = key ? errors[key] : undefined;
     if (!key || !word) return null;
+    if (key === 'locality' && word === 'form.required') return 'Pick your area, or tap "Use my location".';
     return key.startsWith('years') && word === 'form.required' ? 'Set the years for each work.' : problemWords(word);
   };
 
@@ -478,6 +497,17 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
     }
     setBusy(true);
     try {
+      // An area that is not in the list: the way to work is measured from it, so its place has to be known.
+      if (kind === 'job_seeker' && 'locality' in changes && base.pin !== null && !('latitude' in changes) && !lists.areas.some((a) => a.name === draft.locality)) {
+        const spot = await placeOfArea(String(draft.locality), String(draft.pincode));
+        if (!spot) {
+          setPlaceNote('We could not find this area. Tap "Use my location", or pick the nearest area from the list.');
+          setMessage({ tone: 'bad', text: 'Please check your area. Nothing was saved.' });
+          return;
+        }
+        changes.latitude = spot.latitude;
+        changes.longitude = spot.longitude;
+      }
       const saved = await api.updateProfileDetails(profileId, changes);
       client.setQueryData(['details', profileId], saved);
       const keys = Object.keys(changes);
@@ -523,7 +553,28 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
     const spot = lists.areas.find((a) => a.name === area);
     const moves = kind === 'job_seeker' && base.pin !== null && spot !== undefined;
     const pin = moves && area !== details.values.locality ? { latitude: spot.latitude, longitude: spot.longitude } : base.pin;
+    setPlaceNote('');
     change({ locality: area, pincode, pin: pin ?? null });
+  };
+
+  /** Fills the area and PIN code from the phone. A person's own place is kept only to about a kilometre. */
+  const locate = async (): Promise<void> => {
+    if (locating) return;
+    setLocating(true);
+    setPlaceNote('');
+    const found = await readPin();
+    setLocating(false);
+    if (found.status !== 'ok') {
+      setPlaceNote(found.status === 'denied' ? 'Location is off for Laboura on this phone. Pick your area from the list.' : 'We could not find your place. Pick your area from the list.');
+      return;
+    }
+    const place = areaFromLocation(lists.areas, found.pin, found.postalCode, found.areaName);
+    if (!place.area) {
+      setPlaceNote('We could not find the name of your area. Type it, or pick the nearest one.');
+      return;
+    }
+    change({ locality: place.area, pincode: place.pincode ?? '', pin: kind === 'job_seeker' && place.pin ? place.pin : base.pin ?? null });
+    if (!place.pincode) setPlaceNote('Now type your 6-digit PIN code.');
   };
 
   // The server's usual pay for his first work, for a month: the bar under the lowest salary, and a line when he asks for more.
@@ -536,7 +587,7 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
     const label = labelOf(kind, f.key);
     const text = typeof value === 'string' ? value : '';
     const testID = `j2f-${f.key}`;
-    if (f.key === 'locality') return <AreaPicker areas={lists.areas} area={text} pincode={typeof draft.pincode === 'string' ? draft.pincode : ''} onPick={pickArea} onPincode={(pincode) => set('pincode', pincode)} testID="j2f-area" />;
+    if (f.key === 'locality') return <AreaPicker areas={lists.areas} area={text} pincode={typeof draft.pincode === 'string' ? draft.pincode : ''} onPick={pickArea} onPincode={(pincode) => set('pincode', pincode)} onLocate={() => void locate()} locating={locating} note={placeNote} testID="j2f-area" />;
     switch (f.type) {
       case 'text':
         return <Input label={label} value={text} onChangeText={(next) => setText(f.key, next)} testID={testID} />;
@@ -579,6 +630,14 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
       case 'chips': {
         const picked = listOf(value);
         const flip = (next: string) => set(f.key, picked.includes(next) ? picked.filter((v) => v !== next) : [...picked, next]);
+        if (f.choices === 'spoken') {
+          return (
+            <Col gap={8}>
+              <Txt v="lbl">{label}</Txt>
+              <LanguagePicker values={picked} onChange={(next) => set(f.key, next)} />
+            </Col>
+          );
+        }
         return <Choices label={label} choices={withSaved(choicesOf(f.choices, lists), listOf(base[f.key]))} values={picked} onPick={flip} />;
       }
       case 'select': {
@@ -588,7 +647,7 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
         return <Choices label={label} choices={choices} values={[now]} onPick={(next) => set(f.key, f.choices === 'travel' ? Number(next) : next)} />;
       }
       case 'trades':
-        return <TradesField rows={rowsOf(draft)} listed={lists.trades.map((tr) => tr.name)} onChange={(rows) => set('trades', rows)} />;
+        return <TradesField rows={rowsOf(draft)} works={lists.trades} onChange={(rows) => set('trades', rows)} />;
       default:
         return null;
     }

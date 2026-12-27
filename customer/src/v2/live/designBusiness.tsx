@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
+import type { PeopleCount } from '@/api/interest';
 import { queryKeys } from '@/api/queryClient';
 import type { BusinessContactRole, BusinessHome, BusinessInterview, DetailsValue, VacancyStatus } from '@/api/types';
 import { v3bQueryKeys, type HiringAnswer, type HiringVacancy } from '@/api/v3b';
@@ -14,7 +15,8 @@ import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDayIst, formatStampIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Header, Icon, Li, List, Logo, Pill, Row, Screen, Sec, Seg, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, C, Card, Col, Header, Icon, Li, List, Logo, Pill, Row, Screen, Sec, Seg, Tabs, Tile, Txt, ic, tileFg, type Marked, type Tone } from '../ui';
+import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, OtherProfiles, amountText, isBusinessOwner, maskedMobile, useMyProfile } from './accountParts';
 import { VACANCY_WORDS, countsLine, interviewWords, payLine, peopleWord, shownStatus } from './bizParts';
 import { businessKindWords, yearsWords } from './interestParts';
@@ -119,10 +121,11 @@ export function RowCard({ d, tone, title, sub, right, onPress, testID }: { d: st
 }
 
 /** The search field of the design: a blue edge and a magnifier in front. */
-export function SearchField({ value, placeholder, onChangeText, testID }: { value: string; placeholder: string; onChangeText: (text: string) => void; testID?: string }) {
+export function SearchField({ value, placeholder, onChangeText, bad = false, testID }: { value: string; placeholder: string; onChangeText: (text: string) => void; bad?: Marked; testID?: string }) {
+  const spot = useShowWhen(bad);
   return (
-    <View style={st.search}>
-      <Icon d={ic.search} size={20} color={C.blue} sw={2} />
+    <View ref={spot} collapsable={false} style={[st.search, bad ? { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' } : null]} testID={bad && testID ? `${testID}-red` : undefined}>
+      <Icon d={ic.search} size={20} color={bad ? C.red : C.blue} sw={2} />
       <TextInput testID={testID} accessibilityLabel={t2(placeholder)} value={value} placeholder={t2(placeholder)} placeholderTextColor="#6B7CA0" onChangeText={onChangeText} style={st.searchText} />
     </View>
   );
@@ -167,51 +170,56 @@ export function InterviewCard({ iv, past = false, onPress, testID }: { iv: Busin
 
 // ------------------------------------------------------------------ a vacancy
 
-const EDGE = [C.blue, '#E85D00', '#0E7A55', '#7A3FC0', C.red] as const;
+/** How many people a live vacancy has, in one line; null while nobody counted them. */
+export function peopleLine(count: PeopleCount | null): string | null {
+  if (count === null) return null;
+  if (count.suit === 0) return t2('No one suits it yet. We keep looking.');
+  const suit = t2(count.suit === 1 ? '1 person suits it' : '{n} people suit it', { n: count.suit });
+  return count.theyInterested === 0 ? suit : `${suit} · ${t2(count.theyInterested === 1 ? '1 wants this job' : '{n} want this job', { n: count.theyInterested })}`;
+}
 
 interface VacancyCardProps {
   trade: string;
   role?: string | null;
   openings: number | null;
-  /** The small line under the work: the code, the start, how many are filled. */
+  /** After the number of people: how many are filled. */
   sub?: string | null;
   pay: string | null;
   status: VacancyStatus;
-  /** Which one in the list: each has its own edge colour, as in the design. */
-  index?: number;
+  /** A live vacancy: how many people it has. Null: not known. */
+  people?: PeopleCount | null;
   onPress?: () => void;
   testID?: string;
-  /** Buttons at the bottom. */
-  children?: ReactNode;
+  /** The one button at the bottom. */
+  action?: { label: string; onPress: () => void; testID: string } | null;
 }
 
-/** The design's vacancy card: a coloured edge, how many people, and the pay in a green band. */
-export function VacancyCard({ trade, role = null, openings, sub, pay, status, index = 0, onPress, testID, children }: VacancyCardProps) {
-  const edge = EDGE[index % EDGE.length] ?? C.blue;
+/** One vacancy, the same everywhere: the work, where it stands, the pay, who suits it, and the one thing to do next. */
+export function VacancyCard({ trade, role = null, openings, sub, pay, status, people = null, onPress, testID, action = null }: VacancyCardProps) {
+  const over = status === 'closed' || status === 'filled';
+  const waiting = status === 'draft' || status === 'awaiting_otp';
+  const who = status === 'open' ? peopleLine(people) : null;
   return (
-    <Card gap={0} style={[st.vac, { borderLeftColor: edge }]} onPress={onPress} testID={testID}>
-      <Between align="flex-start" style={st.vacTop}>
+    <Card gap={14} onPress={onPress} testID={testID}>
+      <Row gap={12} align="flex-start">
+        <IconTile d={workIcon(trade)} tone={over ? 'grey' : 'blue'} />
         <Col gap={4} grow>
-          <Txt v="title">{t2Join([trade || 'Vacancy', role], ' · ')}</Txt>
-          {sub ? <Txt v="small" muted>{sub}</Txt> : null}
+          <Row wrap gap={6} style={st.spread}>
+            <Txt v="h2" style={st.shrink}>{t2Join([trade || 'Vacancy', role], ' · ')}</Txt>
+            <Pill tone={VACANCY_WORDS[status].tone}>{VACANCY_WORDS[status].pill}</Pill>
+          </Row>
+          {pay ? <Txt v="small" w={700}>{pay}</Txt> : null}
+          <Txt v="tiny" muted>{[openings ? t2(openings === 1 ? 'Needs 1 person' : 'Needs {n} people', { n: openings }) : null, sub].filter(Boolean).join(' · ')}</Txt>
         </Col>
-        {openings ? (
-          <View style={[st.vacCount, { backgroundColor: edge }]}>
-            <Txt v="big" color={C.white} style={st.tightLine}>{String(openings)}</Txt>
-            <Txt v="cap" w={700} color={C.white}>{peopleWord(openings)}</Txt>
-          </View>
-        ) : null}
-      </Between>
-      <Row wrap gap={8} style={[st.vacPay, pay ? null : { backgroundColor: C.soft }]}>
-        {pay ? (
-          <Col style={st.vacPayWords}>
-            <Txt v="cap" w={700} color={C.greenText}>Pay</Txt>
-            <Txt v="h2" color="#0B5F42">{pay}</Txt>
-          </Col>
-        ) : null}
-        <Pill tone={VACANCY_WORDS[status].tone}>{VACANCY_WORDS[status].pill}</Pill>
       </Row>
-      {children ? <View style={st.vacActs}>{children}</View> : null}
+      {waiting && action ? <Txt v="small" muted>No one can see it. Make it live to find people.</Txt> : null}
+      {who ? (
+        <Row gap={8}>
+          <Icon d={ic.users} size={18} color={C.blue} sw={2} />
+          <Txt v="small" w={700} color={C.blue} style={{ flex: 1 }} testID={testID ? `${testID}-people` : undefined}>{who}</Txt>
+        </Row>
+      ) : null}
+      {action ? <Btn label={action.label} size="sm" block variant={waiting ? 'primary' : 'line'} onPress={action.onPress} testID={action.testID} /> : null}
     </Card>
   );
 }
@@ -257,7 +265,7 @@ export function VacancyLines({ rows, meetings, last = true, testID }: { rows: re
   const open = (row: VacancyRow) => {
     if (row.draft) nav.go('B8Setup', { open: '1' });
     else if (row.id) nav.go('Q6Vacancy', { vacancyId: row.id });
-    else nav.go('B5Hiring');
+    else nav.go('B8Setup');
   };
   return (
     <>
@@ -409,7 +417,7 @@ function AccountVacancies({ profileId, biz }: { profileId: string; biz: Business
       <List>
         <VacancyLines rows={shown.slice(0, SHORT)} meetings={meetings} last={false} testID="b7-vac" />
         {rows.length > 0 && shown.length === 0 ? <Li title="None here" /> : null}
-        <Li left={<IconTile small d={ic.chat} />} title={rows.length > 0 ? 'See all in Hiring' : 'Hiring'} sub="Your vacancies, the people shown and interviews" chevron last onPress={() => nav.go('B5Hiring')} testID="b7-hiring" />
+        <Li left={<IconTile small d={ic.briefcase} />} title="All vacancies" sub="Add, change or close a vacancy" chevron last onPress={() => nav.go('B8Setup')} testID="b7-hiring" />
       </List>
     </>
   );
@@ -558,17 +566,10 @@ const st = StyleSheet.create({
   searchText: { flex: 1, minHeight: 50, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
   shrink: { flexShrink: 1 },
   spread: { justifyContent: 'space-between' },
-  tightLine: { lineHeight: 26 },
   ring: { borderRadius: 999, padding: 6, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
   face: { backgroundColor: C.blue100, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   date: { minWidth: 56, minHeight: 62, borderRadius: 14, paddingVertical: 6, paddingHorizontal: 6, backgroundColor: C.blue100, alignItems: 'center', justifyContent: 'center' },
   calm: { alignItems: 'center', paddingVertical: 26, paddingHorizontal: 20 },
-  vac: { padding: 0, overflow: 'hidden', borderLeftWidth: 6 },
-  vacTop: { paddingTop: 12, paddingHorizontal: 14, paddingBottom: 10 },
-  vacCount: { borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, alignItems: 'center' },
-  vacPay: { backgroundColor: C.green100, paddingVertical: 8, paddingHorizontal: 14, justifyContent: 'space-between' },
-  vacPayWords: { flexShrink: 1 },
-  vacActs: { paddingVertical: 10, paddingHorizontal: 14, gap: 8 },
   cardWrap: { marginTop: 8, borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
   bizCard: { borderRadius: 22, overflow: 'hidden' },
   cardIn: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },

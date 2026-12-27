@@ -50,8 +50,8 @@ export function whyFits(person: SuitablePerson, vacancy: Pick<VacancyView, 'trad
   return why;
 }
 
-const HOW_FREE: readonly string[] = ['You tap Interested. It is free, and you can take it back until they also say yes.', 'If they also say yes, you pick the times for the interview under Hiring.', 'You meet, and then you tell us: Selected or Not selected.'];
-const HOW_PAID: readonly string[] = ['You tap Interested. It is free, and you can take it back until they also say yes.', 'If they also say yes, you pick the times for the interview and pay for the position under Hiring.', 'You meet, and then you tell us: Selected or Not selected.'];
+const HOW_FREE: readonly string[] = ['You tap Interested. It is free, and you can take it back until they also say yes.', 'If they also say yes, you pick the times for the interview under Interviews.', 'You meet, and then you tell us: Selected or Not selected.'];
+const HOW_PAID: readonly string[] = ['You tap Interested. It is free, and you can take it back until they also say yes.', 'If they also say yes, you pick the times for the interview and pay for the position under Interviews.', 'You meet, and then you tell us: Selected or Not selected.'];
 
 export default function LiveB4Candidate() {
   const { t } = useI18n();
@@ -123,7 +123,7 @@ export default function LiveB4Candidate() {
       <Screen testID="b4-candidate-live" header={header} footer={toPeople}>
         {problem}
         {first.waiting !== null ? (
-          <PeopleWaitingCard waiting={first.waiting} vacancyId={vacancyId} testID="b4-waiting" />
+          <PeopleWaitingCard waiting={first.waiting} testID="b4-waiting" />
         ) : (
           <CalmCard d={ic.user} title="This person is not in the list for this vacancy any more." testID="b4-gone" />
         )}
@@ -176,7 +176,7 @@ export default function LiveB4Candidate() {
           </Txt>
         ) : null}
         <Row wrap gap={6} style={{ justifyContent: 'center' }}>
-          <InterestPill interest={person.interest} />
+          <InterestPill interest={person.interest} side="business" />
         </Row>
         <Row gap={8} style={{ alignSelf: 'stretch', marginTop: 6, padding: 12, borderRadius: 14, backgroundColor: C.soft }}>
           <Icon d={ic.lock} size={18} color={C.greyDark} sw={2} />

@@ -9,13 +9,13 @@ import { useNow } from '@/lib/useNow';
 import { useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2, t2Join } from '../i18n';
 import { useNav, type V2Params, type V2Route } from '../nav';
-import { Btn, C, Header, IconBtn, Li, List, Note, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
+import { Btn, Header, IconBtn, Li, List, Note, Screen, Sec, Tabs, Txt, ic } from '../ui';
 import { DeletionCard, TermsChangedCard } from './accountParts';
 import { payLine } from './bizParts';
 import {
   EmptyCard, Happening, HomeJobCard, IconTile, JobFoundHero, Latest, NextInterview, Pairs, RefundPart, SeekerIdCard, nextMeeting, payRange, seekerFacts, useLatest, useSeekerDetails,
 } from './designSeeker';
-import { JobsWaitingCard, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { AlmostCards, JobsWaitingCard, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { plainError, useMyJobSeeker } from './jobSeekerForm';
 import { leftWords, whenIst } from './journeyParts';
 import { fixedNext, interviewTold, matchWords, needsYou, useMatches } from './matchParts';
@@ -63,7 +63,7 @@ export function newsOf(home: JobSeekerHome): HomeNews | null {
   }
   if (home.interviewTimePassed) return { id: 'j2-news', title: 'Your interview needs a new time', body: 'You said yes after its time had passed. Our team will call you with a new time.', tone: 'due' };
   // The server's note about why is for staff, and is never shown.
-  if (home.stuckReason && home.guarantee.status !== 'placed') return { id: 'j2-news', title: 'Our team needs to talk to you', body: 'Open Help to call Laboura or to ask for a call.', tone: 'due', label: 'Talk to Laboura', to: { screen: 'X2Help' }, buttonId: 'j2-news-help' };
+  if (home.stuckReason && home.guarantee.status !== 'placed') return { id: 'j2-news', title: 'We would like to talk to you', body: 'Open Help to call Laboura or to ask for a call.', tone: 'due', label: 'Talk to Laboura', to: { screen: 'X2Help' }, buttonId: 'j2-news-help' };
   return null;
 }
 
@@ -119,9 +119,9 @@ export function leftToDo(home: JobSeekerHome): SmallLine | null {
   if (left.length > 0) {
     const last = t2(left[left.length - 1]!);
     const things = left.length > 1 ? t2('{first} and {last}', { first: t2Join(left.slice(0, -1)), last }) : last;
-    return { title: t2('Your {things}', { things }), sub: 'Do it now, and no interview has to wait for it', to: 'J9Verify' };
+    return { title: t2('Your {things}', { things }), sub: 'Finish it now and be ready for your first interview', to: 'J9Verify' };
   }
-  if (idBeingChecked(home)) return { title: 'We have your ID', sub: 'You can use the app as usual. We tell you if anything else is needed.', to: null };
+  if (idBeingChecked(home)) return { title: 'Your ID is being checked', sub: home.idPartlyVerified ? 'Your Aadhaar is genuine. Its name is written differently from the name you gave, so our team is checking it.' : 'Our team is checking the ID you sent. We tell you here when it is done.', to: null };
   if (home.payment.status === 'confirming') return { title: 'Your payment is being checked', sub: "Do not pay again. Our team is looking for it in Laboura's bank.", to: 'P1Pay' };
   return null;
 }
@@ -139,13 +139,14 @@ function JobsPart({ profileId, off, suitable }: { profileId: string; off: boolea
     return (
       <>
         <Sec title="Jobs for you" />
+        {off ? null : <AlmostCards almost={first?.almost ?? []} testID="j2-almost" />}
         <EmptyCard
           d={ic.briefcase}
-          title={off ? 'No jobs to look through yet' : 'No job suits you right now'}
-          body={off ? 'Jobs that suit you will show here. When a business wants to meet you, it shows under Interviews.' : 'New jobs that suit your work, pay and area will show here.'}
+          title={off ? 'Jobs that suit you will show here' : 'No job suits you right now'}
+          body={off ? 'When a business wants to meet you, we tell you.' : 'New jobs that suit your work, pay and area will show here.'}
           testID={off ? 'j2-jobs-off' : 'j2-jobs-empty'}
         >
-          <Btn label="Edit my details" variant="line" size="sm" onPress={() => nav.go('J2fSalaryNudge')} testID="j2-jobs-details" />
+          {off ? null : <Btn label="Edit my details" variant="line" size="sm" onPress={() => nav.go('J2fSalaryNudge')} testID="j2-jobs-details" />}
         </EmptyCard>
       </>
     );
@@ -241,8 +242,9 @@ export default function LiveJ2Home() {
       tabs={<Tabs kind="js" active="home" plain />}
       header={
         <Header
-          title={data ? undefined : 'Home'}
-          left={
+          title={data ? t2('Hello, {name}', { name: data.firstName }) : 'Home'}
+          inline
+          right={
             <>
               <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />
               <IconBtn d={ic.bell} label="Alerts" dot={(latest?.unread ?? 0) > 0} onPress={() => nav.go('X1Alerts')} />
@@ -251,16 +253,14 @@ export default function LiveJ2Home() {
         >
           {data ? (
             <>
-              <Row wrap gap={6} style={{ marginTop: 12 }}>
-                <Txt v="small" w={700} color={C.white}>{t2('Hello, {name}', { name: data.firstName })}</Txt>
-                <Txt v="tiny" color={C.onHeader}>Tap your card to change your details</Txt>
-              </Row>
               <SeekerIdCard
                 name={facts.name ?? (data.firstName || (me.profile?.displayName ?? ''))}
                 code={code}
                 facts={facts}
                 verified={data.steps.idCheck === 'done'}
+                checking={idBeingChecked(data)}
                 hasPhoto={data.steps.selfie === 'done'}
+                photoUrl={data.photoUrl ?? null}
                 onPress={() => nav.go('J2fSalaryNudge')}
               />
             </>
@@ -288,6 +288,28 @@ export default function LiveJ2Home() {
           {news.map(({ id, buttonId, label, to, ...card }) => (
             <Happening key={id} {...card} testID={id} button={label && to ? { label, onPress: () => go(to), testID: buttonId ?? `${id}-go` } : null} />
           ))}
+          {/* What is still to do comes near the top with its own button, and what is done has a tick (owner, 26 Dec 2026). */}
+          {line && line.to === null ? (
+            <Happening
+              pill="Nothing to do now"
+              waiting
+              title={line.title}
+              body={line.sub}
+              done={[...(data.steps.selfie === 'done' ? ['Photo done'] : []), 'ID received']}
+              button={{ label: 'Talk to Laboura', onPress: () => nav.go('X2Help'), testID: 'j2-left-help' }}
+              testID="j2-left"
+            />
+          ) : null}
+          {line?.to === 'J9Verify' ? (
+            <Happening
+              pill="Do this first"
+              title={line.title}
+              body={line.sub}
+              done={data.steps.selfie === 'done' ? ['Photo done'] : []}
+              button={{ label: 'Do it now', onPress: () => nav.go('J9Verify'), testID: 'j2-left-go' }}
+              testID="j2-left"
+            />
+          ) : null}
           {wantsYou ? (
             <Happening
               tone="due"
@@ -324,14 +346,12 @@ export default function LiveJ2Home() {
           {paused || placed ? null : <JobsPart profileId={profileId} off={off} suitable={suitable} />}
 
           <List>
-            {line ? (
-              <Li left={<IconTile d={line.to === 'P1Pay' ? ic.rupee : ic.shield} tone="amber" />} title={line.title} sub={line.sub} chevron={line.to !== null} onPress={line.to !== null ? () => nav.go(line.to!) : undefined} testID="j2-left" />
+            {line?.to === 'P1Pay' ? (
+              <Li left={<IconTile d={ic.rupee} tone="amber" />} title={line.title} sub={line.sub} chevron onPress={() => nav.go('P1Pay')} testID="j2-left" />
             ) : null}
             {hits > 0 && !paused ? (
               <Li left={<IconTile d={ic.warn} tone="orange" />} title={t2('Warnings: {n} of {max}', { n: hits, max: data.guarantee.maxHits })} sub="My jobs shows each one and its date" chevron onPress={() => nav.go('J7MyJobs')} testID="j2-warnings" />
             ) : null}
-            <Li left={<IconTile d={ic.cal} />} title="Interviews" sub="Your matches and interviews" chevron onPress={() => nav.go('J5Requests')} testID="j2-offers" />
-            <Li left={<IconTile d={ic.briefcase} tone="green" />} title="My jobs" sub="Your offers, interviews and results" chevron onPress={() => nav.go('J7MyJobs')} testID="j2-my-jobs" />
             <Li left={<IconTile d={HEADSET} />} title="Talk to Laboura" sub={talk ? asTyped(talk) : 'Help, phone and email'} chevron last onPress={() => nav.go('X2Help')} testID="j2-help" />
           </List>
         </>

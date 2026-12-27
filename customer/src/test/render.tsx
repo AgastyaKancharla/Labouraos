@@ -21,14 +21,14 @@ const unexpected = (name: string) =>
 export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<CustomerApi> {
   const names: (keyof CustomerApi)[] = [
     'config', 'sendSignInOtp', 'verifySignInOtp', 'pinStart', 'sendPinCode', 'checkPinCode', 'pinSet', 'pinSignIn', 'signInWithGoogle', 'signInWithApple', 'signOut', 'me', 'updateMe', 'setLastProfile',
-    'sendPhoneOtp', 'verifyPhoneOtp', 'sendStepUp', 'verifyStepUp', 'profileDetails', 'updateProfileDetails', 'sendPhoneChangeOtp', 'verifyPhoneChange', 'sendLostOldPhoneOtp', 'requestLostOldPhoneChange', 'startSignup', 'formOptions', 'ageCheck', 'registerJobSeeker', 'registerBusiness',
-    'registerReferralPartner', 'sheetLink', 'interviewResultLink', 'askInterviewTimeChange', 'home', 'shifts', 'addShift', 'removeShift', 'createVacancy', 'confirmVacancy', 'workers', 'reportWorkerLeft', 'firstHire', 'chooseFirstHirePlan', 'payFirstHire', 'addFirstHireGuarantee', 'reuseDetails', 'referralLeads', 'sendReferralLead', 'journey', 'replyToOffer', 'payments', 'callbackRequests', 'requestCallback', 'deletionInfo', 'requestDeletion', 'cancelDeletion', 'signedCopies', 'legalDocument', 'acceptTerms',
+    'sendPhoneOtp', 'verifyPhoneOtp', 'sendStepUp', 'verifyStepUp', 'profileDetails', 'updateProfileDetails', 'sendPhoneChangeOtp', 'verifyPhoneChange', 'sendLostOldPhoneOtp', 'requestLostOldPhoneChange', 'startSignup', 'formOptions', 'places', 'placesAround', 'chat', 'chatUnread', 'sendChat', 'chatPerson', 'chatRead', 'chatClose', 'reportAnswer', 'ageCheck', 'registerJobSeeker', 'registerBusiness',
+    'registerReferralPartner', 'sheetLink', 'interviewResultLink', 'askInterviewTimeChange', 'home', 'shifts', 'addShift', 'removeShift', 'createVacancy', 'confirmVacancy', 'workers', 'reportWorkerLeft', 'firstHire', 'chooseFirstHirePlan', 'payFirstHire', 'addFirstHireGuarantee', 'reuseDetails', 'referralLeads', 'sendReferralLead', 'journey', 'replyToOffer', 'payments', 'callbackRequests', 'requestCallback', 'deletionInfo', 'requestDeletion', 'cancelDeletion', 'signedCopies', 'myPermissions', 'setPermission', 'legalDocument', 'acceptTerms',
     // v3 business and partner screens (src/api/v3b.ts)
     'hiring', 'vacancyView', 'editVacancy', 'confirmVacancyEdit', 'closeVacancy', 'staff', 'team', 'removeTeamMember', 'referrals', 'earnings',
     // Redesign (7 Dec 2026): the business's signed agreement and its numbers
     'agreement',
     // Jobs for me, people for my vacancy, Interested (src/api/interest.ts)
-    'suitableJobs', 'sayInterestedInJob', 'takeBackInterestInJob', 'suitablePeople', 'sayInterestedInPerson', 'takeBackInterestInPerson',
+    'suitableJobs', 'sayInterestedInJob', 'takeBackInterestInJob', 'suitablePeople', 'peopleCounts', 'findShops', 'pickShop', 'sayInterestedInPerson', 'takeBackInterestInPerson',
     // Paid interviews (src/api/meetings.ts)
     'matches', 'meetingPlans', 'startMeeting', 'offerMeetingTimes', 'cancelMeeting', 'acceptMeeting', 'declineMeeting', 'answerMeeting',
     // The shop check (src/api/shopCheck.ts)
@@ -38,6 +38,10 @@ export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<Custo
   // Harmless defaults most screens touch.
   api.config = jest.fn(async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true }));
   api.formOptions = jest.fn(async () => formOptions);
+  api.places = jest.fn(async () => []) as never;
+  api.placesAround = jest.fn(async () => []) as never;
+  api.chatUnread = jest.fn(async () => 0) as never;
+  api.peopleCounts = jest.fn(async () => null) as never;
   api.signOut = jest.fn(async () => undefined);
   api.setLastProfile = jest.fn(async (_profileId: string) => undefined);
   api.ageCheck = jest.fn(async (_dateOfBirth: string) => ({ adult: true }));

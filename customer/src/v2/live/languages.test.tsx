@@ -48,7 +48,7 @@ function englishLeft(): string[] {
   return words.filter((text) => /[A-Za-z]{2,}/.test(text.replace(KEPT, '')));
 }
 
-describe('the connected screens in Hindi and Kannada', () => {
+describe('the connected screens in the other languages', () => {
   beforeEach(() => {
     searchParams.current = {};
     jest.clearAllMocks();
@@ -65,9 +65,9 @@ describe('the connected screens in Hindi and Kannada', () => {
   it('the job seeker’s home in Hindi', async () => {
     await home('hi');
     expect(await screen.findByText('नमस्ते, Meena')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['होम', 'नौकरियां', 'इंटरव्यू', 'मैं']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['होम', 'नौकरियां', 'इंटरव्यू', 'मैं', 'संपर्क']);
     expect(screen.getByTestId('j2-interview')).toHaveTextContent(/सोम 28 दिसंबर, 11:00 AM.*Test Tiffins.*12 Test Road/);
-    expect(screen.getByTestId('j2-left')).toHaveTextContent(/आपकी सहमति, फोटो और ID जांच.*इसे अभी कर लें, ताकि कोई इंटरव्यू इसके लिए न रुके/);
+    expect(screen.getByTestId('j2-left')).toHaveTextContent(/आपकी सहमति, फोटो और ID जांच.*इसे अभी पूरा करें और अपने पहले इंटरव्यू के लिए तैयार रहें/);
     expect(screen.getByLabelText('मदद')).toBeTruthy();
     expect(englishLeft()).toEqual([]);
   });
@@ -75,15 +75,31 @@ describe('the connected screens in Hindi and Kannada', () => {
   it('the job seeker’s home in Kannada', async () => {
     await home('kn');
     expect(await screen.findByText('ನಮಸ್ಕಾರ, Meena')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['ಹೋಮ್', 'ಕೆಲಸಗಳು', 'ಇಂಟರ್ವ್ಯೂ', 'ನಾನು']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['ಹೋಮ್', 'ಕೆಲಸಗಳು', 'ಇಂಟರ್ವ್ಯೂ', 'ನಾನು', 'ಸಂಪರ್ಕ']);
     expect(screen.getByTestId('j2-interview')).toHaveTextContent(/ಸೋಮ 28 ಡಿಸೆಂಬರ್, 11:00 AM.*Test Tiffins.*12 Test Road/);
-    expect(screen.getByTestId('j2-left')).toHaveTextContent(/ನಿಮ್ಮ ಸಮ್ಮತಿ, ಫೋಟೋ ಮತ್ತು ID ಪರಿಶೀಲನೆ.*ಈಗಲೇ ಮಾಡಿ, ಆಗ ಯಾವ ಇಂಟರ್ವ್ಯೂ ಇದಕ್ಕಾಗಿ ಕಾಯಬೇಕಿಲ್ಲ/);
+    expect(screen.getByTestId('j2-left')).toHaveTextContent(/ನಿಮ್ಮ ಸಮ್ಮತಿ, ಫೋಟೋ ಮತ್ತು ID ಪರಿಶೀಲನೆ.*ಈಗಲೇ ಮುಗಿಸಿ, ನಿಮ್ಮ ಮೊದಲ ಇಂಟರ್ವ್ಯೂಗೆ ಸಿದ್ಧರಾಗಿರಿ/);
     expect(englishLeft()).toEqual([]);
   });
 
-  it('a language without lines yet (Telugu) shows the home in English', async () => {
-    await home('te');
-    expect(await screen.findByText('Hello, Meena')).toBeTruthy();
+  it.each([
+    ['te', 'నమస్తే, Meena'],
+    ['ta', 'வணக்கம், Meena'],
+    ['ml', 'നമസ്കാരം, Meena'],
+  ] as const)('the job seeker’s home (%s): no English is left', async (language, hello) => {
+    await home(language);
+    expect(await screen.findByText(hello)).toBeTruthy();
+    expect(englishLeft()).toEqual([]);
+  });
+
+  it.each([
+    ['te', 'మీరు ఎప్పుడు పుట్టారు?'],
+    ['ta', 'நீங்கள் எப்போது பிறந்தீர்கள்?'],
+    ['ml', 'നിങ്ങൾ എന്നാണ് ജനിച്ചത്?'],
+  ] as const)('sign-up step 1 (%s): no English is left, with what is missing on the page too', async (language, question) => {
+    await signUp(language);
+    expect(await screen.findByText(question)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('j1-next'));
+    expect(englishLeft()).toEqual([]);
   });
 
   const signUp = (language: Language) =>
@@ -97,15 +113,16 @@ describe('the connected screens in Hindi and Kannada', () => {
     );
 
   it.each([
-    ['hi', 'आपकी उम्र क्या है?', 'महीना: चुनें', 'मार्च', '1 / 10', 'कृपया जन्म की पूरी तारीख लिखें: दिन, महीना और साल।'],
-    ['kn', 'ನಿಮ್ಮ ವಯಸ್ಸು ಎಷ್ಟು?', 'ತಿಂಗಳು: ಆರಿಸಿ', 'ಮಾರ್ಚ್', '1 / 10', 'ದಯವಿಟ್ಟು ಹುಟ್ಟಿದ ದಿನಾಂಕ ಪೂರ್ತಿ ಹಾಕಿ: ದಿನ, ತಿಂಗಳು ಮತ್ತು ವರ್ಷ.'],
+    ['hi', 'आपका जन्म कब हुआ?', 'महीना: चुनें', 'मार्च', '1 / 10', 'इसका जवाब बाकी है'],
+    ['kn', 'ನೀವು ಯಾವಾಗ ಹುಟ್ಟಿದಿರಿ?', 'ತಿಂಗಳು: ಆರಿಸಿ', 'ಮಾರ್ಚ್', '1 / 10', 'ಇದಕ್ಕೆ ಇನ್ನೂ ಉತ್ತರ ಬೇಕು'],
   ] as const)('sign-up step 1 (%s): the question, the months, the step and what is missing', async (language, question, month, march, step, problem) => {
     await signUp(language);
     expect(await screen.findByText(question)).toBeTruthy();
     expect(screen.getByText(step)).toBeTruthy();
-    // Nothing filled in: the person is told what is missing, in their language.
+    // Nothing filled in: the boxes are red, and a screen reader says so in their language.
     await fireEvent.press(screen.getByTestId('j1-next'));
-    expect(await screen.findByText(problem)).toBeTruthy();
+    expect(await screen.findByTestId('j1-dob-day-red')).toBeTruthy();
+    expect(screen.getByTestId('j1-dob-day').props.accessibilityHint).toBe(problem);
     expect(englishLeft()).toEqual([]);
     // The months of the list are in the language, and picking one still works.
     await fireEvent.press(screen.getByLabelText(month));

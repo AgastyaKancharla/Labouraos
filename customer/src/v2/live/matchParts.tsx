@@ -54,8 +54,16 @@ const ASKS: Record<Side, readonly string[]> = {
   job_seeker: ['waiting_seeker', 'accepted', 'answer_due'],
   business: ['none', 'waiting_payment', 'needs_times', 'answer_due', 'not_taken', 'declined', 'no_show', 'cancelled'],
 };
-const stateOf = (m: Match): string => m.meeting?.state ?? 'none';
+export const stateOf = (m: Match): string => m.meeting?.state ?? 'none';
 export const needsYou = (m: Match, side: Side): boolean => ASKS[side].includes(stateOf(m));
+
+export type BizTab = 'todo' | 'coming' | 'done';
+
+/** Under which part of Interviews a business finds a match. */
+export function businessTab(m: Match): BizTab {
+  if (needsYou(m, 'business')) return 'todo';
+  return ['selected', 'not_selected'].includes(stateOf(m)) ? 'done' : 'coming';
+}
 
 /** The interview is over, or never happened. */
 const ENDED: readonly string[] = ['not_selected', 'no_show', 'not_taken', 'declined', 'cancelled'];
@@ -201,7 +209,7 @@ function planPoints(p: PlanOffer): string[] {
         t2('Up to {n} people for this position, one after the other', { n: p.people }),
         p.replacement ? t2('Up to {n} free replacements if they leave within {days} days', { n: p.replacement.times, days: p.replacement.days }) : null,
       ];
-  return [...points, again].filter((x): x is string => x !== null);
+  return [...points, again, 'Full amount back if no interview can be arranged'].filter((x): x is string => x !== null);
 }
 
 function PlanCard({ plan, on, onPick, testID }: { plan: PlanOffer; on: boolean; onPick: () => void; testID: string }) {
@@ -223,6 +231,18 @@ function PlanCard({ plan, on, onPick, testID }: { plan: PlanOffer; on: boolean; 
         );
       })}
     </Card>
+  );
+}
+
+/** Said over a position's payment: what that money buys, before anyone pays. */
+export function PositionTerms({ plan }: { plan: PositionPlan }) {
+  return (
+    <Note tone={plan === 'single' ? 'warn' : 'info'}>
+      <Col gap={4}>
+        <Txt v="h2" testID="position-terms">{plan === 'single' ? 'One interview' : 'With replacement'}</Txt>
+        {plan === 'single' ? planPoints({ plan, freeRebookings: 0 } as PlanOffer).map((line) => <Txt key={line} v="note">{line}</Txt>) : null}
+      </Col>
+    </Note>
   );
 }
 
@@ -292,7 +312,13 @@ function PayForPosition({ profile, match }: { profile: ProfileSummary; match: Ma
   const asked = useQuery({ queryKey: ['meeting-payment', match.meeting?.id], queryFn: () => api.startMeeting(profile.id, match.vacancyId, ref, {}), retry: false, gcTime: 0 });
   if (!asked.data) return asked.isError ? <Problem error={asked.error} testID={`${id}-problem`} /> : <Txt v="note">Loading…</Txt>;
   if (!asked.data.payPageToken) return <Note tone="info">Nothing is paid in the app right now, and nothing is charged.</Note>;
-  return <AskedPayment token={asked.data.payPageToken} profileId={profile.id} canPay />;
+  const plan = match.meeting?.position?.plan;
+  return (
+    <Col gap={12}>
+      {plan ? <PositionTerms plan={plan} /> : null}
+      <AskedPayment token={asked.data.payPageToken} profileId={profile.id} canPay />
+    </Col>
+  );
 }
 
 function NewTimes({ profile, match }: { profile: ProfileSummary; match: Match }) {
@@ -432,7 +458,7 @@ function Fixed({ side, match, now }: { side: Side; match: Match; now: number }) 
         </Card>
       ) : null}
       {side === 'job_seeker' && p ? (
-        <PlaceBlock name={asTyped(p.name)} address={p.address ?? p.area} contact={p.contactPerson} pin={p.latitude !== null && p.longitude !== null} onDirections={map ? () => openUrl(map) : undefined} directionsID={`${id}-map`} />
+        <PlaceBlock name={asTyped(p.name)} address={p.address ?? p.area} contact={p.contactPerson} pin={p.latitude !== null && p.longitude !== null ? { latitude: p.latitude, longitude: p.longitude } : null} onDirections={map ? () => openUrl(map) : undefined} directionsID={`${id}-map`} />
       ) : null}
       {phone ? (
         <>
@@ -515,7 +541,7 @@ export function matchWords(side: Side, m: Match, now: number): Words {
   const w = (pill: string, tone: Tone, body: string | null = null): Words => ({ pill, tone, body });
   switch (stateOf(m)) {
     case 'none':
-      return side === 'business' ? w('Both said yes', 'green', 'Next: pick times for the interview and pay for this position.') : w('Both said yes', 'green', 'The business picks the interview times next. You pay nothing now.');
+      return side === 'business' ? w('Both said yes', 'green', 'Pick a time and pay for this position. Then the interview is fixed.') : w('Both said yes', 'green', 'The business picks the interview times next. You pay nothing now.');
     case 'waiting_business':
       return w('Both said yes', 'green', 'The business picks the interview times next. You pay nothing now.');
     case 'waiting_payment':
@@ -536,7 +562,7 @@ export function matchWords(side: Side, m: Match, now: number): Words {
     case 'check':
       return w('Our team is checking', 'amber', 'The two answers are not the same, so our team calls both sides.');
     case 'selected':
-      return w('Selected', 'green', side === 'business' ? 'This position is filled.' : 'Congratulations! Laboura tells you the next step for joining.');
+      return w('Selected', 'green', side === 'business' ? 'This position is filled. They show under Your staff.' : 'Congratulations! Laboura tells you the next step for joining.');
     case 'not_selected':
       return w('Not selected', 'grey', side === 'business' ? null : 'Keep going. Say Interested in more jobs.');
     case 'no_show':
@@ -588,7 +614,7 @@ export function MatchVisit({ match, now, onPress, testID }: { match: Match; now:
   );
 }
 
-function MatchCard({ side, profile, match, now }: { side: Side; profile: ProfileSummary; match: Match; now: number }) {
+function MatchCard({ side, profile, match, now, first = true }: { side: Side; profile: ProfileSummary; match: Match; now: number; first?: boolean }) {
   const nav = useNav();
   const api = useCustomerApi();
   const [open, setOpen] = useState(false);
@@ -613,10 +639,11 @@ function MatchCard({ side, profile, match, now }: { side: Side; profile: Profile
 
   let body: ReactNode = null;
   if (!owner && needsYou(match, side)) body = <Txt v="small" muted>Only the owner of the business can do this.</Txt>;
-  else if (side === 'business' && canPick) body = open ? <PickThisPerson profile={profile} match={match} /> : <Btn label="Fix an interview" onPress={() => setOpen(true)} testID={`${id}-open`} />;
+  else if (side === 'business' && canPick) body = open ? <PickThisPerson profile={profile} match={match} /> : <Btn label="Pick a time" onPress={() => setOpen(true)} testID={`${id}-open`} />;
   else if (side === 'business' && state === 'waiting_payment') body = open ? <PayForPosition profile={profile} match={match} /> : <Btn label="See how to pay" onPress={() => setOpen(true)} testID={`${id}-open`} />;
   else if (side === 'business' && state === 'needs_times') body = <NewTimes profile={profile} match={match} />;
   else if (side === 'job_seeker' && (state === 'waiting_seeker' || state === 'accepted')) body = <TakeInterview profile={profile} match={match} />;
+  else if (side === 'business' && state === 'selected') body = <Btn label="See your staff" variant="line" size="sm" onPress={() => nav.go('B6Staff')} testID={`${id}-staff`} />;
   else if (state === 'booked') body = <Fixed side={side} match={match} now={now} />;
   else if (state === 'answer_due') body = <HowDidItGo side={side} profile={profile} match={match} />;
   else if (side === 'job_seeker' && state === 'no_show') body = <Btn label="Ask us to check this" variant="line" onPress={() => nav.go('Q4Appeal')} testID={`${id}-appeal`} />;
@@ -624,7 +651,7 @@ function MatchCard({ side, profile, match, now }: { side: Side; profile: Profile
   const due = needsYou(match, side);
   const note = NOTE_OF[words.tone];
   return (
-    <Card variant={due || booked ? 'focus' : ended ? 'flat' : 'plain'} tone={due ? 'due' : booked ? 'good' : undefined} gap={12} testID={id}>
+    <Card variant={(due || booked) && first ? 'focus' : ended ? 'flat' : 'plain'} tone={!first ? undefined : due ? 'due' : booked ? 'good' : undefined} gap={12} testID={id}>
       {side === 'business' ? (
         <Row gap={12} align="flex-start">
           <Avatar w={52} h={58} radius={14} style={ended ? { opacity: 0.5 } : undefined} />
@@ -699,7 +726,8 @@ export function Matches({ side, profile, now, show }: { side: Side; profile: Pro
   return (
     <>
       {show ? null : <Sec title="Both said yes" />}
-      {first.map((m) => <MatchCard key={m.key} side={side} profile={profile} match={m} now={now} />)}
+      {/* A business: one card stands out, the one to do now; the job seeker's page is as it was. */}
+      {first.map((m, i) => <MatchCard key={m.key} side={side} profile={profile} match={m} now={now} first={side === 'job_seeker' || i === 0} />)}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { ApiError } from '@/api/errors';
 import type { BusinessInterview, ProfileDetails } from '@/api/types';
 import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizHome, bizProfile, refHome, refProfile } from '@/test/fixtures';
-import { configWith, peoplePage, suitablePerson } from '@/test/interestFixtures';
+import { configWith } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { hiringAnswer, referralTracks, staffMembers, teamMembers } from '@/test/v3bFixtures';
 import B7Account from '../screens/B7Account';
@@ -37,8 +37,8 @@ describe('connected business home (LiveB2Home)', () => {
   it('shows the server\'s name, Business ID and status, and no sample value', async () => {
     const api = fakeApi({ home: async () => bizHome() });
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    expect(await screen.findByTestId('b2-setup')).toHaveTextContent('Set up and vacanciesYour photos and agreement are still to do');
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'People', 'Hiring', 'Account']);
+    expect(await screen.findByTestId('b2-setup')).toHaveTextContent('Your shop and the agreementLeft to do: your photos and the agreement');
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'People', 'Interviews', 'Account', 'Contact']);
     expect(screen.queryByText(/call me|call back/i)).toBeNull();
     expect(screen.queryByTestId('b2-stopped')).toBeNull();
     expect(api.home).toHaveBeenCalledWith('p-biz');
@@ -53,13 +53,13 @@ describe('connected business home (LiveB2Home)', () => {
     expect(screen.queryByText('VERIFIED')).toBeNull();
     expect(screen.queryByText('Checked')).toBeNull();
     // The vacancies are the server's, with the pay the business typed; no area, owner or count that did not come.
-    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Cook · 2 people.*Not open yet.*₹18,000 to ₹22,000 a month/);
+    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Cook.*Not live yet.*Needs 2 people/);
     expect(screen.queryByText(/Owner/)).toBeNull();
-    expect(screen.queryByText(/open vacanc/)).toBeNull();
+    expect(screen.queryByText(/live vacanc/)).toBeNull();
   });
 
   it('says where the business stands in plain words', () => {
-    expect(businessStatus(bizHome()).title).toBe('Your photos and agreement are still to do');
+    expect(businessStatus(bizHome()).title).toBe('Left to do: your photos and the agreement');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, agreement: 'signed' } })).title).toBe('Your agreement is signed');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, visit: 'booked' } })).title).toBe('A Laboura visit to your shop is booked');
     expect(businessStatus(bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' } })).title).toBe('Your business is checked');
@@ -78,18 +78,18 @@ describe('connected business home (LiveB2Home)', () => {
       hiring: async () => hiringAnswer(),
       staff: async () => staffMembers(),
       profileDetails: async () => ({ profileId: 'p-biz', kind: 'business' as const, code: 'BZ-0318', canEdit: true, values: { businessType: 'bakery', locality: 'Test Nagar', street: '2nd Main', ownerName: 'Meera' }, locked: {} }),
-      suitablePeople: async () => peoplePage([suitablePerson({ interest: 'other_side' }), suitablePerson({ ref: 'ref-2', firstName: 'Mohan' })]),
+      peopleCounts: async () => [{ vacancyId: 'v-1', suit: 2, theyInterested: 1, youInterested: 0, both: 0 }],
     });
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    await waitFor(() => expect(screen.getByTestId('b2-card')).toHaveTextContent(/VERIFIED.*Test Tiffins.*Bakery.*Test Nagar.*1 open vacancy.*Owner: Meera.*ID BZ-0318.*2nd Main.*Edit/));
+    await waitFor(() => expect(screen.getByTestId('b2-card')).toHaveTextContent(/VERIFIED.*Test Tiffins.*Bakery.*Test Nagar.*1 live vacancy.*Owner: Meera.*ID BZ-0318.*2nd Main.*Edit/));
     expect(screen.queryByText('Add the shop photo')).toBeNull();
-    await waitFor(() => expect(screen.getByTestId('b2-people-card')).toHaveTextContent(/2 people suit your Housekeeping vacancy.*1 of them is interested/));
-    expect(api.suitablePeople.mock.calls).toEqual([['p-biz', 'v-1', 1]]);
-    expect(screen.getByTestId('b2-now')).toHaveTextContent(/Housekeeping · 2 people.*1\/2.*filled.*2 interviews · 1 selected · 1 joined/);
+    // One card says what to do now, and only one.
+    await waitFor(() => expect(screen.getByTestId('b2-next-answer')).toHaveTextContent(/How did the interview go\?.*Give your answer/));
+    expect(screen.queryAllByTestId(/^b2-next-/)).toHaveLength(1);
+    expect(screen.getByTestId('b2-vac-v-1')).toHaveTextContent(/Housekeeping.*Live.*Needs 2 people.*2 people suit it · 1 wants this job/);
     expect(screen.getByTestId('b2-interview-iv-1')).toHaveTextContent(/Mon.*28.*Dec.*Anil, 24.*Housekeeping · 1 year of work.*11:00 AM · VC-00018.*Fixed/);
-    expect(screen.getByTestId('b2-due-iv-2')).toHaveTextContent(/How did the interview with Mohan go\?/);
     expect(await screen.findByTestId('b2-staff-pl-1')).toHaveTextContent(/18\/60.*Ravi · Housekeeping.*Guarantee day 18 of 60/);
-    // A closed vacancy is under Hiring, not on the home; the open one opens its own page.
+    // A closed vacancy is under Vacancies, not on the home; the open one opens its own page.
     expect(screen.queryByTestId('b2-vac-v-2')).toBeNull();
     await fireEvent.press(screen.getByTestId('b2-vac-v-1'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/Q6Vacancy?vacancyId=v-1');
@@ -99,7 +99,6 @@ describe('connected business home (LiveB2Home)', () => {
 
   it('with the switches off nothing speaks of a fee, of paying or of waiting for the team', async () => {
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ home: async () => bizHome({ vacancies: [] }), hiring: async () => hiringAnswer() }), account: bizAccount() });
-    await screen.findByTestId('b2-people-off');
     expect(await screen.findByTestId('b2-vac-v-1')).toBeTruthy();
     expect(screen.queryByText(/\bfee\b|\bpay\b|paid|GST|499|refund|money back|Team Lead|approval/i)).toBeNull();
     expect(screen.queryByTestId('b2-protect')).toBeNull();
@@ -120,7 +119,7 @@ describe('connected business home (LiveB2Home)', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/v2/B7Account');
   });
 
-  it('opens set-up and vacancies, Hiring and Your staff', async () => {
+  it('opens the shop and agreement, Interviews and Your staff', async () => {
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ home: async () => bizHome() }), account: bizAccount() });
     await fireEvent.press(await screen.findByTestId('b2-setup'));
     expect(router.push).toHaveBeenCalledWith('/v2/B8Setup');
@@ -130,31 +129,31 @@ describe('connected business home (LiveB2Home)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/B6Staff');
   });
 
-  it('people switched off: says there are none to look through yet, and asks for none; switched on: the way to them', async () => {
-    const api = fakeApi({ home: async () => bizHome() });
+  it('people switched off: no way to an empty page is offered; switched on: the way to them', async () => {
+    const api = fakeApi({ home: async () => bizHome({ vacancies: [] }), hiring: async () => hiringAnswer() });
     const off = await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    expect(await screen.findByTestId('b2-people-off')).toHaveTextContent(/No people to look through yet.*under Hiring/);
-    expect(screen.queryByTestId('b2-people')).toBeNull();
-    expect(api.suitablePeople).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('b2-vac-v-1')).toBeTruthy();
+    expect(screen.queryByTestId('b2-next')).toBeNull();
+    expect(api.peopleCounts).not.toHaveBeenCalled();
     await off.unmount();
 
-    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ config: configWith(true), home: async () => bizHome() }), account: bizAccount() });
-    await waitFor(() => expect(screen.queryByTestId('b2-people-off')).toBeNull());
-    await fireEvent.press(await screen.findByTestId('b2-people'));
-    expect(router.replace).toHaveBeenLastCalledWith('/v2/B3People');
+    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ config: configWith(true), home: async () => bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' }, vacancies: [] }), hiring: async () => hiringAnswer(), peopleCounts: async () => [{ vacancyId: 'v-1', suit: 2, theyInterested: 0, youInterested: 0, both: 0 }] }), account: bizAccount() });
+    await waitFor(() => expect(screen.getByTestId('b2-next-suit')).toHaveTextContent(/2 people suit your Housekeeping vacancy/));
+    await fireEvent.press(screen.getByTestId('b2-next'));
+    expect(router.replace).toHaveBeenLastCalledWith('/v2/B3People?vacancyId=v-1');
   });
 
   it('a job left as a draft by the sign-up: one tap opens it; with the old flow nothing is said', async () => {
     const on = async () => ({ ...(await configWith(true)()), appInterviews: true });
     const shown = await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ config: on, home: async () => bizHome() }), account: bizAccount() });
-    expect(await screen.findByTestId('b2-draft')).toHaveTextContent(/Your Cook vacancy is not open yet/);
-    await fireEvent.press(screen.getByTestId('b2-draft-go'));
+    expect(await screen.findByTestId('b2-next-draft')).toHaveTextContent(/Your Cook vacancy is not live yet.*No one can see it/);
+    await fireEvent.press(screen.getByTestId('b2-next'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/B8Setup?open=1');
     await shown.unmount();
 
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api: fakeApi({ config: configWith(true), home: async () => bizHome() }), account: bizAccount() });
-    await screen.findByTestId('b2-people');
-    expect(screen.queryByTestId('b2-draft')).toBeNull();
+    await screen.findByTestId('b2-hiring');
+    expect(screen.queryByTestId('b2-next-draft')).toBeNull();
   });
 
   it('a failed load can be tried again', async () => {
@@ -179,7 +178,7 @@ describe('connected partner home (LiveR2Home)', () => {
     await renderWithApp(<V2Provider><LiveR2Home /></V2Provider>, { api, account: refAccount() });
     expect(await screen.findByTestId('r2-refer')).toBeTruthy();
     expect(api.home).toHaveBeenCalledWith('p-ref');
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Payouts', 'Me']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual(['Home', 'Payouts', 'Me', 'Contact']);
     expect(screen.queryByText(/call me|call back/i)).toBeNull();
     expect(screen.queryByTestId('r2-paused')).toBeNull();
     // The card: the saved name, what the partner is, the area, the code and the server's reward; VERIFIED from the ID check.
@@ -281,7 +280,7 @@ describe('connected account pages (LiveB7Account, LiveR6Me)', () => {
       profileDetails: async () => ({ profileId: 'p-biz', kind: 'business' as const, code: 'BZ-0318', canEdit: true, values: { businessType: 'bakery', locality: 'Test Nagar', contactPersonName: 'Prakash' }, locked: { businessType: 'agreement_signed' as const } }),
     });
     await renderWithApp(<V2Provider><LiveB7Account /></V2Provider>, { api, account: bizAccount() });
-    expect(await screen.findByTestId('b7-vac-v-1')).toHaveTextContent(/Housekeeping · 2 people.*Open.*1 of 2 filled/);
+    expect(await screen.findByTestId('b7-vac-v-1')).toHaveTextContent(/Housekeeping · 2 people.*Live.*1 of 2 filled/);
     expect(await screen.findByTestId('b7-paid-pay-1')).toHaveTextContent(/Paid .*21 Dec 2026.*₹588.82/);
     expect(await screen.findByTestId('b7-team-p-m2')).toHaveTextContent(/Prakash.*Manager/);
     expect(await screen.findByText('Bakery · Test Nagar')).toBeTruthy();

@@ -123,6 +123,12 @@ export interface AppConfig {
    * (not set on the server): the app then hides that way of contact.
    */
   support?: SupportContact | null;
+  /** 27 Dec 2026: the Contact page has a chat (contract 28). False or missing = an older server: Help without a chat. */
+  chat?: boolean;
+  /** Where the map pictures come from ({z}/{x}/{y}) and the credit that must stand on the map. */
+  map?: { tiles: string; credit: string; google?: boolean } | null;
+  /** The business sign-up can look for the shop on Google. */
+  shopSearch?: boolean;
   /**
    * 10 Dec 2026: the registered company and its Grievance Officer (GET /config `company`), for
    * Privacy, Help and receipts. Every field but legalName may be null (not set): the app hides it.
@@ -137,6 +143,36 @@ export interface CompanyDetails {
   registeredOffice: string | null;
   gstin: string | null;
   grievanceOfficer: { name: string | null; phone: string | null; email: string | null };
+}
+
+/** One line of the Contact chat (contract 28). `name`: the first name of the person of our team. */
+export interface ChatMessage {
+  id: string;
+  sender: 'customer' | 'assistant' | 'staff';
+  text: string;
+  at: string;
+  /** The person reported this answer of the assistant. */
+  reported: boolean;
+  name: string | null;
+}
+
+/** GET /me/chat: my chat with Laboura, who answers now, and whether the assistant may be asked. */
+export interface ChatPage {
+  assistant: { on: boolean; agreed: boolean; company: string };
+  team: { open: boolean; nextOpensAt: string | null };
+  /** The team's answers not read yet. */
+  unread: number;
+  chat: { id: string; status: 'assistant' | 'waiting' | 'with_staff' | 'closed'; messages: ChatMessage[] } | null;
+}
+
+export interface ChatSend {
+  text: string;
+  profileId: string | null;
+  language: string;
+  /** The person said yes to the assistant (sent once). */
+  assistantAgreed?: boolean;
+  /** Straight to a person of the team. */
+  toTeam?: boolean;
 }
 
 /** Laboura's own phone number and email for "Talk to Laboura" (null = not set, hide it). */
@@ -179,7 +215,17 @@ export interface PinStart {
 }
 
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
-export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
+export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone' | 'permissions';
+
+/** A profile that a number, just proven by a code, opens once its PIN is made (contract 3.1c). */
+export interface FoundProfile {
+  kind: ProfileKind;
+  name: string;
+  /** A trade in words, or a kind of business as the server's key. */
+  work: string | null;
+  area: string | null;
+  photoUrl: string | null;
+}
 
 export interface OtpSent {
   requestId: string;
@@ -217,11 +263,22 @@ export interface Trade {
   legalMinimumPaise: number;
   /** The same for each zone (rev 193): the business's zone picks one (legalMinimumOf). */
   legalMinimumPaiseByZone?: Partial<Record<'1' | '2' | '3', number>>;
+  /** The group it is listed under ("Doctors"), and the other words people use for it. */
+  category?: string | null;
+  alsoCalled?: string[];
 }
 
 /** The legal minimum for a trade in a business's minimum wage zone (Zone 1 when not known). */
 export function legalMinimumOf(trade: Trade, zone?: MinimumWageZone | null): number {
   return (zone ? trade.legalMinimumPaiseByZone?.[String(zone) as '1' | '2' | '3'] : undefined) ?? trade.legalMinimumPaise;
+}
+
+/** A named area anywhere in the cities the server knows: a suburb, or one phase, stage or block of it. */
+export interface Place {
+  name: string;
+  city: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface FormOptions {
@@ -291,7 +348,30 @@ export interface StaffNeeded {
   experienceYears: number;
 }
 
+/** A shop found on Google: its name and area. */
+export interface ShopHit {
+  placeId: string;
+  name: string;
+  area: string;
+}
+
+/** The picked shop's address and place. */
+export interface FoundShop {
+  latitude: number;
+  longitude: number;
+  address: string;
+  shopNumber: string;
+  street: string;
+  area: string;
+  pincode: string;
+  mapsLink: string;
+}
+
 export interface BusinessForm {
+  /** The shop on Google Maps, when the owner picked it there. */
+  mapsLink?: string;
+  /** What was ticked under "Your permissions", by the server's names. */
+  permissions?: string[];
   contactName: string;
   contactRole: BusinessContactRole;
   boardName: string;
@@ -357,6 +437,8 @@ export interface SheetLink {
 
 export interface JobSeekerHome {
   kind: 'job_seeker';
+  /** Their own selfie: a private link that ends after a short time. Null or missing: none, or an older server. */
+  photoUrl?: string | null;
   code: string | null;
   firstName: string;
   steps: { phone: StepState; profile: StepState; consent: StepState; selfie: StepState; idCheck: StepState; payment: StepState };
@@ -555,6 +637,18 @@ export interface PayoutLine {
 }
 
 /** Item 12 (3 Dec 2026): a document the person signed, with a signed link (7 days) to a printable copy. */
+/** One of a job seeker's six permissions, as it stands now (GET /me/profiles/:id/permissions). */
+export interface MyPermission {
+  purpose: string;
+  title: string;
+  description: string;
+  /** What taking it back means. */
+  withdrawal: string;
+  required: boolean;
+  given: boolean;
+  givenAt: string | null;
+}
+
 export interface SignedCopy {
   kind: 'job_seeker_terms' | 'referral_terms' | 'business_agreement' | string;
   title: string;

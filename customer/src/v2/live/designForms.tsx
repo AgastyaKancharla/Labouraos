@@ -8,6 +8,7 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { apiBaseUrl } from '@/api/config';
 import type { ProfileDetails } from '@/api/types';
 import { useI18n, type MessageKey } from '@/i18n';
+import { isUpiUri } from '@/sheet/links';
 import { rupees } from '@/lib/money';
 import { LinkCode } from '@/screens/Verify/LinkCode';
 import { useCompany } from '@/screens/shared/useCompany';
@@ -25,7 +26,8 @@ import { formatDayIst, formatStampIst } from '../i18n/format';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, Txt, ic, tall, tileFg, type Tone } from '../ui';
+import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, Txt, ic, tall, tileFg, type Marked, type Tone } from '../ui';
+import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, amountText } from './accountParts';
 
 /**
@@ -83,10 +85,15 @@ export function pictured(pictures: Readonly<Record<string, string>>, offered: re
 export function PictureTile({ label, d, on = false, onPress, testID }: { label: string; d: string; on?: boolean; onPress: () => void; testID: string }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.pick, on ? styles.pickOn : null]} testID={testID}>
-      <Icon d={d} size={26} color={on ? C.blue : C.navy} />
-      <Txt v="tiny" w={600} center color={on ? C.blue : C.navy}>
+      <Icon d={d} size={26} color={on ? C.white : C.navy} />
+      <Txt v="tiny" w={on ? 700 : 600} center color={on ? C.white : C.navy}>
         {label}
       </Txt>
+      {on ? (
+        <View style={styles.pickTick}>
+          <Icon d={ic.check} size={14} color={C.blue} sw={3.6} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -97,14 +104,17 @@ interface SearchFieldProps {
   value: string;
   onChangeText: (text: string) => void;
   onFocus?: () => void;
+  /** Still needs an answer: the box is red. */
+  bad?: Marked;
   testID?: string;
 }
 
 /** The design's search field: `.inp` with the search icon inside and a blue edge. */
-export function SearchField({ label, placeholder, value, onChangeText, onFocus, testID }: SearchFieldProps) {
+export function SearchField({ label, placeholder, value, onChangeText, onFocus, bad = false, testID }: SearchFieldProps) {
+  const spot = useShowWhen(bad);
   return (
-    <View style={styles.search}>
-      <Icon d={ic.search} size={20} color={C.blue} sw={2} />
+    <View ref={spot} collapsable={false} style={[styles.search, bad ? styles.searchRed : null]} testID={bad && testID ? `${testID}-red` : undefined}>
+      <Icon d={ic.search} size={20} color={bad ? C.red : C.blue} sw={2} />
       <TextInput testID={testID} accessibilityLabel={t2(label)} value={value} onChangeText={onChangeText} onFocus={onFocus} placeholder={t2(placeholder)} placeholderTextColor="#6B7CA0" style={styles.searchInput} />
     </View>
   );
@@ -149,15 +159,19 @@ interface SalaryCardProps {
   daily: boolean;
   /** The server's usual pay for this work, for a month. */
   usual?: { minPaise: number; maxPaise: number; work: string } | null;
+  /** Where the first tap on + or − starts: the pay hoped for starts at the lowest one, never under it. */
+  from?: number | null;
+  bad?: Marked;
+  wrong?: string | null;
   testID: string;
 }
 
 const RUPEE = 100;
 
 /** The design's salary card: − and + around the amount, which can also be typed, over the bar of the usual pay. */
-export function SalaryCard({ label, paise, onChange, daily, usual = null, testID }: SalaryCardProps) {
+export function SalaryCard({ label, paise, onChange, daily, usual = null, from = null, bad = false, wrong = null, testID }: SalaryCardProps) {
   const step = (daily ? 50 : 1000) * RUPEE;
-  const start = usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
+  const start = from ?? usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
   const move = (by: number) => onChange(paise === null ? start : Math.max(step, Math.min(999_999 * RUPEE, paise + by)));
   const dot = usual && paise !== null ? (`${salaryDot(paise, usual)}%` as const) : null;
   return (
@@ -165,7 +179,7 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, testID
       <Row gap={10} align="flex-end">
         <IconBtn d="M5 12h14" label={t2('Lower: {what}', { what: t2(label) })} onPress={() => move(-step)} light />
         <Col grow>
-          <Input label={label} prefix="₹" value={paise ? String(Math.round(paise / RUPEE)) : ''} onChangeText={(text) => onChange(typedPaise(text))} keyboardType="number-pad" maxLength={6} testID={testID} />
+          <Input label={label} prefix="₹" value={paise ? String(Math.round(paise / RUPEE)) : ''} onChangeText={(text) => onChange(typedPaise(text))} keyboardType="number-pad" maxLength={6} bad={bad} wrong={wrong} testID={testID} />
         </Col>
         <IconBtn d={ic.plus} label={t2('Raise: {what}', { what: t2(label) })} onPress={() => move(step)} light />
       </Row>
@@ -181,7 +195,7 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, testID
           </View>
           <Between gap={6} align="flex-start">
             <Txt v="tiny" muted w={600}>{rupees(usual.minPaise)}</Txt>
-            <Txt v="tiny" muted w={600} center style={{ flex: 1 }}>{t2('Usual pay: {work}', { work: t2(usual.work) })}</Txt>
+            <Txt v="tiny" muted w={600} center style={{ flex: 1 }}>What businesses pay</Txt>
             <Txt v="tiny" muted w={600}>{rupees(usual.maxPaise)}</Txt>
           </Between>
         </Col>
@@ -281,7 +295,7 @@ export function LabouraCard({ kind, verified, name, line1, line2, chips = [], fo
 }
 
 
-const SHIFT_WORDS: Readonly<Record<string, string>> = { day: 'Day', night: 'Night', rotational: 'Changes', any: 'Any shift' };
+const SHIFT_WORDS: Readonly<Record<string, string>> = { day: 'Day', night: 'Night', rotational: 'Rotational', any: 'Any shift' };
 const JOB_WORDS: Readonly<Record<string, string>> = { full_time: 'Full time', part_time: 'Part time', live_in: 'Stay at the workplace' };
 
 /** What the ID card can say about a job seeker: what they typed, or what the server has. A missing answer is left out. */
@@ -627,9 +641,9 @@ function anyStepDone(data: RegistrationOpen): boolean {
 
 const STEP_TITLE: Record<StepKey, string> = { consent: 'Your permission', selfie: 'Take a selfie', id: 'Show your ID', payment: 'Confirm your interview' };
 const STEP_WHY: Record<Exclude<StepKey, 'payment'>, string> = {
-  consent: 'Laboura needs it before it may use your details.',
+  consent: 'Your details stay yours. We use them only after you say yes.',
   selfie: 'The business can recognise you at the interview. It goes on your Laboura ID.',
-  id: 'It proves you are a real person and 18 or older.',
+  id: 'It shows you are a real person, 18 or older. Businesses trust a checked profile.',
 };
 const STEP_ICON: Record<StepKey, string> = { consent: ic.doc, selfie: ic.user, id: ID_CARD_ICON, payment: ic.rupee };
 const STEP_GO: Record<StepKey, string> = { consent: 'Give my permission', selfie: 'Start with my selfie', id: 'Check my ID now', payment: 'Go to the payment' };
@@ -662,7 +676,7 @@ function StepList({ status, step, order, title, onContinue, onLater }: { status:
     >
       <Card variant="focus" gap={10}>
         <Pill tone="orange">{pays ? 'Before your interview' : 'For your Laboura ID'}</Pill>
-        <Txt v="h2">{t2(pays ? '{name}, do these to confirm your interview.' : '{name}, take a selfie and check your ID.', { name: status.firstName })}</Txt>
+        <Txt v="h2">{t2(pays ? '{name}, you are close. Finish these to confirm your interview.' : '{name}, let us get your profile ready.', { name: status.firstName })}</Txt>
         <Txt v="small" muted>Each step is saved as soon as you finish it, so you can stop and come back.</Txt>
       </Card>
       <List>
@@ -1133,7 +1147,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
 
   // 4 Dec 2026: his Aadhaar is genuine but its name is written differently ("partly verified", in his words, never the
   // Aadhaar name); another ID stays open for him.
-  const partly = !qrResult && !otherResult && status.idCheck.partlyVerified === true;
+  const partly = (!qrResult || qrResult.result === 'name_mismatch') && !otherResult && status.idCheck.partlyVerified === true;
   const pending = !qrResult && !partly && (otherResult?.status === 'pending' || status.idCheck.lastResult === 'pending');
 
   // One capture token each time the card camera opens, and a new one after a failed try (it works once, for 2 minutes).
@@ -1152,7 +1166,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
   const [seenQr, setSeenQr] = useState(qrResult);
   if (qrResult !== seenQr) {
     setSeenQr(qrResult);
-    if (qrResult) setMode(qrResult.offerOtherId ? 'other' : 'choose');
+    if (qrResult) setMode(qrResult.offerOtherId && !partly ? 'other' : 'choose');
   }
   // The card photo was sent: back to the first page, which says that the team has it.
   const [seenPending, setSeenPending] = useState(pending);
@@ -1162,6 +1176,13 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
       setMode('choose');
       setNumber('');
     }
+  }
+
+  // The team has the name to check: the page says so, whatever form was open.
+  const [seenPartly, setSeenPartly] = useState(partly);
+  if (partly !== seenPartly) {
+    setSeenPartly(partly);
+    if (partly) setMode('choose');
   }
 
   const title = 'Check your ID';
@@ -1202,7 +1223,10 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
           void run(async () => {
             setOtherResult(null);
             // The green result stays on screen until he taps Continue.
-            setQrResult(await api.registrationAadhaarQr(token, requestId, text));
+            const read = await api.registrationAadhaarQr(token, requestId, text);
+            // Genuine, but the name differs: the server says whether our team has it now, so the person sees that and not a form.
+            if (read.result === 'name_mismatch') await refresh();
+            setQrResult(read);
           });
         }}
       />
@@ -1252,7 +1276,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
     );
   }
 
-  const qrProblem = qrResult ? QR_PROBLEM[qrResult.result] : null;
+  const qrProblem = qrResult && !partly ? QR_PROBLEM[qrResult.result] : null;
   const last = status.idCheck.lastResult;
   const otherFailed: MessageKey | null = qrResult || pending ? null : last === 'name_mismatch' ? 'id.nameMismatch' : last === 'photo_expired' ? 'id.photoExpired' : last === 'failed' ? 'id.failed' : null;
   const top = (
@@ -1282,6 +1306,29 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
       ) : null}
     </>
   );
+
+  // Our team has it: the person sees that clearly, with the way home (owner, 26 Dec 2026).
+  if (mode === 'choose' && ((pending && !busy) || (partly && status.idCheck.anotherIdRequested !== true))) {
+    return (
+      <StepPage
+        title={title}
+        kicker="Being checked"
+        progress={100}
+        page="waiting"
+        testID="reg-id"
+        footer={
+          <>
+            {failure}
+            <Btn label="Back to home" onPress={onFinished} testID="id-home" />
+            {partly ? <Btn label="Use another ID" variant="line" onPress={() => setMode('other')} testID="id-other" /> : <Btn label="Scan my Aadhaar" variant="line" onPress={() => setMode('scan')} testID="id-scan" />}
+          </>
+        }
+      >
+        <ResultHead tone="info" d={ic.clock} title={partly ? t('idPartly.title') : t('id.pendingTitle')} body={partly ? t('idPartly.body') : t('id.pendingBody')} testID={partly ? 'reg-id-partly' : 'id-pending'} />
+        {partly ? null : <Note tone="info">{t('id.pendingOrQr')}</Note>}
+      </StepPage>
+    );
+  }
 
   if (mode === 'other') {
     const wrong = number.length > 0 && !numberOk && cleanNumber.length >= (chosen.id === 'driving_licence' ? 8 : 10);
@@ -1341,20 +1388,12 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
         <>
           {failure}
           <Btn label={busy ? 'Checking…' : 'Scan my Aadhaar'} disabled={busy} onPress={() => setMode('scan')} testID="id-scan" />
-          {pending ? <Btn label="Back to home" variant="line" onPress={onFinished} testID="id-home" /> : null}
         </>
       }
     >
       {top}
       {busy ? <Txt v="note">{t('qr.checking')}</Txt> : null}
-      {pending ? (
-        <>
-          <ResultHead tone="info" d={ic.clock} title={t('id.pendingTitle')} body={t('id.pendingBody')} testID="id-pending" />
-          <Note tone="info">{t('id.pendingOrQr')}</Note>
-        </>
-      ) : (
-        <CameraDrawing d={QR_ICON} size={90} frame="qr" hint={t2('Point at the QR on your Aadhaar')} />
-      )}
+      <CameraDrawing d={QR_ICON} size={90} frame="qr" hint={t2('Point at the QR on your Aadhaar')} />
       <List>
         <Li
           left={
@@ -1373,7 +1412,7 @@ function IdStep({ token, requestId, status, place, profileId, onCodeExpired, ref
             </Tile>
           }
         >
-          <Txt v="small">We keep only the last 4 digits of your Aadhaar number, never a picture of the card.</Txt>
+          <Txt v="small">Aadhaar is your choice. We keep your name, date of birth, gender, area, PIN code and only the last 4 digits. The photo inside the QR is deleted after our check, in 30 days at most. We never keep the full number or a picture of the card.</Txt>
         </Li>
       </List>
       <Txt v="link" center onPress={() => setMode('other')} style={styles.linkRow} testID="id-other">
@@ -1438,6 +1477,7 @@ function PaymentStep({ token, requestId, status, place, onCodeExpired, refresh, 
     if (!pay) return;
     setNoUpiApp(false);
     try {
+      if (!isUpiUri(pay.upiUri)) throw new Error("not a UPI link");
       await Linking.openURL(pay.upiUri);
       onPaid();
     } catch {
@@ -1595,8 +1635,10 @@ const CAMERA = '#0B1E4A';
 const styles = StyleSheet.create({
   gap: { gap: 14 },
   pick: { minHeight: 84, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  pickOn: { borderColor: C.blue, backgroundColor: C.blue100 },
+  pickOn: { borderColor: C.blue, backgroundColor: C.blue },
+  pickTick: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
   search: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  searchRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },
   searchInput: { flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
   idWrap: { borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
   idCard: { borderRadius: 22, overflow: 'hidden' },

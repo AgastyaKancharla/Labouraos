@@ -45,7 +45,7 @@ describe('jobs for me, people for my vacancy, Interested (live)', () => {
       'POST /me/profiles/p-3/vacancies/v-1/suitable-people/a%2Fb%3D/interest': { body: { interest: 'you' } },
       'DELETE /me/profiles/p-3/vacancies/v-1/suitable-people/a%2Fb%3D/interest': { body: { interest: 'none' } },
     });
-    expect(await api.suitableJobs('p-1', 2)).toEqual({ page: 2, pageSize: 1, total: 3, waiting: null, canSayInterested: true, jobs: [wireJob] });
+    expect(await api.suitableJobs('p-1', 2)).toEqual({ page: 2, pageSize: 1, total: 3, waiting: null, canSayInterested: true, jobs: [wireJob], almost: [] });
     expect(await api.sayInterestedInJob('p-1', 'j-1')).toBe('both');
     expect(await api.takeBackInterestInJob('p-1', 'j-1')).toBe('other_side');
     expect(await api.suitablePeople('p-3', 'v-1', 1)).toEqual({ page: 1, pageSize: 20, total: 1, waiting: null, people: [wirePerson] });
@@ -74,12 +74,18 @@ describe('reading the answers', () => {
     expect(people.people).toEqual([wirePerson]);
   });
 
+  it('why no job suits: known reasons with a count, anything else left out', () => {
+    const raw = { page: 1, pageSize: 20, total: 0, waiting: null, canSayInterested: true, jobs: [], almost: [{ reason: 'pay', jobs: 1, payUpToPaise: 1_600_000, nearestKm: null }, { reason: 'gender', jobs: 2 }, { reason: 'distance', jobs: 0 }, null] };
+    expect(toSuitableJobs(raw, 1).almost).toEqual([{ reason: 'pay', jobs: 1, payUpToPaise: 1_600_000, nearestKm: null }]);
+  });
+
   it('is careful with missing and unknown values', () => {
     expect(toSuitableJobs({ jobs: [{ id: 'x' }, { trade: 'no id' }, null] }, 1)).toEqual({
       page: 1,
       pageSize: 1,
       total: 1,
       waiting: null,
+      almost: [],
       canSayInterested: false,
       jobs: [{ id: 'x', trade: '', roleTitle: null, businessKind: null, area: null, salaryMinPaise: null, salaryMaxPaise: null, shift: null, workingHours: null, weeklyOff: null, extras: [], distanceKm: null, interest: 'none' }],
     });

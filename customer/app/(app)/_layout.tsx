@@ -27,8 +27,8 @@ export default function AppLayout() {
     return <LoadingState />;
   }
   if (isV2Connected()) {
-    // An old link never lands in the old app: the start sends the person to the remade home. No PushBridge here: it asks
-    // for phone notifications, which the remade app does not have (alerts show inside the app).
+    // An old link never lands in the old app: the start sends the person to the remade home. No PushBridge here:
+    // the remade app has its own (src/v2/live/V2Push.tsx).
     if (!KEPT_IN_V2.includes(pathname)) return <Redirect href={routes.start} />;
     return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
   }

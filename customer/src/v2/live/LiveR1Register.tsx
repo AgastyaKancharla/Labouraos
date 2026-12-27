@@ -5,21 +5,18 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { MESSAGE_LANGUAGE, PIN_PROOF, type BusinessType, type ProfileSummary, type ReferralForm } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { readPin } from '@/device/location';
 import { useI18n } from '@/i18n';
-import { areaFromLocation } from '@/lib/areaFromLocation';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { isPincode } from '@/lib/validate';
 import { shareOnWhatsApp } from '@/screens/partner/share';
 import { emptyReferral, toReferralForm, validateReferral, type ReferralDraft } from '@/screens/RegisterReferral/form';
 import { businessTypeChoices } from '@/screens/shared/choices';
-import { asTyped, t2, t2Join } from '../i18n';
+import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Note, NOTE_FG, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Header, Hero, Input, Li, List, Need, Note, NOTE_FG, Row, Screen, Tick, TickMissing, Tile, Txt, type Tone } from '../ui';
 import {
-  AreaPicker,
   ErrorBody,
   LoadingBody,
   ProblemNote,
@@ -31,6 +28,7 @@ import {
   type RegisterProblem,
 } from './accountParts';
 import { LinkQr, PARTNER_ROLE_WORDS, PartnerCard } from './designPartner';
+import { PlacePicker } from './placePicker';
 import { HOME_SCREEN } from './liveScreens';
 import { rewardOf } from './partnerParts';
 
@@ -41,7 +39,15 @@ import { rewardOf } from './partnerParts';
  * shown. The answers are kept as the old form's draft (`ReferralDraft`), so the request is built by `toReferralForm`.
  */
 
-const TITLES = ['How you earn', 'About you', 'Your area', 'Rules and your yes', 'You are registered'] as const;
+const TITLES = ['How you earn', 'About you', 'Your area', 'Our simple rules', 'You are registered'] as const;
+
+/** One line under each page name: why it is here. */
+const WHYS: readonly string[] = [
+  'You help someone find work. We thank you with money.',
+  'So we know who to pay.',
+  'So we know where you can help people.',
+  'Simple rules that keep it fair for everyone.',
+];
 
 type Role = NonNullable<ReferralForm['individualKind']>;
 
@@ -70,9 +76,6 @@ export const R1_TICKS = [
 
 const NEEDED_TICKS = 2;
 
-/** The design's "Use my location" icon: a small circle with four marks around it. */
-const LOCATE = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4';
-
 interface Done {
   profile: ProfileSummary;
   /** The account has the "Laboura may call me" tick, so the team's call task is really made. */
@@ -94,11 +97,10 @@ export default function LiveR1Register() {
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
 
   const [step, setStep] = useState(0);
-  const [tried, setTried] = useState<readonly number[]>([]);
+  /** How many times the button was tapped on this step with something still missing: those boxes are red. */
+  const [tries, setTries] = useState(0);
   const [kindQ, setKindQ] = useState('');
   const [ticks, setTicks] = useState<readonly boolean[]>([false, false, false]);
-  const [locating, setLocating] = useState(false);
-  const [locateNote, setLocateNote] = useState('');
   const [problem, setProblem] = useState<RegisterProblem | null>(null);
   const [done, setDone] = useState<Done | null>(null);
 
@@ -150,11 +152,11 @@ export default function LiveR1Register() {
       <Screen testID="r1-register" header={<Header kicker="You are in" title={TITLES[4]} progress={100} right={help} />}>
         <Col gap={4} style={{ alignItems: 'center' }}>
           <Txt v="big" center>
-            {code ? 'Your partner code is ready' : 'Your details are with Laboura.'}
+            {code ? 'Your partner code is ready' : 'We have your details. Thank you.'}
           </Txt>
           {code ? (
             <Txt v="note" center>
-              Share it now. People can register with it straight away.
+              Share it now. People can join with it straight away.
             </Txt>
           ) : null}
         </Col>
@@ -189,21 +191,19 @@ export default function LiveR1Register() {
         {link ? <Btn label="Share on WhatsApp" variant="green" d={WHATSAPP} onPress={() => void shareOnWhatsApp(shareText)} testID="r1-share" /> : null}
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn}>
-            {rich('<b>Still to do:</b> the partner terms, your photo, the ID check and your UPI ID. Do the first three now, or later from your home screen. No money can be paid until all of them are done.')}
+            {rich('<b>To be paid:</b> accept the terms, then add your photo, ID and UPI ID.')}
           </Txt>
         </Note>
         {done.willCall ? (
           <Note tone="ok">{"Laboura's team will call you to help you finish these steps."}</Note>
-        ) : (
-          <Note tone="info">Want help with the next steps? You can ask for a call from Help.</Note>
-        )}
+        ) : null}
         <Btn label="Do my checks now" onPress={() => nav.replace('J9Verify', { for: 'referral_partner' })} testID="r1-go-on" />
         <Btn label="Go to Home" variant="line" onPress={() => nav.replace(HOME_SCREEN.referral_partner)} testID="r1-home" />
       </Screen>
     );
   }
 
-  const header = (title: string, kicker?: string, progress?: number, onBack?: () => void) => <Header back onBack={onBack} kicker={kicker} title={title} progress={progress} right={help} />;
+  const header = (title: string, kicker?: string, progress?: number, onBack?: () => void) => <Header back onBack={onBack} kicker={kicker} title={title} sub={kicker ? WHYS[step] : undefined} progress={progress} right={help} />;
 
   if (!ready || options.isLoading) {
     return (
@@ -243,20 +243,6 @@ export default function LiveR1Register() {
   const pickRole = (role: Role) => setDraft((d) => ({ ...d, partnerType: 'individual', individualKind: role }));
   const pickBusiness = () => setDraft((d) => ({ ...d, partnerType: 'business', individualKind: '' }));
 
-  const locate = async () => {
-    setLocating(true);
-    setLocateNote('');
-    const found = await readPin();
-    setLocating(false);
-    if (found.status !== 'ok') {
-      setLocateNote(found.status === 'denied' ? 'Location is off for Laboura on this phone. Pick your area from the list.' : 'We could not find your place. Pick your area from the list.');
-      return;
-    }
-    const place = areaFromLocation(areas, found.pin, found.postalCode);
-    setDraft((d) => ({ ...d, pin: found.pin, area: place.area ?? d.area, pincode: place.pincode ?? d.pincode }));
-    setLocateNote(place.area ? '' : 'We have your place. Pick your area from the list.');
-  };
-
   /** What is still missing on each step, in the person's words. */
   const missingOn = (at: number): string[] => {
     const missing: string[] = [];
@@ -276,20 +262,21 @@ export default function LiveR1Register() {
   };
 
   const missing = missingOn(step);
-  const showMissing = tried.includes(step) && missing.length > 0;
   const ticksReady = ticks.slice(0, NEEDED_TICKS).every(Boolean);
-  const ticksTried = tried.includes(3);
+  const ticksTried = step === 3 && tries > 0;
 
   const next = () => {
     if (missing.length > 0) {
-      setTried((x) => (x.includes(step) ? x : [...x, step]));
+      setTries((n) => n + 1);
       return;
     }
+    setTries(0);
     setStep(Math.min(3, step + 1));
   };
   const back = () => {
     if (step === 0) nav.back();
     else setStep(step - 1);
+    setTries(0);
     setProblem(null);
   };
   const submit = () => {
@@ -297,12 +284,12 @@ export default function LiveR1Register() {
     // Every earlier step is checked again: nothing is sent with a needed answer missing.
     const firstBad = [1, 2].find((at) => missingOn(at).length > 0);
     if (firstBad !== undefined) {
-      setTried((x) => (x.includes(firstBad) ? x : [...x, firstBad]));
+      setTries(1);
       setStep(firstBad);
       return;
     }
     if (!ticksReady) {
-      setTried((x) => (x.includes(3) ? x : [...x, 3]));
+      setTries((n) => n + 1);
       return;
     }
     if (!account?.phone) {
@@ -318,16 +305,8 @@ export default function LiveR1Register() {
     send.mutate();
   };
 
-  // Always in sight, with what is missing beside it (phone run, 26 Dec 2026).
   const footer = (
     <>
-      {showMissing ? (
-        <Note tone="bad">
-          <Txt v="note" color={NOTE_FG.bad} testID="r1-missing">
-            {t2('Please add: {things}.', { things: t2Join(missing) })}
-          </Txt>
-        </Note>
-      ) : null}
       {step === 3 && problem ? <ProblemNote problem={problem} testID="r1-error" /> : null}
       <TickMissing show={step === 3 && ticksTried && !ticksReady} testID="r1-tick-missing" />
       {step < 3 ? (
@@ -363,18 +342,20 @@ export default function LiveR1Register() {
 
       {step === 1 ? (
         <>
-          <Input label="Your name" value={draft.name} onChangeText={(text) => set('name', text)} testID="r1-name" />
+          <Input label="Your name" value={draft.name} onChangeText={(text) => set('name', text)} bad={draft.name.trim().length < 2 && tries} testID="r1-name" />
           <Txt v="tiny" muted>You must be 18 or older.</Txt>
           <Txt v="lbl">You are a</Txt>
+          <Need on={(!draft.partnerType || (draft.partnerType === 'individual' && !draft.individualKind)) && tries} testID="r1-role-red">
           <Row wrap gap={8}>
             {roles.map((role) => (
               <Chip key={role} label={PARTNER_ROLE_WORDS[role] ?? 'Other'} on={draft.partnerType === 'individual' && draft.individualKind === role} onPress={() => pickRole(role)} />
             ))}
             <Chip label="A business" on={business} onPress={pickBusiness} />
           </Row>
+          </Need>
           {business ? (
             <>
-              <Input label="Business name" value={draft.businessName} onChangeText={(text) => set('businessName', text)} testID="r1-biz-name" />
+              <Input label="Business name" value={draft.businessName} onChangeText={(text) => set('businessName', text)} bad={draft.businessName.trim().length < 2 && tries} testID="r1-biz-name" />
               {pickedKind ? (
                 <Row wrap gap={8}>
                   <Txt v="small" muted w={600}>
@@ -387,7 +368,7 @@ export default function LiveR1Register() {
                 </Row>
               ) : (
                 <>
-                  <Input label="What kind of business?" placeholder="Type it: shop, security agency, office…" value={kindQ} onChangeText={setKindQ} testID="r1-kind-search" />
+                  <Input label="What kind of business?" placeholder="Type it: shop, security agency, office…" value={kindQ} onChangeText={setKindQ} bad={!draft.businessType && tries} testID="r1-kind-search" />
                   {kindHits.map((g) => (
                     <Col key={g.key} gap={6}>
                       {g.label ? (
@@ -424,29 +405,12 @@ export default function LiveR1Register() {
 
       {step === 2 ? (
         <>
-          <Btn label={locating ? 'Finding your place…' : 'Use my location'} variant={locating ? 'dis' : 'line'} d={LOCATE} onPress={locating ? undefined : () => void locate()} testID="r1-locate" />
-          {draft.pin ? (
-            <Row wrap gap={8}>
-              <Txt v="tiny" muted testID="r1-located">
-                {"Your phone's location is added."}
-              </Txt>
-              <Txt v="link" size={14} onPress={() => set('pin', null)} testID="r1-unlocate">
-                Remove
-              </Txt>
-            </Row>
-          ) : null}
-          {locateNote ? (
-            <Txt v="tiny" color={C.amberText} w={600} testID="r1-locate-note">
-              {locateNote}
-            </Txt>
-          ) : null}
-          <AreaPicker
+          <PlacePicker
             areas={areas}
-            area={draft.area}
-            pincode={draft.pincode}
-            onPick={(area, pincode) => setDraft((d) => ({ ...d, area, pincode }))}
-            onPincode={(pincode) => set('pincode', pincode)}
-            testID="r1-area"
+            value={{ area: draft.area, pincode: draft.pincode, pin: draft.pin }}
+            onChange={(change) => setDraft((d) => ({ ...d, ...change({ area: d.area, pincode: d.pincode, pin: d.pin }) }))}
+            tries={tries}
+            testPrefix="r1"
           />
           <Note tone="info">Your area is saved with your partner details.</Note>
         </>
@@ -461,20 +425,20 @@ export default function LiveR1Register() {
               </Li>
             ))}
           </List>
-          <Txt v="lbl">
-            Please tick{' '}
-            <Txt v="lbl" muted w={400}>
-              · the first 2 are needed
-            </Txt>
-          </Txt>
-          {R1_TICKS.map((words, i) => {
-            const on = ticks[i] === true;
-            return (
-              <Tick key={words} on={on} warn={!on && ticksTried && i < NEEDED_TICKS} onPress={() => setTicks(ticks.map((x, j) => (j === i ? !x : x)))}>
-                {words}
-              </Tick>
-            );
-          })}
+          {([['Needed', 0, NEEDED_TICKS], ['If you want', NEEDED_TICKS, R1_TICKS.length]] as const).map(([title, from, to]) => (
+            <Col key={title} gap={10}>
+              <Txt v="lbl">{title}</Txt>
+              {R1_TICKS.slice(from, to).map((words, at) => {
+                const i = from + at;
+                const on = ticks[i] === true;
+                return (
+                  <Tick key={words} on={on} warn={!on && ticksTried && i < NEEDED_TICKS} onPress={() => setTicks(ticks.map((x, j) => (j === i ? !x : x)))}>
+                    {words}
+                  </Tick>
+                );
+              })}
+            </Col>
+          ))}
           <Txt v="tiny" muted>
             This sends your details to Laboura. The partner terms and the ID check are later steps. Nothing is signed on this page.{' '}
             <Txt v="link" size={14} onPress={() => nav.go('X4Privacy')} testID="r1-privacy">

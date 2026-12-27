@@ -3,8 +3,9 @@ import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOptionalI18n } from '@/i18n';
 import { fonts } from '@/theme';
-import { isV2TestBuild } from '@/v2/connected';
+import { isV2Connected, isV2TestBuild } from '@/v2/connected';
 import { t2 } from '@/v2/i18n';
+import { V2Push } from '@/v2/live/V2Push';
 import { V2_ALL } from '@/v2/nav';
 import { isSampleBuild } from '@/v2/sampleBuild';
 import { V2Provider } from '@/v2/store';
@@ -40,6 +41,7 @@ export default function V2Layout() {
             </Text>
           ) : null}
         </View>
+        {isV2Connected() && !sample ? <V2Push /> : null}
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page } }} />
       </View>
     </V2Provider>

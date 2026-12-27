@@ -50,6 +50,15 @@ export interface SuitableJobsPage {
   /** False = a preview: the sign-up is not finished, so "Interested" is not possible yet. */
   canSayInterested: boolean;
   jobs: SuitableJob[];
+  /** With no job: the open jobs in the person's own work that one answer keeps away. */
+  almost?: AlmostJobs[];
+}
+
+export interface AlmostJobs {
+  reason: 'pay' | 'distance' | 'shift';
+  jobs: number;
+  payUpToPaise: number | null;
+  nearestKm: number | null;
 }
 
 /** A person who suits a vacancy: the first name only, and no way to reach them. */
@@ -74,6 +83,15 @@ export interface SuitablePeoplePage {
   people: SuitablePerson[];
 }
 
+/** How many people one live vacancy has. Counts only. `suit` leaves out the people both sides said yes to. */
+export interface PeopleCount {
+  vacancyId: string;
+  suit: number;
+  theyInterested: number;
+  youInterested: number;
+  both: number;
+}
+
 /** Part of CustomerApi. "Say" and "take back" may be sent again safely: the server answers the state after it. */
 export interface InterestApi {
   /** GET …/suitable-jobs: the jobs that suit me, nearest first. */
@@ -82,12 +100,15 @@ export interface InterestApi {
   takeBackInterestInJob(profileId: string, jobId: string): Promise<Interest>;
   /** GET …/vacancies/:id/suitable-people: the people who suit one of my vacancies. */
   suitablePeople(profileId: string, vacancyId: string, page: number): Promise<SuitablePeoplePage>;
+  /** GET …/people-counts: null from an older server. */
+  peopleCounts(profileId: string): Promise<PeopleCount[] | null>;
   sayInterestedInPerson(profileId: string, vacancyId: string, ref: string): Promise<Interest>;
   takeBackInterestInPerson(profileId: string, vacancyId: string, ref: string): Promise<Interest>;
 }
 
 export const interestQueryKeys = {
   jobs: (profileId: string) => ['suitable-jobs', profileId] as const,
+  counts: (profileId: string) => ['suitable-people', profileId, 'counts'] as const,
   people: (profileId: string, vacancyId: string) => ['suitable-people', profileId, vacancyId] as const,
 };
 
@@ -158,11 +179,26 @@ function toPerson(raw: unknown): SuitablePerson[] {
   ];
 }
 
+function toAlmost(raw: unknown): AlmostJobs[] {
+  const a = rec(raw);
+  const jobs = num(a.jobs);
+  if ((a.reason !== 'pay' && a.reason !== 'distance' && a.reason !== 'shift') || !jobs) return [];
+  return [{ reason: a.reason, jobs, payUpToPaise: num(a.payUpToPaise), nearestKm: num(a.nearestKm) }];
+}
+
 export function toSuitableJobs(raw: unknown, page: number): SuitableJobsPage {
   const w = rec(raw);
   const waiting = toWaiting(JOBS_WAITING, w.waiting);
   const jobs = waiting === null ? list(w.jobs).flatMap(toJob) : [];
-  return { page: num(w.page) ?? page, pageSize: num(w.pageSize) ?? jobs.length, total: num(w.total) ?? jobs.length, waiting, canSayInterested: w.canSayInterested === true, jobs };
+  return { page: num(w.page) ?? page, pageSize: num(w.pageSize) ?? jobs.length, total: num(w.total) ?? jobs.length, waiting, canSayInterested: w.canSayInterested === true, jobs, almost: list(w.almost).flatMap(toAlmost) };
+}
+
+export function toPeopleCounts(raw: unknown): PeopleCount[] {
+  return list(rec(raw).vacancies).flatMap((row) => {
+    const c = rec(row);
+    const vacancyId = str(c.vacancyId);
+    return vacancyId ? [{ vacancyId, suit: num(c.suit) ?? 0, theyInterested: num(c.theyInterested) ?? 0, youInterested: num(c.youInterested) ?? 0, both: num(c.both) ?? 0 }] : [];
+  });
 }
 
 export function toSuitablePeople(raw: unknown, page: number): SuitablePeoplePage {
@@ -185,6 +221,15 @@ export function liveInterestApi({ api, profilePath }: { api: ApiClient; profileP
     sayInterestedInJob: (p, jobId) => said(`${jobs(p)}/${enc(jobId)}/interest`),
     takeBackInterestInJob: (p, jobId) => takenBack(`${jobs(p)}/${enc(jobId)}/interest`),
     suitablePeople: async (p, v, page) => toSuitablePeople(await api.get<unknown>(`${people(p, v)}?page=${page}`), page),
+    peopleCounts: async (p) => {
+      try {
+        return toPeopleCounts(await api.get<unknown>(`${profilePath(p)}/people-counts`));
+      } catch (err) {
+        // An older server does not count, or the lists are switched off: the pages then show no number.
+        if ((err as ApiError).status === 404) return null;
+        throw err;
+      }
+    },
     sayInterestedInPerson: (p, v, ref) => said(`${people(p, v)}/${enc(ref)}/interest`),
     takeBackInterestInPerson: (p, v, ref) => takenBack(`${people(p, v)}/${enc(ref)}/interest`),
   };
@@ -281,6 +326,11 @@ export function mockInterestApi(ctx: MockCtx): InterestApi {
         const waiting: PeopleWaiting | null = business(p).tracker.approval !== 'approved' ? 'not_approved' : null;
         const rows = waiting ? [] : MOCK_PEOPLE;
         return { page, pageSize: MOCK_PAGE, total: rows.length, waiting, people: cut(rows, page).map((x) => ({ ...x, interest: now(personKey(p, v, x.ref), x.interest) })) };
+      }),
+    peopleCounts: (p) =>
+      ctx.wait(() => {
+        const open = business(p).tracker.approval === 'approved';
+        return business(p).vacancies.filter((v) => v.status === 'open').map((v) => ({ vacancyId: v.id, suit: open ? MOCK_PEOPLE.filter((x) => now(personKey(p, v.id, x.ref), x.interest) !== 'both').length : 0, theyInterested: open ? MOCK_PEOPLE.filter((x) => now(personKey(p, v.id, x.ref), x.interest) === 'other_side').length : 0, youInterested: 0, both: 0 }));
       }),
     sayInterestedInPerson: (p, v, ref) =>
       ctx.wait(() => {

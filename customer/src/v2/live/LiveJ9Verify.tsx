@@ -53,7 +53,7 @@ const LATER: Record<ProfileKind, { title: string; body: string }> = {
 /** Paid interviews on: what is free, and when money is asked for. */
 const FREE_TILL_MATCH = {
   job_seeker: { title: 'You are ready', body: 'Look at jobs and tap Interested: it is free. You pay the fee only when an interview is waiting for you.' },
-  business: { title: 'Your agreement is signed', body: 'Now pick the times for your interview under Hiring. You pay only after you and a person both say yes.' },
+  business: { title: 'Your agreement is signed', body: 'Now pick the times for your interview under Interviews. You pay only after you and a person both say yes.' },
 } as const;
 
 /** What a business pays with paid interviews on: one of two plans for a position, before the interview. The full text under it says the same. */

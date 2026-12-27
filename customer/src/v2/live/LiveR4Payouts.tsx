@@ -53,7 +53,7 @@ function RewardStages({ line, where }: { line: EarningsLine; where: string | nul
   const approved = line.status === 'approved';
   const amount = rupees(line.amountPaise);
   return (
-    <Card gap={0} style={styles.stages} testID="r4-stages">
+    <Card gap={0} testID="r4-stages">
       <Txt v="title" size={18} style={{ marginBottom: 10 }}>
         {line.firstName ? t2("{name}'s {amount}", { name: line.firstName, amount }) : t2('{amount} for you', { amount })}
       </Txt>
@@ -283,6 +283,5 @@ export default function LiveR4Payouts() {
 
 const styles = StyleSheet.create({
   box: { flexGrow: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, justifyContent: 'space-between' },
-  stages: { borderLeftWidth: 6, borderLeftColor: C.orange },
   link: { paddingVertical: 12, paddingLeft: 10 },
 });

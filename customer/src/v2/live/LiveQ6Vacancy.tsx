@@ -15,6 +15,7 @@ import { useNav, useParams } from '../nav';
 import { Bar, Btn, C, Card, Chip, Col, Header, Icon, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import {
+  NotLiveYet,
   PaySoon,
   PinConfirm,
   STAGE_WORDS,
@@ -103,7 +104,7 @@ export default function LiveQ6Vacancy() {
 
   const [mode, setMode] = useState<Mode>('view');
   const [fields, setFields] = useState<VacancyFields | null>(null);
-  const [tried, setTried] = useState(false);
+  const [tries, setTries] = useState(0);
   /** The legal minimum the server gave when it refused a change without the tick. */
   const [serverMinimum, setServerMinimum] = useState<number | null>(null);
   const [reason, setReason] = useState<CloseReason | null>(null);
@@ -114,6 +115,8 @@ export default function LiveQ6Vacancy() {
   /** The tick "I know the legal minimum wage", as it goes with the confirmation. */
   const [told, setTold] = useState(false);
   /** The server wants the tick: the legal minimum to show with it (0 = it gave no figure). */
+  /** Tapped with the tick still missing: it turns red. */
+  const [unticked, setUnticked] = useState(false);
   const [tickFor, setTickFor] = useState<number | null>(null);
   /** The PIN was accepted for this confirmation; only the tick is missing. */
   const [proved, setProved] = useState(false);
@@ -133,14 +136,14 @@ export default function LiveQ6Vacancy() {
 
   if (!vacancyId) {
     return (
-      <Screen testID="q6-vacancy" header={header} footer={<Btn label="Go to Hiring" to="B5Hiring" testID="q6-to-hiring" />}>
-        <CalmCard d={ic.briefcase} title="Open a vacancy from Hiring to see it here." testID="q6-no-vacancy" />
+      <Screen testID="q6-vacancy" header={header} footer={<Btn label="See my vacancies" to="B8Setup" testID="q6-to-hiring" />}>
+        <CalmCard d={ic.briefcase} title="Open one of your vacancies to see it here." testID="q6-no-vacancy" />
       </Screen>
     );
   }
   if (!mine.error && isApiError(view.error) && view.error.status === 404) {
     return (
-      <Screen testID="q6-vacancy" header={header} footer={<Btn label="Go to Hiring" to="B5Hiring" testID="q6-to-hiring" />}>
+      <Screen testID="q6-vacancy" header={header} footer={<Btn label="See my vacancies" to="B8Setup" testID="q6-to-hiring" />}>
         <CalmCard d={ic.briefcase} title="We could not find this vacancy in your business." testID="q6-not-found" />
       </Screen>
     );
@@ -170,7 +173,7 @@ export default function LiveQ6Vacancy() {
 
   const startEdit = () => {
     setFields(fieldsOf(v));
-    setTried(false);
+    setTries(0);
     setServerMinimum(null);
     setProblem(null);
     setNotice(null);
@@ -179,7 +182,7 @@ export default function LiveQ6Vacancy() {
 
   const saveEdit = async () => {
     if (busy || !fields) return;
-    setTried(true);
+    setTries((n) => n + 1);
     if (editMissing(fields, legalMinimum).length > 0) return;
     const changes = vacancyChanges(v, fields);
     if (Object.keys(changes).length === 0) {
@@ -289,20 +292,12 @@ export default function LiveQ6Vacancy() {
   // ---------------------------------------------------------------- change it
 
   if (mode === 'edit' && fields) {
-    const missing = editMissing(fields, legalMinimum);
     return (
       <Screen
         testID="q6-vacancy"
         header={header}
         footer={
           <>
-            {tried && missing.length > 0 ? (
-              <Note tone="bad">
-                <Txt v="note" color={NOTE_FG.bad} testID="q6-missing">
-                  {t2('Please add: {things}.', { things: t2Join(missing) })}
-                </Txt>
-              </Note>
-            ) : null}
             <Btn label={busy ? 'Saving…' : 'Save changes'} variant={busy ? 'dis' : 'primary'} onPress={() => void saveEdit()} testID="q6-save" />
             <Btn variant="line" label="Do not change" onPress={back} testID="q6-edit-cancel" />
           </>
@@ -315,7 +310,7 @@ export default function LiveQ6Vacancy() {
             {t2('Work: {work}. The work itself cannot be changed here.', { work: t2(v.trade) })}
           </Txt>
         </Card>
-        <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setFields((f) => (f ? { ...f, ...patch } : f))} legalMinimumPaise={legalMinimum} today={today} testID="q6" />
+        <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setFields((f) => (f ? { ...f, ...patch } : f))} legalMinimumPaise={legalMinimum} today={today} tries={tries} testID="q6" />
         {problemNote}
       </Screen>
     );
@@ -331,7 +326,7 @@ export default function LiveQ6Vacancy() {
         footer={
           <>
             <Btn label={busy ? 'Closing…' : 'Yes, close this vacancy'} variant={busy ? 'dis' : 'danger'} onPress={() => void close()} testID="q6-close-yes" />
-            <Btn variant="line" label="No, keep it open" onPress={back} testID="q6-close-no" />
+            <Btn variant="line" label="No, keep it live" onPress={back} testID="q6-close-no" />
           </>
         }
       >
@@ -387,10 +382,8 @@ export default function LiveQ6Vacancy() {
 
       {v.status === 'awaiting_otp' && v.canConfirm ? (
         <Card variant="focus" tone="due" gap={10} testID="q6-confirm-card">
-          <Txt v="title">Confirm this vacancy</Txt>
-          <Txt v="small" muted>
-            This vacancy waits for your confirmation. Confirm it with your PIN so Laboura works with these details.
-          </Txt>
+          <Txt v="title">Make this vacancy live</Txt>
+          <Txt v="small" muted>No one can see it. Type your PIN to make it live.</Txt>
           {tickFor !== null ? (
             <Col gap={8}>
               <Note tone="warn">
@@ -400,15 +393,15 @@ export default function LiveQ6Vacancy() {
                     : 'The pay is below the legal minimum wage. You are the employer and must pay at least the legal minimum wage, PF and ESI.'}
                 </Txt>
               </Note>
-              <Tick on={told} onPress={() => setTold(!told)}>
+              <Tick on={told} warn={!told && unticked} onPress={() => setTold(!told)}>
                 I know the legal minimum wage
               </Tick>
             </Col>
           ) : null}
           {proved ? (
-            <Btn label={busy ? 'Confirming…' : 'Confirm this vacancy'} variant={busy || !told ? 'dis' : 'primary'} onPress={() => void confirmAfterTick()} testID="q6-confirm-ticked" />
+            <Btn label={busy ? 'Saving…' : 'Make it live'} variant={busy || !told ? 'dis' : 'primary'} onPress={() => (told ? void confirmAfterTick() : setUnticked(true))} testID="q6-confirm-ticked" />
           ) : (
-            <PinConfirm label="Confirm with my PIN" disabled={tickFor !== null && !told} onConfirm={(proof) => confirm(proof, told)} testID="q6-confirm" />
+            <PinConfirm label="Make it live" disabled={tickFor !== null && !told} onBlocked={() => setUnticked(true)} onConfirm={(proof) => confirm(proof, told)} testID="q6-confirm" />
           )}
         </Card>
       ) : null}
@@ -420,13 +413,7 @@ export default function LiveQ6Vacancy() {
         </Note>
       ) : null}
       {v.status === 'draft' ? (
-        <Card variant="focus" tone="due" gap={6} testID="q6-draft">
-          <Txt v="title">{t2('Your {work} vacancy is not open yet', { work: t2(v.trade) })}</Txt>
-          <Txt v="small" muted>
-            {meetings ? 'Open it with your PIN. Then you see the people who suit it.' : 'Open it with your PIN. Then Laboura looks for people who suit it.'}
-          </Txt>
-          <Btn label="Open my vacancy" size="lg" style={{ marginTop: 6 }} onPress={() => nav.go('B8Setup', { open: '1' })} testID="q6-draft-go" />
-        </Card>
+        <NotLiveYet trade={v.trade} testID="q6-draft" />
       ) : null}
       {problemNote}
 
@@ -449,14 +436,14 @@ export default function LiveQ6Vacancy() {
           ) : null}
         </Card>
         {pay ? (
-          <Card gap={4} style={st.pay} onPress={canChange ? startEdit : undefined}>
+          <Card gap={4} onPress={canChange ? startEdit : undefined}>
             <Row gap={10} style={{ justifyContent: 'space-between' }}>
-              <Txt v="small" w={600} color={C.greenText}>
+              <Txt v="small" muted>
                 Pay
               </Txt>
               {canChange ? <Txt v="link">Change</Txt> : null}
             </Row>
-            <Txt v="title" color="#0B5F42">
+            <Txt v="title">
               {pay}
             </Txt>
           </Card>
@@ -485,7 +472,7 @@ export default function LiveQ6Vacancy() {
       </View>
       {!openish ? (
         <Txt v="tiny" muted testID="q6-closed-note">
-          This vacancy is not open any more, so it cannot be changed.
+          This vacancy is not live any more, so it cannot be changed.
         </Txt>
       ) : null}
       {openish && !v.canEdit && !v.canClose ? (
@@ -498,7 +485,7 @@ export default function LiveQ6Vacancy() {
 
       <Sec title="People for this vacancy" />
       {v.pipeline.length === 0 ? (
-        <CalmCard d={ic.users} title="No one shown yet. People who fit show under People." testID="q6-no-people" />
+        <CalmCard d={ic.users} title="No interview yet" body="People who suit it show under People." testID="q6-no-people" />
       ) : (
         <List>
           {v.pipeline.map((item, i) => (
@@ -548,5 +535,4 @@ export default function LiveQ6Vacancy() {
 
 const st = StyleSheet.create({
   details: { gap: 14 },
-  pay: { backgroundColor: C.green100, borderColor: C.greenLine },
 });

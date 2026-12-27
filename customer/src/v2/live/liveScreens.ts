@@ -31,6 +31,7 @@ export const LIVE_SCREENS: ReadonlySet<V2Route> = new Set<V2Route>([
   'R5Ready',
   'X1Alerts',
   'X2Help',
+  'X5Chat',
   'X3Delete',
   'J3Jobs',
   'J4Job',

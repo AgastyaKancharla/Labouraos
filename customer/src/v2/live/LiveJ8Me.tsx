@@ -37,7 +37,7 @@ const I_CARD = 'M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 
 const I_REFUND = 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5';
 
 const GENDER_WORDS: Readonly<Record<string, string>> = { male: 'Male', female: 'Female', other: 'Other' };
-const SHIFT_WORDS: Readonly<Record<string, string>> = { day: 'Day', night: 'Night', rotational: 'Changes', any: 'Any shift' };
+const SHIFT_WORDS: Readonly<Record<string, string>> = { day: 'Day', night: 'Night', rotational: 'Rotational', any: 'Any shift' };
 const JOB_WORDS: Readonly<Record<string, string>> = { full_time: 'Full time', part_time: 'Part time', live_in: 'Stay at the workplace' };
 
 /** A saved detail as text, or null when the server sent none. */
@@ -185,7 +185,7 @@ export default function LiveJ8Me() {
         <>
           <Card variant="lift" gap={8} style={{ alignItems: 'center' }} testID="j8-who">
             <View>
-              <Avatar w={92} h={92} radius={46} ring={C.white} />
+              <Avatar w={92} h={92} radius={46} ring={C.white} uri={home?.photoUrl} />
               {idDone ? (
                 <View style={styles.badge} accessible accessibilityLabel={t2('ID check done')}>
                   <Icon d="M7 12.5l3.2 3.2L17 9" size={20} color={C.white} sw={2.4} />

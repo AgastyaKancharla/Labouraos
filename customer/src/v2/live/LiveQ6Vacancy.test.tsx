@@ -107,7 +107,7 @@ describe('one connected vacancy (LiveQ6Vacancy)', () => {
     await fireEvent.changeText(screen.getByTestId('q6-pay-from'), '20000');
     expect(screen.getByTestId('q6-below')).toHaveTextContent(/about ₹23,376 a month/);
     await fireEvent.press(screen.getByTestId('q6-save'));
-    expect(screen.getByTestId('q6-missing')).toHaveTextContent('Please add: the tick about the legal minimum wage.');
+    expect(screen.getByText('Please tick this to continue')).toBeTruthy();
     expect(api.editVacancy).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByText('I know the legal minimum wage'));
     await fireEvent.press(screen.getByTestId('q6-save'));
@@ -212,7 +212,7 @@ describe('one connected vacancy (LiveQ6Vacancy)', () => {
     expect(await screen.findByTestId('q6-no-vacancy')).toBeTruthy();
     expect(api.vacancyView).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('q6-to-hiring'));
-    expect(router.push).toHaveBeenCalledWith('/v2/B5Hiring');
+    expect(router.push).toHaveBeenCalledWith('/v2/B8Setup');
   });
 
   it('works out the change field by field', () => {

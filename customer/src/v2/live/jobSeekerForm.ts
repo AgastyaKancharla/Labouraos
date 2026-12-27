@@ -54,15 +54,16 @@ export function dobUsable(key: string, todayKey: string): boolean {
 
 // ------------------------------------------------------------------ when he can start
 
-export const STARTS = ['Now', 'In 1 week', 'In 1 month'] as const;
+/** Six fixed steps, each saved as a real date, so the office can count who is ready when (owner, 26 Dec 2026). */
+export const STARTS = ['Now', 'In 3 days', 'In 1 week', 'In 15 days', 'In 1 month', 'In 2 months'] as const;
 export type StartChoice = (typeof STARTS)[number];
-const START_DAYS: Record<StartChoice, number> = { Now: 0, 'In 1 week': 7, 'In 1 month': 30 };
+const START_DAYS: Record<StartChoice, number> = { Now: 0, 'In 3 days': 3, 'In 1 week': 7, 'In 15 days': 15, 'In 1 month': 30, 'In 2 months': 60 };
 
 export function isStartChoice(value: string): value is StartChoice {
   return STARTS.some((choice) => choice === value);
 }
 
-/** The date sent as `availableFrom` (India time): today, in 7 days or in 30 days. */
+/** The date sent as `availableFrom` (India time): today, or so many days from it. */
 export function startDate(choice: StartChoice, todayKey: string): string {
   return addDays(todayKey, START_DAYS[choice]);
 }
@@ -77,8 +78,8 @@ export function startChoiceOf(availableFrom: string, todayKey: string): StartCho
 /** How far from home, in km (the remade design's choices; the server takes any whole number above 0). */
 export const TRAVEL_KM: readonly number[] = [3, 5, 8, 10, 15, 20];
 
-/** The shifts this form offers (the server also knows "rotational", which the remade design does not ask). */
-export const SHIFT_CHOICES: readonly Shift[] = ['day', 'night', 'any'];
+/** The shifts this form offers. Rotational (it changes week by week) is not "any": a person may take a fixed night but not a changing one. */
+export const SHIFT_CHOICES: readonly Shift[] = ['day', 'night', 'rotational', 'any'];
 
 // ------------------------------------------------------------------ money typed in rupees
 
@@ -151,9 +152,9 @@ export function stepProblem(step: number, d: JobSeekerDraft, todayKey: string): 
   const keys = Object.keys(e);
   switch (step) {
     case STEP.age:
-      return d.ageConfirmed && d.dateOfBirth ? null : 'Tell us your date of birth first.';
+      return d.ageConfirmed && d.dateOfBirth ? null : 'Please add your date of birth.';
     case STEP.work:
-      if (keys.some((k) => /^trade\d+$/.test(k))) return 'Pick the work you do.';
+      if (keys.some((k) => /^trade\d+$/.test(k))) return 'Please pick the work you do.';
       if (keys.some((k) => k.startsWith('tradeOther'))) return 'Type the name of your work.';
       if (d.trades.length > MAX_TRADES) return t2('Pick up to {n} kinds of work.', { n: MAX_TRADES });
       return null;
@@ -167,20 +168,20 @@ export function stepProblem(step: number, d: JobSeekerDraft, todayKey: string): 
       return e.pincode ? 'Type the 6-digit PIN code of your area.' : null;
     case STEP.travel:
       // An answer this form does not offer (saved by the old form) is asked again, so he sees what is sent.
-      return d.travelKm === null || !TRAVEL_KM.includes(d.travelKm) ? 'Pick how far you can go.' : null;
+      return d.travelKm === null || !TRAVEL_KM.includes(d.travelKm) ? 'Please pick how far you can travel.' : null;
     case STEP.salary:
-      if (e.salaryMin) return 'Type the lowest salary you will take.';
+      if (e.salaryMin) return 'Please add the lowest pay you will take.';
       if (e.salaryMax === 'jobSeeker.maxBelowMin') return 'The salary you hope for cannot be less than your lowest salary.';
-      return e.salaryMax ? 'Type the salary you hope for.' : null;
+      return e.salaryMax ? 'Please add the pay you hope for.' : null;
     case STEP.when:
-      if (e.shift || !SHIFT_CHOICES.some((shift) => shift === d.shift)) return 'Pick when you can work.';
-      if (!startChoiceOf(d.availableFrom, todayKey)) return 'Pick when you can start.';
-      return e.jobType ? 'Pick the kind of job.' : null;
+      if (e.shift || !SHIFT_CHOICES.some((shift) => shift === d.shift)) return 'Please pick when you can work.';
+      if (!startChoiceOf(d.availableFrom, todayKey)) return 'Please pick when you can start.';
+      return e.jobType ? 'Please pick the kind of job.' : null;
     case STEP.you:
-      if (e.fullName) return 'Type your full name.';
-      return e.gender ? 'Pick your gender.' : null;
+      if (e.fullName) return 'Please add your full name.';
+      return e.gender ? 'Please pick your gender.' : null;
     case STEP.languages:
-      return e.languagesSpoken ? 'Pick at least one language.' : null;
+      return e.languagesSpoken ? 'Please pick at least one language.' : null;
     default:
       return null;
   }
@@ -200,7 +201,7 @@ export function firstProblem(d: JobSeekerDraft, todayKey: string): StepProblem |
 export const ALREADY_WITH_TEAM = "This number is already with Laboura's team. Talk to them and they will help you go on.";
 export const PARTNER_CODE_REFUSED = 'This partner code does not work. Check it with the person who gave it, or leave it empty.';
 export const NOT_SAVED = 'We could not save your details. Please check your answers and try again.';
-export const CANNOT_FINISH_HERE = 'We could not finish your sign-up in the app right now. Nothing was saved. Please ask Laboura for a call.';
+export const CANNOT_FINISH_HERE = 'Sorry, we could not finish this right now, and nothing was saved. Ask for a call and we will help you.';
 
 /** The server names the field it refused in English, for staff. Each one leads to its step and to our own words. */
 const REFUSED: readonly (readonly [RegExp, number, string])[] = [

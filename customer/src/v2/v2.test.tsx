@@ -16,7 +16,7 @@ describe('the remade app (v2): every artboard of the design has a screen', () =>
   });
 
   it('the 89 artboards of the design and the 2 added after it each name a screen that exists', () => {
-    expect(ARTBOARDS).toHaveLength(91);
+    expect(ARTBOARDS).toHaveLength(92);
     for (const board of ARTBOARDS) expect(isV2Route(board.screen)).toBe(true);
     expect(Object.keys(V2_REGISTRY).sort()).toEqual([...V2_SCREENS].sort());
   });
