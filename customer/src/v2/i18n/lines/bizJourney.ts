@@ -119,10 +119,5 @@ export const BIZ_JOURNEY_LINES: readonly Line[] = [
   ["Your shop on Google Maps", "Google Maps पर आपकी दुकान", "Google Maps ನಲ್ಲಿ ನಿಮ್ಮ ಅಂಗಡಿ"],
   ["This still needs an answer", "इसका जवाब बाकी है", "ಇದಕ್ಕೆ ಇನ್ನೂ ಉತ್ತರ ಬೇಕು"],
   ["Pick the work, then a few details.", "काम चुनें, फिर कुछ जानकारी दें।", "ಕೆಲಸ ಆರಿಸಿ, ನಂತರ ಕೆಲವು ವಿವರ ಕೊಡಿ."],
-  ["Money back", "पैसा वापसी", "ಹಣ ವಾಪಸ್"],
-  ["{n} days over", "{n} दिन पूरे", "{n} ದಿನ ಮುಗಿದಿದೆ"],
-  ["Paid on {date}. If no interview happens by {until}, you get the full amount back.", "पेमेंट {date} को हुआ। अगर {until} तक कोई इंटरव्यू नहीं हुआ, तो पूरा पैसा वापस मिलता है।", "{date} ರಂದು ಪಾವತಿಸಿದ್ದೀರಿ. {until} ಒಳಗೆ ಇಂಟರ್ವ್ಯೂ ನಡೆಯದಿದ್ದರೆ, ಪೂರ್ತಿ ಹಣ ವಾಪಸ್ ಸಿಗುತ್ತದೆ."],
-  ["Paid on {date}. No interview happened, so you can ask for the full amount back.", "पेमेंट {date} को हुआ। कोई इंटरव्यू नहीं हुआ, इसलिए आप पूरा पैसा वापस मांग सकते हैं।", "{date} ರಂದು ಪಾವತಿಸಿದ್ದೀರಿ. ಇಂಟರ್ವ್ಯೂ ನಡೆದಿಲ್ಲ, ಆದ್ದರಿಂದ ಪೂರ್ತಿ ಹಣ ವಾಪಸ್ ಕೇಳಬಹುದು."],
-  ["Ask for my money back", "मेरा पैसा वापस मांगें", "ನನ್ನ ಹಣ ವಾಪಸ್ ಕೇಳಿ"],
-  ["Full amount back if no interview happens in 30 days", "30 दिन में कोई इंटरव्यू नहीं हुआ तो पूरा पैसा वापस", "30 ದಿನಗಳಲ್ಲಿ ಇಂಟರ್ವ್ಯೂ ನಡೆಯದಿದ್ದರೆ ಪೂರ್ತಿ ಹಣ ವಾಪಸ್"],
+  ["Full amount back if no interview can be arranged", "कोई इंटरव्यू तय न हो पाए तो पूरा पैसा वापस", "ಇಂಟರ್ವ್ಯೂ ನಿಗದಿ ಮಾಡಲು ಆಗದಿದ್ದರೆ ಪೂರ್ತಿ ಹಣ ವಾಪಸ್"],
 ];

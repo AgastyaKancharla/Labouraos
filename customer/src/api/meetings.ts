@@ -19,9 +19,6 @@ const STATES: readonly MeetingState[] = [
 /** single = the fixed fee, one person; full = the percent of the pay, more people one by one, with replacement. */
 export type PositionPlan = 'single' | 'full';
 
-/** Paid, and no interview took place yet: the days left until the business can ask for its money back (0: now). */
-export interface MoneyBack { paidAt: string; until: string; days: number; daysLeft: number }
-
 export interface Meeting {
   id: string;
   state: MeetingState;
@@ -32,7 +29,7 @@ export interface Meeting {
   /** What the job seeker still has to do before the interview is fixed. */
   needs: { payment: boolean; idCheck: boolean; /** Another ID is with Laboura's team: his hours stop. */ idWithTeam: boolean };
   /** The business owner only: what was bought for this position, so the pay page can say it. */
-  position?: { plan: PositionPlan; totalPaise: number | null; paid: boolean; moneyBack: MoneyBack | null };
+  position?: { plan: PositionPlan; totalPaise: number | null; paid: boolean };
 }
 
 export interface Match {
@@ -114,9 +111,6 @@ function toMeeting(raw: unknown): Meeting | null {
   const id = str(m.id);
   if (!id) return null;
   const needs = rec(m.needs);
-  const back = rec(m.moneyBack);
-  const [paidAt, until, days, daysLeft] = [str(back.paidAt), str(back.until), num(back.days), num(back.daysLeft)];
-  const moneyBack = paidAt && until && days && daysLeft !== null ? { paidAt, until, days, daysLeft } : null;
   return {
     id,
     state: toState(m.state),
@@ -125,7 +119,7 @@ function toMeeting(raw: unknown): Meeting | null {
     payBy: str(m.payBy),
     startsAt: str(m.startsAt),
     needs: { payment: needs.payment === true, idCheck: needs.idCheck === true, idWithTeam: needs.idWithTeam === true },
-    ...(m.plan === 'single' || m.plan === 'full' ? { position: { plan: m.plan, totalPaise: num(m.totalPaise), paid: m.paid === true, moneyBack } } : {}),
+    ...(m.plan === 'single' || m.plan === 'full' ? { position: { plan: m.plan, totalPaise: num(m.totalPaise), paid: m.paid === true } } : {}),
   };
 }
 
