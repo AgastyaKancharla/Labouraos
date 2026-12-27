@@ -124,7 +124,7 @@ export class PersonTimelineService {
     return sectionScope(this.prisma, actor, staffIds, [...new Set(people.map((p) => p.city))], [actor.id]);
   }
 
-  private async mayOpen(actor: TimelineActor, kind: 'job_seeker' | 'business', id: string): Promise<boolean> {
+  async mayOpen(actor: TimelineActor, kind: 'job_seeker' | 'business', id: string): Promise<boolean> {
     if (actor.role === 'ceo') return true;
     if (actor.role === 'call_agent') {
       if (kind === 'job_seeker' && !seesJobSeekerLists(await callLaneOf(this.prisma, actor.id))) throw new ForbiddenException('Job seekers are not part of the matchmaker lane');
