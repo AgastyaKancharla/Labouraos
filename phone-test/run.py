@@ -200,3 +200,4 @@ for f in (live,business,seeker):
         except Exception: say('STOPPED',f.__name__,traceback.format_exc()[-600:]); shot('STOPPED')
 open('out/crash.txt','w').write(sh('logcat','-b','crash','-d'))
 js=[l for l in sh('logcat','-d').split('\n') if re.search(r'ReactNativeJS|FATAL|ANR in',l)]; open('out/js.txt','w').write('\n'.join(js[-400:])); say('crash lines',len(open('out/crash.txt').read().split('\n')),'js lines',len(js))
+# new look, 27 Dec
