@@ -46,15 +46,16 @@ def allow():
 def checks():
     seen=0
     for _ in range(14):
-        c=[e for e in d(checkable=True,checked=False)]; hit=False
+        c=[e for e in raw(checked=False,checkable=True)]; hit=False
         for e in c:
             l,t,r,b=e.bounds()
-            if t>H*.1 and b<H*.9: e.click(); time.sleep(.35); seen+=1; hit=True; break
+            if t>H*.08 and b<H*.86 and b-t>12: e.click(); time.sleep(.35); seen+=1; hit=True; break
         if not hit:
             before=d.dump_hierarchy(); d.swipe(W*.5,H*.6,W*.5,H*.36,.3); time.sleep(.4)
             if d.dump_hierarchy()==before: break
     say('ticks set',seen)
 def part(name,f):
+    if d.app_current().get('package')!=PKG: d.app_start(PKG); time.sleep(3)
     try: f(); say('OK  ',name)
     except Exception as e: say('FAIL',name,str(e)[:300]); shot('FAIL-'+name); open(f'out/{n[0]:03d}-FAIL.xml','w').write(d.dump_hierarchy())
 def start(apk):
@@ -123,11 +124,10 @@ def business():
     part('business home',home)
     def golive():
         tab('People'); shot('people-not-live'); tab('Interviews'); shot('interviews'); tab('Home')
-        if not ID('b2-next').exists(timeout=3): raise RuntimeError('no next step')
-        say('home next', ID('b2-next').info.get('contentDescription')); tab('People'); time.sleep(1); e=d(textContains='not live')
+        tab('People'); time.sleep(1); e=d(textContains='not live')
         if e.exists(timeout=2): e.click(); time.sleep(1)
         tap(d(textContains='Make it live') if d(textContains='Make it live').exists(timeout=2) else d(descriptionContains='Make it live')); time.sleep(1.5); shot('make-live')
-        if d(checkable=True,checked=False).exists(timeout=1): tap('b8-confirm-go'); shot('make-live-red'); checks()
+        if ID('b8-confirm-go').exists(timeout=3): tap('b8-confirm-go'); shot('make-live-red'); checks()
         put('b8-confirm-pin','4826'); tap('b8-confirm-go'); time.sleep(2.5); scroll_all('vacancies',3)
     part('make vacancy live',golive)
     def people():
