@@ -18,6 +18,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).
   { id: 'CO-LeadsToday', path: 'leads-today', title: 'screen.CO-LeadsToday' },
+  // 27 Dec 2026 (B09): the people behind each number of "People who contacted us" (Home and Reports), one row each.
+  { id: 'C-Contacted', path: 'contacted', title: 'screen.C-Contacted' },
   { id: 'IN-FloodBoard', path: 'flood-board', title: 'screen.IN-FloodBoard' },
 
   { id: 'JobSeekers', path: 'job-seekers', title: 'screen.JobSeekers' },

@@ -8,6 +8,8 @@
 /** Home: the number row, the money row, the money-under-guarantee strip, the pipeline stages and the "Every part of the business" cards. */
 export const HOME_COUNTS = {
   contacted: 'Different phone numbers that wrote to us on WhatsApp or rang us in these days. One number counts once, even if it did both.',
+  contactedSplit: 'The same people, each in one line only. “Only rang us” means a call nobody picked up; a person who wrote and rang is under “Wrote and rang”. Someone who wrote and whose call we picked up is under “Only wrote on WhatsApp”.',
+  contactedNewAnswered: 'New: the number never wrote or rang before these days. Answered: a team member replied, called them, or picked up their call after their first contact.',
   paidJobSeekers: 'Job seekers whose first ₹99 was received in these days.',
   notPaid: 'People who contacted us in these days and have not paid.',
   businessesWithVacancy: 'Different businesses whose owner confirmed at least one vacancy in these days.',
@@ -49,6 +51,7 @@ export const HOME_COUNTS = {
 
 /** Reports and its Registrations tab. */
 export const REPORT_COUNTS = {
+  firstReached: 'Different phone numbers that wrote or rang in this period, by the first way each ever reached us. Registered: a job seeker or business record is saved for the number. Paid: the first payment was received in this period.',
   moneyEarned: 'Money received without GST, minus refunds paid, in this period.',
   mayGiveBack: 'Received in this period; the 30-day or 15-day promise is still running.',
   safeNow: 'Received in this period; the promise period is over, so it cannot be asked back.',
