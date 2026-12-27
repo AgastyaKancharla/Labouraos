@@ -12,10 +12,17 @@ index 290cbf52..f19a036a 100644
  }
  
 diff --git a/customer/src/api/index.ts b/customer/src/api/index.ts
-index 7291e790..2c2d4e01 100644
+index 7291e790..e30b51ef 100644
 --- a/customer/src/api/index.ts
 +++ b/customer/src/api/index.ts
-@@ -29,10 +29,10 @@ export const httpClient = createApiClient({
+@@ -23,16 +23,16 @@ export const httpClient = createApiClient({
+     return refreshing;
+   },
+   onUnauthorized: (_message, code) => {
+-    void sessionStore.clear(code === 'CUSTOMER_ACCOUNT_DELETED' ? 'deleted' : 'expired');
++    void _message; void code;
+   },
+ });
  
  /**
   * The real API, or — only in local development — the pretend server. The
