@@ -186,7 +186,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     expect(api.updateMe).toHaveBeenCalledWith({ contactMe: true });
 
     // The card has only what was typed and the server's own code.
-    expect(await screen.findByTestId('b1-done-card')).toHaveTextContent(/Not verified yet.*Asha Stores.*Restaurant.*JP Nagar.*Needs: Cook.*Owner: Asha Rao.*ID BZ-0777.*12, 4th Cross/);
+    expect(await screen.findByTestId('b1-done-card')).toHaveTextContent(/Not verified yet.*Asha Stores.*Restaurant.*JP Nagar.*Needs: Cook.*Owner: Asha Rao.*ID BZ-0777/);
     expect(screen.queryByText(/\bfee\b|₹|to pay\b/i)).toBeNull();
     expect(screen.getByText("Laboura's team will call you to help you finish the checks.")).toBeTruthy();
     expect(screen.queryByText(/BZ-00412/)).toBeNull();

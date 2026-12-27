@@ -2147,6 +2147,7 @@ export const ML: Words = {
   "No warning for this.": "ഇതിന് മുന്നറിയിപ്പ് ഇല്ല.",
   "The details of the business are on their way.": "ബിസിനസിന്റെ വിവരങ്ങൾ ഉടനെ വരും.",
   "You said yes": "നിങ്ങൾ സമ്മതിച്ചു",
+  "Your answer": "നിങ്ങളുടെ മറുപടി",
   "Interested": "താൽപ്പര്യമുണ്ട്",
   "Both yes": "ഇരുവരും സമ്മതിച്ചു",
   "Result": "ഫലം",

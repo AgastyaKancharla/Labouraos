@@ -61,7 +61,7 @@ describe('the connected "My jobs" (LiveJ7MyJobs)', () => {
     expect(api.journey).toHaveBeenCalledWith('p-js');
     // What is still open, newest first, then where the profile was sent.
     expect(shownEntries()).toEqual(['j7-entry-e-offer', 'j7-entry-e-booked', 'j7-entry-e-shared']);
-    expect(screen.getByTestId('j7-entry-e-offer')).toHaveTextContent(/Waiting for your answer.*Sun 6 Dec.*Housekeeping.*BTM Layout · ₹17,000 – ₹19,000 a month · Walk-in.*You said yes.*Result.*Interview: Fri 2 Jan, 11:00 AM.*Reply by Thu 1 Jan, 5:30 PM/);
+    expect(screen.getByTestId('j7-entry-e-offer')).toHaveTextContent(/Waiting for your answer.*Sun 6 Dec.*Housekeeping.*BTM Layout · ₹17,000 – ₹19,000 a month · Walk-in.*Your answer.*Result.*Interview: Fri 2 Jan, 11:00 AM.*Reply by Thu 1 Jan, 5:30 PM/);
     expect(screen.getByTestId('j7-entry-e-booked')).toHaveTextContent(/Interview booked.*Fri 4 Dec.*Housekeeping · Test Tiffins.*Sat 3 Jan, 11:00 AM.*12 Test Road/);
     expect(screen.getByTestId('j7-entry-e-shared')).toHaveTextContent(/Your profile was sent to a business for Housekeeping in BTM Layout.*Tue 1 Dec/);
     await fireEvent.press(screen.getByText('Closed · 1'));

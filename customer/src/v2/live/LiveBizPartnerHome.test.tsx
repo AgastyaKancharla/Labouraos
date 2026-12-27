@@ -81,7 +81,7 @@ describe('connected business home (LiveB2Home)', () => {
       peopleCounts: async () => [{ vacancyId: 'v-1', suit: 2, theyInterested: 1, youInterested: 0, both: 0 }],
     });
     await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
-    await waitFor(() => expect(screen.getByTestId('b2-card')).toHaveTextContent(/VERIFIED.*Test Tiffins.*Bakery.*Test Nagar.*1 live vacancy.*Owner: Meera.*ID BZ-0318.*2nd Main.*Edit/));
+    await waitFor(() => expect(screen.getByTestId('b2-card')).toHaveTextContent(/VERIFIED.*Test Tiffins.*Bakery.*Test Nagar.*1 live vacancy.*Owner: Meera.*ID BZ-0318.*Edit/));
     expect(screen.queryByText('Add the shop photo')).toBeNull();
     // One card says what to do now, and only one.
     await waitFor(() => expect(screen.getByTestId('b2-next-answer')).toHaveTextContent(/How did the interview go\?.*Give your answer/));

@@ -8,7 +8,8 @@ import { useNow } from '@/lib/useNow';
 import { useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Btn, C, Card, Col, Header, Icon, IconBtn, Li, List, Pill, Row, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
+import { Pic } from '../pictures';
+import { Btn, C, Card, Col, Header, Icon, IconBtn, Li, List, Pill, Row, Screen, Sec, Tabs, Txt, ic, tall, tilePic, type Tone } from '../ui';
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, isBusinessOwner, useMyProfile } from './accountParts';
 import { BizCard, Face, IconTile, InterviewCard, Ring, RowCard, VacancyCard, isOver, pic, useBusinessFacts, vacancyRows } from './designBusiness';
 import { RESULT_DUE, homeNext, type NextStep } from './homeNext';
@@ -58,12 +59,16 @@ function NextCard({ step }: { step: NextStep }) {
   const tabs = ['B3People', 'B5Hiring'];
   const go = () => (tabs.includes(step.to) ? nav.replace(step.to, step.params) : nav.go(step.to, step.params));
   return (
-    <Card variant="focus" tone={step.tone === 'orange' ? 'due' : step.tone === 'green' ? 'good' : undefined} gap={14} testID={`b2-next-${step.key}`}>
-      <Row gap={12} align="flex-start">
-        <IconTile d={step.icon} tone={step.tone} />
-        <Col gap={4} grow>
-          <Txt v="title">{step.title}</Txt>
-          {step.line ? <Txt v="small" muted>{step.line}</Txt> : null}
+    <Card variant="focus" tone={step.tone === 'orange' ? 'due' : step.tone === 'green' ? 'good' : undefined} gap={14} style={step.button ? null : { paddingVertical: 12 }} testID={`b2-next-${step.key}`}>
+      <Row gap={12} align={step.button ? 'flex-start' : 'center'}>
+        <Pic name={tilePic(step.icon) ?? 'find'} size={40} tile={false} />
+        <Col grow>
+          {step.button ? (
+            <Txt v="h2">{step.title}</Txt>
+          ) : (
+            <Txt v="h2" size={15.5} style={tall(20) ?? { lineHeight: 20 }}>{step.title}</Txt>
+          )}
+          {step.line ? <Txt v="rowSub" muted>{step.line}</Txt> : null}
         </Col>
       </Row>
       {step.button ? <Btn label={step.button} size="lg" onPress={go} testID="b2-next" /> : null}
@@ -89,7 +94,7 @@ function StaffCard({ member, onPress }: { member: StaffMember; onPress: () => vo
         <Txt v="small" w={700}>{[name, member.trade ? t2(member.trade) : null].filter(Boolean).join(' · ')}</Txt>
         {line ? <Txt v="tiny" muted>{line}</Txt> : null}
       </Col>
-      <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} />
+      <Icon d={ic.chev} size={20} color={C.chev} sw={2.4} />
     </Card>
   );
 }
@@ -168,12 +173,12 @@ export default function LiveB2Home() {
               code={code}
               kind={facts.kind}
               area={facts.area}
-              street={facts.street}
               verified={data?.tracker.approval === 'approved'}
               chips={[
                 ...(hiring.data ? [open.length === 0 ? t2('No live vacancy') : t2(open.length === 1 ? '1 live vacancy' : '{n} live vacancies', { n: open.length })] : []),
                 ...(facts.owner ? [`${t2('Owner')}: ${facts.owner}`] : []),
               ]}
+              good={hiring.data && open.length > 0 ? t2(open.length === 1 ? '1 live vacancy' : '{n} live vacancies', { n: open.length }) : undefined}
               photoDue={photoDue}
               edit={owner ? 'Edit' : undefined}
               onPress={() => (owner ? nav.go('J2fSalaryNudge', { for: 'business' }) : nav.replace('B7Account'))}
@@ -236,6 +241,7 @@ export default function LiveB2Home() {
           ))}
           <RowCard
             d={ic.user}
+            pic="team"
             tone="green"
             title={working.length > 2 ? t2('All {n} people', { n: working.length }) : 'People you hired through Laboura'}
             sub={placed ? undefined : 'Once someone joins, they show here.'}
@@ -244,9 +250,9 @@ export default function LiveB2Home() {
           />
 
           <List>
-            {meetings ? null : <Li left={<IconTile small d={pic.shop} />} title="Your shop and the agreement" sub={status.title} chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />}
+            {meetings ? null : <Li left={<IconTile d={pic.shop} size={50} />} title="Your shop and the agreement" sub={status.title} chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />}
             <Li
-              left={<IconTile small d={pic.talk} />}
+              left={<IconTile d={pic.talk} size={50} />}
               title="Talk to Laboura"
               sub={phone ? [phone, code ? t2('ID {code}', { code }) : null].filter(Boolean).join(' · ') : 'Help, phone and email'}
               chevron

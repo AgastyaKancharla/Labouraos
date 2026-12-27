@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -7,6 +7,7 @@ import { OSM_TILES, TILE_HEADERS, tileUri } from '@/lib/mapTiles';
 import { fonts } from '@/theme';
 import { t2 } from '../i18n';
 import { C, Icon, ic } from '../ui';
+import { Text } from '../words';
 
 /**
  * A real map (owner, 27 Dec 2026: "real world map, how we should see in Google Maps"): streets and names, drag it, zoom it,

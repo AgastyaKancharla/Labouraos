@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
@@ -13,10 +13,11 @@ import { asTyped, t2, t2Join } from '../i18n';
 import { formatShiftTime } from '../i18n/format';
 import { useNav, type V2Params, type V2Route } from '../nav';
 import { Pic } from '../pictures';
-import { Btn, C, Card, Col, Icon, Li, List, NOTE_FG, Note, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, Card, Col, Li, List, NOTE_FG, Note, Pill, Row, Tile, TileIcon, Txt, ic, tileFg, type Tone } from '../ui';
 import { BUSINESS_KIND_WORDS } from './businessKinds';
 import { payLine } from './bizParts';
 import { plainError } from './jobSeekerForm';
+import { Text } from '../words';
 
 /**
  * What the connected Jobs, Job, People and Person screens share: is the feature on, the lists from
@@ -399,11 +400,7 @@ export function ProblemLine({ text, testID }: { text: string; testID: string }) 
 
 /** The blue square with an icon, small at the start of a row and large on an empty page. */
 function RowIcon({ d, size = 38, tone = 'blue' }: { d: string; size?: number; tone?: Tone }) {
-  return (
-    <Tile tone={tone} size={size}>
-      <Icon d={d} size={Math.round(size * 0.5)} color={tileFg(tone)} sw={2} />
-    </Tile>
-  );
+  return <TileIcon d={d} tone={tone} size={size} />;
 }
 
 /** No list to look through (the feature is off): an honest empty state, with who does the looking and where the answers show. */

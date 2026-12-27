@@ -5,11 +5,12 @@
  * (see data/howItWorks.ts). A filmed video with a voice can take its place later.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts } from '@/theme';
 import { FILM_SCENES, FILM_WORDS, SCENE_MS, type FilmArt, type FilmLang } from './data/howItWorks';
 import { C, Icon, Logo, ic } from './ui';
+import { Text } from './words';
 
 const PLAY = 'M8 5v14l11-7z';
 

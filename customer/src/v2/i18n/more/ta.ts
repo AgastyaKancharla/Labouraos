@@ -2147,6 +2147,7 @@ export const TA: Words = {
   "No warning for this.": "இதற்கு எச்சரிக்கை இல்லை.",
   "The details of the business are on their way.": "பிசினஸின் விவரங்கள் வந்துகொண்டிருக்கின்றன.",
   "You said yes": "நீங்கள் ஆம் சொன்னீர்கள்",
+  "Your answer": "உங்கள் பதில்",
   "Interested": "விருப்பம்",
   "Both yes": "இருவரும் ஆம்",
   "Result": "முடிவு",

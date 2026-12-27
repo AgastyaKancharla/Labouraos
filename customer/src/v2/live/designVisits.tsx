@@ -4,9 +4,9 @@ import type { Journey, JourneyEntry } from '@/api/types';
 import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Hero, Icon, Li, List, Pill, Row, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Between, Btn, C, Card, Col, Hero, Icon, Li, List, Pill, Row, TileIcon, Txt, ic, type Tone } from '../ui';
 import { RealMap, type MapPoint } from './RealMap';
-import { OFFER_STEPS, detailsOf, jobLine, leftWords, progressOf, resultDue, statusOf, subLine, type Waiting } from './journeyParts';
+import { OFFER_STEPS, WAITING_STEPS, detailsOf, jobLine, leftWords, progressOf, resultDue, statusOf, subLine, type Waiting } from './journeyParts';
 
 /**
  * The pieces of the design's interview pages (J5Requests, J6Interview, J7MyJobs, B5Hiring) that several connected screens
@@ -24,20 +24,12 @@ const STEP_LATER = '#E2E7F3';
 
 /** A tile with an icon, for a row of a list. */
 export function RowIcon({ tone, d }: { tone: Tone; d: string }) {
-  return (
-    <Tile small tone={tone}>
-      <Icon d={d} size={18} color={tileFg(tone)} sw={2} />
-    </Tile>
-  );
+  return <TileIcon d={d} tone={tone} size={38} />;
 }
 
 /** The big tile at the start of a card. */
 export function BigTile({ tone = 'blue', d = SHOP }: { tone?: Tone; d?: string }) {
-  return (
-    <Tile tone={tone} size={52}>
-      <Icon d={d} size={26} color={tileFg(tone)} sw={2} />
-    </Tile>
-  );
+  return <TileIcon d={d} tone={tone} size={52} />;
 }
 
 /** The day of an interview as a box: MON / 21 / Dec. `hero` = see-through on a blue card. */
@@ -46,7 +38,7 @@ export function DateBox({ iso, hero = false }: { iso: string; hero?: boolean }) 
   const [week = '', number = '', month = ''] = day.split(' ');
   const soft = hero ? C.onHero : C.blue;
   return (
-    <View style={[styles.date, { backgroundColor: hero ? 'rgba(255,255,255,0.16)' : C.blue100 }]} accessible accessibilityLabel={day}>
+    <View style={[styles.date, { backgroundColor: hero ? 'rgba(255,255,255,0.16)' : C.tint }]} accessible accessibilityLabel={day}>
       <Txt v="cap" w={700} center color={soft}>{asTyped(week)}</Txt>
       <Txt v="big" size={28} center color={hero ? C.white : C.navy}>{asTyped(number)}</Txt>
       <Txt v="cap" w={600} center color={soft}>{asTyped(month)}</Txt>
@@ -146,7 +138,7 @@ export function JourneyCard({ e, now, running = null, accepted = false, quiet, o
       when={formatDayIst(e.at)}
       title={jobLine(e)}
       sub={subLine(e)}
-      steps={steps ? { names: OFFER_STEPS, ...steps } : null}
+      steps={steps ? { names: steps.done < 2 ? WAITING_STEPS : OFFER_STEPS, ...steps } : null}
       notes={[...detailsOf(e, running), ...(accepted ? ['The details of the business are on their way.'] : [])]}
       hit={e.hit}
       quiet={quiet}
@@ -231,14 +223,12 @@ export function EmptyVisits({ waiting, title, body, testID, children }: { waitin
       </Card>
       {waiting.checks ? (
         <Card variant="soft" row onPress={() => nav.go('J9Verify')} testID={`${testID}-checks`}>
-          <Tile tone="green">
-            <Icon d={ic.shield} size={22} color={tileFg('green')} sw={2} />
-          </Tile>
+          <TileIcon d={ic.shield} tone="green" />
           <Col grow gap={2}>
             <Txt v="small" w={700}>{waiting.checks}</Txt>
             <Txt v="small" muted>Finish it now and be ready for your first interview</Txt>
           </Col>
-          <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} />
+          <Icon d={ic.chev} size={20} color={C.chev} sw={2.4} />
         </Card>
       ) : null}
     </>

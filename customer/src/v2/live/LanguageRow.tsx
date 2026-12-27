@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LANGUAGES, useI18n, type Language } from '@/i18n';
 import { SPOKEN_LANGUAGES, asTyped } from '../i18n';
-import { Chip, Col, Li, Sheet, Txt } from '../ui';
+import { Chip, Col, Li, Sheet, TileIcon, Txt } from '../ui';
 
 /**
  * "Language" on Me and Account: the same languages as the first screen. A tap changes the whole app at once, and
@@ -19,7 +19,7 @@ export function LanguageRow({ testID }: { testID: string }) {
 
   return (
     <>
-      <Li title="Language" sub={asTyped(LANGUAGES.find((l) => l.code === language)?.name ?? '')} chevron onPress={() => setOpen(true)} testID={testID} />
+      <Li left={<TileIcon pic="language" size={38} />} title="Language" sub={asTyped(LANGUAGES.find((l) => l.code === language)?.name ?? '')} chevron onPress={() => setOpen(true)} testID={testID} />
       <Sheet visible={open} title="Language" onClose={() => setOpen(false)}>
         <Txt v="note">The app changes at once. Your choice is saved on this phone.</Txt>
         <Col gap={8}>
