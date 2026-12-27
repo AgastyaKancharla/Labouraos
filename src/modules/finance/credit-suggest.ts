@@ -10,6 +10,7 @@ import { seekerPayState } from '../../common/money/pay-gates';
 import { FIRST_HIRE_PAYMENT_TYPE, agreementAsksFirstHirePayment, firstHireRequestAmount } from '../first-hire/first-hire.rules';
 import { creditHasDateOnly, matchWindowEnd } from './money-dates';
 import { istDay } from './finance-rules';
+import { hideBanned } from '../../common/banned/not-banned';
 
 export type SeekerKind = 'first' | 'full' | 'balance';
 /** open_request: a waiting request of exactly this amount that is not one of the fixed link amounts (e.g. a placement fee). */
@@ -175,7 +176,8 @@ export async function suggestForCredit(prisma: Prisma.TransactionClient, credit:
   const ids = [...seekerIds, ...businessIds];
   if (!ids.length) return [];
   const [seekers, businesses, seekerPayments, links] = await Promise.all([
-    prisma.jobSeeker.findMany({ where: { id: { in: [...seekerIds] } }, select: { id: true, code: true, name: true, status: true, paymentReceivedAt: true } }),
+    // Owner, 23 Dec 2026: a banned person is never suggested.
+    prisma.jobSeeker.findMany({ where: hideBanned({ id: { in: [...seekerIds] } }), select: { id: true, code: true, name: true, status: true, paymentReceivedAt: true } }),
     prisma.business.findMany({
       where: { id: { in: [...businessIds] } },
       select: { id: true, code: true, name: true, ownerName: true, firstHireRequired: true, firstHirePlan: true, firstHirePaidAt: true, firstHireFeePaise: true },
