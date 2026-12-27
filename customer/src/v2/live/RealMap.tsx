@@ -177,6 +177,5 @@ const styles = StyleSheet.create({
   google: { position: 'absolute', left: 8, bottom: 4 },
   googleText: { fontFamily: fonts.body700, fontSize: 14, color: C.grey, backgroundColor: C.white, paddingHorizontal: 4 },
   credit: { position: 'absolute', right: 0, bottom: 0, backgroundColor: C.white, paddingHorizontal: 6, paddingVertical: 2 },
-  // The map makers' own line: as small as map credits are, it is not for reading the app.
-  creditText: { fontFamily: fonts.body600, fontSize: 10, color: C.grey },
+  creditText: { fontFamily: fonts.body600, fontSize: 14, lineHeight: 18, color: C.grey },
 });
