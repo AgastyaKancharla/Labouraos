@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
@@ -17,9 +18,10 @@ import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../
 import { rich } from '../i18n/rich';
 import { Board, BoardTop, Word } from '../board';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Grid, Input, NOTE_FG, Need, Note, Num, Row, Seg, Stepper, Tick, Txt, type Tone } from '../ui';
+import { Btn, C, Chip, Col, Grid, Input, NOTE_FG, Need, Note, Row, Seg, Stepper, Tick, Txt, type Tone } from '../ui';
 import { LoadingBody, PAY_OFF_TEXT } from './accountParts';
 import { STARTS, startChoiceOf, startDate } from './jobSeekerForm';
+import { NumHead, Seal } from './stamp';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
@@ -209,11 +211,13 @@ export function FirstHireNote({ profileId, testID }: { profileId: string; testID
   if (!f || !f.required || f.plan === 'full_at_selection' || (meetings && !f.paid)) return null;
   return (
     <Col gap={8}>
-      <Note tone={f.paid ? 'ok' : 'warn'}>
-        <Txt v="note" color={f.paid ? NOTE_FG.ok : NOTE_FG.warn} testID={testID}>
-          {t2(f.paid ? 'First hire fee {amount}: paid.' : 'First hire fee {amount}: not paid yet.', { amount: rupees(f.firstHireFeePaise) })}
+      {f.paid ? (
+        <Seal kind="paid" words={t2('First hire fee {amount}: paid.', { amount: rupees(f.firstHireFeePaise) })} testID={testID} />
+      ) : (
+        <Txt w={700} testID={testID}>
+          {t2('First hire fee {amount}: not paid yet.', { amount: rupees(f.firstHireFeePaise) })}
         </Txt>
-      </Note>
+      )}
       {f.paid ? null : <PaySoon to="P1Pay" testID={`${testID}-soon`} />}
     </Col>
   );
@@ -596,12 +600,7 @@ interface VacancyFieldsFormProps {
 /** A question of the form with its number in front, as the design counts them. */
 export function Ask({ n, label }: { n: number; label: string }) {
   return (
-    <Row gap={10} style={{ marginTop: 4 }}>
-      <Num quiet>{String(n)}</Num>
-      <Txt v="lbl" style={{ flex: 1 }}>
-        {label}
-      </Txt>
-    </Row>
+    <NumHead n={n}>{label}</NumHead>
   );
 }
 
@@ -613,7 +612,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
   return (
     <>
       <Ask n={first} label="How many people?" />
-      <Card style={{ padding: 12 }}>
+      <View>
         <Stepper
           value={String(value.openings)}
           unit={peopleWord(value.openings)}
@@ -622,7 +621,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
           downLabel="Fewer people"
           upLabel="More people"
         />
-      </Card>
+      </View>
       <Ask n={first + 1} label="Pay" />
       <Seg
         options={PERIODS.map((p) => p.label)}

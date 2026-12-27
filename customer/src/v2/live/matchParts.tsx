@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
@@ -14,14 +14,16 @@ import { useTopOn } from '../fit';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Avatar, Between, Btn, C, Card, Chip, Col, Icon, Input, Note, NOTE_FG, Pill, Row, Sec, Step, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Board, BoardTop, Label, Name, Option, Word } from '../board';
+import { Btn, C, Chip, Col, Input, Note, NOTE_FG, Pill, Row, Sec, Step, Txt, ic, DL, Hero, solid, type Tone } from '../ui';
 import { amountText, isBusinessOwner } from './accountParts';
 import { payLine } from './bizParts';
-import { BigTile, DateBox, FactRows, PlaceBlock, VisitCard, VisitHero } from './designVisits';
+import { PlaceBlock, VisitCard } from './designVisits';
 import { plainError } from './jobSeekerForm';
 import { leftWords, whenIst } from './journeyParts';
 import { AskedPayment, isPaymentsOff, LOOK_AGAIN_MS, useMeetingsOn } from './payParts';
 import { ShopCheckSteps } from './shopParts';
+import { NumHead, Seal } from './stamp';
 
 /**
  * Paid interviews (the server's switch `appInterviews`; contract §26): one card for each pair where both said Interested,
@@ -154,7 +156,7 @@ export function pickable(times: MeetingPlans['times']): { days: string[]; clocks
 
 export const timeWords = (t: MeetingTime): string => `${formatDateKey(t.date)}, ${formatShiftTime(t.time)}`;
 
-/** The days as boxes, the weekday over the number, four in a row. */
+/** The days as boxes, the weekday over the number, four in a row. The chosen day is navy. */
 function DayBoxes({ days, value, onPick }: { days: readonly string[]; value: string | null; onPick: (day: string) => void }) {
   return (
     <Row wrap gap={8}>
@@ -162,9 +164,9 @@ function DayBoxes({ days, value, onPick }: { days: readonly string[]; value: str
         const on = d === value;
         const [week = '', number = ''] = formatDateKey(d).split(' ');
         return (
-          <Pressable key={d} onPress={() => onPick(d)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={formatDateKey(d)} style={[styles.day, { borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue100 : C.white }]}>
-            <Txt v="cap" w={700} center color={on ? C.blue : C.navy}>{week}</Txt>
-            <Txt v="big" size={18} center color={on ? C.blue : C.navy}>{number}</Txt>
+          <Pressable key={d} onPress={() => onPick(d)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={formatDateKey(d)} style={[styles.day, on ? styles.dayOn : null]}>
+            <Txt v="cap" w={700} center color={on ? C.white : C.navy}>{week}</Txt>
+            <Txt v="money" center color={on ? C.white : C.navy}>{number}</Txt>
           </Pressable>
         );
       })}
@@ -172,7 +174,7 @@ function DayBoxes({ days, value, onPick }: { days: readonly string[]; value: str
   );
 }
 
-function TimePicker({ times, value, onChange, testID }: { times: MeetingPlans['times']; value: MeetingTime[]; onChange: (next: MeetingTime[]) => void; testID: string }) {
+function TimePicker({ times, value, onChange, n, testID }: { times: MeetingPlans['times']; value: MeetingTime[]; onChange: (next: MeetingTime[]) => void; n?: number; testID: string }) {
   const { days, clocks, open } = pickable(times);
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked ?? days[0] ?? null;
@@ -180,7 +182,7 @@ function TimePicker({ times, value, onChange, testID }: { times: MeetingPlans['t
   const toggle = (t: MeetingTime) => onChange(has(t) ? value.filter((x) => !(x.date === t.date && x.time === t.time)) : value.length < times.max ? [...value, t] : value);
   return (
     <Col gap={10}>
-      <Txt v="lbl">{t2('Pick 1 to {n} times that suit you', { n: times.max })}</Txt>
+      {n ? <NumHead n={n}>{t2('Pick 1 to {n} times that suit you', { n: times.max })}</NumHead> : <Txt v="h2">{t2('Pick 1 to {n} times that suit you', { n: times.max })}</Txt>}
       <DayBoxes days={days} value={day} onPick={setPicked} />
       {day ? (
         <>
@@ -192,62 +194,57 @@ function TimePicker({ times, value, onChange, testID }: { times: MeetingPlans['t
           </Row>
         </>
       ) : null}
-      {value.length > 0 ? <Txt v="small" testID={`${testID}-picked`}>{t2('Your times: {times}', { times: [...value].sort((a, b) => startsAt(a) - startsAt(b)).map(timeWords).join(' · ') })}</Txt> : null}
+      {value.length > 0 ? <Txt v="small" w={700} testID={`${testID}-picked`}>{t2('Your times: {times}', { times: [...value].sort((a, b) => startsAt(a) - startsAt(b)).map(timeWords).join(' · ') })}</Txt> : null}
     </Col>
   );
 }
 
 // ------------------------------------------------------------------ business: pay for a position
 
-const NO_REPLACEMENT = 'No replacement';
+
+const MONEY_BACK = 'Full amount back if no interview can be arranged';
 
 function planPoints(p: PlanOffer): string[] {
   const again = p.freeRebookings > 0 ? 'If the person does not come, one more interview is free' : null;
   const points = p.plan === 'single'
-    ? ['One person, one interview', 'The next person is a new payment', NO_REPLACEMENT]
+    ? ['One person, one interview', 'The next person is a new payment', 'No replacement']
     : [
         t2('Up to {n} people for this position, one after the other', { n: p.people }),
         p.replacement ? t2('Up to {n} free replacements if they leave within {days} days', { n: p.replacement.times, days: p.replacement.days }) : null,
       ];
-  return [...points, again, 'Full amount back if no interview can be arranged'].filter((x): x is string => x !== null);
+  return [...points, again, MONEY_BACK].filter((x): x is string => x !== null);
 }
 
-function PlanCard({ plan, on, onPick, testID }: { plan: PlanOffer; on: boolean; onPick: () => void; testID: string }) {
+/** One way to pay for the position, as a line to pick: its price beside its name, what it holds under it. */
+function PlanOption({ plan, on, onPick, testID }: { plan: PlanOffer; on: boolean; onPick: () => void; testID: string }) {
   return (
-    <Card variant={on ? 'focus' : 'flat'} gap={6} onPress={onPick} testID={testID}>
-      <Between>
-        <Txt v="h2" style={{ flexShrink: 1 }}>{plan.plan === 'single' ? 'One interview' : 'With replacement'}</Txt>
-        {on ? <Pill tone="blue">Chosen</Pill> : null}
-      </Between>
-      <Txt v="title">{amountText(plan.totalPaise)}</Txt>
-      {plan.gstPaise > 0 ? <Txt v="tiny" muted>{t2('{fee} + {gst} GST', { fee: amountText(plan.feePaise), gst: amountText(plan.gstPaise) })}</Txt> : null}
-      {planPoints(plan).map((line) => {
-        const without = line === NO_REPLACEMENT;
-        return (
-          <Row key={line} gap={8} align="flex-start">
-            <Icon d={without ? ic.x : ic.check} size={18} color={without ? C.grey : C.greenText} sw={2.6} />
-            <Txt v="small" style={{ flex: 1 }}>{line}</Txt>
-          </Row>
-        );
-      })}
-    </Card>
+    <Pressable onPress={onPick} accessibilityRole="radio" accessibilityState={{ selected: on, checked: on }} style={[styles.plan, on ? styles.planOn : null]} testID={testID}>
+      <View style={styles.radio}>{on ? <View style={styles.radioDot} /> : null}</View>
+      <Col grow gap={2}>
+        <Row wrap gap={8} style={{ justifyContent: 'space-between' }}>
+          <Txt w={700} style={{ flexShrink: 1 }}>{plan.plan === 'single' ? 'One interview' : 'With replacement'}</Txt>
+          <Txt v="money">{amountText(plan.totalPaise)}</Txt>
+        </Row>
+        {plan.gstPaise > 0 ? <Txt v="tiny" muted>{t2('{fee} + {gst} GST', { fee: amountText(plan.feePaise), gst: amountText(plan.gstPaise) })}</Txt> : null}
+        {/* The promise of the full amount back is the same for both plans: it stands once, under them, with its seal. */}
+        {planPoints(plan).filter((line) => line !== MONEY_BACK).map((line) => <Txt key={line} v="tiny">{line}</Txt>)}
+      </Col>
+    </Pressable>
   );
 }
 
 /** Said over a position's payment: what that money buys, before anyone pays. */
 export function PositionTerms({ plan }: { plan: PositionPlan }) {
   return (
-    <Note tone={plan === 'single' ? 'warn' : 'info'}>
-      <Col gap={4}>
-        <Txt v="h2" testID="position-terms">{plan === 'single' ? 'One interview' : 'With replacement'}</Txt>
-        {plan === 'single' ? planPoints({ plan, freeRebookings: 0 } as PlanOffer).map((line) => <Txt key={line} v="note">{line}</Txt>) : null}
-      </Col>
-    </Note>
+    <Col gap={2}>
+      <Txt v="h2" testID="position-terms">{plan === 'single' ? 'One interview' : 'With replacement'}</Txt>
+      {plan === 'single' ? planPoints({ plan, freeRebookings: 0 } as PlanOffer).map((line) => <Txt key={line} v="tiny">{line}</Txt>) : null}
+    </Col>
   );
 }
 
 /** Times, then the plan (unless this position is paid for), then the payment. */
-function PickThisPerson({ profile, match }: { profile: ProfileSummary; match: Match }) {
+function PickThisPerson({ profile, match, main }: { profile: ProfileSummary; match: Match; main: boolean }) {
   const api = useCustomerApi();
   const nav = useNav();
   const ref = match.person?.ref ?? '';
@@ -259,7 +256,7 @@ function PickThisPerson({ profile, match }: { profile: ProfileSummary; match: Ma
   const p = plans.data;
   if (!p) return plans.isError ? <><Problem error={plans.error} testID={`${id}-problem`} /><Btn label="Try again" variant="line" size="sm" onPress={() => void plans.refetch()} testID={`${id}-again`} /></> : <Txt v="note">Loading…</Txt>;
   if (p.check === 'vacancy') {
-    return <Note tone="info"><Txt v="note" color={NOTE_FG.info} testID={`${id}-vacancy-check`}>Our team looks at this vacancy first, because its pay or the number of people is unusual. You can fix the interview after that. Nothing is paid before it.</Txt></Note>;
+    return <Txt v="small" testID={`${id}-vacancy-check`}>Our team looks at this vacancy first, because its pay or the number of people is unusual. You can fix the interview after that. Nothing is paid before it.</Txt>;
   }
   if (p.check !== 'done') {
     return (
@@ -273,28 +270,32 @@ function PickThisPerson({ profile, match }: { profile: ProfileSummary; match: Ma
     return (
       <>
         <Txt v="small">Sign the business agreement first. Then you can fix interviews.</Txt>
-        <Btn label="Read and sign the agreement" onPress={() => nav.go('J9Verify', { for: 'business' })} testID={`${id}-sign`} />
+        <Btn label="Read and sign the agreement" variant={main ? 'primary' : 'line'} onPress={() => nav.go('J9Verify', { for: 'business' })} testID={`${id}-sign`} />
       </>
     );
   }
-  if (!p.covered && !p.paymentsOn) return <Note tone="info">Nothing is paid in the app right now, and nothing is charged.</Note>;
+  if (!p.covered && !p.paymentsOn) return <Txt v="small">Nothing is paid in the app right now, and nothing is charged.</Txt>;
   const ready = times.length > 0 && (p.covered !== null || plan !== null);
   const chosen = p.plans.find((x) => x.plan === plan) ?? null;
   return (
     <Col gap={12}>
-      <TimePicker times={p.times} value={times} onChange={setTimes} testID={id} />
+      <TimePicker times={p.times} value={times} onChange={setTimes} n={1} testID={id} />
       {p.covered ? (
-        <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID={`${id}-covered`}>This position is already paid for. You pay nothing for this person.</Txt></Note>
+        <Seal kind="paid" words="Paid" line="This position is already paid for. You pay nothing for this person." testID={`${id}-covered`} />
       ) : (
         <>
-          <Txt v="lbl">Choose how you want to pay for this position</Txt>
-          {p.plans.map((x) => <PlanCard key={x.plan} plan={x} on={plan === x.plan} onPick={() => setPlan(x.plan)} testID={`${id}-plan-${x.plan}`} />)}
+          <NumHead n={2}>Choose how you want to pay for this position</NumHead>
+          <View accessibilityRole="radiogroup" style={styles.plans}>
+            {p.plans.map((x) => <PlanOption key={x.plan} plan={x} on={plan === x.plan} onPick={() => setPlan(x.plan)} testID={`${id}-plan-${x.plan}`} />)}
+          </View>
+          <Seal kind="back" words={MONEY_BACK} />
         </>
       )}
       <Txt v="note">{t2('After that the person has {n} hours to take the interview. If they do not, you pick someone else and do not pay again.', { n: p.seekerHours })}</Txt>
       <Problem error={start.error} testID={`${id}-problem`} />
       <Btn
         size="lg"
+        variant={main ? 'primary' : 'line'}
         label={start.isPending ? 'Sending…' : chosen && !p.covered ? t2('Go to pay {amount}', { amount: amountText(chosen.totalPaise) }) : 'Send these times'}
         disabled={!ready || start.isPending}
         onPress={() => start.mutate(undefined)}
@@ -311,7 +312,7 @@ function PayForPosition({ profile, match }: { profile: ProfileSummary; match: Ma
   const id = `match-${match.key}`;
   const asked = useQuery({ queryKey: ['meeting-payment', match.meeting?.id], queryFn: () => api.startMeeting(profile.id, match.vacancyId, ref, {}), retry: false, gcTime: 0 });
   if (!asked.data) return asked.isError ? <Problem error={asked.error} testID={`${id}-problem`} /> : <Txt v="note">Loading…</Txt>;
-  if (!asked.data.payPageToken) return <Note tone="info">Nothing is paid in the app right now, and nothing is charged.</Note>;
+  if (!asked.data.payPageToken) return <Txt v="small">Nothing is paid in the app right now, and nothing is charged.</Txt>;
   const plan = match.meeting?.position?.plan;
   return (
     <Col gap={12}>
@@ -321,7 +322,7 @@ function PayForPosition({ profile, match }: { profile: ProfileSummary; match: Ma
   );
 }
 
-function NewTimes({ profile, match }: { profile: ProfileSummary; match: Match }) {
+function NewTimes({ profile, match, main }: { profile: ProfileSummary; match: Match; main: boolean }) {
   const api = useCustomerApi();
   const ref = match.person?.ref ?? '';
   const id = `match-${match.key}`;
@@ -333,14 +334,14 @@ function NewTimes({ profile, match }: { profile: ProfileSummary; match: Match })
     <Col gap={12}>
       <TimePicker times={plans.data.times} value={times} onChange={setTimes} testID={id} />
       <Problem error={send.error} testID={`${id}-problem`} />
-      <Btn label={send.isPending ? 'Sending…' : 'Send these times'} disabled={times.length === 0 || send.isPending} onPress={() => send.mutate(undefined)} testID={`${id}-times`} />
+      <Btn label={send.isPending ? 'Sending…' : 'Send these times'} variant={main ? 'primary' : 'line'} disabled={times.length === 0 || send.isPending} onPress={() => send.mutate(undefined)} testID={`${id}-times`} />
     </Col>
   );
 }
 
 // ------------------------------------------------------------------ job seeker: take the interview
 
-function TakeInterview({ profile, match }: { profile: ProfileSummary; match: Match }) {
+function TakeInterview({ profile, match, main }: { profile: ProfileSummary; match: Match; main: boolean }) {
   const api = useCustomerApi();
   const nav = useNav();
   const m = match.meeting!;
@@ -362,9 +363,9 @@ function TakeInterview({ profile, match }: { profile: ProfileSummary; match: Mat
     <Col gap={12}>
       {!accepted ? (
         <>
-          <Txt v="lbl">Pick the time you can go</Txt>
+          <Txt v="h2">Pick the time you can go</Txt>
           {m.timesOffered.map((time) => (
-            <Btn key={time} label={`${formatDayIst(time)}, ${formatTimeIst(time)}`} variant="line" d={ic.cal} disabled={busy} onPress={() => accept.mutate(time)} testID={`${id}-time-${time}`} />
+            <Btn key={time} label={`${formatDayIst(time)}, ${formatTimeIst(time)}`} variant="line" disabled={busy} onPress={() => accept.mutate(time)} testID={`${id}-time-${time}`} />
           ))}
         </>
       ) : (
@@ -376,11 +377,11 @@ function TakeInterview({ profile, match }: { profile: ProfileSummary; match: Mat
           ) : null}
           <Step color={next === 'id' || next === 'team' ? C.orange : C.green} last={!m.needs.payment} title={next === 'id' || next === 'team' ? 'ID check' : 'ID check done'}>
             {next === 'team' ? (
-              <Note tone="info"><Txt v="note" color={NOTE_FG.info} testID={`${id}-id-team`}>Our team is looking at the ID you sent. Your time has stopped until they finish, so you lose nothing. We tell you in Alerts.</Txt></Note>
+              <Txt v="small" testID={`${id}-id-team`}>Our team is looking at the ID you sent. Your time has stopped until they finish, so you lose nothing. We tell you in Alerts.</Txt>
             ) : next === 'id' ? (
               <Col gap={10}>
                 <Txt v="small" muted>Next: your ID check. It comes before the fee, so you never pay before it is done.</Txt>
-                <Btn label="Do my ID check" onPress={() => nav.go('J9Verify', { pay: '1' })} testID={`${id}-id`} />
+                <Btn label="Do my ID check" variant={main ? 'primary' : 'line'} onPress={() => nav.go('J9Verify', { pay: '1' })} testID={`${id}-id`} />
               </Col>
             ) : null}
           </Step>
@@ -395,7 +396,7 @@ function TakeInterview({ profile, match }: { profile: ProfileSummary; match: Mat
                       ? 'Last step: confirm your interview by paying the interview fee. You pay it once, and it covers up to 3 interviews.'
                       : t2('You pay {amount} once, GST included. It covers up to 3 interviews.', { amount })}
                   </Txt>
-                  <Btn label={checking ? 'See my payment' : 'Confirm your interview'} variant={checking ? 'line' : 'primary'} onPress={() => nav.go('P1Pay')} testID={`${id}-pay`} />
+                  <Btn label={checking ? 'See my payment' : 'Confirm your interview'} variant={checking || !main ? 'line' : 'primary'} onPress={() => nav.go('P1Pay')} testID={`${id}-pay`} />
                 </Col>
               ) : null}
             </Step>
@@ -407,7 +408,7 @@ function TakeInterview({ profile, match }: { profile: ProfileSummary; match: Mat
       {sure ? (
         <Row gap={8}>
           <Btn label="Go back" variant="line" flex disabled={busy} onPress={() => setSure(false)} testID={`${id}-back`} />
-          <Btn label={decline.isPending ? 'Sending…' : 'Say no'} variant="danger" flex disabled={busy} onPress={() => decline.mutate(undefined)} testID={`${id}-no-sure`} />
+          <Btn label={decline.isPending ? 'Sending…' : 'Say no'} variant="lineDanger" flex disabled={busy} onPress={() => decline.mutate(undefined)} testID={`${id}-no-sure`} />
         </Row>
       ) : (
         <Btn label="I cannot take this interview" variant="ghost" disabled={busy} onPress={() => setSure(true)} testID={`${id}-no`} />
@@ -436,7 +437,7 @@ export function visitOf(m: Match): JourneyEntry | null {
   };
 }
 
-function Fixed({ side, match, now }: { side: Side; match: Match; now: number }) {
+function Fixed({ side, match, now, main }: { side: Side; match: Match; now: number; main: boolean }) {
   const nav = useNav();
   const phone = useSupport().phone;
   const id = `match-${match.key}`;
@@ -445,26 +446,25 @@ function Fixed({ side, match, now }: { side: Side; match: Match; now: number }) 
   const startsAt = match.meeting?.startsAt ?? null;
   const at: Record<string, string> = startsAt ? { at: startsAt } : {};
   const left = leftWords(startsAt, now);
+  const who = side === 'business' ? (match.person?.name ? asTyped(match.person.name) : t2('A person')) : p?.name ? asTyped(p.name) : null;
   return (
     <Col gap={12}>
-      {startsAt && side === 'job_seeker' ? <VisitHero startsAt={startsAt} kind={null} now={now} testID={`${id}-when`} /> : null}
-      {startsAt && side === 'business' ? (
-        <Card variant="soft" row testID={`${id}-when`}>
-          <DateBox iso={startsAt} />
-          <Col grow gap={2}>
-            <Txt v="big">{formatTimeIst(startsAt)}</Txt>
-            {left ? <Txt v="small" muted>{t2('Starts {left}', { left })}</Txt> : null}
-          </Col>
-        </Card>
+      {startsAt ? (
+        <Board testID={`${id}-when`}>
+          <BoardTop label="Interview fixed" right={<Label>{asTyped(formatDayIst(startsAt))}</Label>} />
+          <Word size={76} style={{ marginTop: 6 }}>{formatTimeIst(startsAt)}</Word>
+          <Txt v="title" style={{ marginTop: 2 }}>{[who, jobOf(match)].filter(Boolean).join(' · ')}</Txt>
+          {left ? <Txt w={600} style={{ marginTop: 2 }}>{t2('Starts {left}', { left })}</Txt> : null}
+        </Board>
       ) : null}
       {side === 'job_seeker' && p ? (
         <PlaceBlock name={asTyped(p.name)} address={p.address ?? p.area} contact={p.contactPerson} pin={p.latitude !== null && p.longitude !== null ? { latitude: p.latitude, longitude: p.longitude } : null} onDirections={map ? () => openUrl(map) : undefined} directionsID={`${id}-map`} />
       ) : null}
       {phone ? (
-        <>
-          <Btn label="Call through Laboura" variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={`${id}-call`} />
-          <Txt v="tiny" muted center>{side === 'business' ? 'Our team answers and connects you to the person. Numbers are not shown.' : 'Our team answers and connects you to the business. Numbers are not shown.'}</Txt>
-        </>
+        <Col gap={6}>
+          <Btn label="Call through Laboura" variant={main ? 'primary' : 'line'} d={solid.phone} onPress={() => openUrl(callUrl(phone))} testID={`${id}-call`} />
+          <Txt v="tiny" muted>{side === 'business' ? 'Our team answers and connects you to the person. Numbers are not shown.' : 'Our team answers and connects you to the business. Numbers are not shown.'}</Txt>
+        </Col>
       ) : null}
       {side === 'job_seeker' ? <Btn label="Change the time" variant="line" onPress={() => nav.go('J6Interview', at)} testID={`${id}-change`} /> : null}
       <Btn label="I have a problem" variant="ghost" onPress={() => nav.go('Q3InterviewIssues', { for: side, ...at })} testID={`${id}-issue`} />
@@ -479,22 +479,7 @@ const REASONS: readonly { key: string; words: string }[] = [
   { key: 'other', words: 'Another reason' },
 ];
 
-/** One answer as a row to tap, with its icon. */
-function Option({ d, tone, title, sub, on, disabled, onPress, testID }: { d: string; tone: Tone; title: string; sub: string; on: boolean; disabled: boolean; onPress: () => void; testID: string }) {
-  return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ selected: on, disabled }} testID={testID} style={[styles.option, { borderColor: on ? C.blue : C.line, backgroundColor: on ? '#F1F6FE' : C.white }]}>
-      <Tile small tone={tone}>
-        <Icon d={d} size={20} color={tileFg(tone)} sw={2.2} />
-      </Tile>
-      <Col gap={2} grow>
-        <Txt v="small" w={700}>{title}</Txt>
-        <Txt v="tiny" muted>{sub}</Txt>
-      </Col>
-    </Pressable>
-  );
-}
-
-function HowDidItGo({ side, profile, match }: { side: Side; profile: ProfileSummary; match: Match }) {
+function HowDidItGo({ side, profile, match, main }: { side: Side; profile: ProfileSummary; match: Match; main: boolean }) {
   const api = useCustomerApi();
   const id = `match-${match.key}`;
   const m = match.meeting!;
@@ -513,10 +498,12 @@ function HowDidItGo({ side, profile, match }: { side: Side; profile: ProfileSumm
     : pay !== '' && salaryPaise > 0 && day ? { answer: asking, salaryPaise, joiningDate: day } : null;
   return (
     <Col gap={10}>
-      <Txt v="lbl">{business ? 'Did you select this person?' : 'Did the business select you?'}</Txt>
-      <Option d={ic.check} tone="green" title="Selected" sub={business ? 'You agreed on the pay and the first day.' : 'The business wants you to join.'} on={asking === 'selected'} disabled={busy} onPress={() => setAsking('selected')} testID={`${id}-selected`} />
-      <Option d={ic.x} tone="blue" title="Not selected" sub={business ? 'Tell us why, in one tap.' : 'This gives you no warning.'} on={asking === 'not_selected'} disabled={busy} onPress={() => setAsking('not_selected')} testID={`${id}-not-selected`} />
-      {business ? <Option d={ic.warn} tone="red" title="The person did not come" sub="If the person says they came, our team checks first." on={asking === 'no_show'} disabled={busy} onPress={() => setAsking('no_show')} testID={`${id}-no-show`} /> : null}
+      <Txt v="h2">{business ? 'Did you select this person?' : 'Did the business select you?'}</Txt>
+      <View accessibilityRole="radiogroup">
+        <Option title={t2('Selected')} line={business ? 'You agreed on the pay and the first day.' : 'The business wants you to join.'} on={asking === 'selected'} onPress={() => (busy ? undefined : setAsking('selected'))} testID={`${id}-selected`} />
+        <Option title={t2('Not selected')} line={business ? 'Tell us why, in one tap.' : 'This gives you no warning.'} on={asking === 'not_selected'} onPress={() => (busy ? undefined : setAsking('not_selected'))} testID={`${id}-not-selected`} />
+        {business ? <Option title={t2('The person did not come')} line="If the person says they came, our team checks first." on={asking === 'no_show'} onPress={() => (busy ? undefined : setAsking('no_show'))} testID={`${id}-no-show`} /> : null}
+      </View>
       {business && asking === 'selected' ? (
         <>
           <Input label="Monthly pay you agreed" prefix="₹" value={pay} onChangeText={(text) => setPay(text.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" testID={`${id}-salary`} />
@@ -527,7 +514,7 @@ function HowDidItGo({ side, profile, match }: { side: Side; profile: ProfileSumm
       {business && asking === 'not_selected' ? <Txt v="lbl">Reason</Txt> : null}
       {business && asking === 'not_selected' ? <Row wrap gap={8}>{REASONS.map((r) => <Chip key={r.key} label={r.words} on={reason === r.key} onPress={() => setReason(r.key)} />)}</Row> : null}
       <Problem error={send.error} testID={`${id}-problem`} />
-      {asking !== null ? <Btn size="lg" label={busy ? 'Sending…' : 'Send my answer'} disabled={busy || payload === null} onPress={() => payload && send.mutate(payload)} testID={`${id}-send`} /> : null}
+      {asking !== null ? <Btn size="lg" variant={main ? 'primary' : 'line'} label={busy ? 'Sending…' : 'Send my answer'} disabled={busy || payload === null} onPress={() => payload && send.mutate(payload)} testID={`${id}-send`} /> : null}
     </Col>
   );
 }
@@ -578,9 +565,6 @@ export function matchWords(side: Side, m: Match, now: number): Words {
   }
 }
 
-/** The box a sentence of a match stands in, by the colour of its status. */
-const NOTE_OF: Record<Tone, 'ok' | 'warn' | 'info' | 'bad' | null> = { green: 'ok', orange: 'warn', amber: 'warn', blue: 'info', red: 'bad', grey: null, white: null };
-
 function jobOf(match: Match): string {
   return t2Join([match.job.trade, match.job.roleTitle !== match.job.trade ? match.job.roleTitle : null], ' · ') || t2('Job');
 }
@@ -628,7 +612,6 @@ function MatchCard({ side, profile, match, now, first = true }: { side: Side; pr
   const owner = side === 'job_seeker' || isBusinessOwner(profile);
   const job = jobOf(match);
   const pay = payOf(match);
-  const ended = ENDED.includes(state);
   const booked = state === 'booked';
   // A new interview is told as the business's wish, with its facts in rows; after that the card is named after the job.
   const asked = side === 'job_seeker' && state === 'waiting_seeker';
@@ -637,55 +620,72 @@ function MatchCard({ side, profile, match, now, first = true }: { side: Side; pr
   const canPick = side === 'business' && ['none', 'not_taken', 'declined', 'no_show', 'cancelled'].includes(state);
   const canLetGo = side === 'business' && owner && ['waiting_payment', 'needs_times', 'waiting_seeker'].includes(state);
 
-  let body: ReactNode = null;
-  if (!owner && needsYou(match, side)) body = <Txt v="small" muted>Only the owner of the business can do this.</Txt>;
-  else if (side === 'business' && canPick) body = open ? <PickThisPerson profile={profile} match={match} /> : <Btn label="Pick a time" onPress={() => setOpen(true)} testID={`${id}-open`} />;
-  else if (side === 'business' && state === 'waiting_payment') body = open ? <PayForPosition profile={profile} match={match} /> : <Btn label="See how to pay" onPress={() => setOpen(true)} testID={`${id}-open`} />;
-  else if (side === 'business' && state === 'needs_times') body = <NewTimes profile={profile} match={match} />;
-  else if (side === 'job_seeker' && (state === 'waiting_seeker' || state === 'accepted')) body = <TakeInterview profile={profile} match={match} />;
-  else if (side === 'business' && state === 'selected') body = <Btn label="See your staff" variant="line" size="sm" onPress={() => nav.go('B6Staff')} testID={`${id}-staff`} />;
-  else if (state === 'booked') body = <Fixed side={side} match={match} now={now} />;
-  else if (state === 'answer_due') body = <HowDidItGo side={side} profile={profile} match={match} />;
-  else if (side === 'job_seeker' && state === 'no_show') body = <Btn label="Ask us to check this" variant="line" onPress={() => nav.go('Q4Appeal')} testID={`${id}-appeal`} />;
-
   const due = needsYou(match, side);
-  const note = NOTE_OF[words.tone];
-  return (
-    <Card variant={(due || booked) && first ? 'focus' : ended ? 'flat' : 'plain'} tone={!first ? undefined : due ? 'due' : booked ? 'good' : undefined} gap={12} testID={id}>
+  // The one that needs an answer stands on a navy plate with the one gold button; the others are plain lines.
+  const plate = due && first;
+  const main = first;
+  const go = main ? 'primary' : 'line';
+  /** The button that opens the next step: on the plate when there is one. */
+  let action: ReactNode = null;
+  let body: ReactNode = null;
+  if (!owner && due) body = <Txt v="small" muted>Only the owner of the business can do this.</Txt>;
+  else if (side === 'business' && canPick) {
+    if (open) body = <PickThisPerson profile={profile} match={match} main={main} />;
+    else action = <Btn label="Pick a time" variant={go} onPress={() => setOpen(true)} testID={`${id}-open`} />;
+  } else if (side === 'business' && state === 'waiting_payment') {
+    if (open) body = <PayForPosition profile={profile} match={match} />;
+    else action = <Btn label="See how to pay" variant={go} onPress={() => setOpen(true)} testID={`${id}-open`} />;
+  } else if (side === 'business' && state === 'needs_times') body = <NewTimes profile={profile} match={match} main={main} />;
+  else if (side === 'job_seeker' && (state === 'waiting_seeker' || state === 'accepted')) body = <TakeInterview profile={profile} match={match} main={main} />;
+  else if (side === 'business' && state === 'selected') action = <Btn label="See your staff" variant="line" size="sm" onPress={() => nav.go('B6Staff')} testID={`${id}-staff`} />;
+  else if (booked) body = <Fixed side={side} match={match} now={now} main={main} />;
+  else if (state === 'answer_due') body = <HowDidItGo side={side} profile={profile} match={match} main={main} />;
+  else if (side === 'job_seeker' && state === 'no_show') action = <Btn label="Ask us to check this" variant="line" onPress={() => nav.go('Q4Appeal')} testID={`${id}-appeal`} />;
+
+  const person = match.person?.name ? asTyped(match.person.name) : t2('A person');
+  const pill = <Pill tone={words.tone} d={left ? ic.clock : undefined}>{left ? t2(asked ? 'Reply {left}' : 'Finish {left}', { left }) : words.pill}</Pill>;
+  const wish = area ? t2('A business in {area} wants to meet you', { area }) : t2('A business wants to meet you');
+  const facts = side === 'business' ? t2Join([job, pay], ' · ') : !asked ? t2Join([area, pay], ' · ') : '';
+  const said = words.body ? <Txt v={plate ? 'hs' : 'small'} color={!plate && words.tone === 'red' ? C.redText : undefined} muted={!plate && words.tone !== 'red'}>{words.body}</Txt> : null;
+  // A fixed interview is a board of its own: the time painted big, with the person or the shop and the job on it.
+  const told = booked && m?.startsAt;
+  const top = told ? null : (
+    <>
       {side === 'business' ? (
-        <Row gap={12} align="flex-start">
-          <Avatar w={52} h={58} radius={14} style={ended ? { opacity: 0.5 } : undefined} />
-          <Col gap={4} grow>
-            <Between style={{ flexWrap: 'wrap' }}>
-              <Txt v="h2" style={{ flexShrink: 1 }}>{match.person?.name ? asTyped(match.person.name) : 'A person'}</Txt>
-              <Pill tone={words.tone}>{words.pill}</Pill>
-            </Between>
-            {job ? <Txt v="tiny" muted>{t2Join([job, pay], ' · ')}</Txt> : null}
-          </Col>
-        </Row>
+        plate ? (
+          <>
+            {pill}
+            <Name size={54}>{person}</Name>
+          </>
+        ) : (
+          <Row wrap gap={8} style={styles.spread}>
+            <Name size={30} room={190} style={{ flexShrink: 1 }}>{person}</Name>
+            {pill}
+          </Row>
+        )
       ) : (
         <>
-          <Between style={{ flexWrap: 'wrap' }}>
-            <Pill tone={words.tone} d={left ? ic.clock : undefined}>{left ? t2(asked ? 'Reply {left}' : 'Finish {left}', { left }) : words.pill}</Pill>
+          <Row wrap gap={8} style={styles.spread}>
+            {pill}
             {left ? <Txt v="tiny" muted>{words.pill}</Txt> : null}
-          </Between>
-          <Row gap={12}>
-            <BigTile tone={ended ? 'grey' : 'blue'} />
-            <Col gap={4} grow>
-              <Txt v="title">{asked ? (area ? t2('A business in {area} wants to meet you', { area }) : 'A business wants to meet you') : job}</Txt>
-              {!asked && (area || pay) ? <Txt v="small" muted>{t2Join([area, pay], ' · ')}</Txt> : null}
-            </Col>
           </Row>
-          {asked ? <FactRows rows={[{ k: 'Job', v: job }, { k: 'Salary', v: pay, pay: true }]} /> : null}
+          {asked ? <Txt v="title" size={24}>{wish}</Txt> : <Name size={plate ? 46 : 30}>{job}</Name>}
         </>
       )}
-      {words.body ? (
-        note ? (
-          <Note tone={note}><Txt v="note" color={NOTE_FG[note]}>{words.body}</Txt></Note>
-        ) : (
-          <Txt v="small" muted>{words.body}</Txt>
-        )
+      {facts ? <Txt v="small" w={plate ? 600 : undefined} muted={!plate}>{facts}</Txt> : null}
+      {asked ? (
+        <View>
+          <DL k="Job" v={job} />
+          {pay ? <DL k="Salary" v={pay} /> : null}
+        </View>
       ) : null}
+      {said}
+      {action}
+    </>
+  );
+  return (
+    <View style={{ gap: 12 }} testID={id}>
+      {top === null ? null : plate ? <Hero gap={8}>{top}</Hero> : <View style={styles.line}>{top}</View>}
       {body}
       {canLetGo ? (
         <>
@@ -693,14 +693,14 @@ function MatchCard({ side, profile, match, now, first = true }: { side: Side; pr
           {letGo ? (
             <Row gap={8}>
               <Btn label="Go back" variant="line" flex disabled={cancel.isPending} onPress={() => setLetGo(false)} testID={`${id}-keep`} />
-              <Btn label={cancel.isPending ? 'Sending…' : 'Let this person go'} variant="danger" flex disabled={cancel.isPending} onPress={() => cancel.mutate(undefined)} testID={`${id}-cancel-sure`} />
+              <Btn label={cancel.isPending ? 'Sending…' : 'Let this person go'} variant="lineDanger" flex disabled={cancel.isPending} onPress={() => cancel.mutate(undefined)} testID={`${id}-cancel-sure`} />
             </Row>
           ) : (
             <Btn label="Pick someone else" variant="ghost" onPress={() => setLetGo(true)} testID={`${id}-cancel`} />
           )}
         </>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -723,11 +723,12 @@ export function Matches({ side, profile, now, show }: { side: Side; profile: Pro
   const wanted = show ? matches.filter(show) : matches;
   if (wanted.length === 0) return null;
   const first = [...wanted].sort((a, b) => Number(needsYou(b, side)) - Number(needsYou(a, side)));
+  const lead = first.find((m) => needsYou(m, side)) ?? first.find((m) => stateOf(m) === 'booked') ?? first[0];
   return (
     <>
       {show ? null : <Sec title="Both said yes" />}
-      {/* A business: one card stands out, the one to do now; the job seeker's page is as it was. */}
-      {first.map((m, i) => <MatchCard key={m.key} side={side} profile={profile} match={m} now={now} first={side === 'job_seeker' || i === 0} />)}
+      {/* One stands out and holds the page's gold button: the first that needs an answer, else the next fixed interview. */}
+      {first.map((m) => <MatchCard key={m.key} side={side} profile={profile} match={m} now={now} first={m.key === lead?.key} />)}
     </>
   );
 }
@@ -754,34 +755,31 @@ export function MatchNews({ side, profileId, testID }: { side: Side; profileId: 
   return (
     <>
       {waiting > 0 ? (
-        <Card variant="focus" tone="due" gap={12} testID={testID}>
-          <Row gap={12}>
-            <BigTile tone="orange" d={answer ? ic.chat : ic.cal} />
-            <Col grow gap={4}>
-              <Txt v="h2">{answer ? 'How did the interview go?' : ended ? 'The interview did not happen' : side === 'business' ? 'A match is waiting for you' : 'An interview is waiting for you'}</Txt>
-              <Txt v="small" muted>{answer ? 'Tell us: Selected or Not selected.' : ended ? 'You can pick a new time or another person.' : side === 'business' ? 'You and a person both said yes. See the next step.' : 'See what to do next.'}</Txt>
-            </Col>
-          </Row>
-          <Btn label={answer ? 'Give your answer' : 'See the next step'} size="sm" block onPress={go} testID={`${testID}-go`} />
-        </Card>
+        <Hero gap={8} testID={testID}>
+          <Txt v="title" size={24}>{answer ? 'How did the interview go?' : ended ? 'The interview did not happen' : side === 'business' ? 'A match is waiting for you' : 'An interview is waiting for you'}</Txt>
+          <Txt v="hs">{answer ? 'Tell us: Selected or Not selected.' : ended ? 'You can pick a new time or another person.' : side === 'business' ? 'You and a person both said yes. See the next step.' : 'See what to do next.'}</Txt>
+          <Btn label={answer ? 'Give your answer' : 'See the next step'} onPress={go} testID={`${testID}-go`} />
+        </Hero>
       ) : null}
       {fixed ? (
-        <Card variant="focus" tone="good" gap={12} testID={`${testID}-fixed`}>
-          <Row gap={12}>
-            <BigTile tone="green" d={ic.cal} />
-            <Col grow gap={4}>
-              <Txt v="h2">Your interview is fixed</Txt>
-              <Txt v="small" muted>{asTyped([whenIst(fixed.meeting!.startsAt!), who].filter(Boolean).join(' · '))}</Txt>
-            </Col>
-          </Row>
-          <Btn label="See the details" variant="line" size="sm" block onPress={go} testID={`${testID}-fixed-go`} />
-        </Card>
+        <Board small onPress={go} testID={`${testID}-fixed`}>
+          <BoardTop label="Your interview is fixed" />
+          <Txt v="big" style={{ marginTop: 4 }}>{asTyped([whenIst(fixed.meeting!.startsAt!), who].filter(Boolean).join(' · '))}</Txt>
+          <Txt v="link" style={{ marginTop: 8 }} onPress={go} testID={`${testID}-fixed-go`}>See the details</Txt>
+        </Board>
       ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  day: { flexGrow: 1, flexBasis: '21%', maxWidth: '25%', minHeight: 64, borderWidth: 2, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4 },
-  option: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, borderRadius: 18, padding: 14 },
+  day: { flexGrow: 0, flexBasis: '22%', maxWidth: '25%', minHeight: 64, borderWidth: 2, borderColor: C.navy, borderRadius: 4, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4 },
+  dayOn: { backgroundColor: C.navy },
+  plans: { borderTopWidth: 1.5, borderTopColor: C.line },
+  plan: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 54, paddingVertical: 12, borderBottomWidth: 1.5, borderBottomColor: C.line },
+  planOn: { borderBottomWidth: 4, borderBottomColor: C.gold },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: C.navy, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 13, height: 13, borderRadius: 7, backgroundColor: C.navy },
+  spread: { justifyContent: 'space-between', alignItems: 'center' },
+  line: { borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 12, gap: 6 },
 });

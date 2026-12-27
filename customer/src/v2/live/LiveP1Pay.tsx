@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { meetingQueryKeys, type Match } from '@/api/meetings';
@@ -11,14 +11,14 @@ import { t2 } from '../i18n';
 import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { rich } from '../i18n/rich';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Col, DL, Header, Icon, Li, List, Note, NOTE_FG, Pill, Row, Screen, Txt, ic, type Tone } from '../ui';
+import { Btn, C, Col, DL, Header, Li, List, Note, NOTE_FG, Pill, Screen, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
 import { bizProblem } from './bizParts';
-import { Numbered, PayingTo, ResultHead } from './designForms';
 import { kindOf } from './LiveJ9Verify';
 import { PositionTerms } from './matchParts';
 import { AskedPayment, PayingFor, UpiCard, isPaymentsOff, useMeetingsOn, usePaySwitch } from './payParts';
 import { paymentWords } from './paymentWords';
+import { Numbered, Part, PayingTo, ResultHead, Seal } from './stamp';
 
 /**
  * The payment page, connected: what the server has really asked for, and nothing else.
@@ -55,7 +55,7 @@ function PayPage({ title, sub, payer, children }: PayPageProps) {
     <Screen testID="p1-pay-live" header={<Header back title={title} sub={sub} />}>
       {payer ? <PayingFor name={payer.displayName} code={payer.code} /> : null}
       {children}
-      <Btn label="Help" variant="line" onPress={() => nav.go('X2Help')} testID="p1-help" />
+      <Btn label="Help" variant="ghost" onPress={() => nav.go('X2Help')} testID="p1-help" />
     </Screen>
   );
 }
@@ -63,11 +63,9 @@ function PayPage({ title, sub, payer, children }: PayPageProps) {
 /** While paying is switched off, beside a payment that is really asked for: nothing is charged now. */
 function PayOff() {
   return (
-    <Note tone="info">
-      <Txt v="note" color={NOTE_FG.info} testID="p1-pay-off">
-        {PAY_OFF_TEXT}
-      </Txt>
-    </Note>
+    <Txt w={600} testID="p1-pay-off">
+      {PAY_OFF_TEXT}
+    </Txt>
   );
 }
 
@@ -79,8 +77,6 @@ function NothingDue({ kind, feePaise = 0, children }: { kind: 'job_seeker' | 'bu
   return (
     <>
       <ResultHead
-        tone="ok"
-        d={ic.check}
         title="Nothing to pay now"
         body={seeker ? 'Looking at jobs and tapping Interested is free. You pay only when an interview is waiting for you.' : 'Looking at people and tapping Interested is free. You pay only after you and a person both say yes.'}
         testID="p1-none"
@@ -107,7 +103,7 @@ function NothingDue({ kind, feePaise = 0, children }: { kind: 'job_seeker' | 'bu
           }
         />
       ) : (
-        <Note tone="info">When there is something to pay, it shows here with the amount. Your receipts are under My payments.</Note>
+        <Txt muted>When there is something to pay, it shows here with the amount. Your receipts are under My payments.</Txt>
       )}
       {children}
       {meetings ? <Btn label={seeker ? 'See jobs' : 'Go to Hiring'} onPress={() => nav.go(seeker ? 'J3Jobs' : 'B5Hiring')} testID="p1-look" /> : null}
@@ -159,19 +155,17 @@ function AboutTheFee({ home }: { home: JobSeekerHome }) {
           { title: 'Help from our team', body: 'You can call Laboura about your interview from the app.' },
         ]}
       />
-      <Note tone="ok">
-        <Txt v="note" color={NOTE_FG.ok} testID="p1-promise">
-          {rich('<b>Our promise.</b> If you go to your interviews and no business selects you in {days} days, your {amount} comes back.', { days: home.guarantee.totalDays, amount })}
-        </Txt>
-      </Note>
-      <Card gap={12}>
-        <Txt v="h2">Good to know before you pay</Txt>
+      <Seal kind="back" testID="p1-promise">
+        <Txt v="small">{rich('<b>Our promise.</b> If you go to your interviews and no business selects you in {days} days, your {amount} comes back.', { days: home.guarantee.totalDays, amount })}</Txt>
+      </Seal>
+      <Part>
+        <Txt v="h2" accessibilityRole="header">Good to know before you pay</Txt>
         <List>
           <Li title="ID check" sub="It comes first, so you never pay before it is done." right={<Pill tone={idDone ? 'green' : 'grey'}>{idDone ? 'Done' : 'To do'}</Pill>} />
           <Li title="If you miss an interview without telling us" sub="The refund ends. If you cannot go, tell us before it starts." />
           <Li title="Laboura does not promise a job" sub="The business chooses, and the business pays your salary." last />
         </List>
-      </Card>
+      </Part>
     </>
   );
 }
@@ -226,7 +220,7 @@ function JobSeekerPage({ profile, payId }: { profile: ProfileSummary; payId: str
   if (status === 'paid') {
     return (
       <PayPage title="Your payment" payer={profile}>
-        <ResultHead tone="ok" d={ic.check} title={amount ? t2('Paid {amount}', { amount }) : 'Paid'} body="Your receipt is under My payments." testID="p1-done" />
+        <ResultHead paid title={amount ? t2('Paid {amount}', { amount }) : 'Paid'} body="Your receipt is under My payments." testID="p1-done" />
         {card}
         <Btn label="See my payments" onPress={() => nav.replace('Q1Payment', { for: 'job_seeker' })} testID="p1-list" />
       </PayPage>
@@ -237,7 +231,7 @@ function JobSeekerPage({ profile, payId }: { profile: ProfileSummary; payId: str
       {card}
       {status === 'confirming' && token === null ? (
         <>
-          <ResultHead tone="wait" d={ic.clock} title="Our team is checking your payment" body="Do not pay again. It shows as paid here once our team finds it in Laboura's bank." />
+          <ResultHead title="Our team is checking your payment" body="Do not pay again. It shows as paid here once our team finds it in Laboura's bank." />
           <Btn label={home.isFetching ? 'Checking…' : 'Check again'} variant="line" disabled={home.isFetching} onPress={() => void home.refetch()} testID="p1-check" />
         </>
       ) : null}
@@ -291,7 +285,7 @@ function OnePayment({ profile, kind, payId }: { profile: ProfileSummary; kind: P
   if (paid) {
     return (
       <PayPage title="Your payment" payer={profile}>
-        <ResultHead tone="ok" d={ic.check} title={t2('Paid {amount}', { amount: amountText(paid.amountPaise) })} body="Your receipt is under My payments." />
+        <ResultHead paid title={t2('Paid {amount}', { amount: amountText(paid.amountPaise) })} body="Your receipt is under My payments." />
         <PayingTo title={paymentWords(paid.kind)} amount={amountText(paid.amountPaise)} pill="Paid" tone="green" testID="p1-fee" />
         {toList}
       </PayPage>
@@ -300,7 +294,7 @@ function OnePayment({ profile, kind, payId }: { profile: ProfileSummary; kind: P
   if (!due) {
     return (
       <PayPage title="Your payment">
-        <ResultHead tone="ok" d={ic.check} title="Nothing to pay now" body="This payment is not waiting any more. Do not pay for it." testID="p1-gone" />
+        <ResultHead title="Nothing to pay now" body="This payment is not waiting any more. Do not pay for it." testID="p1-gone" />
         {toList}
       </PayPage>
     );
@@ -321,11 +315,11 @@ function OnePayment({ profile, kind, payId }: { profile: ProfileSummary; kind: P
           {(summary) => {
             const rows = feeRows(summary);
             return rows.length > 0 ? (
-              <Card gap={0} testID="p1-fee-rows">
+              <View testID="p1-fee-rows">
                 {rows.map((row, i) => (
                   <DL key={row.k} k={row.k} v={row.v} last={i === rows.length - 1} />
                 ))}
-              </Card>
+              </View>
             ) : null;
           }}
         </AskedPayment>
@@ -398,15 +392,8 @@ const STANDING_PILL: Record<Standing, { pill: string; tone: Tone }> = {
 
 function Points({ points }: { points: readonly string[] }) {
   return (
-    <Col gap={6}>
-      {points.map((point) => (
-        <Row key={point} gap={8} align="flex-start">
-          <Icon d={ic.check} size={16} color={C.greenText} sw={2.6} />
-          <Txt v="tiny" style={{ flex: 1 }}>
-            {point}
-          </Txt>
-        </Row>
-      ))}
+    <Col gap={4}>
+      {points.map((point) => <Txt key={point} v="tiny">{point}</Txt>)}
     </Col>
   );
 }
@@ -422,7 +409,7 @@ function PlanPick({ s, busy, onPick }: PlanPickProps) {
   const chosen = planChosen(s);
   return (
     <>
-      <Txt v="lbl">Choose how you want your first hire</Txt>
+      <Txt v="h2" accessibilityRole="header">Choose how you want your first hire</Txt>
       {(['starter', 'guarantee'] as const).map((plan) => {
         const on = chosen && s.plan === plan;
         return (
@@ -436,13 +423,11 @@ function PlanPick({ s, busy, onPick }: PlanPickProps) {
             style={[styles.plan, on ? styles.planOn : null]}
             testID={`p1-plan-${plan}`}
           >
-            <Between>
-              <Txt v="h2" style={{ flexShrink: 1 }}>
-                {PLAN_WORDS[plan]}
-              </Txt>
-              {on ? <Pill tone="blue">Chosen</Pill> : null}
-            </Between>
-            <Points points={planPoints(s, plan)} />
+            <View style={styles.radio}>{on ? <View style={styles.radioDot} /> : null}</View>
+            <Col grow gap={4}>
+              <Txt w={700}>{PLAN_WORDS[plan]}</Txt>
+              <Points points={planPoints(s, plan)} />
+            </Col>
           </Pressable>
         );
       })}
@@ -518,11 +503,9 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
   let pay: ReactNode = null;
   if (open && !owner) {
     pay = payOn ? (
-      <Note tone="info">
-        <Txt v="note" color={NOTE_FG.info} testID="p1-owner-only">
-          Only the owner of the business can choose the first hire and pay for it.
-        </Txt>
-      </Note>
+      <Txt w={600} testID="p1-owner-only">
+        Only the owner of the business can choose the first hire and pay for it.
+      </Txt>
     ) : paySwitch === 'off' ? <PayOff /> : null;
   } else if (open && !payOn) {
     pay = paySwitch === 'loading' ? <LoadingBody /> : (
@@ -542,7 +525,7 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
 
   return (
     <PayPage title={standing === 'paid' ? 'Your payment' : 'Your first hire fee'} payer={profile}>
-      {standing === 'paid' ? <ResultHead tone="ok" d={ic.check} title={paidPaise === null ? 'Paid' : t2('Paid {amount}', { amount: amountText(paidPaise) })} body="Your receipt is under My payments." /> : null}
+      {standing === 'paid' ? <ResultHead paid title={paidPaise === null ? 'Paid' : t2('Paid {amount}', { amount: amountText(paidPaise) })} body="Your receipt is under My payments." /> : null}
       <PayingTo title="First hire fee" amount={paidPaise === null ? firstHireAmount(s) : amountText(paidPaise)} {...STANDING_PILL[standing]} testID="p1-fee">
         <Col>
           <DL k="Your plan" v={chosen ? PLAN_WORDS[s.plan] : 'Not chosen yet'} last={asked === null} />
@@ -551,24 +534,22 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
       </PayingTo>
 
       {standing === 'paid' ? (
-        <Note tone="ok">
-          <Txt v="note" color={NOTE_FG.ok} testID="p1-paid">
-            {[
-              s.paidAt && !s.paidOutside ? t2('Paid on {date}.', { date: formatDayIst(s.paidAt) }) : t2('Paid to our team.'),
-              refundBy ? t2('If no one is selected by {date}, you get the full fee back (not if you turned down {n} suitable people).', { date: refundBy, n: s.refund.turnDowns }) : null,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </Txt>
-        </Note>
+        <Txt v="small" testID="p1-paid">
+          {[
+            s.paidAt && !s.paidOutside ? t2('Paid on {date}.', { date: formatDayIst(s.paidAt) }) : t2('Paid to our team.'),
+            refundBy ? t2('If no one is selected by {date}, you get the full fee back (not if you turned down {n} suitable people).', { date: refundBy, n: s.refund.turnDowns }) : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </Txt>
       ) : null}
       {pickable ? <PlanPick s={s} busy={act.isPending} onPick={(plan) => act.mutate(plan)} /> : null}
       {open && !pickable && chosen ? (
-        <Card variant="soft" testID="p1-plan-now">
-          <Txt v="h2">What this plan gives</Txt>
+        <Part testID="p1-plan-now">
+          <Txt v="h2" accessibilityRole="header">What this plan gives</Txt>
           <Points points={planPoints(s, s.plan)} />
           {s.planLocked ? <Txt v="tiny" muted>Your first person is already selected, so the plan is fixed.</Txt> : null}
-        </Card>
+        </Part>
       ) : null}
 
       {act.isError ? (
@@ -598,12 +579,14 @@ export default function LiveP1Pay() {
   if (kind === 'business') return <BusinessFee profile={mine.profile} />;
   return (
     <PayPage title="Payments">
-      <ResultHead tone="ok" d={ic.check} title="Nothing to pay now" body="There is nothing to pay here. The money for your referrals is under Payouts." testID="p1-partner" />
+      <ResultHead title="Nothing to pay now" body="There is nothing to pay here. The money for your referrals is under Payouts." testID="p1-partner" />
     </PayPage>
   );
 }
 
 const styles = StyleSheet.create({
-  plan: { gap: 10, padding: 14, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.white },
-  planOn: { borderColor: C.blue, backgroundColor: C.soft },
+  plan: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 54, paddingVertical: 12, borderTopWidth: 1.5, borderTopColor: C.line, borderBottomWidth: 0 },
+  planOn: { borderBottomWidth: 4, borderBottomColor: C.gold },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: C.navy, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 13, height: 13, borderRadius: 7, backgroundColor: C.navy },
 });

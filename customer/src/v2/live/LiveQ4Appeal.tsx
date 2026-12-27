@@ -1,13 +1,15 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { useI18n } from '@/i18n';
-import { t2 } from '../i18n';
+import { asTyped, t2 } from '../i18n';
+import { Option } from '../board';
 import { formatDayIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Input, Note, Row, Screen, Step, Txt, ic } from '../ui';
+import { Btn, C, Header, Input, Note, Screen, Step, Txt } from '../ui';
 import { LoadingBody } from './accountParts';
-import { BigTile } from './designVisits';
+import { Part, Saying } from './stamp';
 import { WARNING_WORDS, jobLine, useMyJourney, whenIst } from './journeyParts';
 import { plainError } from './jobSeekerForm';
 
@@ -58,45 +60,41 @@ export default function LiveQ4Appeal() {
       ) : null}
       {mine.data && send.isSuccess ? (
         <>
-          <Card gap={0} testID="q4-sent">
+          <Part gap={0} testID="q4-sent">
             <Step color={C.green} title="Sent" sub="Our team has your message." />
             <Step color={C.orange} title="Our team checks it" sub="They ask both sides and call you." />
             <Step color={C.inputLine} title="Decision" sub="If you are right, the warning is removed." last />
-          </Card>
+          </Part>
           <Btn label="Back to My jobs" onPress={() => nav.replace('J7MyJobs')} testID="q4-back" />
         </>
       ) : null}
       {mine.data && !send.isSuccess ? (
         hits.length === 0 ? (
-          <Card row testID="q4-none">
-            <BigTile tone="green" d={ic.check} />
-            <Txt v="title" style={{ flex: 1 }}>You have no warnings</Txt>
-          </Card>
+          <Saying title="You have no warnings" testID="q4-none" />
         ) : (
           <>
-            {hits.length > 1 ? <Txt v="lbl">Which warning?</Txt> : null}
+            {hits.length > 1 ? <Txt v="h2">Which warning?</Txt> : null}
             {hits.map((h) => {
               const visit = about(h.interviewId);
               const on = picked?.id === h.id;
+              const when = visit?.when ?? formatDayIst(h.at);
+              if (hits.length > 1) return <Option key={h.id} title={t2(WARNING_WORDS[h.reason])} line={asTyped([visit?.title, when].filter(Boolean).join(' · '))} on={on} onPress={() => setWhich(h.id)} testID={`q4-hit-${h.id}`} />;
               return (
-                <Card key={h.id} variant={on ? 'focus' : 'plain'} onPress={hits.length > 1 ? () => setWhich(h.id) : undefined} testID={`q4-hit-${h.id}`}>
-                  <Row gap={12} align="flex-start">
-                    <BigTile tone={on ? 'orange' : 'grey'} d={ic.warn} />
-                    <Col grow gap={4}>
-                      <Txt v="h2">{WARNING_WORDS[h.reason]}</Txt>
-                      {visit ? <Txt v="small">{visit.title}</Txt> : null}
-                      <Txt v="small" muted>{visit?.when ?? formatDayIst(h.at)}</Txt>
-                    </Col>
-                  </Row>
-                </Card>
+                <Part key={h.id} gap={2} testID={`q4-hit-${h.id}`}>
+                  <Txt v="title">{WARNING_WORDS[h.reason]}</Txt>
+                  {visit ? <Txt v="small">{visit.title}</Txt> : null}
+                  <Txt v="small" muted>{when}</Txt>
+                </Part>
               );
             })}
-            <Txt v="lbl">Why was it wrong?</Txt>
-            {WHY.map((x) => <Chip key={x.words} label={x.words} on={why === x} onPress={() => setWhy(x)} block />)}
+            <Txt v="h2">Why was it wrong?</Txt>
+            <View accessibilityRole="radiogroup" style={{ borderTopWidth: 1.5, borderTopColor: C.line }}>
+              {WHY.map((x) => <Option key={x.words} title={t2(x.words)} on={why === x} onPress={() => setWhy(x)} />)}
+            </View>
             <Input label="Tell us more (you can leave this empty)" value={more} onChangeText={setMore} maxLength={MORE_MAX} multiline testID="q4-more" />
             {send.isError ? <Note tone="bad">{plainError(t, send.error)}</Note> : null}
             <Btn label={send.isPending ? 'Sending…' : 'Ask us to check'} disabled={!picked || !why || send.isPending} onPress={() => send.mutate()} testID="q4-send" />
-            <Txt v="tiny" muted center>You can keep using Laboura meanwhile.</Txt>
+            <Txt v="tiny" muted>You can keep using Laboura meanwhile.</Txt>
           </>
         )
       ) : null}

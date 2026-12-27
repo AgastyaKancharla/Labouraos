@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
@@ -11,13 +12,13 @@ import { openReceiptPage } from '@/sheet/links';
 import { t2, t2Join } from '../i18n';
 import { formatStampIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Btn, Card, Col, Header, Icon, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, C, Col, Header, Li, List, Pill, Row, Screen, Sec, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
-import { CompanyHead, ResultHead } from './designForms';
 import { kindOf } from './LiveJ9Verify';
 import { PayoutForm } from './PayoutForm';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 import { paymentWords } from './paymentWords';
+import { CompanyHead, ResultHead, Seal } from './stamp';
 
 /**
  * "My payments", connected (GET /me/profiles/:id/payments): what is due, what was paid with its receipt, the
@@ -57,15 +58,6 @@ export function refundWords(r: Pick<Refund, 'status' | 'dueBy' | 'paidAt' | 'ref
   return r.status === 'approved' ? { pill: 'Being sent', tone: 'blue', line } : { pill: 'Due to you', tone: 'amber', line };
 }
 
-/** The coloured square in front of a row of money. */
-function MoneyTile({ tone, d }: { tone: Tone; d: string }) {
-  return (
-    <Tile small tone={tone}>
-      <Icon d={d} size={18} color={tileFg(tone)} sw={2.4} />
-    </Tile>
-  );
-}
-
 function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: ProfileKind; onReceipt: (paymentId: string) => void }) {
   if (kind === 'job_seeker') {
     return (
@@ -73,7 +65,6 @@ function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: Prof
         {paid.map((p, i) => (
           <Li
             key={p.id}
-            left={<MoneyTile tone="green" d={ic.check} />}
             title={paymentWords(p.kind)}
             sub={t2Join([paidLine(p), 'Tap for the receipt'], ' · ')}
             right={<Txt v="money">{amountText(p.amountPaise)}</Txt>}
@@ -87,13 +78,12 @@ function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: Prof
     );
   }
   return (
-    <>
+    <View style={st.list}>
       {paid.map((p) => {
         const { receiptUrl, invoiceUrl } = p;
         return (
-          <Card key={p.id} gap={6} testID={`q1-paid-${p.id}`}>
-            <Row gap={12}>
-              <MoneyTile tone="green" d={ic.check} />
+          <View key={p.id} style={st.paid} testID={`q1-paid-${p.id}`}>
+            <Row gap={12} align="flex-start">
               <Col grow gap={2}>
                 <Txt v="small" w={700}>{paymentWords(p.kind)}</Txt>
                 <Txt v="tiny" muted>{paidLine(p)}</Txt>
@@ -106,10 +96,10 @@ function PaidList({ paid, kind, onReceipt }: { paid: readonly Paid[]; kind: Prof
                 {invoiceUrl ? <Btn label="Invoice" variant="line" size="sm" onPress={() => void openReceiptPage(invoiceUrl)} testID={`q1-invoice-${p.id}`} /> : null}
               </Row>
             ) : null}
-          </Card>
+          </View>
         );
       })}
-    </>
+    </View>
   );
 }
 
@@ -118,9 +108,9 @@ function Company() {
   const company = useCompany();
   if (!company.cin && !company.registeredOffice) return null;
   return (
-    <Card testID="q1-company">
+    <View style={st.under} testID="q1-company">
       <CompanyHead />
-    </Card>
+    </View>
   );
 }
 
@@ -154,7 +144,6 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
             {data.due.map((d, i) => (
               <Li
                 key={d.id}
-                left={<MoneyTile tone="amber" d={ic.clock} />}
                 title={paymentWords(d.kind)}
                 sub={paySwitch === 'on' ? 'Not paid yet · Tap to pay by UPI' : 'Not paid yet · Tap to see it'}
                 chevron
@@ -166,23 +155,24 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
             ))}
           </List>
           {paySwitch !== 'off' ? null : (
-            <Note tone="info">
-              <Txt v="note" color={NOTE_FG.info} testID="q1-pay-off">
-                {PAY_OFF_TEXT}
-              </Txt>
-            </Note>
+            <Txt w={600} testID="q1-pay-off">
+              {PAY_OFF_TEXT}
+            </Txt>
           )}
         </>
       ) : null}
 
       {data.paid.length > 0 ? (
         <>
-          <Sec title="Paid" />
+          {/* The server's own list of money it has found in the bank: the one seal of this page. */}
+          <View style={{ marginTop: 8 }}>
+            <Seal kind="paid" words="Paid" />
+          </View>
           <PaidList paid={data.paid} kind={kind} onReceipt={openReceipt} />
         </>
       ) : null}
       {data.due.length === 0 && data.paid.length === 0 ? (
-        <ResultHead tone="ok" d={ic.check} title="Nothing to pay now" body="No payments yet. When you pay something, it shows here with its receipt." testID="q1-paid-none" />
+        <ResultHead title="Nothing to pay now" body="No payments yet. When you pay something, it shows here with its receipt." testID="q1-paid-none" />
       ) : null}
 
       {data.refunds.length > 0 ? (
@@ -194,7 +184,6 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
               return (
                 <Li
                   key={r.id}
-                  left={<MoneyTile tone={words.tone} d={ic.rupee} />}
                   title={amountText(r.amountPaise)}
                   sub={words.line || undefined}
                   right={<Pill tone={words.tone}>{words.pill}</Pill>}
@@ -210,9 +199,9 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
       <Sec title="Where a refund is sent" />
       <List>
         {details ? (
-          <Li left={<MoneyTile tone="blue" d={ic.rupee} />} title={`${details.type === 'bank' ? t2('Bank account') : 'UPI'} · ${details.masked}`} sub="From Laboura's records" last testID="q1-payout" />
+          <Li title={`${details.type === 'bank' ? t2('Bank account') : 'UPI'} · ${details.masked}`} sub="From Laboura's records" last testID="q1-payout" />
         ) : (
-          <Li left={<MoneyTile tone="grey" d={ic.rupee} />} title="Not added yet" sub={codes ? 'Add it here, so a refund can reach you.' : 'Adding it needs a code that this app cannot send yet. Our team can help you from Help.'} last testID="q1-payout" />
+          <Li title="Not added yet" sub={codes ? 'Add it here, so a refund can reach you.' : 'Adding it needs a code that this app cannot send yet. Our team can help you from Help.'} last testID="q1-payout" />
         )}
       </List>
       {codes ? <PayoutForm profileId={profile.id} onSaved={() => void query.refetch()} /> : null}
@@ -236,17 +225,15 @@ export default function LiveQ1Payment() {
   else if (kind === 'referral_partner') {
     body = (
       <>
-        <ResultHead tone="info" d={ic.rupee} title="You pay nothing" body="The money Laboura sends you for your referrals is under Payouts." testID="q1-partner" />
+        <ResultHead title="You pay nothing" body="The money Laboura sends you for your referrals is under Payouts." testID="q1-partner" />
         <Btn label="Open Payouts" onPress={() => nav.replace('R4Payouts')} testID="q1-payouts" />
       </>
     );
   } else if (kind === 'business' && !isBusinessOwner(mine.profile)) {
     body = (
-      <Note tone="info">
-        <Txt v="note" color={NOTE_FG.info} testID="q1-owner-only">
-          Only the owner of the business can see its payments.
-        </Txt>
-      </Note>
+      <Txt w={600} testID="q1-owner-only">
+        Only the owner of the business can see its payments.
+      </Txt>
     );
   } else body = <Payments profile={mine.profile} kind={kind} />;
 
@@ -256,3 +243,9 @@ export default function LiveQ1Payment() {
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  list: { borderTopWidth: 2, borderTopColor: C.navy },
+  paid: { gap: 8, paddingVertical: 12, borderBottomWidth: 1.5, borderBottomColor: C.line },
+  under: { borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 12 },
+});

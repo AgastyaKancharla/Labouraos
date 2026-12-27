@@ -8,7 +8,8 @@ import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Avatar, Btn, C, Card, Header, Icon, Li, List, Pill, Row, Screen, Sec, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Board, BoardTop, Label, Word } from '../board';
+import { Btn, C, Header, Li, List, Pill, Screen, Sec, Tabs, Txt } from '../ui';
 import { ErrorBody, LoadingBody, OtherProfiles, maskedMobile, useMyProfile } from './accountParts';
 import { OFFICE_HOURS, usePartnerDetails } from './designPartner';
 import { LanguageRow } from './LanguageRow';
@@ -58,30 +59,24 @@ export default function LiveR6Me() {
   ].filter((row) => row.value !== null);
 
   return (
-    <Screen testID="r6-me" header={<Header title="Me" />} tabs={<Tabs kind="ref" active="me" plain />}>
+    <Screen testID="r6-me" header={<Header title="Me" logo={false} />} tabs={<Tabs kind="ref" active="me" plain />}>
       {mine.error ? <ErrorBody error={mine.error} onRetry={mine.retry} /> : null}
       {!mine.error && !profile ? <LoadingBody /> : null}
       {!mine.error && profile ? (
         <>
-          <Card variant="lift" gap={6} style={{ alignItems: 'center' }}>
-            <Avatar w={80} h={80} radius={40} ring={C.white} />
-            <Txt v="big" center testID="r6-me-name">
-              {asTyped(name)}
-            </Txt>
-            <Txt v="small" muted center testID="r6-me-code">
+          <Board>
+            <BoardTop label="Referral partner" right={profile.code ? <Label>{asTyped(profile.code)}</Label> : undefined} />
+            <Word size={56} style={{ marginTop: 8 }} testID="r6-me-name">{asTyped(name)}</Word>
+            <Txt w={600} style={{ marginTop: 6 }} testID="r6-me-code">
               {profile.code ? t2('Referral partner · code {code}', { code: profile.code }) : 'Referral partner'}
             </Txt>
             {mobile ? (
-              <Txt v="small" muted center testID="r6-me-mobile">
+              <Txt testID="r6-me-mobile">
                 {t2('Mobile {number}', { number: mobile })}
               </Txt>
             ) : null}
-            {partner ? (
-              <Row wrap style={{ justifyContent: 'center' }}>
-                <Pill tone={partner.paused || !ready ? 'amber' : 'green'}>{partner.paused ? 'Paused' : ready ? 'Your four checks are done' : 'Finish your checks to be paid'}</Pill>
-              </Row>
-            ) : null}
-          </Card>
+            {partner ? <Txt w={700} style={{ marginTop: 6 }}>{partner.paused ? 'Paused' : ready ? 'Your four checks are done' : 'Finish your checks to be paid'}</Txt> : null}
+          </Board>
 
           <Sec title="My details" />
           <List>
@@ -100,18 +95,12 @@ export default function LiveR6Me() {
               <List>
                 {checks.map((check, i) => {
                   const isDone = check.state === 'done';
-                  const tone: Tone = isDone ? 'green' : 'orange';
                   return (
                     <Li
                       key={check.key}
-                      left={
-                        <Tile small tone={tone}>
-                          {isDone ? <Icon d={ic.check} size={18} color={tileFg(tone)} sw={3} /> : String(i + 1)}
-                        </Tile>
-                      }
                       title={check.title}
                       sub={isDone ? undefined : check.why}
-                      right={<Pill tone={isDone ? 'green' : 'grey'}>{isDone ? 'Done' : 'To do'}</Pill>}
+                      right={<Pill tone={isDone ? 'green' : 'orange'}>{isDone ? 'Done' : 'To do'}</Pill>}
                       last={i === checks.length - 1}
                       onPress={() => nav.go('R5Ready')}
                       testID={`r6-check-${check.key}`}
@@ -126,7 +115,7 @@ export default function LiveR6Me() {
           <List>
             <Li title="Refer someone" sub="Share your code or QR" chevron onPress={() => nav.go('R3Refer')} testID="r6-refer" />
             <Li title="Payouts" sub="Money Laboura sent you" chevron onPress={() => nav.go('R4Payouts')} testID="r6-me-payouts" />
-            <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="r6-me-alerts" />
+            <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="orange">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="r6-me-alerts" />
             <Li title="Help and talk to Laboura" sub={OFFICE_HOURS} chevron onPress={() => nav.go('X2Help')} testID="r6-me-help" />
             <LanguageRow testID="r6-me-language" />
             <Li title="Privacy and my data" chevron last onPress={() => nav.go('X4Privacy')} testID="r6-me-privacy" />

@@ -9,33 +9,15 @@ import { CLOSE_REASONS, v3bQueryKeys, type CloseReason, type PipelineItem, type 
 import { todayKeyIst } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
-import { asTyped, t2, t2Join } from '../i18n';
+import { asTyped, t2 } from '../i18n';
 import { formatDateKey, formatDayIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Bar, Btn, C, Card, Chip, Col, Header, Icon, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Option, RateLink } from '../board';
+import { Btn, C, Col, DL, Header, Input, Li, List, NOTE_FG, Note, Pill, Screen, Sec, Tick, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
-import {
-  NotLiveYet,
-  PaySoon,
-  PinConfirm,
-  STAGE_WORDS,
-  VACANCY_WORDS,
-  VacancyFieldsForm,
-  belowMinimum,
-  bizProblem,
-  dayAndTime,
-  editMissing,
-  experienceWords,
-  fieldsOf,
-  payLine,
-  peopleWord,
-  personLine,
-  shiftWords,
-  shownStatus,
-  vacancyChanges,
-  type VacancyFields,
-} from './bizParts';
-import { CalmCard, Face, IconTile, InterviewCard, workIcon } from './designBusiness';
+import { NotLiveYet, PaySoon, PinConfirm, STAGE_WORDS, VacancyFieldsForm, belowMinimum, bizProblem, dayAndTime, editMissing, experienceWords, fieldsOf, payLine, peopleWord, personLine, shiftWords, shownStatus, vacancyChanges, type VacancyFields } from './bizParts';
+import { CalmCard, Face, InterviewCard, VacancyBoard } from './designBusiness';
+import { Part } from './stamp';
 import { shiftName, useJobsAndPeople } from './interestParts';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
@@ -303,13 +285,10 @@ export default function LiveQ6Vacancy() {
           </>
         }
       >
-        <Note tone="info">After you save, you confirm the changes with your PIN. Interviews already fixed stay as they are.</Note>
-        <Card row>
-          <IconTile d={workIcon(v.trade)} />
-          <Txt v="small" muted style={{ flex: 1 }} testID="q6-edit-work">
-            {t2('Work: {work}. The work itself cannot be changed here.', { work: t2(v.trade) })}
-          </Txt>
-        </Card>
+        <Txt v="small" muted>After you save, you confirm the changes with your PIN. Interviews already fixed stay as they are.</Txt>
+        <Txt w={600} testID="q6-edit-work">
+          {t2('Work: {work}. The work itself cannot be changed here.', { work: t2(v.trade) })}
+        </Txt>
         <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setFields((f) => (f ? { ...f, ...patch } : f))} legalMinimumPaise={legalMinimum} today={today} tries={tries} testID="q6" />
         {problemNote}
       </Screen>
@@ -325,26 +304,21 @@ export default function LiveQ6Vacancy() {
         header={header}
         footer={
           <>
-            <Btn label={busy ? 'Closing…' : 'Yes, close this vacancy'} variant={busy ? 'dis' : 'danger'} onPress={() => void close()} testID="q6-close-yes" />
+            <Btn label={busy ? 'Closing…' : 'Yes, close this vacancy'} variant={busy ? 'dis' : 'lineDanger'} onPress={() => void close()} testID="q6-close-yes" />
             <Btn variant="line" label="No, keep it live" onPress={back} testID="q6-close-no" />
           </>
         }
       >
-        <Row gap={12}>
-          <Tile tone="red">
-            <Icon d={ic.warn} size={22} color={tileFg('red')} sw={2} />
-          </Tile>
-          <Txt v="big" style={{ flex: 1 }} testID="q6-close-ask">
-            Close this vacancy?
-          </Txt>
-        </Row>
+        <Txt v="big" color={C.redText} testID="q6-close-ask">
+          Close this vacancy?
+        </Txt>
         <Note tone="warn">Laboura stops looking for people for it. Interviews that are fixed for it are cancelled and the people are told. A closed vacancy cannot be opened again here.</Note>
-        <Txt v="lbl">Why are you closing it?</Txt>
-        <Col gap={8}>
+        <Txt v="h2">Why are you closing it?</Txt>
+        <View accessibilityRole="radiogroup" style={st.options}>
           {CLOSE_REASONS.map((r) => (
-            <Chip key={r} label={CLOSE_WORDS[r]} on={reason === r} onPress={() => setReason(r)} block />
+            <Option key={r} title={t2(CLOSE_WORDS[r])} on={reason === r} onPress={() => setReason(r)} />
           ))}
-        </Col>
+        </View>
         <Input label="Anything to add (optional)" value={note} onChangeText={(text) => setNote(text.slice(0, 200))} maxLength={200} multiline testID="q6-close-note" />
         {problemNote}
       </Screen>
@@ -381,7 +355,7 @@ export default function LiveQ6Vacancy() {
       ) : null}
 
       {v.status === 'awaiting_otp' && v.canConfirm ? (
-        <Card variant="focus" tone="due" gap={10} testID="q6-confirm-card">
+        <Part testID="q6-confirm-card">
           <Txt v="title">Make this vacancy live</Txt>
           <Txt v="small" muted>No one can see it. Type your PIN to make it live.</Txt>
           {tickFor !== null ? (
@@ -403,14 +377,12 @@ export default function LiveQ6Vacancy() {
           ) : (
             <PinConfirm label="Make it live" disabled={tickFor !== null && !told} onBlocked={() => setUnticked(true)} onConfirm={(proof) => confirm(proof, told)} testID="q6-confirm" />
           )}
-        </Card>
+        </Part>
       ) : null}
       {v.status === 'awaiting_otp' && !v.canConfirm ? (
-        <Note tone="info">
-          <Txt v="note" color={NOTE_FG.info} testID="q6-confirm-other">
-            This vacancy waits for its contact person to confirm it.
-          </Txt>
-        </Note>
+        <Txt w={600} testID="q6-confirm-other">
+          This vacancy waits for its contact person to confirm it.
+        </Txt>
       ) : null}
       {v.status === 'draft' ? (
         <NotLiveYet trade={v.trade} testID="q6-draft" />
@@ -418,56 +390,16 @@ export default function LiveQ6Vacancy() {
       {problemNote}
 
       <View style={st.details} testID="q6-details">
-        <Card gap={12}>
-          <Row gap={12} align="flex-start">
-            <IconTile d={workIcon(v.trade)} />
-            <Col gap={6} grow>
-              <Txt v="title">{t2Join([v.trade, v.role], ' · ')}</Txt>
-              <Pill tone={VACANCY_WORDS[status].tone}>{VACANCY_WORDS[status].pill}</Pill>
-            </Col>
-          </Row>
-          {v.openings > 0 ? (
-            <Col gap={6}>
-              <Txt v="tiny" muted w={600}>
-                {t2('{n} of {total} filled', { n: v.filled, total: v.openings })}
-              </Txt>
-              <Bar pct={(v.filled / v.openings) * 100} color={v.filled >= v.openings ? C.green : undefined} />
-            </Col>
-          ) : null}
-        </Card>
-        {pay ? (
-          <Card gap={4} onPress={canChange ? startEdit : undefined}>
-            <Row gap={10} style={{ justifyContent: 'space-between' }}>
-              <Txt v="small" muted>
-                Pay
-              </Txt>
-              {canChange ? <Txt v="link">Change</Txt> : null}
-            </Row>
-            <Txt v="title">
-              {pay}
-            </Txt>
-          </Card>
-        ) : null}
+        <VacancyBoard trade={v.trade} role={v.role} openings={v.openings > 0 ? v.openings : null} sub={v.openings > 0 ? t2('{n} of {total} filled', { n: v.filled, total: v.openings }) : null} pay={pay} status={status} onPress={canChange ? startEdit : undefined} />
         {facts.length > 0 || v.description ? (
-          <List>
-            {facts.map((fact, i) => (
-              <Li key={fact.k} last={!v.description && i === facts.length - 1} right={canChange ? <Txt v="link">Change</Txt> : undefined} onPress={canChange ? startEdit : undefined}>
-                <Txt v="tiny" muted>
-                  {fact.k}
-                </Txt>
-                <Txt v="small" w={700}>
-                  {fact.v}
-                </Txt>
-              </Li>
-            ))}
+          <View>
+            {facts.map((fact) => (canChange ? <RateLink key={fact.k} k={fact.k} v={fact.v} onPress={startEdit} /> : <DL key={fact.k} k={fact.k} v={fact.v} />))}
             {v.description ? (
-              <Li last>
-                <Txt v="small" muted testID="q6-about">
-                  {asTyped(v.description)}
-                </Txt>
-              </Li>
+              <Txt v="small" muted style={{ marginTop: 6 }} testID="q6-about">
+                {asTyped(v.description)}
+              </Txt>
             ) : null}
-          </List>
+          </View>
         ) : null}
       </View>
       {!openish ? (
@@ -510,11 +442,9 @@ export default function LiveQ6Vacancy() {
       )}
       {feeDue ? (
         <Col gap={8}>
-          <Note tone="warn">
-            <Txt v="note" color={NOTE_FG.warn} testID="q6-fee-due">
-              You selected a person. The fee for them is not paid yet.
-            </Txt>
-          </Note>
+          <Txt w={700} testID="q6-fee-due">
+            You selected a person. The fee for them is not paid yet.
+          </Txt>
           <PaySoon testID="q6-pay-soon" />
         </Col>
       ) : null}
@@ -534,5 +464,6 @@ export default function LiveQ6Vacancy() {
 }
 
 const st = StyleSheet.create({
-  details: { gap: 14 },
+  details: { gap: 10 },
+  options: { borderTopWidth: 1.5, borderTopColor: C.line },
 });

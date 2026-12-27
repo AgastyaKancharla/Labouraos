@@ -14,8 +14,9 @@ import type { PaymentSummary } from '@/verify/types';
 import { isPayOn, isV2Connected } from '../connected';
 import { useTopOn } from '../fit';
 import { t2 } from '../i18n';
-import { BigIcon, Btn, C, Card, Icon, Input, Note, NOTE_FG, Txt, ic } from '../ui';
+import { Btn, Hero, Input, Note, NOTE_FG, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, amountText } from './accountParts';
+import { Part, SayingTitle, Seal } from './stamp';
 
 /**
  * Paying by UPI in the connected app. The money goes straight to Laboura's company account, and Laboura's Finance team
@@ -79,28 +80,26 @@ export function UpiCard({ amountPaise, qrSvg, upiUri, payee, checking, onCheck }
   };
   const amount = amountText(amountPaise);
   return (
-    <Card variant="focus" gap={12} testID="p1-qr">
-      <Txt v="big" center>
-        {t2('Scan to pay {amount}', { amount })}
-      </Txt>
+    <Part testID="p1-qr">
+      <Txt v="h2" accessibilityRole="header">{t2('Scan to pay {amount}', { amount })}</Txt>
       <View style={styles.qr} accessible accessibilityLabel={t2('UPI QR code for {amount}', { amount })}>
         <SvgXml xml={qrSvg} width={220} height={220} />
       </View>
       {payee ? (
-        <Txt v="note" center testID="p1-payee">
+        <Txt v="small" w={700} center testID="p1-payee">
           {t2('The money goes to {payee}', { payee })}
         </Txt>
       ) : null}
       {upiUri ? <Btn label="Pay with a UPI app" size="lg" onPress={() => void open(upiUri)} testID="p1-upi" /> : null}
       {noUpiApp ? <Note tone="warn">No UPI app opened. Scan the QR code from another phone.</Note> : null}
-      <Txt v="note" center>
+      <Txt v="small" w={700}>
         {t2('Pay {amount} exactly, and only once. A different amount cannot be matched.', { amount })}
       </Txt>
-      <Txt v="note" center testID="p1-waiting">
+      <Txt v="tiny" muted testID="p1-waiting">
         {"Our team checks Laboura's bank account by hand, so this can take time. If you have paid, do not pay again: it shows here once our team finds it in the bank."}
       </Txt>
       <Btn label={checking ? 'Checking…' : 'Check again'} variant="line" disabled={checking} onPress={onCheck} testID="p1-check" />
-    </Card>
+    </Part>
   );
 }
 
@@ -126,9 +125,9 @@ export function UtrForm({ token, again = false, onSaved }: UtrFormProps) {
   const send = useMutation({ mutationFn: () => steps.utrHint(token, utr), onSuccess: onSaved });
   const gone = isApiError(send.error) && (send.error.status === 404 || send.error.status === 409);
   return (
-    <Card gap={10} testID="pay-utr">
-      <Txt v="h2">{again ? 'Correct the reference number' : 'Already paid?'}</Txt>
-      <Txt v="note">
+    <Part testID="pay-utr">
+      <Txt v="h2" accessibilityRole="header">{again ? 'Correct the reference number' : 'Already paid?'}</Txt>
+      <Txt v="tiny" muted>
         {again
           ? 'Type the 12-digit UPI reference number (UTR) again, as your UPI app shows it for this payment.'
           : 'Do not pay again. Type the 12-digit UPI reference number (UTR) your UPI app shows for this payment. It helps our team find your money.'}
@@ -141,8 +140,8 @@ export function UtrForm({ token, again = false, onSaved }: UtrFormProps) {
           </Txt>
         </Note>
       ) : null}
-      <Btn label={send.isPending ? 'Sending…' : 'I have paid. Send the number'} disabled={utr.length !== 12 || send.isPending} onPress={() => send.mutate()} testID="pay-utr-send" />
-    </Card>
+      <Btn label={send.isPending ? 'Sending…' : 'I have paid. Send the number'} variant="line" disabled={utr.length !== 12 || send.isPending} onPress={() => send.mutate()} testID="pay-utr-send" />
+    </Part>
   );
 }
 
@@ -219,21 +218,16 @@ export function AskedPayment({ token, profileId, canPay, onPay, children }: Aske
   let body: ReactNode;
   if (received) {
     body = (
-      <Card variant="focus" tone="good" gap={10}>
-        <BigIcon bg={C.green100} d={ic.check} color={C.green} />
-        <Txt v="h2" center testID="pay-received">
-          {"Paid. The money is in Laboura's bank."}
-        </Txt>
-      </Card>
+      <Hero testID="pay-received">
+        <Seal kind="paid" words={t2("Paid. The money is in Laboura's bank.")} big />
+      </Hero>
     );
   } else if (s.state === 'closed' || s.stopped) body = <Closed profileId={profileId} />;
   else if (s.underReview) {
     body = (
-      <Note tone="info">
-        <Txt v="note" color={NOTE_FG.info} testID="pay-review">
-          Our team is checking your details first. Nothing needs to be paid now.
-        </Txt>
-      </Note>
+      <Txt w={600} testID="pay-review">
+        Our team is checking your details first. Nothing needs to be paid now.
+      </Txt>
     );
   } else {
     const checking = s.state === 'confirming';
@@ -241,22 +235,21 @@ export function AskedPayment({ token, profileId, canPay, onPay, children }: Aske
     body = (
       <>
         {checking ? (
-          <Card variant="focus" gap={10} testID="pay-checking">
-            <BigIcon bg={C.amber100} d={ic.clock} color={C.amberText} />
-            <Txt v="big" center>Our team is checking your payment</Txt>
-            <Txt v="note" center>
-              {"We have your UPI reference number. Our team looks for the money in Laboura's bank account by hand, so this can take time. It shows as paid only when they find it."}
-            </Txt>
-            <Txt v="note" w={700} center color={C.navy}>
-              Do not pay again.
-            </Txt>
-            <Txt v="tiny" muted center testID="pay-checking-help">
+          <View style={{ gap: 10 }} testID="pay-checking">
+            <Hero gap={8}>
+              <SayingTitle>{t2('Our team is checking your payment')}</SayingTitle>
+              <Txt v="hs">
+                {"We have your UPI reference number. Our team looks for the money in Laboura's bank account by hand, so this can take time. It shows as paid only when they find it."}
+              </Txt>
+              <Txt w={700}>Do not pay again.</Txt>
+            </Hero>
+            <Txt v="tiny" muted testID="pay-checking-help">
               If this still shows tomorrow, or you paid a different amount, ask us to call you.
             </Txt>
             <Btn label={asked.isFetching ? 'Checking…' : 'Check again'} variant="line" disabled={asked.isFetching} onPress={again} testID="pay-check" />
             {correcting ? null : <Btn label="Correct the reference number" variant="ghost" onPress={() => setCorrecting(true)} testID="pay-correct" />}
             {(canPay || onPay) && !payAgain ? <Btn label="Our team asked me to pay again" variant="ghost" onPress={onPay ?? (() => setPayAgain(true))} testID="pay-again" /> : null}
-          </Card>
+          </View>
         ) : null}
         {showPay ? <UpiCard amountPaise={s.pay!.amountPaise} qrSvg={s.pay!.qrSvg} upiUri={s.pay!.upiUri} payee={s.pay!.payeeName} checking={asked.isFetching} onCheck={again} /> : null}
         {!checking || correcting || payAgain ? <UtrForm token={token} again={checking && !payAgain} onSaved={saved} /> : null}
@@ -290,7 +283,6 @@ function Closed({ profileId }: { profileId: string }) {
 export function PayingFor({ name, code }: { name: string; code?: string | null }) {
   return (
     <View style={styles.forRow} testID="pay-for">
-      <Icon d={ic.user} size={16} color={C.grey} />
       <Txt v="small" muted style={{ flex: 1 }}>
         {t2('For {who}', { who: [name, code].filter(Boolean).join(' · ') })}
       </Txt>

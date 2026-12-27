@@ -130,5 +130,5 @@ export function PartnerCard({ name, code, role, area, reward, home, onPress }: P
 }
 
 const styles = StyleSheet.create({
-  qr: { padding: 10, borderRadius: 14, backgroundColor: C.white },
+  qr: { padding: 8, borderRadius: 3, backgroundColor: C.white },
 });

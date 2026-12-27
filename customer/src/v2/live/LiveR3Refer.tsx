@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
@@ -13,7 +13,8 @@ import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { shareOnWhatsApp } from '@/screens/partner/share';
 import { asTyped, t2, t2Join } from '../i18n';
-import { Btn, C, Card, Chip, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Tick, Txt, type Tone } from '../ui';
+import { Board, BoardTop, Word } from '../board';
+import { Btn, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Tick, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { LinkQr } from './designPartner';
 import { HelpNote, PAUSED_TEXT, dayOf, rewardOf, usePartner } from './partnerParts';
@@ -116,32 +117,28 @@ function ShareCard({ home }: { home: ReferralHome }) {
   const shareText = link ? home.shareText || t2('Looking for a job in Bengaluru? Register with Laboura: {link}', { link }) : '';
   return (
     <>
-      <Card gap={10} style={styles.share} testID="r3-share">
+      <Board testID="r3-share">
         {code ? (
           <>
-            <Txt v="small" color={C.white}>
-              Your code
-            </Txt>
-            <Txt v="title" size={30} color={C.white} center style={{ letterSpacing: 2.4 }} testID="r3-code">
-              {code}
-            </Txt>
+            <BoardTop label="Your code" />
+            <Word size={64} style={{ marginTop: 4 }} testID="r3-code">{code}</Word>
           </>
         ) : null}
         {link ? (
-          <>
-            <LinkQr link={link} size={150} testID="r3-qr" />
-            <Txt v="tiny" color={C.white} center>
-              Let them scan this with their phone camera
-            </Txt>
-            <Txt v="small" w={700} color={C.white} center testID="r3-link">
-              {link.replace(/^https?:\/\//, '')}
-            </Txt>
-          </>
+          <View style={styles.scan}>
+            <LinkQr link={link} size={132} testID="r3-qr" />
+            <Col grow gap={6} style={{ minWidth: 120 }}>
+              <Txt v="small">Let them scan this with their phone camera</Txt>
+              <Txt v="small" w={700} testID="r3-link">
+                {link.replace(/^https?:\/\//, '')}
+              </Txt>
+            </Col>
+          </View>
         ) : null}
-      </Card>
+      </Board>
       {link ? (
         <>
-          <Btn label="Share on WhatsApp" variant="green" d={WHATSAPP} onPress={() => void shareOnWhatsApp(shareText)} testID="r3-share-whatsapp" />
+          <Btn label="Share on WhatsApp" d={WHATSAPP} onPress={() => void shareOnWhatsApp(shareText)} testID="r3-share-whatsapp" />
           <Btn
             label={copied ? 'Link copied' : 'Copy link'}
             variant="line"
@@ -241,7 +238,7 @@ function LeadForm({ profileId, ownPhone, areas }: { profileId: string; ownPhone:
 
   const isBusiness = draft.kind === 'business';
   return (
-    <Card gap={10} testID="r3-form">
+    <View style={{ gap: 10 }} testID="r3-form">
       <Txt v="small" muted>
         {"Ask the person first. A name and a mobile number are enough. Laboura's team calls them."}
       </Txt>
@@ -264,7 +261,7 @@ function LeadForm({ profileId, ownPhone, areas }: { profileId: string; ownPhone:
           </Txt>
         </Note>
       ) : null}
-      <Btn label={send.isPending ? 'Sending…' : 'Send to Laboura'} variant={send.isPending ? 'dis' : 'primary'} onPress={send.isPending ? undefined : submit} testID="r3-send" />
+      <Btn label={send.isPending ? 'Sending…' : 'Send to Laboura'} variant={send.isPending ? 'dis' : 'line'} onPress={send.isPending ? undefined : submit} testID="r3-send" />
       {sentStage !== null ? (
         <Note tone="ok">
           <Txt v="note" color={NOTE_FG.ok} testID="r3-sent">
@@ -275,7 +272,7 @@ function LeadForm({ profileId, ownPhone, areas }: { profileId: string; ownPhone:
       <Txt v="tiny" muted>
         A number you send is not a registration. The person becomes your referral when they register with Laboura.
       </Txt>
-    </Card>
+    </View>
   );
 }
 
@@ -336,11 +333,9 @@ export default function LiveR3Refer() {
           {leadsOn && leads.data ? (
             <>
               {home.paused ? null : !leads.data.open ? (
-                <Note tone="info">
-                  <Txt v="note" color={NOTE_FG.info} testID="r3-leads-closed">
-                    Laboura is not taking new numbers from partners right now. Share your code or link instead.
-                  </Txt>
-                </Note>
+                <Txt w={600} testID="r3-leads-closed">
+                  Laboura is not taking new numbers from partners right now. Share your code or link instead.
+                </Txt>
               ) : unfinished ? (
                 <>
                   <HelpNote tone="warn" text={t2Join([LEADS_UNFINISHED_TEXT, LEADS_WHERE_TEXT], ' ')} testID="r3-leads-unfinished" />
@@ -359,5 +354,5 @@ export default function LiveR3Refer() {
 }
 
 const styles = StyleSheet.create({
-  share: { alignItems: 'center', backgroundColor: C.green, borderWidth: 0 },
+  scan: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14, marginTop: 12 },
 });

@@ -10,7 +10,7 @@ import { useStepsApi } from '@/verify/StepsApiProvider';
 import { tokenFromLink } from '@/verify/stepsApi';
 import type { PartnerPayout } from '@/verify/types';
 import { t2 } from '../i18n';
-import { Btn, Card, Input, Note, Seg, Txt } from '../ui';
+import { Btn, Input, Note, Seg, Txt } from '../ui';
 
 const UPI = 'UPI ID';
 const BANK = 'Bank account';
@@ -124,7 +124,7 @@ export function PayoutForm({ profileId, onSaved, startOpen = false }: { profileI
   }
   if (!open) return <Btn label="Add or change payout details" variant="line" onPress={() => setOpen(true)} testID="payout-open" />;
   return (
-    <Card gap={12} testID="payout-form">
+    <View style={{ gap: 12 }} testID="payout-form">
       <Txt v="small" muted>
         It must be in your own name. We check it against your name before any money is sent.
       </Txt>
@@ -168,6 +168,6 @@ export function PayoutForm({ profileId, onSaved, startOpen = false }: { profileI
       ) : (
         <Btn label={busy ? 'Please wait' : 'Send a code to save'} onPress={send} disabled={busy} testID="payout-send" />
       )}
-    </Card>
+    </View>
   );
 }

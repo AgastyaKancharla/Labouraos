@@ -4,10 +4,11 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { v3bQueryKeys, type ReferralTrack } from '@/api/v3b';
 import type { ReferralHome } from '@/api/types';
 import { rupees } from '@/lib/money';
-import { useUnreadCount } from '@/push/unread';
 import { asTyped, t2, t2Join } from '../i18n';
 import { useNav } from '../nav';
-import { Between, Btn, C, Card, Col, Grid, Header, Hero, IconBtn, Li, List, NOTE_FG, Note, Pill, Row, Screen, Stat, Tabs, Tile, Txt, ic, type Tone } from '../ui';
+import { EmptyRack, Name, Numbers } from '../board';
+import { HomeTop } from './homeTop';
+import { Between, Btn, C, Hero, Li, List, NOTE_FG, Note, Pill, Screen, Tabs, Txt, type Tone } from '../ui';
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard } from './accountParts';
 import { PartnerCard, usePartnerDetails, waitingPaise } from './designPartner';
 import { personStage } from './LiveR4Payouts';
@@ -77,18 +78,10 @@ function People({ people }: { people: readonly ReferralTrack[] }) {
         </Txt>
       </Between>
       <View testID="r2-funnel">
-        <Row gap={8} align="stretch">
-          <Stat value={String(registered.length)} label="referred" />
-          <Stat value={String(looking)} label="still looking" />
-          <Stat value={String(joined)} label="joined a job" />
-        </Row>
+        <Numbers items={[{ n: String(registered.length), under: t2('referred') }, { n: String(looking), under: t2('still looking') }, { n: String(joined), under: t2('joined a job') }]} />
       </View>
       {shown.length === 0 ? (
-        <Card variant="soft" gap={4}>
-          <Txt v="small" muted testID="r2-people-none">
-            No one yet. People who register with your code or link show here.
-          </Txt>
-        </Card>
+        <EmptyRack line="No one yet. People who register with your code or link show here." testID="r2-people-none" />
       ) : (
         <List>
           {shown.map((person, i) => {
@@ -122,34 +115,12 @@ export default function LiveR2Home() {
   const profileId = profile?.id ?? '';
   const details = usePartnerDetails(profileId);
   const people = useQuery({ queryKey: v3bQueryKeys.referrals(profileId), queryFn: () => api.referrals(profileId), enabled: profileId !== '' });
-  const unread = useUnreadCount();
 
   const name = details?.name ?? (profile?.displayName || home?.name || '');
   const reward = rewardOf(home);
 
   return (
-    <Screen
-      testID="r2-home"
-      tabs={<Tabs kind="ref" active="home" plain />}
-      header={
-        <Header
-          title={home?.name ? t2('Hello, {name}', { name: home.name }) : 'Home'}
-          inline
-          right={
-            <>
-              <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />
-              <IconBtn d={ic.bell} label="Alerts" dot={unread > 0} onPress={() => nav.go('X1Alerts')} />
-            </>
-          }
-        >
-          {home ? (
-            <View testID="r2-card">
-              <PartnerCard name={name} code={home.code ?? profile?.code ?? null} role={details?.role} area={details?.area} reward={reward} home={home} onPress={() => nav.go('R6Me')} />
-            </View>
-          ) : null}
-        </Header>
-      }
-    >
+    <Screen testID="r2-home" tabs={<Tabs kind="ref" active="home" plain />} header={<HomeTop name={home?.name ? t2('Hello, {name}', { name: home.name }) : t2('Home')} sub={home ? t2('Referral partner') : null} />}>
       {partner.error ? <ErrorBody error={partner.error} onRetry={partner.retry} /> : null}
       {!partner.error && !home ? <LoadingBody /> : null}
       {!partner.error && home ? (
@@ -157,27 +128,27 @@ export default function LiveR2Home() {
           <DeletionCard />
           <TermsChangedCard kind="referral_partner" needed={home.legal?.needsReconsent === true} />
           {home.paused ? (
-            <Card variant="focus" tone="due" gap={8} testID="r2-paused">
-              <Pill tone="amber">Paused</Pill>
+            <Hero gap={8} testID="r2-paused">
+              <Pill tone="orange">Paused</Pill>
               <Txt v="title">Your partner account is paused</Txt>
-              <Txt v="small" muted>Talk to Laboura to start again.</Txt>
-            </Card>
+              <Txt v="hs">Talk to Laboura to start again.</Txt>
+            </Hero>
           ) : null}
+          <View testID="r2-card">
+            <PartnerCard name={name} code={home.code ?? profile?.code ?? null} role={details?.role} area={details?.area} reward={reward} home={home} onPress={() => nav.go('R6Me')} />
+          </View>
+          <View style={styles.money}>
+            <View testID="r2-earned">
+              <Txt v="tiny" muted>Earned so far</Txt>
+              <Name size={46} room={150}>{rupees(home.money.paidPaise)}</Name>
+            </View>
+            <View testID="r2-waiting">
+              <Txt v="tiny" muted>Waiting for you</Txt>
+              <Name size={46} room={150}>{rupees(waitingPaise(home))}</Name>
+            </View>
+          </View>
+          <Btn label="Refer someone now" onPress={() => nav.go('R3Refer')} testID="r2-refer" />
           <ChecksLine home={home} />
-
-          <Hero gap={12}>
-            <Grid cols={2} gap={8}>
-              <View style={[styles.box, styles.earned]} testID="r2-earned">
-                <Txt v="hs">Earned so far</Txt>
-                <Txt v="big" size={28} color={C.white}>{rupees(home.money.paidPaise)}</Txt>
-              </View>
-              <View style={[styles.box, styles.waiting]} testID="r2-waiting">
-                <Txt v="cap" w={700} size={13} color={C.navy}>Waiting for you</Txt>
-                <Txt v="big" size={28} color={C.navy}>{rupees(waitingPaise(home))}</Txt>
-              </View>
-            </Grid>
-            <Btn label="Refer someone now" variant="white" onPress={() => nav.go('R3Refer')} testID="r2-refer" />
-          </Hero>
 
           {people.data ? (
             <People people={people.data} />
@@ -197,13 +168,12 @@ export default function LiveR2Home() {
               ' ',
             )}
           </Txt>
-          <Card row onPress={() => nav.go('X2Help')} style={styles.never} testID="r2-help">
-            <Tile tone="red" style={styles.neverTile}>!</Tile>
-            <Col grow gap={4}>
-              <Txt v="small" w={700}>Never take money from anyone</Txt>
+          <List>
+            <Li chevron last onPress={() => nav.go('X2Help')} testID="r2-help">
+              <Txt v="small" w={700} color={C.redText}>Never take money from anyone</Txt>
               <Txt v="tiny" muted>Laboura never asks you to collect money. If someone does, tell us in Help.</Txt>
-            </Col>
-          </Card>
+            </Li>
+          </List>
         </>
       ) : null}
     </Screen>
@@ -211,13 +181,9 @@ export default function LiveR2Home() {
 }
 
 const styles = StyleSheet.create({
-  box: { flexGrow: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'space-between' },
-  earned: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  waiting: { backgroundColor: C.gold },
+  money: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 28, rowGap: 8 },
   sec: { marginTop: 8, minHeight: 28 },
   shrink: { flexShrink: 1 },
   link: { paddingVertical: 11, paddingLeft: 10 },
   pill: { maxWidth: '46%', flexShrink: 0 },
-  never: { alignItems: 'flex-start', backgroundColor: C.red100, borderColor: C.redLine },
-  neverTile: { backgroundColor: C.white },
 });

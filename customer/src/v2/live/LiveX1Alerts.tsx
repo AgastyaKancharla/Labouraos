@@ -8,7 +8,8 @@ import { INBOX_QUERY_KEY } from '@/push/unread';
 import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, type V2Route } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, List, Pill, Row, Screen, Tile, Toggle, Txt, ic, tileFg, type Tone } from '../ui';
+import { Part } from './stamp';
+import { Between, Btn, C, Chip, Col, Header, List, Pill, Row, Screen, Toggle, Txt, ic, type Tone } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { alertText } from './alertText';
 import { HOME_SCREEN, LIVE_SCREENS } from './liveScreens';
@@ -184,15 +185,10 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
       {inbox.isError ? <ErrorBody error={inbox.error} onRetry={() => void inbox.refetch()} /> : null}
 
       {inbox.data && items.length === 0 ? (
-        <Card variant="soft" row>
-          <Tile tone="blue">
-            <Icon d={ic.bell} size={22} color={tileFg('blue')} sw={2.2} />
-          </Tile>
-          <Col grow gap={4}>
-            <Txt v="h2" testID="x1-empty">You are up to date</Txt>
-            <Txt v="small" muted>News about your sign-up and your interviews will come here.</Txt>
-          </Col>
-        </Card>
+        <Col gap={4}>
+          <Txt v="title" testID="x1-empty">You are up to date</Txt>
+          <Txt v="small" muted>News about your sign-up and your interviews will come here.</Txt>
+        </Col>
       ) : null}
 
       {items.length > 0 ? (
@@ -217,28 +213,23 @@ export default function LiveX1Alerts({ pushApi = defaultPushApi() }: { pushApi?:
                   const urgent = message.priority === 'urgent' && isUnread;
                   const about = many ? (profiles.find((p) => p.id === message.profileId)?.displayName ?? null) : null;
                   const full = alertTime(message.createdAt);
-                  const look = alertLook(message.kind);
-                  const tone: Tone = urgent ? 'orange' : look.tone;
                   return (
                     <Pressable
                       key={message.id}
                       onPress={() => open(message)}
                       accessibilityRole="button"
                       accessibilityLabel={[alertText(message.title), alertText(message.body), full, isUnread ? t2('Not read') : null].filter(Boolean).join('. ')}
-                      style={[styles.row, { backgroundColor: isUnread ? C.soft : C.white }, i === day.items.length - 1 ? { borderBottomWidth: 0 } : null]}
+                      style={[styles.row, i === day.items.length - 1 ? { borderBottomWidth: 0 } : null]}
                       testID={`x1-item-${message.id}`}
                     >
-                      <Tile small tone={tone}>
-                        <Icon d={look.d} size={19} color={tileFg(tone)} sw={2.2} />
-                      </Tile>
                       <Col grow gap={4}>
                         <Between align="flex-start">
-                          <Txt v="small" w={700} style={{ flex: 1 }}>{alertText(message.title)}</Txt>
+                          <Txt v="small" w={isUnread ? 700 : 600} style={{ flex: 1 }}>{alertText(message.title)}</Txt>
                           {full ? <Txt v="tiny" muted>{formatTimeIst(message.createdAt)}</Txt> : null}
                         </Between>
                         <Txt v="tiny" muted>{alertText(message.body)}</Txt>
                         {about ? <Txt v="tiny" muted w={600}>{asTyped(about)}</Txt> : null}
-                        {urgent ? <Pill tone="red">Urgent</Pill> : null}
+                        {urgent ? <Pill tone="orange">Urgent</Pill> : null}
                       </Col>
                       {isUnread ? <View style={styles.dot} testID={`x1-unread-dot-${message.id}`} /> : null}
                     </Pressable>
@@ -285,7 +276,7 @@ function AlertSwitches({ pushApi, jobs }: { pushApi: PushApi; jobs: boolean }) {
     if (!save.isPending) save.mutate({ [key]: value });
   };
   return (
-    <Card gap={12} testID="x1-settings">
+    <Part gap={12} testID="x1-settings">
       <Txt v="h2">Which alerts you get</Txt>
       <Txt v="tiny" muted>Alerts show here, inside the app.</Txt>
       <Between gap={12}>
@@ -312,13 +303,13 @@ function AlertSwitches({ pushApi, jobs }: { pushApi: PushApi; jobs: boolean }) {
         <Toggle on={s.promotions} onChange={(value) => change('promotions', value)} label="Offers and promotions" />
       </Between>
       {saveError ? <Txt v="tiny" w={600} color={C.redText} testID="x1-settings-error">That did not save. Please try once more.</Txt> : null}
-    </Card>
+    </Part>
   );
 }
 
 const styles = StyleSheet.create({
   readAll: { paddingVertical: 11, paddingHorizontal: 4 },
   day: { letterSpacing: 0.6, marginTop: 4, textTransform: 'uppercase' },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.lineSoft, minHeight: 58 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.badge, marginTop: 6 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 13, borderBottomWidth: 1.5, borderBottomColor: C.line, minHeight: 58 },
+  dot: { width: 11, height: 11, borderRadius: 6, backgroundColor: C.orange, marginTop: 6 },
 });

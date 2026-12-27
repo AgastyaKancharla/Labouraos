@@ -11,10 +11,12 @@ import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { asTyped, t2 } from '../i18n';
 import { formatDateKey, formatDayIst } from '../i18n/format';
-import { Bar, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Stat, Step, Tabs, Txt, ic, type Tone } from '../ui';
+import { Name, Numbers, Option } from '../board';
+import { Bar, Btn, C, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Step, Tabs, Txt, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { PaySoon, bizProblem, type Translate } from './bizParts';
-import { CalmCard, IconTile } from './designBusiness';
+import { CalmCard } from './designBusiness';
+import { Part } from './stamp';
 import { usePaySwitch } from './payParts';
 
 /**
@@ -227,11 +229,9 @@ export default function LiveB6Staff() {
       const words = !data.open ? 'This cannot be reported in the app right now.' : worker && worker.state !== 'can_report' ? WORKER_STATE_WORDS[worker.state] : 'This person cannot be reported here.';
       return (
         <Screen testID="b6-staff" header={header} footer={<Btn variant="line" label="Go back" onPress={closeReport} testID="b6-report-back" />}>
-          <Note tone="info">
-            <Txt v="note" color={NOTE_FG.info} testID="b6-report-closed">
-              {t2('{problem} Ask Laboura for a call and we will help.', { problem: t2(words) })}
-            </Txt>
-          </Note>
+          <Txt w={600} testID="b6-report-closed">
+            {t2('{problem} Ask Laboura for a call and we will help.', { problem: t2(words) })}
+          </Txt>
           <AskForCall profileId={profileId} topic="business" testID="b6-report-call" />
         </Screen>
       );
@@ -265,11 +265,11 @@ export default function LiveB6Staff() {
       }
     };
     const chips = (reasons: readonly string[]) => (
-      <Col gap={8}>
+      <View accessibilityRole="radiogroup" style={{ borderTopWidth: 1.5, borderTopColor: C.line }}>
         {reasons.map((r) => (
-          <Chip key={r} label={reasonWords(r)} on={reason === r} onPress={() => setReason(r)} block />
+          <Option key={r} title={t2(reasonWords(r))} on={reason === r} onPress={() => setReason(r)} />
         ))}
-      </Col>
+      </View>
     );
     return (
       <Screen
@@ -282,19 +282,14 @@ export default function LiveB6Staff() {
           </>
         }
       >
-        <Card row>
-          <Col gap={2} grow>
-            <Txt v="h2">{asTyped(name)}</Txt>
-            <Txt v="tiny" muted>
-              {[reportFor.trade ? t2(reportFor.trade) : null, reportFor.joinedOn ? t2('Joined {date}', { date: formatDateKey(reportFor.joinedOn) }) : null].filter(Boolean).join(' · ')}
-            </Txt>
-          </Col>
-        </Card>
-        <Note tone="info">
-          <Txt v="note" color={NOTE_FG.info} testID="b6-report-how">
-            {t2("Laboura's team will call you to confirm. They then decide about a replacement. Tell us within {n} days of the day the person left.", { n: data.reportWithinDays })}
+        <Col gap={2}>
+          <Txt v="small" muted>
+            {[reportFor.trade ? t2(reportFor.trade) : null, reportFor.joinedOn ? t2('Joined {date}', { date: formatDateKey(reportFor.joinedOn) }) : null].filter(Boolean).join(' · ')}
           </Txt>
-        </Note>
+        </Col>
+        <Txt v="small" testID="b6-report-how">
+          {t2("Laboura's team will call you to confirm. They then decide about a replacement. Tell us within {n} days of the day the person left.", { n: data.reportWithinDays })}
+        </Txt>
         <Input
           label={worker.neverJoined ? 'The day they did not come (DD/MM/YYYY)' : 'Last working day (DD/MM/YYYY)'}
           placeholder="DD/MM/YYYY"
@@ -376,11 +371,7 @@ export default function LiveB6Staff() {
             <CalmCard title="No staff hired through Laboura yet. Once someone joins, they show here." testID="b6-none" />
           ) : (
             <View testID="b6-summary">
-              <Row gap={10} align="stretch">
-                <Stat value={String(list.length)} label="hired" />
-                <Stat value={String(guarded.length)} label="under guarantee" />
-                {claims.length > 0 ? <Stat value={String(claims.length)} label="to be replaced" /> : null}
-              </Row>
+              <Numbers items={[{ n: String(list.length), under: t2('hired') }, { n: String(guarded.length), under: t2('under guarantee') }, ...(claims.length > 0 ? [{ n: String(claims.length), under: t2('to be replaced') }] : [])]} />
             </View>
           )}
           {list.map((s) => {
@@ -403,13 +394,11 @@ export default function LiveB6Staff() {
               : [];
             const steps = s.claim ? claimSteps(s.claim) : [];
             return (
-              <Card key={s.placementId} gap={14} testID={`b6-staff-${s.placementId}`}>
+              <Part key={s.placementId} gap={12} testID={`b6-staff-${s.placementId}`}>
                 <Row gap={14} align="flex-start">
                   <Col gap={4} grow>
                     <Row wrap gap={6} style={{ justifyContent: 'space-between' }}>
-                      <Txt v="h2" style={{ flexShrink: 1 }}>
-                        {name}
-                      </Txt>
+                      <Name size={34} room={190} style={{ flexShrink: 1 }}>{name}</Name>
                       <Pill tone={words.tone}>{words.pill}</Pill>
                     </Row>
                     {work ? (
@@ -426,17 +415,8 @@ export default function LiveB6Staff() {
                 </Row>
                 {boxes.length > 0 ? (
                   <Col gap={8}>
-                    <View style={{ flexDirection: 'row', gap: 8 }} accessible accessibilityLabel={guarantee ?? undefined} testID={`b6-guarantee-${s.placementId}`}>
-                      {boxes.map((box) => (
-                        <Panel key={box.k} style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4 }}>
-                          <Txt v="small" w={700} center>
-                            {box.v}
-                          </Txt>
-                          <Txt v="tiny" muted center>
-                            {box.k}
-                          </Txt>
-                        </Panel>
-                      ))}
+                    <View accessible accessibilityLabel={guarantee ?? undefined} testID={`b6-guarantee-${s.placementId}`}>
+                      <Numbers items={boxes.map((box) => ({ n: box.v, under: t2(box.k) }))} />
                     </View>
                     {g && day !== null && g.of > 0 ? <Bar pct={(day / g.of) * 100} color={C.green} /> : null}
                   </Col>
@@ -454,7 +434,7 @@ export default function LiveB6Staff() {
                   </>
                 ) : null}
                 {s.claim ? (
-                  <Panel style={{ gap: 10 }}>
+                  <View style={{ gap: 10 }}>
                     <Txt v="small" w={700} testID={`b6-claim-${s.placementId}`}>
                       {claimWords(s.claim)}
                     </Txt>
@@ -465,21 +445,18 @@ export default function LiveB6Staff() {
                         ))}
                       </View>
                     ) : null}
-                  </Panel>
+                  </View>
                 ) : null}
                 {s.canReportLeft && !s.claim ? <Btn label={t2('{name} left the job', { name })} size="sm" variant="lineDanger" block onPress={() => openReport(s)} testID={`b6-left-${s.placementId}`} /> : null}
-              </Card>
+              </Part>
             );
           })}
 
           {days !== null ? (
-            <Card variant="soft" row style={{ alignItems: 'flex-start' }} testID="b6-how">
-              <IconTile d={ic.shield} />
-              <Col gap={4} grow>
-                <Txt v="small" w={700}>{t2('How the {n}-day guarantee works', { n: days })}</Txt>
-                <Txt v="tiny" muted>{"If a person under guarantee leaves, tell us here. Laboura's team calls you to check, and then decides about a free replacement."}</Txt>
-              </Col>
-            </Card>
+            <Part gap={4} testID="b6-how">
+              <Txt v="h2">{t2('How the {n}-day guarantee works', { n: days })}</Txt>
+              <Txt v="small" muted>{"If a person under guarantee leaves, tell us here. Laboura's team calls you to check, and then decides about a free replacement."}</Txt>
+            </Part>
           ) : null}
 
           {reports.length > 0 ? (

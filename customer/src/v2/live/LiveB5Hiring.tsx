@@ -4,7 +4,8 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { useNow } from '@/lib/useNow';
 import { t2 } from '../i18n';
-import { Btn, Col, Header, Note, NOTE_FG, Screen, Seg, Tabs, Txt } from '../ui';
+import { EmptyRack } from '../board';
+import { Btn, C, Col, Header, Screen, Seg, Tabs, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { CalmCard, InterviewCard } from './designBusiness';
 import { Matches, businessTab, interviewTold, useMatches, type BizTab } from './matchParts';
@@ -51,7 +52,7 @@ export default function LiveB5Hiring() {
   const nothing = TABS.every((x) => count(x) === 0) && !list.isError;
 
   return (
-    <Screen testID="b5-hiring" page={`${shop?.state ?? ''}|${tab}`} header={<Header title="Interviews" sub="People who said yes too" />} tabs={<Tabs kind="biz" active="hiring" plain />}>
+    <Screen testID="b5-hiring" page={`${shop?.state ?? ''}|${tab}`} header={<Header title="Interviews" sub="People who said yes too" logo={false} />} tabs={<Tabs kind="biz" active="hiring" plain />}>
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void home.refetch())} /> : null}
       {!failed && (!biz || (meetings && list.isLoading)) ? <LoadingBody /> : null}
       {!failed && biz && !(meetings && list.isLoading) ? (
@@ -65,16 +66,12 @@ export default function LiveB5Hiring() {
             <Matches side="business" profile={mine.profile} now={now} show={(m) => businessTab(m) === tab} />
             {team[tab].map((iv) => <InterviewCard key={iv.id} iv={iv} past={tab === 'done'} testID={`b5-interview-${iv.id}`} />)}
             {tab === 'todo' && team.todo.length > 0 ? (
-              <Col gap={8}>
-                <Note tone="warn">
-                  <Txt v="note" color={NOTE_FG.warn} testID="b5-result-call">
-                    Tell Laboura how the interview went. Ask for a call, and our team will note your answer.
-                  </Txt>
-                </Note>
-                <AskForCall profileId={profileId} topic="interview" testID="b5-call" />
+              <Col gap={8} style={{ borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 12 }}>
+                <Txt w={600} testID="b5-result-call">Tell Laboura how the interview went. Ask for a call, and our team will note your answer.</Txt>
+                <AskForCall profileId={profileId} topic="interview" variant="line" testID="b5-call" />
               </Col>
             ) : null}
-            {count(tab) === 0 ? <CalmCard title={tab === 'todo' ? 'Nothing to do now' : tab === 'coming' ? 'No interview is coming' : 'Nothing done yet'} testID={`b5-empty-${tab}`} /> : null}
+            {count(tab) === 0 ? <EmptyRack count={1} line={tab === 'todo' ? 'Nothing to do now' : tab === 'coming' ? 'No interview is coming' : 'Nothing done yet'} testID={`b5-empty-${tab}`} /> : null}
           </>
         )
       ) : null}

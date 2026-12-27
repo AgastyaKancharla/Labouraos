@@ -13,7 +13,8 @@ import { routes } from '@/navigation/routes';
 import { useSignInMode } from '@/screens/shared/useSignInMode';
 import { t2, t2Join } from '../i18n';
 import { useNav } from '../nav';
-import { BigIcon, Btn, C, Card, Col, Header, Input, Li, List, NOTE_FG, Note, Screen, Tick, Tile, Txt, ic } from '../ui';
+import { Btn, Col, Header, Hero, Input, Li, List, NOTE_FG, Note, Screen, Tick, Txt, ic } from '../ui';
+import { SayingTitle } from './stamp';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { waitingPaise } from './designPartner';
 import { plainError } from './jobSeekerForm';
@@ -146,7 +147,7 @@ export default function LiveX3Delete() {
   if (step === 0) {
     footer = (
       <>
-        {info.data && !openRequest ? <Btn label="Continue to delete" variant="danger" onPress={() => setStep(1)} testID="x3-continue" /> : null}
+        {info.data && !openRequest ? <Btn label="Continue to delete" variant="lineDanger" onPress={() => setStep(1)} testID="x3-continue" /> : null}
         {openRequest && canTakeBack ? <Btn label={takingBack ? 'One moment…' : 'Keep my account'} disabled={takingBack} onPress={() => void takeBack()} testID="x3-take-back" /> : null}
         <Btn label={openRequest || staying ? 'Go back' : 'Keep my account'} variant="line" onPress={nav.back} testID="x3-keep" />
       </>
@@ -154,7 +155,7 @@ export default function LiveX3Delete() {
   } else if (step === 1) {
     footer = (
       <>
-        {mode === 'pin' ? <Btn label={busy ? 'Sending…' : 'Delete my account'} variant="danger" disabled={!canDelete} onPress={() => void submit()} testID="x3-delete" /> : null}
+        {mode === 'pin' ? <Btn label={busy ? 'Sending…' : 'Delete my account'} variant="lineDanger" disabled={!canDelete} onPress={() => void submit()} testID="x3-delete" /> : null}
         <Btn label="Go back" variant="line" onPress={toFirst} testID="x3-go-back" />
       </>
     );
@@ -174,7 +175,7 @@ export default function LiveX3Delete() {
           title="Delete my account"
           right={
             step < 2 ? (
-              <Txt v="small" w={600} color={C.white} onPress={() => nav.go('X2Help')} style={{ paddingVertical: 11, paddingHorizontal: 4 }} testID="x3-help">
+              <Txt v="link" onPress={() => nav.go('X2Help')} style={{ paddingVertical: 11, paddingHorizontal: 4 }} testID="x3-help">
                 Need help?
               </Txt>
             ) : null
@@ -210,22 +211,21 @@ export default function LiveX3Delete() {
                   </Txt>
                 </Note>
               ) : null}
-              <Card gap={8}>
-                <Txt v="h2">This asks Laboura to delete your account</Txt>
+              <Col gap={4}>
+                <Txt v="title">This asks Laboura to delete your account</Txt>
                 <Txt v="small" muted>You can do this any time. Please read what happens first.</Txt>
-              </Card>
+              </Col>
               <List>
-                <Li left={<Tile small tone="red">✕</Tile>} title="Deleted" sub="Your profile. All calls and messages from Laboura stop." />
-                {kept ? <Li left={<Tile small tone="blue">i</Tile>} title="Kept, because the law asks" sub={kept} testID="x3-kept" /> : null}
+                <Li title="Deleted" sub="Your profile. All calls and messages from Laboura stop." />
+                {kept ? <Li title="Kept, because the law asks" sub={kept} testID="x3-kept" /> : null}
                 {rewards > 0 ? (
                   <Li
-                    left={<Tile small tone="orange">!</Tile>}
                     title="Check before you delete"
                     sub={t2('{amount} is waiting for you. Talk to Laboura about it first.', { amount: rupees(rewards) })}
                     testID="x3-rewards"
                   />
                 ) : null}
-                <Li left={<Tile small tone="orange">!</Tile>} title="It is not done at once" sub="Our team deletes it within 30 days." last testID="x3-how-long" />
+                <Li title="It is not done at once" sub="Our team deletes it within 30 days." last testID="x3-how-long" />
               </List>
               {guaranteeRunning ? (
                 <Note tone="bad">
@@ -285,13 +285,12 @@ export default function LiveX3Delete() {
 
       {step === 2 ? (
         <>
-          <BigIcon bg="#EEF1F6" d={ic.check} color="#55678C" />
-          <Col gap={8}>
-            <Txt v="big" center testID="x3-done">Request received</Txt>
-            <Txt v="note" center>Your account will be deleted. Our team does this by hand, so it is not done at once.</Txt>
-            {kept ? <Txt v="note" center testID="x3-done-kept">{t2('What we must keep: {things}.', { things: kept })}</Txt> : null}
-            <Txt v="note" center>Close signs you out of the app on this phone.</Txt>
-          </Col>
+          <Hero gap={8}>
+            <SayingTitle testID="x3-done">{t2('Request received')}</SayingTitle>
+            <Txt v="hs">Your account will be deleted. Our team does this by hand, so it is not done at once.</Txt>
+            {kept ? <Txt v="hs" testID="x3-done-kept">{t2('What we must keep: {things}.', { things: kept })}</Txt> : null}
+            <Txt v="hs">Close signs you out of the app on this phone.</Txt>
+          </Hero>
         </>
       ) : null}
     </Screen>

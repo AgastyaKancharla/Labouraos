@@ -12,7 +12,7 @@ import { asTyped, t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { rich } from '../i18n/rich';
 import { Tight, useKeyboardRoom } from '../keyboard';
-import { Btn, C, Card, Chip, Col, Header, Icon, NOTE_FG, Note, Row, Txt } from '../ui';
+import { Btn, C, Hero, Chip, Col, Header, Icon, NOTE_FG, Note, Row, Txt } from '../ui';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { plainError } from './jobSeekerForm';
 
@@ -112,22 +112,22 @@ export default function LiveX5Chat() {
                   <Txt color={C.white}>{asTyped(send.variables)}</Txt>
                 </View>
                 <Row gap={8} style={{ paddingVertical: 4 }}>
-                  <ActivityIndicator color={C.blue} />
+                  <ActivityIndicator color={C.navy} />
                   <Txt v="small" muted>{withAssistant ? 'Writing an answer…' : 'Sending…'}</Txt>
                 </Row>
               </>
             ) : null}
 
             {askFirst ? (
-              <Card variant="lift" gap={12} testID="x5-ask-first">
+              <Hero gap={10} testID="x5-ask-first">
                 <Txt v="title">Ask our assistant first?</Txt>
-                <Txt v="small" muted>{rich('It is a <b>computer</b>, not a person. It answers at once, day and night, in your language.')}</Txt>
-                <Txt v="small" muted>
+                <Txt v="hs">{rich('It is a <b>computer</b>, not a person. It answers at once, day and night, in your language.')}</Txt>
+                <Txt v="hs">
                   {rich('To write an answer it gets your <b>question</b>, your first name and how far your registration is. The computer belongs to {company}, a company outside India. We never send it your number, address or ID.', { company: data.assistant.company })}
                 </Txt>
                 <Btn label="Yes, ask the assistant" onPress={() => setWay('assistant')} testID="x5-agree" />
                 <Btn label="Talk to a person" variant="line" onPress={() => setWay('person')} testID="x5-person-first" />
-              </Card>
+              </Hero>
             ) : null}
 
             {!open && !askFirst && !send.isPending ? (
@@ -167,14 +167,14 @@ export default function LiveX5Chat() {
             onChangeText={setText}
             placeholder={t2('Write here')}
             accessibilityLabel={t2('Your message')}
-            placeholderTextColor="#6B7CA0"
+            placeholderTextColor={C.peg}
             multiline
             maxLength={MAX}
             style={styles.input}
             testID="x5-input"
           />
-          <Pressable onPress={ready ? () => go(text) : undefined} accessibilityRole="button" accessibilityLabel={t2('Send')} accessibilityState={{ disabled: !ready }} style={[styles.send, ready ? null : { backgroundColor: C.line }]} testID="x5-send">
-            <Icon d={SEND} size={22} color={ready ? C.white : C.grey} sw={2} />
+          <Pressable onPress={ready ? () => go(text) : undefined} accessibilityRole="button" accessibilityLabel={t2('Send')} accessibilityState={{ disabled: !ready }} style={[styles.send, ready ? null : { backgroundColor: C.unlit, borderColor: C.unlit }]} testID="x5-send">
+            <Icon d={SEND} size={22} color={ready ? C.navy : C.grey} sw={2.4} />
           </Pressable>
         </View>
       ) : null}
@@ -207,7 +207,7 @@ function Bubble({ message: m, day, onReport }: { message: ChatMessage; day: bool
               <Txt v="cap" muted testID={`x5-reported-${m.id}`}>Reported. Thank you.</Txt>
             ) : (
               <Pressable onPress={onReport} accessibilityRole="button" hitSlop={12} testID={`x5-report-${m.id}`}>
-                <Txt v="cap" w={700} color={C.blue}>Report this answer</Txt>
+                <Txt v="cap" w={700} style={{ textDecorationLine: 'underline' }}>Report this answer</Txt>
               </Pressable>
             )
           ) : null}
@@ -221,10 +221,10 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.page },
   flex: { flex: 1 },
   body: { padding: 16, gap: 12, paddingBottom: 20 },
-  bubble: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 18, borderTopLeftRadius: 6, paddingVertical: 10, paddingHorizontal: 14 },
-  mine: { alignSelf: 'flex-end', backgroundColor: C.blue, borderColor: C.blue, borderTopLeftRadius: 18, borderTopRightRadius: 6 },
-  staff: { backgroundColor: C.blue100, borderColor: C.blueLine },
-  bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 12, paddingTop: 10, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line },
-  input: { flex: 1, minHeight: 48, maxHeight: 130, borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 11, fontFamily: fonts.body600, fontSize: 16, color: C.navy, backgroundColor: C.white },
-  send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.blue },
+  bubble: { backgroundColor: C.white, borderWidth: 2, borderColor: C.navy, borderRadius: 5, paddingVertical: 10, paddingHorizontal: 14 },
+  mine: { alignSelf: 'flex-end', backgroundColor: C.navy },
+  staff: { backgroundColor: C.soft },
+  bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 12, paddingTop: 10, backgroundColor: C.white, borderTopWidth: 2, borderTopColor: C.navy },
+  input: { flex: 1, minHeight: 48, maxHeight: 130, borderWidth: 2, borderColor: C.navy, borderRadius: 4, paddingHorizontal: 14, paddingVertical: 11, fontFamily: fonts.body600, fontSize: 16.5, color: C.navy, backgroundColor: C.white },
+  send: { width: 48, height: 48, borderRadius: 4, borderWidth: 2, borderColor: C.navy, alignItems: 'center', justifyContent: 'center', backgroundColor: C.gold },
 });

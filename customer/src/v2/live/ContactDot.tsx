@@ -4,7 +4,11 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { fonts } from '@/theme';
 
-/** The red number on the Contact tab: answers of our team that were not read yet. Nothing while it is not known. */
+// ui.tsx draws this part, so its colours cannot be taken from there: the same orange and navy as C.orange and C.navy.
+const ORANGE = '#F56C07';
+const NAVY = '#032267';
+
+/** The number on the Contact tab: answers of our team that were not read yet. Nothing while it is not known. */
 export function ContactDot() {
   const api = useCustomerApi();
   const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
@@ -18,6 +22,6 @@ export function ContactDot() {
 }
 
 const styles = StyleSheet.create({
-  dot: { position: 'absolute', top: -3, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D8343B' },
-  words: { fontFamily: fonts.body700, fontSize: 11, color: '#FFFFFF' },
+  dot: { position: 'absolute', top: -3, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: ORANGE },
+  words: { fontFamily: fonts.body700, fontSize: 12.5, lineHeight: 16, color: NAVY },
 });

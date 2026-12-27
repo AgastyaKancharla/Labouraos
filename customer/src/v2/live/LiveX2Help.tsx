@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -10,11 +10,13 @@ import { callUrl, emailUrl, openUrl, useSupport } from '@/screens/shared/useSupp
 import { t2 } from '../i18n';
 import { formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Word } from '../board';
+import { Between, Btn, C, Chip, Col, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Seg, Sheet, Tabs, Txt, ic, Hero, solid, type Tone } from '../ui';
 import { CompanyCard } from './accountParts';
-import { OFFICE_HOURS, RowTile, officeOpen } from './designPartner';
+import { OFFICE_HOURS, officeOpen } from './designPartner';
 import { plainError } from './jobSeekerForm';
 import { useMeetingsOn } from './payParts';
+import { Part, SayingTitle } from './stamp';
 
 /**
  * "Help", connected (the remade X2Help on Laboura's real server). Laboura's own phone and email come
@@ -181,7 +183,7 @@ export default function LiveX2Help() {
   return (
     <Screen
       testID="x2-help-live"
-      header={<Header back={!tab} title="Contact us" sub="Answers, chat and our number, in one place." />}
+      header={<Header back={!tab} logo={false} title="Contact us" sub="Answers, chat and our number, in one place." />}
       tabs={tab && kind ? <Tabs kind={kind === 'job_seeker' ? 'js' : kind === 'business' ? 'biz' : 'ref'} active="contact" plain /> : undefined}
       sheet={
         <Sheet
@@ -223,39 +225,42 @@ export default function LiveX2Help() {
       }
     >
       {chatOn ? (
-        <Card variant={unread > 0 ? 'focus' : 'lift'} gap={12} testID="x2-chat">
-          <Between>
-            <Txt v="title" style={styles.shrink}>{unread > 0 ? 'Laboura answered you' : 'Ask us anything'}</Txt>
-            {unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : going ? <Pill tone="blue">Chat is open</Pill> : null}
-          </Between>
-          <Txt v="small" muted>
-            {chat.data?.assistant.on ? 'Our assistant answers at once, day and night. A person of our team takes over when you want one.' : 'Write to us. A person of our team answers, Monday to Saturday, 9 AM to 7 PM.'}
-          </Txt>
-          <Btn label={unread > 0 ? 'Read the answer' : going ? 'Go on with the chat' : 'Start a chat'} d={ic.chat} onPress={() => nav.go('X5Chat')} testID="x2-open-chat" />
-        </Card>
+        unread > 0 ? (
+          <Hero gap={8} testID="x2-chat">
+            <Pill tone="orange">{t2('{n} new', { n: unread })}</Pill>
+            <SayingTitle>{t2('Laboura answered you')}</SayingTitle>
+            <Btn label="Read the answer" onPress={() => nav.go('X5Chat')} testID="x2-open-chat" />
+          </Hero>
+        ) : (
+          <View style={{ gap: 10 }} testID="x2-chat">
+            <Between>
+              <Txt v="title" style={styles.shrink}>Ask us anything</Txt>
+              {going ? <Pill tone="green">Chat is open</Pill> : null}
+            </Between>
+            <Txt v="small" muted>
+              {chat.data?.assistant.on ? 'Our assistant answers at once, day and night. A person of our team takes over when you want one.' : 'Write to us. A person of our team answers, Monday to Saturday, 9 AM to 7 PM.'}
+            </Txt>
+            <Btn label={going ? 'Go on with the chat' : 'Start a chat'} onPress={() => nav.go('X5Chat')} testID="x2-open-chat" />
+          </View>
+        )
       ) : null}
 
-      <Card variant="lift" gap={12}>
+      <Part gap={10}>
         <Between>
           <Txt v="title" style={styles.shrink}>Talk to Laboura</Txt>
           <Pill tone={isOpen ? 'green' : 'grey'}>{isOpen ? 'Open now' : 'Closed now'}</Pill>
         </Between>
         <Txt v="small" muted testID="x2-hours">{OFFICE_HOURS}</Txt>
         {code ? (
-          <Panel style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <Txt v="tiny" muted style={styles.shrink}>Keep your Laboura ID ready</Txt>
-            <Txt v="h2" numberOfLines={1} style={{ letterSpacing: 1, flexShrink: 0 }} testID="x2-code">{code}</Txt>
-          </Panel>
+          <View>
+            <Txt v="tiny" muted>Keep your Laboura ID ready</Txt>
+            <Word plain color={C.navy} size={40} testID="x2-code">{code}</Word>
+          </View>
         ) : null}
         {phone || email ? (
           <List>
             {phone ? (
               <Li
-                left={
-                  <Tile tone="blue" size={40}>
-                    <Icon d={ic.phone} size={20} color={tileFg('blue')} sw={2} />
-                  </Tile>
-                }
                 title="Call Laboura"
                 sub={phone}
                 right={<Btn label="Call" variant="line" size="sm" onPress={() => openUrl(callUrl(phone))} testID="x2-call" />}
@@ -265,11 +270,6 @@ export default function LiveX2Help() {
             ) : null}
             {email ? (
               <Li
-                left={
-                  <Tile tone="blue" size={40}>
-                    <Icon d={ic.mail} size={20} color={tileFg('blue')} sw={2} />
-                  </Tile>
-                }
                 right={<Btn label="Email" variant="line" size="sm" onPress={() => openUrl(emailUrl(email, code ? `Help · ${code}` : 'Help'))} testID="x2-email" />}
                 last
                 testID="x2-mail"
@@ -294,9 +294,9 @@ export default function LiveX2Help() {
             </Txt>
           </Note>
         ) : (
-          <Btn label="Ask us to call you back" variant={phone || email ? 'line' : 'primary'} d={ic.phone} onPress={() => openSheet(null)} testID="x2-callback" />
+          <Btn label="Ask us to call you back" variant={phone || email || chatOn ? 'line' : 'primary'} d={solid.phone} onPress={() => openSheet(null)} testID="x2-callback" />
         )}
-      </Card>
+      </Part>
 
       {items.length > 0 || requests.isLoading || requests.isError ? <Sec title="Your requests" /> : null}
       {requests.isLoading ? <Txt v="note" testID="x2-requests-loading">Loading…</Txt> : null}
@@ -329,7 +329,7 @@ export default function LiveX2Help() {
             >
               <Between>
                 <Txt v="small" w={700} style={styles.faqQ}>{x.q}</Txt>
-                <Txt v="small" w={600} size={22} color={C.blue}>{shown ? '−' : '+'}</Txt>
+                <Txt v="money">{shown ? '−' : '+'}</Txt>
               </Between>
               {shown ? <Txt v="small" muted style={{ marginTop: 8 }}>{x.a}</Txt> : null}
             </Pressable>
@@ -342,12 +342,12 @@ export default function LiveX2Help() {
           <Sec title="Report a problem" />
           <List>
             {REPORTS.map((r, i) => (
-              <Li key={r.n} left={<RowTile d={r.i} tone={r.tone} />} title={r.n} chevron onPress={() => openSheet(r)} last={i === REPORTS.length - 1} testID={`x2-report-${i}`} />
+              <Li key={r.n} title={r.n} chevron onPress={() => openSheet(r)} last={i === REPORTS.length - 1} testID={`x2-report-${i}`} />
             ))}
           </List>
         </>
       ) : null}
-      <Txt v="tiny" muted center>Not sure about a payment? Call us before you pay.</Txt>
+      <Txt v="small" w={600}>Not sure about a payment? Call us before you pay.</Txt>
 
       <CompanyCard testID="x2-company" />
       <Txt v="link" onPress={() => nav.go('X4Privacy')} style={{ paddingVertical: 11 }} testID="x2-privacy">Privacy ›</Txt>
@@ -357,6 +357,6 @@ export default function LiveX2Help() {
 
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
-  faq: { paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.lineSoft, minHeight: 58, justifyContent: 'center', backgroundColor: C.white },
+  faq: { paddingVertical: 13, borderBottomWidth: 1.5, borderBottomColor: C.line, minHeight: 58, justifyContent: 'center' },
   faqQ: { flex: 1, paddingRight: 10 },
 });

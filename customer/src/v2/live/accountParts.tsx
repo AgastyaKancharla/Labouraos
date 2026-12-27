@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
@@ -15,7 +16,8 @@ import { useCompany } from '@/screens/shared/useCompany';
 import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2 } from '../i18n';
 import { useNav, type V2Route } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic } from '../ui';
+import { Board, BoardTop, Label, Word } from '../board';
+import { Btn, C, Chip, Col, Header, Hero, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tabs, Txt, ic, solid } from '../ui';
 import { LanguageRow } from './LanguageRow';
 
 /**
@@ -120,7 +122,7 @@ export function ProblemNote({ problem, testID }: { problem: RegisterProblem; tes
           {problem.text}
         </Txt>
       </Note>
-      {problem.call && phone ? <Btn label={t2('Call Laboura · {phone}', { phone })} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={testID ? `${testID}-call` : undefined} /> : null}
+      {problem.call && phone ? <Btn label={t2('Call Laboura · {phone}', { phone })} variant="line" d={solid.phone} onPress={() => openUrl(callUrl(phone))} testID={testID ? `${testID}-call` : undefined} /> : null}
       {problem.call ? <AskForCall profileId={null} topic="registration" variant="line" testID={testID ? `${testID}-ask` : 'problem-ask'} /> : null}
     </Col>
   );
@@ -138,16 +140,16 @@ const WITH_TEAM_NOTE = 'Was registered by the team on a call before. Wants to us
 export function WithTeamCard({ known, testID }: { known: boolean; testID: string }) {
   const phone = useSupport().phone;
   return (
-    <Card variant="focus" tone="due" gap={10} testID={testID}>
-      <Txt v="h2">{known ? "This number is already with Laboura's team" : 'Registered on a call before?'}</Txt>
-      <Txt v="small" muted>
+    <Hero gap={10} testID={testID}>
+      <Txt v="title">{known ? "This number is already with Laboura's team" : 'Registered on a call before?'}</Txt>
+      <Txt v="hs">
         {known
           ? 'It was registered on a call, so there is no form to fill here. Talk to the team and they will help you go on.'
           : 'Then do not fill the form again: it will not be accepted for the same number. Talk to the team and they will help you go on.'}
       </Txt>
-      {phone ? <Btn label={t2('Call Laboura · {phone}', { phone })} variant="green" d={ic.phone} onPress={() => openUrl(callUrl(phone))} testID={`${testID}-call`} /> : null}
+      {phone ? <Btn label={t2('Call Laboura · {phone}', { phone })} variant="line" d={solid.phone} onPress={() => openUrl(callUrl(phone))} testID={`${testID}-call`} /> : null}
       <AskForCall profileId={null} topic="registration" variant="line" note={WITH_TEAM_NOTE} testID={`${testID}-ask`} />
-    </Card>
+    </Hero>
   );
 }
 
@@ -257,7 +259,7 @@ export function AreaPicker({ areas, area, pincode, onPick, onPincode, onLocate, 
   };
   return (
     <>
-      {onLocate ? <Btn label={locating ? 'Finding your area…' : 'Use my location'} d={ic.pin} disabled={locating} onPress={onLocate} testID={`${testID}-locate`} /> : null}
+      {onLocate ? <Btn label={locating ? 'Finding your area…' : 'Use my location'} variant="line" d={ic.pin} disabled={locating} onPress={onLocate} testID={`${testID}-locate`} /> : null}
       {note ? (
         <Note tone="warn">
           <Txt v="note" color={NOTE_FG.warn} testID={`${testID}-note`}>
@@ -335,7 +337,7 @@ export function AskForCall({ profileId, topic, testID, note = null, variant = 'g
   }
   return (
     <Col gap={8}>
-      <Btn label={ask.isPending ? 'Sending…' : 'Ask Laboura to call me'} variant={ask.isPending ? 'dis' : variant} d={ic.phone} onPress={ask.isPending ? undefined : () => ask.mutate()} testID={testID} />
+      <Btn label={ask.isPending ? 'Sending…' : 'Ask Laboura to call me'} variant={ask.isPending ? 'dis' : variant} d={solid.phone} onPress={ask.isPending ? undefined : () => ask.mutate()} testID={testID} />
       {ask.isError ? (
         <Note tone="bad" onPress={() => nav.go('X2Help')}>
           <Txt v="note" color={NOTE_FG.bad} testID={`${testID}-error`}>
@@ -357,12 +359,12 @@ export function CompanyCard({ testID, title }: { testID: string; /** A heading o
   const companyLine = [company.cin ? `CIN ${company.cin}` : null, company.registeredOffice].filter(Boolean).join('\n');
   if (companyLine === '' && officerLine === '') return null;
   return (
-    <Card variant="soft" gap={4} testID={testID}>
+    <View style={[st.under, { gap: 4 }]} testID={testID}>
       {title ? <Txt v="h2">{title}</Txt> : null}
       <Txt v="small" w={700}>{company.legalName}</Txt>
       {companyLine ? <Txt v="tiny" muted>{companyLine}</Txt> : null}
       {officerLine ? <Txt v="tiny" muted>{t2('Grievance Officer: {who}', { who: officerLine })}</Txt> : null}
-    </Card>
+    </View>
   );
 }
 
@@ -386,11 +388,11 @@ export function isBusinessOwner(profile: ProfileSummary): boolean {
 /** The server lets only the owner take the photos and sign: someone else is told so, with a real way on. */
 export function OwnerMustSign({ profileId, testID }: { profileId: string; testID: string }) {
   return (
-    <Card variant="soft" gap={10} testID={testID}>
-      <Txt v="h2">The owner has to sign</Txt>
+    <View style={[st.under, { gap: 10 }]} testID={testID}>
+      <Txt v="title">The owner has to sign</Txt>
       <Txt v="small" muted>{"Only the owner of the business can take the photos and sign the agreement. Ask Laboura for a call, and our team will do it with the owner."}</Txt>
       <AskForCall profileId={profileId} topic="registration" note="The owner has to sign the agreement; the app account is not the owner's." testID={`${testID}-call`} />
-    </Card>
+    </View>
   );
 }
 
@@ -401,11 +403,11 @@ export function TermsChangedCard({ kind, needed }: { kind: ProfileKind; needed: 
   const nav = useNav();
   if (!needed) return null;
   return (
-    <Card variant="focus" tone="due" gap={6} testID="terms-changed">
-      <Txt v="h2">{"Laboura's terms have changed"}</Txt>
-      <Txt v="small" muted>{kind === 'business' ? 'Please read the new agreement and sign it, so that we can go on with your hiring.' : 'Please read them and say yes, so that we can go on.'}</Txt>
-      <Btn label="Read the new terms" size="sm" style={{ marginTop: 6 }} onPress={() => nav.go('J9Verify', { for: kind })} testID="terms-changed-read" />
-    </Card>
+    <Hero gap={6} testID="terms-changed">
+      <Txt v="title">{"Laboura's terms have changed"}</Txt>
+      <Txt v="hs">{kind === 'business' ? 'Please read the new agreement and sign it, so that we can go on with your hiring.' : 'Please read them and say yes, so that we can go on.'}</Txt>
+      <Btn label="Read the new terms" style={{ marginTop: 6 }} onPress={() => nav.go('J9Verify', { for: kind })} testID="terms-changed-read" />
+    </Hero>
   );
 }
 
@@ -415,11 +417,11 @@ export function DeletionCard() {
   const { account } = useAuth();
   if (account?.status !== 'deletion_requested') return null;
   return (
-    <Card variant="focus" tone="due" gap={6} testID="deletion-asked">
-      <Txt v="h2">You asked us to delete your account</Txt>
-      <Txt v="small" muted>{"Laboura's team does this by hand. Until then you cannot start anything new here."}</Txt>
-      <Btn label="Changed your mind?" size="sm" variant="line" style={{ marginTop: 6 }} onPress={() => nav.go('X3Delete')} testID="deletion-asked-open" />
-    </Card>
+    <Hero gap={6} testID="deletion-asked">
+      <Txt v="title">You asked us to delete your account</Txt>
+      <Txt v="hs">{"Laboura's team does this by hand. Until then you cannot start anything new here."}</Txt>
+      <Btn label="Changed your mind?" variant="line" style={{ marginTop: 6 }} onPress={() => nav.go('X3Delete')} testID="deletion-asked-open" />
+    </Hero>
   );
 }
 
@@ -487,24 +489,15 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
   else {
     body = (
       <>
-        <Card variant="lift" gap={6}>
-          <Txt v="title" testID={`${testID}-name`}>
-            {asTyped(mine.profile.displayName)}
-          </Txt>
-          <Txt v="small" muted>
-            {KIND_WORDS[kind]}
-          </Txt>
-          {mine.profile.code ? (
-            <Txt v="small" w={700} testID={`${testID}-code`}>
-              {t2('ID {code}', { code: mine.profile.code })}
-            </Txt>
-          ) : null}
+        <Board>
+          <BoardTop label={KIND_WORDS[kind]} right={mine.profile.code ? <View testID={`${testID}-code`}><Label>{t2('ID {code}', { code: mine.profile.code })}</Label></View> : undefined} />
+          <Word size={56} style={{ marginTop: 8 }} testID={`${testID}-name`}>{asTyped(mine.profile.displayName)}</Word>
           {mobile ? (
-            <Txt v="small" muted testID={`${testID}-mobile`}>
+            <Txt w={600} style={{ marginTop: 6 }} testID={`${testID}-mobile`}>
               {t2('Mobile {number}', { number: mobile })}
             </Txt>
           ) : null}
-        </Card>
+        </Board>
         <List>
           <Li title="Edit my details" sub={kind === 'business' ? 'Your business, address and bills' : 'Your name, what you do and your area'} chevron onPress={() => nav.go('J2fSalaryNudge', { for: kind })} testID={`${testID}-details`} />
           {kind === 'referral_partner' ? (
@@ -512,7 +505,7 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
           ) : (
             <Li title="My payments" sub="What you paid, and your receipts" chevron onPress={() => nav.go('Q1Payment', { for: kind })} testID={`${testID}-payments`} />
           )}
-          <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID={`${testID}-alerts`} />
+          <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="orange">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID={`${testID}-alerts`} />
           <LanguageRow testID={`${testID}-language`} />
           <Li title="Help and talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID={`${testID}-help`} />
           <Li title="Privacy and my data" chevron onPress={() => nav.go('X4Privacy')} testID={`${testID}-privacy`} />
@@ -529,8 +522,12 @@ export function AccountScreen({ kind, title, testID }: { kind: ProfileKind; titl
   }
 
   return (
-    <Screen testID={testID} header={<Header title={title} />} tabs={<Tabs kind={kind === 'business' ? 'biz' : 'ref'} active={kind === 'business' ? 'account' : 'me'} plain />}>
+    <Screen testID={testID} header={<Header title={title} logo={false} />} tabs={<Tabs kind={kind === 'business' ? 'biz' : 'ref'} active={kind === 'business' ? 'account' : 'me'} plain />}>
       {body}
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  under: { borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 12 },
+});

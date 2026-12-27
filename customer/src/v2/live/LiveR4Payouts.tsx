@@ -7,10 +7,12 @@ import { v3bQueryKeys, type EarningsAnswer, type EarningsLine, type ReferralTrac
 import { rupees } from '@/lib/money';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey } from '../i18n/format';
-import { Btn, C, Card, Col, Grid, Header, Icon, Li, List, NOTE_FG, Note, Pill, Screen, Sec, Step, Tabs, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { EmptyRack, Label, Name } from '../board';
+import { Btn, C, Col, Header, Li, List, NOTE_FG, Note, Pill, Screen, Sec, Step, Tabs, Txt, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { HelpNote, PAYOUT_CALL_TEXT, dayOf, rewardWords } from './partnerParts';
 import { PayoutForm } from './PayoutForm';
+import { Part } from './stamp';
 
 /**
  * Partner "Payouts", connected to Laboura's server: the money (GET /me/profiles/:id/earnings) and the people
@@ -53,8 +55,8 @@ function RewardStages({ line, where }: { line: EarningsLine; where: string | nul
   const approved = line.status === 'approved';
   const amount = rupees(line.amountPaise);
   return (
-    <Card gap={0} testID="r4-stages">
-      <Txt v="title" size={18} style={{ marginBottom: 10 }}>
+    <Part gap={0} testID="r4-stages">
+      <Txt v="h2" style={{ marginBottom: 10 }}>
         {line.firstName ? t2("{name}'s {amount}", { name: line.firstName, amount }) : t2('{amount} for you', { amount })}
       </Txt>
       <Step
@@ -70,7 +72,7 @@ function RewardStages({ line, where }: { line: EarningsLine; where: string | nul
         sub={where ? 'The payment reference shows here' : 'Laboura needs a UPI ID or bank account before it can pay a reward.'}
         last
       />
-    </Card>
+    </Part>
   );
 }
 
@@ -96,24 +98,16 @@ function Money({ earnings, onChange, form }: MoneyProps) {
   ) : undefined;
   return (
     <>
-      <Grid cols={2} gap={8}>
-        <View style={[styles.box, { backgroundColor: C.green100 }]} testID="r4-paid">
-          <Txt v="tiny" w={700} color={C.greenText}>
-            PAID THIS YEAR
-          </Txt>
-          <Txt v="big" size={28} color={C.greenText}>
-            {rupees(earnings.paidThisYearPaise)}
-          </Txt>
+      <View style={styles.money}>
+        <View testID="r4-paid">
+          <Label>PAID THIS YEAR</Label>
+          <Name size={46} room={150}>{rupees(earnings.paidThisYearPaise)}</Name>
         </View>
-        <View style={[styles.box, { backgroundColor: C.orange100 }]} testID="r4-coming">
-          <Txt v="tiny" w={700} color={C.orangeText}>
-            COMING TO YOU
-          </Txt>
-          <Txt v="big" size={28} color={C.orangeText}>
-            {rupees(coming)}
-          </Txt>
+        <View testID="r4-coming">
+          <Label>COMING TO YOU</Label>
+          <Name size={46} room={150}>{rupees(coming)}</Name>
         </View>
-      </Grid>
+      </View>
       {coming > 0 ? (
         <Txt v="tiny" muted testID="r4-split">
           {t2('{due} waiting for Laboura to approve · {approved} approved, not paid yet', { due: rupees(earnings.duePaise), approved: rupees(earnings.approvedPaise) })}
@@ -124,26 +118,17 @@ function Money({ earnings, onChange, form }: MoneyProps) {
 
       <Sec title="Statement" />
       {earnings.lines.length === 0 ? (
-        <Card variant="soft" gap={4}>
-          <Txt v="small" muted testID="r4-lines-none">
-            No rewards yet. A reward shows here when a person you referred has joined a job.
-          </Txt>
-        </Card>
+        <EmptyRack count={1} line="No rewards yet. A reward shows here when a person you referred has joined a job." testID="r4-lines-none" />
       ) : (
         <List>
           {earnings.lines.map((line, i) => (
             <Li
               key={`${line.firstName}-${line.joinedOn ?? ''}-${i}`}
-              left={
-                <Tile tone={line.status === 'paid' ? 'green' : 'blue'} size={38}>
-                  {line.status === 'paid' ? <Icon d={ic.check} size={18} color={tileFg('green')} sw={3} /> : '…'}
-                </Tile>
-              }
               title={line.firstName ? t2('{name} joined a job', { name: line.firstName }) : 'A person you referred joined a job'}
               sub={[line.joinedOn ? t2('Joined {date}', { date: formatDateKey(line.joinedOn) }) : null, rewardWords(line.status, line.paidAt, line.referenceLast4)].filter(Boolean).join(' · ')}
               right={
                 <Col style={{ alignItems: 'flex-end' }}>
-                  <Txt v="small" w={700}>
+                  <Txt v="money">
                     {rupees(line.amountPaise)}
                   </Txt>
                   <Txt v="tiny" muted>
@@ -177,12 +162,12 @@ function Money({ earnings, onChange, form }: MoneyProps) {
       </List>
       {onChange ? form : <HelpNote tone="info" text={PAYOUT_CALL_TEXT} testID="r4-payout-help" />}
 
-      <Card variant="soft" gap={6} testID="r4-tax">
+      <Part gap={4} testID="r4-tax">
         <Txt v="small" w={700}>Tax</Txt>
         <Txt v="tiny" muted>
           If your total for the year crosses the income-tax limit, Laboura deducts TDS and asks for your PAN. You get the certificate from Laboura.
         </Txt>
-      </Card>
+      </Part>
     </>
   );
 }
@@ -190,11 +175,7 @@ function Money({ earnings, onChange, form }: MoneyProps) {
 function People({ people }: { people: readonly ReferralTrack[] }) {
   if (people.length === 0) {
     return (
-      <Card variant="soft" gap={4}>
-        <Txt v="small" muted testID="r4-people-none">
-          No one yet. People who register with your code or link show here.
-        </Txt>
-      </Card>
+      <EmptyRack line="No one yet. People who register with your code or link show here." testID="r4-people-none" />
     );
   }
   return (
@@ -282,6 +263,6 @@ export default function LiveR4Payouts() {
 }
 
 const styles = StyleSheet.create({
-  box: { flexGrow: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, justifyContent: 'space-between' },
+  money: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 28, rowGap: 10 },
   link: { paddingVertical: 12, paddingLeft: 10 },
 });

@@ -5,7 +5,8 @@ import { queryKeys } from '@/api/queryClient';
 import { rupees } from '@/lib/money';
 import { t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Screen, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, Header, Hero, Li, List, Pill, Screen, Txt, type Tone } from '../ui';
+import { Saying } from './stamp';
 import { ErrorBody, LoadingBody } from './accountParts';
 import { PartnerCard, usePartnerDetails, waitingPaise } from './designPartner';
 import { HelpNote, PAUSED_TEXT, PAYOUT_CALL_TEXT, checksDone, checksLeftHere, partnerChecks, rewardOf, usePartner, type PartnerCheck } from './partnerParts';
@@ -47,7 +48,7 @@ export default function LiveR5Ready() {
           title={allDone ? 'All set' : 'Before you can be paid'}
           progress={home ? Math.round((done / checks.length) * 100) : undefined}
           right={
-            <Txt v="tiny" w={600} color={C.white} onPress={() => nav.go('X2Help')} style={{ paddingVertical: 12 }} testID="r5-help">
+            <Txt v="link" onPress={() => nav.go('X2Help')} style={{ paddingVertical: 12 }} testID="r5-help">
               Need help?
             </Txt>
           }
@@ -61,39 +62,28 @@ export default function LiveR5Ready() {
           {home.paused ? <HelpNote tone="warn" text={PAUSED_TEXT} testID="r5-paused" /> : null}
           {allDone ? (
             <>
-              <View testID="r5-status">
-                <Col gap={4} style={{ alignItems: 'center' }}>
-                  <Txt v="big" center>Your four checks are done</Txt>
-                  <Txt v="note" center>
-                    {waiting > 0
-                      ? t2('{amount} is waiting. It reaches you after Laboura approves it.', { amount: rupees(waiting) })
-                      : 'Laboura has your partner terms, photo, ID check and payout details.'}
-                  </Txt>
-                </Col>
-              </View>
+              <Saying
+                title="Your four checks are done"
+                line={waiting > 0 ? t2('{amount} is waiting. It reaches you after Laboura approves it.', { amount: rupees(waiting) }) : 'Laboura has your partner terms, photo, ID check and payout details.'}
+                testID="r5-status"
+              />
               <View testID="r5-card">
                 <PartnerCard name={details?.name ?? partner.profile.displayName} code={home.code ?? partner.profile.code} role={details?.role} area={details?.area} reward={rewardOf(home)} home={home} />
               </View>
             </>
           ) : (
-            <Card variant="focus" gap={8} testID="r5-status">
+            <Hero gap={8} testID="r5-status">
               <Pill tone="orange">{t2('{n} still waiting', { n: checks.length - done })}</Pill>
-              <Txt v="h2">{waiting > 0 ? t2('{amount} is waiting for you', { amount: rupees(waiting) }) : 'Some checks are still waiting'}</Txt>
-              <Txt v="small" muted>Laboura needs all four before it can pay you. You can still share your code and link.</Txt>
-            </Card>
+              <Txt v="title" size={24}>{waiting > 0 ? t2('{amount} is waiting for you', { amount: rupees(waiting) }) : 'Some checks are still waiting'}</Txt>
+              <Txt v="hs">Laboura needs all four before it can pay you. You can still share your code and link.</Txt>
+            </Hero>
           )}
           <List>
             {checks.map((check, i) => {
               const pill = checkPill(check);
-              const tone: Tone = check.state === 'done' ? 'green' : 'blue';
               return (
                 <Li
                   key={check.key}
-                  left={
-                    <Tile small tone={tone}>
-                      {check.state === 'done' ? <Icon d={ic.check} size={18} color={tileFg(tone)} sw={3} /> : String(i + 1)}
-                    </Tile>
-                  }
                   title={check.title}
                   sub={check.why}
                   right={<Pill tone={pill.tone}>{pill.words}</Pill>}
@@ -106,7 +96,7 @@ export default function LiveR5Ready() {
           {allDone ? null : (
             <>
               {checksLeftHere(home) ? <Btn label="Do my checks now" onPress={() => nav.go('J9Verify', { for: 'referral_partner' })} testID="r5-do" /> : null}
-              {payoutHere ? <Note tone="info">You add your payout details under Payouts.</Note> : <HelpNote tone="info" text={PAYOUT_CALL_TEXT} testID="r5-payout-help" />}
+              {payoutHere ? <Txt v="small" muted>You add your payout details under Payouts.</Txt> : <HelpNote tone="info" text={PAYOUT_CALL_TEXT} testID="r5-payout-help" />}
             </>
           )}
           <Txt v="note">Your own code never pays you for yourself.</Txt>

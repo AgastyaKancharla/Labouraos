@@ -69,9 +69,10 @@ describe('connected business set-up (LiveB8Setup)', () => {
     expect(screen.getByTestId('b8-sign-note')).toHaveTextContent(/Nothing is paid in these steps/);
     await fireEvent.press(screen.getByTestId('b8-sign'));
     expect(router.push).toHaveBeenCalledWith('/v2/J9Verify?for=business');
-    expect(screen.getByTestId('b8-draft-v-1')).toHaveTextContent(/Cook.*Not live yet.*₹18,000 to ₹22,000 a month.*Needs 2 people.*No one can see it/);
+    expect(screen.getByTestId('b8-draft-v-1')).toHaveTextContent(/Not live yet.*Cook.*₹18,000 to ₹22,000 a month.*Needs 2 people/);
+    expect(screen.getByText(/No one can see it/)).toBeTruthy();
     // Not approved yet, so a confirmed vacancy is not called open.
-    expect(await screen.findByTestId('b8-vac-v-1')).toHaveTextContent(/Housekeeping.*Confirmed.*₹17,000 to ₹19,000 a month.*Needs 2 people/);
+    expect(await screen.findByTestId('b8-vac-v-1')).toHaveTextContent(/Confirmed.*Housekeeping.*₹17,000 to ₹19,000 a month.*Needs 2 people/);
     expect(screen.queryByText(/steps done/)).toBeNull();
     expect(screen.queryByText(/approval|Team Lead/i)).toBeNull();
     expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
@@ -327,7 +328,8 @@ describe('before the first interview (paid interviews switched on)', () => {
     const home = async () => bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' }, vacancies: [] });
     const config = async () => ({ ...(await configWith(true)()), ...(await on()) });
     await show(fakeApi({ ...base, home, config, shopCheck: async () => shop(), peopleCounts: async () => [{ vacancyId: 'v-1', suit: 3, theyInterested: 1, youInterested: 0, both: 0 }] }));
-    await waitFor(() => expect(screen.getByTestId('b8-vac-v-1')).toHaveTextContent(/Housekeeping.*Live.*3 people suit it · 1 wants this job.*See people/));
+    await waitFor(() => expect(screen.getByTestId('b8-vac-v-1')).toHaveTextContent(/Live.*Housekeeping.*3 people suit it · 1 wants this job/));
+    expect(screen.getByTestId('b8-vac-people-v-1')).toHaveTextContent('See people');
     await fireEvent.press(screen.getByTestId('b8-vac-people-v-1'));
     expect(router.push).toHaveBeenLastCalledWith('/v2/B3People?vacancyId=v-1');
   });
