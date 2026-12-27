@@ -750,6 +750,19 @@ export default function LiveS2Login() {
       header={
         <Header back onBack={back} kicker={returning ? 'Log in' : t2('Step {n} of {total}', { n: place, total })} title={TITLES[step]} progress={returning ? undefined : Math.round((place * 100) / total)} />
       }
+      // The button stays in sight on a small phone with big letters: under the keys and the tick it was out of view.
+      footer={
+        step === 'create_pin' ? (
+        <>
+          {problem}
+          {first === null ? (
+            <Btn label="Continue" onPress={keepFirst} disabled={pin.length !== 4} testID="s2-pin-continue" />
+          ) : (
+            <Btn label={busy ? 'Please wait' : 'Save PIN'} onPress={create} disabled={pin.length !== 4 || busy} testID="s2-pin-save" />
+          )}
+        </>
+        ) : undefined
+      }
     >
       {step === 'kind' ? (
         <>
@@ -916,12 +929,6 @@ export default function LiveS2Login() {
                 Read the privacy policy
               </Txt>
             </>
-          )}
-          {problem}
-          {first === null ? (
-            <Btn label="Continue" onPress={keepFirst} disabled={pin.length !== 4} testID="s2-pin-continue" />
-          ) : (
-            <Btn label={busy ? 'Please wait' : 'Save PIN'} onPress={create} disabled={pin.length !== 4 || busy} testID="s2-pin-save" />
           )}
           {otherNumber}
         </>

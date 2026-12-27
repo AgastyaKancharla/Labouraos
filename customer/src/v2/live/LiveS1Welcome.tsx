@@ -73,8 +73,8 @@ export default function LiveS1Welcome() {
   const [have, logIn] = t2('I already have an account · Log in').split(' · ');
 
   return (
-    <View style={[styles.app, { paddingBottom: insets.bottom }]} testID="live-s1-welcome">
-      <FitScroll style={styles.fill} contentStyle={[styles.page, { paddingTop: insets.top + 8 }]} grow testID="s1-body">
+    <View style={[styles.app, { paddingTop: insets.top, paddingBottom: insets.bottom }]} testID="live-s1-welcome">
+      <FitScroll style={styles.fill} contentStyle={[styles.page, { paddingTop: 8 }]} grow testID="s1-body">
         {step === 'welcome' ? (
           <Pressable onPress={() => setStep('lang')} accessibilityRole="button" testID="s1-change-lang" style={styles.change}>
             <Txt v="link">{t2('Language: {language} · change', { language: name })}</Txt>
@@ -123,8 +123,6 @@ export default function LiveS1Welcome() {
             <Text style={styles.saved} testID="s1-lang-note">
               {t2In(current, 'Your choice is saved on this phone.')}
             </Text>
-            <View style={styles.spacer} />
-            <Btn label={t2In(current, 'Continue')} size="lg" onPress={keep} testID="s1-continue" />
           </>
         ) : (
           <>
@@ -167,6 +165,12 @@ export default function LiveS1Welcome() {
           </>
         )}
       </FitScroll>
+      {/* Always in sight, also on a small phone with big letters. */}
+      {step === 'lang' ? (
+        <View style={styles.bar}>
+          <Btn label={t2In(current, 'Continue')} size="lg" onPress={keep} testID="s1-continue" />
+        </View>
+      ) : null}
       <HowItWorks visible={film} lang={filmIn} onClose={() => setFilm(false)} />
     </View>
   );
@@ -175,6 +179,7 @@ export default function LiveS1Welcome() {
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: C.white },
   fill: { flex: 1 },
+  bar: { backgroundColor: C.white, borderTopWidth: 2, borderTopColor: C.navy, paddingVertical: 12, paddingHorizontal: 16 },
   page: { paddingHorizontal: 16, paddingBottom: 20 },
   change: { minHeight: 48, alignSelf: 'flex-end', justifyContent: 'center' },
   brand: { fontFamily: fonts.body700, fontSize: 38, lineHeight: 46, color: C.navy },
