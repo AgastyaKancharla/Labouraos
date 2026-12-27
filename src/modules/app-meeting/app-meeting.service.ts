@@ -802,8 +802,9 @@ export class AppMeetingService {
   }
 
   /**
-   * Staff give a position fee back by hand (Finance or the CEO, always with a written reason). There is no automatic rule for
-   * it: a business that paid and got no interview picks its next person on the same payment. The refund waits in Refunds and is
+   * Staff give a position fee back by hand (Finance or the CEO, always with a written reason). The agreement
+   * (clause 7.0, owner 27 Dec 2026) promises it when no interview took place within 30 days of the payment; until then the
+   * business picks its next person on the same payment. The refund waits in Refunds and is
    * paid like every other one; the position closes at once, so it cannot be used and refunded.
    */
   async refundPosition(actor: { id: string }, body: { paymentCode?: unknown; reason?: unknown }) {

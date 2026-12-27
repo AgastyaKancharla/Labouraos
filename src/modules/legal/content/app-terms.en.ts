@@ -74,7 +74,7 @@ export const BUSINESS_APP_CHANGES: readonly SentenceChange[] = [
   {
     where: 'summary',
     from: '**Pay the {{feePercent}}% when you select** a candidate, within **{{paymentDueHours}} hours** of the payment link, by UPI to Laboura\'s company account. The joining date is confirmed only after your payment reaches our bank.',
-    to: "**Both plans are paid in full before the interview is fixed**, by UPI to Laboura's company account. If the person does not come, one more interview for that position is free.",
+    to: "**Both plans are paid in full before the interview is fixed**, by UPI to Laboura's company account. If the person does not come, one more interview for that position is free. If no interview happens within 30 days of your payment, you get the full amount back.",
   },
   { where: 'summary', from: 'You can add it to a {{firstHireFee}} first hire while that worker is still with you.', to: 'The {{firstHireFee}} plan has no guarantee.' },
   {
@@ -88,6 +88,7 @@ export const BUSINESS_APP_CHANGES: readonly SentenceChange[] = [
 - **With replacement, {{feePercent}}% of one month's salary{{gstWords}}**, worked out from the highest monthly pay in your vacancy and paid in full before the first interview: up to **{{fullPlanPeople}} people** for that position, one after the other, and the guarantee in clause 10.
 - **The person has {{seekerPayHours}} hours** to take the interview. If they do not, your payment stays valid for this position and you choose someone else.
 - **If the person does not come** to the interview, {{freeRebookings}} more interview for that position is free.
+- **Money back:** if you paid for a position and no interview takes place for it within **30 days of your payment**, Laboura gives the full amount back, GST included. Ask under Contact in the app, or call us. A person (Finance or the CEO) approves it, and the position then closes.
 - **After the interview** you and the person each say Selected or Not selected. Selected closes the position. Until you answer, you cannot open the next person for it. If the two answers differ, Laboura checks with both first.`,
   },
   { where: 'body', paragraph: true, from: '7.0A **Your first hire with the guarantee.**', to: '7.0A **Before your first payment** in the app, Laboura makes sure that your shop is real: a live photo taken at the shop, with the phone\'s location, and its place on Google Maps. If that does not work, Laboura calls you.' },
