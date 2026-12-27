@@ -17,6 +17,7 @@ import { CustomerProfileDetailsService } from './customer-profile-details.servic
 import { CustomerPermissionsService } from './customer-permissions.service';
 import { CustomerPhoneChangeService } from './customer-phone-change.service';
 import { CustomerShopSearchService } from './customer-shop-search.service';
+import { CustomerSelfDeletionService } from './customer-self-deletion.service';
 
 type Body_ = Record<string, unknown>;
 
@@ -41,6 +42,7 @@ export class CustomerAppController {
     private readonly phoneChange: CustomerPhoneChangeService,
     private readonly permissions: CustomerPermissionsService,
     private readonly shops: CustomerShopSearchService,
+    private readonly selfDeletion: CustomerSelfDeletionService,
   ) {}
 
   /** "Edit my details" (owner, 6 Dec 2026): the profile's own details and which are locked, and why. */
@@ -383,6 +385,16 @@ export class CustomerAppController {
   @CustomerRoute()
   cancelDeletion(@CurrentCustomer() me: CustomerPrincipal) {
     return this.requests.cancelDeletion(me.accountId);
+  }
+
+  /** Delete at once: 200 done, or 202 when it stopped part-way and the team finishes it. */
+  @Post('me/deletion/now')
+  @HttpCode(200)
+  @CustomerRoute()
+  async deleteNow(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_, @Res({ passthrough: true }) res: Response) {
+    const result = await this.selfDeletion.deleteNow(me.accountId, me.sessionId, body ?? {});
+    if (result.status === 'in_progress') res.status(202);
+    return result;
   }
 
   @Post('me/deletion')

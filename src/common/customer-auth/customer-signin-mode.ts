@@ -44,6 +44,14 @@ export function customerPhoneProven(account: { phone?: string | null; phoneVerif
  */
 export const STAFF_CHECKED_IDENTITY = 'staff_call';
 
+/** The `identities` select that `customerPhoneStaffChecked` reads. */
+export const STAFF_CHECKED_SELECT = { where: { provider: STAFF_CHECKED_IDENTITY }, select: { subject: true } } as const;
+
+/** Staff checked on a call that the account's CURRENT number is this person's. */
+export function customerPhoneStaffChecked(account: { phone?: string | null; identities?: ReadonlyArray<{ subject: string }> } | null | undefined): boolean {
+  return Boolean(account?.phone && account.identities?.some((i) => i.subject === account.phone));
+}
+
 /**
  * PIN sign-in asks for a WhatsApp code once, before the PIN is set (CEO switch app_signup_code, off by default).
  * Never in `otp` mode, where every sign-in is a code already. A failed read throws: it is not taken as "off",
