@@ -43,7 +43,7 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     prisma as never,
     { now: () => now } as never,
     {} as never,
-    { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY) } as never,
+    { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY), firstPaymentPrices: jest.fn().mockResolvedValue([9900]) } as never,
     journey as never,
   );
   const profile = { id: 'p1', accountId: 'a1', kind: 'job_seeker' as const, role: 'self', jobSeekerId: 'js1', businessId: null, branchId: null, referralId: null };
@@ -86,7 +86,7 @@ describe('Job seeker Home: no business before the interview is booked', () => {
       prisma as never,
       { now: () => now } as never,
       {} as never,
-      { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY) } as never,
+      { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY), firstPaymentPrices: jest.fn().mockResolvedValue([9900]) } as never,
       journey as never,
     );
     (withPhotos as unknown as { candidatePhotos: unknown }).candidatePhotos = { signedUrl };
@@ -220,7 +220,7 @@ describe('Referral partner Home: the financial year starts at midnight IST on 1 
       prisma as never,
       { now: () => now } as never,
       {} as never,
-      { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY) } as never,
+      { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY), firstPaymentPrices: jest.fn().mockResolvedValue([9900]) } as never,
       {} as never,
     );
     const profile = { id: 'p2', accountId: 'a2', kind: 'referral' as const, role: 'self', jobSeekerId: null, businessId: null, branchId: null, referralId: 'rf1' };
