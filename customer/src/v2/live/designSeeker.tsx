@@ -396,7 +396,7 @@ export function JobFoundHero({ profileId }: { profileId: string }) {
   const title = [job.trade ? t2(job.trade) : null, job.business ? asTyped(job.business) : null].filter(Boolean).join(' · ');
   return (
     <View testID="j2-joined">
-      <Hero tone="good">
+      <Hero>
         <Pill tone="white">You got the job</Pill>
         <Txt color={C.white} size={22} style={{ fontFamily: fonts.display800 }}>{title || 'You have a job'}</Txt>
         {job.joiningDate || job.salaryPaise ? (
@@ -430,7 +430,7 @@ export function RefundPart({ refund }: { refund: NonNullable<JobSeekerHome['refu
   const sending = refund.status === 'with_finance';
   return (
     <View style={{ gap: 14 }} testID="j2-refund">
-      <Hero tone="calm">
+      <Hero>
         <Pill tone="white">Refund</Pill>
         <Txt color={C.white} size={21} style={{ fontFamily: fonts.display800 }}>{t2(paid ? 'Your {amount} is paid back' : 'Your {amount} is coming back', { amount })}</Txt>
         <Txt v="hs">{paid ? 'Look for it in your bank or UPI app.' : 'We check once, then our finance team sends it to you.'}</Txt>

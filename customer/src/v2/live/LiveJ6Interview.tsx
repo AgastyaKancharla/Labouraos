@@ -71,7 +71,7 @@ function ResultPart({ e }: { e: JourneyEntry }) {
   if (e.result === 'selected') {
     return (
       <View testID="j6-result">
-        <Hero tone="good" gap={12}>
+        <Hero gap={12}>
           <Pill tone="white">Result</Pill>
           <Txt v="big" size={24} color={C.white}>You are selected</Txt>
           {e.joiningDate || e.selectedSalaryPaise ? (

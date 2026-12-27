@@ -71,13 +71,15 @@ export const swoosh = {
  * family so Android never fakes bold.
  */
 export const fonts = {
-  display600: 'Sora_600SemiBold',
-  display700: 'Sora_700Bold',
-  display800: 'Sora_800ExtraBold',
-  body400: 'IBMPlexSans_400Regular',
-  body500: 'IBMPlexSans_500Medium',
-  body600: 'IBMPlexSans_600SemiBold',
-  body700: 'IBMPlexSans_700Bold',
+  /** Painted on boards and plates: the work, a person's name, a page's name. Narrow and very bold. */
+  display800: 'LabouraBoard',
+  /** Numbers, pay and short labels. Narrow and bold. */
+  display700: 'LabouraSign',
+  display600: 'LabouraSign',
+  body400: 'LabouraTextMedium',
+  body500: 'LabouraTextMedium',
+  body600: 'LabouraTextSemiBold',
+  body700: 'LabouraTextBold',
 } as const;
 
 export const fontSize = {

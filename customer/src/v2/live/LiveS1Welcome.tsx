@@ -12,7 +12,7 @@ import { SPOKEN_LANGUAGES, t2, t2In, tallScript, v2Speaks } from '../i18n';
 import { rich } from '../i18n/rich';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { Btn, C, Col, Grid, Icon, Logo, NOTE_FG, Note, Row, Swoosh, Tile, Txt, ic } from '../ui';
+import { Btn, C, Col, Grid, Icon, Logo, NOTE_FG, Note, Row, Tile, Txt, ic } from '../ui';
 import { useJobsAndPeople } from './interestParts';
 
 /** The three promises of the design's welcome page (the same words as the film "How Laboura works"). */
@@ -78,7 +78,6 @@ export default function LiveS1Welcome() {
           <Text style={styles.brand}>Laboura</Text>
         </Row>
         <View style={styles.stripe}>
-          <Swoosh />
         </View>
         {out ? (
           <Note tone="info">

@@ -4,7 +4,7 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { useNow } from '@/lib/useNow';
 import { t2 } from '../i18n';
-import { Btn, Col, Header, Note, NOTE_FG, Screen, Seg, Tabs, Txt, ic } from '../ui';
+import { Btn, Col, Header, Note, NOTE_FG, Screen, Seg, Tabs, Txt } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { CalmCard, InterviewCard } from './designBusiness';
 import { Matches, businessTab, interviewTold, useMatches, type BizTab } from './matchParts';
@@ -56,7 +56,7 @@ export default function LiveB5Hiring() {
       {!failed && (!biz || (meetings && list.isLoading)) ? <LoadingBody /> : null}
       {!failed && biz && !(meetings && list.isLoading) ? (
         nothing ? (
-          <CalmCard d={ic.cal} title="No one has said yes yet" body={meetings ? 'Tap Interested on people you like. When they say yes too, they show here.' : 'When an interview is fixed, its day and time show here.'} testID="b5-none">
+          <CalmCard title="No one has said yes yet" body={meetings ? 'Tap Interested on people you like. When they say yes too, they show here.' : 'When an interview is fixed, its day and time show here.'} testID="b5-none">
             <Btn label="See people" block to="B3People" testID="b5-people" />
           </CalmCard>
         ) : (
@@ -74,7 +74,7 @@ export default function LiveB5Hiring() {
                 <AskForCall profileId={profileId} topic="interview" testID="b5-call" />
               </Col>
             ) : null}
-            {count(tab) === 0 ? <CalmCard d={tab === 'done' ? ic.check : ic.cal} title={tab === 'todo' ? 'Nothing to do now' : tab === 'coming' ? 'No interview is coming' : 'Nothing done yet'} testID={`b5-empty-${tab}`} /> : null}
+            {count(tab) === 0 ? <CalmCard title={tab === 'todo' ? 'Nothing to do now' : tab === 'coming' ? 'No interview is coming' : 'Nothing done yet'} testID={`b5-empty-${tab}`} /> : null}
           </>
         )
       ) : null}

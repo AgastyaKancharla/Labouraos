@@ -73,14 +73,14 @@ function SampleJ6Interview() {
         </Hero>
       ) : null}
       {arrived ? (
-        <Hero tone="good" gap={8}>
+        <Hero gap={8}>
           <Pill tone="white">{"You're here"}</Pill>
           <Txt v="big" color={C.white}>Checked in at 10:46 am</Txt>
           <Txt v="hs">All the best, Ravi. The shop tells us the result by 8 pm today.</Txt>
         </Hero>
       ) : null}
       {after ? (
-        <Hero tone="good" gap={12}>
+        <Hero gap={12}>
           <Pill tone="white">Result</Pill>
           <Txt v="big" size={24} color={C.white}>{"You're selected"}</Txt>
           <Row gap={10} align="stretch">

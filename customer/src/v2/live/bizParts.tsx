@@ -15,8 +15,9 @@ import { useSignInMode } from '@/screens/shared/useSignInMode';
 import { asTyped, t2 } from '../i18n';
 import { formatDateKey, formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { rich } from '../i18n/rich';
+import { Board, BoardTop, Word } from '../board';
 import { useNav } from '../nav';
-import { Btn, C, Card, Chip, Col, Grid, Icon, Input, NOTE_FG, Need, Note, Num, Row, Seg, Stepper, Tick, Tile, Txt, ic, tileFg, type Tone } from '../ui';
+import { Btn, C, Card, Chip, Col, Grid, Input, NOTE_FG, Need, Note, Num, Row, Seg, Stepper, Tick, Txt, type Tone } from '../ui';
 import { LoadingBody, PAY_OFF_TEXT } from './accountParts';
 import { STARTS, startChoiceOf, startDate } from './jobSeekerForm';
 import { useMeetingsOn, usePaySwitch } from './payParts';
@@ -58,18 +59,15 @@ export function shownStatus(status: VacancyStatus, home: BusinessHome | null, me
 export function NotLiveYet({ trade, testID }: { trade: string | null; testID: string }) {
   const nav = useNav();
   return (
-    <Card variant="focus" tone="due" gap={14} testID={testID}>
-      <Row gap={12} align="flex-start">
-        <Tile tone="orange">
-          <Icon d={ic.lock} size={22} color={tileFg('orange')} sw={2} />
-        </Tile>
-        <Col gap={4} grow>
-          <Txt v="title">{trade ? t2('Your {work} vacancy is not live yet', { work: t2(trade) }) : 'Your vacancies are not live yet'}</Txt>
-          <Txt v="small" muted>No one can see it. Make it live to find people.</Txt>
-        </Col>
-      </Row>
-      <Btn label="Make it live" size="lg" onPress={() => nav.go('B8Setup', { open: '1' })} testID={`${testID}-go`} />
-    </Card>
+    <Col gap={6} testID={testID}>
+      <Board tone="unlit">
+        <BoardTop label="Wanted" live={false} />
+        <Word tone="unlit" size={76} style={{ marginTop: 6 }}>{t2(trade || 'Vacancy')}</Word>
+      </Board>
+      <Txt v="title" size={24} style={{ marginTop: 8 }}>{trade ? t2('Your {work} vacancy is not live yet', { work: t2(trade) }) : 'Your vacancies are not live yet'}</Txt>
+      <Txt>No one can see it. Make it live to find people.</Txt>
+      <Btn label="Make it live" onPress={() => nav.go('B8Setup', { open: '1' })} style={{ marginTop: 8 }} testID={`${testID}-go`} />
+    </Col>
   );
 }
 

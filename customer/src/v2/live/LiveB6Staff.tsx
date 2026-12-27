@@ -14,7 +14,7 @@ import { formatDateKey, formatDayIst } from '../i18n/format';
 import { Bar, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Stat, Step, Tabs, Txt, ic, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import { PaySoon, bizProblem, type Translate } from './bizParts';
-import { CalmCard, Face, IconTile, Ring } from './designBusiness';
+import { CalmCard, IconTile } from './designBusiness';
 import { usePaySwitch } from './payParts';
 
 /**
@@ -283,7 +283,6 @@ export default function LiveB6Staff() {
         }
       >
         <Card row>
-          <Face name={reportFor.firstName} w={52} h={52} radius={26} />
           <Col gap={2} grow>
             <Txt v="h2">{asTyped(name)}</Txt>
             <Txt v="tiny" muted>
@@ -374,7 +373,7 @@ export default function LiveB6Staff() {
             </Note>
           ) : null}
           {list.length === 0 ? (
-            <CalmCard d={ic.users} title="No staff hired through Laboura yet. Once someone joins, they show here." testID="b6-none" />
+            <CalmCard title="No staff hired through Laboura yet. Once someone joins, they show here." testID="b6-none" />
           ) : (
             <View testID="b6-summary">
               <Row gap={10} align="stretch">
@@ -406,9 +405,6 @@ export default function LiveB6Staff() {
             return (
               <Card key={s.placementId} gap={14} testID={`b6-staff-${s.placementId}`}>
                 <Row gap={14} align="flex-start">
-                  <Ring size={74} edge={5} color={s.claim ? C.orange : g ? C.green : C.inputLine}>
-                    <Face name={s.firstName} w={52} h={52} radius={26} />
-                  </Ring>
                   <Col gap={4} grow>
                     <Row wrap gap={6} style={{ justifyContent: 'space-between' }}>
                       <Txt v="h2" style={{ flexShrink: 1 }}>

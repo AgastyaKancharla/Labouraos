@@ -1,27 +1,30 @@
+import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
+import type { SuitablePerson } from '@/api/interest';
 import { queryKeys } from '@/api/queryClient';
 import type { BusinessHome } from '@/api/types';
 import { v3bQueryKeys, type StaffMember } from '@/api/v3b';
-import { useUnreadCount } from '@/push/unread';
 import { useNow } from '@/lib/useNow';
 import { useSupport } from '@/screens/shared/useSupport';
 import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Btn, C, Card, Col, Header, Icon, IconBtn, Li, List, Pill, Row, Screen, Sec, Tabs, Txt, ic, type Tone } from '../ui';
+import { Btn, Col, Hero, Pill, Screen, Sec, Tabs, Txt, type Tone } from '../ui';
+import { Name, Rack, RateLink, Slat } from '../board';
 import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, isBusinessOwner, useMyProfile } from './accountParts';
-import { BizCard, Face, IconTile, InterviewCard, Ring, RowCard, VacancyCard, isOver, pic, useBusinessFacts, vacancyRows } from './designBusiness';
+import { BoardRow, InterviewCard, PersonNumbers, VacancyBoard, isOver, useBusinessFacts, vacancyRows } from './designBusiness';
 import { RESULT_DUE, homeNext, type NextStep } from './homeNext';
-import { useJobsAndPeople, usePeopleCounts } from './interestParts';
+import { HomeTop } from './homeTop';
+import { distanceWords, personTitle, useJobsAndPeople, usePeopleCounts, useSuitablePeople, yearsWords } from './interestParts';
 import { guaranteeLine } from './LiveB6Staff';
 import { fixedNext, interviewTold, useMatches } from './matchParts';
 import { useMeetingsOn } from './payParts';
-import { ShopNews, useShopCheck } from './shopParts';
+import { ShopNews } from './shopParts';
 
 /**
- * The business home, connected to Laboura's server (GET /me/profiles/:id/home) and drawn as the approved design: the
- * business card in the header, the one thing to do next (homeNext), the vacancies with how many people they have, the
- * interviews, the staff and Laboura's help. It is the normal home from the first minute after sign-up
+ * The business home, connected to Laboura's server (GET /me/profiles/:id/home) and drawn as the approved design
+ * (the Wanted Board, owner, 27 Dec 2026): the vacancy is a hanging board, what needs an answer is the navy plate under it with
+ * the page's one gold button (homeNext), then two more people, the interviews, the staff and the ways on. It is the normal home from the first minute after sign-up
  * (owner, 25 Dec 2026: no status card in the way, and no call button; the call-back is under Help). A business on hold
  * or paused is told so at the top. The vacancies' own pages and counts come from GET …/hiring, the staff from
  * GET …/staff and the card's address from GET …/details: when one of them does not come, only its part is left out.
@@ -52,46 +55,47 @@ export function businessStatus(home: BusinessHome): HomeStatus {
   };
 }
 
-/** The one thing to do next. Everything under it is plain, so nobody has to choose between cards that shout. */
-function NextCard({ step }: { step: NextStep }) {
+/** The one thing to do next: the only gold button on the page. What needs an answer is a navy plate; a board that is not lit has its words and button under it. */
+function NextPlate({ step }: { step: NextStep }) {
   const nav = useNav();
   const tabs = ['B3People', 'B5Hiring'];
   const go = () => (tabs.includes(step.to) ? nav.replace(step.to, step.params) : nav.go(step.to, step.params));
+  if (step.key === 'draft' || step.key === 'add' || step.button === null) {
+    return (
+      <Col gap={6} style={{ paddingTop: 2 }} testID={`b2-next-${step.key}`}>
+        <Txt v="title" size={24}>{step.title}</Txt>
+        {step.line ? <Txt>{step.line}</Txt> : null}
+        {step.button ? <Btn label={step.button} onPress={go} style={{ marginTop: 8 }} testID="b2-next" /> : null}
+      </Col>
+    );
+  }
   return (
-    <Card variant="focus" tone={step.tone === 'orange' ? 'due' : step.tone === 'green' ? 'good' : undefined} gap={14} testID={`b2-next-${step.key}`}>
-      <Row gap={12} align="flex-start">
-        <IconTile d={step.icon} tone={step.tone} />
-        <Col gap={4} grow>
-          <Txt v="title">{step.title}</Txt>
-          {step.line ? <Txt v="small" muted>{step.line}</Txt> : null}
-        </Col>
-      </Row>
-      {step.button ? <Btn label={step.button} size="lg" onPress={go} testID="b2-next" /> : null}
-    </Card>
+    <Hero gap={10} testID={`b2-next-${step.key}`}>
+      {step.tone === 'orange' ? <Pill tone="orange">Needs you now</Pill> : null}
+      <Name size={38}>{t2(step.title)}</Name>
+      {step.line ? <Txt muted>{step.line}</Txt> : null}
+      <Btn label={step.button} onPress={go} style={{ marginTop: 4 }} testID="b2-next" />
+    </Hero>
   );
 }
 
-/** One person who works here through Laboura: the days of the guarantee in the ring, when the server counts them. */
-function StaffCard({ member, onPress }: { member: StaffMember; onPress: () => void }) {
-  const g = member.guarantee;
-  const name = member.firstName ? asTyped(member.firstName) : t2('A person');
-  const line = guaranteeLine(member);
+/** One person who wants the job, or suits it, waiting under the board: the name painted big, three numbers, one button. */
+function PersonPlate({ person, onOpen }: { person: SuitablePerson; onOpen: () => void }) {
   return (
-    <Card row onPress={onPress} testID={`b2-staff-${member.placementId}`}>
-      {g && g.plan === 'guarantee' && g.day !== null && !member.guaranteeEnded ? (
-        <Ring size={56} edge={6} color={C.green}>
-          <Txt v="cap" w={700}>{`${Math.max(0, Math.min(g.day, g.of))}/${g.of}`}</Txt>
-        </Ring>
-      ) : (
-        <Face name={member.firstName} w={56} h={56} radius={28} />
-      )}
-      <Col gap={4} grow>
-        <Txt v="small" w={700}>{[name, member.trade ? t2(member.trade) : null].filter(Boolean).join(' · ')}</Txt>
-        {line ? <Txt v="tiny" muted>{line}</Txt> : null}
-      </Col>
-      <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} />
-    </Card>
+    <Hero gap={10} testID="b2-next-want">
+      <Pill tone="orange">Wants this job</Pill>
+      <Name>{personTitle(person)}</Name>
+      <PersonNumbers person={person} />
+      <Btn label="See this person" onPress={onOpen} style={{ marginTop: 4 }} testID="b2-next" />
+    </Hero>
   );
+}
+
+/** One person who works here through Laboura, with the days of the guarantee when the server counts them. */
+function StaffSlat({ member, onPress }: { member: StaffMember; onPress: () => void }) {
+  const name = member.firstName ? asTyped(member.firstName) : t2('A person');
+  const line = [member.trade ? t2(member.trade) : null, guaranteeLine(member)].filter(Boolean).join(' · ');
+  return <Slat title={name} line={line || null} onPress={onPress} testID={`b2-staff-${member.placementId}`} />;
 }
 
 export default function LiveB2Home() {
@@ -101,7 +105,6 @@ export default function LiveB2Home() {
   const people = useJobsAndPeople();
   const meetings = useMeetingsOn();
   const phone = useSupport().phone;
-  const unread = useUnreadCount();
   const profileId = mine.profile?.id ?? '';
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId });
   const data = home.data?.kind === 'business' ? home.data : null;
@@ -109,7 +112,6 @@ export default function LiveB2Home() {
   const placed = data !== null && data.counts.workersPlaced + data.counts.placements > 0;
   const staff = useQuery({ queryKey: v3bQueryKeys.staff(profileId), queryFn: () => api.staff(profileId), enabled: placed });
   const facts = useBusinessFacts(profileId);
-  const shop = useShopCheck(profileId);
   const { matches } = useMatches(profileId);
   const counts = usePeopleCounts(profileId, people === 'on');
   const now = useNow();
@@ -125,8 +127,6 @@ export default function LiveB2Home() {
   const active = rows.filter((row) => !isOver(row));
   const open = active.filter((row) => row.status === 'open');
   const drafts = active.filter((row) => row.status === 'draft' || row.status === 'awaiting_otp');
-  const signed = data?.tracker.agreement === 'signed';
-  const photoDue = data !== null && data.tracker.approval !== 'approved' && (meetings ? shop.data?.state === 'photo' && shop.data.canDo : !signed && owner);
 
   // The nearest interview of a match is told above, in what is happening now: it is not said twice.
   const fixed = fixedNext(matches);
@@ -147,41 +147,23 @@ export default function LiveB2Home() {
   const toHiring = () => nav.go('B5Hiring');
   const toStaff = () => nav.go('B6Staff');
 
+  // The board of the step comes first: what the page asks for stands right under it.
+  const boards = [...drafts.filter(() => step?.key === 'draft'), ...open, ...active.filter((row) => row.status !== 'open' && !(step?.key === 'draft' && drafts.includes(row)))];
+  const topId = step?.params?.vacancyId ?? null;
+  const ordered = topId ? [...boards].sort((x, y) => Number(y.id === topId) - Number(x.id === topId)) : boards;
+  const front = ordered[0] ?? null;
+  const seen = useSuitablePeople(profileId, front?.status === 'open' && front.id ? front.id : '', people === 'on');
+  const suited = seen.people.filter((p) => p.interest !== 'both').sort((x, y) => Number(y.interest === 'other_side') - Number(x.interest === 'other_side'));
+  const keen = step?.key === 'want' && suited[0]?.interest === 'other_side' ? suited[0] : null;
+  const others = suited.filter((p) => p !== keen);
+  const openPerson = (person: SuitablePerson) => nav.go('B4Candidate', { vacancyId: front?.id ?? '', ref: person.ref });
+  const suitNow = counts?.find((c) => c.vacancyId === front?.id)?.suit ?? seen.first?.total ?? 0;
+
   return (
     <Screen
       testID="b2-home"
       tabs={<Tabs kind="biz" active="home" plain />}
-      header={
-        <Header
-          title="Home"
-          inline
-          right={
-            <>
-              <IconBtn d={ic.help} label="Help" onPress={() => nav.go('X2Help')} />
-              <IconBtn d={ic.bell} label="Alerts" dot={unread > 0} onPress={() => nav.go('X1Alerts')} />
-            </>
-          }
-        >
-          {name ? (
-            <BizCard
-              name={name}
-              code={code}
-              kind={facts.kind}
-              area={facts.area}
-              street={facts.street}
-              verified={data?.tracker.approval === 'approved'}
-              chips={[
-                ...(hiring.data ? [open.length === 0 ? t2('No live vacancy') : t2(open.length === 1 ? '1 live vacancy' : '{n} live vacancies', { n: open.length })] : []),
-                ...(facts.owner ? [`${t2('Owner')}: ${facts.owner}`] : []),
-              ]}
-              photoDue={photoDue}
-              edit={owner ? 'Edit' : undefined}
-              onPress={() => (owner ? nav.go('J2fSalaryNudge', { for: 'business' }) : nav.replace('B7Account'))}
-              testID="b2-card"
-            />
-          ) : null}
-        </Header>
-      }
+      header={<HomeTop name={name ? asTyped(name) : t2('Home')} sub={[facts.area ? asTyped(facts.area) : null, code].filter(Boolean).join(' · ') || null} onPress={() => (owner ? nav.go('J2fSalaryNudge', { for: 'business' }) : nav.replace('B7Account'))} testID="b2-card" />}
     >
       {failed ? <ErrorBody error={failed} onRetry={() => (mine.error ? mine.retry() : void home.refetch())} /> : null}
       {!failed && !status ? <LoadingBody /> : null}
@@ -190,71 +172,68 @@ export default function LiveB2Home() {
           <DeletionCard />
           <TermsChangedCard kind="business" needed={data?.legal?.needsReconsent === true} />
           {stopped ? (
-            <Card variant="focus" tone="due" gap={8} testID="b2-stopped">
+            <Hero gap={8} testID="b2-stopped">
               <Pill tone={status.tone}>{status.pill}</Pill>
-              <Txt v="title">{status.title}</Txt>
-              <Txt v="small" muted>
-                {status.next}
-              </Txt>
-            </Card>
+              <Name size={38}>{t2(status.title)}</Name>
+              <Txt muted>{status.next}</Txt>
+            </Hero>
           ) : null}
 
-          {step ? <NextCard step={step} /> : null}
+          {ordered.length > 0 ? (
+            <BoardRow count={ordered.length}>
+              {ordered.map((row) => (
+                <VacancyBoard
+                  key={row.key}
+                  trade={row.trade}
+                  role={row.role}
+                  openings={row.openings}
+                  pay={row.pay}
+                  status={row.status}
+                  onPress={() => (row.id && row.status !== 'draft' ? nav.go('Q6Vacancy', { vacancyId: row.id }) : nav.go('B8Setup'))}
+                  testID={`b2-vac-${row.key}`}
+                />
+              ))}
+            </BoardRow>
+          ) : null}
+
+          {keen ? <PersonPlate person={keen} onOpen={() => openPerson(keen)} /> : step ? <NextPlate step={step} /> : null}
           {stopped ? null : <ShopNews profileId={profileId} />}
 
-          <Sec title="Your vacancies" link={active.length > 0 ? 'See all' : undefined} onLink={active.length > 0 ? () => nav.go('B8Setup') : undefined} />
-          {active.slice(0, 2).map((row) => (
-            <VacancyCard
-              key={row.key}
-              trade={row.trade}
-              role={row.role}
-              openings={row.openings}
-              pay={null}
-              status={row.status}
-              people={counts?.find((c) => c.vacancyId === row.id) ?? null}
-              onPress={() => (row.id && row.status !== 'draft' ? nav.go('Q6Vacancy', { vacancyId: row.id }) : nav.go('B8Setup'))}
-              testID={`b2-vac-${row.key}`}
-            />
-          ))}
-          <RowCard d={ic.plus} title={active.length > 0 ? 'Add another vacancy' : 'Add a vacancy'} sub="Tell us who you need" onPress={() => nav.go('B8Setup', { add: '1' })} testID="b2-add" />
+          {others.length > 0 ? (
+            <>
+              <Sec title={t2(keen ? '{n} more suit this vacancy' : '{n} suit this vacancy', { n: Math.max(others.length, suitNow - (keen ? 1 : 0)) })} link="See all" onLink={() => nav.replace('B3People', { vacancyId: front?.id ?? '' })} />
+              <Rack>
+                {others.slice(0, 2).map((person) => (
+                  <Slat key={person.ref} title={personTitle(person)} line={[yearsWords(person.yearsExperience), distanceWords(person.distanceKm)].filter(Boolean).join(' · ') || null} onPress={() => openPerson(person)} testID={`b2-person-${person.ref}`} />
+                ))}
+              </Rack>
+            </>
+          ) : null}
 
-          <Sec title="Interviews" />
+          {coming.length > 0 ? <Sec title="Interviews" link="See all" onLink={toHiring} /> : null}
           {coming.slice(0, 2).map((iv) => (
             <InterviewCard key={iv.id} iv={iv} onPress={toHiring} testID={`b2-interview-${iv.id}`} />
           ))}
-          <RowCard
-            d={ic.cal}
-            title={someInterview ? 'Your interviews' : 'No interview yet'}
-            sub={someInterview ? 'To do, coming and done' : 'People who said yes too show here.'}
-            onPress={toHiring}
-            testID="b2-hiring"
-          />
 
-          <Sec title="Your staff" />
-          {working.slice(0, 2).map((member) => (
-            <StaffCard key={member.placementId} member={member} onPress={toStaff} />
-          ))}
-          <RowCard
-            d={ic.user}
-            tone="green"
-            title={working.length > 2 ? t2('All {n} people', { n: working.length }) : 'People you hired through Laboura'}
-            sub={placed ? undefined : 'Once someone joins, they show here.'}
-            onPress={toStaff}
-            testID="b2-staff"
-          />
+          {working.length > 0 ? (
+            <>
+              <Sec title="Your staff" link="See all" onLink={toStaff} />
+              <Rack>
+                {working.slice(0, 2).map((member) => (
+                  <StaffSlat key={member.placementId} member={member} onPress={toStaff} />
+                ))}
+              </Rack>
+            </>
+          ) : null}
 
-          <List>
-            {meetings ? null : <Li left={<IconTile small d={pic.shop} />} title="Your shop and the agreement" sub={status.title} chevron onPress={() => nav.go('B8Setup')} testID="b2-setup" />}
-            <Li
-              left={<IconTile small d={pic.talk} />}
-              title="Talk to Laboura"
-              sub={phone ? [phone, code ? t2('ID {code}', { code }) : null].filter(Boolean).join(' · ') : 'Help, phone and email'}
-              chevron
-              last
-              onPress={() => nav.go('X2Help')}
-              testID="b2-help"
-            />
-          </List>
+          <View style={{ marginTop: 6 }}>
+            {step?.key === 'add' ? null : <RateLink k={active.length > 0 ? 'Add another vacancy' : 'Add a vacancy'} onPress={() => nav.go('B8Setup', { add: '1' })} testID="b2-add" />}
+            {active.length > 1 ? <RateLink k="Your vacancies" v={String(active.length)} onPress={() => nav.go('B8Setup')} testID="b2-vacancies" /> : null}
+            <RateLink k={someInterview ? 'Your interviews' : 'No interview yet'} onPress={toHiring} testID="b2-hiring" />
+            <RateLink k={working.length > 2 ? t2('All {n} people', { n: working.length }) : 'People you hired through Laboura'} onPress={toStaff} testID="b2-staff" />
+            {meetings ? null : <RateLink k="Your shop and the agreement" onPress={() => nav.go('B8Setup')} testID="b2-setup" />}
+            <RateLink k="Talk to Laboura" v={phone ?? undefined} onPress={() => nav.go('X2Help')} testID="b2-help" />
+          </View>
         </>
       ) : null}
     </Screen>

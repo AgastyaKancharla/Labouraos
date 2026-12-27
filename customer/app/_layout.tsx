@@ -28,7 +28,7 @@ export default function RootLayout() {
     return (
       <SafeAreaProvider>
         <View style={styles.flex}>
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
         </View>
       </SafeAreaProvider>
@@ -41,7 +41,7 @@ export default function RootLayout() {
           <AuthProvider>
             {/* Android draws the app behind the keyboard (edge to edge): without this the box being typed in, and the button under it, stay hidden. */}
             <KeyboardAvoidingView behavior="padding" style={styles.flex} testID="keyboard-room">
-              <StatusBar style="light" />
+              <StatusBar style="dark" />
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
               <TestModeBanner />
             </KeyboardAvoidingView>

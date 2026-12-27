@@ -279,7 +279,7 @@ function SampleJ2Home() {
       ) : null}
 
       {stJoined ? (
-        <Hero tone="good" gap={12}>
+        <Hero gap={12}>
           <Pill tone="white">You got the job</Pill>
           <Txt color={C.white} size={22} style={{ fontFamily: fonts.display800 }}>
             Cook at [Shop name]
@@ -295,7 +295,7 @@ function SampleJ2Home() {
 
       {stRefund ? (
         <>
-          <Hero tone="calm" gap={12}>
+          <Hero gap={12}>
             <Pill tone="white">Your 3 jobs did not work out</Pill>
             <Txt color={C.white} size={21} style={{ fontFamily: fonts.display800 }}>
               You chose your ₹499 back

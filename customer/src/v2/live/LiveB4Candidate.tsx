@@ -6,9 +6,10 @@ import { v3bQueryKeys, type VacancyView } from '@/api/v3b';
 import { useI18n } from '@/i18n';
 import { t2, t2Join } from '../i18n';
 import { useParams } from '../nav';
-import { Btn, C, Card, Fact, Header, Icon, Note, Num, Row, Screen, Sec, Txt, ic } from '../ui';
+import { Name } from '../board';
+import { Btn, C, Card, Col, DL, Header, Icon, Note, Num, Row, Screen, Sec, Txt, ic, solid } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
-import { CalmCard, Face, pic, workIcon } from './designBusiness';
+import { CalmCard } from './designBusiness';
 import {
   TeamLooks,
   InterestButtons,
@@ -78,8 +79,16 @@ export default function LiveB4Candidate() {
   const off = feature === 'off' || isFeatureOff(list.error);
   const failed = mine.error ?? (!off && person === null && !looking ? list.error : null);
   const problem = interest.error === null ? null : <ProblemLine text={interestProblem(t, interest.error, 'business')} testID="b4-problem" />;
-  // The person's name stands on the card under it, as in the design.
-  const header = person ? <Header back left={<Txt v="kicker" style={{ flexShrink: 1 }}>For your vacancy</Txt>} /> : <Header back kicker="For your vacancy" title="Person" />;
+  const header = person ? (
+    <Header back plate kicker="For your vacancy">
+      <Col gap={8} style={{ marginTop: 6 }} testID="b4-who">
+        <InterestPill interest={person.interest} side="business" />
+        <Name size={84} header room={320}>{personTitle(person)}</Name>
+      </Col>
+    </Header>
+  ) : (
+    <Header back kicker="For your vacancy" title="Person" />
+  );
   const toPeople = <Btn label="See the people who suit" variant="line" to="B3People" params={vacancyId ? { vacancyId } : undefined} testID="b4-to-people" />;
 
   if (off && !mine.error) {
@@ -93,7 +102,7 @@ export default function LiveB4Candidate() {
   if (!named) {
     return (
       <Screen testID="b4-candidate-live" header={header} footer={toPeople}>
-        <CalmCard d={ic.user} title="Open a person from People for your vacancies to see them here." testID="b4-no-person" />
+        <CalmCard title="Open a person from People for your vacancies to see them here." testID="b4-no-person" />
       </Screen>
     );
   }
@@ -125,7 +134,7 @@ export default function LiveB4Candidate() {
         {first.waiting !== null ? (
           <PeopleWaitingCard waiting={first.waiting} testID="b4-waiting" />
         ) : (
-          <CalmCard d={ic.user} title="This person is not in the list for this vacancy any more." testID="b4-gone" />
+          <CalmCard title="This person is not in the list for this vacancy any more." testID="b4-gone" />
         )}
       </Screen>
     );
@@ -134,15 +143,14 @@ export default function LiveB4Candidate() {
   const years = yearsWords(person.yearsExperience);
   const distance = distanceWords(person.distanceKm);
   const shift = shiftName(person.shift);
-  const facts: { k: string; v: string; d: string }[] = [
-    ...(person.trade ? [{ k: 'Work', v: person.trade, d: workIcon(person.trade) }] : []),
-    ...(years ? [{ k: 'Experience', v: years, d: ic.star }] : []),
-    ...(person.languages.length > 0 ? [{ k: 'Speaks', v: t2Join(person.languages), d: pic.words }] : []),
-    ...(distance ? [{ k: 'Distance', v: distance, d: ic.pin }] : []),
-    ...(shift ? [{ k: 'Shift', v: shift, d: ic.clock }] : []),
+  const facts: { k: string; v: string }[] = [
+    ...(person.trade ? [{ k: 'Work', v: person.trade}] : []),
+    ...(years ? [{ k: 'Experience', v: years}] : []),
+    ...(person.languages.length > 0 ? [{ k: 'Speaks', v: t2Join(person.languages)}] : []),
+    ...(distance ? [{ k: 'Distance', v: distance}] : []),
+    ...(shift ? [{ k: 'Shift', v: shift}] : []),
   ];
   const why = whyFits(person, vacancy.data ?? null);
-  const summary = t2Join([person.trade, years, distance], ' · ');
   // While the vacancy is waiting (closed, full…) nothing new can be said; taking back still can.
   const canSay = first !== null && first.waiting === null;
   const undecided = person.interest === 'none' || person.interest === 'other_side';
@@ -165,45 +173,23 @@ export default function LiveB4Candidate() {
       }
     >
       {problem}
-      <Card variant="lift" gap={8} style={{ alignItems: 'center' }} testID="b4-who">
-        <Face name={person.firstName} w={104} h={116} radius={22} />
-        <Txt v="big" center style={{ marginTop: 4 }}>
-          {personTitle(person)}
-        </Txt>
-        {summary ? (
-          <Txt v="small" muted center>
-            {summary}
-          </Txt>
-        ) : null}
-        <Row wrap gap={6} style={{ justifyContent: 'center' }}>
-          <InterestPill interest={person.interest} side="business" />
-        </Row>
-        <Row gap={8} style={{ alignSelf: 'stretch', marginTop: 6, padding: 12, borderRadius: 14, backgroundColor: C.soft }}>
-          <Icon d={ic.lock} size={18} color={C.greyDark} sw={2} />
-          <Txt v="tiny" color={C.greyDark} w={600} style={{ flex: 1 }} testID="b4-no-number">
-            The full name shows when an interview is fixed. Phone numbers are not shown.
-          </Txt>
-        </Row>
-      </Card>
-
       <InterestCard interest={person.interest} side="business" testID="b4-state" />
       {person.interest === 'both' ? <Btn label="See the next step" size="lg" to="B5Hiring" testID="b4-next" /> : null}
 
-      {facts.length > 0 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }} testID="b4-facts">
-          {/* Two beside each other as in the design; one under the other where a phone is too narrow for the words. */}
-          {facts.map((fact) => (
-            <View key={fact.k} style={{ flexGrow: 1, flexBasis: 150 }}>
-              <Fact label={fact.k} value={fact.v} d={fact.d} />
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <View testID="b4-facts">
+        {facts.map((fact) => (
+          <DL key={fact.k} k={fact.k} v={fact.v} />
+        ))}
+      </View>
+      <Row gap={10} align="flex-start">
+        <Icon d={solid.lock} fill size={20} />
+        <Txt v="tiny" style={{ flex: 1 }} testID="b4-no-number">The full name shows when an interview is fixed. Phone numbers are not shown.</Txt>
+      </Row>
 
       {why.length > 0 ? (
         <>
           <Sec title="Why this person fits" />
-          <Card gap={10} testID="b4-why">
+          <Col gap={8} testID="b4-why">
             {why.map((line) => (
               <Row key={line} gap={10} align="flex-start">
                 <Icon d={ic.check} size={18} color={C.green} sw={2.6} />
@@ -212,7 +198,7 @@ export default function LiveB4Candidate() {
                 </Txt>
               </Row>
             ))}
-          </Card>
+          </Col>
         </>
       ) : null}
 

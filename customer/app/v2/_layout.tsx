@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOptionalI18n } from '@/i18n';
 import { fonts } from '@/theme';
 import { isV2Connected, isV2TestBuild } from '@/v2/connected';
@@ -24,10 +24,12 @@ export default function V2Layout() {
   const testBuild = isV2TestBuild();
   // The line below follows the language the person picks (the sample build has no language).
   useOptionalI18n();
+  // The page's own top stands behind the clock, white or navy. Only the strip of a sample or test build takes that place.
+  const strip = sample || testBuild;
   return (
     <V2Provider>
       <View style={styles.flex}>
-        <View style={[sample ? styles.strip : styles.plain, { paddingTop: insets.top }]} testID="v2-top">
+        <View style={[styles.strip, strip ? { paddingTop: insets.top } : null]} testID="v2-top">
           {sample ? (
             <Pressable onPress={() => router.push(V2_ALL)} accessibilityRole="button" accessibilityLabel="Sample data. Nothing is sent or paid. See all screens" hitSlop={6} testID="v2-strip">
               <Text style={styles.stripText}>
@@ -42,7 +44,9 @@ export default function V2Layout() {
           ) : null}
         </View>
         {isV2Connected() && !sample ? <V2Push /> : null}
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page } }} />
+        <SafeAreaInsetsContext.Provider value={strip ? { ...insets, top: 0 } : insets}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page } }} />
+        </SafeAreaInsetsContext.Provider>
       </View>
     </V2Provider>
   );
@@ -50,9 +54,8 @@ export default function V2Layout() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: C.page },
-  strip: { backgroundColor: C.amber100, borderBottomWidth: 1, borderBottomColor: C.amberLine },
-  plain: { backgroundColor: C.blue },
+  strip: { backgroundColor: C.amber100 },
   stripText: { fontFamily: fonts.body700, fontSize: 12.5, color: C.amberText, textAlign: 'center', paddingVertical: 6 },
   stripLink: { textDecorationLine: 'underline' },
-  liveText: { fontFamily: fonts.body700, fontSize: 12.5, color: C.white, textAlign: 'center', paddingVertical: 6 },
+  liveText: { fontFamily: fonts.body700, fontSize: 12.5, color: C.navy, textAlign: 'center', paddingVertical: 6 },
 });

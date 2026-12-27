@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { SuitablePerson } from '@/api/interest';
@@ -8,11 +8,13 @@ import { v3bQueryKeys, type HiringVacancy } from '@/api/v3b';
 import { useI18n } from '@/i18n';
 import { t2, t2Join } from '../i18n';
 import { useNav, useParams } from '../nav';
-import { Btn, C, Card, Chip, Col, Header, Note, Row, Screen, Tabs, Tag, Txt, ic } from '../ui';
+import { Board, Lamp, Name, Word } from '../board';
+import { OnGround } from '../ink';
+import { Btn, C, Chip, Header, Note, Row, Screen, Tabs, Txt, ic } from '../ui';
 import { LoadingBody, useMyProfile } from './accountParts';
-import { NotLiveYet } from './bizParts';
-import { CalmCard, Face, RowCard } from './designBusiness';
-import { TeamLooks, InterestPill, PeopleWaitingCard, ShowMore, distanceWords, isFeatureOff, listProblem, personTitle, shiftName, useJobsAndPeople, usePeopleCounts, useSuitablePeople, yearsWords } from './interestParts';
+import { NotLiveYet, payLine } from './bizParts';
+import { CalmCard, PersonNumbers, RowCard } from './designBusiness';
+import { TeamLooks, InterestPill, PeopleWaitingCard, ShowMore, isFeatureOff, listProblem, personTitle, useJobsAndPeople, usePeopleCounts, useSuitablePeople } from './interestParts';
 
 /**
  * "People for your vacancy", connected (the remade B3People on Laboura's real server): the people who
@@ -27,34 +29,25 @@ import { TeamLooks, InterestPill, PeopleWaitingCard, ShowMore, distanceWords, is
 
 const vacancyTitle = (v: HiringVacancy) => t2Join([v.trade, v.role], ' · ');
 
-function PersonCard({ person, onOpen }: { person: SuitablePerson; onOpen: () => void }) {
-  const work = t2Join([person.trade, yearsWords(person.yearsExperience)], ' · ');
-  const tags = [distanceWords(person.distanceKm), shiftName(person.shift)].filter((x): x is string => x !== null);
-  return (
-    <Card gap={12} onPress={onOpen} testID={`b3-person-${person.ref}`}>
-      <Row gap={14} align="flex-start">
-        <Face name={person.firstName} w={72} h={84} radius={16} />
-        <Col gap={5} grow>
-          <Txt v="h2">{personTitle(person)}</Txt>
-          <InterestPill interest={person.interest} side="business" />
-          {work ? <Txt v="small">{work}</Txt> : null}
-          {person.languages.length > 0 ? (
-            <Txt v="tiny" muted>
-              {t2('Speaks {languages}', { languages: t2Join(person.languages) })}
-            </Txt>
-          ) : null}
-        </Col>
+/** One person in a full-width row: the name painted big, then the numbers under the same heads for everybody. Who wants the job stands on navy. */
+function PersonRow({ person, onOpen }: { person: SuitablePerson; onOpen: () => void }) {
+  const keen = person.interest === 'other_side';
+  const row = (
+    <Pressable onPress={onOpen} accessibilityRole="button" style={[st.row, keen ? st.rowKeen : null]} testID={`b3-person-${person.ref}`}>
+      <Row gap={10} wrap>
+        <Name size={34} room={230}>{personTitle(person)}</Name>
+        <InterestPill interest={person.interest} side="business" />
       </Row>
-      {tags.length > 0 ? (
-        <Row wrap gap={6}>
-          {tags.map((tag) => (
-            <Tag key={tag}>{tag}</Tag>
-          ))}
-        </Row>
+      <PersonNumbers person={person} />
+      {person.languages.length > 0 ? (
+        <Txt v="tiny" muted>
+          {t2('Speaks {languages}', { languages: t2Join(person.languages) })}
+        </Txt>
       ) : null}
-      <Btn label="See this person" variant="line" size="sm" block onPress={onOpen} testID={`b3-see-${person.ref}`} />
-    </Card>
+      <Txt v="link" style={{ paddingTop: 4 }} testID={`b3-see-${person.ref}`}>See this person</Txt>
+    </Pressable>
   );
+  return keen ? <OnGround.Provider value="navy">{row}</OnGround.Provider> : row;
 }
 
 interface PeopleFilter {
@@ -86,15 +79,10 @@ export function peopleFilters(people: readonly SuitablePerson[]): PeopleFilter[]
 function VacancyChips({ rows, value, onPick }: { rows: readonly { id: string; label: string }[]; value: string; onPick: (id: string) => void }) {
   if (rows.length < 2) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 14 }} testID="b3-vacancies">
-      {rows.map((row) => {
-        const on = row.id === value;
-        return (
-          <Pressable key={row.id} onPress={() => onPick(row.id)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[st.tab, on ? { backgroundColor: C.white } : null]} testID={`b3-pick-${row.id}`}>
-            <Txt v="small" w={700} color={on ? C.blue : C.white}>{row.label}</Txt>
-          </Pressable>
-        );
-      })}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.bleed} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} testID="b3-vacancies">
+      {rows.map((row) => (
+        <Chip key={row.id} label={row.label} on={row.id === value} onPress={() => onPick(row.id)} testID={`b3-pick-${row.id}`} />
+      ))}
     </ScrollView>
   );
 }
@@ -152,11 +140,19 @@ export default function LiveB3People() {
       page={vacancyId}
       tabs={<Tabs kind="biz" active="people" plain />}
       header={
-        <Header title="People" sub={vacancy ? t2('Job seekers for your {work} vacancy', { work: t2(vacancy.trade) }) : 'Job seekers who suit your vacancies'}>
-          {off || failed ? null : <VacancyChips rows={rows} value={vacancyId} onPick={(id) => { setPicked(id); setFilter(''); }} />}
-        </Header>
+        <Header title="People" logo={false} />
       }
     >
+      {off || failed ? null : <VacancyChips rows={rows} value={vacancyId} onPick={(id) => { setPicked(id); setFilter(''); }} />}
+      {vacancy && !off && !failed ? (
+        <Board onPress={() => nav.go('Q6Vacancy', { vacancyId: vacancy.id })} testID="b3-board">
+          <Row gap={10} align="flex-end" style={{ justifyContent: 'space-between' }}>
+            <Word size={46} room={200} style={{ flexShrink: 1 }}>{t2(vacancy.trade || 'Vacancy')}</Word>
+            <Lamp on />
+          </Row>
+          <Txt w={600} style={{ marginTop: 6 }} testID="b3-count">{[payLine(vacancy), first && first.waiting === null ? t2(total === 1 ? '1 person suits it' : '{n} people suit it', { n: total }) : null].filter(Boolean).join(' · ')}</Txt>
+        </Board>
+      ) : null}
       {failed ? (
         <>
           <Note tone="bad">{listProblem(t, failed)}</Note>
@@ -167,7 +163,7 @@ export default function LiveB3People() {
       ) : !ready ? (
         <LoadingBody />
       ) : none ? (
-        <CalmCard d={ic.users} title="Tell us who you need" body="Add a vacancy. Then you see the people who suit it here." testID="b3-no-vacancy">
+        <CalmCard title="Tell us who you need" body="Add a vacancy. Then you see the people who suit it here." testID="b3-no-vacancy">
           <Btn label="Add a vacancy" block to="B8Setup" params={{ add: '1' }} testID="b3-add" />
         </CalmCard>
       ) : draft ? (
@@ -180,7 +176,7 @@ export default function LiveB3People() {
             <RowCard d={ic.check} tone="green" title={agreed === 1 ? '1 person also said yes' : t2('{n} people also said yes', { n: agreed })} sub="See them under Interviews" onPress={() => nav.replace('B5Hiring')} testID="b3-agreed" />
           ) : null}
           {toSee.length === 0 ? (
-            <CalmCard d={ic.search} title="No one suits this vacancy yet" body="We keep looking. New people show here." testID="b3-empty" />
+            <CalmCard title="No one suits this vacancy yet" body="We keep looking. New people show here." testID="b3-empty" />
           ) : (
             <>
               {filters.length > 0 ? (
@@ -191,12 +187,11 @@ export default function LiveB3People() {
                   ))}
                 </ScrollView>
               ) : null}
-              <Txt v="small" w={700} testID="b3-count">
-                {total === 1 ? '1 person suits this vacancy' : t2('{n} people suit this vacancy', { n: total })}
-              </Txt>
-              {shown.map((person) => (
-                <PersonCard key={person.ref} person={person} onOpen={() => nav.go('B4Candidate', { vacancyId, ref: person.ref })} />
-              ))}
+              <View style={st.bleed}>
+                {shown.map((person) => (
+                <PersonRow key={person.ref} person={person} onOpen={() => nav.go('B4Candidate', { vacancyId, ref: person.ref })} />
+                ))}
+              </View>
               <ShowMore list={list} label="Show more people" testID="b3-more" />
               <Note tone="info">Looking and tapping Interested is free. You see the first name now, and the full name when an interview is fixed. Phone numbers are not shown.</Note>
             </>
@@ -208,5 +203,7 @@ export default function LiveB3People() {
 }
 
 const st = StyleSheet.create({
-  tab: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
+  bleed: { marginHorizontal: -16 },
+  row: { gap: 8, paddingVertical: 16, paddingHorizontal: 16, borderBottomWidth: 2, borderBottomColor: C.navy },
+  rowKeen: { backgroundColor: C.navy },
 });

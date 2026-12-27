@@ -1,8 +1,8 @@
 /**
- * The building blocks of the remade app (design "Laboura app redesign prototype", 25 Dec 2026).
- * Each block is one class of the design's own style sheet, so a screen is copied block for block:
- * `.card` is <Card>, `.pill p-green` is <Pill tone="green">, `.btn line sm` is <Btn variant="line" size="sm">.
- * Screens use these and never raw colours or font names.
+ * The building blocks of the app in the "Wanted Board" look (owner, 27 Dec 2026; values in the project's
+ * "app-new-look-brand-colours-build-values" page): Laboura's own blue, navy, gold and orange, one family of letters in six
+ * languages, straight painted lines. No gradients, no shadows, no pills, no pale icon squares.
+ * The board, the name plate and the slat are in board.tsx. Screens use these and never raw colours or font names.
  */
 import { Children, isValidElement, useContext, useState, type ReactNode, type ComponentRef, type Ref } from 'react';
 import {
@@ -22,11 +22,12 @@ import {
   type ViewStyle,
   useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts } from '@/theme';
 import { isV2Connected } from './connected';
+import { OnGround, useDark } from './ink';
 import { Tight, useKeyboardRoom } from './keyboard';
 import { FitScroll, useShowWhen, type Marked } from './fit';
 import { t2, tallScript, trText } from './i18n';
@@ -38,62 +39,84 @@ export type { Marked } from './fit';
 
 const logoMark = require('../../assets/logo-mark.png');
 
-/** The design's colours, one job each (see the top of its style sheet). */
+/**
+ * The colours, one job each. Blue: a board. Navy: words, lines, name plates, the tab bar. Gold: the ONE main button, the
+ * active tab, the painted shadow of a big word. Orange: "this needs you now". Green: done or live. Red: an error or delete.
+ */
 export const C = {
-  navy: '#032B73',
-  blue: '#0055C0',
-  blueDark: '#003593',
-  blue100: '#E3EDFB',
-  blueLine: '#B9CAE8',
+  navy: '#032267',
+  blue: '#035CC4',
+  blueDark: '#032267',
+  blue100: '#EEF2F8',
+  blueLine: '#032267',
   green: '#15805A',
   greenText: '#146B4B',
-  green100: '#E1F5EC',
-  greenLine: '#BFE6D3',
-  amber100: '#FFF4CC',
-  amberLine: '#F0DE95',
-  amberText: '#5C4204',
-  orange: '#FB6800',
-  orange100: '#FFE7D6',
+  green100: '#E6F4EC',
+  greenLine: '#15805A',
+  /** The lamp of a live board: a light, never words. */
+  lamp: '#3DDC84',
+  amber100: '#FFF0E0',
+  amberLine: '#F56C07',
+  amberText: '#032267',
+  orange: '#F56C07',
+  orange100: '#FFF0E0',
   orangeText: '#9A3F0D',
   red: '#B3202A',
-  redText: '#A61D25',
-  red100: '#FAE2E1',
-  redLine: '#F1C3C5',
-  badge: '#E02400',
-  grey: '#5A6785',
-  greyDark: '#3B4A6B',
-  grey100: '#EDF1F8',
-  line: '#DCE4F3',
-  lineSoft: '#E9EEF8',
-  inputLine: '#C9D6EE',
-  page: '#EEF3FC',
-  soft: '#F4F8FE',
+  redText: '#B3202A',
+  red100: '#FDF1F1',
+  redLine: '#B3202A',
+  badge: '#F56C07',
+  grey: '#3A4766',
+  greyDark: '#3A4766',
+  grey100: '#E3E9F2',
+  line: '#B8C4DA',
+  lineSoft: '#B8C4DA',
+  inputLine: '#032267',
+  page: '#FFFFFF',
+  soft: '#EEF2F8',
+  /** A board that is not live, an empty step, a button that cannot be pressed. */
+  unlit: '#E3E9F2',
+  peg: '#5A6785',
+  dots: '#8FA0C2',
   white: '#FFFFFF',
-  gold: '#FCCE00',
-  cyan: '#02D0F8',
-  onHero: '#D6E6FF',
-  onHeader: '#CFE4FF',
-  scrim: 'rgba(8,22,58,0.6)',
+  gold: '#F5C718',
+  goldPressed: '#DDB10F',
+  cyan: '#0FC2EB',
+  /** Second words on a navy plate or a blue board. */
+  onHero: '#DCE6F8',
+  /** Second words in the page's top, which is white. */
+  onHeader: '#3A4766',
+  scrim: 'rgba(3,34,103,0.6)',
 } as const;
 
 export type Tone = 'blue' | 'green' | 'amber' | 'red' | 'grey' | 'orange' | 'white';
 
 const TONE_BG: Record<Tone, string> = {
   blue: C.blue100,
-  green: C.green100,
-  amber: C.amber100,
-  red: C.red100,
-  grey: C.grey100,
-  orange: C.orange100,
-  white: 'rgba(255,255,255,0.2)',
+  green: C.green,
+  amber: C.orange,
+  red: C.red,
+  grey: C.unlit,
+  orange: C.orange,
+  white: C.white,
 };
 const TONE_FG: Record<Tone, string> = {
-  blue: C.blue,
-  green: C.greenText,
-  amber: C.amberText,
-  red: C.redText,
+  blue: C.navy,
+  green: C.white,
+  amber: C.navy,
+  red: C.white,
   grey: C.greyDark,
-  orange: C.orangeText,
+  orange: C.navy,
+  white: C.navy,
+};
+/** The colour of an icon on the page itself (there is no coloured square behind it). */
+const TONE_INK: Record<Tone, string> = {
+  blue: C.navy,
+  green: C.green,
+  amber: C.navy,
+  red: C.red,
+  grey: C.peg,
+  orange: C.navy,
   white: C.white,
 };
 
@@ -142,6 +165,21 @@ export const ic = {
   menu: 'M4 6h16M4 12h16M4 18h16',
 } as const;
 
+/** Filled pictures for the tabs and the page's top (24 x 24): <Icon d={solid.home} fill />. */
+export const solid = {
+  home: 'M12 3 2.5 11h2.7v9.2c0 .4.4.8.8.8h4.2v-6.2h3.6V21H18c.4 0 .8-.4.8-.8V11h2.7z',
+  people: 'M5 8a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM1.8 21v-1.4c0-3.6 3-6.3 6.8-6.3s6.8 2.7 6.8 6.3V21zM14.5 9.2a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0 -5.6 0zM17.2 21v-1.6c0-2-.7-3.8-1.9-5.2.6-.2 1.3-.4 2-.4 2.800 0 5 2.100 5 4.800V21z',
+  cal: 'M7 2.5h2v2h6v-2h2v2h2.200c1 0 1.800.8 1.800 1.800V19.200c0 1-.8 1.800-1.800 1.800H4.800C3.800 21 3 20.200 3 19.200V6.300c0-1 .8-1.800 1.800-1.800H7zM5 10v9h14v-9zm3 2.500h3.500V16H8z',
+  shop: 'M4.300 3.500h15.400L21.500 9c0 1.500-1 2.700-2.300 3v8.200c0 .4-.4.8-.8.8H14.500v-5.500h-5V21H5.600c-.4 0-.8-.4-.8-.8V12c-1.300-.3-2.300-1.500-2.300-3z',
+  me: 'M7.9 7.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0 -8.2 0zM3.800 21v-1.200c0-4 3.600-6.800 8.200-6.800s8.200 2.800 8.200 6.800V21z',
+  jobs: 'M8.500 3h7c.6 0 1 .4 1 1v2.500h3.700c1 0 1.800.8 1.800 1.800v10.900c0 1-.8 1.800-1.800 1.800H3.800C2.800 21 2 20.200 2 19.200V8.300c0-1 .8-1.800 1.800-1.800H7.500V4c0-.6.4-1 1-1zm1 2v1.500h5V5z',
+  phone: 'M7.200 2.600c.5-.2 1.100 0 1.400.5l1.900 3.500c.3.5.2 1.100-.2 1.500L8.900 9.500c1.200 2.400 3.200 4.400 5.600 5.600l1.400-1.400c.4-.4 1-.5 1.500-.2l3.500 1.900c.5.3.7.9.5 1.400l-.9 2.600c-.3.9-1.200 1.400-2.100 1.300C10.300 19.800 4.200 13.700 3.300 5.600c-.1-.9.4-1.800 1.300-2.100z',
+  bell: 'M12 2.500c.7 0 1.200.5 1.200 1.200v.6c2.700.6 4.600 2.900 4.600 5.800v3.600l1.700 2.600c.4.600 0 1.400-.7 1.400H5.200c-.7 0-1.100-.8-.7-1.400l1.700-2.600v-3.600c0-2.900 1.900-5.200 4.600-5.800v-.6c0-.7.5-1.200 1.200-1.200zM9.700 19h4.600c-.2 1.200-1.100 2-2.300 2s-2.100-.8-2.300-2z',
+  help: 'M12 2.500a9.500 9.500 0 1 1 0 19 9.500 9.500 0 0 1 0-19zm0 2a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15zm-1.100 9.300c0-1.500.6-2.200 1.500-2.900.7-.5 1-.8 1-1.400 0-.7-.6-1.200-1.400-1.200-.9 0-1.500.5-1.700 1.400l-2-.4c.3-1.800 1.700-2.900 3.700-2.900 2.100 0 3.500 1.200 3.500 3 0 1.300-.6 2-1.500 2.700-.7.5-1 .9-1 1.700zm0 1.200h2.200v2.100h-2.200z',
+  back: 'M14.300 4.300 16 6l-6 6 6 6-1.700 1.700L6.600 12z',
+  lock: 'M12 2.500c2.600 0 4.700 2.100 4.700 4.700V10h.8c.8 0 1.500.7 1.500 1.500v8c0 .8-.7 1.500-1.500 1.500h-11c-.8 0-1.500-.7-1.500-1.500v-8c0-.8.7-1.500 1.500-1.500h.8V7.200c0-2.600 2.100-4.700 4.700-4.700zm0 2c-1.500 0-2.700 1.200-2.700 2.700V10h5.400V7.200c0-1.500-1.200-2.700-2.700-2.700z',
+} as const;
+
 interface IconProps {
   /** A path from `ic`, or any path copied from the design (24 x 24). */
   d: string;
@@ -153,28 +191,31 @@ interface IconProps {
   fill?: boolean;
 }
 
-export function Icon({ d, size = 20, color = C.navy, sw = 2.2, fill = false }: IconProps) {
+export function Icon({ d, size = 20, color, sw = 2.4, fill = false }: IconProps) {
+  const dark = useDark();
+  const ink = color ?? (dark ? C.white : C.navy);
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
       <Path
         d={d}
-        stroke={fill ? 'none' : color}
+        stroke={fill ? 'none' : ink}
         strokeWidth={sw}
-        fill={fill ? color : 'none'}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        fill={fill ? ink : 'none'}
+        fillRule={fill ? 'evenodd' : undefined}
+        strokeLinecap="butt"
+        strokeLinejoin="miter"
       />
     </Svg>
   );
 }
 
-/** The Laboura mark (white rounded square with the logo). */
+/** The Laboura mark. */
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <Image
       source={logoMark}
       accessibilityLabel="Laboura"
-      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), borderWidth: 2, borderColor: C.white, backgroundColor: C.white }}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.22) }}
     />
   );
 }
@@ -184,20 +225,20 @@ export function Logo({ size = 40 }: { size?: number }) {
 export type TxtVariant = 'body' | 'small' | 'tiny' | 'cap' | 'lbl' | 'note' | 'h2' | 'title' | 'big' | 'link' | 'money' | 'sheetT' | 'hs' | 'kicker';
 
 const TXT: Record<TxtVariant, TextStyle> = {
-  body: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 21, color: C.navy },
-  small: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 21, color: C.navy },
-  tiny: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: C.navy },
-  cap: { fontFamily: fonts.body400, fontSize: 12.5, lineHeight: 17, color: C.navy },
-  lbl: { fontFamily: fonts.body600, fontSize: 15, lineHeight: 21, color: C.navy },
-  note: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 22, color: C.grey },
-  h2: { fontFamily: fonts.display700, fontSize: 17, lineHeight: 22, color: C.navy },
-  title: { fontFamily: fonts.display700, fontSize: 19, lineHeight: 25, color: C.navy },
-  big: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 28, color: C.navy },
-  link: { fontFamily: fonts.body700, fontSize: 15, lineHeight: 21, color: C.blue },
-  money: { fontFamily: fonts.display800, fontSize: 16, lineHeight: 22, color: C.navy },
-  sheetT: { fontFamily: fonts.display800, fontSize: 20, lineHeight: 25, color: C.navy },
-  hs: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 21, color: C.onHero },
-  kicker: { fontFamily: fonts.body600, fontSize: 15, lineHeight: 20, color: C.onHeader },
+  body: { fontFamily: fonts.body500, fontSize: 16.5, lineHeight: 22, color: C.navy },
+  small: { fontFamily: fonts.body500, fontSize: 16, lineHeight: 21, color: C.navy },
+  tiny: { fontFamily: fonts.body500, fontSize: 15, lineHeight: 20, color: C.navy },
+  cap: { fontFamily: fonts.body500, fontSize: 14, lineHeight: 18, color: C.navy },
+  lbl: { fontFamily: fonts.body700, fontSize: 16, lineHeight: 21, color: C.navy },
+  note: { fontFamily: fonts.body500, fontSize: 15.5, lineHeight: 21, color: C.grey },
+  h2: { fontFamily: fonts.body700, fontSize: 18, lineHeight: 23, color: C.navy },
+  title: { fontFamily: fonts.body700, fontSize: 21, lineHeight: 26, color: C.navy },
+  big: { fontFamily: fonts.display700, fontSize: 28, lineHeight: 32, color: C.navy },
+  link: { fontFamily: fonts.body700, fontSize: 16, lineHeight: 21, color: C.navy, textDecorationLine: 'underline' },
+  money: { fontFamily: fonts.display700, fontSize: 22, lineHeight: 26, color: C.navy },
+  sheetT: { fontFamily: fonts.body700, fontSize: 22, lineHeight: 27, color: C.navy },
+  hs: { fontFamily: fonts.body500, fontSize: 15, lineHeight: 20, color: C.onHero },
+  kicker: { fontFamily: fonts.body600, fontSize: 16, lineHeight: 21, color: C.navy },
 };
 
 const WEIGHT = { 400: fonts.body400, 500: fonts.body500, 600: fonts.body600, 700: fonts.body700 } as const;
@@ -219,6 +260,7 @@ interface TxtProps {
   /** One line, made smaller when it does not fit: an email address must not break in two. */
   fit?: boolean;
   onPress?: () => void;
+  accessibilityRole?: 'header';
   testID?: string;
   children?: ReactNode;
 }
@@ -228,15 +270,16 @@ export function tall(lineHeight: number): TextStyle | null {
   return tallScript() ? { lineHeight: Math.round(lineHeight * 1.18) } : null;
 }
 
-/** The words of a <Txt> in the app's language, the few that matter most bold: navy on a page, white on the blue top. */
-function weighted(children: ReactNode, muted: boolean | undefined, color: string | undefined): ReactNode {
+/** The words of a <Txt> in the app's language, the few that matter most bold: navy on a page, white on a board. */
+function weighted(children: ReactNode, muted: boolean | undefined, color: string | undefined, dark: boolean): ReactNode {
   const cut = typeof children === 'string' ? strongParts(children, t2(children)) : null;
   if (!cut) return trText(children);
-  const ink = color === C.onHeader || color === C.onHero ? C.white : muted ? C.navy : undefined;
+  const ink = dark || color === C.onHero ? C.white : muted ? C.navy : undefined;
   return [cut[0], <Text key="strong" style={[{ fontFamily: fonts.body700 }, ink ? { color: ink } : null]}>{cut[1]}</Text>, cut[2]];
 }
 
-export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, testID, children }: TxtProps) {
+export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, accessibilityRole, testID, children }: TxtProps) {
+  const dark = useDark();
   return (
     <Text
       testID={testID}
@@ -244,19 +287,20 @@ export function Txt({ v = 'body', muted, center, color, w, size, style, numberOf
       adjustsFontSizeToFit={fit}
       minimumFontScale={fit ? 0.75 : undefined}
       onPress={onPress}
-      accessibilityRole={onPress ? 'link' : undefined}
+      accessibilityRole={onPress ? 'link' : accessibilityRole}
       style={[
         TXT[v],
+        dark ? { color: v === 'note' ? C.onHero : C.white } : null,
         tall(TXT[v].lineHeight ?? 21),
-        muted ? { color: C.grey } : null,
+        muted ? { color: dark ? C.onHero : C.grey } : null,
         center ? { textAlign: 'center' } : null,
         w ? { fontFamily: WEIGHT[w] } : null,
-        size ? { fontSize: size, lineHeight: Math.round(size * 1.35), ...tall(size * 1.35) } : null,
+        size ? { fontSize: size, lineHeight: Math.round(size * 1.25), ...tall(size * 1.25) } : null,
         color ? { color } : null,
         style,
       ]}
     >
-      {weighted(children, muted || v === 'note', v === 'hs' ? C.onHero : color)}
+      {weighted(children, muted || v === 'note', v === 'hs' ? C.onHero : color, dark)}
     </Text>
   );
 }
@@ -269,6 +313,7 @@ export function B({ children, color }: { children?: ReactNode; color?: string })
 // ------------------------------------------------------------------ layout
 
 interface BoxProps {
+  testID?: string;
   gap?: number;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
@@ -285,8 +330,8 @@ export function Between({ gap = 10, align = 'center', style, children }: BoxProp
 }
 
 /** `.col`: stacked. `grow` = `.grow` (takes the free width in a row). */
-export function Col({ gap = 0, grow, style, children }: BoxProps & { grow?: boolean }) {
-  return <View style={[{ flexDirection: 'column', gap, minWidth: 0 }, grow ? { flex: 1 } : null, style]}>{children}</View>;
+export function Col({ gap = 0, grow, style, testID, children }: BoxProps & { grow?: boolean }) {
+  return <View style={[{ flexDirection: 'column', gap, minWidth: 0 }, grow ? { flex: 1 } : null, style]} testID={testID}>{children}</View>;
 }
 
 /** `.grid2` / `.grid3`: equal columns. */
@@ -299,20 +344,9 @@ export function Grid({ cols = 2, gap = 10, style, children }: BoxProps & { cols?
   );
 }
 
-/** `.sw`: the thin Laboura stripe under a header. */
-export function Swoosh() {
-  return (
-    <LinearGradient
-      colors={[C.blue, C.cyan, C.cyan, C.gold, C.orange, '#FE2901']}
-      locations={[0, 0.38, 0.4, 0.4, 0.76, 1]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 0 }}
-      style={{ height: 4 }}
-    />
-  );
-}
-
 interface HeaderProps {
+  /** On a navy plate with white words: a page about one person, a match, a result. */
+  plate?: boolean;
   /** `.hd h1`. */
   title?: string;
   /** `.hsub`: the line under the title. */
@@ -337,49 +371,66 @@ interface HeaderProps {
   children?: ReactNode;
 }
 
-/** `.hd` + `.sw`: the blue header with the Laboura mark, and the stripe under it. */
-export function Header({ title, sub, kicker, inline = false, back, backTo, backParams, onBack, right, left, progress, logo = true, children }: HeaderProps) {
+/**
+ * The page's top. White, with the page's name painted big; `plate` puts it on navy. A step of a sign-up shows only its
+ * small line and the bar. The logo stands on the pages that have no way back: Home and the first pages.
+ */
+export function Header({ plate = false, title, sub, kicker, inline = false, back, backTo, backParams, onBack, right, left, progress, logo = !back, children }: HeaderProps) {
   const nav = useNav();
+  const insets = useSafeAreaInsets();
   const goBack = onBack ?? (backTo ? () => nav.go(backTo, backParams) : nav.back);
-  if (useContext(Tight)) {
-    return (
-      <LinearGradient colors={[C.blue, C.blueDark]} style={[styles.hd, { paddingTop: 8, paddingBottom: 8 }]}>
-        <Row gap={10}>
-          {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
-          {title ? (
-            <Text accessibilityRole="header" numberOfLines={1} style={[styles.h1, { flex: 1, fontSize: 18, lineHeight: 28 }]}>
-              {t2(title)}
-            </Text>
-          ) : null}
-        </Row>
-      </LinearGradient>
-    );
-  }
-  // The page name stands on the logo's own line, as in the design: no empty blue above it (owner, 26 Dec 2026).
-  const beside = title !== undefined && !kicker && !left && (!right || inline);
+  const ink = plate ? C.white : C.navy;
+  const top = { backgroundColor: plate ? C.navy : C.white, paddingTop: insets.top + 6 };
+  const tight = useContext(Tight);
+  const words = title ? t2(title) : '';
   const name = title ? (
-    <Text accessibilityRole="header" style={[styles.h1, tall(28), beside ? styles.h1Beside : { marginTop: 8 }]}>
-      {t2(title)}
+    <Text accessibilityRole="header" style={[pageName(words, tight), { color: ink }, tight ? { flex: 1 } : null]} numberOfLines={tight ? 1 : undefined}>
+      {words}
     </Text>
   ) : null;
+  const bar = plate ? <StatusBar style="light" /> : null;
+  if (tight) {
+    return (
+      <OnGround.Provider value={plate ? 'navy' : 'page'}>
+        {bar}
+        <View style={[styles.hd, top, { paddingBottom: 4 }]}>
+          <Row gap={4}>
+            {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
+            {name}
+          </Row>
+        </View>
+      </OnGround.Provider>
+    );
+  }
+  const beside = title !== undefined && !back && !kicker && !left && (!right || inline);
+  const line = Boolean(back || left || right || kicker) || (logo && !beside);
   return (
-    <View>
-      <LinearGradient colors={[C.blue, C.blueDark]} style={styles.hd}>
-        <Row gap={10}>
-          {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
-          {left ? <Row gap={8}>{left}</Row> : null}
-          {beside ? name : kicker ? <Txt v="kicker" style={styles.h1Beside}>{kicker}</Txt> : <View style={styles.h1Beside} />}
-          {right}
-          {logo ? <Logo /> : null}
-        </Row>
-        {beside ? null : name}
-        {sub ? <Txt v="tiny" color={C.onHeader} style={{ marginTop: 4 }}>{sub}</Txt> : null}
-        {typeof progress === 'number' ? <Bar pct={progress} on="header" style={{ marginTop: 10 }} /> : null}
+    <OnGround.Provider value={plate ? 'navy' : 'page'}>
+      {bar}
+      <View style={[styles.hd, top, plate ? { paddingBottom: 18 } : null]}>
+        {line || beside ? (
+          <Row gap={10} style={{ minHeight: 48 }}>
+            {back ? <IconBtn d={ic.back} label="Back" onPress={goBack} /> : null}
+            {left ? <Row gap={8}>{left}</Row> : null}
+            <View style={{ flex: 1 }}>{beside ? name : kicker ? <Txt v="kicker" color={ink}>{kicker}</Txt> : null}</View>
+            {right}
+            {logo ? <Logo /> : null}
+          </Row>
+        ) : null}
+        {typeof progress === 'number' ? <Bar pct={progress} on={plate ? 'hero' : 'page'} style={{ marginTop: 6 }} /> : null}
+        {beside ? null : name ? <View style={{ marginTop: line ? 8 : 0 }}>{name}</View> : null}
+        {sub ? <Txt v="small" muted style={{ marginTop: 4 }}>{sub}</Txt> : null}
         {children}
-      </LinearGradient>
-      <Swoosh />
-    </View>
+      </View>
+    </OnGround.Provider>
   );
+}
+
+/** A page's name: painted capitals, smaller when it is a whole sentence. Indian letters have no capitals and stand taller. */
+export function pageName(words: string, small = false): TextStyle {
+  const size = small ? 24 : words.length <= 14 ? 40 : words.length <= 26 ? 34 : 28;
+  if (tallScript()) return { fontFamily: fonts.display800, fontSize: Math.round(size * 0.86), lineHeight: Math.round(size * 0.86 * 1.32) };
+  return { fontFamily: fonts.display800, fontSize: size, lineHeight: Math.round(size * 1.06), textTransform: 'uppercase', letterSpacing: 0.3 };
 }
 
 interface ScreenProps {
@@ -397,7 +448,7 @@ interface ScreenProps {
   whole?: boolean;
   /** A short page with one question and nothing to type: it stands in the middle (owner, 26 Dec 2026). A longer one scrolls as always. */
   middle?: boolean;
-  /** Page colour; the design's light blue unless given. */
+  /** Page colour; white unless given. */
   bg?: string;
   testID?: string;
   children?: ReactNode;
@@ -423,6 +474,7 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
   const pad = tabs || footer ? 24 : 24 + insets.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: bg }} testID={testID}>
+      {header ? null : <View style={{ height: insets.top }} />}
       {moves ? null : <Tight.Provider value={tight || small}>{header}</Tight.Provider>}
       <FitScroll
         top={moves ? header : undefined}
@@ -444,10 +496,10 @@ export function Screen({ header, footer, tabs, sheet, page = '', whole = false, 
 /** `.sec`: a section title with an optional link on the right ("Jobs for you" · "See all 14"). */
 export function Sec({ title, link, onLink }: { title: string; link?: string; onLink?: () => void }) {
   return (
-    <Between style={{ marginTop: 8, minHeight: 28 }}>
-      <Txt v="h2">{title}</Txt>
+    <Between style={{ marginTop: 8, minHeight: 32 }}>
+      <Txt v="h2" style={{ flexShrink: 1 }}>{title}</Txt>
       {link ? (
-        <Txt v="link" onPress={onLink} style={{ paddingVertical: 6, paddingLeft: 10 }}>
+        <Txt v="link" onPress={onLink} style={{ paddingVertical: 10, paddingLeft: 10 }}>
           {link}
         </Txt>
       ) : null}
@@ -477,10 +529,9 @@ export function Card({ variant = 'plain', tone, row, gap = 10, onPress, style, t
     styles.card,
     { gap },
     row ? { flexDirection: 'row', alignItems: 'center', gap: 12 } : null,
-    variant === 'lift' ? styles.cardLift : null,
     variant === 'focus' ? [styles.cardFocus, { borderColor: edge }] : null,
-    variant === 'soft' ? { backgroundColor: C.soft } : null,
-    variant === 'dash' ? { borderStyle: 'dashed', borderWidth: 1.5, borderColor: '#9AAAC8', backgroundColor: '#F9FBFF' } : null,
+    variant === 'soft' ? { backgroundColor: C.soft, borderColor: C.soft } : null,
+    variant === 'dash' ? { borderStyle: 'dashed', borderColor: C.peg } : null,
     style,
   ];
   if (onPress) {
@@ -497,29 +548,28 @@ export function Card({ variant = 'plain', tone, row, gap = 10, onPress, style, t
   );
 }
 
-/** `.hero`: the blue (or `.good` green, `.calm` grey) gradient card. Text on it is white: <Txt color="#fff">, <Txt v="hs">. */
-export function Hero({ tone, gap = 12, style, children }: { tone?: 'good' | 'calm'; gap?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  const colors: readonly [string, string] = tone === 'good' ? [C.green, '#0B4F37'] : tone === 'calm' ? ['#3B4A6B', '#1B2745'] : [C.blue, C.navy];
+/** A navy plate: the one thing on the page that needs an answer. Words on it are white by themselves. */
+export function Hero({ gap = 12, style, testID, children }: { testID?: string; gap?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   return (
-    <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { gap }, style]}>
-      {children}
-    </LinearGradient>
+    <OnGround.Provider value="navy">
+      <View style={[styles.hero, { gap }, style]} testID={testID}>{children}</View>
+    </OnGround.Provider>
   );
 }
 
-/** `.glass`: a see-through box on a hero, with a small label and a bold value. */
+/** A number on a plate with the words that explain it under it. */
 export function Glass({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.glass}>
+      <Txt v="money" color={C.white}>{value}</Txt>
       <Txt v="tiny" color={C.onHero}>{label}</Txt>
-      <Txt v="small" w={700} color={C.white}>{value}</Txt>
     </View>
   );
 }
 
 /** `.panel`: a soft inner box. */
 export function Panel({ style, children }: { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  return <View style={[{ backgroundColor: C.soft, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: C.soft, borderRadius: 4, paddingVertical: 12, paddingHorizontal: 12 }, style]}>{children}</View>;
 }
 
 /** `.stat`: a number over a label. */
@@ -545,9 +595,7 @@ export function Fact({ label, value, d, tone = 'blue' }: { label: string; value:
   return (
     <View style={styles.fact}>
       {d ? (
-        <Tile tone={tone} size={36}>
-          <Icon d={d} size={18} color={TONE_FG[tone]} />
-        </Tile>
+        <Icon d={d} size={24} color={TONE_INK[tone]} />
       ) : null}
       <Col grow>
         <Txt v="tiny" muted>{label}</Txt>
@@ -557,15 +605,30 @@ export function Fact({ label, value, d, tone = 'blue' }: { label: string; value:
   );
 }
 
+interface NoteProps {
+  tone: 'warn' | 'ok' | 'info' | 'bad';
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}
+
 /** The message boxes: `.warn` (amber), `.ok` (green), `.info` (blue), `.bad` (red). Text inside takes the box's colour. */
-export function Note({ tone, onPress, style, children }: { tone: 'warn' | 'ok' | 'info' | 'bad'; onPress?: () => void; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+export function Note(props: NoteProps) {
+  return (
+    <OnGround.Provider value="page">
+      <NoteBox {...props} />
+    </OnGround.Provider>
+  );
+}
+
+function NoteBox({ tone, onPress, style, children }: NoteProps) {
   const look = {
-    warn: { bg: C.amber100, line: C.amberLine, fg: C.amberText },
-    ok: { bg: C.green100, line: C.greenLine, fg: C.greenText },
-    info: { bg: C.blue100, line: '#CADBF5', fg: '#24345A' },
-    bad: { bg: C.red100, line: C.redLine, fg: '#7A1219' },
+    warn: { bg: C.amber100, fg: C.navy },
+    ok: { bg: C.green100, fg: C.navy },
+    info: { bg: C.soft, fg: C.navy },
+    bad: { bg: C.red100, fg: C.redText },
   }[tone];
-  const box: StyleProp<ViewStyle> = [styles.note, { backgroundColor: look.bg, borderColor: look.line }, style];
+  const box: StyleProp<ViewStyle> = [styles.note, { backgroundColor: look.bg }, style];
   const inside = typeof children === 'string' || typeof children === 'number' ? <Txt v="note" color={look.fg}>{children}</Txt> : children;
   if (onPress) {
     return (
@@ -578,17 +641,23 @@ export function Note({ tone, onPress, style, children }: { tone: 'warn' | 'ok' |
 }
 
 /** The text colour that goes inside a <Note> of this tone (for sentences built from <Txt> and <B>). */
-export const NOTE_FG = { warn: C.amberText, ok: C.greenText, info: '#24345A', bad: '#7A1219' } as const;
+export const NOTE_FG = { warn: C.navy, ok: C.navy, info: C.navy, bad: C.redText } as const;
 
 // ------------------------------------------------------------------ pills, tiles
 
-/** `.pill p-*`: a status word. */
+/** Short words are painted in capitals, as on a sign; a longer line stays as it is written. */
+export function signCase(words: ReactNode): TextStyle | null {
+  return !tallScript() && typeof words === 'string' && words.length <= 22 ? { textTransform: 'uppercase', letterSpacing: 0.9 } : null;
+}
+
+/** A status word in a flat box. Orange: it needs you now. Green: done. Red: stopped. */
 export function Pill({ tone = 'blue', d, children }: { tone?: Tone; d?: string; children?: ReactNode }) {
+  const words = trText(children);
   return (
     <View style={[styles.pill, { backgroundColor: TONE_BG[tone] }]}>
       {d ? <Icon d={d} size={14} color={TONE_FG[tone]} sw={3} /> : null}
-      <Text numberOfLines={tallScript() ? 2 : 1} style={{ fontFamily: fonts.body700, fontSize: 13.5, color: TONE_FG[tone], flexShrink: 1 }}>
-        {trText(children)}
+      <Text numberOfLines={2} style={[{ fontFamily: fonts.display700, fontSize: 15, lineHeight: 19, color: TONE_FG[tone], flexShrink: 1 }, tall(19), signCase(words)]}>
+        {words}
       </Text>
     </View>
   );
@@ -605,16 +674,16 @@ export function Tag({ children }: { children?: ReactNode }) {
   );
 }
 
-/** `.tile t-*`: a coloured square that holds an icon, a number or a letter. `small` = `.tile.s`. */
+/** The place of an icon, a number or a letter in front of a line. No coloured square: the drawing stands on the page. */
 export function Tile({ tone = 'blue', small, size, style, children }: { tone?: Tone; small?: boolean; size?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  const side = size ?? (small ? 38 : 44);
-  const inside = typeof children === 'string' || typeof children === 'number' ? <Text style={{ fontFamily: fonts.body700, fontSize: 18, color: TONE_FG[tone] }}>{children}</Text> : children;
-  return <View style={[{ width: side, height: side, borderRadius: Math.round(side * 0.29), backgroundColor: TONE_BG[tone], alignItems: 'center', justifyContent: 'center' }, style]}>{inside}</View>;
+  const side = size ?? (small ? 28 : 34);
+  const inside = typeof children === 'string' || typeof children === 'number' ? <Text style={{ fontFamily: fonts.display700, fontSize: 24, lineHeight: 28, color: TONE_INK[tone] }}>{children}</Text> : children;
+  return <View style={[{ minWidth: side, minHeight: side, alignItems: 'center', justifyContent: 'center' }, style]}>{inside}</View>;
 }
 
 /** The colour an icon takes inside a <Tile> of this tone. */
 export function tileFg(tone: Tone): string {
-  return TONE_FG[tone];
+  return TONE_INK[tone];
 }
 
 /** `.num`: the round step number. `quiet` = `.num.q`. */
@@ -682,21 +751,23 @@ interface BtnProps {
   testID?: string;
 }
 
-const BTN: Record<BtnVariant, { bg: string; fg: string; line?: string }> = {
-  primary: { bg: C.blue, fg: C.white },
-  sec2: { bg: C.blue100, fg: C.blue },
-  line: { bg: C.white, fg: C.blue, line: C.blueLine },
-  white: { bg: C.white, fg: C.blue },
-  green: { bg: C.green, fg: C.white },
-  danger: { bg: C.red, fg: C.white },
-  lineDanger: { bg: C.white, fg: C.redText, line: '#EDB9BC' },
-  ghost: { bg: 'transparent', fg: C.blue },
-  dis: { bg: C.line, fg: '#4A5878' },
+const BTN: Record<BtnVariant, { bg: string; fg: string; line?: string; down: string }> = {
+  primary: { bg: C.gold, fg: C.navy, line: C.navy, down: C.goldPressed },
+  green: { bg: C.gold, fg: C.navy, line: C.navy, down: C.goldPressed },
+  sec2: { bg: C.white, fg: C.navy, line: C.navy, down: C.soft },
+  line: { bg: C.white, fg: C.navy, line: C.navy, down: C.soft },
+  white: { bg: C.white, fg: C.navy, line: C.navy, down: C.soft },
+  danger: { bg: C.red, fg: C.white, line: C.red, down: '#8E1820' },
+  lineDanger: { bg: C.white, fg: C.redText, line: C.red, down: C.red100 },
+  ghost: { bg: 'transparent', fg: C.navy, down: 'transparent' },
+  dis: { bg: C.unlit, fg: C.greyDark, line: C.unlit, down: C.unlit },
 };
 
 export function Btn({ label, onPress, to, params, variant = 'primary', size, d, flex, block, disabled, style, testID }: BtnProps) {
   const nav = useNav();
+  const dark = useDark();
   const look = BTN[disabled ? 'dis' : variant];
+  const fg = dark && variant === 'ghost' ? C.white : look.fg;
   const press = disabled ? undefined : (onPress ?? (to ? () => nav.go(to, params) : undefined));
   const small = size === 'sm';
   return (
@@ -708,17 +779,17 @@ export function Btn({ label, onPress, to, params, variant = 'primary', size, d, 
       testID={testID}
       style={({ pressed }) => [
         styles.btn,
-        { backgroundColor: look.bg, opacity: pressed ? 0.85 : 1 },
-        look.line ? { borderWidth: 1.5, borderColor: look.line } : null,
+        { backgroundColor: pressed ? look.down : look.bg, transform: [{ translateY: pressed ? 2 : 0 }] },
+        look.line ? { borderWidth: 2, borderColor: dark ? (pressed ? look.down : look.bg) : look.line } : null,
         size === 'lg' ? { minHeight: 58 } : null,
-        small ? { minHeight: 46, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 14, alignSelf: block || flex ? 'stretch' : 'flex-start' } : null,
-        variant === 'ghost' ? { minHeight: 44 } : null,
+        small ? { minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, alignSelf: block || flex ? 'stretch' : 'flex-start' } : null,
+        variant === 'ghost' ? { minHeight: 48 } : null,
         flex ? { flex: 1 } : null,
         style,
       ]}
     >
-      {d ? <Icon d={d} size={18} color={look.fg} /> : null}
-      <Text style={{ fontFamily: fonts.body700, fontSize: size === 'lg' ? 17 : small ? 15 : 16, color: look.fg, textAlign: 'center', flexShrink: 1 }}>{t2(label)}</Text>
+      {d ? <Icon d={d} size={20} color={fg} /> : null}
+      <Text style={[{ fontFamily: fonts.body700, fontSize: small ? 16.5 : 19, lineHeight: small ? 21 : 24, color: fg, textAlign: 'center', flexShrink: 1 }, tall(small ? 21 : 24), variant === 'ghost' ? { textDecorationLine: 'underline' } : null]}>{t2(label)}</Text>
     </Pressable>
   );
 }
@@ -741,13 +812,15 @@ interface IconBtnProps {
 /** `.ib`: the 44 px square icon button of a header. */
 export function IconBtn({ d, label, onPress, to, params, light, dot, badge }: IconBtnProps) {
   const nav = useNav();
+  const dark = useDark();
   const press = onPress ?? (to ? () => nav.go(to, params) : undefined);
+  const filled = d === ic.bell ? solid.bell : d === ic.help ? solid.help : d === ic.back ? solid.back : null;
   return (
-    <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={t2(label)} style={[styles.ib, light ? { backgroundColor: C.white, borderWidth: 1.5, borderColor: C.blueLine } : null]}>
-      <Icon d={d} size={20} color={light ? C.blue : C.white} sw={2.4} />
+    <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={t2(label)} style={[styles.ib, d === ic.back ? { marginLeft: -12 } : null, light ? { backgroundColor: C.white, borderWidth: 2, borderColor: C.navy } : null]}>
+      <Icon d={filled ?? d} fill={filled !== null} size={24} color={light || !dark ? C.navy : C.white} />
       {dot ? <View style={styles.ibDot} /> : null}
       {badge ? (
-        <View style={[styles.badge, { top: -6, right: -6 }]}>
+        <View style={[styles.badge, { top: 2, right: 0 }]}>
           <Text style={styles.badgeText}>{badge}</Text>
         </View>
       ) : null}
@@ -775,20 +848,22 @@ interface ChipProps {
   /** Centre the words (a chip used as a grid tile). */
   center?: boolean;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
   children?: ReactNode;
 }
 
 /** `.chip` / `.chip.on`: one choice among a few. */
-export function Chip({ label, on, onPress, block, center, style, children }: ChipProps) {
+export function Chip({ label, on, onPress, block, center, style, testID, children }: ChipProps) {
   return (
     <Pressable
       onPress={onPress}
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={children ? t2(label) : undefined}
       accessibilityState={{ selected: !!on }}
-      style={[styles.chip, on ? { borderColor: C.blue, backgroundColor: C.blue100 } : null, block ? { alignSelf: 'stretch', minHeight: 50, borderRadius: 14 } : null, center ? { justifyContent: 'center' } : null, style]}
+      style={[styles.chip, on ? { backgroundColor: C.navy } : null, block ? { alignSelf: 'stretch', minHeight: 52 } : null, center ? { justifyContent: 'center' } : null, style]}
     >
-      {children ?? <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15, color: on ? C.blue : C.navy, flexShrink: 1 }}>{t2(label)}</Text>}
+      <OnGround.Provider value={on ? 'navy' : 'page'}>{children ?? <Text style={[{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 16, lineHeight: 20, color: on ? C.white : C.navy, flexShrink: 1 }, tall(20)]}>{t2(label)}</Text>}</OnGround.Provider>
     </Pressable>
   );
 }
@@ -796,23 +871,23 @@ export function Chip({ label, on, onPress, block, center, style, children }: Chi
 /** `.pick`: a square picture choice (work, kind of business). */
 export function Pick({ label, d, on, onPress }: { label: string; d?: string; on?: boolean; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={[styles.pick, on ? { borderColor: C.blue, backgroundColor: C.blue100 } : null]}>
-      {d ? <Icon d={d} size={26} color={on ? C.blue : C.navy} /> : null}
-      <Text style={{ fontFamily: fonts.body600, fontSize: 14, color: on ? C.blue : C.navy, textAlign: 'center' }}>{t2(label)}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={[styles.pick, on ? { backgroundColor: C.navy } : null]}>
+      {d ? <Icon d={d} size={28} color={on ? C.white : C.navy} /> : null}
+      <Text style={[{ fontFamily: fonts.body600, fontSize: 15, lineHeight: 18, color: on ? C.white : C.navy, textAlign: 'center' }, tall(18)]}>{t2(label)}</Text>
     </Pressable>
   );
 }
 
-/** `.seg`: two to four choices in one bar. `onDark` = inside a header. Four choices with a long word ("Changes", and Kannada) stand two in a row, so that no word breaks on a small phone. */
-export function Seg({ options, value, onChange, onDark }: { options: readonly string[]; value: string; onChange: (next: string) => void; onDark?: boolean }) {
+/** `.seg`: two to four choices in one bar. Four choices with a long word ("Changes", and Kannada) stand two in a row, so that no word breaks on a small phone. */
+export function Seg({ options, value, onChange }: { options: readonly string[]; value: string; onChange: (next: string) => void; onDark?: boolean }) {
   const twoRows = options.length === 4 && options.some((option) => t2(option).split(' ').some((word) => word.length > 6));
   return (
-    <View style={[styles.seg, twoRows ? { flexWrap: 'wrap' } : null, onDark ? { backgroundColor: 'rgba(255,255,255,0.18)' } : null]}>
-      {options.map((option) => {
+    <View style={[styles.seg, twoRows ? { flexWrap: 'wrap' } : null]}>
+      {options.map((option, i) => {
         const on = option === value;
         return (
-          <Pressable key={option} onPress={() => onChange(option)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.segBtn, twoRows ? { flexGrow: 1, flexBasis: '46%' } : null, on ? styles.segOn : null]}>
-            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 14, textAlign: 'center', color: on ? C.blue : onDark ? C.white : C.greyDark }}>{t2(option)}</Text>
+          <Pressable key={option} onPress={() => onChange(option)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.segBtn, i > 0 && !(twoRows && i === 2) ? { borderLeftWidth: 2 } : null, twoRows ? { flexGrow: 1, flexBasis: '46%' } : null, twoRows && i > 1 ? { borderTopWidth: 2 } : null, on ? styles.segOn : null]}>
+            <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15.5, textAlign: 'center', color: on ? C.white : C.navy }}>{t2(option)}</Text>
           </Pressable>
         );
       })}
@@ -826,7 +901,7 @@ export function Stepper({ value, unit, onDown, onUp, downLabel = 'Less', upLabel
     <Between>
       <IconBtn d="M5 12h14" label={downLabel} onPress={onDown} light />
       <Col style={{ alignItems: 'center', flex: 1 }}>
-        <Text style={{ fontFamily: fonts.display800, fontSize: 28, color: C.navy }}>{t2(value)}</Text>
+        <Text style={{ fontFamily: fonts.display800, fontSize: 40, color: C.navy }}>{t2(value)}</Text>
         {unit ? <Txt v="tiny" muted>{unit}</Txt> : null}
       </Col>
       <IconBtn d={ic.plus} label={upLabel} onPress={onUp} light />
@@ -878,7 +953,7 @@ export function Input({ label, value, onChangeText, placeholder, keyboardType, p
   return (
     <View ref={spot} collapsable={false} style={{ gap: 6 }}>
       {label ? <Txt v="lbl" color={red ? C.redText : undefined}>{label}</Txt> : null}
-      <View testID={red && testID ? `${testID}-red` : undefined} style={[styles.inp, readOnly ? { backgroundColor: C.soft } : null, multiline ? { height: 110, alignItems: 'flex-start', paddingVertical: 10 } : null, red ? styles.inpRed : null]}>
+      <View testID={red && testID ? `${testID}-red` : undefined} style={[styles.inp, readOnly ? { backgroundColor: C.soft } : null, multiline ? { height: 116, alignItems: 'flex-start', paddingVertical: 10 } : null, red ? styles.inpRed : null]}>
         {prefix ? <Txt v="small" w={600}>{prefix}</Txt> : null}
         <TextInput
           ref={inputRef}
@@ -888,14 +963,14 @@ export function Input({ label, value, onChangeText, placeholder, keyboardType, p
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder ? t2(placeholder) : undefined}
-          placeholderTextColor="#6B7CA0"
+          placeholderTextColor="#5A6785"
           keyboardType={keyboardType}
           editable={!readOnly}
           multiline={multiline}
           secureTextEntry={secure}
           maxLength={maxLength}
           onFocus={onFocus}
-          style={{ flex: 1, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0, textAlignVertical: multiline ? 'top' : 'center' }}
+          style={{ flex: 1, fontFamily: fonts.body600, fontSize: 18, color: C.navy, padding: 0, textAlignVertical: multiline ? 'top' : 'center' }}
         />
       </View>
       {wrong ? <Txt v="tiny" color={C.redText} w={600} testID={testID ? `${testID}-wrong` : undefined}>{wrong}</Txt> : null}
@@ -909,8 +984,8 @@ export function Select({ label, options, value, onChange, open, onToggle, bad = 
     <Col gap={6}>
       {label ? <Txt v="lbl" color={bad ? C.redText : undefined}>{label}</Txt> : null}
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label ? `${t2(label)}: ${t2(value)}` : t2(value)} style={[styles.inp, bad ? styles.inpRed : null]}>
-        <Txt v="small" w={500} style={{ flex: 1, fontSize: 16 }}>{value}</Txt>
-        <Icon d="M6 9l6 6 6-6" size={18} color={C.grey} />
+        <Txt v="small" w={600} style={{ flex: 1, fontSize: 18 }}>{value}</Txt>
+        <Icon d="M6 9l6 6 6-6" size={22} color={C.navy} />
       </Pressable>
       {open ? (
         <Row wrap gap={8}>
@@ -948,7 +1023,7 @@ export function Tick({ on, onPress, warn, warnText = 'Please tick this to contin
   return (
     <Col gap={4}>
       <Pressable ref={spot} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[styles.tickRow, warn ? { borderColor: C.red } : null]}>
-        <View style={[styles.tick, on ? { backgroundColor: C.green, borderColor: C.green } : null]}>{on ? <Icon d={ic.check} size={16} color={C.white} sw={3.2} /> : null}</View>
+        <View style={[styles.tick, on ? { backgroundColor: C.navy } : null]}>{on ? <Icon d={ic.check} size={18} color={C.white} sw={3.2} /> : null}</View>
         <View style={{ flex: 1 }}>{typeof children === 'string' ? <Txt v="tiny" w={500}>{children}</Txt> : children}</View>
       </Pressable>
       {warn ? <Txt v="tiny" color={C.redText} w={600}>{warnText}</Txt> : null}
@@ -968,7 +1043,7 @@ export function TickMissing({ show, testID }: { show: boolean; testID?: string }
 
 /** `.sw-tog`: an on/off switch. */
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (next: boolean) => void; label: string }) {
-  return <Switch value={on} onValueChange={onChange} accessibilityLabel={t2(label)} trackColor={{ false: '#C9D6EE', true: C.green }} thumbColor={C.white} />;
+  return <Switch value={on} onValueChange={onChange} accessibilityLabel={t2(label)} trackColor={{ false: C.line, true: C.green }} thumbColor={C.white} />;
 }
 
 // ------------------------------------------------------------------ lists
@@ -1003,7 +1078,7 @@ interface LiProps {
 export function Li({ left, title, sub, right, chevron, onPress, to, params, last, total, testID, children }: LiProps) {
   const nav = useNav();
   const press = onPress ?? (to ? () => nav.go(to, params) : undefined);
-  const look: StyleProp<ViewStyle> = [styles.li, last ? { borderBottomWidth: 0 } : null, total ? { backgroundColor: C.soft } : null];
+  const look: StyleProp<ViewStyle> = [styles.li, last ? { borderBottomWidth: 0 } : null, total ? { borderTopWidth: 2, borderTopColor: C.navy } : null];
   const inside = (
     <>
       {left}
@@ -1016,7 +1091,7 @@ export function Li({ left, title, sub, right, chevron, onPress, to, params, last
         )}
       </Col>
       {right}
-      {chevron ? <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} /> : null}
+      {chevron ? <Icon d={ic.chev} size={18} color={C.navy} sw={2.6} /> : null}
     </>
   );
   if (press) {
@@ -1033,12 +1108,15 @@ export function Li({ left, title, sub, right, chevron, onPress, to, params, last
   );
 }
 
-/** `.dl`: a label on the left and its value on the right. */
-export function DL({ k, v, last }: { k: string; v: string; last?: boolean }) {
+/** One line of a rate list: the words, a dotted line, the answer painted beside it. */
+export function DL({ k, v }: { k: string; v: string; last?: boolean }) {
+  const dark = useDark();
+  const long = v.length > 22;
   return (
-    <View style={[styles.dl, last ? { borderBottomWidth: 0 } : null]}>
-      <Txt v="small" muted>{k}</Txt>
-      <Txt v="small" w={600} style={{ textAlign: 'right', flexShrink: 1 }}>{v}</Txt>
+    <View style={[styles.dl, long ? { flexWrap: 'wrap' } : null]}>
+      <Txt v="small" muted style={{ flexShrink: 1 }}>{k}</Txt>
+      <View style={[styles.dots, dark ? { borderColor: C.onHero } : null]} />
+      <Txt v={long ? 'small' : 'money'} w={long ? 700 : undefined} style={{ textAlign: 'right', flexShrink: 1, maxWidth: long ? '100%' : '70%' }}>{v}</Txt>
     </View>
   );
 }
@@ -1048,7 +1126,7 @@ export function Step({ color = C.blue, last, title, sub, muted, children }: { co
   return (
     <View style={{ flexDirection: 'row', gap: 12 }}>
       <View style={{ alignItems: 'center' }}>
-        <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: color, marginTop: 3 }} />
+        <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: color, marginTop: 3 }} />
         {last ? null : <View style={{ width: 2, flex: 1, backgroundColor: C.line, marginTop: 2 }} />}
       </View>
       <Col grow gap={4} style={{ paddingBottom: last ? 0 : 14 }}>
@@ -1062,12 +1140,12 @@ export function Step({ color = C.blue, last, title, sub, muted, children }: { co
 
 /** `.bar`: a progress bar. `on` says where it sits: a light page, a hero card (gold) or a header (white). */
 export function Bar({ pct, on = 'page', color, style }: { pct: number; on?: 'page' | 'hero' | 'header'; color?: string; style?: StyleProp<ViewStyle> }) {
-  const track = on === 'page' ? '#E2E7F3' : 'rgba(255,255,255,0.24)';
-  const fill = color ?? (on === 'hero' ? C.gold : on === 'header' ? C.white : C.blue);
+  const track = on === 'page' ? C.unlit : 'rgba(255,255,255,0.3)';
+  const fill = color ?? (on === 'page' ? C.blue : C.gold);
   const width = `${Math.max(0, Math.min(100, pct))}%` as const;
   return (
-    <View style={[{ height: 8, borderRadius: 4, backgroundColor: track, overflow: 'hidden' }, style]}>
-      <View style={{ height: 8, borderRadius: 4, backgroundColor: fill, width }} />
+    <View style={[{ height: 6, backgroundColor: track, overflow: 'hidden' }, style]}>
+      <View style={{ height: 6, backgroundColor: fill, width }} />
     </View>
   );
 }
@@ -1077,7 +1155,7 @@ export function Slots({ used, total = 3, light }: { used: number; total?: number
   return (
     <View style={{ flexDirection: 'row', gap: 6 }}>
       {Array.from({ length: total }, (_, i) => (
-        <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < used ? (light ? C.red : C.white) : light ? C.green100 : 'rgba(255,255,255,0.24)' }} />
+        <View key={i} style={{ flex: 1, height: 8, backgroundColor: i < used ? (light ? C.navy : C.gold) : light ? C.unlit : 'rgba(255,255,255,0.24)' }} />
       ))}
     </View>
   );
@@ -1095,26 +1173,26 @@ export interface TabItem {
 }
 
 /** The last tab of everyone (owner, 27 Dec 2026): answers, the chat and our number, always one tap away. */
-const CONTACT_TAB: TabItem = { key: 'contact', label: 'Contact', d: 'M4 14v-2a8 8 0 0 1 16 0v2M4 13h3v6H5.500A1.500 1.500 0 0 1 4 17.500zM20 13h-3v6h1.500a1.500 1.500 0 0 0 1.500-1.500zM18 19c0 1.700-1.800 2.200-4.500 2.200', to: 'X2Help', params: { tab: '1' } };
+const CONTACT_TAB: TabItem = { key: 'contact', label: 'Contact', d: solid.phone, to: 'X2Help', params: { tab: '1' } };
 
 export const JS_TABS: readonly TabItem[] = [
-  { key: 'home', label: 'Home', d: ic.home, to: 'J2Home' },
-  { key: 'jobs', label: 'Jobs', d: ic.search, to: 'J3Jobs' },
-  { key: 'interviews', label: 'Interviews', d: ic.chat, to: 'J5Requests', badge: '1' },
-  { key: 'me', label: 'Me', d: ic.user, to: 'J8Me' },
+  { key: 'home', label: 'Home', d: solid.home, to: 'J2Home' },
+  { key: 'jobs', label: 'Jobs', d: solid.jobs, to: 'J3Jobs' },
+  { key: 'interviews', label: 'Interviews', d: solid.cal, to: 'J5Requests', badge: '1' },
+  { key: 'me', label: 'Me', d: solid.me, to: 'J8Me' },
   CONTACT_TAB,
 ];
 export const BIZ_TABS: readonly TabItem[] = [
-  { key: 'home', label: 'Home', d: ic.home, to: 'B2Home' },
-  { key: 'people', label: 'People', d: ic.users, to: 'B3People' },
-  { key: 'hiring', label: 'Interviews', d: ic.cal, to: 'B5Hiring', badge: '2' },
-  { key: 'account', label: 'Account', d: ic.user, to: 'B7Account' },
+  { key: 'home', label: 'Home', d: solid.home, to: 'B2Home' },
+  { key: 'people', label: 'People', d: solid.people, to: 'B3People' },
+  { key: 'hiring', label: 'Interviews', d: solid.cal, to: 'B5Hiring', badge: '2' },
+  { key: 'account', label: 'Account', d: solid.shop, to: 'B7Account' },
   CONTACT_TAB,
 ];
 export const REF_TABS: readonly TabItem[] = [
-  { key: 'home', label: 'Home', d: ic.home, to: 'R2Home' },
-  { key: 'payouts', label: 'Payouts', d: ic.rupee, to: 'R4Payouts' },
-  { key: 'me', label: 'Me', d: ic.user, to: 'R6Me' },
+  { key: 'home', label: 'Home', d: solid.home, to: 'R2Home' },
+  { key: 'payouts', label: 'Payouts', d: solid.jobs, to: 'R4Payouts' },
+  { key: 'me', label: 'Me', d: solid.me, to: 'R6Me' },
   CONTACT_TAB,
 ];
 
@@ -1127,13 +1205,13 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
   const insets = useSafeAreaInsets();
   const tabs = kind === 'js' ? JS_TABS : kind === 'biz' ? BIZ_TABS : REF_TABS;
   return (
-    <View style={[styles.tabbar, { paddingBottom: 10 + insets.bottom }]} accessibilityRole="tablist">
+    <View style={[styles.tabbar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
       {tabs.map((tab) => {
         const on = tab.key === active;
         return (
-          <Pressable key={tab.key} onPress={() => nav.replace(tab.to, tab.params)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t2(tab.label)} style={styles.tab}>
-            <View style={[styles.tabIcon, on ? { backgroundColor: C.blue100 } : null]}>
-              <Icon d={tab.d} size={22} color={on ? C.blue : C.grey} sw={2} />
+          <Pressable key={tab.key} onPress={() => nav.replace(tab.to, tab.params)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t2(tab.label)} style={[styles.tab, on ? { backgroundColor: C.gold } : null]}>
+            <View style={styles.tabIcon}>
+              <Icon d={tab.d} fill size={24} color={on ? C.navy : C.white} />
               {tab.badge && !plain ? (
                 <View style={[styles.badge, { top: -3, right: 2 }]}>
                   <Text style={styles.badgeText}>{tab.badge}</Text>
@@ -1141,7 +1219,7 @@ export function Tabs({ kind, active, plain = false }: { kind: 'js' | 'biz' | 're
               ) : null}
               {tab.key === 'contact' && plain ? <ContactDot /> : null}
             </View>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 12.5, color: on ? C.blue : C.grey }}>{t2(tab.label)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15} style={[{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 13, lineHeight: 17, color: on ? C.navy : C.white }, tall(17)]}>{t2(tab.label)}</Text>
           </Pressable>
         );
       })}
@@ -1200,123 +1278,75 @@ interface IdCardProps {
   onPress?: () => void;
 }
 
-/** The dark blue ID card on Home, at the end of a sign-up and on a result. VERIFIED turns gold. */
-export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, photoHint = 'Add photo', onPress }: IdCardProps) {
-  const card = (
-    <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.idcard}>
-      <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
-      <View style={{ padding: 12, paddingHorizontal: 14, gap: 10 }}>
-        <Between style={{ flexWrap: 'wrap' }}>
-          <Row gap={8} style={{ flexShrink: 1 }}>
-            <Logo size={28} />
-            <Text style={{ fontFamily: fonts.display700, fontSize: 15, color: C.white }}>Laboura</Text>
-            <Text style={{ fontFamily: fonts.body500, fontSize: 10.5, letterSpacing: 1.5, color: C.white, opacity: 0.85 }}>{kind}</Text>
-          </Row>
-          {verified ? (
-            <View style={styles.idVer}>
-              <Icon d={ic.check} size={13} color={C.navy} sw={3.5} />
-              <Text style={{ fontFamily: fonts.body700, fontSize: 12, color: C.navy }}>{t2('VERIFIED')}</Text>
-            </View>
-          ) : (
-            <View style={styles.idUnver}>
-              <Text style={{ fontFamily: fonts.body600, fontSize: 12, color: C.white }}>{t2('Not verified yet')}</Text>
-            </View>
-          )}
+/** The person's or the shop's own name board: at the end of a sign-up and on a result. */
+export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, onPress }: IdCardProps) {
+  const inside = (
+    <OnGround.Provider value="blue">
+      <View style={styles.idcard}>
+        <View pointerEvents="none" style={styles.idLine} />
+        <Between>
+          <Txt v="cap" w={700}>{kind}</Txt>
+          <Txt v="cap" w={700}>{verified ? 'VERIFIED' : 'Not verified yet'}</Txt>
         </Between>
-        <Row gap={12}>
-          <View>
-            <Avatar w={84} h={100} radius={14} ring={verified ? C.gold : 'rgba(255,255,255,0.6)'} />
-            {verified ? null : (
-              <View style={styles.idHint}>
-                <Text style={{ fontFamily: fonts.body700, fontSize: 11, color: C.white, textAlign: 'center' }}>{t2(photoHint)}</Text>
-              </View>
-            )}
-          </View>
-          <Col grow gap={4}>
-            <Text style={{ fontFamily: fonts.display700, fontSize: 20, lineHeight: 24, color: C.white }}>{name}</Text>
-            {line1 ? <Text style={{ fontFamily: fonts.body600, fontSize: 15, color: C.white }}>{line1}</Text> : null}
-            {line2 ? <Text style={{ fontFamily: fonts.body400, fontSize: 13, color: C.white, opacity: 0.9 }}>{line2}</Text> : null}
-            {chips.length ? (
-              <Row wrap gap={6} style={{ marginTop: 2 }}>
-                {chips.map((chip) => (
-                  <View key={chip} style={styles.idChip}>
-                    <Text style={{ fontFamily: fonts.body600, fontSize: 12.5, color: C.white }}>{chip}</Text>
-                  </View>
-                ))}
-              </Row>
-            ) : null}
-          </Col>
-        </Row>
-        {foot ? (
-          <Between style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8, flexWrap: 'wrap' }}>
-            {foot.map((word, i) => (
-              <Text key={i} style={{ fontFamily: fonts.body500, fontSize: 12, color: C.white }}>
-                {word}
-              </Text>
-            ))}
-          </Between>
-        ) : null}
+        <Text style={[pageName(name), { color: C.white }]}>{name}</Text>
+        {line1 ? <Txt v="small" w={600}>{line1}</Txt> : null}
+        {line2 ? <Txt v="small">{line2}</Txt> : null}
+        {chips.length ? <Txt v="small">{chips.join(' · ')}</Txt> : null}
+        {foot ? <Txt v="cap">{foot.join(' · ')}</Txt> : null}
       </View>
-    </LinearGradient>
+    </OnGround.Provider>
   );
-  if (onPress) {
-    return (
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}. ${kind}`} style={styles.idWrap}>
-        {card}
-      </Pressable>
-    );
-  }
-  return <View style={styles.idWrap}>{card}</View>;
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}. ${kind}`} style={{ marginTop: 8 }}>
+      {inside}
+    </Pressable>
+  ) : (
+    <View style={{ marginTop: 8 }}>{inside}</View>
+  );
 }
 
 const styles = StyleSheet.create({
-  hd: { paddingTop: 8, paddingHorizontal: 20, paddingBottom: 14 },
-  h1: { fontFamily: fonts.display700, fontSize: 22, lineHeight: 28, color: C.white },
-  h1Beside: { flex: 1 },
-  body: { paddingTop: 16, paddingHorizontal: 20, gap: 14 },
-  cta: { backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, paddingHorizontal: 20, gap: 8 },
-  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.white, borderRadius: 18, padding: 16, shadowColor: C.navy, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  cardLift: { borderColor: '#E2E7F3', shadowColor: C.navy, shadowOpacity: 0.09, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
-  cardFocus: { borderWidth: 2, padding: 15, shadowColor: C.blue, shadowOpacity: 0.16, shadowRadius: 11, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
-  hero: { borderRadius: 22, padding: 18 },
-  glass: { flex: 1, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 12, padding: 10, gap: 4, minWidth: 0 },
-  stat: { flex: 1, minWidth: 0, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 12, gap: 2 },
-  fact: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  note: { borderWidth: 1, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
-  pill: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, minHeight: 26, paddingVertical: 2, paddingHorizontal: 10, borderRadius: 13, maxWidth: '100%' },
-  tag: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', minHeight: 28, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 14, backgroundColor: '#F1F5FC', maxWidth: '100%' },
-  num: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' },
+  hd: { paddingHorizontal: 16, paddingBottom: 10 },
+  body: { paddingTop: 10, paddingHorizontal: 16, gap: 14 },
+  cta: { backgroundColor: C.white, borderTopWidth: 2, borderTopColor: C.navy, paddingTop: 12, paddingHorizontal: 16, gap: 8 },
+  card: { backgroundColor: C.white, borderWidth: 2, borderColor: C.navy, borderRadius: 5, padding: 14 },
+  cardFocus: { borderWidth: 3, padding: 13 },
+  hero: { backgroundColor: C.navy, borderRadius: 5, paddingVertical: 16, paddingHorizontal: 18 },
+  glass: { flexGrow: 1, minWidth: 0 },
+  stat: { flex: 1, minWidth: 0, backgroundColor: C.white, borderWidth: 2, borderColor: C.navy, borderRadius: 5, padding: 12, gap: 2 },
+  fact: { paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  note: { borderRadius: 4, paddingVertical: 11, paddingHorizontal: 12 },
+  pill: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 2, maxWidth: '100%' },
+  tag: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', paddingVertical: 3, paddingHorizontal: 9, borderRadius: 2, backgroundColor: C.soft, maxWidth: '100%' },
+  num: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' },
   bigic: { width: 104, height: 104, borderRadius: 52, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginTop: 8 },
-  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, alignSelf: 'stretch', minHeight: 54, paddingVertical: 8, paddingHorizontal: 18, borderRadius: 14 },
-  ib: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  ibDot: { position: 'absolute', top: 7, right: 7, width: 10, height: 10, borderRadius: 5, backgroundColor: C.badge, borderWidth: 2, borderColor: '#0A4DB0' },
-  badge: { position: 'absolute', minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: C.badge, borderWidth: 2, borderColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontFamily: fonts.body700, fontSize: 12, lineHeight: 14, color: C.white },
-  x: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.grey100, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 42, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 21, borderWidth: 1.5, borderColor: C.inputLine, backgroundColor: C.white, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6 },
-  pick: { minHeight: 84, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  seg: { flexDirection: 'row', backgroundColor: '#E2E7F3', borderRadius: 14, padding: 4, gap: 4 },
-  segBtn: { flex: 1, minWidth: 0, minHeight: 42, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: C.white, shadowColor: C.navy, shadowOpacity: 0.16, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
-  inp: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.inputLine, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  inpRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },
-  need: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3', borderRadius: 16, padding: 10 },
-  tickRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.white },
-  tick: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: '#7385A8', backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  list: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 18, overflow: 'hidden' },
-  li: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.lineSoft, minHeight: 58 },
-  dl: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.page },
-  tabbar: { flexDirection: 'row', backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6, paddingHorizontal: 4 },
-  tab: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingVertical: 2 },
-  tabIcon: { paddingVertical: 4, paddingHorizontal: 14, borderRadius: 16 },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, alignSelf: 'stretch', minHeight: 54, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 4 },
+  ib: { width: 48, height: 48, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  ibDot: { position: 'absolute', top: 9, right: 10, width: 11, height: 11, borderRadius: 6, backgroundColor: C.orange, borderWidth: 2, borderColor: C.white },
+  badge: { position: 'absolute', minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: C.orange, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontFamily: fonts.body700, fontSize: 12.5, lineHeight: 16, color: C.navy },
+  x: { width: 48, height: 48, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 4, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6 },
+  pick: { minHeight: 84, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 4, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  seg: { flexDirection: 'row', backgroundColor: C.white, borderWidth: 2, borderColor: C.navy, borderRadius: 4, overflow: 'hidden' },
+  segBtn: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 4, paddingHorizontal: 4, borderColor: C.navy, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: C.navy },
+  inp: { height: 54, borderRadius: 4, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  inpRed: { borderWidth: 2.5, borderColor: C.red, backgroundColor: C.red100 },
+  need: { borderWidth: 2.5, borderColor: C.red, backgroundColor: C.red100, borderRadius: 4, padding: 10 },
+  tickRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 4, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white },
+  tick: { width: 26, height: 26, borderRadius: 3, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  list: { borderTopWidth: 2, borderColor: C.navy },
+  li: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1.5, borderBottomColor: C.line, minHeight: 58 },
+  dots: { flex: 1, minWidth: 12, height: 0, borderBottomWidth: 2, borderStyle: 'dotted', borderColor: C.dots },
+  dl: { flexDirection: 'row', alignItems: 'center', columnGap: 10, minHeight: 44, paddingVertical: 4 },
+  tabbar: { flexDirection: 'row', backgroundColor: C.navy },
+  tab: { flex: 1, minWidth: 0, minHeight: 66, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 2 },
+  tabIcon: { paddingHorizontal: 10 },
   scrim: { flex: 1, backgroundColor: C.scrim, justifyContent: 'flex-end' },
-  sheet: { backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 20, maxHeight: '88%', gap: 14 },
-  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.inputLine, alignSelf: 'center' },
-  sheetAct: { marginHorizontal: -20, paddingTop: 12, paddingHorizontal: 20, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.lineSoft, gap: 10 },
-  idWrap: { marginTop: 8, borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
-  idcard: { borderRadius: 22, overflow: 'hidden' },
-  idVer: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  idUnver: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 },
-  idHint: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
-  idChip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9 },
+  sheet: { backgroundColor: C.white, borderTopLeftRadius: 5, borderTopRightRadius: 5, borderTopWidth: 2, borderColor: C.navy, paddingTop: 10, paddingHorizontal: 16, maxHeight: '88%', gap: 12 },
+  grab: { width: 40, height: 4, backgroundColor: C.navy, alignSelf: 'center' },
+  sheetAct: { marginHorizontal: -16, paddingTop: 12, paddingHorizontal: 16, backgroundColor: C.white, borderTopWidth: 2, borderTopColor: C.navy, gap: 10 },
+  idcard: { backgroundColor: C.blue, borderRadius: 5, padding: 20, gap: 6 },
+  idLine: { position: 'absolute', top: 6, left: 6, right: 6, bottom: 6, borderWidth: 2, borderRadius: 2, borderColor: C.white },
 });

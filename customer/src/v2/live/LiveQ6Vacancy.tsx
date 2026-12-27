@@ -137,14 +137,14 @@ export default function LiveQ6Vacancy() {
   if (!vacancyId) {
     return (
       <Screen testID="q6-vacancy" header={header} footer={<Btn label="See my vacancies" to="B8Setup" testID="q6-to-hiring" />}>
-        <CalmCard d={ic.briefcase} title="Open one of your vacancies to see it here." testID="q6-no-vacancy" />
+        <CalmCard title="Open one of your vacancies to see it here." testID="q6-no-vacancy" />
       </Screen>
     );
   }
   if (!mine.error && isApiError(view.error) && view.error.status === 404) {
     return (
       <Screen testID="q6-vacancy" header={header} footer={<Btn label="See my vacancies" to="B8Setup" testID="q6-to-hiring" />}>
-        <CalmCard d={ic.briefcase} title="We could not find this vacancy in your business." testID="q6-not-found" />
+        <CalmCard title="We could not find this vacancy in your business." testID="q6-not-found" />
       </Screen>
     );
   }
@@ -485,13 +485,13 @@ export default function LiveQ6Vacancy() {
 
       <Sec title="People for this vacancy" />
       {v.pipeline.length === 0 ? (
-        <CalmCard d={ic.users} title="No interview yet" body="People who suit it show under People." testID="q6-no-people" />
+        <CalmCard title="No interview yet" body="People who suit it show under People." testID="q6-no-people" />
       ) : (
         <List>
           {v.pipeline.map((item, i) => (
             <Li
               key={item.key}
-              left={<Face name={item.candidate.firstName} photoUrl={item.candidate.photoUrl} w={44} h={50} radius={12} />}
+              left={<Face photoUrl={item.candidate.photoUrl} />}
               last={i === v.pipeline.length - 1}
               testID={`q6-person-${item.key}`}
             >
@@ -521,7 +521,7 @@ export default function LiveQ6Vacancy() {
 
       <Sec title="Interviews" />
       {v.upcoming.length === 0 && v.past.length === 0 ? (
-        <CalmCard d={ic.cal} title="No interviews for this vacancy yet." testID="q6-no-interviews" />
+        <CalmCard title="No interviews for this vacancy yet." testID="q6-no-interviews" />
       ) : (
         <>
           {[...v.upcoming, ...v.past].map((iv, i) => (

@@ -1,29 +1,20 @@
 import { useFonts } from 'expo-font';
-import { Sora_600SemiBold } from '@expo-google-fonts/sora/600SemiBold';
-import { Sora_700Bold } from '@expo-google-fonts/sora/700Bold';
-import { Sora_800ExtraBold } from '@expo-google-fonts/sora/800ExtraBold';
-import { IBMPlexSans_400Regular } from '@expo-google-fonts/ibm-plex-sans/400Regular';
-import { IBMPlexSans_500Medium } from '@expo-google-fonts/ibm-plex-sans/500Medium';
-import { IBMPlexSans_600SemiBold } from '@expo-google-fonts/ibm-plex-sans/600SemiBold';
-import { IBMPlexSans_700Bold } from '@expo-google-fonts/ibm-plex-sans/700Bold';
 
 /**
- * Loads Sora (headings, numbers) and IBM Plex Sans (everything else) from
- * files bundled with the app, so they work offline. Only the weights the
- * designs use are bundled.
+ * Loads Laboura's letters (Anek, SIL Open Font License, see assets/fonts/OFL.txt) from files bundled with the app, so
+ * they work offline. Each file holds all six languages of the app (English, Hindi, Kannada, Telugu, Tamil, Malayalam) in
+ * one weight and width, so a page looks the same in each of them.
  *
  * Returns true once the fonts are ready OR failed: a missing font must
  * never keep the app on a blank screen (the system font is used instead).
  */
 export function useAppFonts(): boolean {
   const [loaded, error] = useFonts({
-    Sora_600SemiBold,
-    Sora_700Bold,
-    Sora_800ExtraBold,
-    IBMPlexSans_400Regular,
-    IBMPlexSans_500Medium,
-    IBMPlexSans_600SemiBold,
-    IBMPlexSans_700Bold,
+    LabouraBoard: require('../../assets/fonts/LabouraBoard-ExtraBold.ttf'),
+    LabouraSign: require('../../assets/fonts/LabouraSign-Bold.ttf'),
+    LabouraTextMedium: require('../../assets/fonts/LabouraText-Medium.ttf'),
+    LabouraTextSemiBold: require('../../assets/fonts/LabouraText-SemiBold.ttf'),
+    LabouraTextBold: require('../../assets/fonts/LabouraText-Bold.ttf'),
   });
   return loaded || error !== null;
 }

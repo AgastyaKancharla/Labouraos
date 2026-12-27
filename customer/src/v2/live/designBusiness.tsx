@@ -1,10 +1,9 @@
-import { useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Children, useState, type ReactNode } from 'react';
+import { Image, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
-import type { PeopleCount } from '@/api/interest';
+import type { PeopleCount, SuitablePerson } from '@/api/interest';
 import { queryKeys } from '@/api/queryClient';
 import type { BusinessContactRole, BusinessHome, BusinessInterview, DetailsValue, VacancyStatus } from '@/api/types';
 import { v3bQueryKeys, type HiringAnswer, type HiringVacancy } from '@/api/v3b';
@@ -15,11 +14,12 @@ import { fonts } from '@/theme';
 import { asTyped, t2, t2Join } from '../i18n';
 import { formatDayIst, formatStampIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
-import { Btn, C, Card, Col, Header, Icon, Li, List, Logo, Pill, Row, Screen, Sec, Seg, Tabs, Tile, Txt, ic, tileFg, type Marked, type Tone } from '../ui';
+import { Board, BoardTop, Label, Name, Numbers, Rack, RateLink, Slat, Word } from '../board';
+import { Btn, C, Card, Col, DL, Header, Icon, Li, List, Pill, Row, Screen, Sec, Seg, Tabs, Tile, Txt, ic, tileFg, type Marked, type Tone } from '../ui';
 import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, OtherProfiles, amountText, isBusinessOwner, maskedMobile, useMyProfile } from './accountParts';
 import { VACANCY_WORDS, countsLine, interviewWords, payLine, peopleWord, shownStatus } from './bizParts';
-import { businessKindWords, yearsWords } from './interestParts';
+import { businessKindWords, shiftName, yearsWords } from './interestParts';
 import { LanguageRow } from './LanguageRow';
 import { useMeetingsOn } from './payParts';
 import { paymentWords } from './paymentWords';
@@ -50,7 +50,7 @@ export function workIcon(trade: string): string {
 export function IconTile({ d, tone = 'blue', small, size }: { d: string; tone?: Tone; small?: boolean; size?: number }) {
   return (
     <Tile tone={tone} small={small} size={size}>
-      <Icon d={d} size={size ? Math.round(size * 0.44) : small ? 18 : 22} color={tileFg(tone)} sw={2} />
+      <Icon d={d} size={size ? Math.round(size * 0.6) : small ? 24 : 28} color={tileFg(tone)} />
     </Tile>
   );
 }
@@ -60,62 +60,53 @@ export function Ring({ size, edge, color, children }: { size: number; edge: numb
   return <View style={[st.ring, { minWidth: size, minHeight: size, borderWidth: edge, borderColor: color }]}>{children}</View>;
 }
 
-/** A person's picture: the photo when the server sent one, else the first letter of the name. Never a drawn face. */
-export function Face({ name, photoUrl, w = 52, h = 58, radius = 14, style }: { name: string; photoUrl?: string | null; w?: number; h?: number; radius?: number; style?: StyleProp<ViewStyle> }) {
+/** A person's photo, in a frame as on a notice board. Nothing at all without one: the name takes the room, never a letter or a drawn face. */
+export function Face({ photoUrl, w = 54, h = 68, style }: { photoUrl?: string | null; w?: number; h?: number; style?: StyleProp<ViewStyle> }) {
   const [broken, setBroken] = useState<string | null>(null);
-  const letter = Array.from(name.trim())[0]?.toUpperCase() ?? '';
+  if (!photoUrl || broken === photoUrl) return null;
   return (
-    <View style={[st.face, { width: w, height: h, borderRadius: radius }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {photoUrl && broken !== photoUrl ? (
-        <Image source={{ uri: photoUrl }} style={{ width: w, height: h }} onError={() => setBroken(photoUrl)} />
-      ) : letter ? (
-        <Text allowFontScaling={false} style={{ fontFamily: fonts.display800, fontSize: Math.round(Math.min(w, h) * 0.42), color: C.blue }}>
-          {letter}
-        </Text>
-      ) : (
-        <Icon d={ic.user} size={Math.round(w * 0.5)} color={C.blue} sw={2} />
-      )}
+    <View style={[st.face, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Image source={{ uri: photoUrl }} style={{ width: w, height: h }} onError={() => setBroken(photoUrl)} />
     </View>
   );
 }
 
-/** The day of an interview as the design draws it: the weekday, the number, the month. */
+/** The day of an interview: the number painted big, the weekday and month beside it. */
 export function DateBlock({ iso }: { iso: string }) {
   const [weekday = '', day = '', ...month] = formatDayIst(iso).split(' ');
   return (
     <View style={st.date}>
-      <Txt v="cap" w={700} color={C.blue}>{weekday}</Txt>
-      <Txt v="big" color={C.blue}>{day}</Txt>
-      <Txt v="cap" w={600} color={C.blue}>{month.join(' ')}</Txt>
+      <Txt v="cap" w={700}>{weekday}</Txt>
+      <Word plain size={40} room={60} color={C.navy}>{day}</Word>
+      <Txt v="cap" w={700}>{month.join(' ')}</Txt>
     </View>
   );
 }
 
 // ------------------------------------------------------------------ boxes
 
-/** Nothing to show yet: a picture, what is empty and what will show here. Calm, never an error. */
-export function CalmCard({ d, title, body, children, testID }: { d: string; title: string; body?: string; children?: ReactNode; testID?: string }) {
+/** Nothing to show yet: what is empty and what will come here. Words only: calm, never an error. */
+export function CalmCard({ title, body, children, testID }: { title: string; body?: string; children?: ReactNode; testID?: string }) {
   return (
-    <Card gap={10} style={st.calm} testID={testID}>
-      <IconTile d={d} size={64} />
-      <Txt v="h2" center>{title}</Txt>
-      {body ? <Txt v="small" muted center>{body}</Txt> : null}
+    <Col gap={8} style={st.calm} testID={testID}>
+      <Txt v="title" size={24}>{title}</Txt>
+      {body ? <Txt muted>{body}</Txt> : null}
       {children}
-    </Card>
+    </Col>
   );
 }
 
-/** One line that leads on, with a picture in front: the design's row card. */
+/** One line that leads on, in a frame. */
 export function RowCard({ d, tone, title, sub, right, onPress, testID }: { d: string; tone?: Tone; title: string; sub?: string; right?: ReactNode; onPress?: () => void; testID?: string }) {
   return (
     <Card row onPress={onPress} testID={testID}>
       <IconTile d={d} tone={tone} />
       <Col gap={2} grow>
-        <Txt v="small" w={700}>{title}</Txt>
+        <Txt w={700}>{title}</Txt>
         {sub ? <Txt v="tiny" muted>{sub}</Txt> : null}
       </Col>
       {right}
-      {onPress ? <Icon d={ic.chev} size={18} color="#7385A8" sw={2.4} /> : null}
+      {onPress ? <Icon d={ic.chev} size={20} sw={2.6} /> : null}
     </Card>
   );
 }
@@ -124,9 +115,9 @@ export function RowCard({ d, tone, title, sub, right, onPress, testID }: { d: st
 export function SearchField({ value, placeholder, onChangeText, bad = false, testID }: { value: string; placeholder: string; onChangeText: (text: string) => void; bad?: Marked; testID?: string }) {
   const spot = useShowWhen(bad);
   return (
-    <View ref={spot} collapsable={false} style={[st.search, bad ? { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' } : null]} testID={bad && testID ? `${testID}-red` : undefined}>
-      <Icon d={ic.search} size={20} color={bad ? C.red : C.blue} sw={2} />
-      <TextInput testID={testID} accessibilityLabel={t2(placeholder)} value={value} placeholder={t2(placeholder)} placeholderTextColor="#6B7CA0" onChangeText={onChangeText} style={st.searchText} />
+    <View ref={spot} collapsable={false} style={[st.search, bad ? { borderWidth: 2.5, borderColor: C.red, backgroundColor: C.red100 } : null]} testID={bad && testID ? `${testID}-red` : undefined}>
+      <Icon d={ic.search} size={20} color={bad ? C.red : C.navy} />
+      <TextInput testID={testID} accessibilityLabel={t2(placeholder)} value={value} placeholder={t2(placeholder)} placeholderTextColor={C.peg} onChangeText={onChangeText} style={st.searchText} />
     </View>
   );
 }
@@ -157,12 +148,12 @@ export function InterviewCard({ iv, past = false, onPress, testID }: { iv: Busin
       <Row gap={12} align="flex-start">
         <DateBlock iso={iv.startsAt} />
         <Col gap={4} grow>
-          <Txt w={700}>{who.age === null ? name : `${name}, ${who.age}`}</Txt>
+          <Name size={30} room={200}>{who.age === null ? name : `${name}, ${who.age}`}</Name>
           {work ? <Txt v="small" muted>{work}</Txt> : null}
           <Txt v="small" muted>{t2Join([formatTimeIst(iv.startsAt), iv.vacancyCode], ' · ')}</Txt>
           <Pill tone={words.tone}>{words.pill}</Pill>
         </Col>
-        {who.photoUrl ? <Face name={who.firstName} photoUrl={who.photoUrl} /> : null}
+        {who.photoUrl ? <Face photoUrl={who.photoUrl} /> : null}
       </Row>
     </Card>
   );
@@ -178,7 +169,7 @@ export function peopleLine(count: PeopleCount | null): string | null {
   return count.theyInterested === 0 ? suit : `${suit} · ${t2(count.theyInterested === 1 ? '1 wants this job' : '{n} want this job', { n: count.theyInterested })}`;
 }
 
-interface VacancyCardProps {
+interface VacancyBoardProps {
   trade: string;
   role?: string | null;
   openings: number | null;
@@ -188,40 +179,62 @@ interface VacancyCardProps {
   status: VacancyStatus;
   /** A live vacancy: how many people it has. Null: not known. */
   people?: PeopleCount | null;
+  /** Smaller, for a page with several boards under each other. */
+  small?: boolean;
+  drop?: boolean;
   onPress?: () => void;
   testID?: string;
-  /** The one button at the bottom. */
+  /** The one button under it. */
   action?: { label: string; onPress: () => void; testID: string } | null;
 }
 
-/** One vacancy, the same everywhere: the work, where it stands, the pay, who suits it, and the one thing to do next. */
-export function VacancyCard({ trade, role = null, openings, sub, pay, status, people = null, onPress, testID, action = null }: VacancyCardProps) {
-  const over = status === 'closed' || status === 'filled';
+/** One vacancy, the same everywhere: a painted WANTED board. Live: blue with its lamp on. Not live: pale, off its hooks. Over: white. */
+export function VacancyBoard({ trade, role = null, openings, sub, pay, status, people = null, small = false, drop, onPress, testID, action = null }: VacancyBoardProps) {
   const waiting = status === 'draft' || status === 'awaiting_otp';
+  const over = status === 'closed' || status === 'filled';
+  const tone = waiting ? 'unlit' : over ? 'white' : 'blue';
   const who = status === 'open' ? peopleLine(people) : null;
+  const meta = [openings ? t2(openings === 1 ? 'Needs 1 person' : 'Needs {n} people', { n: openings }) : null, sub].filter(Boolean).join(' · ');
   return (
-    <Card gap={14} onPress={onPress} testID={testID}>
-      <Row gap={12} align="flex-start">
-        <IconTile d={workIcon(trade)} tone={over ? 'grey' : 'blue'} />
-        <Col gap={4} grow>
-          <Row wrap gap={6} style={st.spread}>
-            <Txt v="h2" style={st.shrink}>{t2Join([trade || 'Vacancy', role], ' · ')}</Txt>
-            <Pill tone={VACANCY_WORDS[status].tone}>{VACANCY_WORDS[status].pill}</Pill>
-          </Row>
-          {pay ? <Txt v="small" w={700}>{pay}</Txt> : null}
-          <Txt v="tiny" muted>{[openings ? t2(openings === 1 ? 'Needs 1 person' : 'Needs {n} people', { n: openings }) : null, sub].filter(Boolean).join(' · ')}</Txt>
-        </Col>
-      </Row>
-      {waiting && action ? <Txt v="small" muted>No one can see it. Make it live to find people.</Txt> : null}
-      {who ? (
-        <Row gap={8}>
-          <Icon d={ic.users} size={18} color={C.blue} sw={2} />
-          <Txt v="small" w={700} color={C.blue} style={{ flex: 1 }} testID={testID ? `${testID}-people` : undefined}>{who}</Txt>
-        </Row>
-      ) : null}
-      {action ? <Btn label={action.label} size="sm" block variant={waiting ? 'primary' : 'line'} onPress={action.onPress} testID={action.testID} /> : null}
-    </Card>
+    <View style={{ gap: 10 }}>
+      <Board tone={tone} hooks={!over} drop={drop} onPress={onPress} testID={testID}>
+        <BoardTop label="Wanted" live={waiting ? false : status === 'open' ? true : undefined} right={<Label>{VACANCY_WORDS[status].pill}</Label>} />
+        <Word tone={tone} size={small ? 56 : 98} style={{ marginTop: small ? 4 : 8 }}>{t2(trade || 'Vacancy')}</Word>
+        {role ? <Txt w={700}>{role}</Txt> : null}
+        {pay ? <Txt v={small ? 'money' : 'big'} fit style={{ marginTop: 4 }}>{pay}</Txt> : null}
+        {meta ? <Txt w={600} style={{ marginTop: 4 }}>{meta}</Txt> : null}
+        {who ? <Txt w={600} style={{ marginTop: 2 }} testID={testID ? `${testID}-people` : undefined}>{who}</Txt> : null}
+      </Board>
+      {waiting && action ? <Txt>No one can see it. Make it live to find people.</Txt> : null}
+      {action ? <Btn label={action.label} variant={waiting ? 'primary' : 'line'} onPress={action.onPress} testID={action.testID} /> : null}
+    </View>
   );
+}
+
+/** Several boards side by side: the next one looks in from the right. One board takes the whole width. */
+export function BoardRow({ count, children }: { count: number; children: ReactNode }) {
+  const width = Math.min(useWindowDimensions().width, 480) - 32;
+  if (count < 2) return <>{children}</>;
+  const one = width - 18;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={one + 10} decelerationRate="fast" style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
+      {Children.map(children, (child) => (
+        <View style={{ width: one }}>{child}</View>
+      ))}
+    </ScrollView>
+  );
+}
+
+/** Years of work and how far away, painted big with their words under them. What the server does not know is left out. */
+export function PersonNumbers({ person }: { person: Pick<SuitablePerson, 'yearsExperience' | 'distanceKm' | 'shift'> }) {
+  const years = person.yearsExperience;
+  const shift = shiftName(person.shift);
+  const items = [
+    ...(years !== null ? [{ n: years > 0 ? String(years) : t2('New'), unit: years > 0 ? (years === 1 ? 'year' : 'years') : undefined, under: 'of work' }] : []),
+    ...(person.distanceKm !== null ? [{ n: String(Math.round(person.distanceKm * 10) / 10), unit: 'km', under: 'away' }] : []),
+    ...(shift ? [{ n: shift }] : []),
+  ];
+  return items.length > 0 ? <Numbers items={items} /> : null;
 }
 
 /** One vacancy for a short list (Home, Account): the rows of GET …/hiring, and the drafts, which only the home answer has. */
@@ -270,7 +283,7 @@ export function VacancyLines({ rows, meetings, last = true, testID }: { rows: re
   return (
     <>
       {rows.map((row, i) => (
-        <Li key={row.key} left={<IconTile small d={workIcon(row.trade)} tone={isOver(row) ? 'grey' : 'blue'} />} last={last && i === rows.length - 1} onPress={() => open(row)} testID={`${testID}-${row.key}`}>
+        <Li key={row.key} last={last && i === rows.length - 1} onPress={() => open(row)} testID={`${testID}-${row.key}`}>
           <Row wrap gap={6} style={st.spread}>
             <Txt v="small" w={700} style={st.shrink}>{vacancyTitle(row)}</Txt>
             <Pill tone={VACANCY_WORDS[row.status].tone}>{VACANCY_WORDS[row.status].pill}</Pill>
@@ -314,74 +327,27 @@ interface BizCardProps {
   code: string | null;
   kind: string | null;
   area: string | null;
-  street: string | null;
+  owner: string | null;
   /** True only when the server says this business is verified. */
   verified: boolean;
-  chips: readonly string[];
-  /** The shop's photo is still asked for. */
-  photoDue: boolean;
-  /** The words at the end of the bottom line ("Edit"); left out when this person cannot change anything. */
+  /** The words of the way to change it; left out when this person cannot change anything. */
   edit?: string;
   onPress: () => void;
   testID: string;
 }
 
-/** The dark blue business card of the design (ui.tsx IdCard), with a shop in place of a face. */
-export function BizCard({ name, code, kind, area, street, verified, chips, photoDue, edit, onPress, testID }: BizCardProps) {
+/** The shop's own name board. */
+export function BizCard({ name, code, kind, area, owner, verified, edit, onPress, testID }: BizCardProps) {
   const id = code ? t2('ID {code}', { code }) : null;
-  const foot = [id, street ? asTyped(street) : null, edit ? `${t2(edit)} ›` : null].filter((x): x is string => x !== null);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={[name, kind, area, id, verified ? t2('VERIFIED') : null, edit ? t2(edit) : null].filter(Boolean).join('. ')} style={st.cardWrap} testID={testID}>
-      <LinearGradient colors={['#021C4D', C.blue, '#1A8CFF']} locations={[0, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.bizCard}>
-        <LinearGradient colors={[C.gold, C.orange, C.cyan]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6 }} />
-        <View style={st.cardIn}>
-          <Row wrap gap={8} style={st.spread}>
-            <Row gap={8} style={st.shrink}>
-              <Logo size={28} />
-              <Text style={st.cardBrand}>Laboura</Text>
-              <Txt v="cap" w={500} color={C.white} style={st.shrink}>BUSINESS ID</Txt>
-            </Row>
-            {verified ? (
-              <View style={st.cardVer}>
-                <Icon d={ic.check} size={13} color={C.navy} sw={3.5} />
-                <Txt v="cap" w={700} color={C.navy}>VERIFIED</Txt>
-              </View>
-            ) : (
-              <View style={st.cardNotYet}>
-                <Txt v="cap" w={600} color={C.white}>Not verified yet</Txt>
-              </View>
-            )}
-          </Row>
-          <Row gap={12}>
-            <View style={[st.cardPhoto, verified ? { borderColor: C.gold } : null]}>
-              <Icon d={pic.shop} size={42} color="#7FA6DC" sw={1.8} />
-              {photoDue ? <Txt v="cap" w={700} color={C.white} center style={st.cardHint}>Add the shop photo</Txt> : null}
-            </View>
-            <Col grow gap={4}>
-              <Txt v="title" color={C.white}>{asTyped(name)}</Txt>
-              {kind ? <Txt v="small" w={600} color={C.white}>{kind}</Txt> : null}
-              {area ? <Txt v="tiny" color={C.white}>{asTyped(area)}</Txt> : null}
-              {chips.length > 0 ? (
-                <Row wrap gap={6}>
-                  {chips.map((chip) => (
-                    <View key={chip} style={st.cardChip}>
-                      <Txt v="cap" w={600} color={C.white}>{chip}</Txt>
-                    </View>
-                  ))}
-                </Row>
-              ) : null}
-            </Col>
-          </Row>
-          {foot.length > 0 ? (
-            <Row wrap gap={8} style={[st.spread, st.cardFoot]}>
-              {foot.map((word) => (
-                <Txt key={word} v="cap" w={500} color={C.white} style={st.shrink}>{word}</Txt>
-              ))}
-            </Row>
-          ) : null}
-        </View>
-      </LinearGradient>
-    </Pressable>
+    <Board onPress={onPress} accessibilityLabel={[name, kind, area, id, verified ? t2('VERIFIED') : null, edit ? t2(edit) : null].filter(Boolean).join('. ')} testID={testID}>
+      <BoardTop label="Your shop" right={id ? <Label>{id}</Label> : undefined} />
+      <Word size={56} style={{ marginTop: 8 }}>{asTyped(name)}</Word>
+      <Txt w={600} style={{ marginTop: 6 }}>{[kind, area ? asTyped(area) : null].filter(Boolean).join(' · ')}</Txt>
+      {owner ? <Txt>{`${t2('Owner')}: ${owner}`}</Txt> : null}
+      <Txt>{verified ? 'VERIFIED' : 'Not verified yet'}</Txt>
+      {edit ? <Txt v="link" style={{ marginTop: 10 }}>{edit}</Txt> : null}
+    </Board>
   );
 }
 
@@ -410,25 +376,24 @@ function AccountVacancies({ profileId, biz }: { profileId: string; biz: Business
   const label = (tab: VacancyTab) => `${t2(TAB_WORDS[tab])} · ${count(tab)}`;
   const tab = picked ?? TAB_KEYS.find((x) => count(x) > 0) ?? 'active';
   const shown = rows.filter((row) => tabOf(row) === tab);
+  if (rows.length === 0) return null;
   return (
     <>
       <Sec title="Vacancies" link="+ Add" onLink={() => nav.go('B8Setup', { add: '1' })} />
-      {rows.length > 0 ? <Seg options={TAB_KEYS.map(label)} value={label(tab)} onChange={(next) => setPicked(TAB_KEYS.find((x) => label(x) === next) ?? null)} /> : null}
+      <Seg options={TAB_KEYS.map(label)} value={label(tab)} onChange={(next) => setPicked(TAB_KEYS.find((x) => label(x) === next) ?? null)} />
       <List>
         <VacancyLines rows={shown.slice(0, SHORT)} meetings={meetings} last={false} testID="b7-vac" />
-        {rows.length > 0 && shown.length === 0 ? <Li title="None here" /> : null}
-        <Li left={<IconTile small d={ic.briefcase} />} title="All vacancies" sub="Add, change or close a vacancy" chevron last onPress={() => nav.go('B8Setup')} testID="b7-hiring" />
+        {shown.length === 0 ? <Li title="None here" /> : null}
       </List>
     </>
   );
 }
 
-function AccountPayments({ profileId, owner }: { profileId: string; owner: boolean }) {
-  const nav = useNav();
+function AccountPayments({ profileId }: { profileId: string }) {
   const api = useCustomerApi();
-  // The server shows a business's payments to its owner only.
-  const payments = useQuery({ queryKey: queryKeys.payments(profileId), queryFn: () => api.payments(profileId), enabled: owner && profileId !== '' });
+  const payments = useQuery({ queryKey: queryKeys.payments(profileId), queryFn: () => api.payments(profileId), enabled: profileId !== '' });
   const paid = (payments.data?.paid ?? []).slice(0, 3);
+  if (paid.length === 0) return null;
   return (
     <>
       <Sec title="Payments and invoices" />
@@ -436,14 +401,12 @@ function AccountPayments({ profileId, owner }: { profileId: string; owner: boole
         {paid.map((p) => (
           <Li
             key={p.id}
-            left={<IconTile small d={ic.check} tone="green" />}
             title={paymentWords(p.kind)}
             sub={Number.isNaN(Date.parse(p.paidAt)) ? undefined : t2('Paid {date}', { date: formatStampIst(p.paidAt).split(',')[0] ?? '' })}
-            right={<Txt v="small" w={700}>{amountText(p.amountPaise)}</Txt>}
+            right={<Txt v="money">{amountText(p.amountPaise)}</Txt>}
             testID={`b7-paid-${p.id}`}
           />
         ))}
-        <Li left={<IconTile small d={ic.rupee} />} title="My payments" sub="What you paid, and your receipts" chevron last onPress={() => nav.go('Q1Payment', { for: 'business' })} testID="b7-account-payments" />
       </List>
     </>
   );
@@ -480,7 +443,6 @@ export function BusinessAccount() {
   else {
     const biz = home.data?.kind === 'business' ? home.data : null;
     const mobile = maskedMobile(mine.account);
-    const place = [facts.kind ?? t2('Business'), facts.area ? asTyped(facts.area) : null].filter(Boolean).join(' · ');
     const details: { k: string; v: string; locked: boolean }[] = [
       { k: 'Kind of business', v: facts.kind, locked: 'businessType' in facts.locked },
       { k: 'Address', v: [facts.street, facts.area, facts.pincode].filter(Boolean).join(', '), locked: 'street' in facts.locked },
@@ -489,35 +451,36 @@ export function BusinessAccount() {
     ].flatMap((row) => (row.v ? [{ ...row, v: asTyped(row.v) }] : []));
     const toDetails = () => nav.go('J2fSalaryNudge', { for: 'business' });
     const people = team.data ?? [];
+    const live = (biz?.vacancies ?? []).filter((v) => v.status === 'open').length;
     body = (
       <>
-        <Card variant="lift" gap={12}>
-          <Row gap={14} align="flex-start">
-            <IconTile d={pic.shop} size={60} />
-            <Col gap={4} grow>
-              <Txt v="title" testID="b7-account-name">{asTyped(profile.displayName)}</Txt>
-              <Txt v="small" muted>{place}</Txt>
-              {facts.owner ? <Txt v="tiny" muted>{`${t2('Owner')}: ${facts.owner}`}</Txt> : null}
-              {profile.code ? <Txt v="tiny" w={700} testID="b7-account-code">{t2('ID {code}', { code: profile.code })}</Txt> : null}
-              {mobile ? <Txt v="tiny" muted testID="b7-account-mobile">{t2('Mobile {number}', { number: mobile })}</Txt> : null}
-            </Col>
-          </Row>
-          {biz?.tracker.approval === 'approved' ? <Pill tone="green" d={ic.check}>Checked</Pill> : null}
-        </Card>
+        <BizCard
+          name={profile.displayName}
+          code={profile.code}
+          kind={facts.kind ?? t2('Business')}
+          area={facts.area}
+          owner={facts.owner}
+          verified={biz?.tracker.approval === 'approved'}
+          edit={facts.canEdit ? 'Edit my details' : undefined}
+          onPress={toDetails}
+          testID="b7-account-card"
+        />
+        <Rack>
+          <Slat title={t2('Vacancies')} line={live > 0 ? t2(live === 1 ? '1 live vacancy' : '{n} live vacancies', { n: live }) : t2('No live vacancy')} dot={live > 0 ? 'green' : undefined} onPress={() => nav.go('B8Setup')} testID="b7-hiring" />
+          <Slat title={t2('Payments')} line={t2('What you paid, and your receipts')} onPress={() => nav.go('Q1Payment', { for: 'business' })} testID="b7-account-payments" />
+        </Rack>
 
         <AccountVacancies profileId={profileId} biz={biz} />
-        <AccountPayments profileId={profileId} owner={isBusinessOwner(profile)} />
+        {isBusinessOwner(profile) ? <AccountPayments profileId={profileId} /> : null}
 
-        <Sec title="Business details" />
-        <List>
+        <Sec title="Business details" link={facts.canEdit ? 'Change' : undefined} onLink={toDetails} />
+        <View>
           {details.map((row) => (
-            <Li key={row.k} right={facts.canEdit && !row.locked ? <Txt v="link">Change</Txt> : undefined} onPress={facts.canEdit && !row.locked ? toDetails : undefined}>
-              <Txt v="tiny" muted>{row.k}</Txt>
-              <Txt v="small" w={700}>{row.v}</Txt>
-            </Li>
+            <DL key={row.k} k={row.k} v={row.v} />
           ))}
-          <Li left={<IconTile small d={ic.doc} />} title="Edit my details" sub="Your business, address and bills" chevron last onPress={toDetails} testID="b7-account-details" />
-        </List>
+          {mobile ? <DL k="Mobile" v={mobile} /> : null}
+          {facts.canEdit ? null : <RateLink k="Edit my details" onPress={toDetails} testID="b7-account-details" />}
+        </View>
 
         {people.length > 0 ? (
           <>
@@ -526,7 +489,6 @@ export function BusinessAccount() {
               {people.map((p, i) => (
                 <Li
                   key={p.profileId}
-                  left={<Face name={p.firstName} w={38} h={38} radius={11} />}
                   title={p.firstName ? asTyped(p.firstName) : t2(p.isMe ? 'You' : 'A person')}
                   sub={[isRole(p.role) ? t2(ROLE_WORDS[p.role]) : null, p.branchName ? asTyped(p.branchName) : null].filter(Boolean).join(' · ') || undefined}
                   right={p.isMe && p.firstName ? <Pill tone="blue">You</Pill> : undefined}
@@ -539,17 +501,17 @@ export function BusinessAccount() {
         ) : null}
 
         <Sec title="App settings" />
-        <List>
-          <Li title="Alerts" chevron right={unread > 0 ? <Pill tone="red">{t2('{n} new', { n: unread })}</Pill> : undefined} onPress={() => nav.go('X1Alerts')} testID="b7-account-alerts" />
+        <View>
+          <RateLink k="Alerts" v={unread > 0 ? t2('{n} new', { n: unread }) : undefined} onPress={() => nav.go('X1Alerts')} testID="b7-account-alerts" />
           <LanguageRow testID="b7-account-language" />
-          <Li title="Help and talk to Laboura" chevron onPress={() => nav.go('X2Help')} testID="b7-account-help" />
-          <Li title="Privacy and my data" chevron onPress={() => nav.go('X4Privacy')} testID="b7-account-privacy" />
-          <Li chevron last onPress={() => nav.go('X3Delete')} testID="b7-account-delete">
-            <Txt v="small" w={700} color={C.redText}>Delete my account</Txt>
-          </Li>
-        </List>
+          <RateLink k="Help and talk to Laboura" onPress={() => nav.go('X2Help')} testID="b7-account-help" />
+          <RateLink k="Privacy and my data" onPress={() => nav.go('X4Privacy')} testID="b7-account-privacy" />
+        </View>
         <OtherProfiles current={profile} />
-        <Btn label={leaving ? 'Logging out…' : 'Log out'} variant={leaving ? 'dis' : 'line'} onPress={leaving ? undefined : () => void logOut()} testID="b7-account-logout" />
+        <Row wrap gap={12} style={st.spread}>
+          <Btn label={leaving ? 'Logging out…' : 'Log out'} variant="ghost" disabled={leaving} onPress={() => void logOut()} style={st.bare} testID="b7-account-logout" />
+          <Txt v="link" color={C.redText} onPress={() => nav.go('X3Delete')} style={{ paddingVertical: 14 }} testID="b7-account-delete">Delete my account</Txt>
+        </Row>
       </>
     );
   }
@@ -562,22 +524,13 @@ export function BusinessAccount() {
 }
 
 const st = StyleSheet.create({
-  search: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  searchText: { flex: 1, minHeight: 50, fontFamily: fonts.body500, fontSize: 16, color: C.navy, padding: 0 },
+  search: { minHeight: 54, borderRadius: 4, borderWidth: 2, borderColor: C.navy, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  searchText: { flex: 1, minHeight: 50, fontFamily: fonts.body600, fontSize: 18, color: C.navy, padding: 0 },
   shrink: { flexShrink: 1 },
   spread: { justifyContent: 'space-between' },
+  bare: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   ring: { borderRadius: 999, padding: 6, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  face: { backgroundColor: C.blue100, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  date: { minWidth: 56, minHeight: 62, borderRadius: 14, paddingVertical: 6, paddingHorizontal: 6, backgroundColor: C.blue100, alignItems: 'center', justifyContent: 'center' },
-  calm: { alignItems: 'center', paddingVertical: 26, paddingHorizontal: 20 },
-  cardWrap: { marginTop: 8, borderRadius: 24, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
-  bizCard: { borderRadius: 22, overflow: 'hidden' },
-  cardIn: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
-  cardBrand: { fontFamily: fonts.display700, fontSize: 15, color: C.white },
-  cardVer: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.gold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  cardNotYet: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 },
-  cardPhoto: { width: 84, minHeight: 100, borderRadius: 14, borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: '#CFE4FF', alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden', paddingTop: 8 },
-  cardHint: { alignSelf: 'stretch', backgroundColor: 'rgba(3,43,115,0.85)', paddingVertical: 3, paddingHorizontal: 2 },
-  cardChip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9 },
-  cardFoot: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: 8 },
+  face: { borderWidth: 2, borderColor: C.navy, borderRadius: 3, padding: 3, backgroundColor: C.white },
+  date: { minWidth: 56, alignItems: 'center' },
+  calm: { paddingVertical: 14 },
 });

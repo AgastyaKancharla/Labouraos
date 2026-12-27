@@ -16,7 +16,7 @@ import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Chip, Col, Header, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, Txt, ic, type Tone } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, OwnerMustSign, isBusinessOwner, useMyProfile } from './accountParts';
 import { Ask, FirstHireNote, PinConfirm, VacancyFieldsForm, belowMinimum, bizProblem, emptyFields, fieldsMissing, payLine, shownStatus, type VacancyFields } from './bizParts';
-import { CalmCard, IconTile, SearchField, StepTile, VacancyCard, pic, workIcon } from './designBusiness';
+import { CalmCard, IconTile, SearchField, StepTile, VacancyBoard, pic, workIcon } from './designBusiness';
 import { businessStatus } from './LiveB2Home';
 import { useJobsAndPeople, usePeopleCounts } from './interestParts';
 import { useMeetingsOn, usePaySwitch } from './payParts';
@@ -250,7 +250,7 @@ export default function LiveB8Setup() {
               : t2('Your vacancy is saved. It is not live yet. Confirm it to show that this vacancy is real.')}
           </Txt>
         </Note>
-        {draftNow ? <VacancyCard trade={draftNow.trade} openings={draftNow.openings} pay={payLine(draftNow)} status="draft" testID="b8-confirm-card" /> : null}
+        {draftNow ? <VacancyBoard small trade={draftNow.trade} openings={draftNow.openings} pay={payLine(draftNow)} status="draft" testID="b8-confirm-card" /> : null}
         {tickFor !== null ? (
           <Col gap={8}>
             <Note tone="warn">
@@ -400,14 +400,15 @@ export default function LiveB8Setup() {
 
           {drafts.length + posted.length > 0 ? <Sec title="Your vacancies" /> : null}
           {drafts.map((draft) => (
-            <VacancyCard key={draft.id} trade={draft.trade} openings={draft.openings} pay={payLine(draft)} status="draft" action={{ label: 'Make it live', onPress: () => openDraft(draft), testID: `b8-draft-confirm-${draft.id}` }} testID={`b8-draft-${draft.id}`} />
+            <VacancyBoard small key={draft.id} trade={draft.trade} openings={draft.openings} pay={payLine(draft)} status="draft" action={{ label: 'Make it live', onPress: () => openDraft(draft), testID: `b8-draft-confirm-${draft.id}` }} testID={`b8-draft-${draft.id}`} />
           ))}
           {hiring.isError ? <ErrorBody error={hiring.error} onRetry={() => void hiring.refetch()} /> : null}
           {hiring.isLoading ? <LoadingBody /> : null}
           {posted.map((v) => {
             const people = counts?.find((c) => c.vacancyId === v.id) ?? null;
             return (
-              <VacancyCard
+              <VacancyBoard
+                small
                 key={v.id}
                 trade={v.trade}
                 role={v.role}
@@ -423,7 +424,7 @@ export default function LiveB8Setup() {
             );
           })}
           {hiring.isSuccess && posted.length === 0 && drafts.length === 0 ? (
-            <CalmCard d={ic.briefcase} title="Tell us who you need" body="Add a vacancy. Then you see the people who suit it." testID="b8-none" />
+            <CalmCard title="Tell us who you need" body="Add a vacancy. Then you see the people who suit it." testID="b8-none" />
           ) : null}
 
           {meetings ? (

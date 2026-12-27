@@ -9,7 +9,7 @@ import { HowItWorks } from '../HowItWorks';
 import LiveS1Welcome from '../live/LiveS1Welcome';
 import { useNav, useParams } from '../nav';
 import { useV2 } from '../store';
-import { B, Btn, C, Col, Grid, Icon, Logo, Row, Swoosh, Tile, ic } from '../ui';
+import { B, Btn, C, Col, Grid, Icon, Logo, Row, Tile, ic } from '../ui';
 
 /** The languages of the first screen: its own name, then the English name. */
 const LANGS: readonly { n: string; en: string }[] = [
@@ -57,7 +57,6 @@ function SampleS1Welcome() {
           <Text style={styles.brand}>Laboura</Text>
         </Row>
         <View style={styles.stripe}>
-          <Swoosh />
         </View>
 
         {step === 'lang' ? (
