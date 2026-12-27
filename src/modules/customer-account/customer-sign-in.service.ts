@@ -21,7 +21,7 @@ import { CustomerAccountService } from './customer-account.service';
 import { CustomerLinkingService, LinkedProfile } from './customer-linking.service';
 import { customerPhoneHash, CustomerOtpLimiter, hashOf, OtpCaller } from './customer-otp-limiter.service';
 import { AppleIdTokenVerifier, ExternalIdentity, GoogleIdTokenVerifier } from './google-id-token.verifier';
-import { HUMAN_CHECK_PROVIDER, HumanCheckProvider } from './human-check.provider';
+import { asksForHumanCheck, HUMAN_CHECK_PROVIDER, HumanCheckProvider } from './human-check.provider';
 import { customerPhoneProven, customerPhoneUsable, pinSignInOn, signupCodeOn, STAFF_CHECKED_IDENTITY } from '../../common/customer-auth/customer-signin-mode';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
@@ -144,7 +144,7 @@ export class CustomerSignInService {
         throw bad(CUSTOMER_ERROR_CODES.OTP_EXPIRED, 'Ask for a new code.');
       }
     }
-    if (await this.limiter.needsHumanCheck(caller, now)) {
+    if (asksForHumanCheck(this.humanCheck) && await this.limiter.needsHumanCheck(caller, now)) {
       const passed = await this.humanCheck.verify(body?.humanCheckToken, { installationId: caller.installationId ?? null, ip: caller.ip ?? null });
       if (!passed) {
         throw bad(CUSTOMER_ERROR_CODES.HUMAN_CHECK_REQUIRED, 'Please confirm you are a person, then ask for the code again', HttpStatus.FORBIDDEN, { provider: this.humanCheck.name });
