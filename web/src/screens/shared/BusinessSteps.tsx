@@ -57,7 +57,7 @@ export function BusinessSteps({ businessId, showMoney = true, footer }: { busine
     : !linkSent
       ? 'Not sent yet'
       : [
-          j.linkSentAt ? `Sent ${formatTimeIST(j.linkSentAt)}` : 'Sent',
+          j.linkSentAt ? `Link made ${formatTimeIST(j.linkSentAt)}` : 'Link made',
           opened && j.linkOpenedAt ? `Opened ${formatTimeIST(j.linkOpenedAt)}` : 'Not opened yet',
           onPageNow ? 'On the page now' : null,
           expired ? 'Expired' : null,

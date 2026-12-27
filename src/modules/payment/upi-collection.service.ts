@@ -7,6 +7,7 @@ import { Payment, Prisma } from '@prisma/client';
 import * as qrcode from 'qrcode-generator';
 import { publicPageLink } from '../../common/public-pages';
 import { renderTemplate } from '../message/whatsapp-templates';
+import { NotSent, whyNotSent } from '../message/link-not-sent';
 import { PricingService } from '../pricing/pricing.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { firstHireChoice, refuseFirstHirePlanChangeOnLink } from '../first-hire/first-hire-choice';
@@ -250,13 +251,13 @@ export class UpiCollectionService {
     const link = publicPageLink('payment', await this.payPageToken(payment.id));
     const notifySubjectType = input.notifySubjectType ?? (input.subjectType === 'job_seeker' ? 'job_seeker' : undefined);
     const notifySubjectId = input.notifySubjectId ?? (input.subjectType === 'job_seeker' ? input.subjectId : undefined);
-    let sentBy: 'whatsapp' | 'sms' | null = null;
+    let sent: { sentBy: 'whatsapp' | 'sms' | null } & NotSent = { sentBy: null };
     if (!input.noSend && notifySubjectType && notifySubjectId) {
-      sentBy = await this.sendPaymentLink(payment, notifySubjectType, notifySubjectId, link, payeeName, input.notifyRecipientPhone, input.notifyChannel);
+      sent = await this.sendPaymentLink(payment, notifySubjectType, notifySubjectId, link, payeeName, input.notifyRecipientPhone, input.notifyChannel);
     }
     return {
       ...(input.noSend ? { text: this.paymentLinkText(link, payment.expectedAmountPaise, payeeName) } : {}),
-      sentBy,
+      ...sent,
       paymentId: payment.id,
       paymentCode: payment.code,
       amountPaise: payment.expectedAmountPaise,
@@ -345,11 +346,11 @@ export class UpiCollectionService {
         }
       }
     }
-    let sentBy: 'whatsapp' | 'sms' | null = null;
+    let sent: { sentBy: 'whatsapp' | 'sms' | null } & NotSent = { sentBy: null };
     if (!noSend && subjectType && subjectId) {
-      sentBy = await this.sendPaymentLink(payment, subjectType, subjectId, link, payeeName, recipientPhone, channel);
+      sent = await this.sendPaymentLink(payment, subjectType, subjectId, link, payeeName, recipientPhone, channel);
     }
-    return { paymentId: payment.id, paymentLink: link, upiReference: payment.upiReference, sentBy, ...(noSend ? { text: this.paymentLinkText(link, payment.expectedAmountPaise, payeeName), paymentCode: payment.code } : {}) };
+    return { paymentId: payment.id, paymentLink: link, upiReference: payment.upiReference, ...sent, ...(noSend ? { text: this.paymentLinkText(link, payment.expectedAmountPaise, payeeName), paymentCode: payment.code } : {}) };
   }
 
   private async sendPaymentLink(
@@ -360,7 +361,7 @@ export class UpiCollectionService {
     payeeName: string,
     recipientPhone?: string,
     channel?: 'whatsapp' | 'sms',
-  ): Promise<'whatsapp' | 'sms' | null> {
+  ): Promise<{ sentBy: 'whatsapp' | 'sms' | null } & NotSent> {
     const variables = {
       link,
       amount: amountInRupees(payment.expectedAmountPaise ?? 0),
@@ -371,7 +372,7 @@ export class UpiCollectionService {
       template: 'payment_request', subjectType, subjectId,
       relatedType: 'payment', relatedId: payment.id, variables, recipientPhone,
     });
-    return sent.channel;
+    return { sentBy: sent.channel, ...whyNotSent(sent) };
   }
 
   /**
