@@ -150,6 +150,10 @@ describe('PBL business', () => {
       expect(paiseKeys(res.body)).toEqual([]);
       expect(JSON.stringify(res.body)).not.toContain('₹');
     }
+    // The Manager's money filter removes any key ending "fee": the payment state must not be one.
+    const rows = await get('mgr', mine(''));
+    expect(rows.body.rows.length).toBeGreaterThan(0);
+    for (const row of [...rows.body.rows, ...mgr.body.whoPays.rows]) expect(row.first499).toEqual(expect.objectContaining({ state: expect.any(String) }));
   });
 
   it('scope: own team for a Team Lead, own businesses for an agent, nobody else', async () => {
