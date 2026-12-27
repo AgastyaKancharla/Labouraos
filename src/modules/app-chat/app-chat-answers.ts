@@ -45,7 +45,7 @@ ID CHECK
 BUSINESSES
 - Signing up, posting vacancies, looking at people and tapping Interested are free. Steps: business details, address, whom you need, then the agreement.
 - A business pays for a position only after a match, and before the interview is fixed. It chooses one of two plans: one interview for ${rupees(p.firstHireFeePaise)}${gst} (one person, no replacement), or ${p.placementFeePercent}% of one month's salary${gst} for up to ${p.appFullPlanPeople} people for that position, one after the other, with the replacement guarantee written in the agreement. The app shows the exact amount before payment.
-- The person then has ${p.appSeekerPayHours} hours to take the interview. If they do not, the payment stays valid for that position. If the person does not come, one more interview for that position is free. If no interview takes place within 30 days of the payment, the business gets the full amount back; a person in the team approves it.
+- The person then has ${p.appSeekerPayHours} hours to take the interview. If they do not, the payment stays valid for that position. If the person does not come, one more interview for that position is free. If no interview can be arranged for a paid position, the business can ask for the full amount back; a person in the team approves it. There is no fixed number of days: never name one.
 - After the interview both sides tap Selected or Not selected. If the answers differ, Laboura checks with both.
 - Before the first payment Laboura makes sure the shop is real: a live photo at the shop and its place on the map.
 
