@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import RegistrationProgress from './index';
+import { jobSeekerLinks, off } from '../../shared/PayLinks/testData';
 import type { JobSeekerStatus } from '../_registration/api';
 
 const NOW = new Date('2026-11-11T05:30:00Z');
@@ -38,6 +39,12 @@ const base: JobSeekerStatus = {
   guaranteeEndsAt: null,
 } as JobSeekerStatus;
 
+const PAY = 'GET /job-seekers/js-uuid/pay-links';
+/** Unpaid: consent, ₹99 and ₹499 are all open unless a test says otherwise. */
+const mock = (routes: Parameters<typeof mockApi>[0]) => mockApi({ [PAY]: jobSeekerLinks(), ...routes });
+const paidLinks = jobSeekerLinks({ first: off, full: off });
+const registeredLinks = jobSeekerLinks({ consent: off });
+
 const render = () =>
   renderScreen(<RegistrationProgress />, {
     portal: 'call-agent',
@@ -48,20 +55,20 @@ const render = () =>
 
 describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
   it.each([['ceo', 'ceo'], ['team_lead', 'team-lead'], ['manager', 'manager']] as const)('22 Dec 2026: opens in the %s portal after a senior registers someone (it crashed on links only agents have)', async (role, portal) => {
-    mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': base });
+    mock({ 'GET /screens/call-registration/job-seekers/js-uuid': base });
     signInAs(role);
     const first = renderScreen(<RegistrationProgress />, { portal, path: `/${portal}/register/job-seeker/js-uuid`, route: `/${portal}/register/job-seeker/:id`, now: NOW });
-    expect(await screen.findByTestId('send-first-payment-link')).toBeInTheDocument();
+    expect(await screen.findByTestId('pay-link-first')).toBeInTheDocument();
     expect(document.querySelector(`a[href="/${portal}/job-seekers/js-uuid"]`)).not.toBeNull();
     first.unmount();
-    mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': { ...base, stage: 'active' } });
+    mock({ 'GET /screens/call-registration/job-seekers/js-uuid': { ...base, stage: 'active' } });
     renderScreen(<RegistrationProgress />, { portal, path: `/${portal}/register/job-seeker/js-uuid`, route: `/${portal}/register/job-seeker/:id`, now: NOW });
     await waitFor(() => expect(document.querySelector(`a[href="/${portal}"]`)).not.toBeNull());
   });
 
   it('shows a just-saved job seeker with nothing sent and sends the registration link', async () => {
     const user = userEvent.setup();
-    const api = mockApi({
+    const api = mock({
       'GET /screens/call-registration/job-seekers/js-uuid': base,
       'POST /consent/links': { success: true, expiresAt: '2026-11-13T05:35:00Z' },
     });
@@ -75,22 +82,22 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(screen.getByText(/2345 · Not sent yet$/)).toBeInTheDocument();
     expect(screen.getByText('Payment link goes by hand when a job is found. If consent and the selfie are not done, it does them first, then the ₹499')).toBeInTheDocument();
     // Rev 211: "Send on WhatsApp" under the link's name (SMS as backup), with a small "Send by SMS".
-    expect(screen.getByText('Send consent link')).toBeInTheDocument();
-    await user.click(within(screen.getByTestId('send-registration-link')).getByRole('button', { name: 'Send on WhatsApp' }));
-    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'whatsapp', kind: 'registration' }));
+    expect(await screen.findByText('Send consent link (free)')).toBeInTheDocument();
+    await user.click(within(screen.getByTestId('pay-link-consent')).getByRole('button', { name: 'Send on WhatsApp' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'whatsapp', kind: 'registration', to: 'main' }));
     expect(await screen.findByText(/Registration link sent to \*\*\*\*\*\*2345/)).toBeInTheDocument();
   });
 
   it('28 Dec 2026: a send that did not go says why and shows no "sent" banner; a live link alone is only "latest link"', async () => {
     const user = userEvent.setup();
-    mockApi({
+    mock({
       'GET /screens/call-registration/job-seekers/js-uuid': { ...base, registrationLinkExpiresAt: '2026-11-13T05:35:00Z' },
       'POST /consent/links': { success: true, expiresAt: '2026-11-13T05:35:00Z', sentBy: null, notSentReason: 'meta_refused', metaCode: '132001' },
     });
     signInAs('call_agent');
     render();
     expect(await screen.findByTestId('latest-link')).toHaveTextContent('Latest link valid until');
-    const box = screen.getByTestId('send-registration-link');
+    const box = await screen.findByTestId('pay-link-consent');
     await user.click(within(box).getByRole('button', { name: 'Send on WhatsApp' }));
     expect(await within(box).findByTestId('send-result')).toHaveTextContent('Not sent: WhatsApp refused it (code 132001).');
     expect(screen.queryByText(/Registration link sent to/)).not.toBeInTheDocument();
@@ -99,57 +106,55 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
 
   it('owner, 21 Dec 2026: both links side by side on a fresh job seeker — registration and payment, each with WhatsApp and SMS', async () => {
     const user = userEvent.setup();
-    const api = mockApi({
+    const api = mock({
       'GET /screens/call-registration/job-seekers/js-uuid': base,
       'POST /consent/links': { success: true, expiresAt: '2026-11-13T05:35:00Z', sentBy: 'whatsapp' },
     });
     signInAs('call_agent');
     render();
-    const links = await screen.findByTestId('reg-links');
-    const registration = within(links).getByTestId('send-registration-link');
-    const payment = within(links).getByTestId('send-first-payment-link');
-    expect(within(links).queryByTestId('send-payment-link')).not.toBeInTheDocument();
-    expect(registration).toHaveTextContent('Send consent link');
-    expect(payment).toHaveTextContent('Send ₹99 payment link');
-    for (const box of [registration, payment]) {
+    const links = await screen.findByTestId('pay-links');
+    const registration = within(links).getByTestId('pay-link-consent');
+    const payment = within(links).getByTestId('pay-link-first');
+    const full = within(links).getByTestId('pay-link-full');
+    expect(registration).toHaveTextContent('Send consent link (free)');
+    expect(payment).toHaveTextContent('Send ₹99 first payment');
+    expect(full).toHaveTextContent('Send ₹499 full payment');
+    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    for (const box of [registration, payment, full]) {
       expect(within(box).getByRole('button', { name: 'Send on WhatsApp' })).toBeEnabled();
       expect(await within(box).findByRole('button', { name: 'Send by SMS' })).toBeEnabled();
     }
-    expect(within(links).getByRole('link', { name: 'Someone else pays (their own number)' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
+    expect(screen.getByRole('link', { name: 'Someone else pays (their own number)' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
     // The old "consent and the selfie come first" waiting line is gone; the note says what the payment link does.
     expect(screen.queryByTestId('payment-link-waiting')).not.toBeInTheDocument();
     expect(screen.queryByText(/come first: send the registration link/)).not.toBeInTheDocument();
     expect(screen.getByTestId('payment-link-note')).toHaveTextContent('If consent and the selfie are not done yet, it takes Kavya through them first, then the ₹99.');
 
     await user.click(within(payment).getByRole('button', { name: 'Send by SMS' }));
-    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'first_payment' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'first_payment', to: 'main' }));
     expect(await screen.findByText(/Payment link sent to \*\*\*\*\*\*2345/)).toBeInTheDocument();
   });
 
-  it('owner, 21 Dec 2026: "send to another number" beside each link, apart from "someone else pays"; it goes once, to that number', async () => {
+  it('owner, 28 Dec 2026: a link can go to another SAVED number of theirs, picked under its button', async () => {
     const user = userEvent.setup();
-    const api = mockApi({
+    const numbers = [{ key: 'main', label: 'Main number', last4: '2345' }, { key: 'x1', label: 'Husband', last4: '1111' }];
+    const api = mock({
       'GET /screens/call-registration/job-seekers/js-uuid': base,
-      'GET /job-seekers/js-uuid/extra-numbers': { max: 3, relations: ['family', 'friend', 'other'], numbers: [{ id: 'x1', name: 'Husband', relation: 'family', phone: '90000 11111', phoneLast4: '1111' }] },
-      'POST /job-seekers/js-uuid/send-to-other-number': { purpose: 'payment', sentBy: 'whatsapp', sentToPhone: '90000 11111', savedAsExtraNumber: false },
+      [PAY]: jobSeekerLinks({}, numbers),
+      'POST /consent/links': { sentBy: 'whatsapp', expiresAt: '2026-11-13T05:35:00Z' },
     });
     signInAs('call_agent');
     render();
-    const links = await screen.findByTestId('reg-links');
-    expect(within(links).getAllByRole('button', { name: 'Send to her other number' })).toHaveLength(2);
-    expect(within(links).getByRole('link', { name: 'Someone else pays (their own number)' })).toBeInTheDocument();
-    await user.click(within(links).getByTestId('send-other-payment'));
-    const dialog = await screen.findByTestId('send-other-dialog');
-    expect(await within(dialog).findByTestId('send-other-confirm')).toHaveTextContent('The payment link goes once to 90000 11111 by WhatsApp. The link she already has on the usual number keeps working.');
-    await user.click(within(dialog).getByRole('button', { name: 'Send payment link' }));
-    await waitFor(() => expect(api.calls('POST /job-seekers/js-uuid/send-to-other-number')[0]?.body).toEqual({ purpose: 'payment', extraNumberId: 'x1', channel: 'whatsapp' }));
-    expect(await within(dialog).findByTestId('send-other-result')).toHaveTextContent('✓ Sent once to 90000 11111 by WhatsApp.');
-    // The usual send routes were not used.
-    expect(api.calls('POST /consent/links')).toHaveLength(0);
+    const row = await screen.findByTestId('pay-link-first');
+    await user.selectOptions(within(row).getByRole('combobox'), 'x1');
+    await user.click(within(row).getByRole('button', { name: 'Send on WhatsApp' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'whatsapp', kind: 'first_payment', to: 'x1' }));
+    expect(screen.getByRole('link', { name: 'Someone else pays (their own number)' })).toBeInTheDocument();
   });
 
   it('owner, 21 Dec 2026: once he has paid, the payment link goes (the registration link stays while the ID check is open)', async () => {
-    mockApi({
+    mock({
+      [PAY]: paidLinks,
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
         status: 'paid_waiting_id',
@@ -163,15 +168,15 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     });
     signInAs('call_agent');
     render();
-    expect(await screen.findByTestId('send-registration-link')).toBeInTheDocument();
-    expect(screen.queryByTestId('send-first-payment-link')).not.toBeInTheDocument();
-    expect(screen.queryByText('Send ₹99 payment link')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('pay-link-consent')).toBeInTheDocument();
+    expect(screen.queryByTestId('pay-link-first')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pay-link-full')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Someone else pays (their own number)' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('payment-link-note')).not.toBeInTheDocument();
   });
 
   it('owner, 21 Dec 2026: a payment link sent before consent shows him on consent first', async () => {
-    mockApi({
+    mock({
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
         stage: 'in_progress',
@@ -189,7 +194,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
   });
 
   it('20 Dec: shows the link opened and the step he is on as half done', async () => {
-    mockApi({
+    mock({
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
         stage: 'in_progress',
@@ -204,7 +209,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
   });
 
   it('3 Dec: says the link goes on WhatsApp with SMS as backup, and offers "Edit details" while he has not paid', async () => {
-    mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': { ...base, editLocked: false } });
+    mock({ 'GET /screens/call-registration/job-seekers/js-uuid': { ...base, editLocked: false } });
     signInAs('call_agent');
     render();
     expect(await screen.findByText(/Free registration: consent, selfie and ID check, no payment\. On WhatsApp, with SMS as backup, valid 48 hours\./)).toBeInTheDocument();
@@ -214,7 +219,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
   });
 
   it('3 Dec: once he has paid, editing is locked: plain text instead of the "Edit details" link', async () => {
-    mockApi({
+    mock({
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
         status: 'paid_waiting_id',
@@ -231,7 +236,8 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
   });
 
   it('owner, 20 Dec 2026: registered and not paid — no registration link any more, "Send payment link" by hand, and the someone-else-pays link', async () => {
-    const api = mockApi({
+    const api = mock({
+      [PAY]: registeredLinks,
       'POST /consent/links': { success: true, expiresAt: '2026-11-13T05:35:00Z', sentBy: 'sms' },
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
@@ -254,18 +260,19 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(screen.getByText('Stuck: UPI failed twice (bank declined)')).toBeInTheDocument();
     expect(screen.getByTestId('registered-not-paid')).toHaveTextContent('Kavya Reddy is registered');
     expect(screen.queryByText(/Resend link/)).not.toBeInTheDocument();
-    expect(screen.getByText('Send ₹99 payment link')).toBeInTheDocument();
-    // Owner, 22 Dec 2026: one payment button, the ₹99 one.
-    expect(screen.queryByTestId('send-payment-link')).not.toBeInTheDocument();
-    expect(screen.getByTestId('copy-first-payment-link')).toBeInTheDocument();
-    await userEvent.click(await within(screen.getByTestId('send-first-payment-link')).findByRole('button', { name: 'Send by SMS' }));
-    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'first_payment' }));
+    expect(await screen.findByText('Send ₹99 first payment')).toBeInTheDocument();
+    expect(screen.queryByTestId('pay-link-consent')).not.toBeInTheDocument();
+    // Owner, 28 Dec 2026: ₹99 and ₹499 each have their own button; nothing is copied.
+    expect(screen.getByText('Send ₹499 full payment')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    await userEvent.click(await within(screen.getByTestId('pay-link-first')).findByRole('button', { name: 'Send by SMS' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'first_payment', to: 'main' }));
     expect(screen.getByRole('link', { name: 'Someone else pays (their own number)' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');
     expect(screen.getByRole('link', { name: 'View signed consent' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/consent');
   });
 
   it('says "Paid — confirming" until the bank matches the ₹499', async () => {
-    mockApi({
+    mock({
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
         stage: 'in_progress',
@@ -279,7 +286,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
   });
 
   it('shows the active state with the 30-day end date', async () => {
-    mockApi({
+    mock({
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
         stage: 'active',
@@ -301,7 +308,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
 
   // 4 Dec 2026 (design §3): the call agent can explain a partly verified Aadhaar to the job seeker.
   it('a partly verified Aadhaar: the status, why (both names), the likely cause and what to tell him', async () => {
-    mockApi({
+    mock({
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
         status: 'paid_waiting_id',
@@ -337,14 +344,14 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
   });
 
   it('shows the error with a retry', async () => {
-    mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': apiError(500, 'Internal server error', 'req-9') });
+    mock({ 'GET /screens/call-registration/job-seekers/js-uuid': apiError(500, 'Internal server error', 'req-9') });
     signInAs('call_agent');
     render();
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('owner, 20 Dec 2026: the ID check is step 3 and the payment step 4; paid with the ID open shows "Paid, waiting for ID"', async () => {
-    mockApi({
+    mock({
       'GET /screens/call-registration/job-seekers/js-uuid': {
         ...base,
         status: 'paid_waiting_id',
@@ -370,7 +377,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
   });
 
   it('20 Dec: "What to tell them" shows his ID and the fee and days from Settings, above the steps', async () => {
-    mockApi({
+    mock({
       'GET /screens/call-registration/job-seekers/js-uuid': base,
       'GET /screens/call-registration/options': {
         city: 'Bengaluru', areas: [],
@@ -407,7 +414,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     });
 
     it('says "agreed to the terms. Send the payment link", hides the selfie and ID rows, and does not offer the registration link again', async () => {
-      mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly() });
+      mock({ [PAY]: registeredLinks, 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly() });
       signInAs('call_agent');
       render();
       expect(await screen.findByTestId('registered-not-paid')).toHaveTextContent('Kavya Reddy agreed to the terms. Send the ₹99 payment link.');
@@ -415,21 +422,21 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
       expect(within(steps).queryByText(/Selfie/)).not.toBeInTheDocument();
       expect(within(steps).queryByText(/ID check/)).not.toBeInTheDocument();
       expect(within(steps).getByText(/^2 · /)).toBeInTheDocument();
-      expect(screen.queryByTestId('send-registration-link')).not.toBeInTheDocument();
-      expect(screen.getByTestId('send-first-payment-link')).toBeInTheDocument();
+      expect(screen.queryByTestId('pay-link-consent')).not.toBeInTheDocument();
+      expect(await screen.findByTestId('pay-link-first')).toBeInTheDocument();
       expect(screen.getByTestId('payment-link-note')).toHaveTextContent('it opens at the ₹99');
     });
 
     it('before consent, the registration link is still offered and the note says the terms only', async () => {
-      mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly({ steps: { ...consentOnly().steps, consent: step('not_started') } as JobSeekerStatus['steps'], stage: 'registered', status: 'lead', latestLink: null, registrationLinkExpiresAt: null }) });
+      mock({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly({ steps: { ...consentOnly().steps, consent: step('not_started') } as JobSeekerStatus['steps'], stage: 'registered', status: 'lead', latestLink: null, registrationLinkExpiresAt: null }) });
       signInAs('call_agent');
       render();
-      expect(await screen.findByTestId('send-registration-link')).toBeInTheDocument();
+      expect(await screen.findByTestId('pay-link-consent')).toBeInTheDocument();
       expect(screen.getByText(/the terms only, no selfie and no ID check/)).toBeInTheDocument();
     });
 
     it('with the selfie and ID check done earlier, their rows still show (the history is never hidden)', async () => {
-      mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly({ steps: { ...consentOnly().steps, selfie: { ...step('done', '2026-11-11T05:13:00Z'), required: false } } as JobSeekerStatus['steps'] }) });
+      mock({ 'GET /screens/call-registration/job-seekers/js-uuid': consentOnly({ steps: { ...consentOnly().steps, selfie: { ...step('done', '2026-11-11T05:13:00Z'), required: false } } as JobSeekerStatus['steps'] }) });
       signInAs('call_agent');
       render();
       const steps = await screen.findByTestId('job-seeker-steps');

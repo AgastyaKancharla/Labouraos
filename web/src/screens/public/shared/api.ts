@@ -305,6 +305,8 @@ export interface PaymentPage {
 }
 
 export interface PaymentSummary {
+  /** Whose link this is (28 Dec 2026): a first name or shop name and the last 4 digits. Absent from an older server. */
+  forPerson?: { firstName: string; phoneLast4: string } | null;
   /** How long a payment-only link for someone else works (Settings). */
   paymentOnlyLinkMinutes?: number | null;
   type: 'activation' | 'placement_fee';

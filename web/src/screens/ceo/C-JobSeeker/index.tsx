@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { useQuery } from '@tanstack/react-query';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link, useParams } from 'react-router-dom';
@@ -17,7 +16,7 @@ import { formatINR } from '../../../lib/format/money';
 import { formatMobile } from '../../../lib/format/phone';
 import { useRecordsPortal } from '../_kit/records';
 import { AssignmentLine, type Assignment } from '../_kit/assign';
-import { ProfileLinkButtons } from '../../call-agent/_lib/ProfileLinkButtons';
+import { JobSeekerPayLinks } from '../../shared/PayLinks/JobSeekerPayLinks';
 import { StuckBox } from '../../shared/StuckBox';
 import { ProfileHero } from '../_kit/photos';
 import { ActionButton, CorrectNameButton } from '../_kit/actions';
@@ -260,7 +259,7 @@ export default function JobSeekerDetail() {
               {/* 21 Nov (rev 204): owner, step and the matching button, in every portal's scope. */}
               <StuckBox kind="job_seeker" id={d.id} linksBelow />
               {/* Owner, 22 Dec 2026: the consent and payment links, to send or copy, on the seniors' profile page too. */}
-              {(role === 'ceo' || role === 'manager' || role === 'team_lead') && <ProfileLinkButtons jobSeekerId={d.id} />}
+              {(role === 'ceo' || role === 'manager' || role === 'team_lead') && <JobSeekerPayLinks jobSeekerId={d.id} />}
               {d.terms?.needsReconsent && (role === 'ceo' || role === 'manager' || role === 'team_lead') && (
                 <SendTermsLinkBox jobSeekerId={d.id} firstName={d.name.split(/\s+/)[0] ?? d.name} terms={d.terms} />
               )}
@@ -472,7 +471,6 @@ function SendTermsLinkBox({ jobSeekerId, firstName, terms }: { jobSeekerId: stri
         <Button size="compact" disabled={busy} onClick={() => void send('sms')}>
           Send by SMS
         </Button>
-        <CopyLinkButton jobSeekerId={jobSeekerId} kind="registration" testId="ceo-terms-copy-link" />
       </div>
     </div>
   );

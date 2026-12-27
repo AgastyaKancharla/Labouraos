@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { forgetSentLinks } from '../../../components/SendLinkButtons';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import BusinessSaved from './index';
+import { businessLinks, off } from '../../shared/PayLinks/testData';
 
 const status = {
   id: 'biz-1', code: 'BZ-00318', name: 'Annapoorna Mess', contactName: 'Shankar Rao', contactRole: 'owner', contactLanguage: 'kn', phone: '******4321',
@@ -28,7 +29,11 @@ const firstHire = (over: Record<string, unknown> = {}) => ({
   plan: 'starter', required: false, agreementSigned: false, paid: false, planLocked: false, firstHireFeePaise: 49900, laterHireFeePercent: 15, ...over,
 });
 const terms = { activationFeePaise: 49900, placementFeePercent: 15, gstPercent: 0, jobSeekerGuaranteeDays: 30, replacementWindowDays: 60, maxFreeReplacements: 2, noBypassMonths: 12, noBypassPenaltyPercent: 50, firstHireFeePaise: 49900, firstHireRefundDays: 15, firstHireRefundTurnDowns: 2 };
+// Before the owner signs only the agreement can go; no selection fee here.
+const links = (over: Parameters<typeof businessLinks>[0] = {}) => businessLinks({ firstHire: off, atSelection: [], guaranteeUpgrade: null, ...over });
+const signedLinks = links({ firstHire: businessLinks().firstHire });
 const routes = (extra: Record<string, unknown> = {}) => ({
+  'GET /businesses/biz-1/pay-links': links(),
   'GET /screens/call-registration/businesses/biz-1': status,
   'GET /screens/call-registration/options': { city: 'Bengaluru', areas: [], scriptTerms: terms },
   'GET /health': { status: 'ok' },
@@ -64,63 +69,50 @@ describe('Business saved (CA13b)', () => {
     expect(screen.getByText(/No candidate is shown until the business is verified/)).toBeInTheDocument();
   });
 
-  it('"Send agreement link" goes to the journey route; once sent it reads "Resend link"', async () => {
+  it('"Send agreement link" goes to the journey route', async () => {
     const user = userEvent.setup();
     const api = mockApi(routes({ 'GET /businesses/biz-1/journey': journey({ linkState: 'not_sent', linkSentAt: null }) }));
     open();
-    const sends = await screen.findByTestId('business-sends');
-    expect(await within(sends).findByText('Send agreement link')).toBeInTheDocument();
-    await user.click(within(sends).getAllByRole('button', { name: 'Send on WhatsApp' })[0]);
+    const row = await screen.findByTestId('pay-link-agreement');
+    expect(row).toHaveTextContent('Send agreement link');
+    await user.click(within(row).getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /businesses/biz-1/journey/resend')[0]?.body).toEqual({ channel: 'whatsapp' }));
     expect(api.calls('POST /businesses/biz-1/agreement-links')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
   });
 
-  it('owner, 21 Dec 2026: "send to another number" beside the agreement link, once, to a saved extra number', async () => {
+  it('owner, 28 Dec 2026: the agreement link can go to a saved extra number, picked under its button', async () => {
     const user = userEvent.setup();
-    const api = mockApi(routes({
-      'GET /businesses/biz-1/extra-numbers': { max: 3, relations: ['manager', 'partner', 'staff', 'other'], numbers: [{ id: 'm1', name: 'Ravi', relation: 'manager', phone: '98765 43210', phoneLast4: '3210' }] },
-      'POST /businesses/biz-1/send-to-other-number': { purpose: 'agreement', sentBy: 'whatsapp', sentToPhone: '98765 43210', savedAsExtraNumber: false, codeGoesToMainPhone: true },
-    }));
+    const api = mockApi(routes({ 'POST /businesses/biz-1/send-to-other-number': { sentBy: 'whatsapp' } }));
     open();
-    const sends = await screen.findByTestId('business-sends');
-    await user.click(await within(sends).findByRole('button', { name: 'Send agreement link to another number' }));
-    // Before the owner signs there is no payment link to send elsewhere.
-    expect(within(sends).queryByRole('button', { name: 'Send payment link to another number' })).toBeNull();
-    const dialog = await screen.findByTestId('send-other-dialog');
-    expect(await within(dialog).findByTestId('send-other-confirm')).toHaveTextContent('The agreement link goes once to 98765 43210 by WhatsApp.');
-    await user.click(within(dialog).getByRole('button', { name: 'Send agreement link' }));
-    await waitFor(() => expect(api.calls('POST /businesses/biz-1/send-to-other-number')[0]?.body).toEqual({ purpose: 'agreement', extraNumberId: 'm1', channel: 'whatsapp' }));
+    const row = await screen.findByTestId('pay-link-agreement');
+    await user.selectOptions(within(row).getByRole('combobox'), 'x1');
+    await user.click(within(row).getByRole('button', { name: 'Send on WhatsApp' }));
+    await waitFor(() => expect(api.calls('POST /businesses/biz-1/send-to-other-number')[0]?.body).toEqual({ purpose: 'agreement', extraNumberId: 'x1', channel: 'whatsapp' }));
     expect(api.calls('POST /businesses/biz-1/journey/resend')).toHaveLength(0);
   });
 
-  it('"Resend link" when a link was already sent', async () => {
-    mockApi(routes());
-    open();
-    expect(await screen.findByText('Resend link')).toBeInTheDocument();
-  });
-
-  it('the payment link waits for the signature ("after the owner signs")', async () => {
+  it('the payment button is not there before the owner signs', async () => {
     const api = mockApi(routes());
     open();
-    const sends = await screen.findByTestId('business-sends');
-    expect(await within(sends).findByText('Send payment link')).toBeInTheDocument();
-    expect(within(sends).getByText('after the owner signs')).toBeInTheDocument();
-    for (const b of within(sends).getAllByRole('button', { name: /Send on WhatsApp|Send by SMS/ }).slice(2)) expect(b).toBeDisabled();
+    await screen.findByTestId('pay-link-agreement');
+    expect(screen.queryByTestId('pay-link-firstHire')).toBeNull();
+    expect(screen.getByText('The first-hire payment button appears after the owner signs.')).toBeInTheDocument();
     expect(api.calls('POST /businesses/biz-1/first-hire/payment-request')).toHaveLength(0);
   });
 
-  it('after signing, "Send payment link" posts the channel', async () => {
+  it('after signing, "Send ₹499 first-hire payment" posts the channel', async () => {
     const user = userEvent.setup();
     const api = mockApi(routes({
+      'GET /businesses/biz-1/pay-links': signedLinks,
       'GET /businesses/biz-1/first-hire': firstHire({ required: true, agreementSigned: true, upfrontDue: true }),
       'GET /businesses/biz-1/journey': journey({ steps: [{ key: 'sign', done: true }] }),
     }));
     open();
-    const sends = await screen.findByTestId('business-sends');
-    await within(sends).findByText('Send payment link');
-    expect(within(sends).queryByText('after the owner signs')).toBeNull();
-    const buttons = within(sends).getAllByRole('button', { name: 'Send on WhatsApp' });
-    await user.click(buttons[buttons.length - 1]);
+    const row = await screen.findByTestId('pay-link-firstHire');
+    expect(row).toHaveTextContent('Send ₹499 first-hire payment');
+    expect(screen.queryByText('The first-hire payment button appears after the owner signs.')).toBeNull();
+    await user.click(within(row).getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /businesses/biz-1/first-hire/payment-request')[0]?.body).toEqual({ channel: 'whatsapp' }));
   });
 
@@ -154,7 +146,7 @@ describe('Business saved (CA13b)', () => {
     }));
     open();
     expect(await screen.findByText('Nothing to pay now · 15% at selection')).toBeInTheDocument();
-    expect(screen.queryByText('Send payment link')).toBeNull();
+    expect(screen.queryByTestId('pay-link-firstHire')).toBeNull();
     expect(screen.getByText(/Nothing to pay now\. When you select a person, you pay 15%/)).toBeInTheDocument();
   });
 

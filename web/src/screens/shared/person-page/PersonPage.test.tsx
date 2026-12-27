@@ -8,6 +8,7 @@ import PPPerson from '../PP-Person/index';
 import PPPhone from '../PP-Phone/index';
 import type { TimelineEvent, TimelineHeader, TimelinePage } from './api';
 import { lineOf } from './Timeline';
+import { businessLinks, off } from '../PayLinks/testData';
 
 const header = (over: Partial<TimelineHeader> = {}): TimelineHeader => ({
   kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', phone: '98765 43210', trade: 'cook', area: 'JP Nagar', status: 'consented',
@@ -131,6 +132,7 @@ describe('Business page', () => {
   it('shows the agreement and ₹499 stage, the business link buttons and the timeline', async () => {
     mockApi({
       'GET /person-timeline/businesses/b1': page({ header: header({ kind: 'business', id: 'b1', code: 'BZ-00003', name: 'Sri Sai Tea', trade: 'cook', stage: { label: 'Agreement signed', consented: null, paid99: null, paid499: false, agreementSigned: true } }), events: [events[1]!] }),
+      'GET /businesses/b1/pay-links': businessLinks({ firstHire: off, atSelection: [], guaranteeUpgrade: null }),
       'GET /profile-stuck': { kind: 'business', id: 'b1', code: 'BZ-00003', name: 'Sri Sai Tea', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] },
       'GET /businesses/b1/journey': { businessId: 'b1', active: true, done: false, current: 'pay', index: 3, total: 4, ownerIsOn: 'Pay ₹499', stepLabel: 'Pay', canResend: true, linkState: 'live', linkSentAt: '2026-12-22T05:00:00Z', coveredVacancyIds: [], hidesFirstHireLink: false },
     });
@@ -139,8 +141,8 @@ describe('Business page', () => {
     const top = await screen.findByTestId('person-top');
     expect(within(top).getByText('Agreement signed')).toBeInTheDocument();
     expect(within(top).getByText('₹499 not paid')).toBeInTheDocument();
-    expect(await screen.findByTestId('person-send-business-link')).toBeInTheDocument();
-    expect(screen.getByTestId('person-copy-business-link')).toBeInTheDocument();
+    expect(await screen.findByTestId('pay-link-agreement')).toHaveTextContent('Send agreement link');
+    expect(screen.queryByRole('button', { name: /copy link/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('open-full-profile')).toHaveAttribute('href', expect.stringContaining('/call-agent/people/b1'));
     expect(screen.queryByTestId('manual-hit')).toBeNull(); // no hit button on a business
   });
