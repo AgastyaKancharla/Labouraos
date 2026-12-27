@@ -6,6 +6,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { fonts } from '@/theme';
+import { wordsWide } from '@/theme/letterWidths';
 import { t2, tallScript } from './i18n';
 import { OnGround } from './ink';
 import { C, Icon, Txt, ic, signCase, tall } from './ui';
@@ -151,20 +152,16 @@ export function Lamp({ on }: { on: boolean }) {
   );
 }
 
-/** Marks that stand on or under a letter take no room of their own. */
-const MARKS = /\p{M}/gu;
-
 /**
  * How big the words can be painted in this much room: the longest word must fit whole, and a few short words stay on one
- * line when they can. A trade is never cut off with dots.
+ * line when they can. A trade is never cut off with dots and never broken in the middle.
  */
-export function wordSize(words: string, room: number, max: number, script: 'latin' | 'indian'): number {
-  const wide = script === 'latin' ? 0.47 : 0.66;
-  const long = (text: string) => Math.max(1, text.replace(MARKS, '').length);
-  const oneLine = room / (long(words) * wide);
+export function wordSize(words: string, room: number, max: number): number {
+  const wide = (text: string) => wordsWide(text.toUpperCase(), 'board') + text.length * 0.02;
+  const oneLine = room / Math.max(0.3, wide(words));
   if (oneLine >= max * 0.6) return Math.floor(Math.min(max, oneLine));
-  const longest = Math.max(...words.split(/\s+/).map(long));
-  return Math.floor(Math.max(24, Math.min(max * 0.6, room / (longest * wide))));
+  const longest = Math.max(0.3, ...words.split(/\s+/).map(wide));
+  return Math.floor(Math.max(16, Math.min(max * 0.6, room / longest)));
 }
 
 interface WordProps {
@@ -188,7 +185,7 @@ export function Word({ children, size = 98, room, tone = 'blue', plain = false, 
   // The letters decide, not the language: a name typed in English stays English on a Kannada page.
   const indian = /[\u0900-\u0d7f]/.test(children);
   const grow = Math.min(fontScale, 1.15);
-  const px = wordSize(children, (room ?? Math.min(width, 480) - 76) / grow, indian ? size * 0.78 : size, indian ? 'indian' : 'latin');
+  const px = wordSize(children, (room ?? Math.min(width, 480) - 76) / grow, indian ? size * 0.78 : size);
   const look = BOARD[tone];
   const off = px > 60 ? 3 : 2;
   return (

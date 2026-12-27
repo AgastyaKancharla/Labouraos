@@ -11,7 +11,8 @@ import { useAuth } from '@/auth/AuthProvider';
 import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { fonts } from '@/theme';
-import { asTyped, t2, t2Join, tallScript } from '../i18n';
+import { wordsWide } from '@/theme/letterWidths';
+import { asTyped, t2, t2Join } from '../i18n';
 import { formatDayIst, formatStampIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Board, BoardTop, Label, Name, Numbers, Rack, RateLink, Slat, Word } from '../board';
@@ -213,9 +214,9 @@ export function VacancyBoard({ trade, role = null, openings, sub, pay, status, p
 
 /** The pay on a board, as big as fits on one line: nothing of it is ever cut off. */
 export function Pay({ max = 28, children }: { max?: number; children: string }) {
-  const room = Math.min(useWindowDimensions().width, 480) - 96;
-  const wide = tallScript() ? 0.47 : 0.41;
-  return <Txt v="big" size={Math.max(18, Math.min(max, Math.floor(room / (children.replace(/\p{M}/gu, '').length * wide))))} style={{ marginTop: 4 }}>{children}</Txt>;
+  const { width, fontScale } = useWindowDimensions();
+  const fits = (Math.min(width, 480) - 96) / fontScale / wordsWide(children, 'sign');
+  return <Txt v="big" size={Math.max(17, Math.min(max, Math.floor(fits)))} style={{ marginTop: 4 }}>{children}</Txt>;
 }
 
 /** Several boards side by side: the next one looks in from the right. One board takes the whole width. */
