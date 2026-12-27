@@ -72,6 +72,73 @@ interface Response {
   };
 }
 
+/** One statement upload (GET /finance/bank/statements): the days it covers, its own balances, the balance check and what the matching did. */
+interface StatementUpload {
+  id: string;
+  at: string;
+  by: string | null;
+  fileKind: string;
+  fromDay: string | null;
+  toDay: string | null;
+  openingPaise: number | null;
+  closingPaise: number | null;
+  balanceStatus: 'ok' | 'differs' | 'not_checked';
+  balanceDifferencePaise: number | null;
+  lineCount: number;
+  newCredits: number;
+  newDebits: number;
+  alreadyInBooks: number;
+  linkedByThemselves: number;
+  stillWaiting: number;
+}
+interface StatementUploads {
+  uploads: StatementUpload[];
+  missingDays: string[];
+  missingDaysWords: string | null;
+}
+
+/**
+ * 28 Dec 2026 (B08): the bank statements uploaded so far, newest first, and the days no statement covers yet. A statement that did
+ * not add up (opening + money in - money out is not its closing balance) is shown in red.
+ */
+function StatementUploadsCard() {
+  const query = useQuery({ queryKey: ['finance', 'bank', 'statements'], queryFn: () => api.get<StatementUploads>('/finance/bank/statements') });
+  const data = query.data;
+  if (!data || data.uploads.length === 0) return null;
+  const columns: Column<StatementUpload>[] = [
+    { key: 'at', header: 'Uploaded', cell: (u) => `${formatDayMonthIST(u.at)} ${formatTimeIST(u.at)}${u.by ? ` · ${u.by}` : ''}`, csv: (u) => u.at },
+    { key: 'covers', header: 'Covers', cell: (u) => (u.fromDay && u.toDay ? `${dayLabel(u.fromDay)} to ${dayLabel(u.toDay)}` : '—'), csv: (u) => `${u.fromDay ?? ''} ${u.toDay ?? ''}` },
+    { key: 'opening', header: 'Opening', cell: (u) => (u.openingPaise === null ? '—' : formatINR(u.openingPaise)), csv: (u) => (u.openingPaise === null ? '' : u.openingPaise / 100), hideOnPhone: true },
+    { key: 'closing', header: 'Closing', cell: (u) => (u.closingPaise === null ? '—' : formatINR(u.closingPaise)), csv: (u) => (u.closingPaise === null ? '' : u.closingPaise / 100) },
+    {
+      key: 'check',
+      header: 'Adds up?',
+      cell: (u) =>
+        u.balanceStatus === 'ok' ? (
+          <StatusPill tone="good">Adds up</StatusPill>
+        ) : u.balanceStatus === 'differs' ? (
+          <StatusPill tone="crit">Does not add up{u.balanceDifferencePaise ? ` · ${formatINR(Math.abs(u.balanceDifferencePaise))} apart` : ''}</StatusPill>
+        ) : (
+          <StatusPill tone="muted">Not checked</StatusPill>
+        ),
+      csv: (u) => u.balanceStatus,
+    },
+    { key: 'lines', header: 'Lines', cell: (u) => `${u.lineCount} · ${u.newCredits} new · ${u.linkedByThemselves} linked by themselves · ${u.stillWaiting} still waiting`, csv: (u) => u.lineCount, hideOnPhone: true },
+  ];
+  return (
+    <>
+      {data.missingDaysWords && (
+        <div className="rule" role="alert" style={{ borderLeftColor: 'var(--amber, #b7791f)', fontSize: 12.5 }} data-testid="bank-missing-days">
+          <strong>{data.missingDaysWords}.</strong> No uploaded statement covers {data.missingDays.length === 1 ? 'that day' : 'those days'}, so money may be missing from our books. Download the statement for {data.missingDays.length === 1 ? 'it' : 'them'} and upload it.
+        </div>
+      )}
+      <Card title="Bank statements uploaded" flush>
+        <DataTable columns={columns} rows={data.uploads.slice(0, 8)} rowKey={(u) => u.id} caption="Bank statements uploaded" pageSize={8} emptyTitle="No statement uploaded yet." />
+      </Card>
+    </>
+  );
+}
+
 function statusOf(l: Line): { tone: 'good' | 'warn' | 'crit' | 'muted'; text: string } {
   if (l.status === 'unknown') return { tone: 'crit', text: 'Unknown · find it' };
   if (l.status === 'matched_tds') return { tone: 'warn', text: 'Matched · TDS recorded' };
@@ -289,6 +356,7 @@ export default function Bank() {
         <StatTile label="Last day fully matched" value={d?.summary.lastClosedDay ? dayLabel(d.summary.lastClosedDay) : '—'} tone="gold" loading={loading} />
       </StatGrid>
       {d && <OpeningBalanceCard ob={d.summary.openingBalance} today={istDateKey(now)} startDay={d.summary.booksStartDay} />}
+      <StatementUploadsCard />
       <FilterPanel>
         <SelectFilter
           label="Type"

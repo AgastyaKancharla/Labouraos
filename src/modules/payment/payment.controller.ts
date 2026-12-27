@@ -13,12 +13,15 @@ import {
   Query,
   Req,
   Res,
+  UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
 import { PaymentService } from './payment.service';
 import { BankStatementImportService } from './bank-statement-import.service';
+import { MAX_PDF_BYTES } from './statement-pdf-text';
 import { PaymentFilterDto } from './dto/payment-filter.dto';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
@@ -247,24 +250,34 @@ export class PaymentController {
     return this.paymentService.recordManualBankCredit(body, req.user.sub);
   }
 
-  /** 10 Dec 2026: what a bank statement CSV would add, line by line. Adds nothing. */
+  /**
+   * 10 Dec 2026: what a bank statement would add, line by line. Adds nothing. 28 Dec 2026 (B08): the file can also be the AU PDF as
+   * downloaded (multipart: `file`, and `password` for a locked PDF), read on our own server; the CSV text still works as `{ csv }`.
+   * CEO and Finance only (no path parameter, so nothing to register as service-scoped).
+   */
   @Post('bank-credits/statement/preview')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequirePermission('payment', 'write')
   @RequireRoles('ceo', 'finance')
-  async previewStatement(@Body() body: { csv?: unknown }) {
-    return this.statements.preview(body?.csv);
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_PDF_BYTES } }))
+  async previewStatement(@Body() body: { csv?: unknown; password?: unknown }, @UploadedFile() file?: { buffer: Buffer; originalname?: string; size?: number }) {
+    return this.statements.preview({ csv: body?.csv, file, password: body?.password });
   }
 
-  /** 10 Dec 2026: adds every new credit of a bank statement CSV, each through the same checks as a typed one. */
+  /** 10 Dec 2026: adds every new credit of a bank statement, each through the same checks as a typed one; keeps the money-out lines. */
   @Post('bank-credits/statement/import')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequirePermission('payment', 'write')
   @RequireRoles('ceo', 'finance')
-  async importStatement(@Body() body: { csv?: unknown }, @Req() req: Request & { user: JwtPayload }) {
-    return this.statements.import(body?.csv, req.user.sub);
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_PDF_BYTES } }))
+  async importStatement(
+    @Body() body: { csv?: unknown; password?: unknown; acceptDifference?: unknown },
+    @UploadedFile() file: { buffer: Buffer; originalname?: string; size?: number } | undefined,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.statements.import({ csv: body?.csv, file, password: body?.password, acceptDifference: body?.acceptDifference }, req.user.sub);
   }
 
   @Get('bank-credits')
