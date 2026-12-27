@@ -29,6 +29,7 @@ import {
   useSuitableJobs,
 } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
+import { Text } from '../words';
 
 /** The design's icons for the facts of a job. */
 const FACT_ICON = {

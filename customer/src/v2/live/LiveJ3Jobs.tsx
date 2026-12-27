@@ -12,6 +12,7 @@ import { LoadingBody } from './accountParts';
 import { IconTile, payRange, seekerFacts, useSeekerDetails } from './designSeeker';
 import { AlmostCards, TeamLooks, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, shiftName, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
+import { Text } from '../words';
 
 /**
  * "Jobs", connected (the remade J3Jobs on Laboura's real server), drawn as in the approved design: the open jobs that
