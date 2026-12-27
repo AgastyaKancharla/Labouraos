@@ -729,9 +729,10 @@ export class MatchingService {
    * Jobs for one job seeker, for the app: the same suitability as jobsForSeeker (evaluate(), nothing relaxed, no near
    * misses), nearest first. Someone who gave consent but is not active yet gets the same list as a preview
    * (`canSayInterested` false). Never the business's name, place or contact, the vacancy's code or its slots.
-   * `hiddenVacancyIds`: vacancies staff already closed for him.
+   * `hiddenVacancyIds`: vacancies staff already closed for him. `firstVacancyIds`: businesses that already said
+   * Interested in him and wait for his answer: they lead the list, so they are always on page 1 (owner, 28 Dec 2026).
    */
-  async appJobsForSeeker(jobSeekerId: string, options: { page: number; hiddenVacancyIds?: readonly string[] } & AppMatchOptions): Promise<AppJobsPage> {
+  async appJobsForSeeker(jobSeekerId: string, options: { page: number; hiddenVacancyIds?: readonly string[]; firstVacancyIds?: readonly string[] } & AppMatchOptions): Promise<AppJobsPage> {
     if (!Number.isInteger(options.page) || options.page < 1) {
       throw new BadRequestException('page must be a positive integer');
     }
@@ -743,7 +744,10 @@ export class MatchingService {
     const waiting = await this.appSeekerWaiting(seeker, policy);
     if (waiting) return { page: options.page, pageSize, total: 0, waiting, canSayInterested: false, jobs: [] };
     const hidden = new Set(options.hiddenVacancyIds ?? []);
-    const shown = (await this.appOpenVacancies(seeker, policy, options)).filter(({ vacancy }) => !hidden.has(vacancy.id));
+    const waitsForHim = new Set(options.firstVacancyIds ?? []);
+    const shown = (await this.appOpenVacancies(seeker, policy, options))
+      .filter(({ vacancy }) => !hidden.has(vacancy.id))
+      .sort((a, b) => Number(waitsForHim.has(b.vacancy.id)) - Number(waitsForHim.has(a.vacancy.id)));
     const others = options.page === 1 && shown.length === 0
       ? (await this.appOpenVacancies(seeker, policy, { ...options, otherWorks: true })).filter(({ vacancy }) => !hidden.has(vacancy.id)).slice(0, OTHER_OPENINGS)
       : [];

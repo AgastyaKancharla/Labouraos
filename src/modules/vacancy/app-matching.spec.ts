@@ -144,6 +144,8 @@ describe('MatchingService: the Laboura app lists', () => {
       expect(all.map((j) => j.fits)).toEqual([true, true, false, false, false, false]);
       expect(all[5]).toMatchObject({ distanceKm: null, notes: [] });
       expect((await service.appJobsForSeeker('js-1', { page: 1 })).total).toBe(6);
+      // A business that already said Interested leads the list, however far it is (owner, 28 Dec 2026).
+      expect((await service.appJobsForSeeker('js-1', { page: 1, firstVacancyIds: ['far'] })).jobs.map((j) => j.vacancyId).slice(0, 2)).toEqual(['far', 'fits-near']);
     });
 
     it('people: the ones that fit first, then the nearest, unknown places last', async () => {

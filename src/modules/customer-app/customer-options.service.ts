@@ -115,7 +115,7 @@ export class CustomerOptionsService {
         // A trade with no group is one staff typed on a call ("Could Engineer"): customers never see it (owner, 26 Dec 2026).
         where: { active: true, category: { not: null } },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        select: { name: true, category: true, alsoCalled: true, salaryMinPaise: true, salaryMaxPaise: true, minimumWageLevel: true },
+        select: { name: true, category: true, alsoCalled: true, salaryMinPaise: true, salaryMaxPaise: true, minimumWageLevel: true, fresherMaxPaise: true, experiencedMaxPaise: true, experiencedFromYears: true },
       }),
     ]);
     const paidMax = await this.paidMaxByTrade(policy.salaryDaysPerMonth);
@@ -137,6 +137,10 @@ export class CustomerOptionsService {
         marketSalaryMaxPaise: t.salaryMaxPaise,
         /** The highest monthly pay a shop offered in this work lately, or null when fewer than two vacancies say. */
         paidMaxPaise: paidMax(t.name),
+        /** The top pay for someone new, and for someone with `experiencedFromYears` or more (28 Dec 2026: one top for all misled new people). */
+        fresherMaxPaise: t.fresherMaxPaise,
+        experiencedMaxPaise: t.experiencedMaxPaise,
+        experiencedFromYears: t.experiencedFromYears,
         minimumWageLevel: t.minimumWageLevel,
         /** Zone 1's figure (the default); `legalMinimumPaiseByZone` has the business's (profile `minimumWageZone`). */
         legalMinimumPaise: legalMinimumFor(policy, 1, t.minimumWageLevel),

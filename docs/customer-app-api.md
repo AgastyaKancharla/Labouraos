@@ -485,7 +485,7 @@ the app says so on its privacy page.
 {
   "languages": { "app": ["en"], "spokenSuggestions": ["Kannada", "Hindi", "…"] },
   "areas": [{ "name": "Jayanagar", "pincode": "560041", "latitude": 12.93, "longitude": 77.58 }],
-  "trades": [{ "name": "Cook", "category": "Food & hotel", "alsoCalled": ["chef", "commis"], "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400, "paidMaxPaise": 2200000 }],
+  "trades": [{ "name": "Cook", "category": "Food & hotel", "alsoCalled": ["chef", "commis"], "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400, "paidMaxPaise": 2200000, "fresherMaxPaise": 2000000, "experiencedMaxPaise": 3500000, "experiencedFromYears": 2 }],
   "legalMinimumWagePaise": { "unskilled": 2337600, "semi_skilled": 2571400, "skilled": 2828600, "highly_skilled": 3111400 },
   "legalMinimumWageEffectiveFrom": "2026-05-22", "salaryDaysPerMonth": 26, "adultMinimumAge": 18,
   "jobSeeker": { "bestTimeToCall": ["09-12", "12-15", "15-18", "18-21", "09-21"], "shiftPreferences": ["day", "night", "rotational", "any"], "jobTypes": ["full_time", "part_time", "live_in"], "salaryPeriods": ["monthly", "daily"], "maxTrades": 3 },
@@ -1996,6 +1996,9 @@ staff can offer**: staff matching and booking do not read it.
   otherOpenings: [ the same job card ],
   almost: [{ reason: pay|distance|shift, jobs, payUpToPaise|null, nearestKm|null }] }
 ```
+**Who waits for the person comes first (owner, 28 Dec 2026).** Jobs whose business already said Interested
+(`interest: other_side`) lead `jobs`, so page 1 always has them: Home shows a small banner for them.
+
 **Never a dead end (owner, 28 Dec 2026).** These lists, the people list, the pair check and Interested work the same way,
 whether `app_interviews` is on or off. The office's matching is not changed.
 

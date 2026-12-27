@@ -94,6 +94,7 @@ export class CustomerInterestService {
       page,
       freeMatching,
       hiddenVacancyIds: rows.filter((r) => r.status === 'closed' || over.has(r.id)).map((r) => r.vacancyId),
+      firstVacancyIds: rows.filter((r) => interestFor('job_seeker', r) === 'other_side').map((r) => r.vacancyId),
     }));
     const byVacancy = new Map(rows.map((r) => [r.vacancyId, r]));
     // Written out field by field: nothing else about the business or the vacancy can slip through.
