@@ -2874,6 +2874,8 @@ export const TA: Words = {
   "Usual top pay for your experience": "உங்கள் அனுபவத்துக்கு வழக்கமாகக் கிடைக்கும் அதிகபட்ச சம்பளம்",
   "{n} businesses are interested in you": "{n} பிசினஸ்களுக்கு உங்கள் மேல் விருப்பம் உள்ளது",
   "Tap to see the jobs": "வேலைகளைப் பார்க்க தட்டுங்கள்",
+  "Similar work you can do": "நீங்கள் செய்யக்கூடிய இதே போன்ற வேலை",
+  "Add the work to say Interested. It is free.": "விருப்பம் தெரிவிக்க இந்த வேலையைச் சேருங்கள். இது இலவசம்.",
   "Ask a little less, get a job faster": "கொஞ்சம் குறைவாகக் கேளுங்கள், சீக்கிரம் வேலை பெறுங்கள்",
   "More businesses can call you. You can still talk about pay in the interview.": "அதிக பிசினஸ்கள் உங்களை அழைக்கலாம். சம்பளம் பற்றி இன்டர்வியூவிலும் பேசலாம்.",
   "up to {amount}": "{amount} வரை",

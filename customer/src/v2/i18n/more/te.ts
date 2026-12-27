@@ -2874,6 +2874,8 @@ export const TE: Words = {
   "Usual top pay for your experience": "మీ అనుభవానికి సాధారణంగా వచ్చే గరిష్ట జీతం",
   "{n} businesses are interested in you": "{n} బిజినెస్‌లకు మీపై ఆసక్తి ఉంది",
   "Tap to see the jobs": "ఉద్యోగాలు చూడటానికి నొక్కండి",
+  "Similar work you can do": "మీరు చేయగల ఇలాంటి పని",
+  "Add the work to say Interested. It is free.": "ఆసక్తి తెలపడానికి ఈ పనిని జోడించండి. ఇది ఉచితం.",
   "Ask a little less, get a job faster": "కొంచెం తక్కువ అడగండి, త్వరగా ఉద్యోగం పొందండి",
   "More businesses can call you. You can still talk about pay in the interview.": "ఎక్కువ బిజినెస్‌లు మిమ్మల్ని పిలవగలవు. జీతం గురించి ఇంటర్వ్యూలో కూడా మాట్లాడవచ్చు.",
   "up to {amount}": "{amount} వరకు",

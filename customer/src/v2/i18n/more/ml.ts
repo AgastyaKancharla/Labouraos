@@ -2874,6 +2874,8 @@ export const ML: Words = {
   "Usual top pay for your experience": "നിങ്ങളുടെ പരിചയത്തിന് സാധാരണ കിട്ടുന്ന ഉയർന്ന ശമ്പളം",
   "{n} businesses are interested in you": "{n} ബിസിനസുകൾക്ക് നിങ്ങളിൽ താൽപ്പര്യമുണ്ട്",
   "Tap to see the jobs": "ജോലികൾ കാണാൻ ടാപ്പ് ചെയ്യൂ",
+  "Similar work you can do": "നിങ്ങൾക്ക് ചെയ്യാവുന്ന സമാന ജോലി",
+  "Add the work to say Interested. It is free.": "താൽപ്പര്യം അറിയിക്കാൻ ഈ ജോലി ചേർക്കൂ. ഇത് സൗജന്യമാണ്.",
   "Ask a little less, get a job faster": "അൽപ്പം കുറച്ച് ചോദിക്കൂ, വേഗം ജോലി നേടൂ",
   "More businesses can call you. You can still talk about pay in the interview.": "കൂടുതൽ ബിസിനസുകൾക്ക് നിങ്ങളെ വിളിക്കാം. ശമ്പളത്തെക്കുറിച്ച് ഇന്റർവ്യൂവിലും സംസാരിക്കാം.",
   "up to {amount}": "{amount} വരെ",

@@ -1,12 +1,13 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { toSuitableJobs, toSuitablePeople } from '@/api/interest';
 import { router, searchParams } from '@/test/expo-router-mock';
-import { account, bizHome, bizProfile, jsProfile } from '@/test/fixtures';
+import { account, bizHome, bizProfile, jsHome, jsProfile } from '@/test/fixtures';
 import { configWith, jobsPage, peoplePage, suitableJob, suitablePerson } from '@/test/interestFixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { hiringAnswer } from '@/test/v3bFixtures';
 import { V2Provider } from '../store';
 import LiveB3People from './LiveB3People';
+import LiveJ2Home from './LiveJ2Home';
 import LiveJ3Jobs from './LiveJ3Jobs';
 import LiveJ4Job from './LiveJ4Job';
 
@@ -39,6 +40,19 @@ describe('never a dead end (owner, 28 Dec 2026)', () => {
     expect(card).toHaveTextContent(/9 km away. You chose 8 km.*Pays up to ₹14,000. You want ₹15,000/);
     expect(card).not.toHaveTextContent(/join|suit/i);
     expect(screen.getByText('2 jobs open in your work')).toBeTruthy();
+  });
+
+  it('under the own jobs: jobs of close work, with one tap to add it; on Home too', async () => {
+    const api = () => fakeApi({ config, home: async () => jsHome(), suitableJobs: async () => jobsPage([suitableJob()], { otherOpenings: [suitableJob({ id: 'o-1', trade: 'Store helper' })] }) });
+    const jobs = await renderWithApp(<V2Provider><LiveJ3Jobs /></V2Provider>, { api: api(), account: me });
+    expect(await screen.findByTestId('j3-similar')).toHaveTextContent('Similar work you can do');
+    expect(screen.getByTestId('j3-job-o-1')).toHaveTextContent(/Store helper/);
+    await fireEvent.press(screen.getByTestId('j3-similar-add-o-1'));
+    expect(router.push).toHaveBeenCalledWith('/v2/J2fSalaryNudge?first=trades&add=Store%20helper');
+    await jobs.unmount();
+    await renderWithApp(<V2Provider><LiveJ2Home /></V2Provider>, { api: api(), account: me });
+    expect(await screen.findByTestId('j2-similar')).toBeTruthy();
+    expect(screen.getByTestId('j2-add-o-1')).toBeTruthy();
   });
 
   it('with none in the work, shows other openings and adds the work in one tap', async () => {

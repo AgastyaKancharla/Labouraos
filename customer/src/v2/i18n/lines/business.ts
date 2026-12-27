@@ -392,6 +392,8 @@ export const BUSINESS_LINES: readonly Line[] = [
   ["Usual top pay for your experience", "आपके अनुभव के हिसाब से आम ऊपरी सैलरी", "ನಿಮ್ಮ ಅನುಭವಕ್ಕೆ ಸಾಮಾನ್ಯವಾಗಿ ಸಿಗುವ ಹೆಚ್ಚಿನ ಸಂಬಳ"],
   ["{n} businesses are interested in you", "{n} बिज़नेस आपमें रुचि रखते हैं", "{n} ಬಿಸಿನೆಸ್‌ಗಳಿಗೆ ನಿಮ್ಮ ಬಗ್ಗೆ ಆಸಕ್ತಿ ಇದೆ"],
   ["Tap to see the jobs", "नौकरियां देखने के लिए टैप करें", "ಕೆಲಸಗಳನ್ನು ನೋಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ"],
+  ["Similar work you can do", "मिलता-जुलता काम जो आप कर सकते हैं", "ನೀವು ಮಾಡಬಹುದಾದ ಇಂಥದ್ದೇ ಕೆಲಸ"],
+  ["Add the work to say Interested. It is free.", "रुचि दिखाने के लिए यह काम जोड़ें। यह फ्री है।", "ಆಸಕ್ತಿ ತಿಳಿಸಲು ಈ ಕೆಲಸ ಸೇರಿಸಿ. ಇದು ಉಚಿತ."],
   ["Ask a little less, get a job faster", "थोड़ा कम मांगें, नौकरी जल्दी पाएं", "ಸ್ವಲ್ಪ ಕಡಿಮೆ ಕೇಳಿ, ಬೇಗ ಕೆಲಸ ಪಡೆಯಿರಿ"],
   ["More businesses can call you. You can still talk about pay in the interview.", "ज़्यादा बिज़नेस आपको बुला सकते हैं। सैलरी की बात इंटरव्यू में भी कर सकते हैं।", "ಹೆಚ್ಚು ಬಿಸಿನೆಸ್‌ಗಳು ನಿಮ್ಮನ್ನು ಕರೆಯಬಹುದು. ಸಂಬಳದ ಬಗ್ಗೆ ಇಂಟರ್ವ್ಯೂನಲ್ಲೂ ಮಾತನಾಡಬಹುದು."],
   ["up to {amount}", "{amount} तक", "{amount} ವರೆಗೆ"],

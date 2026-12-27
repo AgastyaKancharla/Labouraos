@@ -10,7 +10,7 @@ import { Btn, C, Card, Col, Header, Icon, Note, Row, Screen, Sec, Seg, Tabs, Tag
 import { Text } from '../words';
 import { LoadingBody } from './accountParts';
 import { IconTile, payRange, seekerFacts, useSeekerDetails } from './designSeeker';
-import { AddWorkButton, AlmostCards, NoteTags, TeamLooks, areaWords, noteWords, shiftOnce, weeklyOffWords, hasNote, otherWorkTitle, splitFits, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { AddWorkButton, AlmostCards, NoteTags, SimilarJobs, TeamLooks, areaWords, noteWords, shiftOnce, weeklyOffWords, hasNote, otherWorkTitle, splitFits, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
 import { useMyJobSeeker } from './jobSeekerForm';
 
 /**
@@ -207,6 +207,7 @@ export default function LiveJ3Jobs() {
               {fitting.length > 0 && more.length > 0 ? <Sec title="More jobs in your work" /> : null}
               {inOrder(more, sort).map(card)}
               <ShowMore list={list} label="Show more jobs" testID="j3-more" />
+              <SimilarJobs jobs={first.otherOpenings ?? []} card={card} testID="j3-similar" />
               <Txt v="note" center>You see the name and the place of the business when the interview is fixed.</Txt>
             </>
           )}

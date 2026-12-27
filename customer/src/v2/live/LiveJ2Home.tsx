@@ -200,6 +200,7 @@ function JobsPart({ profileId, off, suitable, works }: { profileId: string; off:
   const [fitting, more] = splitFits(jobs);
   const top = fitting.slice(0, HOME_JOBS);
   const rest = more.slice(0, HOME_JOBS - top.length);
+  const similar = (first.otherOpenings ?? []).slice(0, 2);
   return (
     <>
       <Sec title="Jobs for you" link={t2('See all {n}', { n: first.total })} onLink={() => nav.replace('J3Jobs')} />
@@ -214,8 +215,21 @@ function JobsPart({ profileId, off, suitable, works }: { profileId: string; off:
       {top.length > 0 ? <Pairs>{top.map(card)}</Pairs> : null}
       {rest.length > 0 ? (
         <>
-          <Sec title="More jobs in your work" />
+          {top.length > 0 ? <Sec title="More jobs in your work" /> : null}
           <Pairs>{rest.map(card)}</Pairs>
+        </>
+      ) : null}
+      {similar.length > 0 ? (
+        <>
+          <Txt v="h2" testID="j2-similar">Similar work you can do</Txt>
+          <Pairs>
+            {similar.map((job) => (
+              <View key={job.id} style={{ gap: 8, flexGrow: 1 }}>
+                {card(job)}
+                <AddWorkButton trade={job.trade} testID={`j2-add-${job.id}`} />
+              </View>
+            ))}
+          </Pairs>
         </>
       ) : null}
     </>

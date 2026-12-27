@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
@@ -335,6 +335,25 @@ export function jobPay(job: SuitableJob): string | null {
 export function personTitle(person: SuitablePerson): string {
   const name = person.firstName ? asTyped(person.firstName) : t2('A person');
   return person.age === null ? name : `${name}, ${person.age}`;
+}
+
+/** Under the person's own jobs: open jobs of close work. One tap adds the work, and then Interested is possible. */
+export function SimilarJobs({ jobs, card, testID }: { jobs: readonly SuitableJob[]; card: (job: SuitableJob) => ReactNode; testID: string }) {
+  if (jobs.length === 0) return null;
+  return (
+    <Col gap={12}>
+      <Col gap={2} >
+        <View testID={testID}><Txt v="h2">Similar work you can do</Txt></View>
+        <Txt v="small" muted>Add the work to say Interested. It is free.</Txt>
+      </Col>
+      {jobs.map((job) => (
+        <Col key={job.id} gap={8}>
+          {card(job)}
+          <AddWorkButton trade={job.trade} testID={`${testID}-add-${job.id}`} />
+        </Col>
+      ))}
+    </Col>
+  );
 }
 
 /** Small, at the top of Home: the other side already said Interested and waits for an answer (owner, 28 Dec 2026). */

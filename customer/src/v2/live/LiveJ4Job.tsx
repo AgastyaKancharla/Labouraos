@@ -75,8 +75,8 @@ export default function LiveJ4Job() {
   const interest = useJobInterest(profileId);
 
   const listed = jobs.find((row) => row.id === jobId) ?? null;
-  // A job of another work, shown while none is open in the person's own.
-  const other = listed === null && jobs.length === 0 ? (first?.otherOpenings?.find((row) => row.id === jobId) ?? null) : null;
+  // A job of another work: close work, or any while none is open in the person's own.
+  const other = listed === null ? (first?.otherOpenings?.find((row) => row.id === jobId) ?? null) : null;
   const found = listed ?? other;
   const kept = interest.kept?.id === jobId ? interest.kept : null;
   const mine = seekerFacts(useSeekerDetails(profileId));
