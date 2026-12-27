@@ -72,7 +72,7 @@ describe('Call agent scorecard (10 metrics)', () => {
   }
   async function call(key: string, agentOutcome: string | null) {
     const row = await prisma.callRecord.create({
-      data: { code: `CR-SC-${tag}-${calls.length}`, provider: 'mock_telephony', providerCallId: `sc_${tag}_${calls.length}`, direction: 'outbound', providerStatus: 'completed', answered: true, answeredAt: at('2026-12-23', '11:00'), staffId: ids[key], agentOutcome },
+      data: { code: `CR-SC-${tag}-${calls.length}`, provider: 'mock_telephony', providerCallId: `sc_${tag}_${calls.length}`, direction: 'outbound', providerStatus: 'completed', answered: true, answeredAt: at('2026-12-23', '11:00'), createdAt: at('2026-12-23', '11:00'), staffId: ids[key], agentOutcome },
     });
     calls.push(row.id);
     return row;
