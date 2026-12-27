@@ -215,7 +215,7 @@ describe('Detail pages', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ramesh Gowda · JS-00203' })).toBeInTheDocument();
     expect(screen.getByText('Day 28 of 30')).toBeInTheDocument();
     expect(screen.getByText(/Aadhaar QR · last 4: 6612 · 18\+/)).toBeInTheDocument();
-    expect(screen.getAllByText('Status → Consent given · All required consents granted via the registration link')).toHaveLength(2);
+    expect(screen.getAllByText('Status → Agreed to terms · All required consents granted via the registration link')).toHaveLength(2);
     expect(screen.queryByText(/via sms link/i)).toBeNull();
     // The Aadhaar check card: loaded on request, the selfie next to the QR photo.
     await userEvent.click(screen.getByRole('button', { name: 'Show the ID check' }));

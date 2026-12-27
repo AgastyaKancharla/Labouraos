@@ -536,7 +536,7 @@ describe('Attendance', () => {
     render(<AttendancePerson />, '/ceo/attendance/a', '/ceo/attendance/:staffId');
     expect(await screen.findByText('1 days · 22 min')).toBeInTheDocument();
     expect(screen.getByText('4 days')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Change day' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Change full or half day' }));
     const d = await dialog();
     await userEvent.type(within(d).getByLabelText(/Reason/), 'System down');
     await userEvent.click(within(d).getByRole('button', { name: /Change Fri 6/ }));
@@ -700,7 +700,7 @@ describe('Call center and field ops', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Assign' }));
     await userEvent.click(within(await dialog()).getByRole('button', { name: "Give this number's missed calls to an agent" }));
     await waitFor(() => expect(api.calls('POST /telephony/callbacks/cb1/assign')[0].body).toEqual({ staffId: 'ca1' }));
-    await userEvent.click(screen.getByRole('tab', { name: /Stuck registrations/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /Registered, not paid/ }));
     expect(screen.getByText(/Pooja Nair/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Resend' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Send on WhatsApp|Send by SMS/ })).toBeNull();
@@ -735,7 +735,7 @@ describe('Call center and field ops', () => {
     mockApi(answer);
     render(<CallCenter />, '/ceo/call-center?tab=stuck', '/ceo/call-center');
     expect(await screen.findByText(/Pooja Nair/)).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Stuck registrations/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /Registered, not paid/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('19 Dec 2026: returned missed calls say who called back; a recording opens to listen and score', async () => {
@@ -763,7 +763,7 @@ describe('Call center and field ops', () => {
     render(<CallCenter />, '/ceo/call-center');
     expect(await screen.findByText(/Called back by Deepa Nair/)).toBeInTheDocument();
     expect(screen.getByText('82 (2)')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: /Recordings to review/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /Recordings to score/ }));
     expect(screen.getByText('Not scored')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '▶ Listen and score' })).toBeInTheDocument();
   });

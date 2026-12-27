@@ -5,7 +5,7 @@ import JobSeekersList from './index';
 
 /**
  * Owner, 27 Dec 2026 (build 1, "wrong numbers"): a tile for a step that is switched off only shows a number nobody can act on.
- * "Waiting on ID check" belongs to the ID check step; "At 2 of 3 hits" to the automatic hit rule.
+ * "ID not checked" belongs to the ID check step; "No-shows 2 of 3" to the automatic hit rule.
  */
 const row = {
   id: 'js1', code: 'JS-00001', name: 'Ravi Kumar', phone: '+919845012345', trade: 'Electrician', salaryMinPaise: 1800000, salaryMaxPaise: 2200000, salaryPeriod: 'monthly',
@@ -20,23 +20,23 @@ const routes = (switches: Record<string, boolean>) => ({
 });
 
 describe('Job Seekers list: tiles that follow a switch (27 Dec 2026)', () => {
-  it('hides "Waiting on ID check" and "At 2 of 3 hits" while both switches are off, and keeps the rest', async () => {
+  it('hides "ID not checked" and "No-shows 2 of 3" while both switches are off, and keeps the rest', async () => {
     signInAs('ceo');
     mockApi(routes({}));
     renderScreen(<JobSeekersList />, { portal: 'ceo', path: '/ceo/job-seekers' });
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument();
-    expect(screen.getAllByText('Active in pool').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('In pool (paid, free to match)').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Registered, not paid').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /Waiting on ID check/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /At 2 of 3 hits/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^[^A-Za-z]*ID not checked/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^[^A-Za-z]*No-shows 2 of 3/ })).toBeNull();
   });
 
   it('shows each tile, with its number, once its switch is on', async () => {
     signInAs('ceo');
     mockApi(routes({ idCheck: true, automaticHits: true }));
     renderScreen(<JobSeekersList />, { portal: 'ceo', path: '/ceo/job-seekers' });
-    const idTile = await screen.findByRole('button', { name: /Waiting on ID check/ });
+    const idTile = await screen.findByRole('button', { name: /^[^A-Za-z]*ID not checked/ });
     await waitFor(() => expect(idTile).toHaveTextContent('14'));
-    expect(screen.getByRole('button', { name: /At 2 of 3 hits/ })).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: /^[^A-Za-z]*No-shows 2 of 3/ })).toHaveTextContent('3');
   });
 });

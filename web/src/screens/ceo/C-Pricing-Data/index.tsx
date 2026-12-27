@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { formatDateTimeIST } from '../../../lib/format/date';
@@ -40,10 +41,10 @@ export default function KeepingData() {
       {last.isError && <ErrorState error={last.error} onRetry={() => void last.refetch()} />}
       {!last.isError && (
       <StatGrid>
-        <StatTile label="Profiles anonymised last run" value={s ? s.profilesAnonymised.total : last.isPending ? '—' : 0} tone="royal" loading={last.isPending} detail={[s ? formatDateTimeIST(s.executedAt) : 'No run recorded yet', lastDry.data ? `last dry run ${formatDateTimeIST(lastDry.data.executedAt)}` : ''].filter(Boolean).join(' · ')} />
-        <StatTile label="Recordings deleted" value={s?.recordingsDeleted ?? (last.isPending ? '—' : 0)} tone="cyan" loading={last.isPending} />
-        <StatTile label="Login logs deleted" value={s?.accessLogsDeleted.total ?? (last.isPending ? '—' : 0)} tone="navy" loading={last.isPending} />
-        <StatTile label="Skipped · open claim or dispute" value={s ? s.profilesAnonymised.refused + s.recordingsProtected : last.isPending ? '—' : 0} tone="orange" loading={last.isPending} />
+        <StatTile counts={OTHER_COUNTS.pdAnonymised} label="Profiles anonymised last run" value={s ? s.profilesAnonymised.total : last.isPending ? '—' : 0} tone="royal" loading={last.isPending} detail={[s ? formatDateTimeIST(s.executedAt) : 'No run recorded yet', lastDry.data ? `last dry run ${formatDateTimeIST(lastDry.data.executedAt)}` : ''].filter(Boolean).join(' · ')} />
+        <StatTile counts={OTHER_COUNTS.pdRecordings} label="Recordings deleted" value={s?.recordingsDeleted ?? (last.isPending ? '—' : 0)} tone="cyan" loading={last.isPending} />
+        <StatTile counts={OTHER_COUNTS.pdLogs} label="Login logs deleted" value={s?.accessLogsDeleted.total ?? (last.isPending ? '—' : 0)} tone="navy" loading={last.isPending} />
+        <StatTile counts={OTHER_COUNTS.pdSkipped} label="Skipped · open claim or dispute" value={s ? s.profilesAnonymised.refused + s.recordingsProtected : last.isPending ? '—' : 0} tone="orange" loading={last.isPending} />
       </StatGrid>
       )}
       <div className="two-col">

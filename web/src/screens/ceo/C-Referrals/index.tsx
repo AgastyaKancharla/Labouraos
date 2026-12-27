@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { ButtonLink } from '../../../components/Button';
@@ -138,15 +139,15 @@ export default function Referrals() {
       />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="referral partners" />}
       <StatGrid>
-        <StatTile label="Partners" value={s?.partners ?? '—'} tone="orange" loading={loading} onClick={showAll} active={!type && !payoutF && !checks} />
-        <StatTile label="Individual / business" value={s ? `${s.individual} / ${s.business}` : '—'} tone="royal" loading={loading} />
-        <StatTile label={period ? 'People referred in the period' : 'People referred'} value={s?.referredInRange ?? '—'} tone="cyan" loading={loading} />
-        <StatTile label="Referred people joined" value={s?.joinedInRange ?? '—'} tone="good" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.rpPartners} label="Partners" value={s?.partners ?? '—'} tone="orange" loading={loading} onClick={showAll} active={!type && !payoutF && !checks} />
+        <StatTile counts={OTHER_COUNTS.rpKinds} label="Individual / business" value={s ? `${s.individual} / ${s.business}` : '—'} tone="royal" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.rpReferred} label={period ? 'People referred in the period' : 'People referred'} value={s?.referredInRange ?? '—'} tone="cyan" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.rpJoined} label="Referred people joined" value={s?.joinedInRange ?? '—'} tone="good" loading={loading} />
         {ceo && (
-          <StatTile label={`Payouts due · ${s?.payoutsDueCount ?? 0}`} value={s ? formatINR(s.payoutsDuePaise) : '—'} tone="gold" loading={loading} to={paymentsOut ?? undefined} />
+          <StatTile counts={OTHER_COUNTS.rpPayoutsDue} label={`Payouts due · ${s?.payoutsDueCount ?? 0}`} value={s ? formatINR(s.payoutsDuePaise) : '—'} tone="gold" loading={loading} to={paymentsOut ?? undefined} />
         )}
         {ceo && (
-          <StatTile
+          <StatTile counts={OTHER_COUNTS.rpPayoutsFailed}
             label="Payouts failed"
             value={s?.payoutsFailed ?? '—'}
             tone="red"

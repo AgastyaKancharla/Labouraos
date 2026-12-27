@@ -26,7 +26,7 @@ export type MatchGroup = 'ready' | 'not_paid' | 'related' | 'short' | 'hard_to_r
 const GROUPS: Array<[MatchGroup, string]> = [
   ['ready', 'Ready'],
   ['not_paid', 'Would fit but not paid'],
-  ['related', 'Related: ask first'],
+  ['related', 'Related work: ask first'],
   ['short', 'Close but something is short'],
   // Owner, 26 Dec 2026: three tries on three days: last, so the agent starts with people who answer.
   ['hard_to_reach', 'Hard to reach'],
@@ -80,7 +80,7 @@ export function FitLine({ fit, distance }: { fit: Fit; distance?: Distance }) {
     <span className="mt-fit">
       {distance && <DistanceBig distance={distance} />}
       <span className="mt-chips">
-        {fit.tier && <span className={`mt-pill ${fit.tier === 'same' ? 'mt-good' : 'mt-info'}`}>{fit.tier === 'same' ? 'Same work' : 'Related work, ask first'}</span>}
+        {fit.tier && <span className={`mt-pill ${fit.tier === 'same' ? 'mt-good' : 'mt-info'}`}>{fit.tier === 'same' ? 'Same work' : 'Related work: ask “will you do this job?”'}</span>}
         {gap && <span className="mt-pill mt-warn">{gap}</span>}
         {fit.farAway && <span className="mt-pill mt-warn">A bit far</span>}
       </span>

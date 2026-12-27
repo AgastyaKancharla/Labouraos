@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { MONEY_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -131,10 +132,10 @@ export default function PaymentsOut() {
       />
       <PaymentTabs />
       <StatGrid>
-        <StatTile label="Refunds paid in the period" value={s ? formatINR(s.refundsPaidPaise) : '—'} tone="royal" loading={loading} />
-        <StatTile label={`Refunds waiting for you · ${s?.refundsWithCeoCount ?? 0}`} value={s ? formatINR(s.refundsWithCeoPaise) : '—'} tone="orange" loading={loading} to={to('C-Refunds')} />
-        <StatTile label={`Referral payouts due · ${s?.referralDueCount ?? 0}`} value={s ? formatINR(s.referralDuePaise) : '—'} tone="gold" loading={loading} />
-        <StatTile label="Failed payouts" value={s?.failedCount ?? '—'} tone="red" loading={loading} />
+        <StatTile label="Refunds paid in the period" value={s ? formatINR(s.refundsPaidPaise) : '—'} tone="royal" loading={loading} counts={MONEY_COUNTS.outRefundsPaid} />
+        <StatTile label={`Refunds waiting for you · ${s?.refundsWithCeoCount ?? 0}`} value={s ? formatINR(s.refundsWithCeoPaise) : '—'} tone="orange" loading={loading} to={to('C-Refunds')} counts={MONEY_COUNTS.outRefundsWaiting} />
+        <StatTile label={`Referral payouts due · ${s?.referralDueCount ?? 0}`} value={s ? formatINR(s.referralDuePaise) : '—'} tone="gold" loading={loading} counts={MONEY_COUNTS.outReferralDue} />
+        <StatTile label="Failed payouts" value={s?.failedCount ?? '—'} tone="red" loading={loading} counts={MONEY_COUNTS.outFailed} />
       </StatGrid>
       <FilterPanel>
         <SelectFilter

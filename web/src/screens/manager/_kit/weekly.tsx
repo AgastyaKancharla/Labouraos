@@ -152,7 +152,7 @@ export function KeptReportsBar({ week, onWeek, sentAt }: { week: string | null; 
   if (week && !options.some((o) => o.value === week)) options.unshift({ value: week, label: week });
   return (
     <section className="panel mg-filters" aria-label="Kept weekly reports">
-      <SelectField label="Monday reports" value={week ?? ''} onChange={(v) => onWeek(v || null)} placeholder={kept.data && !kept.data.length ? 'None kept yet' : 'Live numbers'} options={options} />
+      <SelectField label="Saved weekly reports" value={week ?? ''} onChange={(v) => onWeek(v || null)} placeholder={kept.data && !kept.data.length ? 'None kept yet' : 'Live numbers'} options={options} />
       <div className="mg-grow" style={{ alignSelf: 'center' }}>
         {week ? (
           <span className="ceo-sub">
@@ -160,7 +160,7 @@ export function KeptReportsBar({ week, onWeek, sentAt }: { week: string | null; 
             <Button onClick={() => onWeek(null)}>Back to live numbers</Button>
           </span>
         ) : (
-          <span className="ceo-sub">Each Monday at 9 AM last week's report is sent with a bell and kept here</span>
+          <span className="ceo-sub">Every Monday 9 AM last week's numbers are saved as they stood</span>
         )}
       </div>
     </section>

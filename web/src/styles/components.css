@@ -879,6 +879,16 @@ a.lb-sidebar__brand,
 .lb-stat--link {
   color: var(--text);
 }
+/* The grey "what this counts" line under a number tile (27 Dec 2026, owner: plain words). One style for every tile. */
+.ceo-counts {
+  display: block;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-soft);
+  white-space: normal;
+  text-align: left;
+  font-weight: 400;
+}
 .lb-stat--link:hover {
   border-color: var(--royal);
   color: var(--text);

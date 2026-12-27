@@ -13,7 +13,7 @@ const PURPOSE: Record<string, string> = {
 };
 
 const OUTCOME: Record<string, string> = {
-  onboarded: 'Signed up',
+  onboarded: 'Registered on the visit',
   interested_later: 'Interested later',
   not_interested: 'Not interested',
   owner_not_there: 'Owner not there',

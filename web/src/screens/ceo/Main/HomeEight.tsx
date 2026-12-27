@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { HOME_COUNTS } from '../../../i18n/tileWords';
 import { scoreboardText as sb } from '../../../i18n/scoreboard';
 import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
@@ -8,6 +9,7 @@ import { periodRangeLabel, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import type { HrToday } from '../../hr/_kit/today';
+import { CountsLine } from '../_kit/CountsLine';
 import type { CcMoney, CcVerticals } from './useCommandCenter';
 import { LeadsDetail } from './LeadsDetail';
 import './LeadsDetail.css';
@@ -43,35 +45,38 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
         : sb('sb8.eyebrowRange', { when: sb(period.preset === 'week' ? 'sb8.when.week' : 'sb8.when.month'), range });
   const leadsDetail = d?.leadsDetail;
   const notClosedDetail = d?.couldNotCloseDetail;
-  const tiles: Array<{ id: string; label: string; value: string | number | undefined; foot: string; screen: string; opens?: 'leads' | 'not-closed' }> = [
+  const tiles: Array<{ id: string; label: string; value: string | number | undefined; foot: string; counts: string; screen: string; opens?: 'leads' | 'not-closed' }> = [
     {
       id: 'leads',
       label: sb('sb.leads'),
       value: d?.leads,
       foot: d ? (leadsDetail ? sb('sb8.leadsFoot', { touched: leadsDetail.touched, notTouched: leadsDetail.notTouched }) : sb('sb.leadsFoot', { new: d.newLeads })) : '',
+      counts: HOME_COUNTS.contacted,
       screen: 'CO-LeadsToday',
       opens: 'leads',
     },
-    { id: 'closed', label: sb('sb.closed'), value: d?.closed, foot: sb('sb8.closedFoot'), screen: 'JobSeekers' },
+    { id: 'closed', label: sb('sb.closed'), value: d?.closed, foot: '', counts: HOME_COUNTS.paidJobSeekers, screen: 'JobSeekers' },
     {
       id: 'not-closed',
       label: sb('sb.couldNotClose'),
       value: d?.couldNotClose,
       foot: notClosedDetail ? sb('sb8.notClosedFoot', { notTouched: notClosedDetail.notTouched }) : sb('sb.couldNotCloseFoot'),
+      counts: HOME_COUNTS.notPaid,
       screen: 'CO-LeadsToday',
       opens: 'not-closed',
     },
-    { id: 'onboarded', label: sb('sb.onboarded'), value: d?.businessesOnboarded, foot: sb('sb8.onboardedFoot'), screen: 'C-Businesses' },
-    { id: 'staffed', label: sb('sb.staffed'), value: d?.businessesStaffed, foot: sb('sb8.staffedFoot'), screen: 'C-Placements' },
-    { id: 'revenue', label: sb('sb.revenue'), value: d ? formatINR(d.revenueTodayPaise) : undefined, foot: sb('sb8.revenueFoot'), screen: 'C-Reports' },
+    { id: 'onboarded', label: sb('sb.onboarded'), value: d?.businessesOnboarded, foot: '', counts: HOME_COUNTS.businessesWithVacancy, screen: 'C-Businesses' },
+    { id: 'staffed', label: sb('sb.staffed'), value: d?.businessesStaffed, foot: '', counts: HOME_COUNTS.businessesGotWorker, screen: 'C-Placements' },
+    { id: 'revenue', label: sb('sb.revenue'), value: d ? formatINR(d.revenueTodayPaise) : undefined, foot: '', counts: HOME_COUNTS.moneyReceived, screen: 'C-Reports' },
     // CEO and Finance only (the Home is the CEO's): money in the bank that is not tied to a person yet. It opens the CEO's Money page,
     // where the credits are listed; Finance's own Money today opens its Match screen.
-    ...(bank ? [{ id: 'bank-not-linked', label: sb('sb8.bankNotLinked'), value: formatINR(bank.paise), foot: sb('sb8.bankNotLinkedFoot', { count: bank.count }), screen: 'C-Payments' }] : []),
+    ...(bank ? [{ id: 'bank-not-linked', label: sb('sb8.bankNotLinked'), value: formatINR(bank.paise), foot: sb('sb8.bankNotLinkedFoot', { count: bank.count }), counts: HOME_COUNTS.bankNotLinked, screen: 'C-Payments' }] : []),
     {
       id: 'calls-made',
       label: sb('sb8.callsMade'),
       value: v?.callCenter.callsMade,
       foot: v ? sb('sb8.callsMadeFoot', { pickedUp: v.callCenter.madePickedUp, percent: v.callCenter.connectPercent }) : '',
+      counts: HOME_COUNTS.callsMade,
       screen: 'C-CallCenter',
     },
     {
@@ -79,14 +84,16 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
       label: sb('sb8.callsToUs'),
       value: v?.callCenter.incomingPickedUp,
       foot: v ? sb('sb8.callsToUsFoot', { people: v.callCenter.missedPeople, rings: v.callCenter.missedRings }) : '',
+      counts: HOME_COUNTS.callsToUs,
       screen: 'C-CallCenter',
     },
-    { id: 'missed-waiting', label: sb('sb8.missedWaiting'), value: v?.callCenter.missedWaiting, foot: v ? sb('sb8.missedWaitingFoot') : '', screen: 'C-CallCenter' },
+    { id: 'missed-waiting', label: sb('sb8.missedWaiting'), value: v?.callCenter.missedWaiting, foot: '', counts: HOME_COUNTS.missedWaiting, screen: 'C-CallCenter' },
     {
       id: 'staff',
       label: period.preset === 'today' ? sb('sb8.staffToday') : sb('sb8.staffPeriod'),
       value: v?.staffStarted ? sb('sb8.staffValue', { started: v.staffStarted.started, expected: v.staffStarted.expected }) : staff?.signedIn,
       foot: v?.staffStarted || staff ? (period.preset === 'today' && staff ? sb('sb8.staffFootToday', { onLeave: staff.onLeave, notIn: staff.notIn }) : sb('sb8.staffFootPeriod')) : '',
+      counts: HOME_COUNTS.staff,
       screen: 'C-Att-Live',
     },
   ];
@@ -112,6 +119,7 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
               <span className="ceo-stage-label">{tile.label}</span>
               <span className="num-l">{tile.value ?? '—'}</span>
               <span className="ceo-stage-foot">{tile.foot}</span>
+              <CountsLine>{tile.counts}</CountsLine>
               <span className="ceo-stage-foot">{sb('sb8.tapToOpen')}</span>
             </button>
           ) : (
@@ -119,6 +127,7 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
               <span className="ceo-stage-label">{tile.label}</span>
               <span className="num-l">{tile.value ?? '—'}</span>
               <span className="ceo-stage-foot">{tile.foot}</span>
+              <CountsLine>{tile.counts}</CountsLine>
             </Link>
           ),
         )}

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { TopBar } from '../../../components/TopBar';
 import { ErrorState } from '../../../components/ErrorState';
 import { api } from '../../../lib/api/client';
@@ -103,15 +104,15 @@ export default function CeoAppSignups() {
       />
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : null}
       <StatGrid>
-        <StatTile label="Started in the app" value={d?.started ?? '—'} tone="royal" loading={q.isPending} />
-        <StatTile label="Finished" value={d?.finished ?? '—'} tone="good" loading={q.isPending} />
-        <StatTile
+        <StatTile counts={OTHER_COUNTS.apStarted} label="Started in the app" value={d?.started ?? '—'} tone="royal" loading={q.isPending} />
+        <StatTile counts={OTHER_COUNTS.apFinished} label="Finished" value={d?.finished ?? '—'} tone="good" loading={q.isPending} />
+        <StatTile counts={OTHER_COUNTS.apWithoutHelp}
           label="Finished without help"
           value={d ? (d.finishedWithoutHelpPercent === null ? '—' : `${d.finishedWithoutHelpPercent}%`) : '—'}
           tone="cyan"
           loading={q.isPending}
         />
-        <StatTile label="Typical time to finish" value={d ? minutesText(d.medianMinutesToFinish) : '—'} tone="navy" loading={q.isPending} />
+        <StatTile counts={OTHER_COUNTS.apTime} label="Typical time to finish" value={d ? minutesText(d.medianMinutesToFinish) : '—'} tone="navy" loading={q.isPending} />
       </StatGrid>
       <div className="two-col">
         <Card title="Open sign-ups by stage">
