@@ -27,6 +27,8 @@ import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-revi
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
+import { parseIndianMobile } from '../../common/phone/indian-mobile';
 import { decisionTime } from '../../common/time/decision-time';
 import { IdService } from '../../common/id/id.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -847,8 +849,8 @@ export class JobSeekerService {
     const reason = normalizeHitReason(rawReason);
 
     // Owner, 26 Dec 2026: the automatic hit rule is paused (switch `automatic_hits`). The callers that record a hit by
-    // themselves (no-pickup sweep, no-show, declined offer, no reply) check the switch before they call this; here the switch
-    // only stops the third hit from switching a profile off.
+    // themselves (no-pickup sweep, no-show, declined offer, no reply) check the switch before they call this. Owner, 28 Dec
+    // 2026: the switch gates only those system hits; a staff member's third hit forfeits whether it is on or off.
     const automaticHitsAreOn = await automaticHitsOn(this.runtimeSwitches);
 
     let resolvedRole = actorRole;
@@ -999,8 +1001,8 @@ export class JobSeekerService {
 
       const policy = await this.getPolicy();
       const newHitCount = jobSeeker.hitCount + 1;
-      // Paused (owner, 26 Dec 2026): a hit is counted but never switches the profile off while `automatic_hits` is off.
-      const isNowDeactivated = automaticHitsAreOn && newHitCount >= policy.maxHits;
+      // A system hit never switches a profile off while `automatic_hits` is off.
+      const isNowDeactivated = (isHumanActor || automaticHitsAreOn) && newHitCount >= policy.maxHits;
       const newStatus = isNowDeactivated ? 'deactivated' : jobSeeker.status;
 
       const updatedJobSeeker = await tx.jobSeeker.update({
@@ -1019,7 +1021,7 @@ export class JobSeekerService {
           fromStatus: jobSeeker.status,
           toStatus: newStatus,
           changedByStaffId: recordedBy === 'system' ? null : recordedBy,
-          reason: isNowDeactivated ? 'hit_limit_reached' : undefined,
+          reason: isNowDeactivated ? 'forfeited_three_hits' : undefined,
         });
       }
 
@@ -1080,8 +1082,9 @@ export class JobSeekerService {
    * MANUAL HIT (owner, 26 Dec 2026): staff press "Add hit" by hand on a job seeker's profile. It is a separate path from
    * `recordHit`: no three-attempt proof is needed, a reason (no pickup, declined a suitable job, missed the interview) and a
    * written note (at least 5 characters) are required, and the hit is stored with the note prefix `[manual] ` so the profile can
-   * tag it. It counts like any hit (hitCount + 1) and, while the automatic rule is paused (switch `automatic_hits`), it never
-   * switches the profile off. When the rule is on, the hit that reaches the limit deactivates exactly as in `recordHit`.
+   * tag it. It counts like any hit (hitCount + 1). Owner, 28 Dec 2026: the hit that reaches the limit forfeits the profile
+   * (no refund), whatever the `automatic_hits` switch says; a Team Lead or above brings it back by undoing a hit.
+   * "No reply to an offer" needs a real offer he has left unanswered for the policy's reply hours.
    */
   async recordManualHit(
     jobSeekerId: string,
@@ -1089,6 +1092,7 @@ export class JobSeekerService {
     rawNote: string | undefined,
     actorId: string,
     actorRole?: string,
+    meta: { interviewId?: string; callRecordId?: string } = {},
   ) {
     if (!(MANUAL_HIT_REASONS as readonly string[]).includes(rawReason)) {
       throw new BadRequestException(`Invalid manual hit reason. Allowed: ${MANUAL_HIT_REASONS.join(', ')}`);
@@ -1109,8 +1113,6 @@ export class JobSeekerService {
       throw new ForbiddenException('Only call agents, field agents, team leads, managers and the CEO can add a manual hit');
     }
 
-    const automaticHitsAreOn = await automaticHitsOn(this.runtimeSwitches);
-
     return await this.prisma.$transaction(async (tx) => {
       const jobSeeker = await tx.jobSeeker.findUnique({ where: { id: jobSeekerId } });
       if (!jobSeeker) {
@@ -1123,20 +1125,24 @@ export class JobSeekerService {
         throw new BadRequestException('He is paid and waiting for the ID check: no hits until his 30 days start');
       }
 
+      const policy = await this.getPolicy();
+      const interviewId = await this.hitInterview(tx, jobSeeker.id, rawReason, meta.interviewId, policy.offerReplyHours);
+      if (meta.callRecordId) await this.assertOwnCall(tx, jobSeeker, meta.callRecordId);
+
       const hit = await tx.jobSeekerHit.create({
         data: {
           jobSeekerId: jobSeeker.id,
           reason: rawReason,
           note: `${MANUAL_HIT_NOTE_PREFIX}${note}`,
+          interviewId,
+          callRecordId: meta.callRecordId || null,
           recordedBy: actorId,
           recordedAt: new Date(),
         },
       });
 
-      const policy = await this.getPolicy();
       const newHitCount = jobSeeker.hitCount + 1;
-      // Paused (owner, 26 Dec 2026): counted, never switches the profile off while `automatic_hits` is off.
-      const isNowDeactivated = automaticHitsAreOn && newHitCount >= policy.maxHits;
+      const isNowDeactivated = newHitCount >= policy.maxHits;
       const newStatus = isNowDeactivated ? 'deactivated' : jobSeeker.status;
 
       const updatedJobSeeker = await tx.jobSeeker.update({
@@ -1152,7 +1158,7 @@ export class JobSeekerService {
           fromStatus: jobSeeker.status,
           toStatus: newStatus,
           changedByStaffId: actorId,
-          reason: 'hit_limit_reached',
+          reason: 'forfeited_three_hits',
         });
       }
 
@@ -1194,6 +1200,42 @@ export class JobSeekerService {
         jobSeeker: withCurrentJobSeekerFields(updatedJobSeeker),
       };
     });
+  }
+
+  /**
+   * The offer a manual hit is about. A given one must be his. "No reply to an offer" needs an offer he has not answered
+   * after the reply hours: the given one, else the latest such offer that carries no counted hit yet.
+   */
+  private async hitInterview(tx: Prisma.TransactionClient, jobSeekerId: string, reason: string, interviewId: string | undefined, replyHours: number): Promise<string | null> {
+    if (reason !== 'offer_no_reply') {
+      if (!interviewId) return null;
+      const own = await tx.interview.findFirst({ where: { id: interviewId, jobSeekerId }, select: { id: true } });
+      if (!own) throw new BadRequestException('That interview is not this job seeker’s');
+      return own.id;
+    }
+    const counted = await tx.jobSeekerHit.findMany({ where: { jobSeekerId, reversedAt: null, supersededAt: null, interviewId: { not: null } }, select: { interviewId: true } });
+    const offer = await tx.interview.findFirst({
+      where: {
+        jobSeekerId,
+        status: { in: ['offered', 'no_reply'] },
+        candidateRespondedAt: null,
+        offerSentAt: { lte: new Date(Date.now() - replyHours * 60 * 60 * 1000) },
+        AND: [interviewId ? { id: interviewId } : {}, { id: { notIn: counted.map((h) => h.interviewId as string) } }],
+      },
+      orderBy: { offerSentAt: 'desc' },
+      select: { id: true },
+    });
+    if (!offer) throw new BadRequestException(`"No reply to an offer" needs an offer he has not answered for ${replyHours} hours and has no hit for yet`);
+    return offer.id;
+  }
+
+  /** A call named on a hit must be a call with this person. */
+  private async assertOwnCall(tx: Prisma.TransactionClient, seeker: { id: string; phone: string | null }, callRecordId: string): Promise<void> {
+    const or: Prisma.CallRecordWhereInput[] = [{ subjectType: 'job_seeker', subjectId: seeker.id }];
+    const phone = seeker.phone ? parseIndianMobile(seeker.phone) : null;
+    if (phone) or.push({ customerPhoneHash: phoneProofHash(phone) });
+    const own = await tx.callRecord.findFirst({ where: { id: callRecordId, OR: or }, select: { id: true } });
+    if (!own) throw new BadRequestException('That call is not with this job seeker');
   }
 
   /**
@@ -2653,6 +2695,10 @@ export class JobSeekerService {
       if (!ownManualHitToday) {
         throw new ForbiddenException('You can undo only a manual hit you added yourself, and only on the same day. Ask your Team Lead.');
       }
+      // Owner, 28 Dec 2026: a forfeited profile is brought back by a Team Lead or above.
+      if (hit.jobSeeker.status === 'deactivated') {
+        throw new ForbiddenException('This profile is forfeited: only a Team Lead or above can undo the hit');
+      }
     }
 
     const now = new Date();
@@ -2672,7 +2718,11 @@ export class JobSeekerService {
 
       const wasDeactivated = hit.jobSeeker.status === 'deactivated';
       const shouldReactivate = wasDeactivated && newHitCount < policy.maxHits;
-      const newStatus = shouldReactivate ? 'active' : hit.jobSeeker.status;
+      // Back to what he was before the hits switched him off (a person who had not paid does not come back "active").
+      const lastOff = shouldReactivate && typeof tx.statusHistory?.findFirst === 'function'
+        ? await tx.statusHistory.findFirst({ where: { subjectType: 'job_seeker', subjectId: hit.jobSeekerId, toStatus: 'deactivated' }, orderBy: { changedAt: 'desc' }, select: { fromStatus: true } })
+        : null;
+      const newStatus = shouldReactivate ? (lastOff?.fromStatus ?? 'active') : hit.jobSeeker.status;
 
       const updatedJobSeeker = await tx.jobSeeker.update({
         where: { id: hit.jobSeekerId },
@@ -2831,7 +2881,7 @@ export class JobSeekerService {
 }
 
 export const MANUAL_HIT_ROLES = ['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo'] as const;
-export const MANUAL_HIT_REASONS = ['no_pickup', 'offer_declined', 'interview_no_show'] as const;
+export const MANUAL_HIT_REASONS = ['no_pickup', 'offer_declined', 'offer_no_reply', 'interview_no_show'] as const;
 export const MANUAL_HIT_NOTE_MIN = 5;
 /** A manual hit is marked by this note prefix (no schema change). */
 export const MANUAL_HIT_NOTE_PREFIX = '[manual] ';

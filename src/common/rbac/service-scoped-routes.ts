@@ -759,6 +759,17 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/person-timeline/person-timeline.e2e.spec.ts',
     proof: '// scope: a Team Lead cannot open another team business',
   },
+  // ---------------------------------------------------------------- One-page job seeker profile (28 Dec 2026)
+  'ProfileJobSeekerController.profile': {
+    reason: "ProfileJobSeekerService.open applies the person timeline's own scope (PersonTimelineService.mayOpen): a Team Lead or Manager only his team's or tree's or an unowned person, a call agent every job seeker unless in the matchmaker lane, the CEO everyone. Outside it is 404 on reading and on editing. No rupee amount to a Manager, no totals to agents or Team Leads.",
+    test: 'modules/profile-job-seeker/profiles-job-seeker.e2e.spec.ts',
+    proof: '// scope: another team cannot open this job seeker',
+  },
+  'ProfileJobSeekerController.update': {
+    reason: "ProfileJobSeekerService.open applies the person timeline's own scope (PersonTimelineService.mayOpen): a Team Lead or Manager only his team's or tree's or an unowned person, a call agent every job seeker unless in the matchmaker lane, the CEO everyone. Outside it is 404 on reading and on editing. No rupee amount to a Manager, no totals to agents or Team Leads.",
+    test: 'modules/profile-job-seeker/profiles-job-seeker.e2e.spec.ts',
+    proof: '// scope: another team cannot edit this job seeker',
+  },
   // ---------------------------------------------------------------- Agent day (21 Dec 2026)
   'StaffDayController.day': {
     reason: "StaffDayService opens only a call or field agent the viewer may see (AttendanceDaysService.canSee: the CEO everyone, a Manager their tree, a Team Lead their own team); another team's agent, a Team Lead or a made-up id is 404. Counts only, no rupee amount.",

@@ -17,6 +17,7 @@ import { CONTACT_OUTCOMES } from '../contact-outcome/contact-outcomes';
 import { sectionScope } from '../screens-manager/record-section-scope';
 import { callLaneOf, seesJobSeekerLists } from '../screens-call-agent/call-lane-scope';
 import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
+import { changesOf } from './person-timeline.changes';
 import { TimelineActor, TimelineEvent, TimelineFilter, TimelineHeader, TimelinePage, TIMELINE_FILTERS, LinkState } from './person-timeline.types';
 import { to12h } from '../../common/time/clock12';
 
@@ -25,8 +26,17 @@ const TEXT_MAX = 120;
 /** Rings of one number this close together are one missed call ("rang 4 times"). */
 const RING_GAP_MS = 30 * 60 * 1000;
 const FAILED_PAYMENT = ['failed', 'rejected', 'cancelled', 'expired', 'reversed'];
+/** The edit audit rows the timeline reads, by kind of record. */
+const EDIT_ACTIONS = { job_seeker: ['job_seeker.update', 'job_seeker.details_changed'], business: ['business.update'] };
+/** A copied link and its audit row are written together. */
+const COPY_GAP_MS = 60 * 1000;
 const FILTER_KINDS: Record<TimelineFilter, ReadonlySet<string> | null> = {
   all: null,
+  talk: new Set(['message', 'sent', 'call', 'missed', 'call_request', 'outcome']),
+  money: new Set(['link', 'payment']),
+  jobs: new Set(['interview', 'match']),
+  changes: new Set(['change']),
+  milestones: new Set(['status', 'registered']),
   calls: new Set(['call', 'missed', 'call_request']),
   chats: new Set(['message', 'sent']),
   links: new Set(['link']),
@@ -100,7 +110,7 @@ export class PersonTimelineService {
   // ------------------------------------------------------------------ who may open whom
 
   /** Whose chats the viewer may read. */
-  private async chatStaff(actor: TimelineActor): Promise<StaffSet> {
+  async chatStaff(actor: TimelineActor): Promise<StaffSet> {
     if (actor.role === 'ceo') return null;
     if (actor.role === 'call_agent') return new Set([actor.id]);
     if (actor.role === 'team_lead') return new Set(await new OwnTeam(this.prisma).memberIds(actor.id));
@@ -124,7 +134,7 @@ export class PersonTimelineService {
     return sectionScope(this.prisma, actor, staffIds, [...new Set(people.map((p) => p.city))], [actor.id]);
   }
 
-  private async mayOpen(actor: TimelineActor, kind: 'job_seeker' | 'business', id: string): Promise<boolean> {
+  async mayOpen(actor: TimelineActor, kind: 'job_seeker' | 'business', id: string): Promise<boolean> {
     if (actor.role === 'ceo') return true;
     if (actor.role === 'call_agent') {
       if (kind === 'job_seeker' && !seesJobSeekerLists(await callLaneOf(this.prisma, actor.id))) throw new ForbiddenException('Job seekers are not part of the matchmaker lane');
@@ -301,12 +311,15 @@ export class PersonTimelineService {
       want('match') && subject ? this.prisma.candidateIntroduction.findMany({ where: { ...(subject.kind === 'job_seeker' ? { jobSeekerId: subject.id } : { businessId: subject.id }), ...(cursor ? { shownAt: { lte: cursor.at } } : {}) }, select: { id: true, shownAt: true, shownByStaffId: true, business: { select: { name: true } }, jobSeeker: { select: { name: true } } }, orderBy: { shownAt: 'desc' }, take }) : [],
     ]);
 
+    const edits = want('change') && subject ? await this.prisma.auditLog.findMany({ where: { entityType: subject.kind, entityCode: subject.code, action: { in: EDIT_ACTIONS[subject.kind] }, ...older }, ...newest }) : [];
+    const copies = subject && links.length ? await this.prisma.auditLog.findMany({ where: { entityType: subject.kind, action: `${subject.kind}.link_copied`, entityCode: { in: [subject.id, subject.code] } }, select: { actorId: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: take * 5 }) : [];
+
     const signals = want('link') && subject && links.length ? await this.finishSignals(subject) : null;
     const staff = await this.names([
       subject?.ownerId, subject?.registeredBy,
       ...messages.map((m) => m.sentByStaffId), ...tasks.map((t) => t.assignedToStaffId), ...calls.map((c) => c.staffId), ...outcomes.map((o) => o.staffId),
       ...requests.map((r) => r.requestedByStaffId), ...links.map((l) => l.createdByStaffId), ...history.map((h) => h.changedByStaffId), ...interviews.map((i) => i.proposedByStaffId),
-      ...intros.map((i) => i.shownByStaffId), ...chats.map((c) => c.assignedStaffId),
+      ...intros.map((i) => i.shownByStaffId), ...chats.map((c) => c.assignedStaffId), ...edits.map((e) => e.actorId),
     ]);
     const nameOf = (id: string | null | undefined) => (id ? staff.get(id) ?? null : null);
 
@@ -349,7 +362,15 @@ export class PersonTimelineService {
       push(last.createdAt, { kind: 'sent', id: last.id, at: last.createdAt.toISOString(), channel: last.channel, template: last.template, status: last.status, times: group.length });
     }
     const now = new Date();
-    for (const l of links) push(l.createdAt, this.linkEvent(l, signals, nameOf(l.createdByStaffId), now));
+    for (const l of links) {
+      const event = this.linkEvent(l, signals, nameOf(l.createdByStaffId), now);
+      const copied = copies.some((c) => c.actorId === l.createdByStaffId && Math.abs(c.createdAt.getTime() - l.createdAt.getTime()) <= COPY_GAP_MS);
+      push(l.createdAt, event.kind === 'link' && copied ? { ...event, copied: true } : event);
+    }
+    for (const e of edits) {
+      const changes = changesOf(e);
+      if (changes.length) push(e.createdAt, { kind: 'change', id: e.id, at: e.createdAt.toISOString(), staffName: nameOf(e.actorId), changes });
+    }
     for (const p of payments) {
       const received = RECEIVED_STATUSES.includes(p.status);
       const at = (received ? p.confirmedAt ?? p.paidAt : null) ?? p.createdAt;

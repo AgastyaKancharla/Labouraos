@@ -195,10 +195,14 @@ export class JobSeekerController {
   @RequirePermission('job_seeker', 'write')
   async recordManualHit(
     @Param('id') id: string,
-    @Body() body: { reason?: string; note?: string },
+    @Body() body: { reason?: string; note?: string; interviewId?: string; callRecordId?: string },
     @Req() req: Request & { user: JwtPayload },
   ) {
-    return this.jobSeekerService.recordManualHit(id, String(body?.reason ?? ''), body?.note, req.user.sub, req.user.role);
+    const meta = {
+      interviewId: typeof body?.interviewId === 'string' ? body.interviewId : undefined,
+      callRecordId: typeof body?.callRecordId === 'string' ? body.callRecordId : undefined,
+    };
+    return this.jobSeekerService.recordManualHit(id, String(body?.reason ?? ''), body?.note, req.user.sub, req.user.role, meta);
   }
 
   @Get(':id/hits')
