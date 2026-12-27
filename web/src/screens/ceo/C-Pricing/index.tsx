@@ -83,15 +83,15 @@ export const RULES: Rule[] = [
     show: (p) => !Number.isFinite(n(p, 'firstHireFeePaise')) ? 'Not set yet' : `${formatINR(n(p, 'firstHireFeePaise'))} for the first person, no replacement (or the placement fee with the guarantee) · refunded after ${n(p, 'firstHireRefundDays')} days with no one selected, unless ${n(p, 'firstHireRefundTurnDowns')} were turned down`,
   },
   {
-    name: 'Interviews in the Laboura app',
+    name: 'Meetings in the Laboura app',
     fields: [
       { key: 'appSinglePlanPeople', label: 'People for one fixed fee', kind: 'int' },
       { key: 'appFullPlanPeople', label: 'People for one percent fee', kind: 'int' },
       { key: 'appFreeRebookings', label: 'Free rebookings after a no-show', kind: 'int' },
-      { key: 'appSeekerInterviews', label: 'Interviews for one job seeker fee', kind: 'int' },
+      { key: 'appSeekerInterviews', label: 'Meetings for one job seeker fee', kind: 'int' },
       { key: 'appSeekerPayHours', label: 'Hours the job seeker has to pay', kind: 'int' },
     ],
-    show: (p) => !Number.isFinite(n(p, 'appSinglePlanPeople')) ? 'Not set yet' : `Per position: ${n(p, 'appSinglePlanPeople')} on the fixed fee, up to ${n(p, 'appFullPlanPeople')} on the percent fee · ${n(p, 'appFreeRebookings')} free rebooking after a no-show · job seeker: up to ${n(p, 'appSeekerInterviews')} interviews, ${n(p, 'appSeekerPayHours')} hours to pay · used only while "Paid interviews in the Laboura app" is on`,
+    show: (p) => !Number.isFinite(n(p, 'appSinglePlanPeople')) ? 'Not set yet' : `Per person needed: ${n(p, 'appSinglePlanPeople')} on the fixed fee, up to ${n(p, 'appFullPlanPeople')} on the percent fee · ${n(p, 'appFreeRebookings')} free rebooking after a no-show · job seeker: up to ${n(p, 'appSeekerInterviews')} meetings, ${n(p, 'appSeekerPayHours')} hours to pay · used only while "Paid interviews in the Laboura app" is on`,
   },
   { name: 'Job seeker guarantee', fields: [{ key: 'jobSeekerGuaranteeDays', label: 'Days', kind: 'int' }], show: (p) => `${n(p, 'jobSeekerGuaranteeDays')} days` },
   { name: 'Hits before deactivation', fields: [{ key: 'maxHits', label: 'Hits', kind: 'int' }], show: (p) => String(n(p, 'maxHits')) },
@@ -106,16 +106,16 @@ export const RULES: Rule[] = [
   { name: 'Referral payout', fields: [{ key: 'referralPayoutPaise', label: 'Payout', kind: 'paise' }], show: (p) => `${formatINR(n(p, 'referralPayoutPaise'))} when the referred person joins` },
   // "Calling hours" removed (owner decision, 5 Dec 2026): staff may call at any time of day.
   {
-    name: 'Shift and production',
+    name: 'Shift and hours worked',
     fields: [
       { key: 'shiftStart', label: 'Shift starts', kind: 'time' },
       { key: 'shiftEnd', label: 'Shift ends', kind: 'time' },
-      { key: 'productionHoursFullDay', label: 'Production hours for a full day', kind: 'hours' },
+      { key: 'productionHoursFullDay', label: 'Hours worked for a full day', kind: 'hours' },
       { key: 'halfDayBelowHours', label: 'Half day below (hours)', kind: 'hours' },
       { key: 'dayToleranceMinutes', label: 'Full/half-day tolerance (minutes)', kind: 'int' },
       { key: 'lateGraceMinutes', label: 'Late-login grace (minutes)', kind: 'int' },
     ],
-    show: (p) => `${t12(p.shiftStart)} – ${t12(p.shiftEnd)} · ${n(p, 'productionHoursFullDay')} production hours · half day under ${n(p, 'halfDayBelowHours')} h · tolerance ${n(p, 'dayToleranceMinutes')} min · late after ${n(p, 'lateGraceMinutes')} min grace`,
+    show: (p) => `${t12(p.shiftStart)} – ${t12(p.shiftEnd)} · ${n(p, 'productionHoursFullDay')} hours worked · half day under ${n(p, 'halfDayBelowHours')} h · tolerance ${n(p, 'dayToleranceMinutes')} min · late after ${n(p, 'lateGraceMinutes')} min grace`,
   },
   {
     name: 'Breaks and idle',

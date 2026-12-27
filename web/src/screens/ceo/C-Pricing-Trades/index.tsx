@@ -93,7 +93,7 @@ export default function Trades() {
     { key: 'category', header: 'Group', cell: (r) => r.category ?? '—', filter: 'select', filterValue: (r) => r.category ?? '—', csv: (r) => r.category ?? '', hideOnPhone: true },
     { key: 'level', header: 'Minimum wage level', cell: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, filter: 'select', filterValue: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, csv: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, hideOnPhone: true },
     { key: 'pool', header: 'Candidates in pool', cell: (r) => r.candidates, sortValue: (r) => r.candidates, csv: (r) => r.candidates, align: 'right' },
-    { key: 'open', header: 'Open positions', cell: (r) => r.openVacancies, sortValue: (r) => r.openVacancies, csv: (r) => r.openVacancies, align: 'right' },
+    { key: 'open', header: 'People needed (open vacancies)', cell: (r) => r.openVacancies, sortValue: (r) => r.openVacancies, csv: (r) => r.openVacancies, align: 'right' },
     { key: 'status', header: 'Status', cell: (r) => (r.active ? <StatusPill tone="good">On the forms</StatusPill> : <StatusPill tone="muted">Switched off</StatusPill>), filter: 'select', filterValue: (r) => (r.active ? 'On' : 'Off'), csv: (r) => (r.active ? 'on' : 'off') },
     {
       key: 'act',

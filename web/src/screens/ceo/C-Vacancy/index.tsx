@@ -57,7 +57,7 @@ interface Detail {
 const CANDIDATE: Record<string, { label: string; tone: 'good' | 'info' | 'muted' | 'warn' | 'danger' }> = {
   shown: { label: 'Shown', tone: 'info' },
   offered: { label: 'Offer sent', tone: 'info' },
-  confirmed: { label: 'Interview booked', tone: 'info' },
+  confirmed: { label: 'Meeting fixed', tone: 'info' },
   selected: { label: 'Selected', tone: 'good' },
   not_selected: { label: 'Not selected', tone: 'muted' },
   no_show: { label: "Didn't turn up", tone: 'warn' },
@@ -107,7 +107,7 @@ export default function VacancyDetail() {
               label="Close vacancy"
               variant="danger"
               title="Close this vacancy"
-              description="No more matching or interviews for it. The reason is kept in the history."
+              description="No more matching or meetings for it. The reason is kept in the history."
               reason
               run={({ reason }) => api.post(`/vacancies/${d.id}/close`, { reason })}
               success="Vacancy closed"
@@ -126,19 +126,19 @@ export default function VacancyDetail() {
           <Kv
             rows={[
               ['Business', <Link to={to('C-Business', { id: d.business.id })}>{`${d.business.name} · ${d.business.code}`}</Link>],
-              ['Role', `${d.role}${d.trade !== d.role ? ` · ${d.trade}` : ''} · ${plural(d.headcount, 'position')} · ${filledText}`],
+              ['Role', `${d.role}${d.trade !== d.role ? ` · ${d.trade}` : ''} · ${d.headcount === 1 ? '1 person needed' : `${d.headcount} people needed`} · ${filledText}`],
               ['Salary', `${salary}${d.belowLegalMinimum ? ` · below legal minimum${d.ownerToldMinimumWage ? ' (owner told)' : ''}` : ''}`],
               ['Shift', [humanize(d.shift), hoursTextTo12h(d.workingHours), d.weeklyOff ? `weekly off ${d.weeklyOff}` : null].filter((x) => x && x !== '—').join(' · ') || '—'],
               ['Extras', d.extras.length ? d.extras.map(humanize).join(', ') : '—'],
               ['Area', d.locality ?? '—'],
-              ['Confirmed', d.confirmedAt ? <StatusPill tone="good">{`${humanize(d.confirmationMethod) ?? 'Owner OTP'} · ${formatDateIST(d.confirmedAt)}`}</StatusPill> : <StatusPill tone="warn">Waiting for owner OTP</StatusPill>],
+              ['Confirmed', d.confirmedAt ? <StatusPill tone="good">{`${humanize(d.confirmationMethod) ?? 'Owner confirmed'} · ${formatDateIST(d.confirmedAt)}`}</StatusPill> : <StatusPill tone="warn">Waiting for the owner’s code</StatusPill>],
               ['Captured by', d.capturedBy ? `${d.capturedBy.name} (${d.capturedBy.role === 'field_agent' ? 'field' : 'call'})` : '—'],
               ...(d.replacementFor ? ([['Replacement for', <Link to={to('C-Placement', { id: d.replacementFor })}>placement</Link>]] as [string, ReactNode][]) : []),
               ...(d.description ? ([['Description', d.description]] as [string, string][]) : []),
             ]}
           />
         </Card>
-        <Card title="Candidates shown and interviewed" flush>
+        <Card title="Candidates shown and met" flush>
           <div className="scrollx">
             <table>
               <caption className="sr-only">Candidates</caption>

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ChartTip, useChartTip } from '../../../components/charts/ChartTip';
 import { scoreboardText as sb, type ScoreboardKey } from '../../../i18n/scoreboard';
-import type { LeadAgeGroup, LeadBreakdown, LeadSource } from './Scoreboard';
+import type { LeadAgeGroup, LeadBreakdown, LeadSource } from './scoreboardTypes';
 import './LeadsDetail.css';
 
 /**

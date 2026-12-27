@@ -95,7 +95,7 @@ describe('Vacancy work card (owner, 26 Dec 2026)', () => {
     expect(ravi).toHaveTextContent('Wants ₹10,000–₹12,000 a month · this job pays ₹15,000–₹18,000 a month');
     expect(ravi).toHaveTextContent('Speaks Kannada, Hindi');
     expect(within(ravi!).getByTestId('tries')).toHaveTextContent(/^Tried 2 times, last today \d{1,2}:\d{2} (AM|PM)$/);
-    expect(within(ravi!).getByTestId('other-interview')).toHaveTextContent('Has another interview booked');
+    expect(within(ravi!).getByTestId('other-interview')).toHaveTextContent('Has another meeting fixed');
     expect(within(ravi!).getByRole('button', { name: '☎ Call' })).toBeInTheDocument();
     expect(within(ravi!).getByRole('button', { name: '💬 WhatsApp' })).toBeInTheDocument();
     expect(within(ravi!).getByRole('link', { name: 'Book interview' })).toHaveAttribute('href', '/call-agent/interviews/book?person=JS-00010&vacancy=v1');

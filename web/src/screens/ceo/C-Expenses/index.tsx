@@ -148,7 +148,7 @@ export default function CeoExpenses() {
       [`Placement fees (${p.revenue.placementCount})`, p.revenue.placementFeePaise],
       ...((p.revenue.bypassChargeCount ?? 0) > 0 ? [[`No-bypass charges (${p.revenue.bypassChargeCount})`, p.revenue.bypassChargePaise ?? 0] as [string, number]] : []),
       ['Refunds', -p.revenue.refundsPaise],
-      ['Net revenue', p.revenue.netRevenuePaise],
+      ['Money earned', p.revenue.netRevenuePaise],
       ...p.categories.map((c) => [`Expense · ${EXPENSE_CATEGORY[c.category] ?? c.category}`, -c.actualPaise] as [string, number]),
       ['Expenses', -p.expenses.totalPaise],
       ['Profit / loss', p.profitPaise],
@@ -229,7 +229,7 @@ export default function CeoExpenses() {
                   )}
                   <span>Refunds</span>
                   <span>{formatINR(-p.revenue.refundsPaise)}</span>
-                  <span>Net revenue</span>
+                  <span>Money earned</span>
                   <span>{formatINR(p.revenue.netRevenuePaise)}</span>
                   <span>Expenses</span>
                   <span>{formatINR(-p.expenses.totalPaise)}</span>

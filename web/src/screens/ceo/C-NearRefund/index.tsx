@@ -44,7 +44,7 @@ function standing(r: NearRefundRow): string {
   }
   const parts: string[] = [];
   if (s.declined) parts.push(`${s.declined} offer${s.declined > 1 ? 's' : ''} turned down (not suitable)`);
-  if (s.interviewsUpcoming) parts.push(`${s.interviewsUpcoming} interview booked`);
+  if (s.interviewsUpcoming) parts.push(`${s.interviewsUpcoming} meeting fixed`);
   return parts.length ? parts.join(' · ') : 'No suitable offer yet';
 }
 

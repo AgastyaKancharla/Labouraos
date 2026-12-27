@@ -81,8 +81,8 @@ const RESULT: Record<string, string> = { selected: 'Selected', not_selected: 'No
 
 type View = 'all' | 'today' | 'due_today' | 'overdue' | 'mismatch' | 'awaiting' | 'no_show';
 const VIEW_CAPTION: Record<View, string> = {
-  all: 'Interviews in the period',
-  today: 'Interviews today',
+  all: 'Meetings in the period',
+  today: 'Meetings today',
   due_today: 'Results to chase today',
   overdue: 'Results overdue (owner)',
   mismatch: '"Did they offer?" mismatches',
@@ -277,7 +277,7 @@ export default function Interviews() {
           </span>
         ) : null,
     },
-    // The vacancy page lists every candidate shown and interviewed for it, with this interview.
+    // The vacancy page lists every candidate shown and met for it, with this meeting.
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-Vacancy', { id: r.vacancy.id })} label={`Open ${r.vacancy.code} →`} /> },
   ];
 
@@ -285,15 +285,15 @@ export default function Interviews() {
     <div className="lb-page">
       <TopBar
         back={homeBack(link)}
-        title="Interviews"
-        subtitle={`Every interview, results due, offers waiting for a reply — and the mismatches that point to bypass. Showing ${periodRangeLabel(period)}.`}
+        title="Meetings"
+        subtitle={`Every meeting, results due, offers waiting for a reply — and the mismatches that point to bypass. Showing ${periodRangeLabel(period)}.`}
         period={period}
         onPeriodChange={(p) => {
           setPeriod(p);
           if (view === 'today') setView('all');
         }}
       />
-      {sections && <SectionSwitch value={section} onChange={setSection} noun="interviews" />}
+      {sections && <SectionSwitch value={section} onChange={setSection} noun="meetings" />}
       <StatGrid>
         <StatTile counts={OTHER_COUNTS.meetingsToday} label="Meetings today" value={s?.today ?? '—'} tone="cyan" loading={loading} onClick={tile('today', 'today')} active={view === 'today'} />
         <StatTile counts={OTHER_COUNTS.resultsToChase} label="Results to chase today" value={s?.resultsDueToday ?? '—'} tone="gold" loading={loading} onClick={tile('due_today')} active={view === 'due_today'} />
@@ -313,18 +313,18 @@ export default function Interviews() {
           loading={loading}
           error={query.error}
           onRetry={() => void query.refetch()}
-          emptyTitle={view === 'all' || view === 'today' ? 'No interviews in this period.' : 'No interviews match this tile.'}
+          emptyTitle={view === 'all' || view === 'today' ? 'No meetings in this period.' : 'No meetings match this tile.'}
           download="interviews"
           initialSort={{ key: 'time', direction: 'asc' }}
           onRowClick={(r) => navigate(to('C-Vacancy', { id: r.vacancy.id }))}
         />
-        <div className="ceo-note">Owners give the result by OTP, or by telling us when we call; if there is none, the agent calls and after 24 hours the Team Lead is told.</div>
+        <div className="ceo-note">Owners give the result with a code sent to their phone, or by telling us when we call; if there is none, the agent calls and after 24 hours the Team Lead is told.</div>
       </div>
       <div className="two-col">
         <SmallTable
           title="Results pending"
           rows={d?.resultsPending ?? []}
-          headers={['Interview', 'Owner', 'Due', 'Status']}
+          headers={['Meeting', 'Owner', 'Due', 'Status']}
           cells={(r) => [
             <>
               {who(r)} · {r.business.name}

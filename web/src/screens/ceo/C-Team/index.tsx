@@ -27,7 +27,7 @@ import '../_kit/ceo.css';
 const CALL_LANE_LABELS = {
   all: 'All lists (no lane)',
   supply: 'Supply (job seekers)',
-  matchmaker: 'Matchmaker (interview results, fee chase)',
+  matchmaker: 'Matchmaker (meeting results, fee chase)',
 } as const;
 
 /** Team & access — design C-Team.dc.html. */
@@ -265,7 +265,7 @@ export default function Team() {
                   <ActionButton
                     label="Call lane"
                     title={`Call lane · ${r.name}`}
-                    description="Supply works the job seekers. Matchmaker works the interview results and the fee chase with businesses. 'All lists' keeps every call list, as today. Only you can change this."
+                    description="Supply works the job seekers. Matchmaker works the meeting results and the fee chase with businesses. 'All lists' keeps every call list, as today. Only you can change this."
                     choice={{
                       label: 'Lane',
                       options: [

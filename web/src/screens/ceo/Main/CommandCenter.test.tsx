@@ -170,7 +170,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     await user.hover(running);
     const tip = await screen.findByRole('tooltip');
     expect(tip).toHaveTextContent('9–15 Nov (this week, still running)');
-    expect(tip).toHaveTextContent('Net revenue');
+    expect(tip).toHaveTextContent('Money earned');
     expect(tip).toHaveTextContent('₹1.26L');
     expect(tip).toHaveTextContent('Money received without GST, minus refunds paid, from Monday to Sunday.');
     await user.unhover(running);
@@ -180,7 +180,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     // supply vs demand and open vacancies by area give details too
     await user.hover(screen.getByText('Cook').closest('.hbar-row') as HTMLElement);
     expect(screen.getByRole('tooltip')).toHaveTextContent('Candidates in pool');
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Open positions');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('People needed');
     await user.hover(screen.getByText('Koramangala', { selector: '.hbar-row span' }).closest('.hbar-row') as HTMLElement);
     expect(screen.getByRole('tooltip')).toHaveTextContent('Open vacancies in this area');
   });

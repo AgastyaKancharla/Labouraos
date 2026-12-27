@@ -48,6 +48,8 @@ const SUB: CSSProperties = { margin: '6px 0 2px', fontSize: 11.5, color: 'var(--
 const KINDS: CSSProperties = { margin: '8px 0 0', padding: 0, listStyle: 'none', fontSize: 12.5, color: 'var(--text)', display: 'grid', gap: 2 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** "People needed" is the dictionary word for a vacancy's headcount (27 Dec 2026); one person reads "1 person needed". */
+const needed = (n: number) => (n === 1 ? '1 person needed' : `${n} people needed`);
 
 export default function BusinessGraphs(props: { api: string; ceo: boolean; sections: boolean; section: RecordSection }) {
   const { api, ceo, sections, section } = props;
@@ -70,8 +72,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
 
   const summary = d ? (
     <>
-      Last {d.days} days: <b>{d.inRange.added}</b> {d.inRange.added === 1 ? 'business' : 'businesses'} added · <b>{d.inRange.signed}</b> signed · <b>{d.inRange.openings}</b>{' '}
-      {d.inRange.openings === 1 ? 'opening' : 'openings'} added · <b>{d.inRange.paymentsCount}</b> {d.inRange.paymentsCount === 1 ? 'payment' : 'payments'}
+      Last {d.days} days: <b>{d.inRange.added}</b> {d.inRange.added === 1 ? 'business' : 'businesses'} added · <b>{d.inRange.signed}</b> signed · <b>{d.inRange.openings}</b> {d.inRange.openings === 1 ? 'person' : 'people'} needed on new vacancies · <b>{d.inRange.paymentsCount}</b> {d.inRange.paymentsCount === 1 ? 'payment' : 'payments'}
       {receivedTotal !== undefined && (
         <>
           {' '}
@@ -90,7 +91,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
     <>
       All businesses you can see. The filters below do not change these graphs. “Signed” is the first time a business signed the agreement, and a business that
       was added and signed the same day counts in both.
-      {money && ' Rupees are what was received, before refunds, with GST where there is any. Payments > Money in shows revenue without GST and after refunds, so its figures differ.'}
+      {money && ' Rupees are what was received, before refunds, with GST where there is any. Payments > Money in shows money earned (without GST, after refunds), so its figures differ.'}
       {ceo && payments && (
         <>
           {' '}
@@ -109,7 +110,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
       ].map((t) => ({
         name: t.name,
         parts: [t.openOpenings, t.waitingOpenings],
-        right: `${plural(t.openings, 'opening', 'openings')} · ${plural(t.vacancies, 'vacancy', 'vacancies')}`,
+        right: `${plural(t.vacancies, 'vacancy', 'vacancies')} · ${needed(t.openings)}`,
         lines: [{ name: 'Vacancies', value: String(t.vacancies), meaning: 'One vacancy is one job at one business.' }],
       }))
     : [];
@@ -142,19 +143,19 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
         )}
       </GraphPanel>
 
-      <GraphPanel title="Vacancies" aside="openings">
+      <GraphPanel title="Vacancies" aside="people needed">
         {d && (
           <>
             <p style={SUB}>Added per day</p>
             <DayBars
               days={d.daily.map((x) => x.day)}
-              series={[{ name: 'Openings added', values: d.daily.map((x) => x.openings), tone: 'cyan', meaning: 'People needed on the vacancies added that day. Replacements and cancelled vacancies are left out.' }]}
+              series={[{ name: 'People needed (new vacancies)', values: d.daily.map((x) => x.openings), tone: 'cyan', meaning: 'People needed on the vacancies added that day. Replacements and cancelled vacancies are left out.' }]}
               height={90}
-              label="Openings added per day"
+              label="People needed on new vacancies per day"
               empty={`No vacancies were added in the last ${d.days} days.`}
             />
             <p style={SUB}>
-              Last {d.days} days: {plural(d.inRange.openings, 'opening', 'openings')} in {plural(d.inRange.vacancies, 'vacancy', 'vacancies')}.
+              Last {d.days} days: {plural(d.inRange.vacancies, 'vacancy', 'vacancies')} · {needed(d.inRange.openings)}.
             </p>
             <p style={SUB}>By trade, right now</p>
             <ScrollBars

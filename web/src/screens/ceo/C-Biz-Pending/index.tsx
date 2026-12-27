@@ -131,7 +131,7 @@ export default function BusinessesWaiting() {
                         </div>
                       </td>
                       <td>
-                        {r.cameFrom === 'in_person' ? `Onboarded in person${r.cameBy ? ` by ${r.cameBy}` : ''}` : `${humanize(r.cameFrom)}${r.cameBy ? ` · ${r.cameBy}` : ''}`} · {formatDateIST(r.since)}
+                        {r.cameFrom === 'in_person' ? `Registered in person${r.cameBy ? ` by ${r.cameBy}` : ''}` : `${humanize(r.cameFrom)}${r.cameBy ? ` · ${r.cameBy}` : ''}`} · {formatDateIST(r.since)}
                       </td>
                       <td>
                         {(r.waitingFor === 'tl_review' && r.checkWaitingFor) || WAITING[r.waitingFor] || humanize(r.waitingFor)}

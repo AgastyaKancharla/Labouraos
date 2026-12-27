@@ -160,7 +160,7 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
             : !s.required
               ? `Earlier agreement${s.agreementVersion ? ` (${s.agreementVersion})` : ''}: the ₹499 is not asked. Record it below only if they paid it.`
               : s.agreementSigned
-              ? 'Not paid · no candidate is shown and no interview is booked until it is'
+              ? 'Not paid · no candidate is shown and no meeting is fixed until it is'
               : 'The owner signs the agreement first, then pays'}
         </span>
         {s.paid && !s.paidOutside && !fp && s.refund.after ? (

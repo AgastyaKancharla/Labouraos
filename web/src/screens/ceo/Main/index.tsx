@@ -70,9 +70,9 @@ function SupplyDemandRow({ row, max, short }: { row: { trade: string; pool: numb
             label: row.trade,
             lines: [
               { name: 'Candidates in pool', value: String(row.pool), meaning: 'Job seekers in this trade who have paid and are free to be matched now.' },
-              { name: 'Open positions', value: String(row.open), meaning: 'People needed on open vacancies in this trade.' },
+              { name: 'People needed', value: String(row.open), meaning: 'People needed on open vacancies in this trade.' },
             ],
-            note: short ? 'We have fewer than two candidates for each open position.' : undefined,
+            note: short ? 'We have fewer than two candidates for each person needed.' : undefined,
           },
           { at: 'pointer' },
         )}
@@ -174,8 +174,8 @@ const ACTION_TEXT: Record<string, string> = {
   'login_code.revealed': 'revealed a login code for',
   'password_reset.revealed': 'revealed a password-reset code for',
   'referral_payout.created': 'raised a referral payout',
-  'interview.offered': 'offered an interview to',
-  'interview.result_recorded': 'recorded the interview result of',
+  'interview.offered': 'offered a meeting to',
+  'interview.result_recorded': 'recorded the meeting result of',
 };
 
 /** "job_seeker.hit_refused" → "job seeker: hit refused" (no raw dots or underscores). */
@@ -478,7 +478,7 @@ export default function CommandCenter() {
               weekly
               items={ins.revenueByWeek.map((w) => weekBarItem(w, w.netPaise))}
               format={(n) => formatINRCompact(n)}
-              name="Net revenue"
+              name="Money earned"
               meaning="Money received without GST, minus refunds paid, from Monday to Sunday."
             />
           </Card>
