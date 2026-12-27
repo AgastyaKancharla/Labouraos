@@ -21,6 +21,43 @@ export interface ScoreboardData {
   to?: string;
   leadsDetail?: LeadBreakdown;
   couldNotCloseDetail?: LeadBreakdown;
+  /** Added 27 Dec 2026 (B09): the same people split by how they reached us, new or came before, answered or waiting, and how they FIRST reached us. Absent from an older server. */
+  contactSplit?: ContactSplit;
+}
+
+/** How they first reached us, measured from what the software saved. */
+export type FirstReach = 'meta_ad' | 'whatsapp' | 'missed_call' | 'picked_up_call' | 'customer_app' | 'field_visit' | 'referral_link';
+export type ContactChannel = 'whatsapp' | 'call' | 'both' | 'picked_up_only';
+
+/** GET /ceo/scoreboard → contactSplit. Every number is the length of the list it opens (GET /ceo/scoreboard/contacts). */
+export interface ContactSplit {
+  contacted: number;
+  byChannel: { whatsapp: number; call: number; both: number; pickedUpOnly: number };
+  novelty: { new: number; cameBefore: number };
+  state: { answered: number; waiting: number };
+  firstReached: { reach: FirstReach; contacted: number; registered: number; paid: number }[];
+}
+
+/** One person in the list a number opens. */
+export interface ContactRow {
+  id: string;
+  phone: string | null;
+  name: string | null;
+  firstAt: string;
+  channel: ContactChannel;
+  isNew: boolean;
+  answered: boolean;
+  firstReach: FirstReach;
+  kind: 'job_seeker' | 'business' | null;
+  record: { type: 'job_seeker' | 'business'; id: string; code: string } | null;
+  told: string;
+  paid: boolean;
+}
+export interface ContactList {
+  from: string;
+  to: string;
+  count: number;
+  people: ContactRow[];
 }
 
 export type LeadAgeGroup = 'today' | 'yesterday' | 'days_2_7' | 'older';
