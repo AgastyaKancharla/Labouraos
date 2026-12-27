@@ -1,7 +1,6 @@
 import { Button } from '../../../components/Button';
 import { useToast } from '../../../components/Toast';
 import { ApiError } from '../../../lib/api/errors';
-import { CopyLinkButton } from './CopyLinkButton';
 import { useResendRegistration, type SeekerProfile } from './api';
 
 /**
@@ -36,7 +35,6 @@ export function TermsUpdateBox({ profile }: { profile: SeekerProfile }) {
         <Button size="compact" disabled={send.isPending} onClick={() => go('sms')}>
           Send by SMS
         </Button>
-        <CopyLinkButton jobSeekerId={profile.id} kind="registration" testId="terms-copy-link" />
       </div>
     </div>
   );

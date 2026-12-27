@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { sentResultKey, sentResultVars } from '../../../components/SendLinkButtons';
 import { CopyLinkButton } from '../_lib/CopyLinkButton';
+import { JobSeekerPayLinks } from '../../shared/PayLinks/JobSeekerPayLinks';
+import { BusinessPayLinks } from '../../shared/PayLinks/BusinessPayLinks';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { useToast } from '../../../components/Toast';
@@ -9,10 +12,9 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { isApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { api } from '../../../lib/api/client';
 import { useNumberChoice } from '../../shared/NumberPicker';
 import { useCallActions } from '../_lib/useCallActions';
-import { seedRegistrationDraft, useCallById, useConversationAction, useRegistrationPrefill, useWhatsAppOverview, type LinkKind, type Thread } from './api';
+import { seedRegistrationDraft, useCallById, useConversationAction, useRegistrationPrefill, useWhatsAppOverview, type Thread } from './api';
 import { recordToCall } from './helpers';
 import { useRegisterPanel } from './RegisterPanel';
 
@@ -30,7 +32,7 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
   const [outcome, setOutcome] = useState('');
   const [note, setNote] = useState('');
   const [code, setCode] = useState('');
-  const sendLink = useConversationAction<{ kind: LinkKind }, { sentBy: 'whatsapp' | 'sms' }>(c.id, 'send-link');
+  const sendLink = useConversationAction<{ kind: string }, { sentBy: 'whatsapp' | 'sms' }>(c.id, 'send-link');
   const close = useConversationAction<{ outcome: string; note: string }>(c.id, 'outcome');
   const link = useConversationAction<{ code: string }>(c.id, 'link');
   const callNew = useCallById((id) => `/whatsapp/conversations/${encodeURIComponent(id)}/call`);
@@ -39,21 +41,21 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
   // Owner, 21 Dec 2026: a business or job seeker with several numbers is asked which one; the number marked for it is preselected.
   const personKind = c.person?.type === 'job_seeker' || c.person?.type === 'business' ? c.person.type : null;
   const callNumber = useNumberChoice(personKind ?? 'business', c.person?.id ?? '', 'call', personKind !== null);
-  const waNumber = useNumberChoice(personKind ?? 'business', c.person?.id ?? '', 'whatsapp', personKind !== null);
-  // registration / agreement go to a picked extra number through the one-time "send to another number" route.
-  const sendLinkTo = (k: LinkKind) => {
-    const onOk = (res: { sentBy: 'whatsapp' | 'sms' | null }) => toast.success(t(res.sentBy === 'sms' ? 'wa.sentBySms' : 'wa.sentOnWhatsApp'));
-    const purpose = k === 'registration' && personKind === 'job_seeker' ? 'registration' : k === 'agreement' && personKind === 'business' ? 'agreement' : null;
-    if (waNumber.extraNumberId && purpose && c.person) {
-      const base = personKind === 'business' ? 'businesses' : 'job-seekers';
-      void api
-        .post<{ sentBy: 'whatsapp' | 'sms' | null }>(`/${base}/${encodeURIComponent(c.person.id)}/send-to-other-number`, { purpose, extraNumberId: waNumber.extraNumberId, channel: 'whatsapp' })
-        .then(onOk, fail);
-      return;
-    }
-    sendLink.mutate({ kind: k }, { onSuccess: onOk, onError: fail });
-  };
+  // The link goes to this chat's own number (the server checks it is on the record) and is noted in the chat.
+  const sendLinkTo = (kind: string) =>
+    sendLink.mutate(
+      { kind },
+      {
+        onSuccess: (res) => (res.sentBy === null ? toast.error(t(sentResultKey('whatsapp', res), sentResultVars(res))) : toast.success(t(res.sentBy === 'sms' ? 'wa.sentBySms' : 'wa.sentOnWhatsApp'))),
+        onError: fail,
+      },
+    );
   const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : t('error.server'));
+  const plainLink = (k: 'registration' | 'agreement' | 'referral_terms') => (
+    <Button className="lb-ca-small" loading={sendLink.isPending} onClick={() => sendLinkTo(k)}>
+      {t(`wa.sendLink.${k}` as MessageKey)}
+    </Button>
+  );
 
   // Job seeker and business open beside the chat (21 Dec 2026); the referral partner keeps its own page.
   const registerPartner = () => {
@@ -82,7 +84,6 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
             <div className="wa-section">
               <div className="lbl">{t('wa.quick')}</div>
               {!senior && callNumber.picker}
-              {(c.links.registration || c.links.agreement) && waNumber.picker}
               <div className="lb-ca-actions">
                 {senior ? null : c.person ? (
                   <Button className="lb-ca-small" disabled={placing} onClick={() => call({ subjectType: c.person!.type, subjectId: c.person!.id, purpose: 'general', ...(callNumber.extraNumberId ? { extraNumberId: callNumber.extraNumberId } : {}) })}>
@@ -106,23 +107,18 @@ export function ActionsDrawer({ thread: c, senior, onClose }: { thread: Thread; 
                     📞 {t('wa.callNow')}
                   </Button>
                 )}
-                {(['registration', 'agreement', 'referral_terms'] as const).filter((k) => c.links[k]).map((k) => (
-                  <span key={k} style={{ display: 'inline-flex', gap: 6, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                    <Button
-                      className="lb-ca-small"
-                      loading={sendLink.isPending}
-                      onClick={() => sendLinkTo(k)}
-                    >
-                      {t(`wa.sendLink.${k}` as MessageKey)}
-                    </Button>
-                    {/* 23 Dec 2026: Meta caps the template messages: copy the same link and paste it in this chat (nothing is sent). */}
-                    {c.person ? (
-                      k === 'registration' ? <CopyLinkButton quiet jobSeekerId={c.person.id} kind="registration" testId="drawer-copy-registration" />
-                      : k === 'agreement' ? <CopyLinkButton quiet businessId={c.person.id} testId="drawer-copy-agreement" />
-                      : <CopyLinkButton quiet copyPath={`/referrals/${encodeURIComponent(c.person.id)}/terms-links/copy`} testId="drawer-copy-referral_terms" />
-                    ) : null}
+                {c.person?.type === 'job_seeker' && (
+                  <JobSeekerPayLinks jobSeekerId={c.person.id} chat={{ send: sendLinkTo, busy: sendLink.isPending }} fallback={c.links.registration ? plainLink('registration') : undefined} />
+                )}
+                {c.person?.type === 'business' && (
+                  <BusinessPayLinks businessId={c.person.id} chat={{ send: sendLinkTo, busy: sendLink.isPending }} fallback={c.links.agreement ? plainLink('agreement') : undefined} />
+                )}
+                {c.links.referral_terms && (
+                  <span style={{ display: 'inline-flex', gap: 6, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                    {plainLink('referral_terms')}
+                    {c.person ? <CopyLinkButton quiet copyPath={`/referrals/${encodeURIComponent(c.person.id)}/terms-links/copy`} testId="drawer-copy-referral_terms" /> : null}
                   </span>
-                ))}
+                )}
               </div>
               {!c.person && (
                 <>

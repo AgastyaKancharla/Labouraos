@@ -4,18 +4,13 @@ import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 
 /**
- * Owner, 22 Dec 2026: "Copy link" beside the send buttons. Meta caps template messages, so the agent asks the person to send
- * "Hi" on WhatsApp, copies the consent, payment or (for a business) agreement link here and pastes it into the chat. Makes a fresh link, sends nothing.
- * 23 Dec 2026: the same button beside EVERY send-link button: `copyPath` is the copy route that sits next to the send route
- * (POST <send route>/copy), `copyBody` its body (only the payment-only link needs one).
+ * "Copy link" for the links that are not a person's consent or payment link: a referral partner's terms, a vacancy
+ * confirmation, an interview result. `copyPath` is the copy route beside the send route. Owner, 28 Dec 2026: a job
+ * seeker's or business's consent and payment links are never copied (see screens/shared/PayLinks).
  */
-type Props = { testId?: string; /** In a narrow list row: show the link text only when the clipboard refused it. */ quiet?: boolean } & (
-  | { jobSeekerId: string; kind: 'registration' | 'payment' | 'first_payment' | 'balance' }
-  | { businessId: string }
-  | { copyPath: string; copyBody?: Record<string, unknown>; disabled?: boolean }
-);
+type Props = { testId?: string; /** In a narrow list row: show the link text only when the clipboard refused it. */ quiet?: boolean; copyPath: string; copyBody?: Record<string, unknown>; disabled?: boolean };
 
-export function CopyLinkButton({ testId, quiet, ...of }: Props) {
+export function CopyLinkButton({ testId, quiet, copyPath, copyBody, disabled }: Props) {
   const t = useT();
   const [state, setState] = useState<'idle' | 'busy' | 'copied' | 'failed'>('idle');
   const [shown, setShown] = useState<string | null>(null);
@@ -25,13 +20,7 @@ export function CopyLinkButton({ testId, quiet, ...of }: Props) {
     setState('busy');
     setMessage(null);
     try {
-      const res = 'copyPath' in of
-        ? await api.post<{ text: string }>(of.copyPath, of.copyBody ?? {})
-        : 'businessId' in of
-        ? await api.post<{ text: string }>(`/businesses/${encodeURIComponent(of.businessId)}/agreement-links/copy`, {})
-        : of.kind === 'balance'
-          ? await api.post<{ text: string }>('/two-part-fee/balance-link/copy', { jobSeekerId: of.jobSeekerId })
-          : await api.post<{ text: string }>('/consent/links/copy', of);
+      const res = await api.post<{ text: string }>(copyPath, copyBody ?? {});
       setShown(res.text);
       setClipboardRefused(false);
       try {
@@ -51,7 +40,7 @@ export function CopyLinkButton({ testId, quiet, ...of }: Props) {
   };
   return (
     <div>
-      <Button size="compact" disabled={state === 'busy' || ('disabled' in of && of.disabled === true)} onClick={() => void copy()} data-testid={testId}>
+      <Button size="compact" disabled={state === 'busy' || disabled === true} onClick={() => void copy()} data-testid={testId}>
         {state === 'copied' ? t('reg.copyLink.copied') : t('reg.copyLink')}
       </Button>
       {state === 'failed' && <p className="muted" role="alert">{message ?? t('reg.copyLink.failed')}</p>}

@@ -135,7 +135,7 @@ export const peopleApi = (api: ApiClient) => ({
   /** 5 Dec: ask the Team Lead to remove a wrong hit (a request in the Team Lead's list). */
   askToRemoveHit: (hitId: string, reason: string) => api.post<{ ref?: string }>('/requests', { kind: 'hit_removal', hitId, reason }),
   seekerPage: (ref: string) => api.get<SeekerPage>(`/field-work/job-seekers/${enc(ref)}/page`),
-  /** "Send payment link": a new ₹499 request sent to his phone (POST /job-seekers/:id/resend-payment, the office's button). */
+  /** "Send ₹499 full payment": a new ₹499 request sent to his phone (POST /job-seekers/:id/resend-payment, the office's button). */
   sendPaymentLink: (jobSeekerId: string, channel?: 'whatsapp' | 'sms') =>
-    api.post<{ paymentId?: string; sentBy?: 'whatsapp' | 'sms' | null }>(`/job-seekers/${enc(jobSeekerId)}/resend-payment`, channel ? { channel } : {}),
+    api.post<{ paymentId?: string; sentBy?: 'whatsapp' | 'sms' | null }>(`/job-seekers/${enc(jobSeekerId)}/resend-payment`, { kind: 'full_payment', ...(channel ? { channel } : {}) }),
 });

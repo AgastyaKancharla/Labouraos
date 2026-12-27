@@ -61,7 +61,7 @@ describe('Matches with the pay gates', () => {
     expect(people[1]).toHaveTextContent('Unpaid');
     expect(people[1]!.querySelector('[data-testid="book-disabled"] button')).toBeDisabled();
     expect(people[1]).toHaveTextContent(REASON);
-    expect(people[1]).toHaveTextContent('Send ₹99 payment link');
+    expect(people[1]).toHaveTextContent('Send payment link');
     expect(people[0]!.querySelector('[data-testid="book-disabled"]')).toBeNull();
   });
 

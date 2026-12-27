@@ -5,6 +5,7 @@ import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import type { JobSeekerStatus } from '../_registration/api';
 import { homeData, jobs, NOW, seekerProfile } from '../_lib/fixtures';
 import Profile from './index';
+import { businessLinks, off } from '../../shared/PayLinks/testData';
 
 /**
  * Profile layout (owner, 20 Dec 2026): the facts at the top, one step tracker (no second registration card),
@@ -64,6 +65,7 @@ describe('Profile layout (CA04)', () => {
       'GET /call-work/people/BZ-00013': business,
       'GET /call-work/home': homeData(),
       'GET /businesses/b13/journey': journey,
+      'GET /businesses/b13/pay-links': businessLinks({ firstHire: off, atSelection: [], guaranteeUpgrade: null }),
       'GET /businesses/b13/first-hire': { required: true, agreementSigned: false, agreementVersion: null, plan: 'full_at_selection', planLocked: false, paid: false, paidAt: null, paidOutside: false, payment: null, refund: { days: 30, turnDowns: 0, after: null }, firstPlacement: null },
     });
     signInAs('call_agent');
@@ -71,7 +73,7 @@ describe('Profile layout (CA04)', () => {
     expect(await screen.findByTestId('business-steps')).toBeInTheDocument();
     expect(screen.getAllByTestId('business-steps')).toHaveLength(1);
     expect(screen.queryByText("Owner's one link")).toBeNull();
-    expect(await screen.findByTestId('journey-resend')).toBeInTheDocument();
+    expect(await screen.findByTestId('pay-link-agreement')).toBeInTheDocument();
     const facts = screen.getByTestId('profile-facts');
     expect(await within(facts).findByText('15% at selection')).toBeInTheDocument();
     expect(within(facts).getByText('Tea master × 2')).toBeInTheDocument();
@@ -115,6 +117,7 @@ describe('Profile layout (CA04)', () => {
       'GET /call-work/people/BZ-00013': business,
       'GET /call-work/home': homeData(),
       'GET /businesses/b13/journey': journey,
+      'GET /businesses/b13/pay-links': businessLinks({ firstHire: off, atSelection: [], guaranteeUpgrade: null }),
       'GET /businesses/b13/first-hire': { required: true, agreementSigned: false, agreementVersion: null, plan: 'full_at_selection', planLocked: false, paid: false, paidAt: null, paidOutside: false, payment: null, refund: { days: 30, turnDowns: 0, after: null }, firstPlacement: null },
     });
     renderScreen(<Profile />, bizOpts);

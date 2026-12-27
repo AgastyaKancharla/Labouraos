@@ -1,8 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../test/utils';
 import { FirstHireCard } from './FirstHireCard';
+import { businessLinks, off } from './PayLinks/testData';
 
 /** A business's first hire (owner, 1 Dec 2026): ₹499 by default, or 15% with the guarantee. */
 const status = (over: Record<string, unknown> = {}) => ({
@@ -18,13 +19,17 @@ describe('First hire card', () => {
       'GET /businesses/bz-1/first-hire': status(),
       'POST /businesses/bz-1/first-hire/plan': status({ plan: 'guarantee' }),
       'POST /businesses/bz-1/first-hire/payment-request': { sentBy: 'whatsapp', qrSvg: '<svg data-x="qr"></svg>' },
+      'GET /businesses/bz-1/pay-links': businessLinks({ agreement: off, atSelection: [], guaranteeUpgrade: null }),
     });
     signInAs('call_agent');
     renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
     expect(await screen.findByTestId('first-hire-card')).toHaveTextContent('no candidate is shown');
     await user.click(screen.getByRole('button', { name: '15% — ₹499 now, rest at selection' }));
     await waitFor(() => expect(api.calls('POST /businesses/bz-1/first-hire/plan')[0]!.body).toEqual({ plan: 'guarantee' }));
-    await user.click(screen.getByRole('button', { name: 'Send ₹499 link' }));
+    const row = await screen.findByTestId('pay-link-firstHire');
+    expect(row).toHaveTextContent('Send ₹499 first-hire payment');
+    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull();
+    await user.click(within(row).getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /businesses/bz-1/first-hire/payment-request')[0]!.body).toEqual({ channel: 'whatsapp' }));
     expect(await screen.findByTestId('first-hire-qr')).toBeInTheDocument();
   });
@@ -41,7 +46,7 @@ describe('First hire card', () => {
     renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
     await screen.findByTestId('first-hire-card');
     expect(await screen.findByTestId('first-hire-on-link')).toHaveTextContent(/one link/);
-    expect(screen.queryByRole('button', { name: 'Send ₹499 link' })).toBeNull();
+    expect(screen.queryByTestId('pay-link-firstHire')).toBeNull();
   });
 
   it('agent: a ₹499 first hire still in the job can add the guarantee (15% less the ₹499)', async () => {
@@ -51,13 +56,16 @@ describe('First hire card', () => {
         paid: true, paidAt: '2026-12-01T06:00:00Z', planLocked: true,
         firstPlacement: { code: 'PL-00042', status: 'active', plan: 'starter', upgradedAt: null, canUpgrade: true, cannotUpgradeReason: null, upgradeDuePaise: 250100, upgradePayment: null },
       }),
-      'POST /placements/PL-00042/guarantee-upgrade': status(),
+      'POST /placements/pl-42/guarantee-upgrade': status(),
+      'GET /businesses/bz-1/pay-links': businessLinks({ agreement: off, firstHire: off, atSelection: [], guaranteeUpgrade: { show: true, canSend: true, reason: null, amountPaise: 250100, toNumbers: [{ key: 'main', label: 'Main number', last4: '1234' }], placementId: 'pl-42', code: 'PL-00042' } }),
     });
     signInAs('field_agent');
     renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
-    await user.click(await screen.findByRole('button', { name: /Add the guarantee · ₹2,501/ }));
-    await waitFor(() => expect(api.calls('POST /placements/PL-00042/guarantee-upgrade')).toHaveLength(1));
-    expect(screen.queryByRole('button', { name: 'Send ₹499 link' })).toBeNull();
+    const row = await screen.findByTestId('pay-link-guaranteeUpgrade');
+    expect(row).toHaveTextContent('Send add-guarantee payment (₹2,501)');
+    await user.click(within(row).getByRole('button', { name: 'Send on WhatsApp' }));
+    await waitFor(() => expect(api.calls('POST /placements/pl-42/guarantee-upgrade')).toHaveLength(1));
+    expect(screen.queryByTestId('pay-link-firstHire')).toBeNull();
   });
 
   it('CEO records a ₹499 paid outside for a business on the earlier agreement; agents see nothing there', async () => {
@@ -72,7 +80,7 @@ describe('First hire card', () => {
     // CEO check 5 Dec 2026: never "Not paid yet" for a business that is not asked for the ₹499.
     expect(screen.getByText('Not asked · earlier agreement')).toBeInTheDocument();
     expect(screen.queryByText('Not paid yet')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Send ₹499 link' })).toBeNull();
+    expect(screen.queryByTestId('pay-link-firstHire')).toBeNull();
     await user.type(screen.getByLabelText('How the ₹499 was paid'), 'Cash to Sanket, 26 Nov');
     // Owner, 4 Dec 2026: it is recorded as a payment, so how it was paid is asked first.
     expect(screen.getByRole('button', { name: 'Record ₹499 paid outside' })).toBeDisabled();
@@ -88,7 +96,7 @@ describe('First hire card', () => {
     const card = await screen.findByTestId('first-hire-card');
     expect(card).toHaveTextContent('Starter · no replacement');
     expect(card).not.toHaveTextContent('₹');
-    for (const name of [/Send ₹499 link/, /no replacement/, /with guarantee/, /Record/]) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of [/Send/, /no replacement/, /with guarantee/, /Record/]) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
   it('a Manager sees no fee percentage either (4 Dec: no pricing for a Manager; the server leaves them out)', async () => {

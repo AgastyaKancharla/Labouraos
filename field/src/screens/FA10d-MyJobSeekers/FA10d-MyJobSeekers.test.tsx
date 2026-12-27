@@ -73,7 +73,7 @@ describe('FA10d My job seekers (Laboura Field lists, 22 Nov evening)', () => {
     await waitFor(() => screen.getByTestId('fa10d-seeker-4'));
     expect(screen.getByTestId('fa10d-waiting-4')).toHaveTextContent('Waiting');
     expect(within(screen.getByTestId('fa10d-seeker-4')).queryAllByRole('button')).toHaveLength(0);
-    expect(screen.getByTestId('fa10d-action-5')).toHaveTextContent('Send payment link');
+    expect(screen.getByTestId('fa10d-action-5')).toHaveTextContent('Send ₹499 full payment');
     expect(screen.getByTestId('fa10d-action-6')).toHaveTextContent('Resend link');
     expect(screen.getByTestId('fa10d-action-8')).toHaveTextContent('Scan Aadhaar QR');
     expect(screen.getByTestId('fa10d-action-9')).toHaveTextContent('Book interview');
@@ -88,7 +88,7 @@ describe('FA10d My job seekers (Laboura Field lists, 22 Nov evening)', () => {
     await fireEvent.press(screen.getByTestId('fa10d-action-5'));
     await waitFor(() => expect(screen.getByTestId('fa10d-action-5')).toHaveTextContent('Sent ✓'));
     // Rev 211: the row's button sends on WhatsApp first; the small "Send by SMS" sends by SMS only.
-    expect(calls).toContainEqual({ method: 'POST', path: '/job-seekers/5/resend-payment', body: { channel: 'whatsapp' } });
+    expect(calls).toContainEqual({ method: 'POST', path: '/job-seekers/5/resend-payment', body: { kind: 'full_payment', channel: 'whatsapp' } });
     await fireEvent.press(screen.getByTestId('fa10d-action-6-sms'));
     await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/consent/links', body: { jobSeekerId: '6', channel: 'sms' } }));
     await fireEvent.press(screen.getByTestId('fa10d-action-8'));

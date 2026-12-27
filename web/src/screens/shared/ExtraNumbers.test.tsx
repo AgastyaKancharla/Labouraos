@@ -93,34 +93,25 @@ describe('Extra numbers on a profile (owner, 21 Dec 2026)', () => {
 });
 
 describe('Send to another number (owner, 21 Dec 2026: only this one send)', () => {
-  it('a job seeker: a typed number, saved as an extra number, by SMS; the confirm says it goes once and his link keeps working', async () => {
+  it('a job seeker: only a saved number, by SMS; the confirm says it goes once and their link keeps working (28 Dec 2026)', async () => {
     const user = userEvent.setup();
     signInAs('call_agent');
     const api = mockApi({
       'GET /job-seekers/js-1/extra-numbers': seekerNumbers(1),
-      'POST /job-seekers/js-1/send-to-other-number': { purpose: 'registration', sentBy: 'sms', sentToPhone: '91111 22222', savedAsExtraNumber: true, codeGoesToMainPhone: true },
+      'POST /job-seekers/js-1/send-to-other-number': { purpose: 'registration', sentBy: 'sms', sentToPhone: '90000 11111', savedAsExtraNumber: false, codeGoesToMainPhone: true },
     });
     renderScreen(<SendToOtherNumberButton subjectType="job_seeker" subjectId="js-1" purpose="registration" />);
     await user.click(screen.getByRole('button', { name: 'Send to his other number' }));
     const dialog = await screen.findByTestId('send-other-dialog');
     expect(dialog).toHaveTextContent('Only this one send. His usual number and WhatsApp number do not change');
-    // The saved number is picked first.
+    // The saved number is picked first; nothing can be typed and nothing is copied.
     expect(await within(dialog).findByTestId('send-other-confirm')).toHaveTextContent('The consent link goes once to 90000 11111 by WhatsApp. The link he already has on the usual number keeps working.');
-
-    await user.click(within(dialog).getByLabelText('Type a new number'));
-    expect(within(dialog).getByRole('button', { name: 'Send consent link' })).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/New number/), '9111122222');
-    await user.click(within(dialog).getByLabelText(/Also save as an extra number/));
-    expect(within(dialog).getByRole('button', { name: 'Send consent link' })).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/Whose number/), 'Uncle');
-    await user.click(within(dialog).getByRole('button', { name: 'Family' }));
+    expect(within(dialog).queryByLabelText('Type a new number')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /copy/i })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'SMS' }));
-    expect(within(dialog).getByTestId('send-other-confirm')).toHaveTextContent('goes once to 91111 22222 by SMS');
     await user.click(within(dialog).getByRole('button', { name: 'Send consent link' }));
-    await waitFor(() =>
-      expect(api.calls('POST /job-seekers/js-1/send-to-other-number')[0]?.body).toEqual({ purpose: 'registration', phone: '9111122222', channel: 'sms', save: { name: 'Uncle', relation: 'family' } }),
-    );
-    expect(await within(dialog).findByTestId('send-other-result')).toHaveTextContent('✓ Sent once to 91111 22222 by SMS. The number is saved as an extra number.');
+    await waitFor(() => expect(api.calls('POST /job-seekers/js-1/send-to-other-number')[0]?.body).toEqual({ purpose: 'registration', extraNumberId: 's1', channel: 'sms' }));
+    expect(await within(dialog).findByTestId('send-other-result')).toHaveTextContent('✓ Sent once to 90000 11111 by SMS.');
     expect(dialog).toHaveTextContent('When the link is opened, the code still goes to the usual number.');
   });
 
@@ -142,15 +133,16 @@ describe('Send to another number (owner, 21 Dec 2026: only this one send)', () =
     expect(within(dialog).queryByTestId('send-other-result')).toBeNull();
   });
 
-  it('with 3 numbers saved the "also save" tick is off', async () => {
+  it('with no saved number nothing can be sent: save the number first', async () => {
     const user = userEvent.setup();
     signInAs('call_agent');
-    mockApi({ 'GET /businesses/biz-1/extra-numbers': bizNumbers(3) });
+    mockApi({ 'GET /businesses/biz-1/extra-numbers': bizNumbers(0) });
     renderScreen(<SendToOtherNumberButton subjectType="business" subjectId="biz-1" purpose="agreement" />);
     await user.click(screen.getByRole('button', { name: 'Send to his other number' }));
     const dialog = await screen.findByTestId('send-other-dialog');
-    await user.click(await within(dialog).findByLabelText('Type a new number'));
-    expect(within(dialog).getByLabelText(/Also save as an extra number \(3 saved already\)/)).toBeDisabled();
+    expect(await within(dialog).findByText(/Save the number first/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Send agreement link' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: '+ save another number' })).toBeInTheDocument();
   });
 
   it('"Use for": the mark is chosen when adding and shown on the row', async () => {
