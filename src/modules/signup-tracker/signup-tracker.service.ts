@@ -1,4 +1,5 @@
 import { customerPhoneUsable } from '../../common/customer-auth/customer-signin-mode';
+import { businessCheckRequired } from '../business/business-check-switch';
 import {
   BadRequestException,
   ForbiddenException,
@@ -797,7 +798,8 @@ export class SignupTrackerService {
       select: { id: true, suggestedStaffId: true, status: true, assignedStaffId: true },
     });
     for (const row of rows) {
-      if (row.status !== 'pending' || row.assignedStaffId) {
+      // 27 Dec 2026: with the business check off an unsent visit request rings nobody.
+      if (row.status !== 'pending' || row.assignedStaffId || !businessCheckRequired()) {
         // Sent (or closed): the Team Lead's bell clears by itself.
         await this.bellVisitRequest(row.id, []);
         continue;

@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
+import { noCheckLeft } from '../business/business-candidate-access';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { shownNumber } from '../../common/phone/shown-number';
 import { BANNED_STATUS } from '../../common/banned/not-banned';
@@ -178,7 +179,7 @@ export class AppNumbersService {
       this.prisma.identityVerification.findMany({ where: { jobSeekerId: { in: seekerIds } }, orderBy: { createdAt: 'desc' }, select: { jobSeekerId: true, status: true, nameMatches: true, isAdult: true } }),
       this.prisma.business.findMany({
         where: { id: { in: businessIds }, anonymisedAt: null, storeReview: false },
-        select: { id: true, code: true, name: true, locality: true, businessType: true, verificationStatus: true },
+        select: { id: true, code: true, name: true, locality: true, businessType: true, verificationStatus: true, autoCheckReasons: true, appCheckStatus: true },
       }),
       this.prisma.businessAgreement.findMany({ where: { businessId: { in: businessIds } }, select: { businessId: true } }),
       this.prisma.referral.findMany({ where: { id: { in: referralIds }, anonymisedAt: null }, select: { id: true, code: true, name: true, locality: true, photoStoragePath: true } }),
@@ -201,7 +202,7 @@ export class AppNumbersService {
       out.set(s.id, { code: s.code, name: s.name, area: s.locality, work: s.trades[0]?.trade ?? null, place });
     }
     for (const b of businesses) {
-      const place: AppPlace = b.verificationStatus === 'verified' ? 'done' : signed.has(b.id) ? 'check_ours' : 'agreement';
+      const place: AppPlace = b.verificationStatus === 'verified' || noCheckLeft(b, signed.has(b.id)) ? 'done' : signed.has(b.id) ? 'check_ours' : 'agreement';
       out.set(b.id, { code: b.code, name: b.name, area: b.locality, work: b.businessType, place });
     }
     for (const r of referrals) {

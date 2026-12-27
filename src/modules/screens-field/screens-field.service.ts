@@ -1,6 +1,6 @@
 import { OwnTeam } from '../../common/rbac/own-team';
 import { hideBannedSubjects } from '../../common/banned/banned-ids';
-import { businessCandidateAccess } from '../business/business-candidate-access';
+import { businessCandidateAccess, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { agentSeesFullBusiness, agentViewerFor, fieldAgentCanAct } from '../business/business-agent-view';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { BusinessVisit, Prisma } from '@prisma/client';
@@ -95,7 +95,7 @@ export class ScreensFieldService {
         where: { signedAt: { gte: since }, business: mine },
         orderBy: { signedAt: 'desc' },
         take: 10,
-        include: { business: { select: { id: true, code: true, name: true, verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, pausedAt: true, firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true } } },
+        include: { business: { select: { id: true, code: true, name: true, verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, pausedAt: true, firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true, autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT } } },
       }),
       this.prisma.interview.findMany({
         where: {
@@ -414,6 +414,7 @@ export class ScreensFieldService {
     const business = await this.prisma.business.findFirst({
       where: { OR: [{ id: ref }, { code: ref }], anonymisedAt: null },
       include: {
+        ...SIGNED_AGREEMENT,
         branches: { select: { id: true, name: true, locality: true, contactPersonName: true, contactPersonRole: true } },
         vacancies: {
           where: { status: { in: ['open', 'awaiting_confirmation', 'draft'] } },

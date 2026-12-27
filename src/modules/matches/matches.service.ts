@@ -1,4 +1,5 @@
 import { chatPeopleFor, contactKey, loadLastContact } from '../../common/last-contact/last-contact';
+import { SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -19,7 +20,7 @@ import { istDayStartUtc } from '../telephony/call-agent-load';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
   assessFit, bookable, Fit, GROUP_ORDER, MatchGroup, matchGroup, NO_FIT_LABEL, NoFitReason, PAST_SEEKER_STATUSES,
-  POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit, SEEKER_LABEL, SeekerReadiness, seekerReadiness, VACANCY_LABEL, VacancyReadiness, vacancyNotFieldChecked, vacancyReadiness,
+  POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit, SEEKER_LABEL, SeekerReadiness, seekerReadiness, vacancyLabels, VacancyReadiness, vacancyNotFieldChecked, vacancyReadiness,
 } from './match-preview.rules';
 import { PayGateService } from '../pay-gates/pay-gate.service';
 import { BusinessPaymentView, loadBusinessPayments } from './matches-business-payment';
@@ -481,6 +482,7 @@ export class MatchesService {
               id: true, code: true, name: true, pincode: true, locality: true, accountAgentId: true, leadCreatedByStaffId: true,
               verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, pausedAt: true, suspendedAt: true, suspendedUntil: true,
               firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true,
+              autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
             },
           },
         },
@@ -612,7 +614,7 @@ export class MatchesService {
       openings: Math.max(1, v.headcount),
       shiftStartTime: v.shiftStartTime ?? null,
       shiftEndTime: v.shiftEndTime ?? null,
-      readiness: readinessOf(readiness, VACANCY_LABEL),
+      readiness: readinessOf(readiness, vacancyLabels()),
       /** Ready only because the shop paid: the field visit is not done (the booking box shows a warning). */
       notFieldChecked: readiness === 'ready' && vacancyNotFieldChecked(v, this.clock.now()),
       createdAt: v.createdAt,

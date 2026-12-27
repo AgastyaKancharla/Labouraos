@@ -1,3 +1,4 @@
+import { useBusinessCheckRequired } from '../../lib/api/serverFeatures';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../components/Card';
@@ -181,6 +182,8 @@ export interface BusinessAgreementView {
 }
 
 export interface BusinessVerificationView {
+  /** 27 Dec 2026: a warning only; absent on an older server, null for households and home businesses. */
+  googleListing?: 'matched' | 'not_picked' | 'name_differs' | null;
   household: boolean;
   runsFromHome: boolean;
   autoCheck: { status: string; checkedAt: string | null; verifiedAutomatically: boolean; distanceMeters: number | null; reasons: { code: string; ok: boolean; detail: string }[]; failed: string[] } | null;
@@ -204,12 +207,15 @@ export function agreementRows(agreement: BusinessAgreementView, callRecordingCon
 export const AGREEMENT_NOT_SIGNED = 'Not signed yet — no candidate is shown until the contact person signs with the code sent to their phone.';
 
 /** The rows of the business's "Verification" card (the automatic check and the proofs). */
-export function verificationRows(v: BusinessVerificationView): [ReactNode, ReactNode][] {
+export function verificationRows(v: BusinessVerificationView, checkRequired = true): [ReactNode, ReactNode][] {
   return [
+    ...(v.googleListing === 'not_picked' || v.googleListing === 'name_differs'
+      ? ([['Google listing', <StatusPill tone="warn">{v.googleListing === 'name_differs' ? 'Not matched to a Google listing (the name differs)' : 'Not matched to a Google listing'}</StatusPill>]] as [string, ReactNode][])
+      : []),
     [
       'Automatic check',
       v.household
-        ? 'Household: verification visit and Team Lead check'
+        ? checkRequired ? 'Household: verification visit and Team Lead check' : 'Household: not needed'
         : v.autoCheck
           ? v.autoCheck.status === 'passed'
             ? `Passed${v.autoCheck.checkedAt ? ` ${formatDateIST(v.autoCheck.checkedAt)}` : ''}${v.autoCheck.verifiedAutomatically ? ' · verified automatically' : ''}`
@@ -319,24 +325,28 @@ export function AgentChecksSection({ refId, title }: { refId: string; title: str
 }
 
 function BusinessRegistrationSteps({ d }: { d: AgentBusinessStatus }) {
-  const tone = BUSINESS_STATUS[d.status]?.tone ?? 'muted';
+  const checkRequired = useBusinessCheckRequired();
+  // 27 Dec 2026: with no business check, "visit needed" and "not verified" are not said; the signature is what matters.
+  const unchecked = !checkRequired && !d.check && ['lead', 'pending_visit', 'pending_tl_check'].includes(d.status);
+  const tone = unchecked ? 'info' : BUSINESS_STATUS[d.status]?.tone ?? 'muted';
+  const statusWords = unchecked ? (d.agreement ? 'Agreement signed' : 'Agreement not signed') : businessStatusLabel(d.status, d.check?.label);
   return (
     <>
       <Kv
         rows={[
-          ['Status', <StatusPill tone={tone}>{businessStatusLabel(d.status, d.check?.label)}</StatusPill>],
+          ['Status', <StatusPill tone={tone}>{statusWords}</StatusPill>],
           ...(d.check ? ([['Verification check', `${d.check.label}${d.check.onboardedBy ? ` · registered by ${d.check.onboardedBy.name}` : ' · nobody registered it'}`]] as [string, string][]) : []),
           ...(d.suspension
             ? ([['Suspended', <StatusPill tone="danger">{d.suspension.permanent ? 'Permanently' : `Until ${d.suspension.until ? formatDateIST(d.suspension.until) : '—'}`}</StatusPill>]] as [string, ReactNode][])
             : []),
           ['Account agent', d.accountAgent?.name ?? 'Not assigned'],
-          ...(d.noDocuments ? ([['Documents', 'No documents (Team Lead approval before any candidate)']] as [string, string][]) : []),
+          ...(d.noDocuments ? ([['Documents', checkRequired ? 'No documents (Team Lead approval before any candidate)' : 'No documents']] as [string, string][]) : []),
         ]}
       />
       <h3 className="lbl" style={{ marginTop: 12 }}>Agreement</h3>
       {d.agreement ? <Kv rows={agreementRows(d.agreement, d.callRecordingConsent, false)} /> : <p className="ceo-sub">{AGREEMENT_NOT_SIGNED}</p>}
       <h3 className="lbl" style={{ marginTop: 12 }}>Verification</h3>
-      <Kv rows={verificationRows(d.verification)} />
+      <Kv rows={verificationRows(d.verification, checkRequired)} />
       {d.detailsLimited && <p className="ceo-sub" style={{ marginTop: 8 }}>The signer and the proofs show only to the business's own agent.</p>}
     </>
   );

@@ -19,11 +19,7 @@ import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import {
   loadPreferredAreaCentres, nearestTravelOrigin, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
 } from './travel-distance';
-import {
-  BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE,
-  businessCandidateAccess,
-  BusinessCandidateAccessInput,
-} from '../business/business-candidate-access';
+import { BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE, businessCandidateAccess, BusinessCandidateAccessInput, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import {
   CANDIDATE_PHOTO_LINK_TTL_SECONDS,
   CANDIDATE_PHOTO_STORAGE,
@@ -337,7 +333,7 @@ export class MatchingService {
 
     const vacancy = (await this.prisma.vacancy.findFirst({
       where: vacancyId.startsWith('VC-') ? { code: vacancyId } : { id: vacancyId },
-      include: { business: true },
+      include: { business: { include: SIGNED_AGREEMENT } },
     })) as VacancyForMatching | null;
     if (!vacancy) throw new NotFoundException(`Vacancy '${vacancyId}' not found`);
     if (isUnconfirmedVacancyStatus(vacancy.status)) {
@@ -456,7 +452,7 @@ export class MatchingService {
     if (vacancyIds.length === 0) return result;
     const vacancies = (await this.prisma.vacancy.findMany({
       where: { id: { in: vacancyIds }, business: { storeReview: false } },
-      include: { business: true },
+      include: { business: { include: SIGNED_AGREEMENT } },
     })) as unknown as VacancyForMatching[];
     const listedTrades = new Set(
       (await this.prisma.trade.findMany({ where: { active: true }, select: { nameKey: true } })).map((row) => row.nameKey),
@@ -504,7 +500,7 @@ export class MatchingService {
   async whyNoMore(vacancyRef: string) {
     const vacancy = (await this.prisma.vacancy.findFirst({
       where: vacancyRef.startsWith('VC-') ? { code: vacancyRef } : { id: vacancyRef },
-      include: { business: true },
+      include: { business: { include: SIGNED_AGREEMENT } },
     })) as VacancyForMatching | null;
     if (!vacancy) throw new NotFoundException(`Vacancy '${vacancyRef}' not found`);
     const policy = await this.pricingService.current();
@@ -598,7 +594,7 @@ export class MatchingService {
     const vacancies = await this.prisma.vacancy.findMany({
       where: { status: 'open', business: { storeReview: false }, latitude: { not: null }, longitude: { not: null }, ...(options.vacancyId ? { id: options.vacancyId } : {}) },
       include: {
-        business: true,
+        business: { include: SIGNED_AGREEMENT },
         interviewSlots: {
           where: { startsAt: { gt: now } },
           orderBy: { startsAt: 'asc' },
@@ -752,7 +748,7 @@ export class MatchingService {
     const pageSize = policy.matchPageSize;
     const loaded = (await this.prisma.vacancy.findFirst({
       where: { id: vacancyId },
-      include: { business: true },
+      include: { business: { include: SIGNED_AGREEMENT } },
     })) as VacancyForMatching | null;
     if (!loaded) throw new NotFoundException('Vacancy not found');
     const vacancy = withRoughPlace(options.freeMatching ? forFreeMatching(loaded) : loaded);
@@ -882,7 +878,7 @@ export class MatchingService {
         ...(onlyVacancyId ? { id: onlyVacancyId } : {}),
         ...(reach === null ? {} : { OR: originsOf(seeker).map((origin) => squareAround(origin, reach)) }),
       },
-      include: { business: true },
+      include: { business: { include: SIGNED_AGREEMENT } },
     });
     const full = await this.fullVacancyIds(vacancies);
     const origins = originsOf(seeker);

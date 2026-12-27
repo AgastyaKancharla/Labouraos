@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { noCheckLeft } from '../business/business-candidate-access';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AttendanceClock } from '../attendance/attendance-clock';
@@ -315,7 +316,7 @@ export class ProfileStuckService {
     const business = await this.prisma.business.findFirst({
       where,
       select: {
-        id: true, code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true,
+        id: true, code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true, appCheckStatus: true,
         accountAgentId: true, leadCreatedByStaffId: true, businessType: true, autoCheckStatus: true, autoCheckReasons: true,
         agreements: { orderBy: { signedAt: 'desc' }, take: 1, select: { signedAt: true } },
         visits: { orderBy: { visitedAt: 'desc' }, take: 1, select: { visitedAt: true } },
@@ -341,7 +342,8 @@ export class ProfileStuckService {
     if (!business.agreements[0]) {
       return { ...base, step: 'agreement', state: 'not_started', reason: null, waitingForTeamLead: false, actions: ['agreement_link'] };
     }
-    if (verified) return { ...base, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
+    // 27 Dec 2026: with the business check off a signed business has nothing left to wait for.
+    if (verified || noCheckLeft(business, true)) return { ...base, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
     if (status === 'rejected') return { ...base, step: 'team_lead_check', state: 'stuck', reason: 'The Team Lead rejected the verification', waitingForTeamLead: false, actions: [] };
     // 25 Nov (rev 211, B5): agreement → automatic check → Team Lead check only when the check failed.
     const failed = Array.isArray(business.autoCheckReasons)

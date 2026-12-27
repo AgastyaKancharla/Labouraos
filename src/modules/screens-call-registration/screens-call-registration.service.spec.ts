@@ -380,13 +380,19 @@ describe('ScreensCallRegistrationService', () => {
 
   it('searches businesses by name and says whether candidates can be shown', async () => {
     const findMany = jest.fn().mockResolvedValue([
-      { id: 'b1', code: 'BZ-00318', name: 'Sri Sai Hotel', locality: 'HSR Layout', verificationStatus: 'verified', inPersonOnboardedAt: null, pausedAt: null, additionalContactName: 'Shankar', contactRole: 'owner', branches: [] },
-      { id: 'b2', code: 'BZ-00319', name: 'Sri Sai Bakery', locality: 'BTM', verificationStatus: 'lead', inPersonOnboardedAt: null, pausedAt: null, additionalContactName: 'Ravi', contactRole: 'manager', branches: [] },
+      { id: 'b1', code: 'BZ-00318', name: 'Sri Sai Hotel', locality: 'HSR Layout', verificationStatus: 'verified', inPersonOnboardedAt: null, pausedAt: null, additionalContactName: 'Shankar', contactRole: 'owner', branches: [], agreements: [] },
+      { id: 'b2', code: 'BZ-00319', name: 'Sri Sai Bakery', locality: 'BTM', verificationStatus: 'lead', inPersonOnboardedAt: null, pausedAt: null, additionalContactName: 'Ravi', contactRole: 'manager', branches: [], agreements: [] },
+      { id: 'b3', code: 'BZ-00320', name: 'Sri Sai Stores', locality: 'BTM', verificationStatus: 'lead', inPersonOnboardedAt: null, pausedAt: null, additionalContactName: 'Uma', contactRole: 'owner', branches: [], agreements: [{ id: 'a3' }] },
     ]);
     const service = makeService({ business: { findMany } });
     expect(await service.searchBusinesses('s')).toEqual([]);
     const rows = await service.searchBusinesses('Sri Sai');
-    expect(rows.map((r) => [r.code, r.canShowCandidates])).toEqual([['BZ-00318', true], ['BZ-00319', false]]);
+    expect(rows.map((r) => [r.code, r.canShowCandidates])).toEqual([['BZ-00318', true], ['BZ-00319', false], ['BZ-00320', true]]);
+    // With the business check on (the old rule) a signature alone does not show candidates.
+    process.env.BUSINESS_CHECK_REQUIRED = 'on';
+    const old = await service.searchBusinesses('Sri Sai');
+    delete process.env.BUSINESS_CHECK_REQUIRED;
+    expect(old.map((r) => [r.code, r.canShowCandidates])).toEqual([['BZ-00318', true], ['BZ-00319', false], ['BZ-00320', false]]);
   });
 
   it('limits a Team Lead\'s business search to their own team', async () => {

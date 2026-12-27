@@ -10,7 +10,7 @@ import { CustomerScopeService } from '../../common/customer-auth/customer-scope.
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { appInterviewsOn, businessCheckNeeded } from '../../common/customer-auth/app-interviews';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
-import { businessCandidateAccess } from '../business/business-candidate-access';
+import { businessCandidateAccess, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { metresBetween, SHOP_PHOTO_MAX_METERS_FROM_PIN } from '../business/business-auto-check';
 import { AUTO_CHECK_FLAG } from '../business/business-auto-check.service';
 import { BusinessOwnerPhotoService, parseOwnerPhotoLocation, parseShopVariant } from '../business/business-owner-photo.service';
@@ -37,6 +37,9 @@ export type ShopCheckNeed = 'done' | 'photo' | 'call' | 'failed' | 'blocked';
 type Body = Record<string, unknown> | null | undefined;
 
 const hour = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+
+/** A business with whether its owner signed (businessCandidateAccess). */
+type ShopBusiness = Business & { agreements: Array<{ id: string }> };
 
 /** The shop on Google Maps this business already picked, if any. */
 function savedPlace(business: Business): ShopPlace | null {
@@ -69,7 +72,7 @@ export class AppShopCheckService {
   ) {}
 
   /** Where a business stands before its first payment. */
-  async needOf(business: Business, now: Date): Promise<ShopCheckNeed> {
+  async needOf(business: ShopBusiness, now: Date): Promise<ShopCheckNeed> {
     if (business.appCheckStatus === 'failed') return 'failed';
     // A store reviewer has no shop to photograph, and never meets a real person.
     if (business.storeReview) return 'done';
@@ -91,7 +94,7 @@ export class AppShopCheckService {
     return this.view(business, isOwner);
   }
 
-  private async view(business: Business, isOwner: boolean) {
+  private async view(business: ShopBusiness, isOwner: boolean) {
     const need = await this.needOf(business, this.clock.now());
     const jobs = need === 'photo' ? await this.prisma.vacancy.count({ where: { businessId: business.id, status: { in: ['open', 'pending_tl_check'] } } }) : 0;
     return {
@@ -219,6 +222,11 @@ export class AppShopCheckService {
         });
       }
     });
+    // Recorded on the business too, so a possible ban match stays blocked when the business check is off (heldForPermanentBan).
+    await this.prisma.business.update({
+      where: { id: business.id },
+      data: { autoCheckStatus: 'failed', autoCheckedAt: now, autoCheckReasons: [{ code: 'not_blocked', ok: false, detail: 'The business matches a permanent ban' }] },
+    });
     await this.flags.raise({
       kind: AUTO_CHECK_FLAG, subjectType: 'business', subjectId: business.id, raisedForStaffId: agentForBusiness(business, null),
       details: { businessCode: business.code, failed: [{ code: 'not_blocked', detail: 'The business matches a permanent ban' }] },
@@ -227,14 +235,14 @@ export class AppShopCheckService {
     return true;
   }
 
-  private async assertDue(business: Business, now: Date): Promise<void> {
+  private async assertDue(business: ShopBusiness, now: Date): Promise<void> {
     const need = await this.needOf(business, now);
     if (need !== 'photo' && need !== 'call') {
       throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, need === 'done' ? 'Your shop is already confirmed' : 'This cannot be done now. Talk to Laboura in Help.');
     }
   }
 
-  private async mine(accountId: string, profileId: string, toChange = false): Promise<{ business: Business; isOwner: boolean }> {
+  private async mine(accountId: string, profileId: string, toChange = false): Promise<{ business: ShopBusiness; isOwner: boolean }> {
     if (!(await appInterviewsOn(this.switches))) throw new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.FEATURE_OFF, 'This is not available yet');
     const profile = await this.scope.profile(accountId, profileId);
     if (profile.kind !== 'business' || !profile.businessId) throw new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.PROFILE_NOT_FOUND, 'Profile not found');
@@ -242,8 +250,8 @@ export class AppShopCheckService {
     return { business: await this.fresh(profile.businessId), isOwner: profile.role === 'owner' && !profile.branchId };
   }
 
-  private fresh(id: string): Promise<Business> {
-    return this.prisma.business.findUniqueOrThrow({ where: { id } });
+  private fresh(id: string): Promise<ShopBusiness> {
+    return this.prisma.business.findUniqueOrThrow({ where: { id }, include: SIGNED_AGREEMENT });
   }
 
   private async log(accountId: string, business: Business, action: string, after: Record<string, unknown>, reason: string): Promise<void> {

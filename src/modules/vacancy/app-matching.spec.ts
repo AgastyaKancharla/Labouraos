@@ -1,5 +1,9 @@
 import { MatchingService, squareAround } from './matching.service';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /**
  * The matcher's read-only views for the Laboura app (switch app_jobs_and_people): "Jobs for me", "People for my vacancy"
  * and "is this pair still suitable". Same rules as staff matching, with nothing private in the answers.

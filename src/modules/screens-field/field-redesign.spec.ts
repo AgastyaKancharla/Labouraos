@@ -11,6 +11,10 @@ import { MessagingService } from '../message/messaging.service';
 import { FieldVisitClock } from '../field-visit/field-visit-clock';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;

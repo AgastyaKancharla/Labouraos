@@ -64,6 +64,17 @@ describe('Business saved (CA13b)', () => {
     expect(screen.getByText(/No candidate is shown until the business is verified/)).toBeInTheDocument();
   });
 
+  it('business check off (27 Dec 2026): candidates wait only for the signature; a missing Google listing is a warning', async () => {
+    mockApi(routes({
+      'GET /health': { status: 'ok', businessCheckRequired: false },
+      'GET /screens/call-registration/businesses/biz-1': { ...status, googleListing: 'not_picked' },
+    }));
+    open();
+    expect(await screen.findByText('Candidates are shown once the owner signs the agreement.')).toBeInTheDocument();
+    expect(screen.queryByText(/until the business is verified/)).toBeNull();
+    expect(screen.getByTestId('google-listing')).toHaveTextContent('Not matched to a Google listing');
+  });
+
   it('"Send agreement link" goes to the journey route; once sent it reads "Resend link"', async () => {
     const user = userEvent.setup();
     const api = mockApi(routes({ 'GET /businesses/biz-1/journey': journey({ linkState: 'not_sent', linkSentAt: null }) }));

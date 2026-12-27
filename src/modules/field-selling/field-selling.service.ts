@@ -1,7 +1,7 @@
 import { otpChannel } from '../../common/otp/otp.controller';
 import { coversPiece } from '../field-visit/field-handover.service';
 import { LegalDocumentService } from '../legal/legal-document.service';
-import { BUSINESS_SUSPENDED_MESSAGE, isBusinessSuspended } from '../business/business-candidate-access';
+import { BUSINESS_SUSPENDED_MESSAGE, isBusinessSuspended, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { ReconsentRequiredException, staffReconsentMessage } from '../legal/legal-status';
 import { assertNoOpenBanReview } from '../conduct/permanent-ban.check';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
@@ -191,7 +191,7 @@ export class FieldSellingService {
   private async vacancyFor(actor: SellingActor, vacancyRef: string) {
     const vacancy = await this.prisma.vacancy.findFirst({
       where: vacancyRef.startsWith('VC-') ? { code: vacancyRef } : { id: vacancyRef },
-      include: { business: true, branch: true },
+      include: { business: { include: SIGNED_AGREEMENT }, branch: true },
     });
     if (!vacancy) throw new NotFoundException(`Vacancy '${vacancyRef}' not found`);
     await this.assertActsOnBusiness(actor, vacancy.business);

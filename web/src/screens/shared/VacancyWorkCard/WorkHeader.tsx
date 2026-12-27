@@ -1,3 +1,4 @@
+import { useBusinessCheckRequired } from '../../../lib/api/serverFeatures';
 import { useQueryClient } from '@tanstack/react-query';
 import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { useT } from '../../../i18n/I18nProvider';
@@ -21,6 +22,7 @@ import { openingsText, paymentWords, vacancyFacts } from './workText';
  * amounts in the payment block). Buttons: Call owner, WhatsApp owner, the payment link (call agents), Close vacancy (senior).
  */
 export function WorkHeader({ v, callAgent, canClose, hideClose, showPayment = true, compact = false }: { v: WorkVacancy; callAgent: boolean; canClose: boolean; hideClose?: boolean; /** Only the chips, the payment words and the buttons (the screen shows the facts itself). */ compact?: boolean; /** False where the screen already shows the business payment block above this header. */ showPayment?: boolean }) {
+  const checkRequired = useBusinessCheckRequired();
   const t = useT();
   const facts = vacancyFacts(v, {
     weeklyOff: (day) => {
@@ -51,7 +53,8 @@ export function WorkHeader({ v, callAgent, canClose, hideClose, showPayment = tr
         <span className={`mt-pill ${v.ownerConfirmed === false ? 'mt-warn' : v.ownerConfirmed ? 'mt-good' : 'mt-grey'}`}>
           {v.ownerConfirmed === undefined ? 'Owner confirmation not known' : v.ownerConfirmed ? 'Owner confirmed' : 'Owner not confirmed'}
         </span>
-        <span className={`mt-pill ${v.fieldChecked ? 'mt-good' : 'mt-warn'}`}>{v.fieldChecked === undefined ? (v.notFieldChecked ? 'Not field-checked yet' : 'Field check not known') : v.fieldChecked ? 'Field-checked' : 'Not field-checked yet'}</span>
+        {/* 27 Dec 2026: with no business check, only a visit that did happen is said. */}
+        {checkRequired || v.fieldChecked ? <span className={`mt-pill ${v.fieldChecked ? 'mt-good' : 'mt-warn'}`}>{v.fieldChecked === undefined ? (v.notFieldChecked ? 'Not field-checked yet' : 'Field check not known') : v.fieldChecked ? 'Field-checked' : 'Not field-checked yet'}</span> : null}
       </span>
       {!compact && <ContactLines c={v.lastContact} />}
       <div className="wc-head__pay" data-testid="payment-words">Payment: {paymentWords(v)}</div>
