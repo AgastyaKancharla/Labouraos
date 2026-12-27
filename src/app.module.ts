@@ -109,7 +109,6 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
   imports: [
     CeoPortalModule,
     CeoScoreboardModule,
-    CeoHomeModule,
     DataRequestModule,
     ProfileDeletionModule,
     FinanceModule,
@@ -215,6 +214,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     HrJoinersModule,
     // Last on purpose: its imports must be scanned where they already were, so route order (staff/sessions before staff/:id) is unchanged.
     ListGraphsModule,
+    // After everything else: its sections import other modules, which must be scanned where they already were (route order).
+    CeoHomeModule,
   ],
   providers: [
     // M4: one per-address limit across every @Public() route.
