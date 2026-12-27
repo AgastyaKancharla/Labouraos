@@ -1,6 +1,5 @@
 import { AuditedExport } from '../../common/audit/export-audit';
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
-import { copyRetired } from '../pay-links/copy-retired';
 import {
   Body,
   Controller,
@@ -164,12 +163,12 @@ export class PlacementController {
     return this.placementService.resendPaymentLink(id, linkChannel(channel));
   }
 
-  /** "Copy link" is retired (owner, 28 Dec 2026): 410, behind the same guards as before. */
+  /** "Copy link" beside "Resend payment link" (23 Dec 2026): same roles and permission; sends nothing. */
   @Post(':id/resend-payment/copy')
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('placement', 'write')
-  copyPayment() {
-    return copyRetired();
+  async copyPayment(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.placementService.copyPaymentLink(id, req.user.sub);
   }
 
   @Post(':id/refund')

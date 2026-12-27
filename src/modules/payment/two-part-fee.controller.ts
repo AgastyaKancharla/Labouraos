@@ -7,7 +7,6 @@ import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
 import { TwoPartFeeService } from './two-part-fee.service';
-import { copyRetired } from '../pay-links/copy-retired';
 
 type Req_ = Request & { user: JwtPayload };
 
@@ -41,7 +40,7 @@ export class TwoPartFeeController {
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
-  copy() {
-    return copyRetired();
+  copy(@Body('jobSeekerId') jobSeekerId: string, @Req() req: Req_) {
+    return this.service.copy(jobSeekerId, { id: req.user.sub, role: req.user.role });
   }
 }

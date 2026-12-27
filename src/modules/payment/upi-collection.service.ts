@@ -6,6 +6,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { Payment, Prisma } from '@prisma/client';
 import * as qrcode from 'qrcode-generator';
 import { publicPageLink } from '../../common/public-pages';
+import { renderTemplate } from '../message/whatsapp-templates';
 import { NotSent, whyNotSent } from '../message/link-not-sent';
 import { PricingService } from '../pricing/pricing.service';
 import { forBusiness, forJobSeeker } from '../pay-links/for-person';
@@ -44,6 +45,8 @@ export interface CreateUpiRequestInput {
   /** "Send by SMS" picked by the agent; otherwise WhatsApp first with SMS as backup (rev 211). */
   notifyChannel?: 'whatsapp' | 'sms';
   reactivation?: boolean;
+  /** "Copy link" (23 Dec 2026): the request and its link are made, nothing is sent; the answer carries the text to paste. */
+  noSend?: boolean;
 }
 
 /** What a business payment link says it is for. */
@@ -159,7 +162,7 @@ export class UpiCollectionService {
   }
 
   /**
-   * A payment request made and saved but sent to nobody: the app's own "pay now" step opens its pay page. Reuses a pending
+   * A payment request made and saved but sent to nobody ("Copy link", and the app's own "pay now" step). Reuses a pending
    * request for the same amount, like createRequest.
    */
   async prepareRequest(input: CreateUpiRequestInput) {
@@ -261,10 +264,11 @@ export class UpiCollectionService {
     const notifySubjectType = input.notifySubjectType ?? (input.subjectType === 'job_seeker' ? 'job_seeker' : undefined);
     const notifySubjectId = input.notifySubjectId ?? (input.subjectType === 'job_seeker' ? input.subjectId : undefined);
     let sent: { sentBy: 'whatsapp' | 'sms' | null } & NotSent = { sentBy: null };
-    if (notifySubjectType && notifySubjectId) {
+    if (!input.noSend && notifySubjectType && notifySubjectId) {
       sent = await this.sendPaymentLink({ ...payment, type: input.type }, notifySubjectType, notifySubjectId, link, payeeName, input.notifyRecipientPhone, input.notifyChannel);
     }
     return {
+      ...(input.noSend ? { text: this.paymentLinkText(link, payment.expectedAmountPaise, payeeName) } : {}),
       ...sent,
       paymentId: payment.id,
       paymentCode: payment.code,
@@ -301,7 +305,22 @@ export class UpiCollectionService {
     }
   }
 
-  async resendRequest(paymentId: string, notifySubjectType?: 'job_seeker' | 'business', notifySubjectId?: string, recipientPhone?: string, channel?: 'whatsapp' | 'sms') {
+  /** The words a pasted payment link carries: the same text the payment_request message sends. */
+  paymentLinkText(link: string, amountPaise: number | null, payeeName: string): string {
+    return renderTemplate('payment_request', { link, amount: amountInRupees(amountPaise ?? 0), payeeName });
+  }
+
+  /** "Copy link" for a pending request: the same gates and the same link as resendRequest, nothing sent. */
+  async copyRequestLink(paymentId: string, actorId: string) {
+    const answer = await this.resendRequest(paymentId, undefined, undefined, undefined, undefined, true);
+    await this.audit?.log({
+      actorId, action: 'payment.link_copied', entityType: 'payment', entityCode: answer.paymentCode!,
+      after: { paymentId: answer.paymentId }, reason: 'Copy link to paste in the chat',
+    });
+    return { link: answer.paymentLink, text: answer.text!, paymentId: answer.paymentId };
+  }
+
+  async resendRequest(paymentId: string, notifySubjectType?: 'job_seeker' | 'business', notifySubjectId?: string, recipientPhone?: string, channel?: 'whatsapp' | 'sms', noSend = false) {
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!payment || payment.method !== 'upi_direct' || payment.gatewayReference !== null || payment.status !== 'pending' || !payment.upiReference || payment.expectedAmountPaise === null) {
       throw new NotFoundException('Pending UPI payment request not found');
@@ -340,10 +359,10 @@ export class UpiCollectionService {
       }
     }
     let sent: { sentBy: 'whatsapp' | 'sms' | null } & NotSent = { sentBy: null };
-    if (subjectType && subjectId) {
+    if (!noSend && subjectType && subjectId) {
       sent = await this.sendPaymentLink(payment, subjectType, subjectId, link, payeeName, recipientPhone, channel);
     }
-    return { paymentId: payment.id, paymentLink: link, upiReference: payment.upiReference, ...sent };
+    return { paymentId: payment.id, paymentLink: link, upiReference: payment.upiReference, ...sent, ...(noSend ? { text: this.paymentLinkText(link, payment.expectedAmountPaise, payeeName), paymentCode: payment.code } : {}) };
   }
 
   private async sendPaymentLink(

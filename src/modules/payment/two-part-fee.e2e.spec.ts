@@ -114,6 +114,7 @@ describe('Job seeker fee in two parts: Rs 99 now, Rs 400 later (switch two_part_
       const js = await seeker({ firstPaid: 99 });
       expect(await two.state(js.id)).toMatchObject({ on: false, balanceDue: false, reason: 'switch_off' });
       await expect(two.send(js.id, agent())).rejects.toBeInstanceOf(ConflictException);
+      await expect(two.copy(js.id, agent())).rejects.toBeInstanceOf(ConflictException);
       expect(await balanceRows(js.id)).toHaveLength(0);
     });
 
@@ -152,6 +153,11 @@ describe('Job seeker fee in two parts: Rs 99 now, Rs 400 later (switch two_part_
       expect(rows[0]).toMatchObject({ type: 'activation_balance', amount: 40000, expectedAmountPaise: 40000, status: 'pending', jobSeekerId: js.id });
       const requestMessage = await prisma.messageLog.findFirst({ where: { template: { in: ['payment_request', 'js_pay_balance'] }, relatedId: rows[0]!.id } });
       expect(requestMessage).not.toBeNull();
+
+      // The copy link makes (or reuses) the same request and sends nothing more.
+      const copied = await two.copy(js.id, agent());
+      expect(copied.text).toContain('Rs 400');
+      expect(await balanceRows(js.id)).toHaveLength(1);
 
       const paidAt = new Date();
       await payments.onPaymentSucceeded(rows[0]!.id, { confirmedAt: paidAt, confirmedBy: 'finance_manual' });

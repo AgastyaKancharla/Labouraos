@@ -5,6 +5,7 @@ import { currentGuaranteeRefundWhere } from '../../common/money/current-guarante
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { blocksFor } from '../call/contact-block';
+import { renderTemplate } from '../message/whatsapp-templates';
 import { assertOwnNumber, resolveTo } from '../pay-links/own-number';
 import { PricingService } from '../pricing/pricing.service';
 import { UpiCollectionService } from './upi-collection.service';
@@ -107,5 +108,23 @@ export class TwoPartFeeService {
       reason: 'Rs 400 balance sent',
     });
     return { success: true, sentBy: sent.sentBy, ...(sent.reason ? { reason: sent.reason } : {}), ...(sent.notSentReason ? { notSentReason: sent.notSentReason, metaCode: sent.metaCode } : {}), amountPaise };
+  }
+
+  /** "Copy link": the same request, sent to nobody; the text to paste into his WhatsApp chat. */
+  async copy(jobSeekerId: string, staff: { id: string; role: string }) {
+    await this.assertDue(jobSeekerId);
+    await this.refuseBlocked(jobSeekerId);
+    const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({ where: { id: jobSeekerId }, select: { id: true, code: true, city: true } });
+    const amountPaise = await this.balancePaise();
+    const made = await this.upi.prepareRequest({
+      type: BALANCE_PAYMENT_TYPE, subjectType: 'job_seeker', subjectId: seeker.id, amountPaise,
+      city: seeker.city, jobSeekerId: seeker.id,
+    });
+    await this.audit.log({
+      actorId: staff.id, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: seeker.code, city: seeker.city,
+      after: { kind: 'balance', paymentCode: made.payment.code }, reason: 'Copy link to paste in the chat',
+    });
+    const text = renderTemplate('payment_request', { amount: String(amountPaise / 100), payeeName: made.payeeName, link: made.link });
+    return { link: made.link, text };
   }
 }
