@@ -78,6 +78,31 @@ export function startChoiceOf(availableFrom: string, todayKey: string): StartCho
 /** How far from home, in km (the remade design's choices; the server takes any whole number above 0). */
 export const TRAVEL_KM: readonly number[] = [3, 5, 8, 10, 15, 20];
 
+/** The travel control (owner, 28 Dec 2026): 1 to 30 km on the slider, or a whole city or State. 500 is the server's most. */
+export const TRAVEL_START_KM = 8;
+export const TRAVEL_SLIDER_MAX = 30;
+export const WHOLE_BENGALURU_KM = 40;
+export const WHOLE_KARNATAKA_KM = 500;
+
+/** "Whole Bengaluru" or "Whole Karnataka" for those two distances; null for any other. */
+export function wholeWords(km: number | null | undefined): string | null {
+  if (km === WHOLE_BENGALURU_KM) return t2('Whole Bengaluru');
+  return km === WHOLE_KARNATAKA_KM ? t2('Whole Karnataka') : null;
+}
+
+/** A travel distance as words: "8 km", "Whole Bengaluru". */
+export function distanceWords(km: number): string {
+  return wholeWords(km) ?? t2('{n} km', { n: km });
+}
+
+/** Within 60 km of the middle of Bengaluru: only then is "Whole Bengaluru" offered. */
+export function nearBengaluru(home: { latitude: number; longitude: number } | null | undefined): boolean {
+  if (!home) return false;
+  const north = (home.latitude - 12.9716) * 111;
+  const east = (home.longitude - 77.5946) * 111 * Math.cos((12.9716 * Math.PI) / 180);
+  return Math.hypot(north, east) <= 60;
+}
+
 /** The shifts this form offers. Rotational (it changes week by week) is not "any": a person may take a fixed night but not a changing one. */
 export const SHIFT_CHOICES: readonly Shift[] = ['day', 'night', 'rotational', 'any'];
 
@@ -167,8 +192,8 @@ export function stepProblem(step: number, d: JobSeekerDraft, todayKey: string): 
       if (e.area) return 'Pick your area from the list.';
       return e.pincode ? 'Type the 6-digit PIN code of your area.' : null;
     case STEP.travel:
-      // An answer this form does not offer (saved by the old form) is asked again, so he sees what is sent.
-      return d.travelKm === null || !TRAVEL_KM.includes(d.travelKm) ? 'Please pick how far you can travel.' : null;
+      // Any whole number of km up to the server's most.
+      return d.travelKm === null || !Number.isInteger(d.travelKm) || d.travelKm < 1 || d.travelKm > WHOLE_KARNATAKA_KM ? 'Please pick how far you can travel.' : null;
     case STEP.salary:
       if (e.salaryMin) return 'Please add the lowest pay you will take.';
       if (e.salaryMax === 'jobSeeker.maxBelowMin') return 'The salary you hope for cannot be less than your lowest salary.';

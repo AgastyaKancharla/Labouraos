@@ -13,7 +13,7 @@ import { asTyped, t2, t2Join } from '../i18n';
 import { formatDateKey, formatDayIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { workPic } from '../pictures';
-import { Bar, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Tick, TileIcon, Txt, ic, type Tone } from '../ui';
+import { Bar, Btn, C, Card, Chip, Col, Header, Input, Li, List, NOTE_FG, Note, Pill, Row, Screen, Sec, Side, Tick, TileIcon, Txt, ic, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, useMyProfile } from './accountParts';
 import {
   NotLiveYet,
@@ -479,8 +479,10 @@ export default function LiveQ6Vacancy() {
           Only the owner can change or close this vacancy.
         </Txt>
       ) : null}
-      {canChange ? <Btn label="Change this vacancy" variant="line" onPress={startEdit} testID="q6-edit-open" /> : null}
-      {openish && v.canClose ? <Btn label="Close this vacancy" variant="lineDanger" onPress={askToClose} testID="q6-close-open" /> : null}
+      <Side>
+        {canChange ? <Btn label="Change this vacancy" variant="line" onPress={startEdit} testID="q6-edit-open" /> : null}
+        {openish && v.canClose ? <Btn label="Close this vacancy" variant="lineDanger" onPress={askToClose} testID="q6-close-open" /> : null}
+      </Side>
 
       <Sec title="People for this vacancy" />
       {v.pipeline.length === 0 ? (

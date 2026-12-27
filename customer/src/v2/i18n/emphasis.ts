@@ -54,6 +54,11 @@ export const EMPHASIS: readonly Row[] = [
   ["Do not pay again. It shows as paid here once our team finds it in Laboura's bank.", 'Do not pay again', 'दोबारा पेमेंट न करें', 'ಮತ್ತೆ ಪಾವತಿಸಬೇಡಿ'],
   ['The reward is only for a person who joins a job. A business lead has no reward today.', 'only for a person who joins a job', 'जो नौकरी शुरू करता है', 'ಕೆಲಸಕ್ಕೆ ಸೇರುವ ವ್ಯಕ್ತಿಗೆ ಮಾತ್ರ'],
   ['We have your request. Someone from our team will call you.', 'will call you', 'आपको कॉल करेगा', 'ನಿಮಗೆ ಕಾಲ್ ಮಾಡುತ್ತಾರೆ'],
+  ['18 and above only. Businesses never see your date of birth.', 'never see your date of birth', 'कभी नहीं देखते', 'ಎಂದೂ ನೋಡುವುದಿಲ್ಲ'],
+  ['Pick up to 3 that you do best.', 'up to 3', '3 तक', '3 ರವರೆಗೆ'],
+  ['To show you jobs near home. We never ask your house address.', 'never ask your house address', 'कभी नहीं मांगते', 'ಎಂದೂ ಕೇಳುವುದಿಲ್ಲ'],
+  ['Only your first name shows till an interview. Never your number.', 'Never your number', 'आपका नंबर कभी नहीं', 'ನಿಮ್ಮ ನಂಬರ್ ಎಂದಿಗೂ ಇಲ್ಲ'],
+  ['For our team. Workers never see your number.', 'never see your number', 'कभी नहीं देखते', 'ಎಂದೂ ನೋಡುವುದಿಲ್ಲ'],
 ];
 
 /** Strong words in the languages that have a file of their own (`more/`), by the English sentence. */
@@ -102,6 +107,11 @@ export const MORE_STRONG: Readonly<Record<string, readonly string[]>> = {
   "We keep only the last 4 digits of your Aadhaar number, never a picture of the card.": ["చివరి 4 అంకెలు మాత్రమే", "கடைசி 4 இலக்கங்களை மட்டும்", "അവസാന 4 അക്കങ്ങൾ മാത്രമേ"],
   "Looking at jobs and tapping Interested is free. You pay only when an interview is waiting for you.": ["ఇంటర్వ్యూ మీ కోసం ఆగి ఉన్నప్పుడే మీరు కడతారు", "ஒரு இன்டர்வியூ உங்களுக்காகக் காத்திருக்கும்போது மட்டுமே பணம் கட்டுவீர்கள்", "ഒരു ഇന്റർവ്യൂ നിങ്ങളെ കാത്തിരിക്കുമ്പോൾ മാത്രം പണം അടച്ചാൽ മതി"],
   "Looking at people and tapping Interested is free. You pay only after you and a person both say yes.": ["మీరు, ఒక వ్యక్తి ఇద్దరూ సరే అన్న తర్వాతే", "நீங்களும் ஒருவரும் ஆம் சொன்ன பிறகே", "നിങ്ങളും ഒരാളും സമ്മതിച്ച ശേഷം മാത്രം"],
+  "18 and above only. Businesses never see your date of birth.": ["ఎప్పుడూ కనిపించదు", "பார்க்கவே முடியாது", "ഒരിക്കലും കാണില്ല"],
+  "Pick up to 3 that you do best.": ["3 వరకు", "3 வரை", "3 എണ്ണം വരെ"],
+  "To show you jobs near home. We never ask your house address.": ["ఎప్పుడూ అడగం", "ஒருபோதும் கேட்க மாட்டோம்", "ഒരിക്കലും ചോദിക്കില്ല"],
+  "Only your first name shows till an interview. Never your number.": ["మీ నంబర్ ఎప్పుడూ కనిపించదు", "உங்கள் நம்பர் ஒருபோதும் தெரியாது", "നിങ്ങളുടെ നമ്പർ ഒരിക്കലുമില്ല"],
+  "For our team. Workers never see your number.": ["ఎప్పుడూ కనిపించదు", "பார்க்கவே முடியாது", "ഒരിക്കലും കാണില്ല"],
 };
 
 const BY_SENTENCE = new Map(EMPHASIS.map((row) => [row[0], [...row.slice(1), ...(MORE_STRONG[row[0]] ?? [])]]));

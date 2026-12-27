@@ -17,6 +17,7 @@ import { asTyped, t2, t2Join, tallScript } from '../i18n';
 import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav } from '../nav';
 import { Avatar, Between, Btn, C, Card, Col, Glass, Grid, Hero, ID_GRADIENT, ID_STRIPE, Icon, Logo, Pill, Row, Sec, Step, TileIcon, Txt, ic, idLook, tall, type Tone, Wordmark } from '../ui';
+import { wholeWords } from './jobSeekerForm';
 import { amountText } from './accountParts';
 import { RealMap } from './RealMap';
 import { alertText } from './alertText';
@@ -147,7 +148,8 @@ interface IdCardProps {
  * line on one row, so on a phone of 390 points or less "Not verified yet" is cut off; here the line wraps.
  */
 export function SeekerIdCard({ name, code, facts, verified, checking = false, hasPhoto, photoUrl, onPress }: IdCardProps) {
-  const where = facts.area && facts.travelKm ? t2('{area} · up to {n} km away', { area: facts.area, n: facts.travelKm }) : facts.area;
+  const far = wholeWords(facts.travelKm);
+  const where = facts.area && far ? [facts.area, far].join(' · ') : facts.area && facts.travelKm ? t2('{area} · up to {n} km away', { area: facts.area, n: facts.travelKm }) : facts.area;
   const chips = [facts.pay ? t2('Wants {pay}', { pay: facts.pay }) : null, [shiftName(facts.shift), facts.jobType].filter(Boolean).join(' · ') || null].filter((x): x is string => x !== null);
   const state = t2(verified ? 'VERIFIED' : checking ? 'ID being checked' : 'Not verified yet');
   const words = [name, state, facts.work, where, ...chips, facts.languages, code ? t2('Laboura ID {code}', { code }) : null, t2('Edit my details')].filter(Boolean).join('. ');
@@ -473,7 +475,7 @@ export function fitLines(job: SuitableJob, facts: SeekerFacts): string[] {
   return [
     same ? t2('This is your work: {work}', { work: t2(job.trade) }) : null,
     paysEnough(job, facts) && top !== null && facts.monthPaise !== null ? t2('It can pay the {amount} a month you want', { amount: rupees(facts.monthPaise) }) : null,
-    job.distanceKm !== null && facts.travelKm !== null && job.distanceKm <= facts.travelKm ? t2('It is within the {n} km you can go', { n: facts.travelKm }) : null,
+    job.distanceKm !== null && facts.travelKm !== null && job.distanceKm <= facts.travelKm ? (wholeWords(facts.travelKm) ? t2('It is inside where you can go') : t2('It is within the {n} km you can go', { n: facts.travelKm })) : null,
     job.shift !== null && job.shift !== 'any' && job.shift === facts.shift ? t2('It is the shift you want') : null,
   ].filter((line): line is string => line !== null);
 }

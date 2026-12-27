@@ -352,6 +352,43 @@ export function Grid({ cols = 2, gap = 10, fill = false, style, children }: BoxP
   );
 }
 
+/** A `Btn` inside `Side` fills its box, and a long word is made a little smaller instead of being broken. */
+const InSide = createContext(false);
+
+/**
+ * Small buttons and links side by side instead of one under the other: equal width and height, 2 by 2, the odd one out
+ * across the whole width. One under the other only with large letters or on a very narrow phone, where a word would break.
+ * A child that can draw nothing is left out by the caller, so no hole is left.
+ */
+export function Side({ children }: { children?: ReactNode }) {
+  const { width, fontScale } = useWindowDimensions();
+  const one = width < 340 || fontScale > 1.15;
+  const shown = Children.toArray(children);
+  if (shown.length === 0) return null;
+  return (
+    <InSide.Provider value>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -5 }}>
+        {shown.map((child, i) => (
+          <View key={isValidElement(child) ? child.key : i} style={{ width: one || (i === shown.length - 1 && shown.length % 2 === 1) ? '100%' : '50%', padding: 5 }}>
+            {child}
+          </View>
+        ))}
+      </View>
+    </InSide.Provider>
+  );
+}
+
+/** A small link as a light tile, for `Side`. */
+export function SideLink({ label, onPress, color = C.blue, testID }: { label: string; onPress: () => void; color?: string; testID?: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="link" testID={testID} style={({ pressed }) => [styles.sideLink, pressed ? { backgroundColor: C.soft } : null]}>
+      <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={[{ fontFamily: fonts.body600, fontSize: 14.5, lineHeight: 19, color, textAlign: 'center' }, tall(19)]}>
+        {t2(label)}
+      </Text>
+    </Pressable>
+  );
+}
+
 /** `.sw`: the thin Laboura stripe under a header. */
 export function Swoosh() {
   return (
@@ -853,6 +890,7 @@ export function Btn({ label, onPress, to, params, variant = 'primary', size, d, 
   const look = BTN[shape];
   const press = disabled ? undefined : (onPress ?? (to ? () => nav.go(to, params) : undefined));
   const small = size === 'sm';
+  const inSide = useContext(InSide);
   return (
     <Pressable
       onPress={press}
@@ -870,6 +908,7 @@ export function Btn({ label, onPress, to, params, variant = 'primary', size, d, 
         size === 'lg' ? { minHeight: 58 } : null,
         small ? { minHeight: 46, borderRadius: 13, paddingVertical: 6, paddingHorizontal: flex ? 8 : 14, alignSelf: block || flex ? 'stretch' : 'flex-start' } : null,
         variant === 'ghost' ? { minHeight: 44 } : null,
+        inSide ? { flexGrow: 1, alignSelf: 'stretch', paddingHorizontal: 10 } : null,
         flex ? { flex: 1 } : null,
         style,
       ]}
@@ -877,9 +916,9 @@ export function Btn({ label, onPress, to, params, variant = 'primary', size, d, 
       {d ? <Icon d={d} size={18} color={look.fg} /> : null}
       <Text
         // Two small buttons side by side: a long word is made a little smaller, never broken in the middle.
-        numberOfLines={small && flex ? 2 : undefined}
-        adjustsFontSizeToFit={small && flex}
-        minimumFontScale={small && flex ? 0.85 : undefined}
+        numberOfLines={inSide ? 3 : small && flex ? 2 : undefined}
+        adjustsFontSizeToFit={inSide || (small && flex)}
+        minimumFontScale={inSide || (small && flex) ? 0.85 : undefined}
         style={{ fontFamily: fonts.body700, fontSize: size === 'lg' ? 17 : small ? 15 : 16, color: look.fg, textAlign: 'center', flexShrink: 1 }}
       >
         {t2(label)}
@@ -1080,6 +1119,17 @@ export function Input({ label, value, onChangeText, placeholder, keyboardType, p
   );
 }
 
+/** An open drop-down: its choices as chips three in a row, on a soft card (owner, 28 Dec 2026). */
+function ChoiceBox({ children }: { children?: ReactNode }) {
+  return (
+    <View style={[{ backgroundColor: C.white, borderRadius: 18, padding: 10 }, SHADOW.card]}>
+      <Grid cols={3} gap={8}>
+        {children}
+      </Grid>
+    </View>
+  );
+}
+
 /** A `<select>` of the design: the picked value in a field; a tap shows the choices as chips under it. */
 export function Select({ label, options, value, onChange, open, onToggle, bad = false }: { bad?: Marked; label?: string; options: readonly string[]; value: string; onChange: (next: string) => void; open: boolean; onToggle: () => void }) {
   return (
@@ -1090,7 +1140,7 @@ export function Select({ label, options, value, onChange, open, onToggle, bad = 
         <Icon d="M6 9l6 6 6-6" size={18} color={C.grey} />
       </Pressable>
       {open ? (
-        <Row wrap gap={8}>
+        <ChoiceBox>
           {options.map((option) => (
             <Chip
               key={option}
@@ -1100,9 +1150,11 @@ export function Select({ label, options, value, onChange, open, onToggle, bad = 
                 onChange(option);
                 onToggle();
               }}
+              center
+              style={{ alignSelf: 'stretch', paddingHorizontal: 4 }}
             />
           ))}
-        </Row>
+        </ChoiceBox>
       ) : null}
     </Col>
   );
@@ -1111,11 +1163,11 @@ export function Select({ label, options, value, onChange, open, onToggle, bad = 
 /** The twelve months, three in a row over the whole page: under the Day, Month and Year boxes, not squeezed into the middle one. */
 export function MonthGrid({ months, value, onPick }: { months: readonly string[]; value: string; onPick: (month: string) => void }) {
   return (
-    <Grid cols={3} gap={8}>
+    <ChoiceBox>
       {months.map((month) => (
         <Chip key={month} label={month} on={month === value} onPress={() => onPick(month)} center style={{ alignSelf: 'stretch', paddingHorizontal: 4 }} />
       ))}
-    </Grid>
+    </ChoiceBox>
   );
 }
 
@@ -1511,6 +1563,7 @@ export function IdCard({ kind, verified, name, line1, line2, chips = [], foot, p
 }
 
 const styles = StyleSheet.create({
+  sideLink: { flexGrow: 1, minHeight: 48, borderRadius: 14, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 10, ...SHADOW.card },
   hd: { paddingTop: 8, paddingHorizontal: 18, paddingBottom: 16 },
   h1: { fontFamily: fonts.display700, fontSize: 22, lineHeight: 28, color: C.white },
   h1Beside: { flex: 1 },

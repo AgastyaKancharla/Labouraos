@@ -12,7 +12,7 @@ import { t2, t2Join } from '../i18n';
 import { formatStampIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import type { PicName } from '../pictures';
-import { Btn, Card, Col, Header, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, TileIcon, Txt, ic, type Tone } from '../ui';
+import { Btn, Card, Col, Header, Li, List, Note, NOTE_FG, Pill, Row, Screen, Sec, Side, TileIcon, Txt, ic, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
 import { CompanyHead, ResultHead } from './designForms';
 import { kindOf } from './LiveJ9Verify';
@@ -216,8 +216,10 @@ function Payments({ profile, kind }: { profile: ProfileSummary; kind: ProfileKin
 
       {data.paid.length > 0 || data.due.length > 0 ? <Company /> : null}
       {/* A business sees its first hire page only when the server has a payment for it: with paid interviews it pays under Hiring. */}
-      {kind === 'business' && !firstHire ? null : <Btn label={kind === 'business' ? 'See my first hire fee' : 'When do I pay?'} variant="line" onPress={() => nav.go('P1Pay', { for: kind })} testID="q1-fee" />}
-      <Btn label="Help with a payment" variant="ghost" onPress={() => nav.go('X2Help')} testID="q1-help" />
+      <Side>
+        {kind === 'business' && !firstHire ? null : <Btn label={kind === 'business' ? 'See my first hire fee' : 'When do I pay?'} variant="line" onPress={() => nav.go('P1Pay', { for: kind })} testID="q1-fee" />}
+        <Btn label="Help with a payment" variant="ghost" onPress={() => nav.go('X2Help')} testID="q1-help" />
+      </Side>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -9,7 +9,8 @@ import { areaFromLocation, roughPin } from '@/lib/areaFromLocation';
 import { useLater } from '@/lib/useLater';
 import { isPincode } from '@/lib/validate';
 import { t2 } from '../i18n';
-import { Btn, C, Card, Chip, Col, Icon, Input, Note, NOTE_FG, Row, Txt, ic } from '../ui';
+import { Pic } from '../pictures';
+import { Btn, C, Card, Chip, Col, Grid, Icon, Input, Note, NOTE_FG, Row, Txt, ic } from '../ui';
 import { SearchField } from './designForms';
 import { RealMap } from './RealMap';
 import { OwnPinButton } from './shopFinder';
@@ -46,6 +47,27 @@ interface PlacePickerProps {
   children?: ReactNode;
 }
 
+/** Most areas shown before anything is typed. */
+const AREAS_SHOWN = 8;
+
+/** How far apart two points are, only to put the list in order. */
+function away(from: Pin, area: Area): number {
+  return Math.hypot(area.latitude - from.latitude, (area.longitude - from.longitude) * Math.cos((from.latitude * Math.PI) / 180));
+}
+
+/** One area: a small picture of a place, its name, and the PIN code under it. */
+function AreaTile({ name, under, on = false, onPress, testID }: { name: string; under: string; on?: boolean; onPress: () => void; testID: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.tile, on ? styles.tileOn : null]} testID={testID}>
+      <Pic name="place" size={32} />
+      <Col style={{ flex: 1 }}>
+        <Txt v="small" w={600} size={14}>{name}</Txt>
+        <Txt v="cap" muted>{under}</Txt>
+      </Col>
+    </Pressable>
+  );
+}
+
 /** The point that stands for the picked place: the kept one, or the listed area's middle. */
 export function placePoint(areas: readonly Area[], value: PlaceValue): { latitude: number; longitude: number } | null {
   return value.pin ?? areas.find((a) => a.name === value.area) ?? null;
@@ -56,6 +78,8 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
   const [q, setQ] = useState('');
   const [locating, setLocating] = useState(false);
   const [note, setNote] = useState('');
+  /** Where "Use my location" found the person, to about a kilometre, when no area of ours matched it. */
+  const [located, setLocated] = useState<Pin | null>(null);
   const keep = (at: { latitude: number; longitude: number }): Pin => (exact ? { latitude: Number(at.latitude.toFixed(6)), longitude: Number(at.longitude.toFixed(6)) } : roughPin(at));
 
   const pick = (area: string, pincode: string, pin: Pin | null = null) => {
@@ -73,6 +97,7 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
       setNote(result.status === 'denied' ? 'Location is switched off for Laboura. Pick your area from the list.' : 'We could not find where you are. Pick your area from the list.');
       return;
     }
+    setLocated(roughPin(result.pin));
     const around = await api.placesAround(roughPin(result.pin)).catch(() => []);
     setLocating(false);
     // The server's own small areas first ("JP Nagar 8th Phase"), then what the phone calls the place.
@@ -110,7 +135,10 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
   };
 
   const low = q.trim().toLowerCase();
-  const listed = areas.filter((a) => !low || a.name.toLowerCase().includes(low) || a.pincode.includes(low)).slice(0, 40);
+  // Nearest first when we know where the person is, else the list's own order. A few tiles; typing shows the rest.
+  const here = value.pin ?? located;
+  const matching = areas.filter((a) => !low || a.name.toLowerCase().includes(low) || a.pincode.includes(low));
+  const listed = (here ? [...matching].sort((a, b) => away(here, a) - away(here, b)) : matching).slice(0, low ? 40 : AREAS_SHOWN);
   // An area that is in no list of the phone's own has its middle from the server's areas.
   const middle = placePoint(areas, { ...value, pin: null }) ?? (partsOf.data ?? []).find((place) => place.name.toLowerCase() === value.area.toLowerCase()) ?? null;
   const noMap = googlePin && config.data?.map?.google !== true;
@@ -161,33 +189,23 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
       ) : null}
       <SearchField label="Type your area" placeholder={value.area ? 'Not right? Type another area' : 'Type your area or PIN code'} value={q} onChangeText={setQ} bad={!value.area && tries} testID={`${testPrefix}-area-search`} />
       {low.length > 0 || !value.area ? (
-        <View style={styles.box}>
-          <ScrollView style={{ maxHeight: 320 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+        <Col gap={8}>
+          <Grid cols={2} gap={8}>
             {listed.map((a) => (
-              <Pressable key={`${a.name}-${a.pincode}`} onPress={() => pick(a.name, a.pincode)} accessibilityRole="button" accessibilityState={{ selected: a.name === value.area }} style={styles.row} testID={`${testPrefix}-area-${a.name}`}>
-                <Txt v="small" w={600} style={{ flex: 1 }}>{a.name}</Txt>
-                <Txt v="tiny" muted>{a.pincode}</Txt>
-              </Pressable>
+              <AreaTile key={`${a.name}-${a.pincode}`} name={a.name} under={a.pincode} on={a.name === value.area} onPress={() => pick(a.name, a.pincode)} testID={`${testPrefix}-area-${a.name}`} />
             ))}
             {more.map((place) => (
-              <Pressable key={`${place.name}-${place.city}-${place.latitude}`} onPress={() => void pickPlace(place)} accessibilityRole="button" style={styles.row} testID={`${testPrefix}-place-${place.name}`}>
-                <Txt v="small" w={600} style={{ flex: 1 }}>{place.name}</Txt>
-                <Txt v="tiny" muted>{place.city}</Txt>
-              </Pressable>
+              <AreaTile key={`${place.name}-${place.city}-${place.latitude}`} name={place.name} under={place.city} onPress={() => void pickPlace(place)} testID={`${testPrefix}-place-${place.name}`} />
             ))}
-            {own ? (
-              <Pressable onPress={() => pick(own, value.pincode, exact ? value.pin : null)} accessibilityRole="button" style={styles.own} testID={`${testPrefix}-area-own`}>
-                <Icon d={ic.plus} size={20} color={C.orangeText} />
-                <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}" as my area', { words: own })}</Txt>
-              </Pressable>
-            ) : null}
-            {listed.length === 0 && !own ? (
-              <View style={styles.row}>
-                <Txt v="small" muted>We do not have this area in our list yet. Pick the nearest one.</Txt>
-              </View>
-            ) : null}
-          </ScrollView>
-        </View>
+          </Grid>
+          {own ? (
+            <Pressable onPress={() => pick(own, value.pincode, exact ? value.pin : null)} accessibilityRole="button" style={styles.own} testID={`${testPrefix}-area-own`}>
+              <Icon d={ic.plus} size={20} color={C.orangeText} />
+              <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}" as my area', { words: own })}</Txt>
+            </Pressable>
+          ) : null}
+          {listed.length === 0 && !own ? <Txt v="small" muted>We do not have this area in our list yet. Pick the nearest one.</Txt> : null}
+        </Col>
       ) : null}
       {children}
     </>
@@ -195,7 +213,7 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
-  own: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
+  tile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 60, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 16, borderWidth: 2, borderColor: '#E3E9F5', backgroundColor: C.white },
+  tileOn: { borderColor: C.blue, backgroundColor: '#EAF2FF' },
+  own: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
 });

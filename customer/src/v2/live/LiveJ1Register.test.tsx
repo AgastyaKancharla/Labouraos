@@ -71,6 +71,12 @@ async function passAge() {
   await screen.findByTestId('j1-trade-Cook');
 }
 
+/** The travel control: + or − until it says this many km (it starts at 8). */
+async function setKm(km: number) {
+  const now = () => screen.getByTestId('j1-travel-slider').props.accessibilityValue.now as number;
+  while (now() !== km) await fireEvent.press(screen.getByLabelText(now() < km ? 'More distance' : 'Less distance'));
+}
+
 /** Every step answered up to the permission step (Cook, 5 years, BTM Layout, 10 km, ₹16,000 to ₹20,000 a month…). */
 async function fillToPermission() {
   await passAge();
@@ -80,7 +86,7 @@ async function fillToPermission() {
   await next();
   await fireEvent.press(screen.getByTestId('j1-area-BTM Layout'));
   await next();
-  await fireEvent.press(screen.getByText('10 km'));
+  await setKm(10);
   await next();
   await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '16000');
   await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '20000');
@@ -139,7 +145,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(screen.getByTestId('j1-area')).toHaveTextContent('BTM Layout');
     expect(screen.getByTestId('j1-pincode').props.value).toBe('560076');
     await next();
-    await fireEvent.press(screen.getByText('10 km'));
+    await setKm(10);
     await next();
     // Salary: typed in rupees, starts empty.
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('');
@@ -306,7 +312,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await next();
     await fireEvent.press(screen.getByTestId('j1-area-JP Nagar'));
     await next();
-    await fireEvent.press(screen.getByText('5 km'));
+    await setKm(5);
     await next();
     await fireEvent.press(screen.getByLabelText('Raise: Least pay you will accept'));
     expect(screen.getByTestId('j1-salary-min').props.value).toBe('16000');
@@ -354,10 +360,19 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(screen.getByTestId('j1-area')).toHaveTextContent('BTM Layout 2nd Stage');
     expect(screen.getByTestId('j1-pincode').props.value).toBe('560076');
     await next();
-    await fireEvent.press(screen.getByText('3 km'));
+    await setKm(3);
     expect(await screen.findByTestId('j1-covers')).toHaveTextContent('Covers 1 areaJayanagar');
-    await fireEvent.press(screen.getByText('5 km'));
+    await setKm(5);
     expect(screen.getByTestId('j1-covers')).toHaveTextContent('Covers 2 areasJayanagar · Koramangala1 more areas than 3 km');
+    // The whole city and the whole State; the slider also answers a screen reader.
+    await fireEvent.press(screen.getByText('Whole Bengaluru'));
+    expect(screen.getByTestId('j1-travel-km')).toHaveTextContent('Whole Bengaluru');
+    expect(screen.getByTestId('j1-covers')).toHaveTextContent('Covers 3 areasJayanagar · Koramangala · Hebbal');
+    await fireEvent.press(screen.getByText('Whole Karnataka', { exact: true }));
+    expect(screen.getByTestId('j1-covers')).toHaveTextContent('We look for jobs anywhere in Karnataka.');
+    expect(screen.queryByTestId('j1-travel-map')).toBeNull();
+    await fireEvent(screen.getByTestId('j1-travel-slider'), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(screen.getByTestId('j1-travel-km')).toHaveTextContent('30 km');
   });
 
   it('every language: more than the common ten, found by another name, or typed', async () => {
@@ -394,7 +409,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await fireEvent.press(screen.getByTestId('j1-locate'));
     expect(await screen.findByTestId('j1-area')).toHaveTextContent('BTM Layout');
     await next();
-    await fireEvent.press(screen.getByText('5 km'));
+    await setKm(5);
     await next();
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '16000');
     await fireEvent.changeText(screen.getByTestId('j1-salary-max'), '18000');
@@ -487,9 +502,9 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     expect(screen.getByTestId('j1-area-search-red')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('j1-area-JP Nagar'));
     await next();
-    await next(); // no distance picked
-    expect(screen.getByTestId('j1-travel-red')).toBeTruthy();
-    await fireEvent.press(screen.getByText('3 km'));
+    // The distance starts at 8 km, so this step never has a missing answer.
+    expect(screen.getByTestId('j1-travel-km')).toHaveTextContent('8 km');
+    await setKm(3);
     await next();
     // The salary he hopes for cannot be below the lowest one.
     await fireEvent.changeText(screen.getByTestId('j1-salary-min'), '20000');

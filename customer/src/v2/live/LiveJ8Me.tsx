@@ -19,7 +19,7 @@ import { workPic, type PicName } from '../pictures';
 import { Avatar, Bar, Between, Btn, C, Card, Col, Header, Icon, Li, List, Note, Pill, Row, Screen, Sec, Tabs, TileIcon, Txt, ic, type Tone } from '../ui';
 import { OtherProfiles, amountText } from './accountParts';
 import { RowIcon } from './designVisits';
-import { maskedPhone, plainError, useMyJobSeeker } from './jobSeekerForm';
+import { maskedPhone, plainError, useMyJobSeeker, wholeWords } from './jobSeekerForm';
 import { stepsLeft } from './journeyParts';
 import { LanguageRow } from './LanguageRow';
 import { paymentWords } from './paymentWords';
@@ -85,7 +85,7 @@ export function detailRows(details: ProfileDetails | undefined, todayKey: string
   };
   const born = text(v.dateOfBirth);
   const from = text(v.availableFrom);
-  const km = typeof v.travelDistanceKm === 'number' && v.travelDistanceKm > 0 ? t2('up to {n} km', { n: v.travelDistanceKm }) : null;
+  const km = typeof v.travelDistanceKm === 'number' && v.travelDistanceKm > 0 ? (wholeWords(v.travelDistanceKm) ?? t2('up to {n} km', { n: v.travelDistanceKm })) : null;
   const spoken = Array.isArray(v.spokenLanguages) ? (v.spokenLanguages as unknown[]).filter((x): x is string => typeof x === 'string') : [];
   const rows: (Omit<DetailRow, 'value'> & { value: string | null })[] = [
     { key: 'name', label: 'Full name', value: text(v.name) ? asTyped(text(v.name) ?? '') : null, d: ic.user },

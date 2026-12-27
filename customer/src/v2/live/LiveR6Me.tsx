@@ -8,7 +8,7 @@ import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { asTyped, t2 } from '../i18n';
 import { useNav } from '../nav';
-import { Avatar, Btn, C, Card, Header, Li, List, Pill, Row, Screen, Sec, Tabs, Tile, TileIcon, Txt } from '../ui';
+import { Avatar, Btn, C, Card, Header, Li, List, Pill, Row, Screen, Sec, Side, SideLink, Tabs, Tile, TileIcon, Txt } from '../ui';
 import { ErrorBody, LoadingBody, OtherProfiles, maskedMobile, useMyProfile } from './accountParts';
 import { OFFICE_HOURS, usePartnerDetails } from './designPartner';
 import { LanguageRow } from './LanguageRow';
@@ -136,10 +136,10 @@ export default function LiveR6Me() {
           </List>
           <OtherProfiles current={profile} />
 
-          <Txt v="link" center color={C.redText} onPress={() => nav.go('X3Delete')} style={{ paddingVertical: 12 }} testID="r6-me-delete">
-            Delete my account
-          </Txt>
-          <Btn label={leaving ? 'Logging out…' : 'Log out'} variant={leaving ? 'dis' : 'line'} onPress={leaving ? undefined : () => void logOut()} testID="r6-me-logout" />
+          <Side>
+            <SideLink label="Delete my account" color={C.redText} onPress={() => nav.go('X3Delete')} testID="r6-me-delete" />
+            <Btn label={leaving ? 'Logging out…' : 'Log out'} variant={leaving ? 'dis' : 'line'} onPress={leaving ? undefined : () => void logOut()} testID="r6-me-logout" />
+          </Side>
         </>
       ) : null}
     </Screen>

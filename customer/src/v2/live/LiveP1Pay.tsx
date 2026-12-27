@@ -11,7 +11,7 @@ import { t2 } from '../i18n';
 import { formatDateKey, formatDayIst, formatTimeIst } from '../i18n/format';
 import { rich } from '../i18n/rich';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Col, DL, Header, Icon, Li, List, Note, NOTE_FG, Pill, Row, Screen, Txt, ic, type Tone } from '../ui';
+import { Between, Btn, C, Card, Col, DL, Header, Icon, Li, List, Note, NOTE_FG, Pill, Row, Screen, Side, Txt, ic, type Tone } from '../ui';
 import { ErrorBody, LoadingBody, PAY_OFF_TEXT, amountText, isBusinessOwner, useMyProfile } from './accountParts';
 import { bizProblem } from './bizParts';
 import { Numbered, PayingTo, ResultHead } from './designForms';
@@ -47,15 +47,20 @@ interface PayPageProps {
   /** Whose money it is: shown over a real payment. */
   payer?: ProfileSummary;
   children?: ReactNode;
+  /** The page's own small button, to stand beside "Help". */
+  second?: ReactNode;
 }
 
-function PayPage({ title, sub, payer, children }: PayPageProps) {
+function PayPage({ title, sub, payer, children, second }: PayPageProps) {
   const nav = useNav();
   return (
     <Screen testID="p1-pay-live" header={<Header back title={title} sub={sub} />}>
       {payer ? <PayingFor name={payer.displayName} code={payer.code} /> : null}
       {children}
-      <Btn label="Help" variant="line" onPress={() => nav.go('X2Help')} testID="p1-help" />
+      <Side>
+        {second}
+        <Btn label="Help" variant="line" onPress={() => nav.go('X2Help')} testID="p1-help" />
+      </Side>
     </Screen>
   );
 }
@@ -69,6 +74,11 @@ function PayOff() {
       </Txt>
     </Note>
   );
+}
+
+function PaymentsButton({ kind }: { kind: ProfileKind }) {
+  const nav = useNav();
+  return <Btn label="See my payments" variant="line" onPress={() => nav.replace('Q1Payment', { for: kind })} testID="p1-list" />;
 }
 
 /** The server has asked for nothing: said calmly, with when a payment comes. `feePaise`: the server's interview fee. */
@@ -112,7 +122,6 @@ function NothingDue({ kind, feePaise = 0, children }: { kind: 'job_seeker' | 'bu
       <Col gap={10}>
         {children}
         {meetings ? <Btn label={seeker ? 'See jobs' : 'Go to Interviews'} onPress={() => nav.go(seeker ? 'J3Jobs' : 'B5Hiring')} testID="p1-look" /> : null}
-        <Btn label="See my payments" variant="line" onPress={() => nav.replace('Q1Payment', { for: kind })} testID="p1-list" />
       </Col>
     </>
   );
@@ -207,7 +216,7 @@ function JobSeekerPage({ profile, payId }: { profile: ProfileSummary; payId: str
     const failed = [asked, matches].filter((q) => q.isError);
     if (failed.length > 0) return <PayPage title="Payments"><ErrorBody error={failed[0]?.error} onRetry={() => failed.forEach((q) => void q.refetch())} /></PayPage>;
     return (
-      <PayPage title="Payments">
+      <PayPage title="Payments" second={<PaymentsButton kind="job_seeker" />}>
         <NothingDue kind="job_seeker" feePaise={amountPaise} />
       </PayPage>
     );
@@ -235,13 +244,15 @@ function JobSeekerPage({ profile, payId }: { profile: ProfileSummary; payId: str
     );
   }
   return (
-    <PayPage title="Confirm your interview" sub={status === 'not_paid' && amount ? t2('Pay once · {amount}, GST included', { amount }) : undefined} payer={profile}>
+    <PayPage
+      title="Confirm your interview"
+      sub={status === 'not_paid' && amount ? t2('Pay once · {amount}, GST included', { amount }) : undefined}
+      payer={profile}
+      second={status === 'confirming' && token === null ? <Btn label={home.isFetching ? 'Checking…' : 'Check again'} variant="line" disabled={home.isFetching} onPress={() => void home.refetch()} testID="p1-check" /> : null}
+    >
       {card}
       {status === 'confirming' && token === null ? (
-        <>
-          <ResultHead tone="wait" d={ic.clock} title="Our team is checking your payment" body="Do not pay again. It shows as paid here once our team finds it in Laboura's bank." />
-          <Btn label={home.isFetching ? 'Checking…' : 'Check again'} variant="line" disabled={home.isFetching} onPress={() => void home.refetch()} testID="p1-check" />
-        </>
+        <ResultHead tone="wait" d={ic.clock} title="Our team is checking your payment" body="Do not pay again. It shows as paid here once our team finds it in Laboura's bank." />
       ) : null}
       {status === 'not_paid' ? <AboutTheFee home={js} /> : null}
       {status === 'not_paid' && pay === 'on' ? (
@@ -286,24 +297,22 @@ function OnePayment({ profile, kind, payId }: { profile: ProfileSummary; kind: P
   const matches = useQuery({ queryKey: meetingQueryKeys.matches(profileId), queryFn: () => api.matches(profileId), enabled: forPosition, refetchOnMount: 'always' });
   const plans = new Set(matches.data?.flatMap((m) => (m.meeting?.position && !m.meeting.position.paid && m.meeting.position.totalPaise === asked?.amountPaise ? [m.meeting.position.plan] : [])));
   const plan = plans.size === 1 ? [...plans][0] : undefined;
-  const toList = <Btn label="See my payments" variant="line" onPress={() => nav.replace('Q1Payment', { for: kind })} testID="p1-list" />;
+  const toList = <PaymentsButton kind={kind} />;
   if (!list.data) return <PayPage title="Your payment">{list.isError ? <ErrorBody error={list.error} onRetry={() => void list.refetch()} /> : <LoadingBody />}</PayPage>;
   const due: Due | undefined = list.data.due.find((d) => d.id === payId);
   const paid = list.data.paid.find((p) => p.id === payId);
   if (paid) {
     return (
-      <PayPage title="Your payment" payer={profile}>
+      <PayPage title="Your payment" payer={profile} second={toList}>
         <ResultHead tone="ok" d={ic.check} title={t2('Paid {amount}', { amount: amountText(paid.amountPaise) })} body="Your receipt is under My payments." />
         <PayingTo title={paymentWords(paid.kind)} amount={amountText(paid.amountPaise)} pill="Paid" tone="green" testID="p1-fee" />
-        {toList}
       </PayPage>
     );
   }
   if (!due) {
     return (
-      <PayPage title="Your payment">
+      <PayPage title="Your payment" second={toList}>
         <ResultHead tone="ok" d={ic.check} title="Nothing to pay now" body="This payment is not waiting any more. Do not pay for it." testID="p1-gone" />
-        {toList}
       </PayPage>
     );
   }
@@ -499,7 +508,7 @@ function BusinessFee({ profile }: { profile: ProfileSummary }) {
   if (standing !== 'paid' && !open) {
     if (standing === 'due' && asks.isLoading) return <PayPage title="Payments"><LoadingBody /></PayPage>;
     return (
-      <PayPage title="Payments">
+      <PayPage title="Payments" second={<PaymentsButton kind="business" />}>
         <NothingDue kind="business">
           {standing === 'sign_first' ? <Btn label="Photos and agreement" variant="sec2" onPress={() => nav.go('J9Verify', { for: 'business' })} testID="p1-sign" /> : null}
         </NothingDue>

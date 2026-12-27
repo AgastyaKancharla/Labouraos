@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -19,7 +19,7 @@ import { emptyBusiness, emptyStaffRow, staffTradeName, toBusinessForm, type Busi
 import { EXPERIENCE_NEEDED, businessTypeChoices } from '@/screens/shared/choices';
 import { asTyped, t2 } from '../i18n';
 import { rich } from '../i18n/rich';
-import { CHOICE_PIC, Pic, workPic } from '../pictures';
+import { CHOICE_PIC, Pic, kindPic, workPic } from '../pictures';
 import { useNav } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, Need, Note, NOTE_FG, Row, Screen, Stepper, Tick, TickMissing, Txt, ic } from '../ui';
 import {
@@ -40,7 +40,7 @@ import { PlacePicker } from './placePicker';
 import { ShopFinder } from './shopFinder';
 import { HOME_SCREEN } from './liveScreens';
 import { useMeetingsOn } from './payParts';
-import { findWork, WorkList } from './workSearch';
+import { findWork, TileGroups, WorkList } from './workSearch';
 
 /**
  * Business sign-up, connected to Laboura's server (POST /me/register/business). The steps and the look are the
@@ -54,7 +54,7 @@ const TITLES = ['What is your name?', 'Tell us about your business', 'Where is i
 
 /** One line under each question: why Laboura asks it. */
 const WHYS: readonly string[] = [
-  'So our team knows who to talk to. Workers never see your number.',
+  'For our team. Workers never see your number.',
   'Workers want to know what kind of place it is.',
   'Workers see only the area until an interview is fixed.',
   'Tell us once. We look for people who fit.',
@@ -194,16 +194,6 @@ interface Done {
   staffSent: number;
   /** All of them are open already (the server's own word). */
   opened: number;
-}
-
-/** One row of the open list. */
-function ListRow({ label, on = false, onPress }: { label: string; on?: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.listRow, on ? { backgroundColor: C.blue100 } : null]}>
-      <Txt v="small" w={600} style={{ flex: 1 }}>{label}</Txt>
-      {on ? <Icon d={ic.check} size={18} color={C.blue} sw={3} /> : null}
-    </Pressable>
-  );
 }
 
 /** The kinds the form offers: the server's own list (never a household); an older server sends none, so the old form's list. */
@@ -573,28 +563,16 @@ export default function LiveB1Register() {
               <SearchField label="What kind of business?" placeholder="Type it: restaurant, shop, hospital…" value={kindQ} onChangeText={setKindQ} bad={!draft.businessType && tries} testID="b1-kind-search" />
               {showKindList ? (
                 <>
-                  <View style={styles.listBox}>
-                    <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
-                      {kindHits.map((g) => (
-                        <View key={g.key}>
-                          {g.label ? (
-                            <View style={styles.listHead}>
-                              <Txt v="cap" w={700} muted>{g.label}</Txt>
-                            </View>
-                          ) : null}
-                          {g.types.map((k) => (
-                            <ListRow key={k.value} label={k.label} onPress={() => pickKind(k.value)} />
-                          ))}
-                        </View>
-                      ))}
-                      {kindHits.length === 0 && otherOffered && kindQq.length > 1 ? (
-                        <Pressable onPress={takeTypedKind} accessibilityRole="button" style={styles.addRow} testID="b1-kind-typed">
-                          <Icon d={ic.plus} size={20} color={C.orangeText} />
-                          <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}"', { words: kindQ.trim() })}</Txt>
-                        </Pressable>
-                      ) : null}
-                    </ScrollView>
-                  </View>
+                  <TileGroups
+                    groups={kindHits.map((g) => ({ key: g.key, label: g.label, items: g.types.map((k) => ({ key: k.value, label: k.label, pic: kindPic(k.value), testID: `b1-kind-${k.value}` })) }))}
+                    onPick={pickKind}
+                  />
+                  {kindHits.length === 0 && otherOffered && kindQq.length > 1 ? (
+                    <Pressable onPress={takeTypedKind} accessibilityRole="button" style={styles.addRow} testID="b1-kind-typed">
+                      <Icon d={ic.plus} size={20} color={C.orangeText} />
+                      <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}"', { words: kindQ.trim() })}</Txt>
+                    </Pressable>
+                  ) : null}
                   {kindTiles.length > 0 ? (
                     <Btn
                       variant="line"
@@ -783,9 +761,6 @@ export default function LiveB1Register() {
 }
 
 const styles = StyleSheet.create({
-  listBox: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
-  listHead: { backgroundColor: C.page, paddingVertical: 6, paddingHorizontal: 14 },
-  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
   chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, backgroundColor: C.blue, maxWidth: '100%' },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
 });

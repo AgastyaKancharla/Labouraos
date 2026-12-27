@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
@@ -10,7 +10,7 @@ import { callUrl, emailUrl, openUrl, useSupport } from '@/screens/shared/useSupp
 import { t2 } from '../i18n';
 import { formatDayIst, formatShiftTime, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
-import { Between, Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Tabs, TileIcon, Txt, ic, type Tone } from '../ui';
+import { Between, Btn, C, Card, Chip, Col, Header, Icon, Li, List, NOTE_FG, Note, Panel, Pill, Row, Screen, Sec, Seg, Sheet, Side, Tabs, TileIcon, Txt, ic, type Tone } from '../ui';
 import { Pic } from '../pictures';
 import { CompanyCard } from './accountParts';
 import { OFFICE_HOURS, officeOpen } from './designPartner';
@@ -254,35 +254,24 @@ export default function LiveX2Help() {
             <Txt v="h2" numberOfLines={1} style={{ letterSpacing: 1, flexShrink: 0 }} testID="x2-code">{code}</Txt>
           </Panel>
         ) : null}
-        {phone || email ? (
-          <List>
-            {phone ? (
-              <Li
-                left={
-                  <Pic name="phone" size={40} />
-                }
-                title="Call Laboura"
-                sub={phone}
-                right={<Btn label="Call" variant="line" size="sm" onPress={() => openUrl(callUrl(phone))} testID="x2-call" />}
-                last={!email}
-                testID="x2-phone"
-              />
-            ) : null}
-            {email ? (
-              <Li
-                left={
-                  <Pic name="mail" size={40} />
-                }
-                right={<Btn label="Email" variant="line" size="sm" onPress={() => openUrl(emailUrl(email, code ? `Help · ${code}` : 'Help'))} testID="x2-email" />}
-                last
-                testID="x2-mail"
-              >
-                <Txt v="small" w={700}>Email Laboura</Txt>
-                <Txt v="tiny" muted fit>{email}</Txt>
-              </Li>
-            ) : null}
-          </List>
-        ) : null}
+        <Side>
+          {phone ? (
+            <View style={styles.contact} testID="x2-phone">
+              <Pic name="phone" size={40} />
+              <Txt v="small" w={700} center>Call Laboura</Txt>
+              <Txt v="tiny" muted center fit>{phone}</Txt>
+              <Btn label="Call" variant="line" size="sm" block onPress={() => openUrl(callUrl(phone))} testID="x2-call" />
+            </View>
+          ) : null}
+          {email ? (
+            <View style={styles.contact} testID="x2-mail">
+              <Pic name="mail" size={40} />
+              <Txt v="small" w={700} center>Email Laboura</Txt>
+              <Txt v="tiny" muted center fit>{email}</Txt>
+              <Btn label="Email" variant="line" size="sm" block onPress={() => openUrl(emailUrl(email, code ? `Help · ${code}` : 'Help'))} testID="x2-email" />
+            </View>
+          ) : null}
+        </Side>
 
         {waiting ? (
           <Note tone="info">
@@ -359,6 +348,7 @@ export default function LiveX2Help() {
 }
 
 const styles = StyleSheet.create({
+  contact: { flexGrow: 1, alignItems: 'center', gap: 4, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.white },
   shrink: { flexShrink: 1 },
   faq: { paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.sep, minHeight: 60, justifyContent: 'center', backgroundColor: C.white },
   faqQ: { flex: 1, paddingRight: 10 },

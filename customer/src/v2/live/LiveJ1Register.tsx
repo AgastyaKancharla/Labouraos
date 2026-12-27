@@ -26,12 +26,16 @@ import { Between, Btn, C, Card, Chip, Col, Grid, Header, Icon, Input, MonthGrid,
 import { PlacePicker } from './placePicker';
 import { RealMap } from './RealMap';
 import { AskForCall, RegisteredBefore } from './accountParts';
-import { ALL_PICTURE, PictureTile, SalaryCard, SearchField, SeekerIdCard, WORK_PICTURES, pictured, type SeekerCard } from './designForms';
+import { ALL_PICTURE, PictureTile, SalaryCard, SearchField, SeekerIdCard, TravelPicker, WORK_PICTURES, pictured, type SeekerCard } from './designForms';
 import {
   MONTHS,
   STARTS,
   STEP,
   TRAVEL_KM,
+  TRAVEL_START_KM,
+  WHOLE_KARNATAKA_KM,
+  nearBengaluru,
+  wholeWords,
   addOwnTrade,
   dobKey,
   dobParts,
@@ -71,22 +75,21 @@ const TITLES = ['When were you born?', 'What work do you do?', 'How long have yo
 
 /** One line under each question: why Laboura asks it (owner, 26 Dec 2026: the pages must give trust, not only ask). */
 const WHYS: readonly (string | undefined)[] = [
-  'Our jobs are for people 18 and above. Businesses never see your date of birth.',
-  'Pick what you do best, up to 3. We look for jobs in that work.',
+  '18 and above only. Businesses never see your date of birth.',
+  'Pick up to 3 that you do best.',
   'New to it? That is fine too.',
-  'So we can find work near you. We never ask for your house address.',
+  'To show you jobs near home. We never ask your house address.',
   'We look for jobs inside this distance.',
-  'Stay in the range businesses pay, and you get a job sooner.',
+  'Usual pay gets you a job sooner.',
   'Pick what fits your day.',
-  'Businesses see only your first name until an interview is fixed. They never see your number.',
-  'It helps us find a place where you can talk easily.',
-  'What you typed is still only on this phone. It is sent when you tap Join.',
+  'Only your first name shows till an interview. Never your number.',
+  'So you work where you can talk easily.',
+  'Still only on your phone. It is sent when you tap Join.',
 ];
 
 /** The tick for the terms, apart from the permissions: it is not sent as one. */
 const TERMS_TICK = 'laboura_terms';
 
-const DISTANCES = TRAVEL_KM.map((km) => `${km} km`);
 const SHIFTS: readonly (readonly [label: string, sub: string, value: Shift])[] = [
   ['Day', 'Same day hours', 'day'],
   ['Night', 'Same night hours', 'night'],
@@ -252,6 +255,10 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 
   // ---------------------------------------------------------------- step 4: how far
 
+  // The control starts at 8 km, and that is the answer until another is picked.
+  useEffect(() => {
+    if (step === STEP.travel && draft.travelKm === null) setDraft((d) => ({ ...d, travelKm: d.travelKm ?? TRAVEL_START_KM }));
+  }, [step, draft.travelKm, setDraft]);
   const from = areaPin ? roughPin(areaPin) : null;
   const around = useQuery({
     queryKey: queryKeys.placesAround(from?.latitude ?? 0, from?.longitude ?? 0),
@@ -262,12 +269,13 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
   /** What the chosen distance reaches: the areas by name, nearest first, and how many more than one step less. */
   const covered = (() => {
     const km = draft.travelKm;
+    if (km === WHOLE_KARNATAKA_KM) return null;
     const all = (around.data ?? []).filter((place) => place.name.toLowerCase() !== draft.area.toLowerCase());
     if (km === null || all.length === 0) return null;
     const names = all.filter((place) => place.km <= km).map((place) => place.name);
     if (names.length === 0) return null;
     const before = [...TRAVEL_KM].reverse().find((less) => less < km) ?? 0;
-    const added = before > 0 ? all.filter((place) => place.km > before && place.km <= km).map((place) => place.name) : [];
+    const added = before > 0 && !wholeWords(km) ? all.filter((place) => place.km > before && place.km <= km).map((place) => place.name) : [];
     // The furthest ones say most about the choice: some near, some at the edge.
     const show = names.length <= 12 ? names : [...names.slice(0, 6), ...names.slice(-6)];
     return { names, added: added.length, before, words: show.join(' · ') };
@@ -561,9 +569,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
                     </Pressable>
                   ) : null}
                   {shownTrades.length === 0 && !canAddOwn ? (
-                    <View style={styles.listRow}>
-                      <Txt v="small" muted>No work with this name. Type a little more to add your own.</Txt>
-                    </View>
+                    <Txt v="small" muted>No work with this name. Type a little more to add your own.</Txt>
                   ) : null}
               </WorkList>
               {workTiles.length > 0 ? (
@@ -647,13 +653,16 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             </Txt>
           </Row>
           <Need on={bad('travel')} testID="j1-travel-red">
-            <Grid cols={3} gap={8}>
-              {DISTANCES.map((label) => (
-                <Chip key={label} label={label} on={label === `${draft.travelKm} km`} onPress={() => set('travelKm', Number.parseInt(label, 10))} center style={{ alignSelf: 'stretch' }} />
-              ))}
-            </Grid>
+            <TravelPicker km={draft.travelKm ?? TRAVEL_START_KM} onChange={(km) => set('travelKm', km)} bengaluru={nearBengaluru(areaPin)} testID="j1-travel" />
           </Need>
-          {areaPin ? <RealMap at={{ latitude: areaPin.latitude, longitude: areaPin.longitude }} km={draft.travelKm ?? 1} height={250} label={t2('Map of {area}', { area: draft.area })} testID="j1-travel-map" /> : null}
+          {/* A circle over the whole State says nothing on a map this small: words instead. */}
+          {draft.travelKm === WHOLE_KARNATAKA_KM ? (
+            <Card variant="soft" testID="j1-covers">
+              <Txt v="h2">We look for jobs anywhere in Karnataka.</Txt>
+            </Card>
+          ) : areaPin ? (
+            <RealMap at={{ latitude: areaPin.latitude, longitude: areaPin.longitude }} km={draft.travelKm ?? TRAVEL_START_KM} height={250} label={t2('Map of {area}', { area: draft.area })} testID="j1-travel-map" />
+          ) : null}
           {covered ? (
             <Card variant="soft" gap={6} testID="j1-covers">
               <Txt v="h2">{covered.names.length === 1 ? t2('Covers 1 area') : t2('Covers {n} areas', { n: covered.names.length })}</Txt>
@@ -823,8 +832,6 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
 }
 
 const styles = StyleSheet.create({
-  listBox: { borderWidth: 1.5, borderColor: C.blueLine, borderRadius: 16, backgroundColor: C.white, overflow: 'hidden' },
-  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.page, backgroundColor: C.white },
   chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.blue, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 14, maxWidth: '100%' },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: C.orange100 },
 });

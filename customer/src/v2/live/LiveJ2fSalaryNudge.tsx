@@ -31,10 +31,10 @@ import { CHOICE_PIC } from '../pictures';
 import { useNav, useParams } from '../nav';
 import { Between, Btn, C, Card, Chip, Col, Header, Icon, Input, MonthGrid, Note, NOTE_FG, Pill, Row, Screen, Seg, Select, Stepper, Tick, TileIcon, Txt, ic } from '../ui';
 import { AreaPicker, ErrorBody, LoadingBody, serverKindGroups, useMyProfile, type KindOption } from './accountParts';
-import { SalaryCard } from './designForms';
+import { SalaryCard, TravelPicker } from './designForms';
 import { COMMON_LANGUAGES } from '../data/languages';
 import { LanguagePicker } from './LanguagePicker';
-import { MONTHS, STARTS, TRAVEL_KM, dobKey, dobParts, dobUsable, paiseOf, plainError, rupeesTyped, startChoiceOf, startDate, toggleTrade, tradeLabel } from './jobSeekerForm';
+import { MONTHS, STARTS, dobKey, dobParts, dobUsable, distanceWords, nearBengaluru, paiseOf, plainError, rupeesTyped, startChoiceOf, startDate, toggleTrade, tradeLabel } from './jobSeekerForm';
 import { kindOf } from './LiveJ9Verify';
 
 /**
@@ -137,7 +137,6 @@ const DAYS = options([['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'T
 const ROLES = options([['shop_owner', 'Shop owner'], ['shop_staff', 'Shop staff'], ['auto_driver', 'Auto or cab driver'], ['security_guard', 'Security guard'], ['existing_worker', 'Working person'], ['other', 'Other']]);
 /** The English names the server keeps (the sign-up's list). */
 const LANGUAGES = options([...COMMON_LANGUAGES].map((name) => [name, name] as const));
-const TRAVEL = options([...new Set([2, ...TRAVEL_KM, 30])].sort((a, b) => a - b).map((km) => [String(km), `${km} km`] as const));
 /** The picture beside the title of each part. */
 const SECTION_ICON: Partial<Record<MessageKey, string>> = {
   'jobSeeker.sectionYou': ic.user,
@@ -160,8 +159,6 @@ function choicesOf(set: ChoiceSet | undefined, lists: FormOptions): KindOption[]
   switch (set) {
     case 'area':
       return lists.areas.map((a) => ({ value: a.name, label: a.name }));
-    case 'travel':
-      return TRAVEL;
     case 'shift':
       return SHIFTS;
     case 'jobType':
@@ -205,6 +202,7 @@ function shownValue(f: FieldSpec, draft: Draft, lists: FormOptions): string {
   if (f.type === 'money') return typeof value === 'number' ? rupees(value) : none;
   if (f.type === 'date') return formatDateKey(String(value));
   if (f.type === 'time') return formatClock(String(value));
+  if (f.choices === 'travel') return distanceWords(Number(value));
   const choices = f.type === 'gender' ? GENDERS : f.type === 'period' ? PERIODS : choicesOf(f.choices, lists);
   const word = (v: string) => choices.find((c) => c.value === v)?.label ?? (choices.length > 0 ? readable(v) : v);
   if (Array.isArray(value)) return t2Join(listOf(value).map(word)) || none;
@@ -644,8 +642,16 @@ function EditForm({ profileId, details, lists, first, reload }: { profileId: str
       case 'select': {
         const now = value === null || value === undefined ? '' : String(value);
         const saved = base[f.key] === null || base[f.key] === undefined ? '' : String(base[f.key]);
-        const choices = withSaved(choicesOf(f.choices, lists), [saved]).map((c) => (f.choices === 'travel' && c.value === saved ? { value: saved, label: `${saved} km` } : c));
-        return <Choices label={label} choices={choices} values={[now]} onPick={(next) => set(f.key, f.choices === 'travel' ? Number(next) : next)} pictured={f.choices === 'shift' || f.choices === 'jobType'} />;
+        if (f.choices === 'travel') {
+          const home = (draft.pin as { latitude: number; longitude: number } | null | undefined) ?? lists.areas.find((a) => a.name === draft.locality) ?? null;
+          return (
+            <Col gap={6}>
+              <Txt v="lbl">{label}</Txt>
+              <TravelPicker km={typeof value === 'number' ? value : null} onChange={(next) => set(f.key, next)} bengaluru={nearBengaluru(home)} testID={testID} />
+            </Col>
+          );
+        }
+        return <Choices label={label} choices={withSaved(choicesOf(f.choices, lists), [saved])} values={[now]} onPick={(next) => set(f.key, next)} pictured={f.choices === 'shift' || f.choices === 'jobType'} />;
       }
       case 'trades':
         return <TradesField rows={rowsOf(draft)} works={lists.trades} onChange={(rows) => set('trades', rows)} />;

@@ -18,7 +18,7 @@ import { t2 } from '../i18n';
 import { formatDayIst, formatTimeIst } from '../i18n/format';
 import { useNav, useParams } from '../nav';
 import { useV2, type V2State } from '../store';
-import { Avatar, Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, SHADOW, SHORT_PHONE, Screen, Tick, TileIcon, Txt, ic } from '../ui';
+import { Avatar, Btn, C, Card, Col, Grid, Header, Icon, Input, Note, Row, SHADOW, SHORT_PHONE, Screen, Side, SideLink, Tick, TileIcon, Txt, ic } from '../ui';
 import { WithTeamCard } from './accountParts';
 import { businessKindWords } from './interestParts';
 import { HOME_SCREEN, REGISTER_SCREEN } from './liveScreens';
@@ -706,11 +706,8 @@ export default function LiveS2Login() {
       <Note tone="info">{info}</Note>
     </View>
   ) : null;
-  const otherNumber = (
-    <Txt v="link" center onPress={changeNumber} testID="s2-change" style={styles.link}>
-      Use another number
-    </Txt>
-  );
+  const otherNumber = <SideLink label="Use another number" onPress={changeNumber} testID="s2-change" />;
+  const signOutLink = <SideLink label="Not you? Sign out" onPress={leave} testID="s2-sign-out" />;
 
   if (view !== 'form') {
     const title = view === 'home' ? 'You are signed in' : view === 'pick' ? TITLES.kind : view === 'team' ? 'Talk to Laboura' : view === 'loading' ? 'Laboura' : 'Log in';
@@ -724,12 +721,9 @@ export default function LiveS2Login() {
             {mine.phoneLast4 ? <Txt v="note">{t2('With the number ending {last4}.', { last4: mine.phoneLast4 })}</Txt> : null}
             {problem}
             {newKind ? (
-              <>
-                {mine.profiles.map((profile) => (
-                  <Btn key={profile.id} label={profile.displayName ? t2('Open {name}', { name: profile.displayName }) : 'Open my account'} testID={`s2-open-${profile.id}`} onPress={() => openHome(profile)} />
-                ))}
-                <Btn label={NEW_KIND_WORDS[newKind]} variant="line" testID="s2-start-kind" onPress={() => void begin(newKind)} />
-              </>
+              mine.profiles.map((profile) => (
+                <Btn key={profile.id} label={profile.displayName ? t2('Open {name}', { name: profile.displayName }) : 'Open my account'} testID={`s2-open-${profile.id}`} onPress={() => openHome(profile)} />
+              ))
             ) : (
               <Btn
                 label="Continue"
@@ -740,9 +734,10 @@ export default function LiveS2Login() {
                 }}
               />
             )}
-            <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
-              Not you? Sign out
-            </Txt>
+            <Side>
+              {newKind ? <Btn label={NEW_KIND_WORDS[newKind]} variant="line" testID="s2-start-kind" onPress={() => void begin(newKind)} /> : null}
+              {signOutLink}
+            </Side>
           </>
         ) : null}
 
@@ -761,23 +756,17 @@ export default function LiveS2Login() {
             <Txt v="big">{mine.profiles.length > 0 ? 'What do you want to add?' : 'What do you want to do?'}</Txt>
             {problem}
             <KindCards onPick={pick} not={mine.profiles.map((profile) => profile.kind)} />
-            {mine.phoneLast4 ? null : (
-              <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
-                Not you? Sign out
-              </Txt>
-            )}
+            {mine.phoneLast4 ? null : signOutLink}
           </>
         ) : null}
 
         {view === 'team' ? (
           <>
             <WithTeamCard known testID="s2-with-team" />
-            <Txt v="link" center onPress={() => setWithTeam(false)} testID="s2-other-kind" style={styles.link}>
-              I came for something else
-            </Txt>
-            <Txt v="link" center onPress={leave} testID="s2-sign-out" style={styles.link}>
-              Not you? Sign out
-            </Txt>
+            <Side>
+              <SideLink label="I came for something else" onPress={() => setWithTeam(false)} testID="s2-other-kind" />
+              {signOutLink}
+            </Side>
           </>
         ) : null}
 
@@ -843,9 +832,7 @@ export default function LiveS2Login() {
         <>
           <Txt muted>Choose one. You can add another any time.</Txt>
           <KindCards onPick={pick} />
-          <Txt v="link" center onPress={() => nav.go('S2Login', { mode: 'Returning user' })} testID="s2-have-account" style={styles.link}>
-            I already have an account · Log in
-          </Txt>
+          <SideLink label="I already have an account · Log in" onPress={() => nav.go('S2Login', { mode: 'Returning user' })} testID="s2-have-account" />
         </>
       ) : null}
 
@@ -885,18 +872,14 @@ export default function LiveS2Login() {
                   <Txt v="tiny" muted style={styles.grow}>If you stop midway, we may call or WhatsApp you for 7 days to help.</Txt>
                 </Row>
               </Grid>
-              <Txt v="link" onPress={() => nav.go('X4Privacy')} testID="s2-privacy" style={styles.link}>
-                Read the privacy policy
-              </Txt>
+              <SideLink label="Read the privacy policy" onPress={() => nav.go('X4Privacy')} testID="s2-privacy" />
             </>
           )}
           {problem}
           <Btn label={busy ? 'Please wait' : codes && !returning ? 'Get the code on WhatsApp' : 'Continue'} onPress={start} disabled={busy} testID="s2-next" />
           {callInstead}
           {returning ? (
-            <Txt v="link" center onPress={() => nav.go('S2Login')} testID="s2-new-here" style={styles.link}>
-              New to Laboura? Join free
-            </Txt>
+            <SideLink label="New to Laboura? Join free" onPress={() => nav.go('S2Login')} testID="s2-new-here" />
           ) : null}
         </>
       ) : null}
@@ -938,14 +921,16 @@ export default function LiveS2Login() {
           ) : (
             <Btn label={busy ? 'Please wait' : 'Send the code'} onPress={sendCodeAgain} disabled={busy} testID="s2-code-send" />
           )}
-          <View testID="s2-code-help" style={styles.help}>
+          <View testID="s2-code-help">
             <Note tone="info">{CODE_NONE}</Note>
-            <CallLaboura phone={supportPhone} />
           </View>
           <Txt v="tiny" muted center>
             Type this code only here. Do not tell it to anyone.
           </Txt>
-          {otherNumber}
+          <Side>
+            {supportPhone ? <CallLaboura phone={supportPhone} /> : null}
+            {otherNumber}
+          </Side>
         </>
       ) : null}
 
@@ -958,18 +943,20 @@ export default function LiveS2Login() {
           {found.map((item, i) => (
             <FoundCard key={`${item.kind}-${i}`} item={item} number={hidden} onPress={() => openFound(item)} testID={`s2-found-${i}`} />
           ))}
-          {kind && !found.some((item) => item.kind === kind) ? (
-            <Btn
-              label={NEW_KIND_WORDS[kind]}
-              variant="line"
-              testID="s2-found-new"
-              onPress={() => {
-                setAlsoNew(true);
-                setStep('create_pin');
-              }}
-            />
-          ) : null}
-          {otherNumber}
+          <Side>
+            {kind && !found.some((item) => item.kind === kind) ? (
+              <Btn
+                label={NEW_KIND_WORDS[kind]}
+                variant="line"
+                testID="s2-found-new"
+                onPress={() => {
+                  setAlsoNew(true);
+                  setStep('create_pin');
+                }}
+              />
+            ) : null}
+            {otherNumber}
+          </Side>
         </>
       ) : null}
 
@@ -998,19 +985,17 @@ export default function LiveS2Login() {
           {first === null ? notice : null}
           <PinPad pin={pin} onChange={setPin} />
           {first === null || resetting ? null : (
-            <>
-              <Tick
-                on={consent}
-                onPress={() => setConsent(!consent)}
-              >
-                {CONSENT}
-              </Tick>
-              <Txt v="link" center onPress={() => nav.go('X4Privacy')} testID="s2-privacy" style={styles.link}>
-                Read the privacy policy
-              </Txt>
-            </>
+            <Tick
+              on={consent}
+              onPress={() => setConsent(!consent)}
+            >
+              {CONSENT}
+            </Tick>
           )}
-          {otherNumber}
+          <Side>
+            {first === null || resetting ? null : <SideLink label="Read the privacy policy" onPress={() => nav.go('X4Privacy')} testID="s2-privacy" />}
+            {otherNumber}
+          </Side>
         </>
       ) : null}
 
@@ -1024,9 +1009,10 @@ export default function LiveS2Login() {
           </Col>
           {notice}
           <PinPad pin={pin} onChange={setPin} />
-          <Txt v="link" center onPress={forgot} testID="s2-forgot" style={styles.link}>
-            {canReset ? 'Forgot PIN? Get a code on WhatsApp' : 'Forgot PIN? Get help'}
-          </Txt>
+          <Side>
+            <SideLink label={canReset ? 'Forgot PIN? Get a code on WhatsApp' : 'Forgot PIN? Get help'} onPress={forgot} testID="s2-forgot" />
+            {otherNumber}
+          </Side>
           {help ? (
             <View testID="s2-help" style={styles.help}>
               <Note tone="info">{FORGOT}</Note>
@@ -1036,7 +1022,6 @@ export default function LiveS2Login() {
           <Txt v="tiny" muted center>
             5 wrong PINs lock sign-in for 15 minutes, then longer.
           </Txt>
-          {otherNumber}
         </>
       ) : null}
 
@@ -1048,13 +1033,15 @@ export default function LiveS2Login() {
           </View>
           {canReset ? <Btn label={busy ? 'Please wait' : 'Make a new PIN with a WhatsApp code'} onPress={forgot} disabled={busy} testID="s2-forgot" /> : null}
           <Note tone="info">{FORGOT}</Note>
-          <CallLaboura phone={supportPhone} />
           {problem}
-          <Btn label={busy ? 'Please wait' : 'Try again'} variant="line" onPress={start} disabled={busy} testID="s2-retry" />
+          <Side>
+            {supportPhone ? <CallLaboura phone={supportPhone} /> : null}
+            <Btn label={busy ? 'Please wait' : 'Try again'} variant="line" onPress={start} disabled={busy} testID="s2-retry" />
+            {otherNumber}
+          </Side>
           <Txt v="tiny" muted center>
             5 wrong PINs lock sign-in for 15 minutes, then longer.
           </Txt>
-          {otherNumber}
         </>
       ) : null}
 
@@ -1065,8 +1052,10 @@ export default function LiveS2Login() {
           <View testID="s2-needs-help">
             <Note tone="info">Call or WhatsApp Laboura. We will check it is you and help you set a PIN.</Note>
           </View>
-          <CallLaboura phone={supportPhone} />
-          {otherNumber}
+          <Side>
+            {supportPhone ? <CallLaboura phone={supportPhone} /> : null}
+            {otherNumber}
+          </Side>
         </>
       ) : null}
     </Screen>
@@ -1075,7 +1064,6 @@ export default function LiveS2Login() {
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  link: { paddingVertical: 10 },
   number: { fontFamily: fonts.display800, fontSize: 22, lineHeight: 28, color: C.navy },
   numberLink: { paddingVertical: 6 },
   dots: { marginTop: 16 },

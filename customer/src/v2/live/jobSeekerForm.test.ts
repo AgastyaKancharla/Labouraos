@@ -117,7 +117,7 @@ describe('the connected job seeker form rules', () => {
     expect(stepProblem(STEP.home, filled({ pincode: '5600' }), TODAY)).toBe('Type the 6-digit PIN code of your area.');
     expect(stepProblem(STEP.travel, filled({ travelKm: null }), TODAY)).toBe('Please pick how far you can travel.');
     // A distance or shift this form does not offer (saved by the old form) is asked again.
-    expect(stepProblem(STEP.travel, filled({ travelKm: 30 }), TODAY)).toBe('Please pick how far you can travel.');
+    expect(stepProblem(STEP.travel, filled({ travelKm: 501 }), TODAY)).toBe('Please pick how far you can travel.');
     expect(stepProblem(STEP.when, filled({ shift: 'rotational' }), TODAY)).toBeNull();
     expect(stepProblem(STEP.salary, filled({ salaryMinPaise: null }), TODAY)).toBe('Please add the lowest pay you will take.');
     expect(stepProblem(STEP.salary, filled({ salaryMaxPaise: 1_000_000 }), TODAY)).toBe('The salary you hope for cannot be less than your lowest salary.');

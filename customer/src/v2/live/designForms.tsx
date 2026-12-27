@@ -26,8 +26,9 @@ import { formatDayIst, formatStampIst } from '../i18n/format';
 import { permissionReading } from '../i18n/reading';
 import { rich } from '../i18n/rich';
 import { useNav } from '../nav';
+import { TRAVEL_SLIDER_MAX, TRAVEL_START_KM, WHOLE_BENGALURU_KM, WHOLE_KARNATAKA_KM, distanceWords, wholeWords } from './jobSeekerForm';
 import { Pic, ShopFront, kindPic, workPic, type PicName } from '../pictures';
-import { Avatar, Between, BigIcon, Btn, C, Card, Col, DL, Header, ID_GRADIENT, ID_STRIPE, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone, Wordmark } from '../ui';
+import { Avatar, Between, BigIcon, Btn, C, Card, Chip, Col, Grid, DL, Header, ID_GRADIENT, ID_STRIPE, Icon, IconBtn, Input, Li, List, Logo, Note, NOTE_FG, Num, Pill, Row, Screen, Seg, Tag, Tick, Tile, TileIcon, Txt, ic, idLook, tall, type Marked, type Tone, Wordmark } from '../ui';
 import { useShowWhen } from '../fit';
 import { ErrorBody, LoadingBody, amountText } from './accountParts';
 import { Text } from '../words';
@@ -91,14 +92,33 @@ const TILE_OF_PATH = new Map<string, PicName>([
   [ALL_PICTURE, 'all'],
 ]);
 
+interface PictureTileProps {
+  label: string;
+  /** The line drawing of a tile of the first page; the lists give the picture itself. */
+  d?: string;
+  pic?: PicName;
+  /** A second small line: the other name that was typed. */
+  note?: string | null;
+  on?: boolean;
+  onPress: () => void;
+  testID: string;
+}
+
 /** `.pick` with a name to find it by: a square picture choice. */
-export function PictureTile({ label, d, on = false, onPress, testID }: { label: string; d: string; on?: boolean; onPress: () => void; testID: string }) {
+export function PictureTile({ label, d = '', pic, note = null, on = false, onPress, testID }: PictureTileProps) {
+  // Three tiles share the line: a long word gets smaller letters, so that it does not break in the middle.
+  const small = t2(label).split(/[\s/]+/).some((word) => word.length > 11);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.pick, on ? styles.pickOn : null]} testID={testID}>
-      <Pic name={TILE_OF_PATH.get(d) ?? 'work'} size={44} />
-      <Txt v="tiny" w={on ? 700 : 600} center color={on ? C.blue : C.navy} size={13.5} style={tall(18) ?? { lineHeight: 18 }}>
+      <Pic name={pic ?? TILE_OF_PATH.get(d) ?? 'work'} size={44} />
+      <Txt v="tiny" w={on ? 700 : 600} center color={on ? C.blue : C.navy} size={small ? 12 : 13.5} style={tall(18) ?? { lineHeight: 18 }}>
         {label}
       </Txt>
+      {note ? (
+        <Txt v="cap" muted center size={11.5}>
+          {note}
+        </Txt>
+      ) : null}
       {on ? (
         <View style={styles.pickTick}>
           <Icon d={ic.check} size={12} color={C.white} sw={3.6} />
@@ -140,6 +160,104 @@ export function AreaRing({ area }: { area: string }) {
         </View>
       </View>
     </View>
+  );
+}
+
+// ------------------------------------------------------------------ how far
+
+const THUMB = 28;
+
+/** A slider from 1 to 30 km. The page can still be scrolled with a finger that starts on it: only a sideways move slides. */
+function KmSlider({ km, shown, words, onChange, testID }: { km: number; shown: boolean; words: string; onChange: (km: number) => void; testID: string }) {
+  const width = useRef(0);
+  const from = useRef({ x: 0, pageX: 0, pageY: 0, sliding: false });
+  const at = Math.min(km, TRAVEL_SLIDER_MAX);
+  const part = `${((at - 1) / (TRAVEL_SLIDER_MAX - 1)) * 100}%` as const;
+  const set = (x: number) => {
+    if (width.current <= THUMB) return;
+    const next = 1 + Math.round(Math.max(0, Math.min(1, (x - THUMB / 2) / (width.current - THUMB))) * (TRAVEL_SLIDER_MAX - 1));
+    if (next !== km || !shown) onChange(next);
+  };
+  const step = (by: number) => onChange(Math.max(1, Math.min(TRAVEL_SLIDER_MAX, km + by)));
+  return (
+    <View
+      style={styles.slider}
+      onLayout={(e) => {
+        width.current = e.nativeEvent.layout.width;
+      }}
+      onStartShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => !from.current.sliding}
+      onResponderGrant={(e) => {
+        const { locationX, pageX, pageY } = e.nativeEvent;
+        from.current = { x: locationX, pageX, pageY, sliding: false };
+      }}
+      onResponderMove={(e) => {
+        const dx = e.nativeEvent.pageX - from.current.pageX;
+        const dy = e.nativeEvent.pageY - from.current.pageY;
+        if (!from.current.sliding && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy)) from.current.sliding = true;
+        if (from.current.sliding) set(from.current.x + dx);
+      }}
+      onResponderRelease={(e) => {
+        // A tap moves it there.
+        const still = Math.abs(e.nativeEvent.pageX - from.current.pageX) + Math.abs(e.nativeEvent.pageY - from.current.pageY) < 8;
+        if (!from.current.sliding && still) set(from.current.x);
+        from.current.sliding = false;
+      }}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={t2('Distance')}
+      accessibilityValue={{ min: 1, max: TRAVEL_SLIDER_MAX, now: at, text: words }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+      testID={testID}
+    >
+      <View pointerEvents="none" style={styles.sliderTrack}>
+        {shown ? <View style={[styles.sliderFill, { width: part }]} /> : null}
+      </View>
+      <View pointerEvents="none" style={styles.sliderRun}>
+        <View style={[styles.sliderThumb, { left: part }]} />
+      </View>
+    </View>
+  );
+}
+
+interface TravelPickerProps {
+  /** Null: nothing saved yet. */
+  km: number | null;
+  onChange: (km: number) => void;
+  /** The home is near Bengaluru: the whole city is offered. */
+  bengaluru: boolean;
+  /** {testID}-slider and -km. */
+  testID: string;
+}
+
+/** How far a person can travel: a big number, − and + beside a slider, and the whole city or State. */
+export function TravelPicker({ km, onChange, bengaluru, testID }: TravelPickerProps) {
+  const now = km ?? TRAVEL_START_KM;
+  const whole = wholeWords(km);
+  const words = km === null ? t2('Not given') : distanceWords(km);
+  const choices = [
+    ...(bengaluru || km === WHOLE_BENGALURU_KM ? [[WHOLE_BENGALURU_KM, 'Whole Bengaluru'] as const] : []),
+    [WHOLE_KARNATAKA_KM, 'Whole Karnataka'] as const,
+  ];
+  return (
+    <Card gap={10}>
+      <Txt v="big" center size={whole || km === null ? 22 : 34} style={whole || km === null ? undefined : (tall(42) ?? { lineHeight: 42 })} testID={`${testID}-km`}>
+        {words}
+      </Txt>
+      <Row gap={8}>
+        <IconBtn d="M5 12h14" label={t2('Less distance')} onPress={() => onChange(km === null ? TRAVEL_START_KM : Math.max(1, Math.min(TRAVEL_SLIDER_MAX, now - 1)))} light />
+        <Col grow>
+          <KmSlider km={now} shown={km !== null} words={words} onChange={onChange} testID={`${testID}-slider`} />
+        </Col>
+        <IconBtn d={ic.plus} label={t2('More distance')} onPress={() => onChange(km === null ? TRAVEL_START_KM : Math.max(now, Math.min(TRAVEL_SLIDER_MAX, now + 1)))} light />
+      </Row>
+      <Grid cols={2} gap={8} fill>
+        {choices.map(([value, label]) => (
+          <Chip key={value} label={label} on={km === value} onPress={() => onChange(value)} center style={{ alignSelf: 'stretch', paddingHorizontal: 8 }} />
+        ))}
+      </Grid>
+    </Card>
   );
 }
 
@@ -347,7 +465,7 @@ export function SeekerIdCard({ card, verified }: { card: SeekerCard; verified: b
   const first = card.work[0];
   const more = card.work.length - 1;
   const line1 = first ? [t2(first.name), first.years === null ? null : yearsOf(first.years), more > 0 ? `+${more}` : null].filter(Boolean).join(' · ') : undefined;
-  const line2 = [card.area, card.travelKm ? t2('up to {n} km from home', { n: card.travelKm }) : null].filter(Boolean).join(' · ') || undefined;
+  const line2 = [card.area, card.travelKm ? (wholeWords(card.travelKm) ?? t2('up to {n} km from home', { n: card.travelKm })) : null].filter(Boolean).join(' · ') || undefined;
   const hours = [card.shift ? SHIFT_WORDS[card.shift] : null, card.jobType ? JOB_WORDS[card.jobType] : null].filter((x): x is string => Boolean(x)).map((x) => t2(x)).join(' · ');
   const wants = card.salaryMinPaise ? t2(card.daily ? 'Wants {amount} a day' : 'Wants {amount}', { amount: rupees(card.salaryMinPaise) }) : '';
   return (
@@ -1628,8 +1746,13 @@ const CAMERA = '#0B1E4A';
 
 const styles = StyleSheet.create({
   gap: { gap: 14 },
-  pick: { minHeight: 96, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: '#E3E9F5', backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  pick: { flexGrow: 1, minHeight: 96, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: '#E3E9F5', backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', gap: 5 },
   pickOn: { borderColor: C.blue, backgroundColor: '#EAF2FF' },
+  slider: { height: 44, justifyContent: 'center' },
+  sliderTrack: { height: 8, borderRadius: 4, backgroundColor: '#DDE9FC', marginHorizontal: THUMB / 2, overflow: 'hidden' },
+  sliderFill: { height: 8, backgroundColor: C.blue },
+  sliderRun: { position: 'absolute', left: 0, right: THUMB, top: (44 - THUMB) / 2, height: THUMB },
+  sliderThumb: { position: 'absolute', width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: C.white, borderWidth: 7, borderColor: C.blue },
   pickTick: { position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' },
   search: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, backgroundColor: C.white, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   searchRed: { borderWidth: 2, borderColor: C.red, backgroundColor: '#FFF4F3' },

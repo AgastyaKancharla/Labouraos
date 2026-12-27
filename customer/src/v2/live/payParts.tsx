@@ -14,7 +14,7 @@ import type { PaymentSummary } from '@/verify/types';
 import { isPayOn, isV2Connected } from '../connected';
 import { useTopOn } from '../fit';
 import { t2 } from '../i18n';
-import { BigIcon, Btn, C, Card, Icon, Input, Note, NOTE_FG, Txt, ic } from '../ui';
+import { BigIcon, Btn, C, Card, Icon, Input, Note, NOTE_FG, Side, Txt, ic } from '../ui';
 import { AskForCall, ErrorBody, LoadingBody, amountText } from './accountParts';
 
 /**
@@ -253,9 +253,11 @@ export function AskedPayment({ token, profileId, canPay, onPay, children }: Aske
             <Txt v="tiny" muted center testID="pay-checking-help">
               If this still shows tomorrow, or you paid a different amount, ask us to call you.
             </Txt>
-            <Btn label={asked.isFetching ? 'Checking…' : 'Check again'} variant="line" disabled={asked.isFetching} onPress={again} testID="pay-check" />
-            {correcting ? null : <Btn label="Correct the reference number" variant="ghost" onPress={() => setCorrecting(true)} testID="pay-correct" />}
-            {(canPay || onPay) && !payAgain ? <Btn label="Our team asked me to pay again" variant="ghost" onPress={onPay ?? (() => setPayAgain(true))} testID="pay-again" /> : null}
+            <Side>
+              <Btn label={asked.isFetching ? 'Checking…' : 'Check again'} variant="line" disabled={asked.isFetching} onPress={again} testID="pay-check" />
+              {correcting ? null : <Btn label="Correct the reference number" variant="ghost" onPress={() => setCorrecting(true)} testID="pay-correct" />}
+              {(canPay || onPay) && !payAgain ? <Btn label="Our team asked me to pay again" variant="ghost" onPress={onPay ?? (() => setPayAgain(true))} testID="pay-again" /> : null}
+            </Side>
           </Card>
         ) : null}
         {showPay ? <UpiCard amountPaise={s.pay!.amountPaise} qrSvg={s.pay!.qrSvg} upiUri={s.pay!.upiUri} payee={s.pay!.payeeName} checking={asked.isFetching} onCheck={again} /> : null}
