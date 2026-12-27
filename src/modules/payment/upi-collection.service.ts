@@ -15,6 +15,7 @@ import { IdService } from '../../common/id/id.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
 import { MessagingService } from '../message/messaging.service';
 import { PaymentService } from './payment.service';
+import { PaymentProofService } from '../payment-proof/payment-proof.service';
 import { BANK_COLLECTION_PROVIDER, BankCollectionProvider, safeExtraMethods } from './bank-collection-provider';
 import { ensurePayPageToken, payPageExpired, payPageTokenFor, payPageTokenHash } from './pay-page-token';
 import { assertNoOpenBanReview, openBanReview, UNDER_REVIEW_MESSAGE } from '../conduct/permanent-ban.check';
@@ -86,6 +87,8 @@ export class UpiCollectionService {
     @Optional() private readonly pricing?: PricingService,
     @Optional() @Inject(BANK_COLLECTION_PROVIDER) private readonly bank?: BankCollectionProvider,
     @Optional() private readonly audit?: AuditService,
+    // 27 Dec 2026: a UTR typed on the pay page also becomes a payment proof (and is linked at once when the bank line is in).
+    @Optional() private readonly proofs?: PaymentProofService,
   ) {}
 
   private getConfiguration() {
@@ -609,6 +612,8 @@ export class UpiCollectionService {
     }
     if (await this.activationStopped(payment)) throw new ConflictException(PAYMENT_STOPPED_MESSAGE);
     await this.prisma.payment.update({ where: { id: payment.id }, data: { payerUtrHint: utr } });
+    // The old field keeps working. The same number also joins the proofs, which link by themselves when the bank line matches (never marking paid on their own).
+    await this.proofs?.capturePayPageHint({ jobSeekerId: payment.jobSeekerId, businessId: payment.businessId, placementId: payment.placementId }, utr);
     return { saved: true, status: 'pending' };
   }
 

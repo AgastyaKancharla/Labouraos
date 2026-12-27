@@ -173,11 +173,11 @@ function Numbers({ onOpen }: { onOpen: (id: string) => void }) {
       </div>
       {q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : null}
       <StatGrid>
-        <StatTile label="Waiting now" value={d?.waiting ?? '—'} tone="orange" loading={q.isPending} />
-        <StatTile label="Chats" value={d?.chats ?? '—'} tone="royal" loading={q.isPending} />
-        <StatTile label="Solved by the assistant alone" value={d?.solvedByAssistant ?? '—'} detail={d ? share(d.solvedByAssistant) : undefined} tone="good" loading={q.isPending} />
-        <StatTile label="Came to our team" value={d?.handedOver ?? '—'} detail={d ? share(d.handedOver) : undefined} tone="violet" loading={q.isPending} />
-        <StatTile label="Usual wait for a person" value={d?.middleWaitMinutes == null ? '—' : `${d.middleWaitMinutes} min`} detail="Nights and Sundays count too" tone="cyan" loading={q.isPending} />
+        <StatTile counts="Chats waiting for a person from our team." label="Waiting now" value={d?.waiting ?? '—'} tone="orange" loading={q.isPending} />
+        <StatTile counts="All chats started in the app." label="Chats" value={d?.chats ?? '—'} tone="royal" loading={q.isPending} />
+        <StatTile counts="Chats that never needed our team." label="Solved by the assistant alone" value={d?.solvedByAssistant ?? '—'} detail={d ? share(d.solvedByAssistant) : undefined} tone="good" loading={q.isPending} />
+        <StatTile counts="Chats passed to a person." label="Came to our team" value={d?.handedOver ?? '—'} detail={d ? share(d.handedOver) : undefined} tone="violet" loading={q.isPending} />
+        <StatTile counts="The middle time until a person answered." label="Usual wait for a person" value={d?.middleWaitMinutes == null ? '—' : `${d.middleWaitMinutes} min`} detail="Nights and Sundays count too" tone="cyan" loading={q.isPending} />
       </StatGrid>
       {d ? (
         <>

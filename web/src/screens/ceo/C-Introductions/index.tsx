@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
@@ -98,10 +99,10 @@ export default function Introductions() {
       <TopBar back={{ to: to('C-Businesses'), label: 'Businesses' }} title="Introductions register" subtitle="Who was shown to which business, and when — Laboura's proof against bypass." />
       <BusinessTabs />
       <StatGrid>
-        <StatTile label="Introductions" value={s?.shown ?? '—'} tone="royal" loading={list.query.isPending} />
-        <StatTile label="Selected" value={s?.selected ?? '—'} tone="good" loading={list.query.isPending} />
-        <StatTile label="Not selected" value={s?.notSelected ?? '—'} tone="cyan" loading={list.query.isPending} />
-        <StatTile label="Bypass suspected" value={s?.bypassSuspected ?? '—'} tone="red" loading={list.query.isPending} />
+        <StatTile counts={OTHER_COUNTS.inIntroductions} label="Introductions" value={s?.shown ?? '—'} tone="royal" loading={list.query.isPending} />
+        <StatTile counts={OTHER_COUNTS.inSelected} label="Selected" value={s?.selected ?? '—'} tone="good" loading={list.query.isPending} />
+        <StatTile counts={OTHER_COUNTS.inNotSelected} label="Not selected" value={s?.notSelected ?? '—'} tone="cyan" loading={list.query.isPending} />
+        <StatTile counts={OTHER_COUNTS.inBypass} label="Bypass suspected" value={s?.bypassSuspected ?? '—'} tone="red" loading={list.query.isPending} />
       </StatGrid>
       <FilterPanel>
         <SearchField value={search} onChange={setSearch} placeholder="Business or candidate" />

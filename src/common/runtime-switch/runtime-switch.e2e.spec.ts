@@ -111,8 +111,8 @@ describe('Runtime switches', () => {
     await put('/runtime-switches/inbox_screen', 'CEO', { value: codes.AG, reason: 'One agent first' }).expect(200);
     pastCache();
     const agent = await get('/runtime-switches/mine', 'AG').expect(200);
-    // automaticHits: the automatic hit rule is paused by default (owner, 26 Dec 2026).
-    expect(agent.body).toEqual({ outcomeGate: true, inboxScreen: true, floodMode: true, automaticHits: false });
+    // automaticHits: the automatic hit rule is paused by default (owner, 26 Dec 2026). idCheck (27 Dec 2026): the ID check step is off by default.
+    expect(agent.body).toEqual({ outcomeGate: true, inboxScreen: true, floodMode: true, automaticHits: false, idCheck: false });
     const tl = await get('/runtime-switches/mine', 'TL').expect(200);
     expect(tl.body.inboxScreen).toBe(false);
     for (const who of ['CEO', 'MGR', 'HR', 'FIN']) await get('/runtime-switches/mine', who).expect(200);

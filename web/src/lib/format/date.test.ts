@@ -14,6 +14,7 @@ import {
   istLocalInputToIso,
   istPartOfDay,
   istStartOfDay,
+  weekRangeLabel,
 } from './date';
 
 describe('IST date helpers', () => {
@@ -102,5 +103,23 @@ describe('IST date helpers', () => {
   it('gives the minute of the IST day for comparing with a stored HH:MM', () => {
     expect(istMinutesOfDay('2026-12-04T08:32:00Z')).toBe(14 * 60 + 2);
     expect(istMinutesOfDay('2026-12-04T18:35:00Z')).toBe(5);
+  });
+});
+
+describe('weekRangeLabel (weeks run Monday to Sunday)', () => {
+  it('writes a week inside one month as "21–27 Dec"', () => {
+    expect(weekRangeLabel('2026-12-21', '2026-12-27')).toBe('21–27 Dec');
+    expect(weekRangeLabel('2026-12-14')).toBe('14–20 Dec'); // no end given: the Sunday is 6 days after the Monday
+  });
+
+  it('writes a week that crosses a month or a year with both dates', () => {
+    expect(weekRangeLabel('2026-11-30', '2026-12-06').replace(/\u00a0/g, ' ')).toBe('30 Nov – 6 Dec');
+    expect(weekRangeLabel('2026-12-28').replace(/\u00a0/g, ' ')).toBe('28 Dec – 3 Jan');
+  });
+
+  it('a Monday-to-Sunday week starts on a Monday and ends on a Sunday', () => {
+    const monday = istStartOfDay('2026-12-21');
+    expect(new Date(monday.getTime() + 5.5 * 3600 * 1000).getUTCDay()).toBe(1);
+    expect(new Date(istStartOfDay(addDaysToKey('2026-12-21', 6)).getTime() + 5.5 * 3600 * 1000).getUTCDay()).toBe(0);
   });
 });

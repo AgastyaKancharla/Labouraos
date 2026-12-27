@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { DayBars } from '../../../components/charts/DayBars';
 import { GraphPanel, GraphStrip, useGraphStripState } from '../../../components/charts/GraphStrip';
-import { StackedBars } from '../../../components/charts/StackedBars';
+import { ScrollBars } from '../../../components/charts/ScrollBars';
 import { api as http } from '../../../lib/api/client';
 import { formatINR, formatINRCompact } from '../../../lib/format/money';
 import { useRecordsPortal } from '../_kit/records';
@@ -32,6 +32,8 @@ export interface BusinessGraphsAnswer {
   daily: Array<{ day: string; added: number; signed: number; vacancies: number; openings: number; paymentsCount: number; receivedPaise?: number }>;
   vacanciesByTrade: Array<TradeRow & { trade: string }>;
   otherTrades: (TradeRow & { trades: number }) | null;
+  /** Every trade that has a live vacancy, by name, biggest first (27 Dec 2026). A server that does not send it still gets the top 8 and "Other trades". */
+  allVacanciesByTrade?: Array<TradeRow & { trade: string }>;
   paymentKinds: Array<{ kind: PaymentKind; paymentsCount: number; receivedPaise?: number }>;
 }
 
@@ -98,15 +100,17 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
     </>
   );
 
-  const other = d?.otherTrades ?? null;
+  // Every trade by name; an older server that sends only the top 8 still gets its "Other trades" row.
+  const other = d?.allVacanciesByTrade ? null : (d?.otherTrades ?? null);
   const tradeRows = d
     ? [
-        ...d.vacanciesByTrade.map((t) => ({ name: t.trade, ...t })),
+        ...(d.allVacanciesByTrade ?? d.vacanciesByTrade).map((t) => ({ name: t.trade, ...t })),
         ...(other ? [{ name: 'Other trades', ...other }] : []),
       ].map((t) => ({
         name: t.name,
         parts: [t.openOpenings, t.waitingOpenings],
         right: `${plural(t.openings, 'opening', 'openings')} · ${plural(t.vacancies, 'vacancy', 'vacancies')}`,
+        lines: [{ name: 'Vacancies', value: String(t.vacancies), meaning: 'One vacancy is one job at one business.' }],
       }))
     : [];
 
@@ -129,8 +133,8 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
           <DayBars
             days={d.daily.map((x) => x.day)}
             series={[
-              { name: 'Added', values: d.daily.map((x) => x.added), tone: 'light' },
-              { name: 'Signed the agreement', values: d.daily.map((x) => x.signed), tone: 'royal' },
+              { name: 'Added', values: d.daily.map((x) => x.added), tone: 'light', meaning: 'Businesses saved that day.' },
+              { name: 'Signed the agreement', values: d.daily.map((x) => x.signed), tone: 'royal', meaning: 'Businesses that signed the agreement for the first time that day.' },
             ]}
             label="New businesses per day"
             empty={`No business was added in the last ${d.days} days.`}
@@ -144,7 +148,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
             <p style={SUB}>Added per day</p>
             <DayBars
               days={d.daily.map((x) => x.day)}
-              series={[{ name: 'Openings added', values: d.daily.map((x) => x.openings), tone: 'cyan' }]}
+              series={[{ name: 'Openings added', values: d.daily.map((x) => x.openings), tone: 'cyan', meaning: 'People needed on the vacancies added that day. Replacements and cancelled vacancies are left out.' }]}
               height={90}
               label="Openings added per day"
               empty={`No vacancies were added in the last ${d.days} days.`}
@@ -153,14 +157,18 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
               Last {d.days} days: {plural(d.inRange.openings, 'opening', 'openings')} in {plural(d.inRange.vacancies, 'vacancy', 'vacancies')}.
             </p>
             <p style={SUB}>By trade, right now</p>
-            <StackedBars
+            <ScrollBars
               rows={tradeRows}
               parts={[
-                { name: 'Open', tone: 'royal' },
-                { name: 'Waiting for the owner or a check', tone: 'grey' },
+                { name: 'Open', tone: 'royal', meaning: 'People needed on vacancies the owner has confirmed.' },
+                { name: 'Waiting for the owner or a check', tone: 'grey', meaning: 'People needed on vacancies not confirmed yet.' },
               ]}
               label="Vacancies by trade"
               empty="No vacancies yet."
+              noun="trades"
+              totalName="People needed"
+              totalMeaning="People needed on the vacancies in this trade right now."
+              maxHeight={200}
             />
           </>
         )}
@@ -182,7 +190,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
             {showRupees ? (
               <DayBars
                 days={d.daily.map((x) => x.day)}
-                series={[{ name: 'Received before refunds', values: d.daily.map((x) => x.receivedPaise ?? 0), tone: 'orange' }]}
+                series={[{ name: 'Received before refunds', values: d.daily.map((x) => x.receivedPaise ?? 0), tone: 'orange', meaning: 'Money received from businesses that day, before refunds.' }]}
                 format={formatINRCompact}
                 height={90}
                 label="Rupees received per day, before refunds"
@@ -191,7 +199,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
             ) : (
               <DayBars
                 days={d.daily.map((x) => x.day)}
-                series={[{ name: 'Payments', values: d.daily.map((x) => x.paymentsCount), tone: 'orange' }]}
+                series={[{ name: 'Payments', values: d.daily.map((x) => x.paymentsCount), tone: 'orange', meaning: 'Payments received from businesses that day, by the day the money reached the bank.' }]}
                 height={90}
                 label="Payments per day"
                 empty={`No payments in the last ${d.days} days.`}

@@ -428,7 +428,7 @@ describe('4 Dec 2026 (live test): a fee covered by the ₹499 first hire is not 
   it('C-Payments money in leaves the ₹0 covered row out of the list and "Matched to a record"', async () => {
     const prisma = {
       payment: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
-      bankCredit: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+      bankCredit: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), aggregate: jest.fn().mockResolvedValue({ _sum: { amountPaise: null } }) },
       reviewFlag: { count: jest.fn().mockResolvedValue(0) },
       placement: { findMany: jest.fn().mockResolvedValue([]) },
       bypassCharge: { findMany: jest.fn().mockResolvedValue([]) },

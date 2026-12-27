@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { ButtonLink } from '../../../components/Button';
@@ -138,15 +139,15 @@ export default function Referrals() {
       />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="referral partners" />}
       <StatGrid>
-        <StatTile label="Partners" value={s?.partners ?? '—'} tone="orange" loading={loading} onClick={showAll} active={!type && !payoutF && !checks} />
-        <StatTile label="Individual / business" value={s ? `${s.individual} / ${s.business}` : '—'} tone="royal" loading={loading} />
-        <StatTile label={period ? 'People referred in the period' : 'People referred'} value={s?.referredInRange ?? '—'} tone="cyan" loading={loading} />
-        <StatTile label="Referred people joined" value={s?.joinedInRange ?? '—'} tone="good" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.rpPartners} label="Partners" value={s?.partners ?? '—'} tone="orange" loading={loading} onClick={showAll} active={!type && !payoutF && !checks} />
+        <StatTile counts={OTHER_COUNTS.rpKinds} label="Individual / business" value={s ? `${s.individual} / ${s.business}` : '—'} tone="royal" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.rpReferred} label={period ? 'People referred in the period' : 'People referred'} value={s?.referredInRange ?? '—'} tone="cyan" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.rpJoined} label="Referred people joined" value={s?.joinedInRange ?? '—'} tone="good" loading={loading} />
         {ceo && (
-          <StatTile label={`Payouts due · ${s?.payoutsDueCount ?? 0}`} value={s ? formatINR(s.payoutsDuePaise) : '—'} tone="gold" loading={loading} to={paymentsOut ?? undefined} />
+          <StatTile counts={OTHER_COUNTS.rpPayoutsDue} label={`Payouts due · ${s?.payoutsDueCount ?? 0}`} value={s ? formatINR(s.payoutsDuePaise) : '—'} tone="gold" loading={loading} to={paymentsOut ?? undefined} />
         )}
         {ceo && (
-          <StatTile
+          <StatTile counts={OTHER_COUNTS.rpPayoutsFailed}
             label="Payouts failed"
             value={s?.payoutsFailed ?? '—'}
             tone="red"
@@ -205,7 +206,7 @@ export default function Referrals() {
       <div className="two-col">
         <Card title="Best partners">
           {(d?.best ?? []).map((b, i) => (
-            <HBar key={b.id} label={b.name} value={b.joined} max={maxJoined} right={i === 0 ? `${b.joined} joined` : String(b.joined)} />
+            <HBar key={b.id} label={b.name} value={b.joined} max={maxJoined} right={i === 0 ? `${b.joined} joined` : String(b.joined)} name="Joined" tipValue={String(b.joined)} meaning="People this partner referred who came to work on their first day." />
           ))}
           {d && d.best.length === 0 && <p className="ceo-sub">No referred person has joined yet.</p>}
         </Card>

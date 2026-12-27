@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
@@ -138,11 +139,11 @@ export default function NearRefund() {
         subtitle={`Job seekers and businesses whose refund falls due in the next ${windowDays} days — call them, get them a job or a replacement.`}
       />
       <StatGrid>
-        <StatTile label={`Job seekers · refund due within ${windowDays} days`} value={seekers.length} tone="cyan" loading={loading} />
-        <StatTile label="Job seeker refunds at stake" value={formatINR(sumPaise(seekers.map((r) => r.atStakePaise)))} tone="orange" loading={loading} />
-        <StatTile label={`Businesses · refund due within ${windowDays} days`} value={biz.length} tone="royal" loading={loading} />
-        <StatTile label="Business refunds at stake" value={formatINR(sumPaise(biz.map((r) => r.atStakePaise)))} tone="orange" loading={loading} />
-        <StatTile label="Urgent · 0–5 days" value={all.filter((r) => r.bucket === '0-5').length} tone="red" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.nrSeekers} label={`Job seekers · refund due within ${windowDays} days`} value={seekers.length} tone="cyan" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.nrSeekersMoney} label="Job seeker refunds at stake" value={formatINR(sumPaise(seekers.map((r) => r.atStakePaise)))} tone="orange" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.nrBusinesses} label={`Businesses · refund due within ${windowDays} days`} value={biz.length} tone="royal" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.nrBusinessMoney} label="Business refunds at stake" value={formatINR(sumPaise(biz.map((r) => r.atStakePaise)))} tone="orange" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.nrUrgent} label="Urgent · 0–5 days" value={all.filter((r) => r.bucket === '0-5').length} tone="red" loading={loading} />
       </StatGrid>
       <FilterPanel>
         <SelectFilter

@@ -189,6 +189,43 @@ export function weekBuckets(end: Date, count: number): WeekBucket[] {
   return out;
 }
 
+export interface MondayWeekBucket {
+  /** IST day key of the Monday. */
+  start: string;
+  /** IST day key of the Sunday (the last day of the week, even when it has not come yet). */
+  end: string;
+  from: Date;
+  /** Sunday 23:59:59.999 IST, or `end` itself when the week is cut short by it. */
+  to: Date;
+  /** True while the Sunday has not finished yet: the week is still being counted. */
+  running: boolean;
+}
+
+/**
+ * `count` real weeks, Monday to Sunday (IST), ending with the week that `end` falls in (oldest first).
+ * The last week stops at `end` (and is `running` while `now` is before its Sunday midnight); the others are whole.
+ * Not the same as `weekBuckets`, which are 7-day blocks counted back from `end` and are kept for the numbers that use them.
+ */
+export function mondayWeekBuckets(end: Date, count: number, now: Date = end): MondayWeekBucket[] {
+  const endKey = istDayKey(end);
+  const weekday = new Date(`${endKey}T00:00:00.000Z`).getUTCDay(); // 0 = Sunday
+  const mondayOfLast = istStartOfDay(endKey).getTime() - ((weekday + 6) % 7) * DAY_MS;
+  const out: MondayWeekBucket[] = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const from = new Date(mondayOfLast - i * 7 * DAY_MS);
+    const sundayEnd = new Date(from.getTime() + 7 * DAY_MS - 1);
+    const to = i === 0 && end.getTime() < sundayEnd.getTime() ? end : sundayEnd;
+    out.push({
+      start: istDayKey(from),
+      end: istDayKey(sundayEnd),
+      from,
+      to,
+      running: sundayEnd.getTime() > now.getTime(),
+    });
+  }
+  return out;
+}
+
 export interface MonthBucket {
   /** yyyy-mm */
   month: string;

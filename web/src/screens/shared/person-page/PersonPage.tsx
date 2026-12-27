@@ -25,6 +25,7 @@ import { DeleteProfileButton } from '../../../components/DeleteProfile/DeletePro
 import { useTimeline, type PersonTarget, type TimelineFilter, type TimelineHeader } from './api';
 import { Timeline } from './Timeline';
 import { ManualHitButton } from '../../../hits/ManualHitButton';
+import { PaymentProofBox } from '../PaymentProofBox';
 
 const VIA: Record<string, string> = { call: 'call', chat: 'WhatsApp chat', missed: 'missed call' };
 
@@ -189,6 +190,7 @@ export function PersonPageView({ target }: { target: PersonTarget }) {
             testId="person-top"
           />
           {isSeeker && header.id && <ManualHitButton jobSeekerId={header.id} code={header.code} />}
+          {header.id && (header.kind === 'job_seeker' || header.kind === 'business') && <PaymentProofBox subjectType={header.kind} subjectId={header.id} />}
           <Timeline
             events={events}
             filter={filter}

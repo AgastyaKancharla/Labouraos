@@ -48,6 +48,8 @@ import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { markAppLeadContacted, pickUpAppLeads } from '../referral/referral-lead-sync';
 import { OutboxSubject, runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
 import { shownNumber } from '../../common/phone/shown-number';
+import { PaymentProofService } from '../payment-proof/payment-proof.service';
+import { utrsInChatText } from '../payment-proof/payment-proof.rules';
 import { aroundLimit, aroundPage, chatSearchTerm, quotedProviderId, searchChatMessages } from './whatsapp-reply-search';
 import { orderedLabels, parseWhatsAppLabel } from './whatsapp-labels';
 
@@ -160,6 +162,8 @@ export class WhatsAppInboxService {
     @Optional() private readonly contactOutcomes?: ContactOutcomeService,
     // 22 Dec 2026: "All WhatsApp chats to"; optional only for specs built by hand.
     @Optional() private readonly switches?: RuntimeSwitchService,
+    // 27 Dec 2026 (money build 1): a 12-digit UPI number typed in the chat while a payment waits is saved as a payment proof (a hint).
+    @Optional() private readonly paymentProofs?: PaymentProofService,
   ) {}
 
   /** Every call agent with whether they are on shift now (their own shift, 21 Nov). */
@@ -279,6 +283,7 @@ export class WhatsAppInboxService {
     if (updated.subjectType && updated.subjectId) {
       await this.logHistory(updated, 'whatsapp_inbound', 'received');
     }
+    await this.captureTypedUtr(updated, message);
     // A new person is greeted and asked for their details by the bot (day and night); its closing message
     // replaces the off-shift reply. A person with a record gets the existing reply rules, unchanged.
     const botHandled = await this.bot.onInbound(
@@ -292,6 +297,23 @@ export class WhatsAppInboxService {
     const assigned = await this.assign(updated, now, { allowAutoReply: !botHandled && !nightReplied, inbound: true });
     await this.publishIncoming(assigned, message, now);
     return true;
+  }
+
+  /**
+   * A person who types the 12 digits of a UPI transaction number in the chat ("paid, 431212008877"): saved as a payment proof for the
+   * chat's person (a hint only: it never marks anyone paid). Skipped when the chat has no single person or no payment is waiting.
+   * Never throws: nothing here may lose an incoming message.
+   */
+  private async captureTypedUtr(conversation: WhatsAppConversation, message: InboundWhatsAppMessage): Promise<void> {
+    if (!this.paymentProofs || !message.body || (message.kind !== 'text' && message.media?.type !== 'image')) return;
+    try {
+      const utrs = utrsInChatText(message.body);
+      if (!utrs.length) return;
+      const row = await this.prisma.whatsAppMessage.findUnique({ where: { providerMessageId: message.providerMessageId }, select: { id: true } });
+      await this.paymentProofs.captureFromChat(conversation, utrs, row?.id ?? null);
+    } catch (error) {
+      this.logger.warn(`A UTR typed in chat ${conversation.id} was not read: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /** Inbox v2: the assigned agent hears about a NEW incoming message (after assignment). Never throws. */

@@ -178,7 +178,7 @@ export default function Matches() {
                 <div className="mt-card__foot">
                   <span className="mt-chips">
                     <span className="mt-chip"><b>{row.fitCount}</b> fit</span>
-                    {(row.relatedCount ?? 0) > 0 && <span className="mt-pill mt-info">{row.relatedCount} related, ask first</span>}
+                    {(row.relatedCount ?? 0) > 0 && <span className="mt-pill mt-info">{row.relatedCount} related work, ask first</span>}
                     {row.bookableCount > 0 && <span className="mt-pill mt-good">{row.bookableCount} ready to book</span>}
                   </span>
                   <button type="button" className="btn bs" aria-expanded={open === row.id} onClick={() => setOpen(open === row.id ? null : row.id)}>

@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -135,10 +136,10 @@ export default function Salaries() {
       <TeamTabs />
       {sheet.error && <ErrorState error={sheet.error} onRetry={() => void sheet.refetch()} />}
       <StatGrid>
-        <StatTile label={`${monthName(month, false)} payroll (net)`} value={data ? formatINR(data.totals.netPaise) : '—'} tone="navy" loading={sheet.isPending} />
-        <StatTile label="People" value={rows?.length ?? '—'} tone="royal" loading={sheet.isPending} />
-        <StatTile label="Loss of pay + shortfall" value={data ? formatINR(data.totals.lossOfPayAndShortfallPaise) : '—'} tone="orange" loading={sheet.isPending} />
-        <StatTile label="Released by Finance" value={rel.value} tone="good" detail={rel.detail} loading={sheet.isPending} />
+        <StatTile counts={OTHER_COUNTS.stPayroll} label={`${monthName(month, false)} payroll (net)`} value={data ? formatINR(data.totals.netPaise) : '—'} tone="navy" loading={sheet.isPending} />
+        <StatTile counts={OTHER_COUNTS.stPeople} label="People" value={rows?.length ?? '—'} tone="royal" loading={sheet.isPending} />
+        <StatTile counts={OTHER_COUNTS.stLoss} label="Loss of pay + shortfall" value={data ? formatINR(data.totals.lossOfPayAndShortfallPaise) : '—'} tone="orange" loading={sheet.isPending} />
+        <StatTile counts={OTHER_COUNTS.stReleased} label="Released by Finance" value={rel.value} tone="good" detail={rel.detail} loading={sheet.isPending} />
       </StatGrid>
       {data && <Approval sheet={data} />}
       <div className="panel" style={{ padding: '6px 18px 14px' }}>

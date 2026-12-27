@@ -195,10 +195,10 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
     });
     signInAs('call_agent');
     renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
-    expect(await screen.findByText('1 related, ask first')).toBeInTheDocument();
+    expect(await screen.findByText('1 related work, ask first')).toBeInTheDocument();
     expect(screen.getAllByTestId('match-card')[1]).toHaveTextContent('Nobody yet · Live too far 3 · Want much more salary 1');
     fireEvent.click(screen.getByRole('button', { name: 'See people (2)' }));
-    expect(await screen.findByRole('region', { name: 'Related: ask first' })).toHaveTextContent('Ask: Do you have experience caring for patients or elders?');
+    expect(await screen.findByRole('region', { name: 'Related work: ask first' })).toHaveTextContent('Ask: Do you have experience caring for patients or elders?');
     expect(screen.getByRole('region', { name: 'Close but something is short' })).toHaveTextContent('Salary gap ₹1,000');
     expect(screen.getByRole('region', { name: 'Close but something is short' })).toHaveTextContent('Ask the business to raise the pay');
     expect(screen.queryByRole('button', { name: /Book/ })).toBeNull();

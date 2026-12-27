@@ -33,7 +33,7 @@ export const CEO_HUBS: readonly Hub[] = [
     item: 'C-Reports',
     tabs: [
       { screen: 'C-Reports', label: 'Reports' },
-      { screen: 'CO-LeadsToday', label: 'Leads today' },
+      { screen: 'CO-LeadsToday', label: 'People who contacted us today' },
     ],
   },
   {
@@ -55,15 +55,15 @@ export const CEO_HUBS: readonly Hub[] = [
     item: 'CA-Vacancies',
     noStrip: true,
     tabs: [
-      { screen: 'CA-Vacancies', label: 'Open now' },
-      { screen: 'C-Vacancies', label: 'All vacancies' },
+      { screen: 'CA-Vacancies', label: 'To fill now' },
+      { screen: 'C-Vacancies', label: 'Every vacancy (register)' },
     ],
   },
   { item: 'CA-Matches', tabs: [{ screen: 'CA-Matches', label: 'Matches' }] },
   {
     item: 'C-Interviews',
     tabs: [
-      { screen: 'C-Interviews', label: 'Interviews' },
+      { screen: 'C-Interviews', label: 'Meetings' },
       { screen: 'C-Placements', label: 'Placements' },
     ],
   },
@@ -72,11 +72,11 @@ export const CEO_HUBS: readonly Hub[] = [
     tabs: [
       { screen: 'C-CallCenter', label: 'Summary' },
       { screen: 'C-CallCenter', label: 'Missed calls', tab: 'missed' },
-      { screen: 'C-CallCenter', label: 'All calls', tab: 'recordings' },
+      { screen: 'C-CallCenter', label: 'Recordings to score', tab: 'recordings' },
       { screen: 'C-CallCenter', label: 'Follow-up calls', tab: 'followups' },
-      { screen: 'C-CallCenter', label: 'Stuck registrations', tab: 'stuck' },
+      { screen: 'C-CallCenter', label: 'Registered, not paid', tab: 'stuck' },
       { screen: 'CA19-Call', label: 'Dial' },
-      { screen: 'IN-FloodBoard', label: 'Flood board' },
+      { screen: 'IN-FloodBoard', label: 'People waiting' },
     ],
   },
   { item: 'CA18-WhatsApp', tabs: [{ screen: 'CA18-WhatsApp', label: 'WhatsApp' }] },

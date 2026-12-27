@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -294,14 +295,14 @@ export default function Interviews() {
       />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="interviews" />}
       <StatGrid>
-        <StatTile label="Interviews today" value={s?.today ?? '—'} tone="cyan" loading={loading} onClick={tile('today', 'today')} active={view === 'today'} />
-        <StatTile label="Results to chase today" value={s?.resultsDueToday ?? '—'} tone="gold" loading={loading} onClick={tile('due_today')} active={view === 'due_today'} />
-        <StatTile label="Result overdue (owner)" value={s?.resultsOverdue ?? '—'} tone="orange" loading={loading} onClick={tile('overdue')} active={view === 'overdue'} />
-        <StatTile label={'"Did they offer?" mismatch'} value={s?.mismatches ?? '—'} tone="red" loading={loading} onClick={tile('mismatch')} active={view === 'mismatch'} />
-        <StatTile label="Offers awaiting reply (48 h)" value={s?.awaitingReply ?? '—'} tone="royal" loading={loading} onClick={tile('awaiting')} active={view === 'awaiting'} />
-        <StatTile label="Results older than 24 h" value={s?.resultsOlderThan24h ?? '—'} detail={s?.oldestResultWaitingDays ? `oldest ${s.oldestResultWaitingDays} days` : undefined} tone="orange" loading={loading} />
-        <StatTile label="Fees unpaid past 24 h" value={s?.feesUnpaidPast24h ?? '—'} detail={s?.oldestFeeUnpaidDays ? `oldest ${s.oldestFeeUnpaidDays} days` : undefined} tone="red" loading={loading} />
-        <StatTile label="No-shows this week" value={s?.noShowsThisWeek ?? '—'} tone="gold" loading={loading} onClick={tile('no_show', 'week')} active={view === 'no_show'} />
+        <StatTile counts={OTHER_COUNTS.meetingsToday} label="Meetings today" value={s?.today ?? '—'} tone="cyan" loading={loading} onClick={tile('today', 'today')} active={view === 'today'} />
+        <StatTile counts={OTHER_COUNTS.resultsToChase} label="Results to chase today" value={s?.resultsDueToday ?? '—'} tone="gold" loading={loading} onClick={tile('due_today')} active={view === 'due_today'} />
+        <StatTile counts={OTHER_COUNTS.resultOverdue} label="Result overdue (owner)" value={s?.resultsOverdue ?? '—'} tone="orange" loading={loading} onClick={tile('overdue')} active={view === 'overdue'} />
+        <StatTile counts={OTHER_COUNTS.didTheyOffer} label={'"Did they offer?" mismatch'} value={s?.mismatches ?? '—'} tone="red" loading={loading} onClick={tile('mismatch')} active={view === 'mismatch'} />
+        <StatTile counts={OTHER_COUNTS.awaitingReply} label="Offers awaiting reply (48 h)" value={s?.awaitingReply ?? '—'} tone="royal" loading={loading} onClick={tile('awaiting')} active={view === 'awaiting'} />
+        <StatTile counts={OTHER_COUNTS.resultsOld} label="Results older than 24 h" value={s?.resultsOlderThan24h ?? '—'} detail={s?.oldestResultWaitingDays ? `oldest ${s.oldestResultWaitingDays} days` : undefined} tone="orange" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.feesUnpaid} label="Fees unpaid past 24 h" value={s?.feesUnpaidPast24h ?? '—'} detail={s?.oldestFeeUnpaidDays ? `oldest ${s.oldestFeeUnpaidDays} days` : undefined} tone="red" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.noShowsWeek} label="No-shows this week" value={s?.noShowsThisWeek ?? '—'} tone="gold" loading={loading} onClick={tile('no_show', 'week')} active={view === 'no_show'} />
       </StatGrid>
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable

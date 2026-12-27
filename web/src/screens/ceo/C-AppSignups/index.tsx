@@ -113,11 +113,11 @@ function Numbers({ q, days, setDays, onOutside }: NumbersProps) {
       </div>
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : null}
       <StatGrid>
-        <StatTile label={`Opened the app first time, ${period}`} value={sum('opened')} detail={t ? `${t.phones} phones in all` : undefined} tone="royal" loading={loading} />
-        <StatTile label={`Joined, ${period}`} value={sum('joined')} detail={t ? `${t.accounts} accounts in all` : undefined} tone="good" loading={loading} />
-        <StatTile label="Used the app today" value={t?.usedToday ?? '—'} detail={t ? `${t.usedWeek} this week` : undefined} tone="cyan" loading={loading} />
-        <StatTile label="Phones that get notifications" value={t?.alertsOn ?? '—'} tone="violet" loading={loading} />
-        <StatTile label="We have them, not in the app yet" value={t ? t.notInApp.jobSeekers + t.notInApp.businesses : '—'} detail={t ? `${t.notInApp.jobSeekers} job seekers, ${t.notInApp.businesses} businesses` : undefined} tone="orange" loading={loading} onClick={onOutside} />
+        <StatTile counts="Phones that opened the app for the first time." label={`Opened the app first time, ${period}`} value={sum('opened')} detail={t ? `${t.phones} phones in all` : undefined} tone="royal" loading={loading} />
+        <StatTile counts="People who finished signing up in the app." label={`Joined, ${period}`} value={sum('joined')} detail={t ? `${t.accounts} accounts in all` : undefined} tone="good" loading={loading} />
+        <StatTile counts="Phones that opened the app today." label="Used the app today" value={t?.usedToday ?? '—'} detail={t ? `${t.usedWeek} this week` : undefined} tone="cyan" loading={loading} />
+        <StatTile counts="Phones where the person allowed notifications." label="Phones that get notifications" value={t?.alertsOn ?? '—'} tone="violet" loading={loading} />
+        <StatTile counts="People our team registered who have not joined the app." label="We have them, not in the app yet" value={t ? t.notInApp.jobSeekers + t.notInApp.businesses : '—'} detail={t ? `${t.notInApp.jobSeekers} job seekers, ${t.notInApp.businesses} businesses` : undefined} tone="orange" loading={loading} onClick={onOutside} />
       </StatGrid>
 
       <Card title="Day by day">
@@ -172,12 +172,12 @@ function Numbers({ q, days, setDays, onOutside }: NumbersProps) {
 
       <Card title={`What people did in the app, ${period}`}>
         <StatGrid>
-          <StatTile label="Job seekers tapped Interested" value={d?.activity.seekersInterested ?? '—'} tone="royal" loading={loading} />
-          <StatTile label="Businesses tapped Interested" value={d?.activity.businessesInterested ?? '—'} tone="royal" loading={loading} />
-          <StatTile label="Both said yes" value={d?.activity.bothInterested ?? '—'} tone="cyan" loading={loading} />
-          <StatTile label="Interviews booked" value={d?.activity.interviewsBooked ?? '—'} tone="navy" loading={loading} />
-          <StatTile label="Selected" value={d?.activity.selected ?? '—'} tone="good" loading={loading} />
-          <StatTile label="Paid by businesses" value={d ? rupees(d.activity.businessPaidPaise) : '—'} detail={d ? `${d.activity.businessPayments} payments` : undefined} tone="gold" loading={loading} />
+          <StatTile counts="Times a job seeker said yes to a job." label="Job seekers tapped Interested" value={d?.activity.seekersInterested ?? '—'} tone="royal" loading={loading} />
+          <StatTile counts="Times a business said yes to a person." label="Businesses tapped Interested" value={d?.activity.businessesInterested ?? '—'} tone="royal" loading={loading} />
+          <StatTile counts="Pairs where the person and the business both said yes." label="Both said yes" value={d?.activity.bothInterested ?? '—'} tone="cyan" loading={loading} />
+          <StatTile counts="Interviews booked through the app." label="Interviews booked" value={d?.activity.interviewsBooked ?? '—'} tone="navy" loading={loading} />
+          <StatTile counts="People selected after an app interview." label="Selected" value={d?.activity.selected ?? '—'} tone="good" loading={loading} />
+          <StatTile counts="Money businesses paid for app interviews." label="Paid by businesses" value={d ? rupees(d.activity.businessPaidPaise) : '—'} detail={d ? `${d.activity.businessPayments} payments` : undefined} tone="gold" loading={loading} />
         </StatGrid>
       </Card>
     </div>

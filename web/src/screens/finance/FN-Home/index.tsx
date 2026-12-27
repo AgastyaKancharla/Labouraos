@@ -156,6 +156,15 @@ export default function MoneyToday() {
                   : undefined
               }
             />
+            {/* 27 Dec 2026: money Finance typed in that is not tied to a person or business yet: count and rupees, all days. Opens Match. */}
+            <StatTile
+              label="Bank money not linked yet"
+              value={d ? formatINR(d.todo.paymentsToSort.paise) : '—'}
+              tone="orange"
+              loading={loading}
+              to={to('FN-Match')}
+              detail={d ? `${d.todo.paymentsToSort.count} bank credit${d.todo.paymentsToSort.count === 1 ? '' : 's'} · not in Received until they are matched` : undefined}
+            />
             <StatTile label="In the bank (our books)" value={d ? formatINR(d.stats.booksBalancePaise) : '—'} tone="royal" loading={loading} to={to('FN-Bank')} />
             <StatTile label="Refunds to pay" value={d ? formatINR(d.stats.refundsToPayPaise) : '—'} tone="red" loading={loading} to={to('FN-Payouts') + '?who=refunds'} />
             <StatTile label={d ? `GST to pay for ${formatMonthIST(d.stats.gstMonth).split(' ')[0]}` : 'GST to pay'} value={d ? formatINR(d.stats.gstLastMonthPaise) : '—'} tone="gold" loading={loading} />

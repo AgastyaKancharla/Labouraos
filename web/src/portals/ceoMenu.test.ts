@@ -36,7 +36,7 @@ describe('CEO menu now', () => {
   it('has exactly 18 items, each once, with the agreed names', () => {
     expect(groups.map((g) => g.names)).toEqual([
       ['Home', 'Reports', 'Laboura app'],
-      ['Job Seekers', 'Businesses', 'Referral partners', 'Vacancies', en['screen.CA-Matches'], 'Interviews and placements'],
+      ['Job Seekers', 'Businesses', 'Referral partners', 'Vacancies', en['screen.CA-Matches'], 'Meetings and placements'],
       ['Calls', 'WhatsApp'],
       ['Team today', 'Field', 'Staff and access'],
       ['Quality'],
@@ -57,7 +57,7 @@ describe('CEO menu now', () => {
 
   it('Calls has the six tabs the owner named', () => {
     const labels = CEO_HUBS.find((h) => h.item === 'C-CallCenter')!.tabs.map((t) => t.label);
-    for (const wanted of ['Summary', 'Missed calls', 'All calls', 'Follow-up calls', 'Dial', 'Flood board']) expect(labels).toContain(wanted);
+    for (const wanted of ['Summary', 'Missed calls', 'Recordings to score', 'Follow-up calls', 'Dial', 'People waiting']) expect(labels).toContain(wanted);
   });
 
   it('everything about the app is one item, with App sign-in help beside it (owner, 26 Dec 2026)', () => {
@@ -136,7 +136,7 @@ describe('every old CEO screen is still reachable', () => {
     const tab = (search: string) => hubForPath('/ceo/call-center', ceo.screens, search)?.tab.label;
     expect(tab('')).toBe('Summary');
     expect(tab('?tab=missed')).toBe('Missed calls');
-    expect(tab('?tab=recordings')).toBe('All calls');
+    expect(tab('?tab=recordings')).toBe('Recordings to score');
     expect(tab('?tab=followups')).toBe('Follow-up calls');
   });
 });

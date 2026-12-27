@@ -1487,6 +1487,44 @@ model BankCredit {
   @@index([createdAt])
 }
 
+/// 28 Dec 2026 (owner, money build 1): what a customer or an agent says about a payment ("payment proof"). The AU bank line
+/// carries only a 12-digit UTR, so this is the one thing that joins a bank credit to a person. It is a HINT: a screenshot or a
+/// typed number never marks anyone paid. A payment counts only when a real BankCredit with the same UTR and the same amount is
+/// linked to it (PaymentService.autoLinkCreditByUtr), in either order. status: hint (waiting for the bank), linked (a bank
+/// credit was linked), conflict (the same UTR on two people, an amount that differs, or a UTR already used: Finance decides).
+/// payerNameShown is personal data (cleared on anonymisation); the audit log keeps only the last 4 digits of a UTR.
+model PaymentProof {
+  id                 String    @id @default(uuid())
+  /// job_seeker or business
+  subjectType        String
+  subjectId          String
+  /// The 12 digits of the UPI transaction number, when all of them were read.
+  utr                String?
+  /// Only the last 4 digits, when that is all that could be read on the screenshot (never auto-linked).
+  utrLast4           String?
+  /// The name shown on the payer's app.
+  payerNameShown     String?
+  amountPaise        Int?
+  /// The time shown on the payer's app / screenshot.
+  paidAtShown        DateTime?
+  /// agent_form, chat_text, pay_page, customer_app
+  source             String
+  capturedByStaffId  String?
+  /// The WhatsApp message (picture or text) it was read from (WhatsAppMessage.id).
+  mediaMessageId     String?
+  status             String    @default("hint")
+  linkedBankCreditId String?
+  /// Why it is a conflict (utr_two_people, utr_amount_differs, utr_already_used).
+  conflictReason     String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([subjectType, subjectId, utr])
+  @@index([utr])
+  @@index([subjectType, subjectId])
+  @@index([status, createdAt])
+}
+
 // One row per payout-status webhook event already applied (AGENTS.md §2 rule 7).
 // `eventId` is the gateway's x-razorpay-event-id, so a redelivery is a no-op.
 model PayoutWebhookEvent {

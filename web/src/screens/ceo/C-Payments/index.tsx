@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { MONEY_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatDateTimeIST } from '../../../lib/format/date';
@@ -53,6 +54,8 @@ interface Summary {
   receivedInclGstPaise: number;
   matched: number;
   unmatchedCredits: number;
+  /** Rupees of the unmatched credits (27 Dec 2026); older APIs leave it out. */
+  unmatchedPaise?: number;
   amountMismatches: number;
   duplicatesToRefund: number;
 }
@@ -125,11 +128,12 @@ export default function PaymentsIn() {
       />
       <PaymentTabs />
       <StatGrid>
-        <StatTile label="Received incl. GST" value={s ? formatINRCompact(s.receivedInclGstPaise) : '—'} tone="gold" loading={loading} />
-        <StatTile label="Matched to a record" value={s?.matched ?? '—'} tone="good" loading={loading} />
-        <StatTile label="Unmatched bank credits" value={s?.unmatchedCredits ?? '—'} tone="orange" loading={loading} />
-        <StatTile label="Amount mismatch" value={s?.amountMismatches ?? '—'} tone="red" loading={loading} />
-        <StatTile label="Duplicate to refund" value={s?.duplicatesToRefund ?? '—'} tone="royal" loading={loading} to={to('C-Payments-Out')} />
+        <StatTile label="Received incl. GST" value={s ? formatINRCompact(s.receivedInclGstPaise) : '—'} tone="gold" loading={loading} counts={MONEY_COUNTS.received} />
+        <StatTile label="Matched to a record" value={s?.matched ?? '—'} tone="good" loading={loading} counts={MONEY_COUNTS.matched} />
+        {/* 27 Dec 2026: count and rupees, all days (the same figure Home and Finance's Money today show). */}
+        <StatTile label="Bank money not linked yet" value={s ? formatINR(s.unmatchedPaise ?? 0) : '—'} tone="orange" loading={loading} detail={s ? `${s.unmatchedCredits} bank credit${s.unmatchedCredits === 1 ? '' : 's'} not linked to a person or business` : undefined} counts={MONEY_COUNTS.bankNotLinked} />
+        <StatTile label="Amount mismatch" value={s?.amountMismatches ?? '—'} tone="red" loading={loading} counts={MONEY_COUNTS.amountMismatch} />
+        <StatTile label="Duplicate to refund" value={s?.duplicatesToRefund ?? '—'} tone="royal" loading={loading} to={to('C-Payments-Out')} counts={MONEY_COUNTS.duplicate} />
       </StatGrid>
       <FilterPanel>
         <SearchField value={search} onChange={setSearch} placeholder="Name, PAY- code, UTR or UPI ref" />

@@ -22,7 +22,7 @@ describe('CEO Businesses list (18 Dec)', () => {
     mockApi({
       'GET /ceo/businesses': {
         rows: [
-          row({ stage: { code: 'lead_visit_needed', label: 'Lead · visit needed' }, vacancies: { count: 3, positions: 4, open: 1, waitingForOwner: 2, waitingForCheck: 0 } }),
+          row({ stage: { code: 'lead_visit_needed', label: 'Saved by phone · agreement not signed' }, vacancies: { count: 3, positions: 4, open: 1, waitingForOwner: 2, waitingForCheck: 0 } }),
           row({ id: 'b11', code: 'BZ-00011', name: 'Vital dresses', lastVisitAt: '2026-12-18T06:00:00.000Z', stage: { code: 'visited_waiting_sign', label: 'Visited · waiting for owner to sign' }, vacancies: { count: 1, positions: 1, open: 0, waitingForOwner: 1, waitingForCheck: 0 } }),
           // An older answer (no stage, no vacancies) still reads.
           row({ id: 'b12', code: 'BZ-00012', name: 'Old answer', status: 'verified', noDocuments: false, openVacancies: 2, openPositions: 2 }),
@@ -37,15 +37,15 @@ describe('CEO Businesses list (18 Dec)', () => {
     expect(within(table).queryByRole('columnheader', { name: 'Flags' })).toBeNull();
     expect(within(table).queryByText('Geofence')).toBeNull();
     const tumbledry = within(table).getByText('Tumbledry').closest('tr')!;
-    expect(within(tumbledry).getByText('Lead · visit needed')).toBeInTheDocument();
+    expect(within(tumbledry).getByText('Saved by phone · agreement not signed')).toBeInTheDocument();
     expect(within(tumbledry).getByText('No documents')).toBeInTheDocument();
-    expect(within(tumbledry).getByText('3 · 4 positions')).toBeInTheDocument();
+    expect(within(tumbledry).getByText('3 · 4 people needed')).toBeInTheDocument();
     expect(within(tumbledry).getByText('2 waiting for owner')).toBeInTheDocument();
     const old = within(table).getByText('Old answer').closest('tr')!;
     expect(within(old).getByText('Verified')).toBeInTheDocument();
     expect(within(old).getByText('2')).toBeInTheDocument();
     // The Status filter's lead option still sends "lead".
-    expect(screen.getByRole('option', { name: 'Lead · not verified yet' })).toHaveValue('lead');
+    expect(screen.getByRole('option', { name: 'Saved by phone · agreement not signed' })).toHaveValue('lead');
   });
 
   it('the business page shows the stage and counts the waiting vacancies', async () => {

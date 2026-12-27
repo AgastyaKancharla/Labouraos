@@ -13,7 +13,7 @@ export const ceoRegroupEn = {
   'nav.ceoCallsBar': 'Calls',
   'nav.ceoTeamBar': 'Team',
   'nav.ceoReferralPartners': 'Referral partners',
-  'nav.ceoInterviewsPlacements': 'Interviews and placements',
+  'nav.ceoInterviewsPlacements': 'Meetings and placements',
   'nav.ceoCalls': 'Calls',
   'nav.ceoWhatsApp': 'WhatsApp',
   'nav.ceoTeamToday': 'Team today',

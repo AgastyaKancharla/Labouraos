@@ -1,7 +1,7 @@
 /* Flood board v0 (21 Dec 2026): counts of what waits and who holds how many, for the Team Lead, Manager and CEO. */
 
 export const floodBoardEn = {
-  'screen.IN-FloodBoard': 'Flood board',
+  'screen.IN-FloodBoard': 'People waiting',
   'flood.updated': 'Updated {time} · refreshes every 30 seconds',
   'flood.chatsWaiting': 'Chats waiting for a reply',
   'flood.missedWaiting': 'Missed-call people not called back',

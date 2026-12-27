@@ -13,7 +13,7 @@ describe('sidebar counts for Interviews and Call Center', () => {
     const api = mockApi({ 'GET /ceo/nav-counts': { interviewsToday: 4, callbacksWaiting: 3 }, 'GET /notifications/bell': bell });
     signInAs('ceo');
     renderScreen(<p>Home</p>, { portal: 'ceo', path: '/ceo' });
-    expect(await within(await navLink(/Interviews and placements/)).findByText('4')).toBeInTheDocument();
+    expect(await within(await navLink(/Meetings and placements/)).findByText('4')).toBeInTheDocument();
     // In the CEO's menu the Call Center is the item "Calls".
     const mainNav = screen.getByRole('navigation', { name: 'Main' });
     expect(await within(within(mainNav).getByRole('link', { name: /^Calls/ })).findByText('3')).toBeInTheDocument();
@@ -32,7 +32,7 @@ describe('sidebar counts for Interviews and Call Center', () => {
     mockApi({ 'GET /ceo/nav-counts': { interviewsToday: 0, callbacksWaiting: 0 }, 'GET /notifications/bell': bell });
     signInAs('ceo');
     renderScreen(<p>Home</p>, { portal: 'ceo', path: '/ceo' });
-    const link = await navLink(/Interviews and placements/);
+    const link = await navLink(/Meetings and placements/);
     expect(link.querySelector('.nbadge')).toBeNull();
   });
 });

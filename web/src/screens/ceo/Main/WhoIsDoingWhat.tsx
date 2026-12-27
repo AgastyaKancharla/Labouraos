@@ -6,7 +6,9 @@ import { ErrorState } from '../../../components/ErrorState';
 import { Skeleton } from '../../../components/Skeleton';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { CountsLine } from '../_kit/CountsLine';
 import { liveLabel } from '../_kit/format';
+import { HOME_COUNTS } from '../../../i18n/tileWords';
 import { BREAK_STATUSES, BUSY_STATUSES, NOT_WORKING_STATUSES, liveBoardQuery, rightNow, type LiveRow } from '../_kit/liveBoard';
 
 /**
@@ -70,6 +72,7 @@ export function WhoIsDoingWhat() {
                   </StatusPill>
                 ))}
             </div>
+            <CountsLine>{HOME_COUNTS.who}</CountsLine>
             {shown.length === 0 ? (
               <p className="ceo-sub">Nobody is signed in right now.</p>
             ) : (

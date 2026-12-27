@@ -8,9 +8,11 @@ import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { useRuntimeSwitches } from '../../shared/useRuntimeSwitches';
 import { formatINR } from '../../../lib/format/money';
 import { formatMobile } from '../../../lib/format/phone';
 import { guaranteePill, seekerStatusOf } from '../_kit/labels';
+import { PEOPLE_COUNTS } from '../../../i18n/tileWords';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import { DeleteProfileMenu } from '../../../components/DeleteProfile/DeleteProfile';
@@ -96,6 +98,7 @@ function salary(r: { salaryMinPaise: number; salaryMaxPaise: number }) {
 
 export default function JobSeekersList() {
   const { api: base, ceo, sections, teamLead, link, to } = useRecordsPortal();
+  const switches = useRuntimeSwitches();
   const [section, setSection] = useSection();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
@@ -156,7 +159,7 @@ export default function JobSeekersList() {
       cell: (r) => <StatusPill tone={seekerStatusOf(r.status, r.refundBeingPaid).tone}>{seekerStatusOf(r.status, r.refundBeingPaid).label}</StatusPill>,
       csv: (r) => seekerStatusOf(r.status, r.refundBeingPaid).label,
     },
-    { key: 'hits', header: 'Hits', cell: (r) => <Hits count={r.hits} max={r.maxHits} />, csv: (r) => r.hits },
+    { key: 'hits', header: 'No-shows', cell: (r) => <Hits count={r.hits} max={r.maxHits} />, csv: (r) => r.hits },
     { key: 'kyc', header: 'ID check', cell: (r) => <StatusPill tone={KYC[r.kyc].tone}>{KYC[r.kyc].label}</StatusPill>, csv: (r) => KYC[r.kyc].label, hideOnPhone: true },
     { key: 'guarantee', header: 'Refund guarantee', cell: (r) => guaranteePill(r.guaranteeDaysLeft), csv: (r) => (r.guaranteeDaysLeft === null ? '' : `${r.guaranteeDaysLeft} ${r.guaranteeDaysLeft === 1 ? 'day' : 'days'} left`) },
     { key: 'more', header: '', cell: (r) => <DeleteProfileMenu kind="job_seeker" id={r.id} code={r.code} name={r.code} /> },
@@ -230,7 +233,7 @@ export default function JobSeekersList() {
       lines: [
         <span key="t">{r.trade ?? 'Trade not set'}</span>,
         <span key="s">Wants {salary(r)} {r.salaryPeriod === 'daily' ? 'a day' : 'a month'}</span>,
-        <span key="h">Hits <Hits count={r.hits} max={r.maxHits} /></span>,
+        <span key="h">No-shows <Hits count={r.hits} max={r.maxHits} /></span>,
         ...contactSpans(r.lastContact),
       ],
       foot: `Registered ${dateOrDash(r.registeredAt)}${r.registeredBy ? ` by ${r.registeredBy}` : ''}`,
@@ -249,7 +252,7 @@ export default function JobSeekersList() {
             ['Wants', `${salary(r)} ${r.salaryPeriod === 'daily' ? 'a day' : 'a month'}`],
             ['ID check', KYC[r.kyc].label],
             ['Refund guarantee', guaranteeText(r)],
-            ['Hits', `${r.hits} of ${r.maxHits}`],
+            ['No-shows', `${r.hits} of ${r.maxHits}`],
             ['Last call', r.lastContact ? lastCallLine(r.lastContact).replace('Last call: ', '') : null],
             ['Last chat', r.lastContact ? lastChatLine(r.lastContact).replace('Last chat: ', '') : null],
             ['Paid', r.paidAt ? dateOrDash(r.paidAt) : 'Not paid'],
@@ -301,15 +304,18 @@ export default function JobSeekersList() {
         </p>
       )}
       {!bannedOnly && <StatGrid>
-        <StatTile label="Active in pool" value={s?.activeInPool ?? '—'} tone="cyan" loading={loading} onClick={tile('active')} active={status === 'active'} />
-        <StatTile label="Registered, not paid" value={s?.registeredNotPaid ?? '—'} tone="royal" loading={loading} onClick={tile('not_paid')} active={status === 'not_paid'} />
-        <StatTile label="Waiting on ID check" value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />
+        <StatTile label="In pool (paid, free to match)" counts={PEOPLE_COUNTS.jsPool} value={s?.activeInPool ?? '—'} tone="cyan" loading={loading} onClick={tile('active')} active={status === 'active'} />
+        <StatTile label="Registered, not paid" counts={PEOPLE_COUNTS.jsRegisteredNotPaid} value={s?.registeredNotPaid ?? '—'} tone="royal" loading={loading} onClick={tile('not_paid')} active={status === 'not_paid'} />
+        {/* 27 Dec 2026: no queue to work while the ID check step is switched off, so no tile (it came back with the switch). */}
+        {switches.idCheck && <StatTile label="ID not checked" counts={PEOPLE_COUNTS.jsIdNotChecked} value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />}
         {/* Rev 211: paid, the ID check has not passed — not active, the 30 days have not started (view only). */}
-        <StatTile label="Paid, waiting for ID" value={s?.paidWaitingForId ?? '—'} tone="orange" loading={loading} onClick={tile('paid_waiting_id')} active={status === 'paid_waiting_id'} />
-        <StatTile label="Within 5 days of refund" value={s?.withinFiveDaysOfRefund ?? '—'} tone="orange" loading={loading} to={nearRefund ?? undefined} />
-        <StatTile label="At 2 of 3 hits" value={s?.atTwoOfThreeHits ?? '—'} tone="gold" loading={loading} onClick={tile('two_hits')} active={status === 'two_hits'} />
+        <StatTile label="Paid, ID not checked" counts={PEOPLE_COUNTS.jsPaidIdNotChecked} value={s?.paidWaitingForId ?? '—'} tone="orange" loading={loading} onClick={tile('paid_waiting_id')} active={status === 'paid_waiting_id'} />
+        <StatTile label="Within 5 days of refund" counts={PEOPLE_COUNTS.jsNearRefund} value={s?.withinFiveDaysOfRefund ?? '—'} tone="orange" loading={loading} to={nearRefund ?? undefined} />
+        {/* The automatic hit rule is paused (owner, 26 Dec 2026), so nobody gets to 2 of 3 hits by it: no tile while its switch is off. */}
+        {switches.automaticHits && <StatTile label="No-shows 2 of 3" counts={PEOPLE_COUNTS.jsNoShows} value={s?.atTwoOfThreeHits ?? '—'} tone="gold" loading={loading} onClick={tile('two_hits')} active={status === 'two_hits'} />}
         <StatTile
           label="Deactivated this month"
+          counts={PEOPLE_COUNTS.jsDeactivated}
           value={s?.deactivatedThisMonth ?? '—'}
           tone="red"
           loading={loading}
@@ -327,9 +333,9 @@ export default function JobSeekersList() {
             { value: '', label: 'All' },
             { value: 'active', label: 'Active' },
             { value: 'not_paid', label: 'Registered, not paid' },
-            { value: 'paid_waiting_id', label: 'Paid, waiting for ID' },
-            { value: 'waiting_kyc', label: 'Waiting on ID check' },
-            { value: 'two_hits', label: 'At 2 of 3 hits' },
+            { value: 'paid_waiting_id', label: 'Paid, ID not checked' },
+            { value: 'waiting_kyc', label: 'ID not checked' },
+            { value: 'two_hits', label: 'No-shows 2 of 3' },
             { value: 'placed', label: 'Placed' },
             { value: 'paused', label: 'Paused' },
             { value: 'deactivated', label: 'Deactivated' },
