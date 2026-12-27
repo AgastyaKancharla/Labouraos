@@ -1024,6 +1024,24 @@ model Interview {
   needsNewTimeAt                 DateTime?
   createdAt                      DateTime               @default(now())
   updatedAt                      DateTime               @updatedAt
+  /// Owner, 28 Dec 2026: "call" when both said yes and an answered call confirms it (no 48-hour offer).
+  confirmedVia                   String?
+  matchInterestId                String?
+  /// Booked although the job seeker paid nothing (₹99 is asked, never blocking).
+  unpaidBookingReason            String?
+  /// office_call: staff confirmed on a call that he reached.
+  candidateArrivedSource         String?
+  reminderEveSentAt              DateTime?
+  reminder2hSentAt               DateTime?
+  /// Each side's opinion after the interview: good, ok or not_good.
+  businessOpinion                String?
+  businessOpinionTicks           String[]               @default([])
+  businessOpinionNote            String?
+  businessOpinionAt              DateTime?
+  seekerOpinion                  String?
+  seekerOpinionTicks             String[]               @default([])
+  seekerOpinionNote              String?
+  seekerOpinionAt                DateTime?
 
   @@index([vacancyId, status])
   @@index([businessId, jobSeekerId, status])
@@ -1518,30 +1536,30 @@ model BankDebit {
 /// first and last day it covers, whether opening + in - out = closing held, the days missing next to the earlier uploads, and
 /// what the matching did. The file itself is never kept.
 model BankStatementUpload {
-  id                    String   @id @default(uuid())
+  id                     String   @id @default(uuid())
   /// pdf or csv
-  fileKind              String
+  fileKind               String
   /// IST days, yyyy-mm-dd: the first and last day the statement covers.
-  fromDay               String?
-  toDay                 String?
-  openingPaise          Int?
-  closingPaise          Int?
-  creditsPaise          Int      @default(0)
-  debitsPaise           Int      @default(0)
+  fromDay                String?
+  toDay                  String?
+  openingPaise           Int?
+  closingPaise           Int?
+  creditsPaise           Int      @default(0)
+  debitsPaise            Int      @default(0)
   /// ok, differs, not_checked
-  balanceStatus         String   @default("not_checked")
+  balanceStatus          String   @default("not_checked")
   balanceDifferencePaise Int?
   /// Days with no statement between this upload and the ones before it (IST yyyy-mm-dd).
-  missingDays           String[]
-  lineCount             Int      @default(0)
-  newCredits            Int      @default(0)
-  newDebits             Int      @default(0)
-  alreadyInBooks        Int      @default(0)
-  linkedByThemselves    Int      @default(0)
-  stillWaiting          Int      @default(0)
-  unreadable            Int      @default(0)
-  uploadedByStaffId     String
-  createdAt             DateTime @default(now())
+  missingDays            String[]
+  lineCount              Int      @default(0)
+  newCredits             Int      @default(0)
+  newDebits              Int      @default(0)
+  alreadyInBooks         Int      @default(0)
+  linkedByThemselves     Int      @default(0)
+  stillWaiting           Int      @default(0)
+  unreadable             Int      @default(0)
+  uploadedByStaffId      String
+  createdAt              DateTime @default(now())
 
   @@index([createdAt])
 }
@@ -1677,25 +1695,30 @@ model ContactAttempt {
 }
 
 model JobSeekerHit {
-  id                String           @id @default(uuid())
-  jobSeekerId       String
-  jobSeeker         JobSeeker        @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
-  reason            String // no_pickup, offer_declined, offer_no_reply, interview_no_show
-  note              String?
-  recordedBy        String // staffId or "system"
-  recordedAt        DateTime         @default(now())
-  interviewId       String?
-  callRecordId      String?
-  reversedAt        DateTime?
-  reversedByStaffId String?
-  reversedByStaff   Staff?           @relation("JobSeekerHitReversedBy", fields: [reversedByStaffId], references: [id], onDelete: SetNull)
-  reversalReason    String?
+  id                 String           @id @default(uuid())
+  jobSeekerId        String
+  jobSeeker          JobSeeker        @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
+  reason             String // no_pickup, offer_declined, offer_no_reply, interview_no_show
+  note               String?
+  recordedBy         String // staffId or "system"
+  recordedAt         DateTime         @default(now())
+  interviewId        String?
+  callRecordId       String?
+  reversedAt         DateTime?
+  reversedByStaffId  String?
+  reversedByStaff    Staff?           @relation("JobSeekerHitReversedBy", fields: [reversedByStaffId], references: [id], onDelete: SetNull)
+  reversalReason     String?
   /// Set when he paid ₹499 again after deactivation: hits from the earlier
   /// guarantee no longer count towards hits, the refund or matching.
-  supersededAt      DateTime?
-  contactAttempts   ContactAttempt[]
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
+  supersededAt       DateTime?
+  contactAttempts    ContactAttempt[]
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  /// Owner, 28 Dec 2026: the notice of this hit (the legal record). sent, delivered (an answered recorded call), call_task, failed.
+  noticeStatus       String?
+  noticeMessageLogId String?
+  noticeCallRecordId String?
+  noticeAt           DateTime?
 
   @@index([jobSeekerId])
   @@index([recordedAt])
@@ -4394,25 +4417,38 @@ model CustomerPendingDetailChange {
 /// other personal detail. Both said yes = one follow-up task (kind mutual_interest); staff call both and book. It never
 /// books, counts a hit, touches a refund or changes staff matching. Deleted when the person or business is anonymised.
 model MatchInterest {
-  id                String    @id @default(uuid())
-  vacancyId         String
-  vacancy           Vacancy   @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
-  jobSeekerId       String
-  jobSeeker         JobSeeker @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
-  businessId        String
+  id                   String    @id @default(uuid())
+  vacancyId            String
+  vacancy              Vacancy   @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  jobSeekerId          String
+  jobSeeker            JobSeeker @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
+  businessId           String
   /// Random and opaque: the only thing the business app sees for this person (never his id or JS code).
-  ref               String    @unique
-  seekerSaidAt      DateTime?
-  businessSaidAt    DateTime?
+  ref                  String    @unique
+  seekerSaidAt         DateTime?
+  businessSaidAt       DateTime?
   /// The app accounts (CustomerAccount.id) that said it.
-  seekerAccountId   String?
-  businessAccountId String?
+  seekerAccountId      String?
+  businessAccountId    String?
   /// open, both_yes (the follow-up task is open), booked (staff booked the interview), closed (staff: not going ahead)
-  status            String    @default("open")
+  status               String    @default("open")
   /// FollowUpTask.id: at most one per row, ever.
-  followUpTaskId    String?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  followUpTaskId       String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  /// Owner, 28 Dec 2026 (matchmaker desk): who said it (a staff id, or "app"), on which answered call, and what was answered.
+  seekerSaidBy         String?
+  businessSaidBy       String?
+  seekerCallRecordId   String?
+  businessCallRecordId String?
+  /// yes, maybe or no
+  seekerAnswer         String?
+  businessAnswer       String?
+  acceptsSalaryPaise   Int?
+  canStartOn           DateTime? @db.Date
+  maybeUntil           DateTime? @db.Date
+  /// "seeker:<reason>" or "business:<reason>"
+  closedReason         String?
 
   @@unique([vacancyId, jobSeekerId])
   @@index([jobSeekerId])
