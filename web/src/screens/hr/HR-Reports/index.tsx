@@ -102,11 +102,11 @@ export default function HrReports() {
               <div style={{ display: 'grid', gap: 18 }}>
                 <div>
                   <h3 className="h3">Joiners</h3>
-                  <Bars items={d.movement.months.map((m) => ({ label: shortMonth(m.month), value: m.joiners }))} format={(v) => String(v)} />
+                  <Bars items={d.movement.months.map((m) => ({ label: shortMonth(m.month), value: m.joiners }))} format={(v) => String(v)} name="Joiners" meaning="Staff who joined the company in this month." />
                 </div>
                 <div>
                   <h3 className="h3">Leavers</h3>
-                  <Bars warm items={d.movement.months.map((m) => ({ label: shortMonth(m.month), value: m.leavers }))} format={(v) => String(v)} />
+                  <Bars warm items={d.movement.months.map((m) => ({ label: shortMonth(m.month), value: m.leavers }))} format={(v) => String(v)} name="Leavers" meaning="Staff who left the company in this month." />
                 </div>
               </div>
             </Card>
@@ -174,7 +174,7 @@ export default function HrReports() {
                 {d.documents.byItem.length ? (
                   <div aria-label="Items missing most">
                     {d.documents.byItem.slice(0, 8).map((i) => (
-                      <HBar key={i.key} label={i.label} value={i.missing} max={maxMissing} right={i.missing} warm />
+                      <HBar key={i.key} label={i.label} value={i.missing} max={maxMissing} right={i.missing} warm name="People missing it" meaning="Staff whose file does not have this item yet." />
                     ))}
                   </div>
                 ) : (
@@ -190,7 +190,7 @@ export default function HrReports() {
             {d ? (
               <div aria-label="Tenure bands">
                 {d.tenure.bands.map((b) => (
-                  <HBar key={b.band} label={b.label} value={b.total} max={maxBand} right={b.total} />
+                  <HBar key={b.band} label={b.label} value={b.total} max={maxBand} right={b.total} name="Staff" meaning="Staff who have been with the company for this length of time." />
                 ))}
               </div>
             ) : (

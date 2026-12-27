@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
+import { ChartTip, useChartTip } from '../../../components/charts/ChartTip';
 import { StatusPill } from '../../../components/Badge';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { CALL_COUNTS } from '../../../i18n/tileWords';
@@ -63,12 +64,24 @@ export function talk(sec: number | null): string {
 }
 const words = (s: string) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-export function ProgressBar({ done, target, label }: { done: number; target: number; label: string }) {
+export function ProgressBar({ done, target, label, name }: { done: number; target: number; label: string; name?: string }) {
+  const tip = useChartTip();
   const pct = target > 0 ? Math.min(100, Math.round((done / target) * 100)) : 0;
   return (
-    <div className="cq-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={target} aria-valuenow={done}>
-      <div className="cq-bar__fill" style={{ width: `${pct}%` }} data-complete={done >= target ? 'true' : 'false'} />
-    </div>
+    <>
+      <div
+        className="cq-bar"
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={target}
+        aria-valuenow={done}
+        {...tip.bind(label, { label: name ?? label, lines: [{ name: 'Calls scored', value: `${done} of ${target}`, meaning: 'Calls picked for scoring this week that someone has listened to and scored.' }] }, { at: 'pointer' })}
+      >
+        <div className="cq-bar__fill" style={{ width: `${pct}%` }} data-complete={done >= target ? 'true' : 'false'} />
+      </div>
+      <ChartTip tip={tip.shown} />
+    </>
   );
 }
 
@@ -122,7 +135,7 @@ export default function CeoQuality() {
               </div>
               <div className="cq-count">{a.done} of {a.target} scored</div>
             </header>
-            <ProgressBar done={a.done} target={a.target} label={`${a.staff.name}: ${a.done} of ${a.target} scored`} />
+            <ProgressBar done={a.done} target={a.target} name={a.staff.name} label={`${a.staff.name}: ${a.done} of ${a.target} scored`} />
             {!a.picks.length && <p className="ceo-sub">No answered calls with a recording this week.</p>}
             {a.available > 0 && a.available < a.target && <p className="ceo-cell-sub">Only {a.available} recorded {a.available === 1 ? 'call' : 'calls'} fit this week.</p>}
             <ul className="cq-picks">

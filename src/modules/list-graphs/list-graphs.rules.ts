@@ -147,6 +147,24 @@ const byPeopleThenName = (a: { people: number; trade: string }, b: { people: num
 
 const listedKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-IN');
 
+/** A name as shown: ends trimmed, inner runs of spaces made one. Display only: nothing stored changes. */
+const tidyName = (name: string) => name.trim().replace(/\s+/g, ' ');
+
+/**
+ * The one spelling shown for a trade that someone typed, when the same trade was typed several ways that differ only in
+ * capitals or spaces ("plumber", "Plumber ", "PLUMBER"): the one typed most often; on a tie one that starts with a capital,
+ * then the first in A to Z. A trade on the list always shows its listed name.
+ */
+export function displaySpelling(spellings: ReadonlyMap<string, number>): string {
+  const ranked = [...spellings.entries()].sort(
+    (a, b) =>
+      b[1] - a[1] ||
+      Number(/^\p{Lu}/u.test(b[0])) - Number(/^\p{Lu}/u.test(a[0])) ||
+      (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),
+  );
+  return ranked[0]?.[0] ?? '';
+}
+
 /**
  * Every job seeker not left out, grouped by the canonical trade. A person is counted once in every trade he holds
  * (two of his trades that mean the same listed trade count once); a person with no trade goes to `noTradeBar`.
@@ -155,6 +173,7 @@ export function seekerTradeBars(seekers: readonly SeekerRow[], tradeRows: readon
   const resolver: TradeResolver = makeTradeResolver(tradeRows);
   const listed = new Set(tradeRows.map((t) => listedKey(t.name)));
   const bars = new Map<string, TradeBar>();
+  const spellings = new Map<string, Map<string, number>>();
   const noTradeBar = emptyStages();
   const totals = { ...emptyStages(), noTrade: 0 };
   for (const seeker of seekers) {
@@ -171,12 +190,23 @@ export function seekerTradeBars(seekers: readonly SeekerRow[], tradeRows: readon
         bar = { trade: resolver.resolve(name), listed: listed.has(key), ...emptyStages() };
         bars.set(key, bar);
       }
+      if (!bar.listed) {
+        const typed = tidyName(resolver.resolve(name));
+        const counts = spellings.get(key) ?? new Map<string, number>();
+        counts.set(typed, (counts.get(typed) ?? 0) + 1);
+        spellings.set(key, counts);
+      }
       addPerson(bar, stage);
     }
     if (seen.size === 0) {
       totals.noTrade += 1;
       addPerson(noTradeBar, stage);
     }
+  }
+  // A typed trade shows as one tidy name even when it was typed with different capitals or spaces.
+  for (const [key, bar] of bars) {
+    const counts = spellings.get(key);
+    if (counts && !bar.listed) bar.trade = displaySpelling(counts);
   }
   const sorted = [...bars.values()].sort(byPeopleThenName);
   const top = sorted.slice(0, TOP_TRADES);
@@ -192,7 +222,7 @@ export function seekerTradeBars(seekers: readonly SeekerRow[], tradeRows: readon
       other.ended += bar.ended;
     }
   }
-  return { totals, byTrade: top, otherTrades: other, noTradeBar: totals.noTrade > 0 ? noTradeBar : null };
+  return { totals, byTrade: top, otherTrades: other, allTrades: sorted, noTradeBar: totals.noTrade > 0 ? noTradeBar : null };
 }
 
 // ----- job seeker payments ------------------------------------------------------------------------------------------
@@ -231,8 +261,12 @@ export interface JobSeekerGraphs {
   totals: { people: number; notPaid: number; paid: number; placed: number; ended: number; noTrade: number };
   inRange: { registered: number; paidPeople: number; joined: number; paymentsCount: number; receivedPaise?: number };
   daily: Array<{ day: string; registered: number; paidPeople: number; paymentsCount: number; receivedPaise?: number }>;
+  /** The 8 biggest trades. Kept for older screens; the page now reads `allTrades`. */
   byTrade: TradeBar[];
+  /** Everything after the 8 biggest, added together. Kept for older screens; no longer shown. */
   otherTrades: OtherSeekerTrades | null;
+  /** Every trade by name with its people, biggest first (a typed trade shows its typed name). Added 27 Dec 2026. */
+  allTrades: TradeBar[];
   /** The "No trade set" bar, split like the others (an addition to the plan's shape; null when nobody is without a trade). */
   noTradeBar: StageCounts | null;
   paymentKinds: Array<{ kind: SeekerPaymentKind; paymentsCount: number; receivedPaise?: number }>;
@@ -253,7 +287,7 @@ export interface JobSeekerGraphInput {
 export function buildJobSeekerGraphs(input: JobSeekerGraphInput): JobSeekerGraphs {
   const { money } = input;
   const range = graphRange(input.now, input.days);
-  const { totals, byTrade, otherTrades, noTradeBar } = seekerTradeBars(input.seekers, input.tradeRows);
+  const { totals, byTrade, otherTrades, allTrades, noTradeBar } = seekerTradeBars(input.seekers, input.tradeRows);
 
   const registered = countByDay(range, input.seekers.map((s) => s.createdAt));
 
@@ -306,6 +340,7 @@ export function buildJobSeekerGraphs(input: JobSeekerGraphInput): JobSeekerGraph
     daily,
     byTrade,
     otherTrades,
+    allTrades,
     noTradeBar,
     paymentKinds,
   };
@@ -384,8 +419,12 @@ export interface BusinessGraphs {
   showsMoney: boolean;
   inRange: { added: number; signed: number; vacancies: number; openings: number; paymentsCount: number; businessesPaid: number; receivedPaise?: number };
   daily: Array<{ day: string; added: number; signed: number; vacancies: number; openings: number; paymentsCount: number; receivedPaise?: number }>;
+  /** The 8 biggest trades. Kept for older screens; the page now reads `allVacanciesByTrade`. */
   vacanciesByTrade: VacancyTradeBar[];
+  /** Everything after the 8 biggest, added together. Kept for older screens; no longer shown. */
   otherTrades: OtherVacancyTrades | null;
+  /** Every trade that has a live vacancy, by name, biggest first (a typed trade shows its typed name). Added 27 Dec 2026. */
+  allVacanciesByTrade: VacancyTradeBar[];
   paymentKinds: Array<{ kind: BusinessPaymentKind; paymentsCount: number; receivedPaise?: number }>;
   truncated?: true;
 }
@@ -438,6 +477,8 @@ export function buildBusinessGraphs(input: BusinessGraphInput): BusinessGraphs {
 
   // Live vacancies right now, by canonical trade, as openings (headcount).
   const bars = new Map<string, VacancyTradeBar>();
+  const listedKeys = new Set(input.tradeRows.map((t) => listedKey(t.name)));
+  const spellings = new Map<string, Map<string, number>>();
   for (const v of input.vacancies) {
     if (!LIVE_VACANCY_STATUSES.includes(v.status)) continue;
     const key = resolver.key(v.tradeSkill);
@@ -446,11 +487,21 @@ export function buildBusinessGraphs(input: BusinessGraphInput): BusinessGraphs {
       bar = { trade: resolver.resolve(v.tradeSkill), vacancies: 0, openings: 0, openOpenings: 0, waitingOpenings: 0 };
       bars.set(key, bar);
     }
+    if (!listedKeys.has(key)) {
+      const typed = tidyName(resolver.resolve(v.tradeSkill));
+      const counts = spellings.get(key) ?? new Map<string, number>();
+      counts.set(typed, (counts.get(typed) ?? 0) + 1);
+      spellings.set(key, counts);
+    }
     const openings = Math.max(0, v.headcount);
     bar.vacancies += 1;
     bar.openings += openings;
     if (v.status === 'open') bar.openOpenings += openings;
     else bar.waitingOpenings += openings;
+  }
+  for (const [key, bar] of bars) {
+    const counts = spellings.get(key);
+    if (counts) bar.trade = displaySpelling(counts);
   }
   const sorted = [...bars.values()].sort((a, b) => b.openings - a.openings || a.trade.localeCompare(b.trade, 'en-IN') || (a.trade < b.trade ? -1 : a.trade > b.trade ? 1 : 0));
   const top = sorted.slice(0, TOP_TRADES);
@@ -492,6 +543,7 @@ export function buildBusinessGraphs(input: BusinessGraphInput): BusinessGraphs {
     daily,
     vacanciesByTrade: top,
     otherTrades: other,
+    allVacanciesByTrade: sorted,
     paymentKinds,
   };
 }

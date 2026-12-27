@@ -268,7 +268,12 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
               <div className="two-col">
                 {/* Rupees (₹3,698, ₹1.2L): "₹ lakh" with one decimal read 0.0 for a month of ₹3,698 (browser test 5 Dec, NB-08). */}
                 <Card title="Money earned, by month">
-                  <Bars items={d.monthly.map((m) => ({ label: monthName(m.month), value: m.netPaise }))} format={(n) => formatINRCompact(n)} />
+                  <Bars
+                    items={d.monthly.map((m) => ({ label: monthName(m.month), tipLabel: formatMonthIST(istStartOfDay(`${m.month}-01`)), value: m.netPaise }))}
+                    format={(n) => formatINRCompact(n)}
+                    name="Money earned"
+                    meaning="Money received without GST, minus refunds paid, in this month."
+                  />
                 </Card>
                 <Card title={`From registered to joined · ${label}`}>
                   {/* C2-34: the same people at every step, as on the Command Center. */}

@@ -11,11 +11,12 @@ import { useT } from '../../../i18n/I18nProvider';
 import { HOME_COUNTS } from '../../../i18n/tileWords';
 import { formatDateIST, formatDays, formatDayMonthIST, formatLongDateIST, formatMonthIST, istPartOfDay, istStartOfDay } from '../../../lib/format/date';
 import { formatINR, formatINRCompact } from '../../../lib/format/money';
-import { customPeriod, periodFor, periodRangeLabel, type Period } from '../../../lib/period';
+import { periodFor, periodRangeLabel, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useRuntimeSwitches } from '../../shared/useRuntimeSwitches';
-import { Bars, HBar, humanize } from '../_kit/kit';
+import { Bars, HBar, humanize, weekBarItem } from '../_kit/kit';
+import { ChartTip, useChartTip } from '../../../components/charts/ChartTip';
 import '../_kit/ceo.css';
 import { CountsLine } from '../_kit/CountsLine';
 import { MiniTile } from '../_kit/MiniTile';
@@ -52,6 +53,41 @@ function Stage({ to, label, value, foot, counts, fill, warm, goal, loading }: { 
       <span className="ceo-stage-foot">{foot}</span>
       <CountsLine>{counts}</CountsLine>
     </Link>
+  );
+}
+
+/** One trade of "Supply vs demand": the people we have and the jobs open, with the shared hover and tap box. */
+function SupplyDemandRow({ row, max, short }: { row: { trade: string; pool: number; open: number }; max: number; short: boolean }) {
+  const tip = useChartTip();
+  return (
+    <>
+      <div
+        className="hbar-row"
+        style={{ marginBottom: 6 }}
+        {...tip.bind(
+          row.trade,
+          {
+            label: row.trade,
+            lines: [
+              { name: 'Candidates in pool', value: String(row.pool), meaning: 'Job seekers in this trade who have paid and are free to be matched now.' },
+              { name: 'Open positions', value: String(row.open), meaning: 'People needed on open vacancies in this trade.' },
+            ],
+            note: short ? 'We have fewer than two candidates for each open position.' : undefined,
+          },
+          { at: 'pointer' },
+        )}
+      >
+        <span style={{ fontWeight: short ? 700 : 400 }}>{row.trade}</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <div className="ceo-hbar" style={{ width: `${Math.round((row.pool / max) * 100)}%`, background: 'var(--cyan-raw)' }} />
+          <div className="ceo-hbar" style={{ width: `${Math.round((row.open / max) * 100)}%`, background: 'var(--orange-raw)' }} />
+        </div>
+        <span style={{ textAlign: 'right', color: short ? 'var(--critical)' : undefined }}>
+          {row.pool} / {row.open}
+        </span>
+      </div>
+      <ChartTip tip={tip.shown} />
+    </>
   );
 }
 
@@ -438,10 +474,23 @@ export default function CommandCenter() {
       ) : ins ? (
         <div className="three-col">
           <Card title="Revenue by week" aside="ex-GST, net of refunds">
-            <Bars items={ins.revenueByWeek.map((w) => ({ label: w.end ? periodRangeLabel(customPeriod(w.week, w.end)) : formatDayMonthIST(istStartOfDay(w.week)), value: w.netPaise }))} format={(n) => formatINRCompact(n)} />
+            <Bars
+              weekly
+              items={ins.revenueByWeek.map((w) => weekBarItem(w, w.netPaise))}
+              format={(n) => formatINRCompact(n)}
+              name="Net revenue"
+              meaning="Money received without GST, minus refunds paid, from Monday to Sunday."
+            />
           </Card>
           <Card title="People who joined, by week" aside="placements">
-            <Bars warm items={ins.joinedByWeek.map((w) => ({ label: formatDayMonthIST(istStartOfDay(w.week)), value: w.count }))} format={(n) => String(n)} />
+            <Bars
+              warm
+              weekly
+              items={ins.joinedByWeek.map((w) => weekBarItem(w, w.count))}
+              format={(n) => String(n)}
+              name="Joined"
+              meaning="People who came to work on their first day, Monday to Sunday."
+            />
           </Card>
           <Card title="People we have and people needed, by trade">
             <div className="ceo-sub" style={{ display: 'flex', gap: 14, marginBottom: 8 }}>
@@ -456,18 +505,7 @@ export default function CommandCenter() {
             </div>
             {(() => {
               const max = Math.max(1, ...ins.supplyDemand.map((s) => Math.max(s.pool, s.open)));
-              return ins.supplyDemand.map((s) => (
-                <div className="hbar-row" key={s.trade} style={{ marginBottom: 6 }}>
-                  <span style={{ fontWeight: ins.shortTrades.includes(s.trade) ? 700 : 400 }}>{s.trade}</span>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    <div className="ceo-hbar" style={{ width: `${Math.round((s.pool / max) * 100)}%`, background: 'var(--cyan-raw)' }} />
-                    <div className="ceo-hbar" style={{ width: `${Math.round((s.open / max) * 100)}%`, background: 'var(--orange-raw)' }} />
-                  </div>
-                  <span style={{ textAlign: 'right', color: ins.shortTrades.includes(s.trade) ? 'var(--critical)' : undefined }}>
-                    {s.pool} / {s.open}
-                  </span>
-                </div>
-              ));
+              return ins.supplyDemand.map((s) => <SupplyDemandRow key={s.trade} row={s} max={max} short={ins.shortTrades.includes(s.trade)} />);
             })()}
             {ins.supplyDemand.length === 0 && <p className="ceo-sub">No candidates or openings yet.</p>}
             {ins.shortTrades.length > 0 && (
@@ -516,7 +554,9 @@ export default function CommandCenter() {
           <Card title="Vacancies to fill now, by area" aside={`${ins.openVacanciesTotal} total`}>
             {(() => {
               const max = Math.max(1, ...ins.openVacanciesByArea.map((a) => a.count));
-              return ins.openVacanciesByArea.map((a) => <HBar key={a.name} label={a.name} value={a.count} max={max} right={a.count} warm />);
+              return ins.openVacanciesByArea.map((a) => (
+                <HBar key={a.name} label={a.name} value={a.count} max={max} right={a.count} warm name="Open vacancies" meaning="Open vacancies in this area. One vacancy is one job at one business." />
+              ));
             })()}
             {ins.openVacanciesByArea.length === 0 && <p className="ceo-sub">No vacancies to fill now.</p>}
           </Card>
