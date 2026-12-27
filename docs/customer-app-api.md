@@ -101,12 +101,13 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `SERVICE_LOCKED` | 409 | Service notifications cannot be switched off while a guarantee is running |
 | `MESSAGE_NOT_FOUND` | 404 | Not one of my inbox messages (or no such message) |
 | `PUSH_TOKEN_IN_USE` | 409 | `PUT /me/device`: that push token belongs to a phone signed in to another account (a different app installation) |
+| `DELETE_BLOCKED` | 409 | "Delete now": something is in the way. `blockers: [{ code, profileKind }]` (§11) |
 | `DELETION_PENDING` | 409 | A deletion request is open: no new requests, links, drafts or vacancies, and no sign-in on a new phone until it is cancelled |
 | `NOT_IMPLEMENTED` | 501 | Route exists but not built yet on this server |
 | `UNDER_REVIEW` | 409 | The person's details are being checked by Laboura's team: the ID check and the ₹499 wait (including a ₹499 request already sent; its public summary has `underReview: true` and `pay: null`). Show the message as it comes ("being checked … we will call you"); never a ban |
 | `RECONSENT_REQUIRED` | 409 | Accept the updated terms first (§7.4): paying, ID checks, interview bookings and accepting an offer wait until then. `documentKey`, `currentVersion`, `acceptedVersion` included |
 | `INSTALLATION_REQUIRED` | 400 | The `X-Laboura-Installation` header is missing |
-| `HUMAN_CHECK_REQUIRED` | 403 | Show the human check (`provider` says which; `mock` on the test setup), then resend with `humanCheckToken` |
+| `HUMAN_CHECK_REQUIRED` | 403 | Only with a real human-check provider (none yet, so not sent since 28 Dec 2026): show the check (`provider` says which), then resend with `humanCheckToken` |
 | `OTP_PAUSED` | 503 | System-wide code limit reached (abuse protection): show "Try again later or call Laboura" |
 | `APPLE_TOKEN_INVALID` | 401 | Apple sign-in token not valid for Laboura |
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
@@ -214,16 +215,19 @@ linked.** Sessions last 90 days per phone, renewed on every refresh (C16).
 Rules: +91 fixed, 10 digits. Resend after 30 seconds, at most 3 resends (Forms
 rules). Abuse limits (proposal 7.6), each answering `429 OTP_LIMIT` with
 `retryAfterSeconds`: per phone at most 5 codes an hour and 10 a day; per
-internet address at most 60 codes an hour (many phones share a carrier address);
+internet address at most 200 codes an hour (many phones share a carrier address);
 per installation at most 10 codes an hour; 5 wrong codes on one request end that
 request (`OTP_EXPIRED`); 10 wrong codes for one phone from one installation, 50
 for one address or 20 for one installation in an hour block further tries for an
 hour (someone else's wrong codes never lock a person's own phone). A code tried
 with a different phone, flow or installation is refused without counting
-against that phone. From the 4th code in an hour for a phone or installation,
-`403 HUMAN_CHECK_REQUIRED` until the app sends a `humanCheckToken` (only a mock
-provider exists yet: it accepts `mock-human-ok`; a real CAPTCHA or Play
-Integrity / App Attest check must replace it before launch). Above a
+against that phone. With a real human-check provider, from the 4th code in an
+hour for a phone or installation the answer is `403 HUMAN_CHECK_REQUIRED` until
+the app sends a `humanCheckToken`. None exists yet, and since 28 Dec 2026 the
+check is **not asked** while the only one is the mock (or a mode nothing
+implements): the app had no check to show, so every phone was stopped at 3 codes
+an hour. The limits above are what hold. Add a real CAPTCHA or Play Integrity /
+App Attest check before the public launch. Above a
 system-wide daily total (`CUSTOMER_OTP_DAILY_LIMIT`, default 3000) sending
 pauses for new numbers (`503 OTP_PAUSED`) and an alert goes out; numbers that
 already have an account keep getting codes, within their own limits. A send the
@@ -285,7 +289,7 @@ Rules:
 - **No WhatsApp on the number:** staff check the person on a call and open the 30 minutes (`/customer-accounts/pin-reset`; with the switch on it also makes the account of a number the app has never seen). No code is asked for in that window or later: the number is kept as checked by staff (`CustomerIdentity.provider = staff_call`, never listed in `signInMethods`).
 - **New phone, same number:** number + PIN, no code. **New number:** staff change it, as in §3.1b.
 - Codes for anything else in the app (step-up, add or change a number) stay off in PIN mode.
-- The limits are the ones of every customer code (§3.1). From the 4th code in an hour a human check is asked for; while the live site has none, that means waiting, or calling Laboura.
+- The limits are the ones of every customer code (§3.1). A human check is asked for only once a real provider exists.
 
 ### 3.2 Google
 
@@ -1280,6 +1284,7 @@ turns it into a call task (CallTask kind `callback`, or `signup_help` during a s
 | `GET /me/deletion` | 🔒 | A |
 | `POST /me/deletion` | 🔒 + step-up `delete_account` (or a fresh Google / Apple sign-in, see below) | A |
 | `POST /me/deletion/cancel` | 🔒 | A |
+| `POST /me/deletion/now` | 🔒 + the same proof as `POST /me/deletion` | A |
 
 `GET /me/deletion` → what to show before confirming:
 
@@ -1290,9 +1295,35 @@ turns it into a call task (CallTask kind `callback`, or `signup_help` during a s
   "warningRequired": true,
   "proof": "otp",
   "keptByLaw": ["payments", "invoices", "refunds", "payouts"],
-  "openRequest": null
+  "openRequest": null,
+  "canDeleteNow": true,
+  "blockers": []
 }
 ```
+
+`canDeleteNow` is `true` when nothing is in the way (and the back office has not already started on a request).
+`blockers` is `[{ "code": "…", "profileKind": "job_seeker" | "business" | "referral" }]`, codes only:
+`refund_owed`, `refund_pending`, `refund_check_failed`, `money_pending`, `open_interview`, `live_placement`,
+`open_vacancy`, `open_claim`, `bypass_flag`, `staff_member` (works for a business, not its owner),
+`shared_business` (other people use the business in the app). A running guarantee is not a blocker: it needs the tick.
+
+### Delete now (28 Dec 2026)
+
+`POST /me/deletion/now` `{ "reason": "…", "refundLossAcknowledged": true, "proof": { … } }` (all optional except as below)
+
+| Answer | When |
+| --- | --- |
+| `200 { "status": "done", "keptByLaw": ["payments", "invoices", "refunds", "payouts"] }` | Erased and the account closed. Every session has ended, this one too: sign the app out |
+| `202 { "status": "in_progress" }` | It stopped part-way, or the back office had already started: the team finishes it |
+| `409 DELETE_BLOCKED` with `blockers` | Something is in the way. The PIN / code proof is **not** used up. Offer `POST /me/deletion` (the request) |
+| `409 GUARANTEE_WARNING_REQUIRED` with `guaranteeRunning`, `refundOwed` | The guarantee is running: show the warning, send `refundLossAcknowledged: true`. Proof not used up |
+| `403 STEP_UP_REQUIRED` | No fresh `delete_account` step-up (PIN or code), or no fresh Google / Apple proof |
+
+It runs the same checks, the same erase (`AnonymisationService`), the same register rows (DR-, logged and closed by
+the software, staff id `system`) and the same closing of the account as the desk (§11.1). Payments, invoices,
+refunds, payouts, permission and terms records, the audit log and permanent bans stay. A waiting `requested` request
+is taken over, not doubled. The CEO gets one bell with no name. Audit: `customer.deletion_requested` (`atOnce`),
+`customer.deletion_records_erased`, `customer.deletion_done` (`by: "self"`).
 
 `POST /me/deletion` `{ "reason": "…", "refundLossAcknowledged": true, "proof": { "provider": "google", "idToken": "…", "nonce": "…" } }` →
 `201 { "id": "uuid", "status": "requested", "createdAt": "…", "completesAfterRefund": false }`.
@@ -1325,7 +1356,7 @@ turns it into a call task (CallTask kind `callback`, or `signup_help` during a s
 
 `customer-deletion-desk.service.ts` / `.controller.ts`, staff routes (never `/customer-api`), **CEO only**, like the
 register of data requests. Screen: Consent & privacy (C-Privacy), card "Delete my account requests from the app".
-Nothing is deleted by itself: a person presses every step.
+The desk handles what "Delete now" (above) could not: something in the way, staff of a business, or a deletion that stopped part-way. On the desk a person presses every step.
 
 | Method and path | What it does |
 | --- | --- |
