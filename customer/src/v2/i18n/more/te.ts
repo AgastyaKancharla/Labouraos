@@ -2502,6 +2502,7 @@ export const TE: Words = {
   "Which part of {area}?": "{area} లో ఏ భాగం?",
   "Covers 1 area": "1 ఏరియా వస్తుంది",
   "Covers {n} areas": "{n} ఏరియాలు వస్తాయి",
+  "1 more area than {km} km": "{km} km కంటే 1 ఏరియా ఎక్కువ",
   "{n} more areas than {km} km": "{km} km కంటే {n} ఏరియాలు ఎక్కువ",
   "What businesses in Bengaluru pay: {work}": "బెంగళూరులో బిజినెస్‌లు ఇచ్చే జీతం: {work}",
   "What businesses pay": "బిజినెస్‌లు ఇచ్చేది",

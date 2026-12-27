@@ -32,7 +32,7 @@ function LanguageTile({ name, note = null, on, onPress, testID }: TileProps) {
   const own = OWN_LETTERS[name];
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.tile, on ? styles.tileOn : null]} testID={testID}>
-      <Txt v="h2" center size={own ? 19 : 14} color={on ? C.blue : C.navy}>
+      <Txt v="h2" center size={own ? ([...own].length > 6 ? 15 : 18) : 14} color={on ? C.blue : C.navy}>
         {asTyped(own ?? name)}
       </Txt>
       {own && own !== name ? (

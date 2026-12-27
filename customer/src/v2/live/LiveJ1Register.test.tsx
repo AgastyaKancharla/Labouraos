@@ -393,7 +393,7 @@ describe('the connected job seeker sign-up (LiveJ1Register)', () => {
     await setKm(3);
     expect(await screen.findByTestId('j1-covers')).toHaveTextContent('Covers 1 areaJayanagar');
     await setKm(5);
-    expect(screen.getByTestId('j1-covers')).toHaveTextContent('Covers 2 areasJayanagar · Koramangala1 more areas than 3 km');
+    expect(screen.getByTestId('j1-covers')).toHaveTextContent('Covers 2 areasJayanagar · Koramangala1 more area than 3 km');
     // The whole city and the whole State; the slider also answers a screen reader.
     await fireEvent.press(screen.getByText('Whole Bengaluru'));
     expect(screen.getByTestId('j1-travel-km')).toHaveTextContent('Whole Bengaluru');

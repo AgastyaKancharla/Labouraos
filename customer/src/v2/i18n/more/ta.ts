@@ -2502,6 +2502,7 @@ export const TA: Words = {
   "Which part of {area}?": "{area}-இல் எந்தப் பகுதி?",
   "Covers 1 area": "1 ஏரியா அடங்கும்",
   "Covers {n} areas": "{n} ஏரியாக்கள் அடங்கும்",
+  "1 more area than {km} km": "{km} km-ஐ விட 1 ஏரியா அதிகம்",
   "{n} more areas than {km} km": "{km} km-ஐ விட {n} ஏரியாக்கள் அதிகம்",
   "What businesses in Bengaluru pay: {work}": "பெங்களூருவில் பிசினஸ்கள் தரும் சம்பளம்: {work}",
   "What businesses pay": "பிசினஸ்கள் தருவது",

@@ -668,7 +668,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
             <Card variant="soft" gap={6} testID="j1-covers">
               <Txt v="h2">{covered.names.length === 1 ? t2('Covers 1 area') : t2('Covers {n} areas', { n: covered.names.length })}</Txt>
               <Txt v="small" muted>{asTyped(covered.words)}</Txt>
-              {covered.added > 0 ? <Txt v="small" w={700}>{t2('{n} more areas than {km} km', { n: covered.added, km: covered.before })}</Txt> : null}
+              {covered.added > 0 ? <Txt v="small" w={700}>{t2(covered.added === 1 ? '1 more area than {km} km' : '{n} more areas than {km} km', { n: covered.added, km: covered.before })}</Txt> : null}
             </Card>
           ) : null}
         </>

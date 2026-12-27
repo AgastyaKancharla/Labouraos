@@ -208,7 +208,7 @@ export default function LiveJ3Jobs() {
 
 const styles = StyleSheet.create({
   wrap: { flexWrap: 'wrap' },
-  count: { maxWidth: 200 },
+  count: { maxWidth: 170, flexShrink: 1 },
   empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 },
   job: { padding: 0, overflow: 'hidden' },
   top: { paddingTop: 12, paddingHorizontal: 14, paddingBottom: 10 },
