@@ -2,7 +2,7 @@ import type { PrismaService } from '../../common/prisma/prisma.service';
 import { isBanned } from '../../common/banned/not-banned';
 import { FIRST_HIRE_PAYMENT_TYPE } from '../first-hire/first-hire.rules';
 import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
-import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
 import { funnelCohort } from '../ceo-portal/job-seeker-funnel';
 import { buildJourneyStatus } from '../job-seeker/registration-journey';
 import type { BusinessRow, SeekerRow, SeekerState } from './section1';
@@ -25,12 +25,13 @@ export async function seekerRows(prisma: PrismaService, range: Range): Promise<S
   });
   if (!seekers.length) return [];
   const ids = seekers.map((s) => s.id);
-  const [consents, payments] = await Promise.all([
+  const [consents, payments, prices] = await Promise.all([
     prisma.consent.findMany({ where: { subjectType: 'job_seeker', subjectId: { in: ids }, granted: true, withdrawnAt: null }, select: { subjectId: true, purpose: true } }),
     prisma.payment.findMany({
       where: { jobSeekerId: { in: ids }, type: { in: ['activation', BALANCE_PAYMENT_TYPE] }, status: { in: CONFIRMED } },
       select: { type: true, amount: true, id: true, jobSeekerId: true, status: true, upiReference: true, expectedAmountPaise: true, payerUtrHint: true, confirmedAt: true },
     }),
+    firstPaymentPrices(prisma),
   ]);
   const purposes = new Map<string, string[]>();
   for (const c of consents) purposes.set(c.subjectId, [...(purposes.get(c.subjectId) ?? []), c.purpose]);
@@ -39,9 +40,9 @@ export async function seekerRows(prisma: PrismaService, range: Range): Promise<S
   const who = (test: (p: (typeof payments)[number]) => boolean) => new Set(payments.filter(test).map((p) => p.jobSeekerId as string));
   // The registration fee is paid in two parts (the first payment, then the balance after the job), or whole at once:
   // an activation payment bigger than the first part is the whole fee, whatever the price was then.
-  const first = who((p) => p.type === 'activation' && p.amount === FIRST_PAYMENT_PAISE);
+  const first = who((p) => p.type === 'activation' && prices.includes(p.amount));
   const rest = who((p) => p.type === BALANCE_PAYMENT_TYPE);
-  const full = who((p) => p.type === 'activation' && p.amount > FIRST_PAYMENT_PAISE);
+  const full = who((p) => p.type === 'activation' && !prices.includes(p.amount) && p.amount > Math.min(...prices));
   return seekers.map((s) => {
     // The registration link's own rule says whether consent is done and whether the money is in.
     const { steps } = buildJourneyStatus({

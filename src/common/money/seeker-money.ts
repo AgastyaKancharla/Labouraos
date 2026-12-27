@@ -1,6 +1,5 @@
 import { seekerPayState, type PayGatePayment, type SeekerPayState } from './pay-gates';
 import { BALANCE_PAYMENT_TYPE, paidInTotalPaise } from './two-part-fee';
-import { FIRST_PAYMENT_PAISE } from '../../modules/consent/first-payment';
 
 /**
  * The money a job seeker's own Home in the Laboura app shows: what was received, what is left of the fee, and the open Rs 400
@@ -26,8 +25,8 @@ export function seekerMoneyView(
   seeker: { status?: string | null; paymentReceivedAt?: Date | null },
   payments: readonly SeekerMoneyPayment[],
   feePaise: number,
-  /** PricingPolicy: today's first payment and every price it has had. The default is the Rs 99 it starts from. */
-  first: { paise: number; prices: readonly number[] } = { paise: FIRST_PAYMENT_PAISE, prices: [FIRST_PAYMENT_PAISE] },
+  /** PricingPolicy: today's first payment and every price it has had. */
+  first: { paise: number; prices: readonly number[] },
 ): SeekerMoneyView {
   const state = seekerPayState(seeker, payments, first.prices);
   if (state === 'unpaid') return { state, feePaise, paidPaise: 0, leftPaise: 0, paidAt: null, balanceRequest: null };

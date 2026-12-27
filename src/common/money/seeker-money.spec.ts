@@ -1,3 +1,4 @@
+import { SEEDED_PRICING_POLICY } from '../../test-support/seeded-pricing';
 import { seekerMoneyView, type SeekerMoneyPayment } from './seeker-money';
 
 describe('seekerMoneyView (the money on the app Home)', () => {
@@ -7,7 +8,7 @@ describe('seekerMoneyView (the money on the app Home)', () => {
     id: `p${(n += 1)}`, type, amount, status: 'succeeded', createdAt: at(day), confirmedAt: at(day), ...extra,
   });
   const active = { status: 'active', paymentReceivedAt: at(1) };
-  const view = (payments: SeekerMoneyPayment[], seeker: { status: string; paymentReceivedAt: Date | null } = active) => seekerMoneyView(seeker, payments, 49900);
+  const view = (payments: SeekerMoneyPayment[], seeker: { status: string; paymentReceivedAt: Date | null } = active) => seekerMoneyView(seeker, payments, 49900, { paise: SEEDED_PRICING_POLICY.firstPaymentPaise, prices: [SEEDED_PRICING_POLICY.firstPaymentPaise] });
   const nothing = { state: 'unpaid', feePaise: 49900, paidPaise: 0, leftPaise: 0, paidAt: null, balanceRequest: null };
 
   it('nothing paid: no amount left is named', () => {

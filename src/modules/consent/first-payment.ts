@@ -3,12 +3,6 @@
  * rest later. A registration link that asks for money carries what it asks: `payKind` and `amountPaise`, frozen when it was
  * sent (PricingPolicy.firstPaymentPaise / activationFeePaise). Links sent before 28 Dec 2026 carry `firstPaymentPaise` only.
  */
-/**
- * The default of PricingPolicy.firstPaymentPaise (Rs 99). The legal texts fall back to it when no value is given; amounts
- * asked or charged always come from PricingPolicy.
- */
-export const FIRST_PAYMENT_PAISE = 9900;
-
 export type LinkPayKind = 'first' | 'full';
 
 type LinkMoney = { payKind?: unknown; amountPaise?: unknown; firstPaymentPaise?: unknown; registrationOnly?: unknown };
