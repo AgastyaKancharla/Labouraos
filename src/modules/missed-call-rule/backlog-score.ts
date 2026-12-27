@@ -1,4 +1,5 @@
-import { isOfficeOpen, OFFICE_CLOSED_DAYS, OFFICE_CLOSE_MINUTE, OFFICE_OPEN_MINUTE } from '../../common/office-hours';
+import { OFFICE_CLOSED_DAYS, OFFICE_CLOSE_MINUTE, OFFICE_OPEN_MINUTE } from '../../common/office-hours';
+import { OFFICE_CLOCK, WorkClock } from './work-clock';
 
 /**
  * The missed-call backlog score, bucket and priority (owner-approved rule, 22-23 Dec 2026). Pure: no database, no clock
@@ -31,14 +32,17 @@ export interface ScoreFacts {
 
 const istDayKey = (at: Date) => Math.floor((at.getTime() + IST_OFFSET_MS) / DAY_MS);
 
-/** The score of one person. Every term is a fixed number from the approved rule. */
-export function backlogScore(f: ScoreFacts, now: Date): number {
+/**
+ * The score of one person. Every term is a fixed number from the approved rule. `clock` says what "in working hours" means:
+ * the old office hours by default, the company shift with the switch reach_rule on (27 Dec 2026).
+ */
+export function backlogScore(f: ScoreFacts, now: Date, clock: WorkClock = OFFICE_CLOCK): number {
   let score = 0;
   const n = f.rings.length;
   if (n >= 3) score += 3;
   else if (n === 2) score += 1;
   if (new Set(f.rings.map(istDayKey)).size >= 2) score += 2;
-  if (f.rings.some((r) => isOfficeOpen(r))) score += 1;
+  if (f.rings.some((r) => clock.isOpen(r))) score += 1;
   if (n > 0) {
     const last = Math.max(...f.rings.map((r) => r.getTime()));
     const age = now.getTime() - last;
@@ -122,9 +126,10 @@ export function officeMinutesBetween(from: Date, to: Date): number {
  * The priority now: a lead untouched for 4 OFFICE hours moves up one level (P3 to P2, P2 to P1). `untouchedSince` is the
  * first ring of the open cycle when nobody has tried or messaged them yet, else null (nothing ages).
  */
-export function effectivePriority(base: Priority, untouchedSince: Date | null, now: Date): Priority {
+export function effectivePriority(base: Priority, untouchedSince: Date | null, now: Date, clock?: WorkClock): Priority {
   if (!untouchedSince) return base;
-  if (officeMinutesBetween(untouchedSince, now) < AGING_OFFICE_HOURS * 60) return base;
+  const minutes = clock ? clock.minutesBetween(untouchedSince, now) : officeMinutesBetween(untouchedSince, now);
+  if (minutes < AGING_OFFICE_HOURS * 60) return base;
   return base === 3 ? 2 : base === 2 ? 1 : 1;
 }
 
