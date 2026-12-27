@@ -161,6 +161,7 @@ export class CustomerInterestService {
         languages: person.languages,
         distanceKm: person.distanceKm,
         shift: person.shift,
+        availableFrom: person.availableFrom,
         interest: interestFor('business', row),
       });
     }

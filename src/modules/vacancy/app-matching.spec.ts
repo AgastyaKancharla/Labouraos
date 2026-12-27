@@ -41,7 +41,8 @@ describe('MatchingService: the Laboura app lists', () => {
       jobSeekerTrade: { groupBy: jest.fn(async () => [{ trade: 'Electrician' }, { trade: 'Cook' }]) },
       vacancy: {
         groupBy: jest.fn(async () => [...new Set(vacancies.map((v) => v.tradeSkill))].map((tradeSkill) => ({ tradeSkill }))),
-        findMany: jest.fn(async (q: { where: { status: string; id?: string } }) => vacancies.filter((v) => v.status === q.where.status && (!q.where.id || v.id === q.where.id))),
+        findMany: jest.fn(async (q: { where: { status: string | { in: string[] }; id?: string } }) => vacancies.filter((v) =>
+          (typeof q.where.status === 'string' ? v.status === q.where.status : q.where.status.in.includes(String(v.status))) && (!q.where.id || v.id === q.where.id))),
         findFirst: jest.fn(async (q: { where: { id: string } }) => vacancies.find((v) => v.id === q.where.id) ?? null),
       },
       reviewFlag: { findFirst: jest.fn().mockResolvedValue(opts.banReview ? { id: 'flag-1', raisedAt: now } : null) },
@@ -93,6 +94,40 @@ describe('MatchingService: the Laboura app lists', () => {
       const row = vacancy('v-1');
       const { service } = setup({ vacancies: [{ ...row, business: { ...row.business, storeReview: true } }] });
       expect(await service.appPeopleForVacancy('v-1', { page: 1 })).toMatchObject({ total: 0, people: [] });
+    });
+  });
+
+  describe('a start date hides nothing in the app (owner, 28 Dec 2026)', () => {
+    // The live case: "start in 1 month", one job fitting on work, distance (7.2 km of 8), pay and shift. The 15 days of grace hid it.
+    const later = new Date('2027-02-05T00:00:00.000Z');
+    const month = (extra: Record<string, unknown> = {}) => seeker('js-1', { availableFrom: later, travelDistanceKm: 8, ...extra });
+    const job = (extra: Record<string, unknown> = {}) => vacancy('v-1', { startDate: new Date('2027-01-05T00:00:00.000Z'), latitude: 13.0365, longitude: 77.5946, ...extra });
+    const free = { page: 1, freeMatching: true };
+
+    it('jobs, people and the pair check all show the pair, and the business is told the day', async () => {
+      const { service } = setup({ seekers: [month()], vacancies: [job()] });
+      expect(await service.appJobsForSeeker('js-1', free)).toMatchObject({ total: 1, jobs: [{ vacancyId: 'v-1', distanceKm: 8 }] });
+      expect(await service.appPeopleForVacancy('v-1', free)).toMatchObject({ total: 1, people: [{ jobSeekerId: 'js-1', availableFrom: '2027-02-05' }] });
+      expect(await service.appPairCheck('v-1', 'js-1', { freeMatching: true })).toBe('suitable');
+    });
+
+    it('no date given is told as null', async () => {
+      const { service } = setup({ seekers: [month({ availableFrom: null })], vacancies: [job()] });
+      expect((await service.appPeopleForVacancy('v-1', free)).people[0]).toMatchObject({ availableFrom: null });
+    });
+
+    it.each([
+      ['pay', { minSalary: 3_000_000 }],
+      ['distance', { travelDistanceKm: 2 }],
+      ['shift', { shiftPreference: 'night' }],
+    ])('the "almost" line for %s ignores the start date too', async (reason, extra) => {
+      const { service } = setup({ seekers: [month(extra)], vacancies: [job()] });
+      expect(await service.appJobsForSeeker('js-1', free)).toMatchObject({ total: 0, almost: [{ reason, jobs: 1 }] });
+    });
+
+    it('without free matching the old rule stays', async () => {
+      const { service } = setup({ seekers: [month()], vacancies: [job()] });
+      expect((await service.appJobsForSeeker('js-1', { page: 1 })).total).toBe(0);
     });
   });
 
@@ -206,7 +241,7 @@ describe('MatchingService: the Laboura app lists', () => {
       expect(page.people.map((p) => p.jobSeekerId)).toEqual(staff.matches.map((m) => m.jobSeekerId));
       expect(page.total).toBe(staff.total);
       expect(page.waiting).toBeNull();
-      expect(Object.keys(page.people[0]!).sort()).toEqual(['age', 'distanceKm', 'firstName', 'jobSeekerId', 'languages', 'shift', 'trade', 'yearsExperience']);
+      expect(Object.keys(page.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'jobSeekerId', 'languages', 'shift', 'trade', 'yearsExperience']);
       expect(page.people.find((p) => p.jobSeekerId === 'js-1')).toMatchObject({ firstName: 'Ravi', age: 32, trade: 'Electrician', yearsExperience: 4, languages: ['Kannada'], shift: 'day' });
       expect(JSON.stringify(page)).not.toMatch(/Kumar|Devi|00001234|Home Area|photo|score|priority|JS-/);
       expect(photos.signedUrl).not.toHaveBeenCalled();

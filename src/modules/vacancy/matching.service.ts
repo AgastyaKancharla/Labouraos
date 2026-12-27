@@ -62,6 +62,8 @@ type MatchCandidate = {
   longitude: number | null;
   travelDistanceKm: number | null;
   availableFrom: Date | null;
+  /** The Laboura app's free lists only (`forFreeSeeker`): the start date hides nothing. */
+  anyStartDate?: boolean;
   shiftPreference: string | null;
   drivingLicenceType: string | null;
   certificates: string[];
@@ -165,7 +167,8 @@ export type AppPairCheck = 'suitable' | 'sign_up_not_finished' | 'not_suitable';
 /**
  * Paid interviews in the app (switch app_interviews, owner 26 Dec 2026): looking and tapping Interested are free, so someone
  * who gave consent takes part before the fee and the ID check, a business before any fee, and an interview already fixed with
- * another business hides nothing. Every other matching rule stays.
+ * another business hides nothing. A person's start date hides no job and no person either (owner, 28 Dec 2026); the
+ * business is told the date. Every other matching rule stays.
  */
 export interface AppMatchOptions { freeMatching?: boolean }
 
@@ -225,6 +228,8 @@ export interface AppPerson {
   languages: string[];
   distanceKm: number;
   shift: string | null;
+  /** The day he says he can join (YYYY-MM-DD), or null when he gave none. */
+  availableFrom: string | null;
 }
 export interface AppPeoplePage {
   page: number;
@@ -243,9 +248,10 @@ const FREE_MATCHING_POOL: Prisma.JobSeekerWhereInput = {
 };
 
 /** The same person without the interviews and offers still running (free matching: they block nothing). Results stay. */
-function withoutLiveOffers(seeker: MatchCandidate): MatchCandidate {
+function forFreeSeeker(seeker: MatchCandidate): MatchCandidate {
   return {
     ...seeker,
+    anyStartDate: true,
     interviews: seeker.interviews.filter((row) => row.status !== 'offered' && row.status !== 'confirmed'),
   };
 }
@@ -682,7 +688,7 @@ export class MatchingService {
     const pageSize = policy.matchPageSize;
     const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
     if (!loaded) throw new NotFoundException('Job seeker not found');
-    const seeker = withRoughPlace(options.freeMatching ? withoutLiveOffers(loaded) : loaded);
+    const seeker = withRoughPlace(options.freeMatching ? forFreeSeeker(loaded) : loaded);
     const waiting = await this.appSeekerWaiting(seeker, policy);
     if (waiting) return { page: options.page, pageSize, total: 0, waiting, canSayInterested: false, jobs: [] };
     const hidden = new Set(options.hiddenVacancyIds ?? []);
@@ -784,7 +790,7 @@ export class MatchingService {
     const sameWork: Prisma.JobSeekerWhereInput = { trades: { some: { trade: { in: names } } } };
     const pool = (options.freeMatching
       // The two store review accounts meet only each other.
-      ? (await this.loadCandidatePool({ AND: [FREE_MATCHING_POOL, sameWork, { storeReview: loaded.business.storeReview === true }] })).map(withoutLiveOffers)
+      ? (await this.loadCandidatePool({ AND: [FREE_MATCHING_POOL, sameWork, { storeReview: loaded.business.storeReview === true }] })).map(forFreeSeeker)
       : (await this.loadCandidatePool({ AND: [await this.matchablePoolWhere(), sameWork] })).filter((seeker) => seeker.status === 'active')).map(withRoughPlace);
     const { matches } = this.evaluate(
       { ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, this.readWeights(policy.matchingWeights), now,
@@ -814,6 +820,7 @@ export class MatchingService {
         languages: match.card.languages,
         distanceKm: match.card.distanceKm,
         shift: byId.get(match.jobSeekerId)?.shiftPreference ?? null,
+        availableFrom: byId.get(match.jobSeekerId)?.availableFrom?.toISOString().slice(0, 10) ?? null,
       })),
     };
   }
@@ -823,7 +830,7 @@ export class MatchingService {
     const policy = await this.pricingService.current();
     const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
     if (!loaded) return 'not_suitable';
-    const seeker = withRoughPlace(options.freeMatching ? withoutLiveOffers(loaded) : loaded);
+    const seeker = withRoughPlace(options.freeMatching ? forFreeSeeker(loaded) : loaded);
     const waiting = await this.appSeekerWaiting(seeker, policy);
     const stillSigningUp = seeker.status === 'lead' || APP_PREVIEW_SEEKER_STATUSES.includes(seeker.status);
     if (stillSigningUp && ((!waiting && !options.freeMatching) || waiting === 'consent' || waiting === 'details')) return 'sign_up_not_finished';
@@ -1052,7 +1059,7 @@ export class MatchingService {
       .map((value) => value.toLowerCase());
     if (vacancy.licencesRequired.some((licence) => !licences.includes(licence.toLowerCase()))) return false;
 
-    if (!canStartInTime(seeker.availableFrom, vacancy.startDate, now)) return false;
+    if (!seeker.anyStartDate && !canStartInTime(seeker.availableFrom, vacancy.startDate, now)) return false;
     if (!seeker.dateOfBirth) return false;
     const age = ageOn(seeker.dateOfBirth, now);
     if (age < adultMinimumAge || (vacancy.ageMin !== null && age < vacancy.ageMin) || (vacancy.ageMax !== null && age > vacancy.ageMax)) return false;
