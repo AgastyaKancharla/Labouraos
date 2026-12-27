@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Button } from '../../../components/Button';
 import { SendLinkButtons, type SendChannel } from '../../../components/SendLinkButtons';
+import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatINR } from '../../../lib/format/money';
@@ -34,12 +35,22 @@ export function usePayLinkLabel() {
       : t((key === 'pl.consent' || key === 'pl.agreement' ? key : `${key}.noMoney`) as MessageKey, vars);
 }
 
-/** One link: its own send button, why it cannot be sent when it cannot, and the number it goes to. */
-export function PayLinkRow({ label, data, to, run, onSent, memoryKey, testId }: {
+/**
+ * The copy route beside a send route. Owner, 28 Dec 2026: every send keeps a Copy, so a link WhatsApp will not take can
+ * still be passed on another way. The server makes the link for this record only, audits it and sends nothing.
+ */
+export interface CopyRoute {
+  path: string;
+  body?: Record<string, unknown>;
+}
+
+/** One link: its own send and copy buttons, why it cannot be sent when it cannot, and the number it goes to. */
+export function PayLinkRow({ label, data, to, run, copy, onSent, memoryKey, testId }: {
   label: string;
   data: { canSend: boolean; reason: string | null };
   to?: ReactNode;
   run: (channel: SendChannel) => Promise<unknown>;
+  copy: CopyRoute;
   onSent?: (res: unknown) => void;
   memoryKey: string;
   testId: string;
@@ -48,6 +59,7 @@ export function PayLinkRow({ label, data, to, run, onSent, memoryKey, testId }: 
   return (
     <div className="reg-links__one" data-testid={testId}>
       <SendLinkButtons testId={`${testId}-send`} label={label} run={run} onSent={(res) => onSent?.(res)} disabled={!data.canSend} memoryKey={memoryKey} />
+      <CopyLinkButton copyPath={copy.path} copyBody={copy.body} disabled={!data.canSend} testId={`copy-${testId}`} />
       {!data.canSend && data.reason && (
         <p className="sub">{t((REASONS.includes(data.reason) ? `pl.reason.${data.reason}` : 'pl.reason.other') as MessageKey)}</p>
       )}
@@ -57,11 +69,12 @@ export function PayLinkRow({ label, data, to, run, onSent, memoryKey, testId }: 
 }
 
 /** In a chat the link goes to the chat's own number, so there is one button and no number to pick. */
-export function ChatLinkRow({ label, data, onSend, busy, testId }: { label: string; data: { canSend: boolean; reason: string | null }; onSend: () => void; busy?: boolean; testId: string }) {
+export function ChatLinkRow({ label, data, onSend, copy, busy, testId }: { label: string; data: { canSend: boolean; reason: string | null }; onSend: () => void; copy: CopyRoute; busy?: boolean; testId: string }) {
   const t = useT();
   return (
     <span data-testid={testId} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
       <Button className="lb-ca-small" loading={busy} disabled={!data.canSend} onClick={onSend}>{label}</Button>
+      <CopyLinkButton quiet copyPath={copy.path} copyBody={copy.body} disabled={!data.canSend} testId={`copy-${testId}`} />
       {!data.canSend && data.reason && (
         <span className="sub">{t((REASONS.includes(data.reason) ? `pl.reason.${data.reason}` : 'pl.reason.other') as MessageKey)}</span>
       )}

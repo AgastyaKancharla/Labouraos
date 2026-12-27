@@ -25,7 +25,7 @@ describe('Send payment link to another number (CA08e)', () => {
     // Owner, 28 Dec 2026: only a number already saved on the record; nothing is typed.
     await user.selectOptions(await screen.findByLabelText(/Payer’s saved number/), '9886041207');
     expect(screen.queryByLabelText(/Their mobile number/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('payer-copy-link')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Who is it?'), 'brother');
     expect(screen.getByText('Send ₹99 payment link')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));

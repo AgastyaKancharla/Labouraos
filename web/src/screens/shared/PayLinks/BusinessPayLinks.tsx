@@ -19,7 +19,7 @@ const AT_SELECTION_KEY = { balance: 'pl.atBalance', full: 'pl.atFull', upgrade_d
 
 export const businessPayLinksKey = (id: string) => ['pay-links', 'business', id] as const;
 
-/** Owner, 28 Dec 2026: a business's links, one button each, to its own saved numbers only; a link is never copied. */
+/** Owner, 28 Dec 2026: a business's links, one button each, sent only to its own saved numbers, with a Copy beside it. */
 export function BusinessPayLinks({ businessId, only, placementId, fallback, chat, onSent }: {
   businessId: string;
   only?: BusinessLink[];
@@ -73,6 +73,8 @@ export function BusinessPayLinks({ businessId, only, placementId, fallback, chat
   };
   const sendTo = (purpose: 'agreement' | 'payment', route: string, to: string) => (channel: SendChannel) =>
     to ? api.post(`${base}/send-to-other-number`, { purpose, extraNumberId: to, channel }) : api.post(`${base}${route}`, { channel });
+  const agreementCopy = { path: `${base}/journey/copy` };
+  const firstHireCopy = { path: `${base}/first-hire/payment-request/copy` };
   const usualOnly = <p className="sub">{`${t('pl.goesTo')} ${t('pl.usualNumber')}`}</p>;
 
   const agreementTo = agreement ? numbers('agreement', agreement) : null;
@@ -80,24 +82,24 @@ export function BusinessPayLinks({ businessId, only, placementId, fallback, chat
   return (
     <div className="reg-links" data-testid="pay-links">
       {agreement && (chat ? (
-        <ChatLinkRow testId="pay-link-agreement" label={label('pl.agreement')} data={agreement} busy={chat.busy} onSend={() => chat.send('agreement')} />
+        <ChatLinkRow testId="pay-link-agreement" label={label('pl.agreement')} data={agreement} busy={chat.busy} onSend={() => chat.send('agreement')} copy={agreementCopy} />
       ) : (
-        <PayLinkRow testId="pay-link-agreement" label={label('pl.agreement')} data={agreement} to={agreementTo!.picker}
+        <PayLinkRow testId="pay-link-agreement" label={label('pl.agreement')} data={agreement} to={agreementTo!.picker} copy={agreementCopy}
           memoryKey={`pay-link:agreement:${businessId}:${agreementTo!.value}`} run={sendTo('agreement', '/journey/resend', agreementTo!.value)} onSent={done('agreement')} />
       ))}
       {firstHire && (chat ? (
-        <ChatLinkRow testId="pay-link-firstHire" label={label('pl.firstHire', firstHire.amountPaise)} data={firstHire} busy={chat.busy} onSend={() => chat.send('first_hire')} />
+        <ChatLinkRow testId="pay-link-firstHire" label={label('pl.firstHire', firstHire.amountPaise)} data={firstHire} busy={chat.busy} onSend={() => chat.send('first_hire')} copy={firstHireCopy} />
       ) : (
-        <PayLinkRow testId="pay-link-firstHire" label={label('pl.firstHire', firstHire.amountPaise)} data={firstHire} to={firstHireTo!.picker}
+        <PayLinkRow testId="pay-link-firstHire" label={label('pl.firstHire', firstHire.amountPaise)} data={firstHire} to={firstHireTo!.picker} copy={firstHireCopy}
           memoryKey={`pay-link:firstHire:${businessId}:${firstHireTo!.value}`} run={sendTo('payment', '/first-hire/payment-request', firstHireTo!.value)} onSent={done('firstHire')} />
       ))}
       {atSelection.map((p) => (
         <PayLinkRow key={p.placementId} testId={`pay-link-atSelection-${p.code}`} label={label(AT_SELECTION_KEY[p.kind], p.amountPaise, { code: p.code })}
-          data={{ canSend: true, reason: null }} to={usualOnly} memoryKey={`pay-link:atSelection:${p.placementId}`}
+          data={{ canSend: true, reason: null }} to={usualOnly} copy={{ path: `/placements/${encodeURIComponent(p.placementId)}/resend-payment/copy` }} memoryKey={`pay-link:atSelection:${p.placementId}`}
           run={(channel) => api.post(`/placements/${encodeURIComponent(p.placementId)}/resend-payment`, { channel })} onSent={done('atSelection')} />
       ))}
       {upgrade && (
-        <PayLinkRow testId="pay-link-guaranteeUpgrade" label={label('pl.guarantee', upgrade.amountPaise)} data={upgrade} to={usualOnly}
+        <PayLinkRow testId="pay-link-guaranteeUpgrade" label={label('pl.guarantee', upgrade.amountPaise)} data={upgrade} to={usualOnly} copy={{ path: `/placements/${encodeURIComponent(upgrade.placementId)}/guarantee-upgrade/copy` }}
           memoryKey={`pay-link:guarantee:${upgrade.placementId}`}
           run={(channel) => api.post(`/placements/${encodeURIComponent(upgrade.placementId)}/guarantee-upgrade`, { channel })} onSent={done('guaranteeUpgrade')} />
       )}

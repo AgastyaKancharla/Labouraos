@@ -24,7 +24,7 @@ export const jobSeekerPayLinksKey = (id: string) => ['pay-links', 'job_seeker', 
 
 /**
  * Owner, 28 Dec 2026: a job seeker's links, one button each (consent, first payment, full payment, balance). The server
- * says which show and where each may go; a link is never copied.
+ * says which show and where each may go; each has Send and Copy.
  */
 export function JobSeekerPayLinks({ jobSeekerId, only, fallback, chat, onSent }: {
   jobSeekerId: string;
@@ -64,12 +64,17 @@ export function JobSeekerPayLinks({ jobSeekerId, only, fallback, chat, onSent }:
       ? api.post('/two-part-fee/balance-link', { jobSeekerId, channel, ...target })
       : api.post('/consent/links', { jobSeekerId, channel, kind: KIND[link], ...target });
   };
+  // 'payment' is the full fee's name on the copy route.
+  const copyOf = (link: JobSeekerLink) =>
+    link === 'balance'
+      ? { path: '/two-part-fee/balance-link/copy', body: { jobSeekerId } }
+      : { path: '/consent/links/copy', body: { jobSeekerId, kind: link === 'full' ? 'payment' : KIND[link] } };
   return (
     <div className="reg-links" data-testid="pay-links">
       {rows.map((link) => {
         const button = data[link];
         const words = label(`pl.${link}`, button.amountPaise);
-        if (chat) return <ChatLinkRow key={link} testId={`pay-link-${link}`} label={words} data={button} busy={chat.busy} onSend={() => chat.send(KIND[link])} />;
+        if (chat) return <ChatLinkRow key={link} testId={`pay-link-${link}`} label={words} data={button} busy={chat.busy} onSend={() => chat.send(KIND[link])} copy={copyOf(link)} />;
         const options = button.toNumbers.map((n) => ({ key: n.key, label: t('pl.number', { label: n.label, last4: n.last4 }) }));
         // The WhatsApp number first when one is saved apart from the main number.
         const to = picked[link] ?? (options.find((o) => o.key === 'whatsapp') ?? options[0])?.key;
@@ -81,6 +86,7 @@ export function JobSeekerPayLinks({ jobSeekerId, only, fallback, chat, onSent }:
             data={button}
             memoryKey={`pay-link:${link}:${jobSeekerId}:${to ?? ''}`}
             run={(channel) => send(link, channel, to)}
+            copy={copyOf(link)}
             onSent={(res) => {
               refresh();
               onSent?.(res, link);

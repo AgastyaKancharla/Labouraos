@@ -466,7 +466,7 @@ describe('22 Dec 2026: next steps beside a linked chat', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Consent and payment links' }));
     expect(await screen.findByTestId('pay-link-first')).toBeInTheDocument();
     expect(screen.getByTestId('pay-link-consent')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('copy-pay-link-consent')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add vacancy' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Your reply')).toBeInTheDocument();
   });

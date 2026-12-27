@@ -4,9 +4,9 @@ import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 
 /**
- * "Copy link" for the links that are not a person's consent or payment link: a referral partner's terms, a vacancy
- * confirmation, an interview result. `copyPath` is the copy route beside the send route. Owner, 28 Dec 2026: a job
- * seeker's or business's consent and payment links are never copied (see screens/shared/PayLinks).
+ * "Copy link" beside a send button: the server makes the link for this record only, audits it and sends nothing, so the
+ * agent can pass it on another way when WhatsApp stops a send (owner, 28 Dec 2026). `copyPath` is the copy route that
+ * sits next to the send route, `copyBody` its body.
  */
 type Props = { testId?: string; /** In a narrow list row: show the link text only when the clipboard refused it. */ quiet?: boolean; copyPath: string; copyBody?: Record<string, unknown>; disabled?: boolean };
 

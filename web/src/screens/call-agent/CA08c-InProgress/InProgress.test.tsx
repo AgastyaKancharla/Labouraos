@@ -119,8 +119,8 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(registration).toHaveTextContent('Send consent link (free)');
     expect(payment).toHaveTextContent('Send ₹99 first payment');
     expect(full).toHaveTextContent('Send ₹499 full payment');
-    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
     for (const box of [registration, payment, full]) {
+      expect(within(box).getByRole('button', { name: 'Copy link' })).toBeEnabled();
       expect(within(box).getByRole('button', { name: 'Send on WhatsApp' })).toBeEnabled();
       expect(await within(box).findByRole('button', { name: 'Send by SMS' })).toBeEnabled();
     }
@@ -262,9 +262,10 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(screen.queryByText(/Resend link/)).not.toBeInTheDocument();
     expect(await screen.findByText('Send ₹99 first payment')).toBeInTheDocument();
     expect(screen.queryByTestId('pay-link-consent')).not.toBeInTheDocument();
-    // Owner, 28 Dec 2026: ₹99 and ₹499 each have their own button; nothing is copied.
+    // Owner, 28 Dec 2026: ₹99 and ₹499 each have their own Send and Copy.
     expect(screen.getByText('Send ₹499 full payment')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('copy-pay-link-first')).toBeInTheDocument();
+    expect(screen.getByTestId('copy-pay-link-full')).toBeInTheDocument();
     await userEvent.click(await within(screen.getByTestId('pay-link-first')).findByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'sms', kind: 'first_payment', to: 'main' }));
     expect(screen.getByRole('link', { name: 'Someone else pays (their own number)' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid/other-payer');

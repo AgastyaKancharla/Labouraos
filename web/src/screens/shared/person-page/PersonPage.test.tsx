@@ -111,7 +111,7 @@ describe('Business page', () => {
     expect(within(top).getByText('Agreement signed')).toBeInTheDocument();
     expect(within(top).getByText('₹499 not paid')).toBeInTheDocument();
     expect(await screen.findByTestId('pay-link-agreement')).toHaveTextContent('Send agreement link');
-    expect(screen.queryByRole('button', { name: /copy link/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('copy-pay-link-agreement')).toBeInTheDocument();
     expect(screen.getByTestId('open-full-profile')).toHaveAttribute('href', expect.stringContaining('/call-agent/people/b1'));
     expect(screen.queryByTestId('manual-hit')).toBeNull(); // no hit button on a business
   });

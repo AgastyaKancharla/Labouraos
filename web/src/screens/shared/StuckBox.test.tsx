@@ -84,7 +84,7 @@ describe('Where they’re stuck', () => {
     await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-1', channel: 'whatsapp', kind: 'first_payment', to: 'main' }));
     await user.click(screen.getByRole('button', { name: 'Someone else pays' }));
     await user.selectOptions(await screen.findByLabelText(/Payer’s saved number/), '9845012345');
-    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull();
+    expect(screen.getByTestId('stuck-copy-other-payer')).toBeInTheDocument();
     await user.click(await within(screen.getByTestId('stuck-send-other-payer')).findByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(api.calls('POST /job-seekers/js-1/payment-only-link')).toHaveLength(1));
     expect(api.calls('POST /job-seekers/js-1/payment-only-link')[0]!.body).toEqual({ phone: '+919845012345', channel: 'sms' });

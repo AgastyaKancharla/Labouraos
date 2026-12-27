@@ -104,10 +104,10 @@ describe('Send to another number (owner, 21 Dec 2026: only this one send)', () =
     await user.click(screen.getByRole('button', { name: 'Send to his other number' }));
     const dialog = await screen.findByTestId('send-other-dialog');
     expect(dialog).toHaveTextContent('Only this one send. His usual number and WhatsApp number do not change');
-    // The saved number is picked first; nothing can be typed and nothing is copied.
+    // The saved number is picked first; nothing can be typed.
     expect(await within(dialog).findByTestId('send-other-confirm')).toHaveTextContent('The consent link goes once to 90000 11111 by WhatsApp. The link he already has on the usual number keeps working.');
     expect(within(dialog).queryByLabelText('Type a new number')).toBeNull();
-    expect(within(dialog).queryByRole('button', { name: /copy/i })).toBeNull();
+    expect(within(dialog).getByTestId('send-other-copy')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'SMS' }));
     await user.click(within(dialog).getByRole('button', { name: 'Send consent link' }));
     await waitFor(() => expect(api.calls('POST /job-seekers/js-1/send-to-other-number')[0]?.body).toEqual({ purpose: 'registration', extraNumberId: 's1', channel: 'sms' }));

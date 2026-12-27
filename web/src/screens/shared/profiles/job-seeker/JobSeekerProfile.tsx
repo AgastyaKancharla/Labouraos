@@ -12,6 +12,7 @@ import { api } from '../../../../lib/api/client';
 import { ApiError } from '../../../../lib/api/errors';
 import { downloadTextFile } from '../../../../lib/csv';
 import { usePortal, useScreenPath } from '../../../../portals/PortalContext';
+import { CopyLinkButton } from '../../../call-agent/_lib/CopyLinkButton';
 import { StartWhatsAppButton } from '../../../call-agent/_lib/StartWhatsApp';
 import { useCallActions } from '../../../call-agent/_lib/useCallActions';
 import type { PlaceCallInput } from '../../../call-agent/_lib/api';
@@ -227,6 +228,7 @@ function TermsBanner({ profile: p }: { profile: Profile }) {
       <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
         <Button size="compact" variant="primary" loading={busy} onClick={() => void send('whatsapp')}>Send terms link</Button>
         <Button size="compact" disabled={busy} onClick={() => void send('sms')}>Send by SMS</Button>
+        <CopyLinkButton jobSeekerId={p.id} kind="registration" testId="terms-copy-link" />
       </div>
     </div>
   );
