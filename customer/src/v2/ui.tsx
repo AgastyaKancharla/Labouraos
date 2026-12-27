@@ -269,6 +269,8 @@ function weighted(children: ReactNode, muted: boolean | undefined, color: string
 
 /** Inside a soft filled card (`Card variant="focus"`): grey words are a darker grey there, and a note is white. */
 const Focus = createContext(false);
+/** Inside a card: a card or a list in it gets a thin line and no shadow of its own, so it does not float. */
+const InCard = createContext(false);
 
 export function Txt({ v = 'body', muted, center, color, w, size, style, numberOfLines, fit, onPress, testID, children }: TxtProps) {
   const inFocus = useContext(Focus);
@@ -516,11 +518,12 @@ interface CardProps {
 
 export function Card({ variant = 'plain', tone, row, gap = 10, onPress, style, testID, children }: CardProps) {
   const fill = tone === 'good' ? C.tintGood : tone === 'due' ? C.tintDue : C.tint;
+  const nested = useContext(InCard);
   const look: StyleProp<ViewStyle> = [
     styles.card,
     { gap },
     row ? { flexDirection: 'row', alignItems: 'center', gap: 12 } : null,
-    variant === 'plain' ? SHADOW.card : null,
+    variant === 'plain' ? (nested ? styles.cardFlat : SHADOW.card) : null,
     variant === 'lift' ? SHADOW.lift : null,
     variant === 'flat' ? styles.cardFlat : null,
     variant === 'focus' ? [styles.cardFocus, { backgroundColor: fill }] : null,
@@ -528,7 +531,11 @@ export function Card({ variant = 'plain', tone, row, gap = 10, onPress, style, t
     variant === 'dash' ? styles.cardDash : null,
     style,
   ];
-  const inside = <Focus.Provider value={variant === 'focus'}>{children}</Focus.Provider>;
+  const inside = (
+    <InCard.Provider value>
+      <Focus.Provider value={variant === 'focus'}>{children}</Focus.Provider>
+    </InCard.Provider>
+  );
   if (onPress) {
     return (
       <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [look, pressed ? { opacity: 0.92 } : null]} testID={testID}>
@@ -830,7 +837,7 @@ export function Btn({ label, onPress, to, params, variant = 'primary', size, d, 
         shape === 'line' && pressed ? { backgroundColor: C.soft } : null,
         look.line ? { borderWidth: 1.5, borderColor: look.line } : null,
         size === 'lg' ? { minHeight: 58 } : null,
-        small ? { minHeight: 46, borderRadius: 13, paddingVertical: 6, paddingHorizontal: 14, alignSelf: block || flex ? 'stretch' : 'flex-start' } : null,
+        small ? { minHeight: 46, borderRadius: 13, paddingVertical: 6, paddingHorizontal: flex ? 8 : 14, alignSelf: block || flex ? 'stretch' : 'flex-start' } : null,
         variant === 'ghost' ? { minHeight: 44 } : null,
         flex ? { flex: 1 } : null,
         style,
@@ -1107,8 +1114,9 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (next: 
 
 /** `.list`: a white box of rows. */
 export function List({ style, flat = false, children }: { style?: StyleProp<ViewStyle>; /** A list inside a card: a thin line round it, no shadow. */ flat?: boolean; children?: ReactNode }) {
+  const nested = useContext(InCard);
   return (
-    <View style={[styles.list, flat ? styles.listFlat : OLD_ANDROID ? styles.listFlat : SHADOW.card, style]}>
+    <View style={[styles.list, flat || nested ? styles.listFlat : OLD_ANDROID ? styles.listFlat : SHADOW.card, style]}>
       <Focus.Provider value={false}>{children}</Focus.Provider>
     </View>
   );
@@ -1380,8 +1388,8 @@ export const idLook = StyleSheet.create({
   words: { flex: 1, minWidth: 0, gap: 1 },
   name: { fontFamily: fonts.display800, fontSize: 24, lineHeight: 28, color: C.white, marginTop: -2 },
   line1: { fontFamily: fonts.body600, fontSize: 14.5, lineHeight: 20, color: C.white },
-  line2: { fontFamily: fonts.body400, fontSize: 14.5, lineHeight: 20, color: C.idInk },
-  fact: { fontFamily: fonts.body600, fontSize: 14, lineHeight: 20, color: C.idInk },
+  line2: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 20, color: C.idInk },
+  fact: { fontFamily: fonts.body600, fontSize: 13.5, lineHeight: 20, color: C.idInk },
   factGood: { color: C.idGood },
   foot: { marginTop: 1, marginHorizontal: -15, paddingHorizontal: 15, paddingVertical: 9, minHeight: 38, backgroundColor: C.idFoot, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 2 },
   footText: { fontFamily: fonts.body600, fontSize: 13, color: C.white, flexShrink: 1 },

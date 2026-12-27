@@ -179,9 +179,9 @@ export function SeekerIdCard({ name, code, facts, verified, checking = false, ha
             <View style={idLook.words}>
               <Text style={[idLook.name, tall(28)]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
               {facts.work ? <Text style={[idLook.line1, tall(20)]}>{facts.work}</Text> : null}
-              {where ? <Text style={[idLook.line2, tall(20)]}>{where}</Text> : null}
+              {where ? <Text style={[idLook.line2, styles.idSmall, tall(20)]}>{where}</Text> : null}
               {chips.map((chip) => (
-                <Text key={chip} style={[idLook.fact, tall(20)]}>{chip}</Text>
+                <Text key={chip} style={[idLook.fact, styles.idSmall, tall(20)]}>{chip}</Text>
               ))}
             </View>
           </View>
@@ -487,5 +487,6 @@ export function paysEnough(job: SuitableJob, facts: SeekerFacts): boolean {
 const styles = StyleSheet.create({
   wrap: { flexWrap: 'wrap' },
   idWrap: { marginTop: 10 },
+  idSmall: { fontSize: 13 },
   idPhoto: { borderRadius: 15, overflow: 'hidden' },
 });

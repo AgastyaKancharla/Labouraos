@@ -188,7 +188,7 @@ function KindCards({ onPick, not = [] }: { onPick: (card: KindCard) => void; not
 function NumberCard({ label, number, good, action, onAction, testID }: { label: string; number: string; good: boolean; action: string; onAction: () => void; testID: string }) {
   return (
     <Card variant="lift" row testID={testID}>
-      <TileIcon pic={good ? 'done' : 'warning'} tone={good ? 'green' : 'orange'} />
+      <TileIcon pic={good ? 'done' : 'phone'} tone={good ? 'green' : 'orange'} />
       <Col grow gap={2}>
         <Txt v="small" muted>{label}</Txt>
         <Text style={styles.number}>{number}</Text>
