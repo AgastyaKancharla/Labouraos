@@ -273,10 +273,11 @@ describe('Customer PIN sign-in with a code before the PIN', () => {
 
   it('too many codes: a wait in plain words, not a dead end', async () => {
     const phone = newPhone();
-    for (let i = 0; i < 3; i += 1) await send(phone).expect(200);
-    expect((await send(phone).expect(403)).body.code).toBe('HUMAN_CHECK_REQUIRED');
-    for (let i = 0; i < 2; i += 1) await send(phone, { humanCheckToken: 'mock-human-ok' }).expect(200);
-    expect((await send(phone, { humanCheckToken: 'mock-human-ok' }).expect(429)).body).toMatchObject({ code: 'OTP_LIMIT', retryAfterSeconds: expect.any(Number) });
+    // 28 Dec 2026: the mock check is never asked for (the app has none to show).
+    for (let i = 0; i < 5; i += 1) await send(phone).expect(200);
+    expect((await send(phone).expect(429)).body).toMatchObject({ code: 'OTP_LIMIT', retryAfterSeconds: expect.any(Number) });
+    // The same installation may still ask for another number (10 an hour).
+    await send(newPhone()).expect(200);
   });
 
   it('someone signed in on a number nobody checked is asked for the code once the switch is on', async () => {
