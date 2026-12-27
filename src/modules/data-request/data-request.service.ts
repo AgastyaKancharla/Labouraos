@@ -56,6 +56,12 @@ export interface DataRequestActor {
   role: string;
 }
 
+/**
+ * The software itself, for "Delete now" in the app (no staff member presses anything). Allowed by identity, so no
+ * sign-in can ever claim it.
+ */
+export const SYSTEM_DATA_REQUEST_ACTOR: DataRequestActor = Object.freeze({ id: 'system', role: 'system' });
+
 export interface CreateDataRequestDto {
   kind?: string;
   subjectCode?: string;
@@ -248,7 +254,7 @@ export class DataRequestService {
   }
 
   private assertCeo(actor: DataRequestActor): void {
-    if (actor.role !== 'ceo') {
+    if (actor.role !== 'ceo' && actor !== SYSTEM_DATA_REQUEST_ACTOR) {
       throw new ForbiddenException('Only the CEO handles data requests');
     }
   }
@@ -317,7 +323,8 @@ export class DataRequestService {
     const staff = staffIds.length
       ? await this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } })
       : [];
-    const names = new Map(staff.map((s) => [s.id, s.name]));
+    const names = new Map<string, string>(staff.map((s) => [s.id, s.name]));
+    names.set(SYSTEM_DATA_REQUEST_ACTOR.id, 'The person, in the app');
     return rows.map((r) => {
       const dueOn = r.dueOn.toISOString().slice(0, 10);
       const open = r.status !== 'closed';
