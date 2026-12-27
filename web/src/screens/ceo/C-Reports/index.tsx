@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { KeptWeekStrip, SavedReportsLink, TeamWeeks, WeekTable, useKeptReport, type WeeklyResponse } from '../../manager/_kit/weekly';
 import { Button } from '../../../components/Button';
 import { RowMenu } from '../../../components/RowMenu';
@@ -19,8 +19,11 @@ import { formatINR, formatINRCompact } from '../../../lib/format/money';
 import { periodFor, periodRangeLabel, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { REPORT_COUNTS } from '../../../i18n/tileWords';
+import { scoreboardText as sb, type ScoreboardKey } from '../../../i18n/scoreboard';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { Bars, Kv, htmlTable, humanize, printDocument } from '../_kit/kit';
+import { CountsLine } from '../_kit/CountsLine';
+import type { ScoreboardData } from '../Main/scoreboardTypes';
 
 /** One row of the government placement export (GET /placements/export). */
 interface GovRow {
@@ -126,6 +129,14 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
     queryFn: () => api.get<{ profit: { profitPaise: number; costPerPlacementPaise: number | null } }>('/finance/reports', { query: periodToUtcRange(period) }),
     enabled: !week,
   });
+  // 27 Dec 2026 (B09): how the people who contacted us in this period FIRST reached us, measured; the same split Home shows.
+  const contacts = useQuery({
+    queryKey: ['ceo-scoreboard', period.from, period.to],
+    queryFn: () => api.get<ScoreboardData>('/ceo/scoreboard', { query: { from: period.from, to: period.to } }),
+    enabled: !week,
+  });
+  const firstReached = contacts.data?.contactSplit;
+  const listPath = (filter: string) => `${to('C-Contacted')}?from=${period.from}&to=${period.to}${filter}`;
   const query = week ? kept : liveQuery;
   const d: Reports | undefined = week ? kept.data?.content.reports : liveQuery.data;
   const guarantee = { data: week ? (kept.data?.content.guarantee ?? undefined) : liveGuarantee.data, isPending: week ? kept.isPending : liveGuarantee.isPending };
@@ -158,8 +169,18 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
         { header: 'Number', value: (r) => r[0] },
         { header: 'Value', value: (r) => r[1] },
       ]),
+      ...(firstReached
+        ? [
+            toCsv(firstReached.firstReached, [
+              { header: sb('sb9.colFirstWay'), value: (r) => sb(`sb9.reach.${r.reach}` as ScoreboardKey) },
+              { header: sb('sb9.colContacted'), value: (r) => r.contacted },
+              { header: sb('sb9.colRegistered'), value: (r) => r.registered },
+              { header: sb('sb9.colPaidFirst'), value: (r) => r.paid },
+            ]),
+          ]
+        : []),
       toCsv(d.sources, [
-        { header: 'Where people came from (what the agent picked)', value: (r) => humanize(r.source) },
+        { header: 'What they told the agent (the answer the agent picked)', value: (r) => humanize(r.source) },
         { header: 'Registered', value: (r) => r.registered },
         { header: 'Paid first ₹99', value: (r) => r.paid },
         { header: 'Joined', value: (r) => r.placed },
@@ -184,7 +205,13 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
           ['Refunds as % of money received', `${d.kpis.refundsPercentOfRevenue}%`],
         ]) +
         htmlTable(['From registered to joined', ''], funnelRows) +
-        htmlTable(['Where people came from (what the agent picked)', 'Registered', 'Paid first ₹99', 'Joined', 'Money'], d.sources.map((s) => [humanize(s.source), s.registered, s.paid, s.placed, formatINR(s.revenuePaise)])),
+        (firstReached
+          ? htmlTable(
+              [sb('sb9.firstReachedTitle'), sb('sb9.colContacted'), sb('sb9.colRegistered'), sb('sb9.colPaidFirst')],
+              firstReached.firstReached.map((r) => [sb(`sb9.reach.${r.reach}` as ScoreboardKey), r.contacted, r.registered, r.paid]),
+            )
+          : '') +
+        htmlTable(['What they told the agent (the answer the agent picked)', 'Registered', 'Paid first ₹99', 'Joined', 'Money'], d.sources.map((s) => [humanize(s.source), s.registered, s.paid, s.placed, formatINR(s.revenuePaise)])),
     );
     if (ok) toast.success('Report ready — choose "Save as PDF"');
     else toast.error('Allow pop-ups for this site to save the PDF.');
@@ -285,13 +312,72 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
                   <Kv rows={funnelRows} />
                 </Card>
               </div>
-              <Card flush>
+              {!week && firstReached && (
+                <Card flush title={sb('sb9.firstReachedTitle')}>
+                  <div className="scrollx">
+                    <table data-testid="first-reached">
+                      <caption className="sr-only">{sb('sb9.firstReachedCaption')}</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">{sb('sb9.colFirstWay')}</th>
+                          <th scope="col">{sb('sb9.colContacted')}</th>
+                          <th scope="col">{sb('sb9.colRegistered')}</th>
+                          <th scope="col">{sb('sb9.colPaidFirst')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {firstReached.firstReached.map((r) => (
+                          <tr key={r.reach} data-reach={r.reach}>
+                            <td>{sb(`sb9.reach.${r.reach}` as ScoreboardKey)}</td>
+                            <td>
+                              <Link to={listPath(`&reach=${r.reach}`)}>{r.contacted}</Link>
+                            </td>
+                            <td>
+                              <Link to={listPath(`&reach=${r.reach}&step=registered`)}>{r.registered}</Link>
+                            </td>
+                            <td>
+                              <Link to={listPath(`&reach=${r.reach}&step=paid`)}>{r.paid}</Link>
+                            </td>
+                          </tr>
+                        ))}
+                        {firstReached.contacted === 0 && (
+                          <tr>
+                            <td colSpan={4} className="ceo-sub">
+                              {sb('sb9.firstReachedNone')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                      <tfoot>
+                        <tr data-testid="first-reached-total">
+                          <th scope="row">{sb('sb9.listTitleAll')}</th>
+                          <td>
+                            <Link to={listPath('')}>{firstReached.contacted}</Link>
+                          </td>
+                          <td>
+                            <Link to={listPath('&step=registered')}>{firstReached.firstReached.reduce((n, r) => n + r.registered, 0)}</Link>
+                          </td>
+                          <td>
+                            <Link to={listPath('&step=paid')}>{firstReached.firstReached.reduce((n, r) => n + r.paid, 0)}</Link>
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <div className="ceo-note" style={{ padding: '8px 16px' }}>
+                    <CountsLine>{REPORT_COUNTS.firstReached}</CountsLine>
+                    <br />
+                    {sb('sb9.firstReachedNote')}
+                  </div>
+                </Card>
+              )}
+              <Card flush title="What they told the agent">
                 <div className="scrollx">
                   <table>
-                    <caption className="sr-only">Where people came from, as the agent picked it</caption>
+                    <caption className="sr-only">What they told the agent: where people came from, as the agent picked it</caption>
                     <thead>
                       <tr>
-                        <th scope="col">Where people came from</th>
+                        <th scope="col">What they told the agent</th>
                         <th scope="col">Registered</th>
                         <th scope="col">Paid first ₹99</th>
                         <th scope="col">Joined</th>
@@ -319,7 +405,7 @@ function MoneyReports({ tabs }: { tabs: ReactNode }) {
                   </table>
                 </div>
                 <div className="ceo-note" style={{ padding: '8px 16px' }}>
-                  This is the answer the agent picked in “How did they hear about Laboura?” on the registration form. It is what they told the agent, not measured.
+                  This is the answer the agent picked in “How did they hear about Laboura?” on the registration form, for job seekers who registered in this period. It is what they told the agent, not measured: the table above is measured.
                 </div>
               </Card>
               <div className="three-col">

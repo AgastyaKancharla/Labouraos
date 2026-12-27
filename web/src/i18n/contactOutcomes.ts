@@ -80,4 +80,5 @@ export const contactOutcomesEn = {
   'co.chips.keep': 'Keep it',
   'co.chips.changed': 'Outcome changed.',
   'screen.CO-LeadsToday': 'People who contacted us today',
+  'screen.C-Contacted': 'People who contacted us',
 } as const;

@@ -6,6 +6,7 @@ import { RECEIVED_STATUSES } from '../ceo-portal/ceo-common';
 import { istDayStart, NOT_INTERESTED_REASONS } from '../contact-outcome/contact-outcomes';
 import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { leadBreakdown, type LeadBreakdown, type LeadKind, type LeadRow, type LeadSource } from './ceo-scoreboard.leads';
+import { chatCameFromAd, contactSplit, earliestReach, TOLD_BLANK, TOLD_NO_RECORD, type ContactPerson, type ContactSplit, type FirstReach } from './contact-split';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IST_OFFSET_MS = (5 * 60 + 30) * 60_000;
@@ -74,6 +75,26 @@ export interface Scoreboard {
   leadsDetail: LeadBreakdown;
   /** The same breakdown for the people who did not pay (the "Could not close" card). */
   couldNotCloseDetail: LeadBreakdown;
+  /** Additive (27 Dec 2026, B09): the same people split by WhatsApp / call / both, new or came before, answered or waiting, and how they first reached us. Counts of people only. */
+  contactSplit: ContactSplit;
+}
+
+/** What the software knows about the saved record behind a number (a job seeker or a business). */
+interface LeadRecord {
+  type: LeadKind;
+  id: string;
+  code: string;
+  name: string;
+  heardFrom: string | null;
+  createdAt: Date;
+  /** A job seeker saved with a referral partner named. */
+  referred: boolean;
+}
+interface LeadProfile {
+  kind: LeadKind | null;
+  trade: string | null;
+  record: LeadRecord | null;
+  chatName: string | null;
 }
 
 interface LeadAcc {
@@ -81,6 +102,8 @@ interface LeadAcc {
   source: LeadSource;
 }
 const SOURCE_RANK: Record<LeadSource, number> = { chat: 0, missed_call: 1, answered_call: 2 };
+/** When nothing earlier is known, the way they came in the chosen days is how they first reached us (a chat with no ad saved). */
+const FALLBACK_REACH: Record<LeadSource, FirstReach> = { chat: 'whatsapp', missed_call: 'missed_call', answered_call: 'picked_up_call' };
 
 type SubjectRef = { type: LeadKind; id: string };
 const asRef = (type: string | null | undefined, id: string | null | undefined): SubjectRef | null => (id && (type === 'job_seeker' || type === 'business') ? { type, id } : null);
@@ -93,14 +116,34 @@ export class CeoScoreboardService {
   ) {}
 
   async scoreboard(dateValue: string | undefined, now: Date, toValue?: string): Promise<Scoreboard> {
+    return (await this.compute(dateValue, now, toValue)).board;
+  }
+
+  /**
+   * The people who contacted us in the chosen days, one row each (B09). The Home number, the split, the Reports tables and the
+   * list a number opens all come from this one answer, so they cannot disagree.
+   */
+  async contactPeople(dateValue: string | undefined, now: Date, toValue?: string): Promise<{ from: string; to: string; people: ContactPerson[] }> {
+    const { board, people } = await this.compute(dateValue, now, toValue);
+    return { from: board.from, to: board.to, people };
+  }
+
+  private async compute(dateValue: string | undefined, now: Date, toValue?: string): Promise<{ board: Scoreboard; people: ContactPerson[] }> {
     const { from, lastDay, to } = scoreboardRange(dateValue, toValue, now);
     const inDay = { gte: from, lt: to };
 
     // ---- who contacted us: chats, missed calls, answered inbound calls (one number once) ----
     // Each lead remembers when and how it FIRST reached us in the range.
     const leadInfo = new Map<string, LeadAcc>();
+    // Which of the three ways each lead reached us in the range (B09): wrote, rang and was missed, rang and was picked up.
+    const channels = new Map<string, { chat: boolean; missed: boolean; picked: boolean }>();
     const noteLead = (id: string | null, at: Date, source: LeadSource) => {
       if (!id) return;
+      const ch = channels.get(id) ?? { chat: false, missed: false, picked: false };
+      if (source === 'chat') ch.chat = true;
+      else if (source === 'missed_call') ch.missed = true;
+      else ch.picked = true;
+      channels.set(id, ch);
       const cur = leadInfo.get(id);
       if (!cur || at.getTime() < cur.firstAt.getTime() || (at.getTime() === cur.firstAt.getTime() && SOURCE_RANK[source] < SOURCE_RANK[cur.source])) leadInfo.set(id, { firstAt: at, source });
     };
@@ -260,7 +303,35 @@ export class CeoScoreboardService {
     const leadsDetail = leadBreakdown([...leads].map(rowOf), now);
     const couldNotCloseDetail = leadBreakdown(notPaid.map(rowOf), now);
 
-    return {
+    // ---- the split (B09): one row per person, then every count is a filter over these rows ----
+    const reaches = await this.firstReaches(keys, profiles, to);
+    const people: ContactPerson[] = [...leads]
+      .map((id): ContactPerson => {
+        const row = rowOf(id);
+        const ch = channels.get(id) ?? { chat: false, missed: false, picked: false };
+        const profile = profiles.get(id);
+        const record = profile?.record ?? null;
+        const unreadable = id.startsWith('call:');
+        return {
+          id,
+          phone: unreadable ? null : `+91${id}`,
+          name: record?.name ?? profile?.chatName ?? null,
+          firstAt: row.firstAt,
+          chat: ch.chat,
+          missed: ch.missed,
+          picked: ch.picked,
+          isNew: unreadable || !seenBefore.has(id),
+          answered: row.touched,
+          firstReach: unreadable ? 'picked_up_call' : (reaches.get(id) ?? FALLBACK_REACH[row.source]),
+          kind: row.kind,
+          record: record ? { type: record.type, id: record.id, code: record.code } : null,
+          told: record ? (record.heardFrom?.trim() ? record.heardFrom : TOLD_BLANK) : TOLD_NO_RECORD,
+          paid: paidKeys.has(id),
+        };
+      })
+      .sort((a, b) => a.firstAt.getTime() - b.firstAt.getTime() || a.id.localeCompare(b.id));
+
+    const board: Scoreboard = {
       date: dayKeyOf(from),
       from: dayKeyOf(from),
       to: dayKeyOf(lastDay),
@@ -276,7 +347,77 @@ export class CeoScoreboardService {
       revenueTodayPaise: totals.receivedInclGstPaise,
       leadsDetail,
       couldNotCloseDetail,
+      contactSplit: contactSplit(people),
     };
+    return { board, people };
+  }
+
+  /**
+   * How each person FIRST reached us, ever, measured from what the software saved. The earliest of: their first WhatsApp message
+   * (a Meta ad click when one was saved on that chat with it), their first missed call, the first call we picked up, the moment
+   * their customer app account was made, the first field visit to their shop, the moment a job seeker was saved with a referral
+   * partner named. A person we know nothing earlier about is not in the map (the caller falls back to the way they came in the days).
+   */
+  private async firstReaches(keys: string[], profiles: Map<string, LeadProfile>, to: Date): Promise<Map<string, FirstReach>> {
+    const events = new Map<string, { at: Date; reach: FirstReach }[]>();
+    const add = (key: string | null, at: Date | null | undefined, reach: FirstReach) => {
+      if (!key || !at) return;
+      const list = events.get(key) ?? [];
+      list.push({ at, reach });
+      events.set(key, list);
+    };
+    const wanted = new Set(keys);
+
+    for (const part of chunks(keys, 700)) {
+      const values = part.flatMap((k) => mobileLookupValues(k));
+      const [convs, tasks, accounts] = await Promise.all([
+        this.prisma.whatsAppConversation.findMany({ where: { phone: { in: values } }, select: { id: true, phone: true, adSourceId: true, adAt: true } }),
+        this.prisma.callbackTask.groupBy({ by: ['phone'], where: { phone: { in: values } }, _min: { createdAt: true } }),
+        this.prisma.customerAccount.findMany({ where: { phone: { in: values } }, select: { phone: true, createdAt: true } }),
+      ]);
+      const firstIn = new Map<string, Date>();
+      for (const ids of chunks(convs.map((c) => c.id))) {
+        const rows = await this.prisma.whatsAppMessage.groupBy({ by: ['conversationId'], where: { conversationId: { in: ids }, direction: 'in' }, _min: { createdAt: true } });
+        for (const r of rows) if (r._min.createdAt) firstIn.set(r.conversationId, r._min.createdAt);
+      }
+      for (const c of convs) {
+        const first = firstIn.get(c.id);
+        if (first) add(leadKey(c.phone), first, chatCameFromAd(c, first) ? 'meta_ad' : 'whatsapp');
+      }
+      for (const t of tasks) add(leadKey(t.phone), t._min.createdAt, 'missed_call');
+      for (const a of accounts) add(leadKey(a.phone), a.createdAt, 'customer_app');
+    }
+
+    // Every call we picked up, from the start: few, and the number is sealed so it is read here.
+    const picked = await this.prisma.callRecord.findMany({
+      where: { direction: 'inbound', answered: true, createdAt: { lt: to } },
+      select: { id: true, createdAt: true, subjectType: true, subjectId: true, dialledPhoneEncrypted: true, extraNumberId: true },
+    });
+    const pickedPhone = await this.callPhones(picked);
+    for (const c of picked) {
+      const k = leadKey(pickedPhone.get(c.id));
+      if (k && wanted.has(k)) add(k, c.createdAt, 'picked_up_call');
+    }
+
+    // The saved record: made through a referral partner, or a shop a field agent visited.
+    const businessKeys = new Map<string, string[]>();
+    for (const [k, profile] of profiles) {
+      const r = profile.record;
+      if (!r) continue;
+      if (r.type === 'job_seeker' && r.referred) add(k, r.createdAt, 'referral_link');
+      if (r.type === 'business') businessKeys.set(r.id, [...(businessKeys.get(r.id) ?? []), k]);
+    }
+    for (const ids of chunks([...businessKeys.keys()])) {
+      const visits = await this.prisma.businessVisit.groupBy({ by: ['businessId'], where: { businessId: { in: ids } }, _min: { createdAt: true } });
+      for (const v of visits) for (const k of businessKeys.get(v.businessId ?? '') ?? []) add(k, v._min.createdAt, 'field_visit');
+    }
+
+    const out = new Map<string, FirstReach>();
+    for (const [k, list] of events) {
+      const reach = earliestReach(list);
+      if (reach) out.set(k, reach);
+    }
+    return out;
   }
 
   /** The phone behind each call, by call id: the sealed number dialled, else a saved extra number, else the record's own number. */
@@ -342,11 +483,11 @@ export class CeoScoreboardService {
    * a record the chat, missed call or call is linked to, else the job seeker or business with that number, else a saved extra
    * number's record, else what the details bot learned (job or staff; a trade only when it is on our trade list).
    */
-  private async leadProfiles(keys: string[], explicit: Map<string, SubjectRef>): Promise<Map<string, { kind: LeadKind | null; trade: string | null }>> {
-    const out = new Map<string, { kind: LeadKind | null; trade: string | null }>();
+  private async leadProfiles(keys: string[], explicit: Map<string, SubjectRef>): Promise<Map<string, LeadProfile>> {
+    const out = new Map<string, LeadProfile>();
     if (!keys.length) return out;
     const byPhone = {
-      conv: new Map<string, { ref: SubjectRef | null; botKind: LeadKind | null; botWork: string | null }>(),
+      conv: new Map<string, { ref: SubjectRef | null; botKind: LeadKind | null; botWork: string | null; name: string | null }>(),
       seeker: new Map<string, string>(),
       business: new Map<string, string>(),
       extra: new Map<string, SubjectRef>(),
@@ -354,7 +495,7 @@ export class CeoScoreboardService {
     for (const part of chunks(keys, 700)) {
       const values = part.flatMap((k) => mobileLookupValues(k));
       const [convs, seekers, businesses, extras] = await Promise.all([
-        this.prisma.whatsAppConversation.findMany({ where: { phone: { in: values } }, select: { phone: true, subjectType: true, subjectId: true, botAnswers: true } }),
+        this.prisma.whatsAppConversation.findMany({ where: { phone: { in: values } }, select: { phone: true, subjectType: true, subjectId: true, botAnswers: true, profileName: true } }),
         this.prisma.jobSeeker.findMany({ where: { phone: { in: values } }, select: { id: true, phone: true } }),
         this.prisma.business.findMany({ where: { phone: { in: values } }, select: { id: true, phone: true } }),
         this.prisma.extraContactNumber.findMany({ where: { phone: { in: values } }, select: { phone: true, subjectType: true, subjectId: true } }),
@@ -363,7 +504,7 @@ export class CeoScoreboardService {
         const k = leadKey(c.phone);
         if (!k) continue;
         const bot = (c.botAnswers ?? {}) as { kind?: string; work?: string };
-        byPhone.conv.set(k, { ref: asRef(c.subjectType, c.subjectId), botKind: bot.kind === 'job' ? 'job_seeker' : bot.kind === 'staff' ? 'business' : null, botWork: typeof bot.work === 'string' ? bot.work : null });
+        byPhone.conv.set(k, { ref: asRef(c.subjectType, c.subjectId), botKind: bot.kind === 'job' ? 'job_seeker' : bot.kind === 'staff' ? 'business' : null, botWork: typeof bot.work === 'string' ? bot.work : null, name: c.profileName });
       }
       for (const s of seekers) byPhone.seeker.set(leadKey(s.phone) as string, s.id);
       for (const b of businesses) byPhone.business.set(leadKey(b.phone) as string, b.id);
@@ -391,6 +532,17 @@ export class CeoScoreboardService {
         if (better) seekerTrade.set(t.jobSeekerId, { trade: t.trade, primary: t.isPrimary, at: t.createdAt.getTime() });
       }
     }
+    const records = new Map<string, LeadRecord>();
+    for (const part of chunks(seekerIds)) {
+      for (const r of await this.prisma.jobSeeker.findMany({ where: { id: { in: part } }, select: { id: true, code: true, name: true, heardFrom: true, createdAt: true, referredById: true } })) {
+        records.set(`job_seeker:${r.id}`, { type: 'job_seeker', id: r.id, code: r.code, name: r.name, heardFrom: r.heardFrom, createdAt: r.createdAt, referred: r.referredById !== null });
+      }
+    }
+    for (const part of chunks(businessIds)) {
+      for (const r of await this.prisma.business.findMany({ where: { id: { in: part } }, select: { id: true, code: true, name: true, heardFrom: true, createdAt: true } })) {
+        records.set(`business:${r.id}`, { type: 'business', id: r.id, code: r.code, name: r.name, heardFrom: r.heardFrom, createdAt: r.createdAt, referred: false });
+      }
+    }
     const businessTrade = new Map<string, string>();
     for (const part of chunks(businessIds)) {
       for (const v of await this.prisma.vacancy.findMany({ where: { businessId: { in: part } }, orderBy: { createdAt: 'desc' }, select: { businessId: true, tradeSkill: true } })) {
@@ -404,7 +556,7 @@ export class CeoScoreboardService {
       const conv = byPhone.conv.get(k);
       const fromRecord = ref?.type === 'job_seeker' ? seekerTrade.get(ref.id)?.trade : ref?.type === 'business' ? businessTrade.get(ref.id) : undefined;
       const fromBot = conv?.botWork ? listed.get(conv.botWork.trim().toLowerCase()) : undefined;
-      out.set(k, { kind: ref?.type ?? conv?.botKind ?? null, trade: fromRecord ?? fromBot ?? null });
+      out.set(k, { kind: ref?.type ?? conv?.botKind ?? null, trade: fromRecord ?? fromBot ?? null, record: ref ? (records.get(`${ref.type}:${ref.id}`) ?? null) : null, chatName: conv?.name ?? null });
     }
     return out;
   }

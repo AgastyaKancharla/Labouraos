@@ -1238,6 +1238,8 @@ export class PaymentService {
       payerName?: string;
       payerVpaMasked?: string;
       remark?: string;
+      /** 28 Dec 2026 (B08): the app the customer paid with ("Paid via PhonePe"), read from an AU statement line. */
+      paidViaApp?: string;
     },
     actorId: string,
     now = new Date(),
@@ -1277,6 +1279,7 @@ export class PaymentService {
         payerName: dto.payerName?.trim() || null,
         payerVpaMasked: dto.payerVpaMasked?.trim() || null,
         remark,
+        paidViaApp: typeof dto.paidViaApp === 'string' ? dto.paidViaApp.trim().slice(0, 40) || null : null,
         source: 'finance_manual',
         enteredByStaffId: actorId,
         status: 'unmatched',

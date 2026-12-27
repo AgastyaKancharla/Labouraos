@@ -11,6 +11,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import type { HrToday } from '../../hr/_kit/today';
 import { CountsLine } from '../_kit/CountsLine';
 import type { CcMoney, CcVerticals } from './useCommandCenter';
+import { ContactSplitCard } from './ContactSplitCard';
 import { LeadsDetail } from './LeadsDetail';
 import './LeadsDetail.css';
 import type { ScoreboardData } from './scoreboardTypes';
@@ -107,21 +108,23 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
       <div className="ceo-minis">
         {tiles.map((tile) =>
           tile.opens ? (
-            <button
-              key={tile.id}
-              type="button"
-              className="stage ceo-stage-link ceo-stage-btn"
-              data-testid={`h8-${tile.id}`}
-              aria-expanded={open === tile.opens}
-              aria-controls={tile.opens === 'leads' ? 'h8-detail-leads' : 'h8-detail-not-closed'}
-              onClick={() => setOpen(open === tile.opens ? null : (tile.opens as 'leads' | 'not-closed'))}
-            >
-              <span className="ceo-stage-label">{tile.label}</span>
-              <span className="num-l">{tile.value ?? '—'}</span>
-              <span className="ceo-stage-foot">{tile.foot}</span>
-              <CountsLine>{tile.counts}</CountsLine>
-              <span className="ceo-stage-foot">{sb('sb8.tapToOpen')}</span>
-            </button>
+            <div key={tile.id} className="ceo-tile-with-split">
+              <button
+                type="button"
+                className="stage ceo-stage-link ceo-stage-btn"
+                data-testid={`h8-${tile.id}`}
+                aria-expanded={open === tile.opens}
+                aria-controls={tile.opens === 'leads' ? 'h8-detail-leads' : 'h8-detail-not-closed'}
+                onClick={() => setOpen(open === tile.opens ? null : (tile.opens as 'leads' | 'not-closed'))}
+              >
+                <span className="ceo-stage-label">{tile.label}</span>
+                <span className="num-l">{tile.value ?? '—'}</span>
+                <span className="ceo-stage-foot">{tile.foot}</span>
+                <CountsLine>{tile.counts}</CountsLine>
+                <span className="ceo-stage-foot">{sb('sb8.tapToOpen')}</span>
+              </button>
+              {tile.id === 'leads' && d?.contactSplit && <ContactSplitCard split={d.contactSplit} period={period} />}
+            </div>
           ) : (
             <Link key={tile.id} to={to(tile.screen)} className="stage ceo-stage-link" data-testid={`h8-${tile.id}`}>
               <span className="ceo-stage-label">{tile.label}</span>

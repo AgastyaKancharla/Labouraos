@@ -21,3 +21,11 @@
 .ld-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .ld-list li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line, #dde3ea); padding: 4px 0; }
 .ld-section h4 { margin: 0; font-size: 0.95rem; }
+
+/* "People who contacted us" on Home (27 Dec 2026, B09): the tile and, right under it, the split of the same people. */
+.ceo-tile-with-split { display: grid; gap: 8px; align-content: start; }
+.ceo-split { display: grid; gap: 6px; align-content: start; }
+.ceo-split__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ceo-split__list a { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line, #dde3ea); color: var(--text); text-decoration: none; }
+.ceo-split__list a:hover { color: var(--royal); }
+.ceo-split__list strong { font-variant-numeric: tabular-nums; }
