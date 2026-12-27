@@ -6,6 +6,10 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 describe('Phase 4 Task 3: Candidate Shortlist', () => {
   let app: INestApplication;
   let prisma: PrismaService;

@@ -19,7 +19,7 @@ import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import {
   loadPreferredAreaCentres, nearestTravelOrigin, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
 } from './travel-distance';
-import { BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE, businessCandidateAccess, BusinessCandidateAccessInput, SIGNED_AGREEMENT } from '../business/business-candidate-access';
+import { BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE, businessAccessMessage, businessCandidateAccess, BusinessCandidateAccessInput, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import {
   CANDIDATE_PHOTO_LINK_TTL_SECONDS,
   CANDIDATE_PHOTO_STORAGE,
@@ -346,7 +346,7 @@ export class MatchingService {
         ? BUSINESS_PAUSED_MESSAGE
         : access.reason === 'first_hire_unpaid'
           ? FIRST_HIRE_UNPAID_MESSAGE
-          : 'Candidates are hidden until the business is verified');
+          : businessAccessMessage(access, 'Candidates are hidden until the business is verified'));
     }
 
     // Owner, 22 Dec 2026: another name for the same work counts as that trade. Related work never does (not here).

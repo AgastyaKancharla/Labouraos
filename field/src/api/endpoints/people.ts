@@ -23,6 +23,7 @@ export type BusinessRowStatus =
   | 'waiting_tl'
   | 'visit_outside_area'
   | 'not_verified'
+  | 'not_shown'
   | 'no_shifts'
   | 'no_vacancy'
   | 'ready'

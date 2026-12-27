@@ -197,4 +197,9 @@ describe('No business check: the signed agreement is the only gate', () => {
     expect(after.verificationStatus).not.toBe('pending_visit');
     expect(await prisma.visitAssignment.count({ where: { businessId: ids.leadBiz } })).toBe(0);
   });
+
+  it('a visit somebody books anyway does not move the business to "visit needed"', async () => {
+    await api().post(`/businesses/${ids.leadBiz}/visit-assignments`).set('Authorization', bearer('ceo')).send({ purpose: 'verification' });
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: ids.leadBiz } })).verificationStatus).not.toBe('pending_visit');
+  });
 });

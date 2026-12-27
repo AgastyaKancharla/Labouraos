@@ -1,5 +1,5 @@
 import { useSellingSettings } from '../_selling';
-import { useFeePlanAtSelection, useNoNumberCheck } from '@/api/serverFeatures';
+import { useBusinessCheckRequired, useFeePlanAtSelection, useNoNumberCheck } from '@/api/serverFeatures';
 import { GoogleBusinessSearch } from './GoogleBusinessSearch';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -88,6 +88,7 @@ export default function RegisterBusinessScreen() {
 
 function RegisterForm({ visitId, visit }: { visitId: string | null; visit: VisitDraft | null }) {
   const { t } = useI18n();
+  const checkRequired = useBusinessCheckRequired();
   const { registration, legal, fieldOps, redesign } = useEndpoints();
   const queue = useOfflineQueue();
   const client = useQueryClient();
@@ -605,7 +606,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
           <Card style={styles.gapCard} stripe accent={SECTION_ACCENTS[3]}>
             <Section n={4} title={t('fa07.s4')} />
             {!form.noDocuments ? <DocumentsFields form={form} set={set} err={err} /> : null}
-            <Toggle label={t('fa07.noDocuments')} value={form.noDocuments} onChange={(v) => set({ noDocuments: v })} />
+            <Toggle label={t(checkRequired ? 'fa07.noDocuments' : 'fa07.noDocumentsPlain')} value={form.noDocuments} onChange={(v) => set({ noDocuments: v })} />
             {/* 25 Nov (rev 211–212): the Maps link proof, a business run from home, and the proof count. */}
             <TextField label={t('fa07.mapsLink')} placeholder="https://maps.app.goo.gl/…" value={form.mapsLink ?? ''} autoCapitalize="none" onChangeText={(v) => set({ mapsLink: v })} testID="fa07-maps-link" />
             <Toggle label={t('fa07.runsFromHome')} value={Boolean(form.runsFromHome)} onChange={(v) => set({ runsFromHome: v })} />

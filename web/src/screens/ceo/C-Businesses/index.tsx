@@ -1,3 +1,4 @@
+import { useBusinessCheckRequired } from '../../../lib/api/serverFeatures';
 import { useState } from 'react';
 import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { AppSignupBadge, useAppLabels } from '../../shared/AppSignupBadge';
@@ -76,6 +77,7 @@ interface Summary {
 export default function BusinessesList() {
   const { api: base, ceo, sections, link, to } = useRecordsPortal();
   const [section, setSection] = useSection();
+  const checkRequired = useBusinessCheckRequired();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(useInitialParam('status'));
@@ -235,7 +237,8 @@ export default function BusinessesList() {
             { value: '', label: 'All' },
             { value: 'verified', label: 'Verified' },
             { value: 'signed_this_month', label: 'Signed the agreement this month' },
-            { value: 'tl_review', label: 'Waiting for a check' },
+            // 27 Dec 2026: with the business check off nothing is filtered as waiting for a check.
+            ...(checkRequired ? [{ value: 'tl_review', label: 'Waiting for a check' }] : []),
             { value: 'lead', label: 'Saved by phone · agreement not signed' },
             { value: 'no_documents', label: 'No documents' },
             { value: 'paused', label: 'Paused' },

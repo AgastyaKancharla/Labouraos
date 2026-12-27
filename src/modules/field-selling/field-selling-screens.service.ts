@@ -15,7 +15,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { TELEPHONY_PROVIDER, TelephonyProvider } from '../telephony/telephony.interface';
 import { MatchingService } from '../vacancy/matching.service';
 import { InterviewService, NOT_SELECTED_REASONS } from '../vacancy/interview.service';
-import { businessCandidateAccess } from '../business/business-candidate-access';
+import { businessAccessMessage, businessCandidateAccess } from '../business/business-candidate-access';
 import { SellingActor } from './field-selling.service';
 
 /** The business fields the own-account rule reads. */
@@ -346,7 +346,8 @@ export class FieldSellingScreensService {
       include: { business: { include: SIGNED_AGREEMENT } },
     });
     if (!vacancy) throw new NotFoundException('Vacancy not found');
-    if (!businessCandidateAccess(vacancy.business).allowed) throw new ForbiddenException('Candidates are hidden until the business is verified');
+    const access = businessCandidateAccess(vacancy.business);
+    if (!access.allowed) throw new ForbiddenException(businessAccessMessage(access, 'Candidates are hidden until the business is verified'));
     const seeker = await this.prisma.jobSeeker.findFirst({
       where: jobSeekerRef.startsWith('JS-') ? { code: jobSeekerRef } : { id: jobSeekerRef },
       include: {

@@ -227,7 +227,8 @@ export class BusinessVerificationService {
         },
         include: { suggestedStaff: { select: { id: true, code: true, name: true } } },
       });
-      if (dto.purpose === 'verification' && !visitWhileChecking) {
+      // 27 Dec 2026: with the business check off a visit someone books anyway does not move the business to "visit needed".
+      if (dto.purpose === 'verification' && !visitWhileChecking && businessCheckRequired()) {
         await tx.business.update({
           where: { id: businessId },
           data: { verificationStatus: 'pending_visit' },

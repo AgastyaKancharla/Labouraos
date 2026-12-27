@@ -34,8 +34,10 @@ export function outcomeKey(outcome: string | null): MessageKey {
   }
 }
 
-export function verificationKey(status: string | null, paused: boolean): MessageKey {
+export function verificationKey(status: string | null, paused: boolean, checkRequired = true): MessageKey {
   if (paused) return 'vstatus.paused';
+  // 27 Dec 2026: with the business check off nobody is waiting for a visit or a check.
+  if (!checkRequired && (status === 'pending_visit' || status === 'pending_tl_check')) return 'vstatus.saved';
   switch (status) {
     case 'verified':
       return 'vstatus.verified';

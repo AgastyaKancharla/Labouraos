@@ -3,6 +3,7 @@ import { businessAccessMessage, businessCandidateAccess, AGREEMENT_NOT_SIGNED_ME
 import type { BusinessCandidateAccessInput } from './business-candidate-access';
 import { businessStage } from './business-stage';
 import { vacancyLabels } from '../matches/match-preview.rules';
+import { businessStage as signupStage } from '../signup-tracker/signup-stage';
 import { businessCheckNeeded } from '../../common/customer-auth/app-interviews';
 
 /** Owner, 27 Dec 2026: with the business check off (the default), the signed agreement is the only gate. */
@@ -78,5 +79,13 @@ describe('no business check', () => {
     await expect(businessCheckNeeded(switches)).resolves.toBe(false);
     process.env.BUSINESS_CHECK_REQUIRED = 'on';
     await expect(businessCheckNeeded(switches)).resolves.toBe(true);
+  });
+
+  it('the sign-up tracker lists only the signature as missing, never a visit or an approval', () => {
+    for (const household of [true, false]) {
+      const facts = { household, agreementSigned: false, verified: false, visitBooked: false, visitDone: false, visitRequested: true, rejected: false };
+      expect(signupStage(facts)).toMatchObject({ missing: ['agreement'], stuckReason: null });
+      expect(signupStage({ ...facts, agreementSigned: true, autoCheckFailed: true })).toMatchObject({ stage: 'done', missing: [], stuckReason: null });
+    }
   });
 });

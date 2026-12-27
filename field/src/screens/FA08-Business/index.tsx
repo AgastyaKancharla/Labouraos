@@ -93,7 +93,7 @@ function Page({ b }: { b: BusinessPage }) {
         title={b.name}
         subtitle={[b.businessType ? businessTypeLabel(b.businessType) : null, b.locality, b.code].filter(Boolean).join(' · ')}
         emoji="🏪"
-        corner={<StatusChip tone={verified ? 'green' : 'amber'} label={b.status.suspended ? t('biz.suspended') : t(verificationKey(b.status.verificationStatus, b.status.paused))} />}
+        corner={<StatusChip tone={verified ? 'green' : 'amber'} label={b.status.suspended ? t('biz.suspended') : t(verificationKey(b.status.verificationStatus, b.status.paused, checkRequired))} />}
         testID="fa08-hero"
       />
       <ListRow

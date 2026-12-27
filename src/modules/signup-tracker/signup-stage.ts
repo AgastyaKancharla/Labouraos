@@ -1,3 +1,4 @@
+import { businessCheckRequired } from '../business/business-check-switch';
 import type { SignupStage } from '../../common/customer-auth/customer-app.constants';
 
 /**
@@ -103,6 +104,12 @@ export function seekerStage(f: SeekerFacts): StageResult {
 }
 
 export function businessStage(f: BusinessFacts): StageResult {
+  // 27 Dec 2026: with the business check off the signature is the only step; no visit, approval or check is missing.
+  if (!businessCheckRequired()) {
+    const done = f.verified || (f.agreementSigned && !f.rejected);
+    const missing = done || f.agreementSigned ? [] : ['agreement'];
+    return { stage: done ? 'done' : 'B', step: missing[0] ?? 'complete', missing, stuckReason: f.rejected ? 'Rejected at verification' : null };
+  }
   // 25 Nov (rev 211, B5): agreement (with the owner photos) → automatic check → Team Lead check
   // only when it failed → verified. Households keep the visit stages below.
   if (f.household === false) {
