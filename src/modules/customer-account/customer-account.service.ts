@@ -6,6 +6,7 @@ import { grievanceContact } from '../legal/legal-documents';
 import { legalCompanyFrom } from '../legal/legal-document.service';
 import { HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { STAFF_CHECKED_IDENTITY } from '../../common/customer-auth/customer-signin-mode';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CustomerScopeService } from '../../common/customer-auth/customer-scope.service';
@@ -137,7 +138,7 @@ export class CustomerAccountService {
       language: account.language,
       contactMeConsent: account.contactMeConsent,
       status: account.status,
-      signInMethods: [...new Set(account.identities.map((i) => i.provider))].sort(),
+      signInMethods: [...new Set(account.identities.map((i) => i.provider).filter((provider) => provider !== STAFF_CHECKED_IDENTITY))].sort(),
       lastProfileId: account.lastProfileId,
       createdAt: account.createdAt,
       profiles: account.profiles.map((p) => {

@@ -215,7 +215,7 @@ describe('Detail pages', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ramesh Gowda · JS-00203' })).toBeInTheDocument();
     expect(screen.getByText('Day 28 of 30')).toBeInTheDocument();
     expect(screen.getByText(/Aadhaar QR · last 4: 6612 · 18\+/)).toBeInTheDocument();
-    expect(screen.getAllByText('Status → Consent given · All required consents granted via the registration link')).toHaveLength(2);
+    expect(screen.getAllByText('Status → Agreed to terms · All required consents granted via the registration link')).toHaveLength(2);
     expect(screen.queryByText(/via sms link/i)).toBeNull();
     // The Aadhaar check card: loaded on request, the selfie next to the QR photo.
     await userEvent.click(screen.getByRole('button', { name: 'Show the ID check' }));
@@ -447,7 +447,7 @@ describe('4 Dec 2026 (live test): vacancy filled count', () => {
     signInAs('ceo');
     renderScreen(<VacancyDetail />, { portal: 'ceo', path: '/ceo/vacancies/v1', route: '/ceo/vacancies/:id', now: NOW });
     expect(await screen.findByText(/Sri Sai Tea Stall · .* · 1 of 2 filled · open 1 day · 1 candidate in the trade\./)).toBeInTheDocument();
-    expect(screen.getByText(/2 positions · 1 of 2 filled/)).toBeInTheDocument();
+    expect(screen.getByText(/2 people needed · 1 of 2 filled/)).toBeInTheDocument();
     expect(screen.queryByText(/1 candidates/)).not.toBeInTheDocument();
   });
 });
@@ -475,6 +475,28 @@ describe('Money in and claims lists', () => {
     expect(api.calls('GET /ceo/payments/in')[0].query.get('fromDate')).toBe('2026-10-31T18:30:00.000Z');
     // 29 Nov: the CEO can add a credit from the bank statement here too (not only Finance).
     expect(screen.getByRole('button', { name: 'Add from statement' })).toBeInTheDocument();
+  });
+
+  it('27 Dec 2026: "Bank money not linked yet" shows the rupees and the count of bank credits not tied to anybody', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/payments/in': {
+        rows: [],
+        total: 0,
+        page: 1,
+        pageSize: 25,
+        summary: { receivedInclGstPaise: 0, matched: 0, unmatchedCredits: 29, unmatchedPaise: 527100, amountMismatches: 0, duplicatesToRefund: 0 },
+        byType: { activationPaise: 0, activationCount: 0, placementFeePaise: 0, placementCount: 0, gstPaise: 0, refundsPaidPaise: 0, netPaise: 0 },
+        unmatched: [],
+        unpaidFees: { withinDue: [], overdue: [] },
+      },
+    });
+    signInAs('ceo');
+    renderScreen(<PaymentsIn />, { portal: 'ceo', path: '/ceo/payments', now: NOW });
+    const label = await screen.findByText('Bank money not linked yet');
+    const tile = label.closest('div') as HTMLElement;
+    await waitFor(() => expect(tile.textContent).toContain('₹5,271'));
+    expect(tile.textContent).toContain('29 bank credits');
   });
 
   it('payments: a paid no-bypass charge shows as its own line and row type', async () => {

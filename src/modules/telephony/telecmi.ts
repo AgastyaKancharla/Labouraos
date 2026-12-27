@@ -283,6 +283,21 @@ export type TeleCmiReport =
       /** The other side's number: `to` on an outgoing call, `from` on an incoming one (never logged). */
       otherPhone: string | null;
     }
+  | {
+      /**
+       * 26 Dec 2026: a live "call notification" event while a call is ringing (never a call report). `leg: 'caller'` is the
+       * caller's own event (TeleCMI: `waiting`, with `from`); `leg: 'agent'` is TeleCMI's call to one agent (`user`, linked to
+       * the caller's event by `conversationId`). The number is used in memory only (never saved, never logged).
+       */
+      kind: 'ringing';
+      leg: 'caller' | 'agent';
+      callId: string | null;
+      conversationId: string | null;
+      /** The caller's number: only on the caller's own event. */
+      callerPhone: string | null;
+      /** The TeleCMI agent named by the event, or null when it names none. */
+      agentId: string | null;
+    }
   | { kind: 'ignored'; reason: string };
 
 function str(v: unknown): string | null {
@@ -300,9 +315,61 @@ export function plausiblePhone(value: string): boolean {
   return /^[+\d\s()-]+$/.test(value) && digits.length >= 10 && digits.length <= 13;
 }
 
+/** A live ring event older than this is not shown to anyone (an agent never gets a pop-up for a call that is long over). */
+export const TELECMI_RING_MAX_AGE_MS = 5 * 60 * 1000;
+
+/** What a live event's status word says when a call has just arrived or is ringing an agent (TeleCMI documents `waiting`; the others are tolerated). */
+const RING_WORDS = new Set(['waiting', 'ringing', 'ring', 'started', 'start', 'incoming', 'init', 'initiated', 'calling', 'new']);
+const CALLER_FIELDS = ['from', 'caller', 'cli', 'ani', 'number', 'caller_number', 'from_number'];
+const AGENT_FIELDS = ['user', 'agent_id', 'agent', 'agentid', 'user_id'];
+const CALL_ID_FIELDS = ['cmiuuid', 'uuid', 'call_id', 'callid'];
+
+function firstText(payload: Record<string, unknown>, fields: string[]): string | null {
+  for (const field of fields) {
+    const value = str(payload[field]);
+    if (value) return value;
+  }
+  return null;
+}
+
 /**
- * One TeleCMI call report → what Laboura does with it. Live events
- * (`type: "event"`) are not used yet (the CDR at the end of each call is
+ * A live event (anything that is not an end-of-call report) → a `ringing` event when it says a call has arrived or is ringing
+ * an agent, else `ignored: not a call report` (as before). Defensive on purpose: TeleCMI's documents give the field names of
+ * `waiting` only (`from`, `to`, `cmiuuid`, `conversation_uuid`, `app_id`, `time`), so other likely names are accepted and
+ * an unknown payload never throws.
+ */
+function mapLiveEvent(payload: Record<string, unknown>, appId: string | undefined, now: Date): TeleCmiReport {
+  const notARing: TeleCmiReport = { kind: 'ignored', reason: 'not a call report' };
+  const type = str(payload.type)?.toLowerCase() ?? null;
+  const word = (firstText(payload, ['status', 'event', 'state', 'call_status', 'call_state']) ?? (type && type !== 'event' ? type : null))?.toLowerCase() ?? null;
+  if (!word || !RING_WORDS.has(word)) return notARing;
+  const direction = str(payload.direction)?.toLowerCase() ?? null;
+  const outbound = direction === 'outbound' || direction === 'outgoing' || direction === 'out';
+  const agentId = firstText(payload, AGENT_FIELDS);
+  const conversationId = str(payload.conversation_uuid) ?? str(payload.conversationid);
+  // A click-to-call event (it carries `leg`) or an outgoing event of no agent is a call placed by us, never a ring.
+  if (outbound && (str(payload.leg) || !agentId)) return notARing;
+  const leg: 'caller' | 'agent' = outbound ? 'agent' : 'caller';
+  if (leg === 'agent' && !conversationId) return { kind: 'ignored', reason: 'agent ring without a conversation id' };
+  let callerPhone: string | null = null;
+  if (leg === 'caller') {
+    callerPhone = CALLER_FIELDS.map((f) => str(payload[f])).find((v): v is string => Boolean(v) && plausiblePhone(v as string)) ?? null;
+    if (!callerPhone) return { kind: 'ignored', reason: 'ring with no valid number' };
+  }
+  const app = str(payload.appid) ?? str(payload.app_id);
+  if (!appId) return { kind: 'ignored', reason: 'app id not set' };
+  if (app !== appId) return { kind: 'ignored', reason: 'another app' };
+  const rawTime = Number(payload.time);
+  if (Number.isFinite(rawTime) && rawTime > 0) {
+    const timeMs = rawTime < 1e11 ? rawTime * 1000 : rawTime;
+    if (Math.abs(timeMs - now.getTime()) > TELECMI_RING_MAX_AGE_MS) return { kind: 'ignored', reason: 'ring event out of range' };
+  }
+  return { kind: 'ringing', leg, callId: firstText(payload, CALL_ID_FIELDS) ?? conversationId, conversationId, callerPhone, agentId };
+}
+
+/**
+ * One TeleCMI call report → what Laboura does with it. A live event is used only when it says a call is ringing
+ * (26 Dec 2026, so the call bar can show the number); every other live event is ignored (the CDR at the end of each call is
  * enough for the lists).
  */
 export function mapTeleCmiReport(
@@ -310,7 +377,7 @@ export function mapTeleCmiReport(
   appId: string | undefined = process.env.TELECMI_APP_ID,
   now: Date = new Date(),
 ): TeleCmiReport {
-  if (str(payload.type) !== 'cdr') return { kind: 'ignored', reason: 'not a call report' };
+  if (str(payload.type) !== 'cdr') return mapLiveEvent(payload, appId, now);
   const app = str(payload.appid) ?? str(payload.app_id);
   // Our app id is required: without it set, or for another app, nothing is accepted.
   if (!appId) return { kind: 'ignored', reason: 'app id not set' };

@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { MINIMUM_WAGE_LEVELS } from './minimum-wage';
-import { EXISTING_TRADES, NEW_TRADES, TRADE_CATALOGUE, TRADE_CATEGORIES } from './trade-catalogue';
+import { EXISTING_TRADES, NEW_TRADES, PROFESSIONAL_TRADES, TRADE_CATALOGUE, TRADE_CATEGORIES } from './trade-catalogue';
 import { tradeNameKey, validatePayTip } from './trade.service';
 
 /** Owner, 20 Dec 2026: the full blue/grey-collar list with fresher and experienced pay for the tip on every form. */
@@ -24,12 +24,12 @@ describe('trade catalogue', () => {
       expect(TRADE_CATEGORIES).toContain(t.category);
       expect(t.fresher[0]).toBeLessThanOrEqual(t.fresher[1]);
       expect(t.experienced[0]).toBeLessThanOrEqual(t.experienced[1]);
-      // Experience never pays less than starting out, and nothing is silly (₹8,000–₹60,000 a month).
+      // Experience never pays less than starting out, and nothing is silly (₹8,000–₹60,000 a month; doctors and IT more).
       expect(t.experienced[0]).toBeGreaterThanOrEqual(t.fresher[0]);
       expect(t.experienced[1]).toBeGreaterThanOrEqual(t.fresher[1]);
       for (const n of [...t.fresher, ...t.experienced]) {
         expect(n).toBeGreaterThanOrEqual(8000);
-        expect(n).toBeLessThanOrEqual(60000);
+        expect(n).toBeLessThanOrEqual(t.category === 'Doctors' ? 180000 : t.category === 'IT & computer' ? 90000 : 60000);
       }
       expect(() =>
         validatePayTip({
@@ -64,6 +64,16 @@ describe('trade catalogue', () => {
     for (const t of NEW_TRADES) expect(migration).toContain(`'${t.name.replace(/'/g, "''")}', '${tradeNameKey(t.name).replace(/'/g, "''")}', ${t.fresher[0] * 100}, ${topWhenAdded(t) * 100}`);
     expect(migration.match(/ON CONFLICT \("nameKey"\) DO NOTHING;/g)).toHaveLength(NEW_TRADES.length);
     expect(migration).not.toMatch(/DROP|DELETE|RENAME/i);
+  });
+
+  it('the 26 Dec migration adds every doctor, media, IT, teaching and engineer trade with the figures written here, and only fills rows nobody grouped', () => {
+    const sql = readFileSync(join(__dirname, '../../../prisma/migrations/20270124090000_professional_trades/migration.sql'), 'utf8');
+    for (const [i, t] of PROFESSIONAL_TRADES.entries()) {
+      const [a, b, c, d] = [...t.fresher, ...t.experienced].map((n) => n * 100);
+      expect(sql).toContain(`'${t.name}', '${tradeNameKey(t.name)}', ${a}, ${d}, '${t.level}', true, ${160 + i}, NOW(), NOW(), '${t.category}', '${t.collar}', ${a}, ${b}, ${c}, ${d}, ${t.experiencedFromYears}`);
+    }
+    expect(sql.match(/WHERE "Trade"\."category" IS NULL;/g)).toHaveLength(PROFESSIONAL_TRADES.length);
+    expect(sql).not.toMatch(/DROP|DELETE FROM|TRUNCATE/);
   });
 
   it('validatePayTip refuses half a range, a range upside down, money as text and silly years', () => {

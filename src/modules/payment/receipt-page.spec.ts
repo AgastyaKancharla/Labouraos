@@ -13,6 +13,15 @@ describe('Receipt page opened from the SMS link', () => {
     expect(pending).not.toContain('Received by the bank');
   });
 
+  it('an interview fee from the app says so, with GST inside it, and an older registration keeps its words', () => {
+    const base = { paymentCode: 'PAY-00044', amountPaise: 49900, status: 'succeeded', confirmedAt: new Date('2026-12-26T05:50:00Z') };
+    const fee = renderReceiptPage({ ...base, type: 'activation', forInterviews: true });
+    expect(fee).toContain('Interview fee, for up to 3 interviews · ₹499, GST included');
+    expect(fee).not.toContain('registration');
+    expect(renderReceiptPage({ ...base, type: 'activation' })).toContain('Laboura registration · ₹499 · no GST added');
+    expect(renderReceiptPage({ ...base, type: 'position_fee' })).toContain('Interview fee for a position');
+  });
+
   // 7 Dec: a proper receipt with who paid, how, the company and "Print or save as PDF".
   it('shows who paid, what for, how, the bank reference tail, the company details and a print button', () => {
     const html = renderReceiptPage({

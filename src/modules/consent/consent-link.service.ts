@@ -15,6 +15,7 @@ import { codedError } from '../../common/http/coded-error';
 import { issueJourneyProof } from '../business-journey/journey-proof';
 import { createHash } from 'crypto';
 import { PublicLinkPurpose } from '@prisma/client';
+import { isAppIssuedLink } from '../../common/customer-auth/app-payment';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { blocksFor } from '../call/contact-block';
 import { PublicLinkStoreService } from '../../common/public-link-store.service';
@@ -23,7 +24,7 @@ import { ConsentService } from './consent.service';
 import { MessagingService } from '../message/messaging.service';
 import { OtpService } from '../../common/otp/otp.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
-import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from './consent.constants';
+import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES, STILL_GOOD_NOTICE_VERSIONS } from './consent.constants';
 import { PricingService } from '../pricing/pricing.service';
 import {
   AgreementLanguage,
@@ -342,8 +343,18 @@ export class ConsentLinkService {
   ) {}
 
   /** Does THIS agreement link still ask for the owner's selfie and shop photo before signing? */
-  private async ownerPhotosRequired(record: { onboardingOnly?: boolean }): Promise<boolean> {
+  private async ownerPhotosRequired(record: { onboardingOnly?: boolean; businessId: string; issuedTo?: string | null }): Promise<boolean> {
+    // Owner, 27 Dec 2026: in the app the agreement is read and signed at the sign-up. The shop check, with its live photo, still comes before the first payment.
+    if (await this.signsInApp(record)) return false;
+    // 26 Dec 2026: the shop check in the Laboura app (its own live photo, or staff's call) comes before the agreement there.
+    const business = await this.prisma.business.findUnique({ where: { id: record.businessId }, select: { appCheckStatus: true } });
+    if (business?.appCheckStatus) return false;
     return this.registrationSteps ? this.registrationSteps.requiredForAgreementLink(record.onboardingOnly ? { onboardingOnly: true } : {}) : true;
+  }
+
+  /** The owner signs inside the Laboura app while its paid interviews are on: the app's own wording and its own shop check. */
+  private async signsInApp(record: { issuedTo?: string | null }): Promise<boolean> {
+    return isAppIssuedLink({ issuedTo: record.issuedTo }) && (await this.legal.appInterviewsOn());
   }
 
   setTtlMs(ttlMs: number) {
@@ -762,14 +773,16 @@ export class ConsentLinkService {
     };
     const agreementLanguage: AgreementLanguage = language;
     // Switch terms_two_part (on): the "Your plan" section is built from the plan the agent set; off: no plan, the text is as before.
-    const planKey: BusinessPlanKey | undefined = (await this.legal.twoPartOn()) ? (await firstHireChoice(this.prisma, policy, business.id))?.plan : undefined;
+    // Signed inside the app with paid interviews on: the app's own wording, which has both plans in it.
+    const app = isAppIssuedLink({ issuedTo: options.issuedTo }) && (await this.legal.appInterviewsOn());
+    const planKey: BusinessPlanKey | undefined = !app && (await this.legal.twoPartOn()) ? (await firstHireChoice(this.prisma, policy, business.id))?.plan : undefined;
     // The FULL v1.1 agreement (S1), with the numbers frozen as of today.
     const rendered = await this.legal.render('business_agreement', agreementLanguage, {
       placementFeePercent: numbers.feePercent,
       gstPercent: numbers.gstPercent,
       noBypassMonths: numbers.noBypassMonths,
       noBypassPenaltyPercent: numbers.noBypassPenaltyPercent,
-    }, policy, planKey ? { plan: planKey } : {});
+    }, policy, app ? { app } : planKey ? { plan: planKey } : {});
     const termsHtml = rendered.html;
     const termsHash = rendered.hash;
     const now = this.clock.now();
@@ -1319,7 +1332,7 @@ export class ConsentLinkService {
     const language = productLanguage(dto.language);
     const purposes = Array.isArray(dto.purposes) ? dto.purposes : [];
     const legalLanguage: AgreementLanguage = language;
-    const rendered = await this.legal.render('job_seeker_terms', legalLanguage);
+    const rendered = await this.legal.render('job_seeker_terms', legalLanguage, {}, undefined, { app: isAppIssuedLink({ issuedTo: record.issuedTo }) });
     // The exact text he read: the page sends the hash of the terms it showed (required).
     if (!dto.textHash) throw new BadRequestException('textHash is required: send the hash of the terms text the page showed');
     if (dto.textHash !== rendered.hash) throw new BadRequestException(TERMS_TEXT_CHANGED_MESSAGE);
@@ -1354,7 +1367,7 @@ export class ConsentLinkService {
       // item he has given under THIS notice version — also those given earlier and not asked again on this
       // page (17 Nov). An item given only under an older notice is not listed: the page asks it again.
       const given = await this.prisma.consent.findMany({
-        where: { subjectType: 'job_seeker', subjectId: seeker.id, noticeVersion: DEFAULT_NOTICE_VERSION, granted: true, grantedAt: { not: null }, withdrawnAt: null },
+        where: { subjectType: 'job_seeker', subjectId: seeker.id, noticeVersion: { in: [...STILL_GOOD_NOTICE_VERSIONS] }, granted: true, grantedAt: { not: null }, withdrawnAt: null },
         select: { purpose: true },
       });
       const allGiven = JOB_SEEKER_CONSENT_PURPOSES.filter((p) => purposes.includes(p) || given.some((g) => g.purpose === p));
@@ -1409,6 +1422,8 @@ export class ConsentLinkService {
     }
     const signedName = dto.signedName?.trim();
     if (!signedName) throw new BadRequestException('signedName is required');
+    // The app shows the text at the sign-up, before this link exists, and sends its hash: another text is never signed.
+    if (dto.textHash && dto.textHash !== record.agreement.termsHash) throw new BadRequestException(TERMS_TEXT_CHANGED_MESSAGE);
     // 25 Nov (rev 211, B1): both owner photos first — before the code is used up.
     // Owner, 21 Dec 2026: not on a call-centre agreement link while the selfie/ID switch is off.
     if (await this.ownerPhotosRequired(record)) await this.assertOwnerPhotosTaken(record.businessId);
@@ -1519,7 +1534,9 @@ export class ConsentLinkService {
     });
 
     await this.publicLinks.markUsed(record.token, signedAt);
-    await this.businessVerificationService.advanceToPendingTlCheckIfReady(business.id);
+    // Signed at the sign-up in the app, before the shop check: the business is checked when that is done (AppShopCheckService),
+    // so no field agent is sent out for every sign-up.
+    if (business.appCheckStatus === 'passed' || !(await this.signsInApp(record))) await this.businessVerificationService.advanceToPendingTlCheckIfReady(business.id);
     // Honest names: "by OTP" only when a code was typed. With no code the row says the owner signed on his link and how
     // his number was proved (ids and field names only; the receipt below says whether it went).
     const receipt = proof ? await this.sendAgreementReceipt(business.id, record.businessPhone, { signedName, version: record.agreement.version, signedAtIst: formatIstDateTime(signedAt) }) : null;
@@ -1830,7 +1847,7 @@ export class ConsentLinkService {
     const status = await this.legal.status(subjectType, subjectId);
     if (!status.needsReconsent) {
       // Already on the current version (a second tap): nothing to record.
-      if (status.acceptedVersion === status.currentVersion) return { success: true, version: status.currentVersion, acceptedAt: status.acceptedAt, alreadyAccepted: true };
+      if (status.acceptedVersion) return { success: true, version: status.currentVersion, acceptedAt: status.acceptedAt, alreadyAccepted: true };
       throw new BadRequestException('Give your consent on the first step of your registration link first');
     }
     const key = subjectType === 'job_seeker' ? 'job_seeker_terms' : 'referral_terms';

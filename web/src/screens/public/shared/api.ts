@@ -309,7 +309,7 @@ export interface PaymentSummary {
   paymentOnlyLinkMinutes?: number | null;
   type: 'activation' | 'placement_fee';
   /** 1 Dec 2026: a business's ₹499 first hire, or a ₹499 first hire adding the guarantee (no placement breakdown). */
-  forWhat?: 'first_hire' | 'guarantee_upgrade' | null;
+  forWhat?: 'first_hire' | 'guarantee_upgrade' | 'position' | null;
   businessName?: string | null;
   /** Owner, 18 Dec 2026: on the ₹499 link the business picks ₹499 or 15% with the guarantee, before paying. */
   firstHire?: FirstHireChoice | null;

@@ -28,7 +28,7 @@ export const callAgentEn = {
   'ca.stat.callsReceived': 'Received',
   'ca.stat.missed': 'Missed {missed}',
   'ca.stat.talkTime': 'Talk time',
-  'ca.stat.production': 'Production',
+  'ca.stat.production': 'Hours worked',
   'ca.stat.registrations': 'Registrations',
   'ca.stat.interviews': 'Interviews booked',
   'ca.stat.teamAvg': 'team avg {value}',
@@ -71,6 +71,8 @@ export const callAgentEn = {
   'ca.fu.interview_result_chase': 'interview result chase',
   'ca.fu.fee_chase': 'fee chase',
   'ca.fu.joining_date_agree': 'joining date passed · agree a new date',
+  'ca.fu.app_shop_check': 'New business in the app: call and check the shop',
+  'ca.fu.mutual_interest': 'Both said Interested: call both and fix the interview',
 
   'ca.stuck.title': 'Stuck registrations ({count})',
   'ca.stuck.resend': 'Resend →',
@@ -204,6 +206,9 @@ export const callAgentEn = {
   'ca.why.joining_tomorrow': 'Joining tomorrow at {business}: call to remind them to reach on time.',
   'ca.why.interview_result_chase': 'the interview at {business} is over and the owner has not given the result. Call him, or record it for him on the Matchmaker page.',
   'ca.why.fee_chase': '{business} selected someone but has not paid the fee. Call him and send the payment link again.',
+  'ca.why.app_shop_check': 'The Laboura app could not confirm this shop by itself. Call the owner, ask about the shop and look at the photo. The owner cannot pay for an interview before this.',
+  'ca.why.mutual_interest': '{business} and this person both tapped Interested in the Laboura app. Call both and book the interview on the usual booking screen.',
+  'ca.why.mutual_interest_plain': 'a business and this person both tapped Interested in the Laboura app. Call both and book the interview on the usual booking screen.',
   'ca.why.follow_up_plain': 'today is the {kind}: ask whether they are working now, and where.',
   'ca.why.offer_reply': 'an offer is waiting for their reply by {time}.',
   'ca.why.offer_reply_before_interview': 'an offer is waiting for their reply before the interview at {time}.',
@@ -318,6 +323,8 @@ export const callAgentEn = {
   'ca.call.reason': 'Reason they turned it down (required)',
   'ca.call.explain':
     'What each answer does: Turned down the offer → reason required, counts as a hit. Call me back → back on your list at that time. Not interested in Laboura → profile closed; no refund once paid. Already working → asks where; if it’s a business Laboura introduced them to, a bypass flag goes to the Team Lead.',
+  'ca.call.explainPaused':
+    'What each answer does: Turned down the offer → reason required; hits are paused for now, so it is saved but is not a hit. Call me back → back on your list at that time. Not interested in Laboura → profile closed; no refund once paid. Already working → asks where; if it’s a business Laboura introduced them to, a bypass flag goes to the Team Lead.',
   'ca.call.saveNext': 'Save & call next →',
   'ca.call.save': 'Save',
   'ca.call.book': 'Book an interview now',
@@ -377,6 +384,9 @@ export const callAgentEn = {
   'ca.book.guarantee':
     'This counts as “the offer” for their 30-day guarantee. Saying no, not replying in 48 hours after a recorded call, or not turning up would each be a hit and end their refund.',
 
+  'ca.book.guaranteePaused':
+    'This counts as “the offer” for their 30-day guarantee. Hits are paused for now: saying no, not replying in 48 hours after a recorded call, or not turning up is saved but is not a hit.',
+
   'ca.sent.none': 'No offer sent yet.',
   'ca.sent.banner': 'Offer sent to {name} by SMS and WhatsApp · reply due {time}',
   'ca.sent.bannerBeforeInterview': 'Offer sent to {name} by SMS and WhatsApp · they must reply before the interview ({time})',
@@ -414,6 +424,15 @@ export const callAgentEn = {
   'ca.fua.answer.working_elsewhere': 'Working somewhere else',
   'ca.fua.answer.not_working': 'Not working',
   'ca.fua.answer.no_answer': 'No answer',
+  'ca.fua.answer.interview_booked': 'Interview booked',
+  'ca.fua.answer.not_going_ahead': 'Not going ahead',
+  'ca.fua.answer.shop_ok': 'The shop is real: confirm it',
+  'ca.fua.answer.shop_not_ok': 'Not OK: do not show its jobs in the app',
+  'ca.fua.askShop': 'Is this a real shop or home that needs staff?',
+  'ca.fua.shopHint': 'The Laboura app could not confirm this shop by itself. Call the owner, ask what the shop does and where it is, and look at the photo. If it is not OK, write why in the note.',
+  'ca.fua.shopNote': 'Write in the note why this shop is not OK.',
+  'ca.fua.askMutual': 'Both said Interested. What did you agree?',
+  'ca.fua.mutualHint': 'This person and the business both tapped Interested in the Laboura app. Call both and book the interview on the usual booking screen. Then answer here.',
   'ca.fua.which': 'Which business? (only businesses Laboura introduced them to)',
   'ca.fua.optionNotSelected': '{name} · said “not selected” on {date}',
   'ca.fua.pickBusiness': 'Pick the business.',

@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { TEAM_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { ButtonLink } from '../../../components/Button';
@@ -106,7 +107,7 @@ export default function AttendancePerson() {
       csv: (d) => d.loginAt,
     },
     { key: 'late', header: 'Late login', cell: (d) => (d.lateMinutes ? formatLateMinutes(d.lateMinutes) : '—'), csv: (d) => d.lateMinutes },
-    { key: 'prod', header: 'Production', cell: (d) => (d.loginAt ? hm(d.productionSeconds) : '—'), sortValue: (d) => d.productionSeconds, csv: (d) => hm(d.productionSeconds) },
+    { key: 'prod', header: 'Hours worked', cell: (d) => (d.loginAt ? hm(d.productionSeconds) : '—'), sortValue: (d) => d.productionSeconds, csv: (d) => hm(d.productionSeconds) },
     {
       key: 'breakCount',
       header: 'Breaks',
@@ -116,19 +117,19 @@ export default function AttendancePerson() {
       hideOnPhone: true,
     },
     { key: 'breaks', header: 'Breaks over', cell: (d) => hm(d.breakOverSeconds), csv: (d) => hm(d.breakOverSeconds), hideOnPhone: true },
-    { key: 'startOfDay', header: 'Start of day', cell: (d) => (d.loginAt ? hm(d.startOfDaySeconds ?? 0) : '—'), csv: (d) => hm(d.startOfDaySeconds ?? 0), hideOnPhone: true },
-    { key: 'lost', header: 'Lost', cell: (d) => (d.hoursLostSeconds ? hm(d.hoursLostSeconds) : '—'), csv: (d) => hm(d.hoursLostSeconds) },
-    { key: 'counts', header: 'Counts as', cell: (d) => <StatusPill tone={d.dayType === 'absent' ? 'danger' : d.change ? 'info' : /short|half/i.test(countsAs(d)) ? 'warn' : 'good'}>{countsAs(d)}</StatusPill>, filter: 'select', filterValue: (d) => countsAs(d).split(' · ')[0], csv: (d) => countsAs(d) },
+    { key: 'startOfDay', header: 'Getting ready', cell: (d) => (d.loginAt ? hm(d.startOfDaySeconds ?? 0) : '—'), csv: (d) => hm(d.startOfDaySeconds ?? 0), hideOnPhone: true },
+    { key: 'lost', header: 'Hours short', cell: (d) => (d.hoursLostSeconds ? hm(d.hoursLostSeconds) : '—'), csv: (d) => hm(d.hoursLostSeconds) },
+    { key: 'counts', header: 'Day counted as', cell: (d) => <StatusPill tone={d.dayType === 'absent' ? 'danger' : d.change ? 'info' : /short|half/i.test(countsAs(d)) ? 'warn' : 'good'}>{countsAs(d)}</StatusPill>, filter: 'select', filterValue: (d) => countsAs(d).split(' · ')[0], csv: (d) => countsAs(d) },
     {
       key: 'change',
       header: '',
       cell: (d) =>
         ['full', 'half', 'absent'].includes(d.dayType) ? (
           <ActionButton
-            label="Change day"
+            label="Change full or half day"
             title={`Change ${dayLabel(d.date)}`}
             description="When something went wrong (system down, a call that ran over). The change and the reason are kept in the day's history."
-            choice={{ label: 'Counts as', options: [{ value: 'full', label: 'Full day' }, { value: 'half', label: 'Half day' }], initial: d.dayType === 'full' ? 'half' : 'full' }}
+            choice={{ label: 'Day counted as', options: [{ value: 'full', label: 'Full day' }, { value: 'half', label: 'Half day' }], initial: d.dayType === 'full' ? 'half' : 'full' }}
             reason
             run={({ choice, reason }) => api.post(`/attendance/days/${d.id}/day-type`, { dayType: choice, reason })}
             success="Day changed"
@@ -142,7 +143,7 @@ export default function AttendancePerson() {
       <TopBar
         back={{ to: to(isManager ? 'MG-Attendance' : 'C-Team-Attendance'), label: 'Attendance' }}
         title={`Attendance · ${r?.staff.name ?? '…'}`}
-        subtitle="Every late login, production day by day and hours lost, for any person and dates."
+        subtitle="Every late login, hours worked day by day and hours short, for any person and dates."
         actions={<span style={{ display: 'flex', gap: 8 }}>{(r?.staff.role === 'call_agent' || r?.staff.role === 'field_agent') && <ButtonLink to={to('Agent-Day-One', { staffId })}>Agent day</ButtonLink>}<ButtonLink to={to('Staff-Timeline', { staffId })}>Day timeline</ButtonLink></span>}
       />
       {isManager ? <ManagerAttendanceTabs /> : <AttendanceTabs personId={staffId} />}
@@ -177,10 +178,10 @@ export default function AttendancePerson() {
       ) : (
         <>
           <StatGrid>
-            <StatTile label="Late logins" value={r ? `${r.lateLogins.count} days · ${formatLateMinutes(lateMinutes)}` : '—'} tone="gold" loading={report.isPending} />
-            <StatTile label={`Production of ${worked * 8}h`} value={r ? hm(r.totals.productionSeconds) : '—'} tone="royal" loading={report.isPending} detail={r && worked ? `${Math.round((r.totals.productionSeconds * 100) / (worked * FULL_DAY_SECONDS))}%` : undefined} />
-            <StatTile label="Production lost" value={r ? hm(r.totals.hoursLostSeconds) : '—'} tone="orange" loading={report.isPending} />
-            <StatTile label="Leave balance" value={balance.data ? `${balance.data.casual.left + balance.data.emergency.left} days` : '—'} tone="good" loading={balance.isPending} detail={balance.data ? `${balance.data.casual.left} casual · ${balance.data.emergency.left} emergency` : undefined} />
+            <StatTile label="Late logins" value={r ? `${r.lateLogins.count} days · ${formatLateMinutes(lateMinutes)}` : '—'} tone="gold" loading={report.isPending} counts={TEAM_COUNTS.personLate} />
+            <StatTile label={`Hours worked of ${worked * 8}h`} value={r ? hm(r.totals.productionSeconds) : '—'} tone="royal" loading={report.isPending} detail={r && worked ? `${Math.round((r.totals.productionSeconds * 100) / (worked * FULL_DAY_SECONDS))}%` : undefined} counts={TEAM_COUNTS.personWorked} />
+            <StatTile label="Hours short" value={r ? hm(r.totals.hoursLostSeconds) : '—'} tone="orange" loading={report.isPending} counts={TEAM_COUNTS.personShort} />
+            <StatTile label="Leave balance" value={balance.data ? `${balance.data.casual.left + balance.data.emergency.left} days` : '—'} tone="good" loading={balance.isPending} detail={balance.data ? `${balance.data.casual.left} casual · ${balance.data.emergency.left} emergency` : undefined} counts={TEAM_COUNTS.leaveBalance} />
           </StatGrid>
           <div className="panel" style={{ padding: '6px 18px 14px' }}>
             <DataTable columns={columns} rows={r?.days} rowKey={(d) => d.id} caption="Days" loading={report.isPending} download={`attendance-${r?.staff.code ?? staffId}-${from}-${toDate}`} emptyTitle="No attendance days in these dates." />

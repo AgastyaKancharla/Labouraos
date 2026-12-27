@@ -226,6 +226,28 @@ describe('the in-call strip on the phone bar', () => {
     expect(latestPhone!.callContext).toEqual({ direction: 'inbound', callRecordId: null, callbackTaskId: 'task-77', startedAt: null, subject: { type: null, code: null, name: null, last4: '4321', number: null } });
   });
 
+  it('an incoming call from an unsaved number says "Incoming call · <number>" when the ring event gave it before or after the phone rang (26 Dec 2026)', async () => {
+    const phone = await setup();
+    // The ring event has no callback task yet (TeleCMI's live event): the bar still shows the number.
+    act(() => latestPhone!.actions.noteIncoming({ callbackTaskId: null, known: false, name: null, code: null, maskedPhone: '98765 43210' }));
+    phone.fire('inComingCall');
+    expect((await screen.findByTestId('phone-who')).textContent).toContain('Incoming call · 98765 43210');
+    expect(document.body.textContent).not.toContain('Unknown caller');
+    expect(latestPhone!.callContext).toMatchObject({ direction: 'inbound', callbackTaskId: null, subject: { type: null, code: null, name: null, last4: '3210', number: '98765 43210' } });
+  });
+
+  it('the ring event arriving after the phone already rings fills the bar in, and a later one with a task keeps its task', async () => {
+    const phone = await setup();
+    phone.fire('inComingCall');
+    expect((await screen.findByTestId('phone-who')).textContent).toContain('Unknown caller');
+    act(() => latestPhone!.actions.noteIncoming({ callbackTaskId: null, known: false, name: null, code: null, maskedPhone: '98765 43210' }));
+    await waitFor(() => expect(screen.getByTestId('phone-who').textContent).toContain('Incoming call · 98765 43210'));
+    act(() => latestPhone!.actions.noteIncoming({ callbackTaskId: 'task-5', known: false, name: null, code: null, maskedPhone: '98765 43210' }));
+    expect(latestPhone!.callContext?.callbackTaskId).toBe('task-5');
+    act(() => latestPhone!.actions.noteIncoming({ callbackTaskId: null, known: false, name: null, code: null, maskedPhone: '98765 43210' }));
+    expect(latestPhone!.callContext?.callbackTaskId).toBe('task-5');
+  });
+
   it('a known incoming caller: the context holds the code, the name and the last 4 digits, and Book interview opens his screen', async () => {
     const phone = await setup();
     act(() => latestPhone!.actions.noteIncoming({ callbackTaskId: 'task-77', known: true, name: 'Asha Rao', code: 'JS-00012', maskedPhone: 'XXXXXX4321' }));

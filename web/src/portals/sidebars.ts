@@ -144,9 +144,11 @@ export const managerSidebar: SidebarConfig = {
       items: [
         { screen: 'MG-Pipeline', label: 'nav.pipeline', icon: 'pipeline' },
         { screen: 'MG-AppSignups', label: 'nav.appSignups', icon: 'pipeline' },
+        { screen: 'App-SignInHelp', label: 'nav.appSignInHelp', icon: 'loginCodes' },
         { screen: 'MG-CallCenter', label: 'nav.callCenter', icon: 'callCenter', badge: { tone: 'gold', source: 'callbacks-waiting' } },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
+        { screen: 'App-Chats', label: 'nav.appChats', icon: 'chat', badge: { tone: 'tomato', source: 'app-chats-waiting' } },
         { screen: 'MG-FieldOps', label: 'nav.fieldOps', icon: 'fieldOps' },
       ],
     },
@@ -196,12 +198,12 @@ export const teamLeadSidebar: SidebarConfig = {
     {
       label: 'navSection.records',
       items: [
-        // One item for the team's record lists (job seekers, businesses, referrals, vacancies, matches, interviews, placements, app sign-ups).
+        // One item for the team's record lists (job seekers, businesses, referrals, vacancies, matches, interviews, placements, app sign-ups, app sign-in help).
         {
           screen: 'T-Records',
           label: 'nav.records',
           icon: 'pipeline',
-          alsoActiveFor: ['JobSeekers', 'C-JobSeeker', 'C-Businesses', 'C-Business', 'C-Referrals', 'C-Partner', 'C-Vacancies', 'C-Vacancy', 'CA-Vacancies', 'CA-Matches', 'C-Interviews', 'C-Placements', 'C-Placement', 'T-AppSignups', 'T-MissedCalls'],
+          alsoActiveFor: ['JobSeekers', 'C-JobSeeker', 'C-Businesses', 'C-Business', 'C-Referrals', 'C-Partner', 'C-Vacancies', 'C-Vacancy', 'CA-Vacancies', 'CA-Matches', 'C-Interviews', 'C-Placements', 'C-Placement', 'T-AppSignups', 'App-Chats', 'App-SignInHelp', 'T-MissedCalls'],
         },
         { screen: 'T-Reports', label: 'nav.dayReport', icon: 'reports' },
       ],
@@ -250,6 +252,7 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
+        { screen: 'App-Chats', label: 'nav.appChats', icon: 'chat', badge: { tone: 'tomato', source: 'app-chats-waiting' } },
         { screen: 'CA11-Targets', label: 'screen.CA11-Targets', icon: 'targets' },
         // 9 Dec 2026: the reviews of his own calls; the badge counts new reviews and unread messages.
         { screen: 'CA-MyQuality', label: 'screen.CA-MyQuality', icon: 'listenToCalls', badge: { tone: 'gold', source: 'my-quality-new', hint: 'New reviews and unread messages' } },

@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { DayBars, niceScale } from './DayBars';
 import { StackedBars } from './StackedBars';
+import { ScrollBars } from './ScrollBars';
+import { ChartTip, useChartTip } from './ChartTip';
 import { GraphPanel, GraphStrip, useGraphStripState } from './GraphStrip';
 import { formatINRCompact } from '../../lib/format/money';
 
@@ -46,7 +48,8 @@ describe('DayBars', () => {
     expect(all).toHaveLength(14);
     expect(all[0]).toHaveAttribute('aria-label', '10 Dec: 0 registered');
     expect(all[13]).toHaveAttribute('aria-label', '23 Dec (today so far): 12 registered');
-    expect(all[13].querySelector('title')?.textContent).toBe('23 Dec (today so far): 12 registered');
+    // the browser's own slow grey tooltip is gone: the shared hover box (ChartTip) shows the details instead
+    expect(all[13].querySelector('title')).toBeNull();
     expect(all.every((g) => g.getAttribute('tabindex') === '0')).toBe(true);
     const svg = screen.getByRole('img');
     expect(svg.getAttribute('aria-label')).toContain('New job seekers per day');
@@ -329,5 +332,210 @@ describe('GraphStrip', () => {
     expect(screen.queryByText(/of 1/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Hide graphs' }));
     expect(screen.queryByText('only chart')).toBeNull();
+  });
+});
+
+describe('ChartTip (the one hover and tap box)', () => {
+  const values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 2, 1, 12];
+  const series = [
+    { name: 'Registered', values, tone: 'light' as const, meaning: 'Job seekers whose record was saved that day.' },
+    { name: 'Paid that day', values: values.map((v) => Math.floor(v / 3)), tone: 'royal' as const, meaning: 'People whose first payment was received that day.' },
+  ];
+  const bar = (container: HTMLElement, i: number) => container.querySelectorAll('g.cbar')[i] as HTMLElement;
+
+  it('shows nothing until a bar is hovered, then the exact day, each number and what it counts; hides on leaving', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<DayBars days={DAYS} series={series} label="New job seekers per day" empty="E" />);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    await user.hover(bar(container, 13));
+    const tip = screen.getByRole('tooltip');
+    expect(tip).toHaveTextContent('23 Dec (today so far)');
+    expect(within(tip).getByText('Registered')).toBeInTheDocument();
+    expect(within(tip).getByText('12')).toBeInTheDocument();
+    expect(within(tip).getByText('Job seekers whose record was saved that day.')).toBeInTheDocument();
+    expect(within(tip).getByText('Paid that day')).toBeInTheDocument();
+    expect(within(tip).getByText('People whose first payment was received that day.')).toBeInTheDocument();
+    await user.unhover(bar(container, 13));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    await user.hover(bar(container, 3));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('13 Dec');
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('today so far');
+  });
+
+  it('a tap shows it and keeps it; a tap on the same bar, a tap elsewhere or Escape closes it', async () => {
+    const { container } = render(
+      <div>
+        <button type="button">elsewhere</button>
+        <DayBars days={DAYS} series={series} label="L" empty="E" />
+      </div>,
+    );
+    fireEvent.click(bar(container, 5)); // a tap: a click with no mouse pointer before it
+    expect(screen.getByRole('tooltip')).toHaveTextContent('15 Dec');
+    // moving the "mouse" off does not close a tapped box
+    fireEvent.mouseLeave(bar(container, 5));
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.click(bar(container, 5));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(bar(container, 6));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('16 Dec');
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'elsewhere' }));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(bar(container, 7));
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('a tap on another bar moves the box to it', () => {
+    const { container } = render(<DayBars days={DAYS} series={series} label="L" empty="E" />);
+    fireEvent.click(bar(container, 2));
+    fireEvent.click(bar(container, 9));
+    expect(screen.getAllByRole('tooltip')).toHaveLength(1);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('19 Dec');
+  });
+
+  it('keyboard focus shows it and leaving the bar hides it', () => {
+    const { container } = render(<DayBars days={DAYS} series={series} label="L" empty="E" />);
+    act(() => bar(container, 4).focus());
+    expect(screen.getByRole('tooltip')).toHaveTextContent('14 Dec');
+    act(() => bar(container, 4).blur());
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('scrolling the page closes it', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<DayBars days={DAYS} series={series} label="L" empty="E" />);
+    await user.hover(bar(container, 2));
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.scroll(window);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('works for any element through the hook: label, lines, a note and a hint', async () => {
+    function Probe() {
+      const tip = useChartTip();
+      return (
+        <div>
+          <span {...tip.bind('a', { label: 'Plumber', lines: [{ name: 'People', value: '7', meaning: 'Job seekers who have this trade.' }], note: 'A person with two trades is counted in each.', hint: 'Tap to open the list' })}>bar</span>
+          <ChartTip tip={tip.shown} />
+        </div>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Probe />);
+    await user.hover(screen.getByText('bar'));
+    const box = screen.getByRole('tooltip');
+    expect(box).toHaveTextContent('Plumber');
+    expect(box).toHaveTextContent('Job seekers who have this trade.');
+    expect(box).toHaveTextContent('A person with two trades is counted in each.');
+    expect(box).toHaveTextContent('Tap to open the list');
+  });
+
+  it('a stacked row shows its exact name, the total, every part and what they count', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <StackedBars
+        label="Job seekers by trade"
+        empty="E"
+        totalName="People"
+        totalMeaning="Job seekers who have this trade."
+        parts={[
+          { name: 'Not paid yet', tone: 'light', meaning: 'The first payment has not been received.' },
+          { name: 'Paid, looking', tone: 'royal', meaning: 'Paid, and still looking for a job.' },
+        ]}
+        rows={[
+          { name: 'Electrician with a very long name that is cut short on the screen', parts: [10, 6], lines: [{ name: 'Vacancies', value: '3' }] },
+          { name: 'Plumber', parts: [2, 0] },
+        ]}
+      />,
+    );
+    await user.hover(container.querySelectorAll('.sbars-row')[0]);
+    const tip = screen.getByRole('tooltip');
+    expect(tip).toHaveTextContent('Electrician with a very long name that is cut short on the screen');
+    expect(within(tip).getByText('People')).toBeInTheDocument();
+    expect(within(tip).getByText('16')).toBeInTheDocument();
+    expect(within(tip).getByText('Job seekers who have this trade.')).toBeInTheDocument();
+    expect(within(tip).getByText('Not paid yet')).toBeInTheDocument();
+    expect(within(tip).getByText('10')).toBeInTheDocument();
+    expect(within(tip).getByText('The first payment has not been received.')).toBeInTheDocument();
+    expect(within(tip).getByText('Vacancies')).toBeInTheDocument();
+    await user.hover(container.querySelectorAll('.sbars-row')[1]);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Plumber');
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('Paid, looking'); // a part of 0 is left out
+  });
+
+  it('a row that is a button shows the box on hover and says it opens the list; a tap runs the button and does not pin the box', async () => {
+    const onClick = vi.fn();
+    const { container } = render(
+      <StackedBars label="By trade" empty="E" parts={[{ name: 'People', tone: 'royal' }]} rows={[{ name: 'Cook', parts: [4], onClick }]} />,
+    );
+    const row = container.querySelector('.sbars-row') as HTMLElement;
+    fireEvent.mouseEnter(row);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Tap to open the list');
+    fireEvent.mouseLeave(row);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(row);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    fireEvent.mouseLeave(row);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+});
+
+describe('ScrollBars (every row by name, a box that scrolls)', () => {
+  const parts = [
+    { name: 'Not paid yet', tone: 'light' as const },
+    { name: 'Paid, looking', tone: 'royal' as const },
+  ];
+  const trades = Array.from({ length: 120 }, (_, i) => ({ name: `Trade ${String(i + 1).padStart(3, '0')}`, parts: [120 - i, 0] }));
+
+  it('lists every one of 120 trades by name with its count, in the order given, and no "Other" row', () => {
+    const { container } = render(<ScrollBars label="Job seekers by trade" empty="E" parts={parts} rows={trades} noun="trades" />);
+    const rows = container.querySelectorAll('.sbars-row');
+    expect(rows).toHaveLength(120);
+    expect(rows[0].querySelector('.sbars-name')?.textContent).toBe('Trade 001');
+    expect(rows[0].querySelector('.sbars-right')?.textContent).toBe('120');
+    expect(rows[119].querySelector('.sbars-name')?.textContent).toBe('Trade 120');
+    expect(rows[119].querySelector('.sbars-right')?.textContent).toBe('1');
+    expect(screen.queryByText(/other trades/i)).toBeNull();
+    // the screen-reader table has all of them too
+    expect(within(screen.getByRole('table', { name: 'Job seekers by trade' })).getAllByRole('row')).toHaveLength(121);
+  });
+
+  it('puts the rows in one fixed-height box that scrolls, keyboard reachable, and says how many there are', () => {
+    const { container } = render(<ScrollBars label="Job seekers by trade" empty="E" parts={parts} rows={trades} noun="trades" maxHeight={240} />);
+    const box = container.querySelector('.sbars-scroll') as HTMLElement;
+    expect(box).not.toBeNull();
+    expect(box.style.getPropertyValue('--sbars-max')).toBe('240px');
+    expect(box).toHaveAttribute('tabindex', '0');
+    expect(box.querySelectorAll('.sbars-row')).toHaveLength(120);
+    expect(screen.getByText('120 trades, biggest first. Scroll to see the rest.')).toBeInTheDocument();
+    // the legend stays outside the scrolling box
+    expect(box.querySelector('.chart-legend')).toBeNull();
+    expect(container.querySelector('.chart-legend')).not.toBeNull();
+  });
+
+  it('has a default height when none is given, and a short list needs no scroll note', () => {
+    const { container } = render(<ScrollBars label="L" empty="E" parts={parts} rows={trades.slice(0, 4)} noun="trades" />);
+    expect((container.querySelector('.sbars-scroll') as HTMLElement).style.getPropertyValue('--sbars-max')).toBe('220px');
+    expect(screen.queryByText(/Scroll to see the rest/)).toBeNull();
+  });
+
+  it('hovering a row far down the list still shows its exact name and number', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ScrollBars label="L" empty="E" parts={parts} rows={trades} noun="trades" totalName="People" totalMeaning="Job seekers who have this trade." />);
+    await user.hover(container.querySelectorAll('.sbars-row')[99]);
+    const tip = screen.getByRole('tooltip');
+    expect(tip).toHaveTextContent('Trade 100');
+    expect(within(tip).getAllByText('21')).toHaveLength(2); // the total, and the one stage that has people
+    expect(tip).toHaveTextContent('Job seekers who have this trade.');
+  });
+
+  it('scrolling the box closes the hover box', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ScrollBars label="L" empty="E" parts={parts} rows={trades} noun="trades" />);
+    await user.hover(container.querySelectorAll('.sbars-row')[2]);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.scroll(container.querySelector('.sbars-scroll') as HTMLElement);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

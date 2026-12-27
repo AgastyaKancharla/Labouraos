@@ -102,6 +102,66 @@ describe('Job Seekers graph strip', () => {
     expect(within(strip()).getByRole('img', { name: /Payments from job seekers per day.*received \(before refunds\)/ })).toBeInTheDocument();
   });
 
+  it('lists every trade by name in one scrolling box, with no "Other trades" row, and shows details on hover', async () => {
+    signInAs('ceo');
+    // 40 trades, 12 of them typed by hand ("Other"), two of them the same name typed with different capitals.
+    const many = Array.from({ length: 40 }, (_, i) => ({
+      trade: i < 12 ? `Typed trade ${i + 1}` : `Listed trade ${i + 1}`,
+      listed: i >= 12,
+      people: 40 - i,
+      notPaid: 40 - i,
+      paid: 0,
+      placed: 0,
+      ended: 0,
+    }));
+    mockApi({
+      'GET /ceo/job-seekers': listAnswer,
+      'GET /ceo/graphs/job-seekers': answer({ allTrades: many, byTrade: many.slice(0, 8), otherTrades: { trades: 32, people: 400, notPaid: 400, paid: 0, placed: 0, ended: 0 } }),
+      'POST /app-signups/labels': {},
+    });
+    const user = userEvent.setup();
+    renderScreen(<JobSeekersList />, { portal: 'ceo', path: '/ceo/job-seekers' });
+    await waitFor(() => expect(strip().textContent).toContain('42 registered'));
+    const panel = within(strip()).getByRole('region', { name: 'Job seekers by trade' });
+    const rows = Array.from(panel.querySelectorAll('.sbars-row .sbars-name')).map((n) => n.textContent);
+    expect(rows.slice(0, 3)).toEqual(['Typed trade 1', 'Typed trade 2', 'Typed trade 3']);
+    expect(rows).toContain('Typed trade 12'); // a trade someone typed shows the name that was typed
+    expect(rows).toContain('Listed trade 40');
+    expect(rows.filter((r) => r && /^(Typed|Listed) trade/.test(r))).toHaveLength(40);
+    expect(rows).toContain('No trade set');
+    expect(rows).not.toContain('Other trades');
+    expect(panel.textContent).not.toContain('Other trades');
+    // everything sits in one box of fixed height that scrolls inside the panel
+    const box = panel.querySelector('.sbars-scroll') as HTMLElement;
+    expect(box).not.toBeNull();
+    expect(box.querySelectorAll('.sbars-row')).toHaveLength(41);
+    expect(within(panel).getByText('41 trades, biggest first. Scroll to see the rest.')).toBeInTheDocument();
+    // hovering a typed trade far down shows its exact name, the number and what it counts
+    await user.hover(Array.from(panel.querySelectorAll('.sbars-row')).find((r) => r.textContent?.includes('Typed trade 12')) as HTMLElement);
+    const tip = screen.getByRole('tooltip');
+    expect(tip).toHaveTextContent('Typed trade 12');
+    expect(tip).toHaveTextContent('People');
+    expect(tip).toHaveTextContent('29');
+    expect(tip).toHaveTextContent('Job seekers who have this trade. A person with two trades is counted in each.');
+    expect(tip).toHaveTextContent('Registered, not paid');
+    expect(tip).toHaveTextContent('Registered, and the first payment has not been received.');
+    // the day charts give details too
+    await user.unhover(panel);
+    const daily = within(strip()).getByRole('img', { name: /New job seekers per day, last 14 days/ });
+    await user.hover(daily.querySelectorAll('g.cbar')[13]);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('23 Dec (today so far)');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Job seekers whose record was saved that day.');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('People whose first payment was received that day.');
+  });
+
+  it('an older server that sends only the top trades still shows them, with its "Other trades" row', async () => {
+    signInAs('ceo');
+    mockApi({ 'GET /ceo/job-seekers': listAnswer, 'GET /ceo/graphs/job-seekers': answer(), 'POST /app-signups/labels': {} });
+    renderScreen(<JobSeekersList />, { portal: 'ceo', path: '/ceo/job-seekers' });
+    await waitFor(() => expect(strip().textContent).toContain('42 registered'));
+    expect(within(strip()).getByRole('region', { name: 'Job seekers by trade' }).textContent).toContain('Other trades');
+  });
+
   it('asks for 30 days after the toggle', async () => {
     signInAs('ceo');
     const api = mockApi({

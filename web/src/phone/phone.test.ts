@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PORTALS, portalByKey, screenPath, type PortalKey } from '../portals';
-import { last4Of, quickActions, savedOutcomeLink, subjectTypeOfCode, type CallContext } from './phone';
+import { last4Of, quickActions, savedOutcomeLink, shownNumberText, subjectTypeOfCode, type CallContext } from './phone';
 
 const links = (key: PortalKey) => {
   const portal = portalByKey(key);
@@ -121,5 +121,16 @@ describe('small helpers', () => {
     expect(last4Of('••••1234')).toBe('1234');
     expect(last4Of('12')).toBeNull();
     expect(last4Of(null)).toBeNull();
+  });
+});
+
+describe('the number as staff read it (26 Dec 2026)', () => {
+  it.each(['9876543210', '+919876543210', '+91 98765 43210', '919876543210', '09876543210', '98765 43210'])('writes %j as 98765 43210', (raw) => {
+    expect(shownNumberText(raw)).toBe('98765 43210');
+  });
+  it('keeps the digits of a number that is not an Indian mobile, and says nothing for no number', () => {
+    expect(shownNumberText('011-2345 6789')).toBe('01123456789');
+    expect(shownNumberText(null)).toBe('');
+    expect(shownNumberText(undefined)).toBe('');
   });
 });

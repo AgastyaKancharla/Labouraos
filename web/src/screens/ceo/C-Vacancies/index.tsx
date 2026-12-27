@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { PEOPLE_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { ButtonLink } from '../../../components/Button';
@@ -135,12 +136,12 @@ export default function VacanciesList() {
     { key: 'open', header: 'Open for', cell: (r) => (r.openDays === 1 ? '1 day' : `${r.openDays} days`), csv: (r) => (r.openDays === 1 ? '1 day' : `${r.openDays} days`) },
     { key: 'matches', header: 'Matches', cell: (r) => r.matches, csv: (r) => r.matches, hideOnPhone: true },
     { key: 'shown', header: 'Shown', cell: (r) => r.shown, csv: (r) => r.shown, hideOnPhone: true },
-    { key: 'interviews', header: 'Interviews', cell: (r) => r.interviews, csv: (r) => r.interviews, hideOnPhone: true },
+    { key: 'interviews', header: 'Meetings', cell: (r) => r.interviews, csv: (r) => r.interviews, hideOnPhone: true },
     { key: 'status', header: 'Status', cell: statusPill, csv: (r) => VACANCY_STATUS[r.status]?.label ?? r.status },
     { key: 'go', header: '', cell: (r) => <OpenLink to={to('C-Vacancy', { id: r.id })} /> },
   ];
 
-  const funnel = (r: Row) => `In trade ${r.matches} → Shown ${r.shown} → Interviews ${r.interviews} → Filled ${r.filled ?? 0} of ${r.headcount}`;
+  const funnel = (r: Row) => `In trade ${r.matches} → Shown ${r.shown} → Meetings ${r.interviews} → Filled ${r.filled ?? 0} of ${r.headcount}`;
   const card = (r: Row): RecordCardSpec => {
     const st = statusView(r);
     return {
@@ -160,7 +161,7 @@ export default function VacanciesList() {
             ['Business', r.business.name],
             ['Business last call', r.lastContact ? lastCallLine(r.lastContact).replace('Last call: ', '') : null],
             ['Business last chat', r.lastContact ? lastChatLine(r.lastContact).replace('Last chat: ', '') : null],
-            ['Positions', `${r.filled ?? 0} of ${r.headcount} filled`],
+            ['People needed', `${r.filled ?? 0} of ${r.headcount} filled`],
             ['Salary', `${salaryRange(r.salaryMinPaise, r.salaryMaxPaise)} a month`],
             ['Open for', r.openDays === 1 ? '1 day' : `${r.openDays} days`],
             ['Progress', funnel(r)],
@@ -179,12 +180,12 @@ export default function VacanciesList() {
       <VacancyTabs />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="vacancies" />}
       <StatGrid>
-        <StatTile label={`Open · ${s?.openPositions ?? 0} positions`} value={s?.open ?? '—'} tone="gold" loading={loading} onClick={tile('open')} active={tileKey === 'open|'} />
-        <StatTile label="Open more than 15 days" value={s?.openOver15Days ?? '—'} tone="orange" loading={loading} onClick={tile('open', 'over_15')} active={tileKey === 'open|over_15'} />
-        <StatTile label="Replacements" value={s?.replacements ?? '—'} tone="royal" loading={loading} onClick={tile('replacement')} active={tileKey === 'replacement|'} />
-        <StatTile label="Average time to fill" value={s?.averageDaysToFill !== null && s?.averageDaysToFill !== undefined ? formatDays(s.averageDaysToFill) : '—'} tone="cyan" loading={loading} />
-        <StatTile label="Fill rate (this month)" value={s ? `${s.fillRatePercent}%` : '—'} tone="good" loading={loading} />
-        <StatTile label="Below legal minimum wage" value={s?.belowLegalMinimum ?? '—'} tone="red" loading={loading} onClick={tile('below_minimum')} active={tileKey === 'below_minimum|'} />
+        <StatTile label={`To fill now · ${s?.openPositions ?? 0} people needed`} counts={PEOPLE_COUNTS.vcToFillNow} value={s?.open ?? '—'} tone="gold" loading={loading} onClick={tile('open')} active={tileKey === 'open|'} />
+        <StatTile label="To fill now for more than 15 days" counts={PEOPLE_COUNTS.vcOver15} value={s?.openOver15Days ?? '—'} tone="orange" loading={loading} onClick={tile('open', 'over_15')} active={tileKey === 'open|over_15'} />
+        <StatTile label="Replacements" counts={PEOPLE_COUNTS.vcReplacements} value={s?.replacements ?? '—'} tone="royal" loading={loading} onClick={tile('replacement')} active={tileKey === 'replacement|'} />
+        <StatTile label="Average time to fill" counts={PEOPLE_COUNTS.vcAverageFill} value={s?.averageDaysToFill !== null && s?.averageDaysToFill !== undefined ? formatDays(s.averageDaysToFill) : '—'} tone="cyan" loading={loading} />
+        <StatTile label="Vacancies filled of those that ended (this month)" counts={PEOPLE_COUNTS.vcFillRate} value={s ? `${s.fillRatePercent}%` : '—'} tone="good" loading={loading} />
+        <StatTile label="Below legal minimum wage" counts={PEOPLE_COUNTS.vcBelowMin} value={s?.belowLegalMinimum ?? '—'} tone="red" loading={loading} onClick={tile('below_minimum')} active={tileKey === 'below_minimum|'} />
       </StatGrid>
       <FilterPanel>
         <SearchField value={search} onChange={setSearch} placeholder="Business, trade or VC- code" />
@@ -199,7 +200,7 @@ export default function VacanciesList() {
             { value: 'below_minimum', label: 'Open, below legal minimum wage' },
             { value: 'filled', label: 'Filled' },
             { value: 'closed', label: 'Closed' },
-            { value: 'draft', label: 'Draft / waiting for owner OTP' },
+            { value: 'draft', label: 'Draft / waiting for the owner' },
           ]}
         />
         <SelectFilter label="Trade" value={trade} onChange={setTrade} options={facetOptions('All trades', d?.facets.trades)} />
@@ -237,7 +238,7 @@ export default function VacanciesList() {
         </Card>
         <Card title="Time to fill by trade" aside="this month">
           {(d?.timeToFillByTrade ?? []).map((t) => (
-            <HBar key={t.trade} label={t.trade} value={t.days} max={maxDays} right={`${t.days} days`} warm={t.days > 10} />
+            <HBar key={t.trade} label={t.trade} value={t.days} max={maxDays} right={`${t.days} days`} warm={t.days > 10} name="Days to fill" meaning="Days from when the vacancy was confirmed until all its people joined, for vacancies filled this month." />
           ))}
           {d && d.timeToFillByTrade.length === 0 && <p className="ceo-sub">No vacancies filled this month yet.</p>}
         </Card>

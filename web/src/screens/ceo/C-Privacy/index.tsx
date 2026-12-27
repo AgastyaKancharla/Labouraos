@@ -4,6 +4,7 @@ import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -11,6 +12,8 @@ import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { DateFilter, FilterPanel, PagedTable, SearchField, SelectFilter, humanize, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { DataRequestsCard, dataRequestsKey, type DataRequestList } from './DataRequests';
+import { AppDeletionsCard } from './AppDeletions';
+import { ProfileDeletionRequestsCard } from './ProfileDeletionRequests';
 import { BreachesCard, useBreaches } from './Breaches';
 import { CompanyDetailsCard } from './CompanyDetails';
 
@@ -80,17 +83,17 @@ export default function PrivacyScreen() {
       ) : (
         <>
           <StatGrid>
-            <StatTile label="People with full consent" value={d?.summary.fullConsent ?? '—'} tone="good" loading={p.isPending} />
-            <StatTile label="Withdrawals this month" value={d?.summary.withdrawalsThisMonth ?? '—'} tone="orange" loading={p.isPending} />
-            <StatTile
+            <StatTile counts={OTHER_COUNTS.prFull} label="People with full consent" value={d?.summary.fullConsent ?? '—'} tone="good" loading={p.isPending} />
+            <StatTile counts={OTHER_COUNTS.prWithdrawals} label="Withdrawals this month" value={d?.summary.withdrawalsThisMonth ?? '—'} tone="orange" loading={p.isPending} />
+            <StatTile counts={OTHER_COUNTS.prRequests}
               label="Data requests open"
               value={open?.open ?? '—'}
               tone="red"
               detail={open ? (open.overdue ? `${open.overdue} overdue` : 'none overdue') : undefined}
               loading={requests.isPending}
             />
-            <StatTile label="Notice version in use" value={d?.summary.noticeVersion ? `v${d.summary.noticeVersion}` : '—'} tone="royal" loading={p.isPending} />
-            <StatTile
+            <StatTile counts={OTHER_COUNTS.prNotice} label="Notice version in use" value={d?.summary.noticeVersion ? `v${d.summary.noticeVersion}` : '—'} tone="royal" loading={p.isPending} />
+            <StatTile counts={OTHER_COUNTS.prBreaches}
               label="Data breaches"
               value={br?.total ?? '—'}
               tone={br?.overdue ? 'red' : 'good'}
@@ -129,6 +132,8 @@ export default function PrivacyScreen() {
             </Card>
           </div>
           <CompanyDetailsCard />
+          <AppDeletionsCard />
+          <ProfileDeletionRequestsCard />
           <DataRequestsCard />
           <BreachesCard />
           <div className="two-col">

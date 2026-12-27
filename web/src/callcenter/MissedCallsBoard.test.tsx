@@ -88,7 +88,7 @@ describe('Missed calls board: summary strip and standard row', () => {
     expect(within(yesterday).getByTestId('strip-people')).toHaveTextContent('4');
     expect(within(today).getByTestId('strip-office')).toHaveTextContent('5 in office hours (Mon–Sat, 9 AM–7 PM), 3 outside');
     expect(within(today).getByTestId('strip-stage-notTouched')).toHaveTextContent('4');
-    expect(within(today).getByTestId('strip-untouched')).toHaveTextContent('Not touched yet4');
+    expect(within(today).getByTestId('strip-untouched')).toHaveTextContent('Waiting for us4');
     expect(within(today).getByTestId('strip-inChat')).toHaveTextContent('1');
     expect(within(today).getByTestId('strip-oldest')).toHaveTextContent('15.5 h');
     expect(within(yesterday).getByTestId('strip-oldest')).toHaveTextContent('20 h');

@@ -75,7 +75,7 @@ export function SeekerRegistrationSteps({
     <>
       <Kv
         rows={[
-          ['Phone verified', r.phoneVerified ? <StatusPill tone="good">Verified by OTP</StatusPill> : <StatusPill tone="warn">Not yet</StatusPill>],
+          ['Phone verified', r.phoneVerified ? <StatusPill tone="good">Checked with a code</StatusPill> : <StatusPill tone="warn">Not yet</StatusPill>],
           [
             `Consent (${r.consentsGranted} of ${r.consentsAsked || r.consentsGranted})`,
             r.consentAt ? <StatusPill tone="good">{formatDateTimeIST(r.consentAt)}</StatusPill> : <StatusPill tone="muted">Not given</StatusPill>,
@@ -135,7 +135,7 @@ export function SeekerChecks({
     <>
       <Kv
         rows={[
-          ['Phone verified', r.phoneVerified ? <StatusPill tone="good">Verified by OTP</StatusPill> : <StatusPill tone="warn">Not yet</StatusPill>],
+          ['Phone verified', r.phoneVerified ? <StatusPill tone="good">Checked with a code</StatusPill> : <StatusPill tone="warn">Not yet</StatusPill>],
           [`Consent (${r.consentsGranted} of ${r.consentsAsked || r.consentsGranted})`, r.consentAt ? <StatusPill tone="good">{formatDateTimeIST(r.consentAt)}</StatusPill> : <StatusPill tone="muted">Not given</StatusPill>],
           ['ID check', idCheckPill(r.idCheck)],
           paymentRow ?? ['Registration fee', r.paymentAt ? <StatusPill tone="good">Confirmed {formatDateIST(r.paymentAt)}</StatusPill> : <StatusPill tone="muted">Not yet</StatusPill>],
@@ -201,7 +201,7 @@ export function agreementRows(agreement: BusinessAgreementView, callRecordingCon
   ];
 }
 
-export const AGREEMENT_NOT_SIGNED = 'Not signed yet — no candidate is shown until the contact person signs by OTP.';
+export const AGREEMENT_NOT_SIGNED = 'Not signed yet — no candidate is shown until the contact person signs with the code sent to their phone.';
 
 /** The rows of the business's "Verification" card (the automatic check and the proofs). */
 export function verificationRows(v: BusinessVerificationView): [ReactNode, ReactNode][] {
@@ -220,7 +220,7 @@ export function verificationRows(v: BusinessVerificationView): [ReactNode, React
     ],
     ...(v.proofs.length ? ([['Proofs', v.proofs.map((p) => `${p.label}: ${p.valid ? 'valid' : p.given ? 'not valid' : 'not given'}`).join(' · ')]] as [string, string][]) : []),
     ...(v.autoCheck?.distanceMeters != null || v.proofs.length ? ([['Shop photo to Maps pin', v.autoCheck?.distanceMeters != null ? `${v.autoCheck.distanceMeters} m` : '—']] as [string, string][]) : []),
-    ...(v.runsFromHome ? ([['Workplace', "Inside the owner's home: first interview by phone or at the Laboura office"]] as [string, string][]) : []),
+    ...(v.runsFromHome ? ([['Workplace', "Inside the owner's home: first meeting by phone or at the Laboura office"]] as [string, string][]) : []),
   ];
 }
 
@@ -325,7 +325,7 @@ function BusinessRegistrationSteps({ d }: { d: AgentBusinessStatus }) {
       <Kv
         rows={[
           ['Status', <StatusPill tone={tone}>{businessStatusLabel(d.status, d.check?.label)}</StatusPill>],
-          ...(d.check ? ([['Verification check', `${d.check.label}${d.check.onboardedBy ? ` · onboarded by ${d.check.onboardedBy.name}` : ' · nobody onboarded it'}`]] as [string, string][]) : []),
+          ...(d.check ? ([['Verification check', `${d.check.label}${d.check.onboardedBy ? ` · registered by ${d.check.onboardedBy.name}` : ' · nobody registered it'}`]] as [string, string][]) : []),
           ...(d.suspension
             ? ([['Suspended', <StatusPill tone="danger">{d.suspension.permanent ? 'Permanently' : `Until ${d.suspension.until ? formatDateIST(d.suspension.until) : '—'}`}</StatusPill>]] as [string, ReactNode][])
             : []),

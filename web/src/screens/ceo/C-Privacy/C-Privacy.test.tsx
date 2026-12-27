@@ -138,6 +138,91 @@ describe('C-Privacy data request register', () => {
   });
 });
 
+describe('C-Privacy delete my account requests from the app', () => {
+  const LIST = 'GET /data-requests/app-deletions';
+  const row = {
+    id: 'del-1',
+    status: 'in_progress',
+    askedAt: '2026-11-11T06:30:00Z',
+    ageDays: 5,
+    reason: 'Found a job',
+    proof: 'pin',
+    atRequest: { guaranteeRunning: false, refundOwed: false, refundLossAcknowledged: false },
+    now: { guaranteeRunning: false, refundOwed: false },
+    account: { id: 'acc-1', name: null, phone: '+919800000001' },
+    profiles: [{ id: 'p1', kind: 'job_seeker', role: 'self', code: 'JS-00321', name: 'Test Seeker', erasedAt: null, blockers: [] as string[] }],
+    dataRequests: [{ id: 'dr1', code: 'DR-00021', status: 'in_progress' }],
+    handledBy: { id: 'c', name: 'Agastya' },
+    canErase: true,
+    doneBlockers: ['Erase first: JS-00321.'],
+  };
+  const page = (rows: unknown[], extra: Record<string, unknown> = {}) =>
+    mockApi({ ...common, ...consents, 'GET /ceo/privacy': privacy, 'GET /data-requests': register, [LIST]: { summary: { open: rows.length, waiting: 0, inProgress: 0 }, rows }, ...extra });
+
+  it('shows who asked, what they asked, the age and the refund, and starts a request', async () => {
+    const api = page(
+      [{ ...row, status: 'requested', handledBy: null, dataRequests: [], canErase: false, doneBlockers: ['Start this request first.'], now: { guaranteeRunning: true, refundOwed: false }, atRequest: { guaranteeRunning: true, refundOwed: false, refundLossAcknowledged: true } }],
+      { 'POST /data-requests/app-deletions/del-1/start': row },
+    );
+    render();
+    const line = await screen.findByTestId('app-deletion-del-1');
+    for (const text of ['JS-00321', '5 days ago', 'Found a job', 'Guarantee running', 'Accepted that deleting ends the refund', 'Waiting']) expect(within(line).getByText(text)).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Erase records' })).not.toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Close as done' })).not.toBeInTheDocument();
+    await userEvent.click(within(line).getByRole('button', { name: 'Start' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(api.calls('POST /data-requests/app-deletions/del-1/start')).toHaveLength(1));
+  });
+
+  it('erases after a confirm; a started request can be refused with a note, but not closed as done yet', async () => {
+    const api = page([row], { 'POST /data-requests/app-deletions/del-1/erase': row, 'POST /data-requests/app-deletions/del-1/close': { id: 'del-1', status: 'refused' } });
+    render();
+    const line = await screen.findByTestId('app-deletion-del-1');
+    expect(within(line).queryByRole('button', { name: 'Close as done' })).not.toBeInTheDocument();
+    await userEvent.click(within(line).getByRole('button', { name: 'Erase records' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Erase for good' }));
+    await waitFor(() => expect(api.calls('POST /data-requests/app-deletions/del-1/erase')).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await userEvent.click(within(screen.getByTestId('app-deletion-del-1')).getByRole('button', { name: 'Refuse' }));
+    const d = await screen.findByRole('dialog');
+    expect(within(d).getByRole('button', { name: 'Refuse' })).toBeDisabled();
+    await userEvent.type(within(d).getByLabelText(/Why it is refused/), 'Asked by mistake');
+    await userEvent.click(within(d).getByRole('button', { name: 'Refuse' }));
+    await waitFor(() => expect(api.calls('POST /data-requests/app-deletions/del-1/close')[0].body).toEqual({ outcome: 'refused', outcomeNote: 'Asked by mistake' }));
+  });
+
+  it('closes as done once every record is erased, and can no longer be refused', async () => {
+    const api = page([{ ...row, canErase: false, doneBlockers: [], profiles: [{ ...row.profiles[0], name: 'Anonymised', erasedAt: NOW.toISOString() }] }], {
+      'POST /data-requests/app-deletions/del-1/close': { id: 'del-1', status: 'done' },
+    });
+    render();
+    const line = await screen.findByTestId('app-deletion-del-1');
+    expect(within(line).queryByRole('button', { name: 'Refuse' })).not.toBeInTheDocument();
+    await userEvent.click(within(line).getByRole('button', { name: 'Close as done' }));
+    const d = await screen.findByRole('dialog');
+    await userEvent.type(within(d).getByLabelText(/What was done/), 'Erased and closed');
+    await userEvent.click(within(d).getByRole('button', { name: 'Close the account' }));
+    await waitFor(() => expect(api.calls('POST /data-requests/app-deletions/del-1/close')[0].body).toEqual({ outcome: 'done', outcomeNote: 'Erased and closed' }));
+  });
+
+  it('says what stands in the way and offers no erase', async () => {
+    const why = 'JS-00321: a refund is still owed. It is paid first, then the account is deleted.';
+    page([{ ...row, canErase: false, now: { guaranteeRunning: false, refundOwed: true }, profiles: [{ ...row.profiles[0], blockers: [why] }] }]);
+    render();
+    const line = await screen.findByTestId('app-deletion-del-1');
+    expect(within(line).getByText(why)).toBeInTheDocument();
+    expect(within(line).getByText('Refund owed')).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Erase records' })).not.toBeInTheDocument();
+  });
+
+  it('says when nobody is waiting', async () => {
+    page([]);
+    render();
+    expect(await screen.findByText('Nobody is waiting for their account to be deleted.')).toBeInTheDocument();
+  });
+});
+
 describe('C-Privacy data breaches (72 hours)', () => {
   const breach = {
     id: 'b1',

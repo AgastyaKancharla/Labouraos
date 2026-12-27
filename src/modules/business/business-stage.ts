@@ -52,7 +52,7 @@ export function businessStage(f: BusinessStageFacts): BusinessStage {
   if (!f.agreementSigned) {
     if (f.visited) return { code: 'visited_waiting_sign', label: 'Visited · waiting for owner to sign' };
     if (f.visitAssigned) return { code: 'visit_assigned', label: 'Visit assigned' };
-    return status === 'pending_visit' ? { code: 'visit_needed', label: 'Visit needed' } : { code: 'lead_visit_needed', label: 'Lead · visit needed' };
+    return status === 'pending_visit' ? { code: 'visit_needed', label: 'Visit needed' } : { code: 'lead_visit_needed', label: 'Saved by phone · agreement not signed' };
   }
   // Signed, not verified yet: a household still waits for its visit; otherwise the business check.
   if (status === 'pending_visit' && !f.visited) {

@@ -19,6 +19,7 @@ import { encryptCallRoutingPhone } from '../staff/call-routing-key';
 import { openAvailableDay } from '../../test-support/available-day';
 import { FieldSellingService, istInstant } from './field-selling.service';
 import { CallService } from '../call/call.service';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 const IST = 330 * 60 * 1000;
 
@@ -63,6 +64,8 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
   const tokenFor = (s: { id: string; role: string; code: string; email: string | null }) =>
     jwt.sign({ sub: s.id, role: s.role, code: s.code, email: s.email });
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     process.env.CALL_ROUTING_KEY = 'field_selling_routing_key_32_chars_ok';
     // Today, 11:30 AM IST: inside calling hours and the walk-in window.
@@ -88,6 +91,8 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
     otp = app.get(OtpService);
@@ -96,6 +101,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
   }, 120000);
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (!prisma) return;
     const safe = async (fn: () => Promise<unknown>) => { try { await fn(); } catch { /* best-effort cleanup */ } };
     const vacancies = await prisma.vacancy.findMany({ where: { businessId: { in: businessIds } }, select: { id: true } });
@@ -391,6 +397,53 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     expect(why.body).toHaveProperty('startDate');
     expect(why.body).toHaveProperty('leftOutSalaryAbove');
   }, 120000);
+
+  it('automatic hits paused (26 Dec 2026): a no in the shop is still saved as declined, with no hit and no hit count', async () => {
+    restoreAutomaticHits();
+    try {
+      const teamLead = await makeStaff('team_lead', 'TP');
+      const agent = await makeStaff('field_agent', 'FP', teamLead.id);
+      await openAvailableDay(app, agent.id);
+      const token = tokenFor(agent);
+      const policy = await app.get(PricingService).current();
+      const businessPhone = `+917${String(100000000 + Number.parseInt(suffix.slice(-6), 16) + 7).slice(-9)}`;
+      const business = await prisma.business.create({
+        data: {
+          code: `BZ-FP-${suffix}`, name: `Paused Mess ${suffix}`, phone: businessPhone, ownerName: 'Shankar',
+          contactRole: 'owner', city: 'Bengaluru', locality: 'BTM Layout', latitude: 12.9716, longitude: 77.5946,
+          verificationStatus: 'pending_tl_check', inPersonOnboardedAt: clock.now(),
+          accountAgentId: agent.id, accountAgentAssignedAt: clock.now(), leadCreatedByStaffId: agent.id,
+        },
+      });
+      businessIds.push(business.id);
+      await prisma.businessAgreement.create({
+        data: {
+          businessId: business.id, version: 'fs-test', termsHash: randomUUID(), noBypassMonths: policy.noBypassMonths,
+          noBypassPenaltyPercent: policy.noBypassPenaltyPercent, feePercent: policy.placementFeePercent, gstPercent: policy.gstPercent,
+          signedName: 'Shankar', signedPhone: businessPhone, otpRequestId: `fp-${suffix}`, signedAt: clock.now(),
+          documentStoragePath: `fs/${suffix}-paused.html`,
+        },
+      });
+      const vacancy = await prisma.vacancy.create({
+        data: {
+          code: `VC-FP-${suffix}`, city: 'Bengaluru', businessId: business.id, capturedByStaffId: agent.id,
+          tradeSkill: 'Electrician', headcount: 1, status: 'open', salaryMinPaise: 1600000, salaryMaxPaise: 2000000,
+          salaryPeriod: 'monthly', shift: 'day', latitude: 12.9716, longitude: 77.5946, locality: 'BTM Layout',
+          interviewType: 'walk_in',
+        },
+      });
+      const seeker = await makeSeeker('Pausedno', 73);
+      const call = await answeredCall(token, vacancy.id, seeker.id);
+      const declined = await request(server()).post(`/field-selling/calls/${call}/answer`).set('Authorization', `Bearer ${token}`)
+        .send({ answer: 'no', reason: 'too_far' }).expect(201);
+      expect(declined.body).toMatchObject({ status: 'declined', hit: false });
+      expect((await prisma.interview.findUniqueOrThrow({ where: { id: declined.body.interviewId } })).status).toBe('declined');
+      expect(await prisma.jobSeekerHit.count({ where: { jobSeekerId: seeker.id } })).toBe(0);
+      expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seeker.id } })).hitCount).toBe(0);
+    } finally {
+      restoreAutomaticHits = turnAutomaticHitsOn();
+    }
+  });
 
   it('8 Dec: a call from the phone dial pad shows the number once, saves how it went, and is never a hit', async () => {
     const teamLead = await makeStaff('team_lead', 'DTL');

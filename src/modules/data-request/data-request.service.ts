@@ -49,7 +49,7 @@ const SUBJECT_BY_PREFIX: Record<string, 'job_seeker' | 'business' | 'referral'> 
 };
 
 /** No phone, Aadhaar or account numbers in the register's free text: any run of 10+ digits is refused. */
-const LONG_NUMBER = /\d(?:[\s.-]?\d){9,}/;
+export const LONG_NUMBER = /\d(?:[\s.-]?\d){9,}/;
 
 export interface DataRequestActor {
   id: string;

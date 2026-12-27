@@ -13,7 +13,7 @@ describe('CustomerFirstHireService', () => {
     firstPlacement: null as null | Record<string, unknown>,
   };
 
-  function make(overrides: { status?: Partial<typeof baseStatus>; profileError?: Error; role?: string; branchId?: string | null; accountStatus?: string } = {}) {
+  function make(overrides: { status?: Partial<typeof baseStatus>; profileError?: Error; role?: string; branchId?: string | null; accountStatus?: string; payOn?: boolean } = {}) {
     const status = { ...baseStatus, ...overrides.status };
     const scope = {
       profile: jest.fn(async (_account: string, _profile: string, kind?: string) => {
@@ -32,9 +32,37 @@ describe('CustomerFirstHireService', () => {
     };
     const pricing = { current: jest.fn(async () => ({ replacementWindowDays: 60, maxFreeReplacements: 2, replacementSearchDays: 15 })) };
     const prisma = { customerAccount: { findUniqueOrThrow: jest.fn(async () => ({ status: overrides.accountStatus ?? 'active' })) } };
-    const service = new CustomerFirstHireService(scope as never, firstHire as never, pricing as never, prisma as never);
+    // Paying in the app (switch app_upi_payment): on unless the test says off.
+    const switches = { isOn: jest.fn(async () => overrides.payOn ?? true) };
+    const service = new CustomerFirstHireService(scope as never, firstHire as never, pricing as never, prisma as never, switches as never);
     return { service, scope, firstHire };
   }
+
+  const KEYS = ['COMPANY_UPI_VPA', 'COMPANY_UPI_PAYEE_NAME'] as const;
+  const before = KEYS.map((key) => [key, process.env[key]] as const);
+  beforeAll(() => {
+    process.env.COMPANY_UPI_VPA = 'test@bank';
+    process.env.COMPANY_UPI_PAYEE_NAME = 'Test Payee';
+  });
+  afterAll(() => {
+    for (const [key, value] of before) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it('paying in the app switched off: no request is made, not even the one still waiting is shown again', async () => {
+    const waiting = { code: 'PAY-1', status: 'pending', amountPaise: 49900, upiUri: 'upi://pay?x', qrSvg: '<svg/>' };
+    const { service, firstHire } = make({ payOn: false, status: { payment: waiting, firstPlacement: { code: 'PL-00007', upgradePayment: { ...waiting, code: 'PAY-2' } } } });
+    await expect(service.pay('acc-1', 'p-biz')).rejects.toMatchObject({ status: 409, response: expect.objectContaining({ code: 'PAYMENTS_OFF' }) });
+    await expect(service.addGuarantee('acc-1', 'p-biz')).rejects.toMatchObject({ status: 409, response: expect.objectContaining({ code: 'PAYMENTS_OFF' }) });
+    expect(firstHire.requestPayment).not.toHaveBeenCalled();
+    expect(firstHire.requestUpgrade).not.toHaveBeenCalled();
+    // The status still says what staff asked for, without a UPI link or QR code.
+    const view = await service.status('acc-1', 'p-biz');
+    expect(view.payment).toEqual({ code: 'PAY-1', status: 'pending', amountPaise: 49900 });
+    expect(JSON.stringify(view)).not.toMatch(/upi:|<svg/);
+  });
 
   it('shows the business its own first hire, without the internal business id', async () => {
     const { service, scope } = make();

@@ -2,7 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { PricingService } from '../pricing/pricing.service';
-import { MatchingService } from './matching.service';
+import { MatchingService, canStartInTime } from './matching.service';
 
 const now = new Date('2026-11-05T12:00:00.000Z');
 
@@ -141,11 +141,11 @@ describe('MatchingService', () => {
     it('asks the database for active people only, whatever the policy lists', async () => {
       candidates = [baseCandidate('candidate-1')];
       await run(candidates, {}, ['only']);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active', storeReview: false });
       await run(candidates, {}, []);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active', storeReview: false });
       await run(candidates);
-      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active' });
+      expect(lastFindMany.mock.calls[0][0].where).toEqual({ status: 'active', storeReview: false });
     });
 
     it('without the policy a consented person is never matched (customer app and old specs unchanged)', async () => {
@@ -314,10 +314,20 @@ describe('MatchingService', () => {
     expect(belowNearMissWindow.nearMisses).toHaveLength(0);
   });
 
-  it('requires availability on or before the vacancy start date', async () => {
-    candidates = [baseCandidate('late', { availableFrom: new Date('2026-12-01T00:00:00.000Z') })];
-    const result = await run(candidates, { startDate: new Date('2026-11-20T00:00:00.000Z') });
-    expect(result.matches).toHaveLength(0);
+  it('someone who can come within 15 days of the start date suits; later than that he does not', async () => {
+    candidates = [baseCandidate('candidate-1', { availableFrom: new Date('2026-12-05T00:00:00.000Z') })];
+    expect((await run(candidates, { startDate: new Date('2026-11-20T00:00:00.000Z') })).matches).toHaveLength(1);
+    candidates = [baseCandidate('candidate-1', { availableFrom: new Date('2026-12-06T00:00:00.000Z') })];
+    expect((await run(candidates, { startDate: new Date('2026-11-20T00:00:00.000Z') })).matches).toHaveLength(0);
+  });
+
+  it('a start date that has passed hides an open vacancy from nobody: it starts now', () => {
+    const today = new Date('2026-12-26T12:00:00.000Z');
+    const passed = new Date('2026-12-22T00:00:00.000Z');
+    expect(canStartInTime(new Date('2026-12-26T00:00:00.000Z'), passed, today)).toBe(true);
+    expect(canStartInTime(new Date('2027-01-02T00:00:00.000Z'), passed, today)).toBe(true);
+    expect(canStartInTime(new Date('2027-01-24T00:00:00.000Z'), passed, today)).toBe(false);
+    expect(canStartInTime(null, passed, today)).toBe(true);
   });
 
   it('requires an adult with a date of birth inside the vacancy age limits', async () => {
@@ -359,6 +369,20 @@ describe('MatchingService', () => {
     // An older vacancy keeps its own word.
     const old = await run(seekers, { shift: 'Night' });
     expect(old.matches.map((m) => m.jobSeekerId)).toEqual(['night']);
+  });
+
+  it('25 Dec: a vacancy open to any shift is shown to day, night and rotational people', async () => {
+    const seekers = ['day', 'night', 'rotational', 'any'].map((pref) => baseCandidate(pref, { shiftPreference: pref }));
+    consentRows = seekers.flatMap(({ id }) => [
+      { subjectId: id, purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null },
+      { subjectId: id, purpose: 'profile_sharing', granted: true, grantedAt: now, withdrawnAt: null },
+    ]);
+    policy = { ...policy, matchPageSize: 10 }; // four people: the default page of 3 would hide one
+    const open = await run(seekers, { shift: 'any' });
+    expect(open.matches.map((m) => m.jobSeekerId).sort()).toEqual(['any', 'day', 'night', 'rotational']);
+    // A rotational vacancy includes nights: only people who chose rotational or any.
+    const rotational = await run(seekers, { shift: 'rotational' });
+    expect(rotational.matches.map((m) => m.jobSeekerId).sort()).toEqual(['any', 'rotational']);
   });
 
   it('excludes a business that rejected the seeker through a placement, replacement or interview result', async () => {

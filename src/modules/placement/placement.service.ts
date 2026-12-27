@@ -487,12 +487,22 @@ export class PlacementService {
       const earlierHires = firstHireBusiness
         ? await tx.placement.count({ where: { businessId: interview.businessId, status: { not: 'cancelled' } } })
         : 1;
-      const firstHirePlan: FirstHirePlan | null = earlierHires === 0 ? normaliseFirstHirePlan(interview.business?.firstHirePlan) : null;
+      // Laboura app (switch app_interviews): this interview was on a position the business paid for beforehand. That payment
+      // covers the hire, whatever pay was agreed: nothing more is due, and nothing goes back for a lower pay.
+      const position = tx.appMeeting
+        ? (await tx.appMeeting.findUnique({ where: { interviewId: interview.id }, select: { position: true } }))?.position ?? null
+        : null;
+      const firstHirePlan: FirstHirePlan | null = position ? (position.plan === 'single' ? 'starter' : null) : earlierHires === 0 ? normaliseFirstHirePlan(interview.business?.firstHirePlan) : null;
       let placementFee: number;
       let gstAmount: number;
       let totalAmount: number;
       let firstHireCreditPaise = 0;
-      if (firstHirePlan) {
+      if (position) {
+        placementFee = position.feePaise;
+        gstAmount = position.gstPaise;
+        firstHireCreditPaise = position.feePaise + position.gstPaise;
+        totalAmount = 0;
+      } else if (firstHirePlan) {
         // The ₹499 the business agreed to on signing (today's setting for one signed before it was stored).
         const agreedFirstHire = interview.business.firstHireFeePaise ?? policy.firstHireFeePaise;
         // What the business paid for its ₹499 (fee + GST when GST is on; owner, 4 Dec 2026). A ₹499
@@ -538,12 +548,13 @@ export class PlacementService {
           rootPlacementId: id,
           replacementNumber: 0,
           feePercentAtCreation: agreement.feePercent,
-          gstPercentAtCreation: agreement.gstPercent,
+          gstPercentAtCreation: position?.gstPercent ?? agreement.gstPercent,
           agreedSalary: interview.selectedSalaryPaise,
           placementFee,
           gstAmount,
           firstHirePlan,
           firstHireCreditPaise,
+          appPositionId: position?.id ?? null,
           status: 'awaiting_payment',
         },
         include: { business: true, jobSeeker: true, vacancy: true, payments: true },
@@ -634,7 +645,7 @@ export class PlacementService {
           subjectId: created.placement.id,
           placementId: created.placement.id,
           businessId: created.placement.businessId,
-          approvalNote: 'Covered by the ₹499 first-hire payment',
+          approvalNote: created.placement.appPositionId ? 'Covered by the position paid for in the Laboura app' : 'Covered by the ₹499 first-hire payment',
         },
       });
       await this.paymentService.onPaymentSucceeded(payment.id, { confirmedAt: now, confirmedBy: 'first_hire_credit' });

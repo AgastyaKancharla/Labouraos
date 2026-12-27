@@ -280,4 +280,39 @@ export class InboundCallRouter {
     });
     return { staffId, caller };
   }
+
+  /**
+   * 26 Dec 2026 (TeleCMI): a live "ringing" event tells the call bar WHO is calling, since TeleCMI does not use `route`
+   * above (its own team picks the agent). The caller is looked up with the same `identify`, and `incoming_call` goes to
+   * the agent TeleCMI named; when it named none, to every call-taking agent who has a screen open now.
+   * Nothing is saved (no callback task, no record): the number lives in this event only, shown as office staff may see it.
+   * Returns how many agents were told. A banned person's call is shown to nobody.
+   */
+  async announceRinging(callerPhone: string, namedStaffId: string | null): Promise<number> {
+    const caller = await this.identify(callerPhone);
+    if (caller?.banned) return 0;
+    let recipients: string[];
+    if (namedStaffId) {
+      recipients = [namedStaffId];
+    } else {
+      const agents = await this.prisma.staff.findMany({
+        where: { role: 'call_agent', status: 'active', isOwnerAccount: false, workQueue: { in: CALL_TAKING_QUEUES } },
+        select: { id: true },
+      });
+      recipients = agents.map((a) => a.id).filter((id) => this.live.openScreens(id) > 0);
+    }
+    for (const staffId of recipients) {
+      this.live.publish(staffId, 'incoming_call', {
+        callbackTaskId: null,
+        ringing: true,
+        known: Boolean(caller),
+        subjectType: caller?.type ?? null,
+        subjectId: caller?.id ?? null,
+        code: caller?.code ?? null,
+        name: caller?.name ?? null,
+        maskedPhone: shownNumber(callerPhone),
+      });
+    }
+    return recipients.length;
+  }
 }

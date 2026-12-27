@@ -23,6 +23,8 @@ const CEO_REASON_TEXT: Record<string, string> = {
 };
 
 const FIRST_HIRE_UNFILLED_REFUND_KIND = 'first_hire_unfilled';
+/** A position fee from the app, given back by hand (AppMeetingService.refundPosition). */
+const POSITION_FEE_REFUND_KIND = 'position_fee';
 
 /**
  * Why a raised refund is owed, for the FN-Refunds list. The ₹499 first hire refunded because
@@ -39,6 +41,7 @@ export function refundWhy(
   if (p.refundKind === 'bypass_charge') return 'no-bypass charge refunded by the CEO';
   if (p.outsideRules) return 'outside the rules (goodwill)';
   if (p.refundKind === FIRST_HIRE_UNFILLED_REFUND_KIND) return `first hire: no one selected within ${policy.firstHireRefundDays} days`;
+  if (p.refundKind === POSITION_FEE_REFUND_KIND) return 'interview fee from the app, given back by hand';
   return business ? `no replacement in ${policy.replacementSearchDays} days` : `${policy.jobSeekerGuaranteeDays}-day guarantee ran out`;
 }
 
@@ -461,7 +464,9 @@ export class FinanceRefundsService {
     const decided = payment ? { status: payment.status, paidAt: payment.paidAt?.toISOString() ?? null, utr: payment.bankUtr, approvedAt: payment.approvedAt?.toISOString() ?? null } : null;
 
     // 1 Dec 2026: the ₹499 first hire refunded because no one was selected in time (a business-level refund).
-    if (payment?.refundKind === FIRST_HIRE_UNFILLED_REFUND_KIND && payment.businessId && !placementId) {
+    const byHand = payment?.refundKind === POSITION_FEE_REFUND_KIND;
+    if (payment && (byHand || payment.refundKind === FIRST_HIRE_UNFILLED_REFUND_KIND) && payment.businessId && !placementId) {
+      const refunded = byHand && payment.refundsPaymentId ? await this.prisma.payment.findUnique({ where: { id: payment.refundsPaymentId }, select: { code: true, confirmedAt: true } }) : null;
       const [business, account, placements] = await Promise.all([
         this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { id: true, code: true, name: true, firstHirePaidAt: true } }),
         this.prisma.payoutAccount.findFirst({ where: { ownerType: 'business', ownerId: payment.businessId, status: { not: 'superseded' } }, orderBy: { createdAt: 'desc' }, select: { method: true, maskedValue: true, verifiedName: true, status: true } }),
@@ -477,10 +482,13 @@ export class FinanceRefundsService {
         decided,
         business: { id: business.id, code: business.code, name: business.name },
         fee: { feePaise: amount, gstPaise: 0, totalPaise: amount },
-        why: `First hire ${this.rupees(amount)}: no one selected within ${policy.firstHireRefundDays} days of the payment`,
+        why: byHand ? (payment.approvalNote ?? `Interview fee ${this.rupees(amount)} from the app`) : `First hire ${this.rupees(amount)}: no one selected within ${policy.firstHireRefundDays} days of the payment`,
         amountPaise: amount,
         percent: 100,
-        checks: [
+        checks: byHand ? [
+          { ok: Boolean(refunded?.confirmedAt), text: refunded?.confirmedAt ? `${refunded.code} paid on ${refunded.confirmedAt.toISOString().slice(0, 10)}` : 'The payment was not found' },
+          { ok: withinLimit, text: withinLimit ? `${this.rupees(amount)} is within your ${this.rupees(limit)} limit` : `${this.rupees(amount)} is over your ${this.rupees(limit)} limit · the CEO approves` },
+        ] : [
           { ok: Boolean(business.firstHirePaidAt), text: business.firstHirePaidAt ? `Paid on ${business.firstHirePaidAt.toISOString().slice(0, 10)}` : 'No first-hire payment found' },
           { ok: placements === 0, text: placements === 0 ? 'No one selected since' : `${placements} person${placements === 1 ? '' : 's'} selected since: not owed` },
           { ok: withinLimit, text: withinLimit ? `${this.rupees(amount)} is within your ${this.rupees(limit)} limit` : `${this.rupees(amount)} is over your ${this.rupees(limit)} limit · the CEO approves` },

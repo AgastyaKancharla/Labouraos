@@ -141,7 +141,7 @@ describe('routes and guards', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close menu' }));
     expect(document.getElementById('lb-sidebar')).not.toHaveClass('is-open');
     // 23 Nov (rev 210): My job seekers, My businesses and My referral partners after Home; 18 Dec 2026: then Vacancies.
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'My job seekers', 'My businesses', 'My referral partners', 'Vacancies', 'Matches', 'My follow-ups', 'Call requests', 'Complaints', 'Playbook', 'Call', 'WhatsApp', 'My targets', 'My quality', 'Attendance']);
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'My job seekers', 'My businesses', 'My referral partners', 'Vacancies', 'Matches', 'My follow-ups', 'Call requests', 'Complaints', 'Playbook', 'Call', 'WhatsApp', 'App chats', 'My targets', 'My quality', 'Attendance']);
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }));
     expect(await screen.findByText('You have signed out.')).toBeInTheDocument();
   });
@@ -212,7 +212,7 @@ describe('routes and guards', () => {
     expect(await screen.findByRole('heading', { name: 'Team & access' })).toBeInTheDocument();
   });
 
-  it('Vacancies is one page with two tabs, Open now and All vacancies; the old Open vacancies address still opens it (owner, 20 Dec 2026)', async () => {
+  it('Vacancies is one page with two tabs, To fill now and Every vacancy (register); the old Open vacancies address still opens it (owner, 20 Dec 2026)', async () => {
     signInAs('ceo');
     const board = { now: '2026-12-20T06:00:00Z', lane: null, total: 0, offset: 0, limit: 50, rows: [], filters: { trades: [], areas: [] }, applied: { trade: null, area: null, q: null, ready: false } };
     mockApi({
@@ -228,10 +228,10 @@ describe('routes and guards', () => {
     expect(item).toHaveAttribute('href', '/ceo/vacancies/open');
     const tabs = await screen.findByRole('navigation', { name: 'Vacancies' });
     expect(item).toHaveClass('active');
-    expect(within(tabs).getByRole('link', { name: 'Open now' })).toHaveClass('on');
-    await userEvent.click(within(tabs).getByRole('link', { name: 'All vacancies' }));
+    expect(within(tabs).getByRole('link', { name: 'To fill now' })).toHaveClass('on');
+    await userEvent.click(within(tabs).getByRole('link', { name: 'Every vacancy (register)' }));
     expect(await screen.findByText(/Every job, how long it has been open/)).toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Vacancies' })).getByRole('link', { name: 'All vacancies' })).toHaveClass('on');
+    expect(within(screen.getByRole('navigation', { name: 'Vacancies' })).getByRole('link', { name: 'Every vacancy (register)' })).toHaveClass('on');
     expect(within(nav).getByRole('link', { name: /^Vacancies/ })).toHaveClass('active');
   });
 
@@ -241,8 +241,8 @@ describe('routes and guards', () => {
     mockApi({ 'GET /call-work/vacancies': board });
     renderAt('/manager/vacancies/open');
     const tabs = await screen.findByRole('navigation', { name: 'Vacancies' });
-    expect(within(tabs).getByRole('link', { name: 'Open now' })).toHaveClass('on');
-    expect(within(tabs).getByRole('link', { name: 'All vacancies' })).toHaveAttribute('href', '/manager/vacancies');
+    expect(within(tabs).getByRole('link', { name: 'To fill now' })).toHaveClass('on');
+    expect(within(tabs).getByRole('link', { name: 'Every vacancy (register)' })).toHaveAttribute('href', '/manager/vacancies');
   });
 
   it('unknown pages show not found', async () => {

@@ -7,6 +7,7 @@ import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { recordRefundCheck } from '../../test-support/refund-check';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 describe('Phase 12 Task 6 — JobSeekerHit Changes and Reversals', () => {
   let app: INestApplication;
@@ -27,6 +28,8 @@ describe('Phase 12 Task 6 — JobSeekerHit Changes and Reversals', () => {
   const createdStaffIds: string[] = [];
   const createdSeekerIds: string[] = [];
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -34,6 +37,8 @@ describe('Phase 12 Task 6 — JobSeekerHit Changes and Reversals', () => {
 
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
 
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
@@ -74,6 +79,7 @@ describe('Phase 12 Task 6 — JobSeekerHit Changes and Reversals', () => {
   });
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (createdSeekerIds.length > 0) {
       await prisma.reviewFlag.deleteMany({
         where: {

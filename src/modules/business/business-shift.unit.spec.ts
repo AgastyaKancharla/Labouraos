@@ -1,4 +1,4 @@
-import { MAX_SHIFT_MINUTES, normaliseTime, readShiftInput, shiftCategory, shiftLabel, shiftMinutes, timeLabel, vacancyShiftCategory } from './business-shift';
+import { MAX_SHIFT_MINUTES, normaliseTime, readShiftInput, shiftCategory, shiftFits, shiftLabel, shiftMinutes, timeLabel, vacancyShiftCategory } from './business-shift';
 
 describe('business shifts (17 Nov): times, day / night, label', () => {
   it('reads times as HH:MM (24-hour, IST)', () => {
@@ -41,6 +41,20 @@ describe('business shifts (17 Nov): times, day / night, label', () => {
     expect(vacancyShiftCategory({ shift: 'Night guard 22:00–06:00', shiftStartTime: '22:00', shiftEndTime: '06:00' })).toBe('night');
     expect(vacancyShiftCategory({ shift: 'Rotational' })).toBe('rotational');
     expect(vacancyShiftCategory({ shift: null })).toBeNull();
+  });
+
+  it('25 Dec: a vacancy open to any shift fits everyone who told us a preference', () => {
+    for (const preference of ['day', 'night', 'rotational', 'any', 'Day']) expect(shiftFits(preference, 'any')).toBe(true);
+    for (const category of ['day', 'night', 'rotational', 'any', null]) expect(shiftFits('any', category)).toBe(true);
+    expect(shiftFits('day', 'day')).toBe(true);
+    expect(shiftFits('day', 'night')).toBe(false);
+    // Rotational includes nights, so it is not offered to a day or a night person.
+    expect(shiftFits('day', 'rotational')).toBe(false);
+    expect(shiftFits('night', 'rotational')).toBe(false);
+    expect(shiftFits('rotational', 'rotational')).toBe(true);
+    // Nothing told, or a vacancy without a shift: not a fit by itself.
+    expect(shiftFits(null, 'any')).toBe(false);
+    expect(shiftFits('day', null)).toBe(false);
   });
 });
 

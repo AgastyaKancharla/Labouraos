@@ -6,6 +6,7 @@ import { MONEY_IN_TYPES, gstDueDates } from '../ceo-portal/ceo-money.service';
 import { FinanceBooksService } from './finance-books.service';
 import { owedOnPlacement } from '../placement/placement-invoice';
 import { FinancePayoutsService } from './finance-payouts.service';
+import { bankNotLinked } from '../ceo-portal/bank-not-linked';
 
 const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout'];
 
@@ -86,7 +87,7 @@ export class FinanceHomeService {
       this.prisma.expense.findMany({ where: { status: 'paid', paidAt: { gte: monthStart, lte: now } }, select: { amountPaise: true } }),
       this.prisma.payrollLine.findMany({ where: { status: 'paid', paidAt: { gte: monthStart, lte: now } }, select: { netPaise: true } }),
       this.payouts.list({}, now),
-      this.prisma.bankCredit.findMany({ where: { status: 'unmatched' }, select: { amountPaise: true } }),
+      bankNotLinked(this.prisma),
       this.prisma.placement.findMany({ where: { status: 'awaiting_payment', paymentDueAt: { lt: now } }, select: { placementFee: true, gstAmount: true, firstHireCreditPaise: true } }),
       // P2-14: a bill with no file is not "waiting to be paid" (it needs the file first).
       this.prisma.expense.findMany({ where: { status: { in: ['waiting_finance', 'approved'] }, billPath: { not: null } }, select: { amountPaise: true } }),
@@ -120,7 +121,7 @@ export class FinanceHomeService {
         refundsWithinLimit: { count: refunds.length, paise: sumPaise(refunds.map((r) => r.amountPaise)) },
         refundsWaitingDetails: { count: refundsWaitingDetails.length, paise: sumPaise(refundsWaitingDetails.map((r) => r.amountPaise)) },
         refundsWithCeo: { count: withCeo.length, paise: sumPaise(withCeo.map((r) => r.amountPaise)) },
-        paymentsToSort: { count: credits.length, paise: sumPaise(credits.map((c) => c.amountPaise)) },
+        paymentsToSort: { count: credits.count, paise: credits.paise },
         payoutsReady: { count: payoutsReady.length, paise: sumPaise(payoutsReady.map((r) => r.amountPaise)) },
         payoutsFailed: { count: failed.length, paise: sumPaise(failed.map((r) => r.amountPaise)) },
         feesOverdue: { count: overdueFees.length, paise: sumPaise(overdueFees.map(owedOnPlacement)) },
@@ -139,13 +140,13 @@ export class FinanceHomeService {
   /** Numbers for the Finance sidebar badges. */
   async counts(now = new Date()) {
     const [credits, unpaid, payoutView, expenses] = await Promise.all([
-      this.prisma.bankCredit.count({ where: { status: 'unmatched' } }),
+      bankNotLinked(this.prisma),
       this.prisma.placement.count({ where: { status: 'awaiting_payment', paymentDueAt: { lt: now } } }),
       this.payouts.list({}, now),
       this.prisma.expense.count({ where: { status: { in: ['waiting_finance', 'approved'] } } }),
     ]);
     return {
-      bankCreditsUnmatched: credits,
+      bankCreditsUnmatched: credits.count,
       invoicesUnpaid: unpaid,
       payoutsDue: payoutView.rows.filter((r) => r.state === 'ready' || r.state === 'failed').length,
       expensesToApprove: expenses,

@@ -4,15 +4,18 @@ import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-g
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { refundGuaranteeDeadline } from '../../common/money/money';
+import { openBanReview } from '../conduct/permanent-ban.check';
 import { candidateAge } from './interview-result-window';
 import { ConsentClock } from '../consent/consent-clock';
 import { PricingPolicy, PricingService } from '../pricing/pricing.service';
 import { isUnconfirmedVacancyStatus, isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { BusyGate } from '../../common/busy-gate';
 import { jobSeekerHasTrade } from '../job-seeker/job-seeker-legacy-read';
 import { loadTradeResolver } from '../trade/related-trades';
 import { compareMatches, refundPriorityOf } from '../refund-priority/refund-priority.rules';
-import { vacancyShiftCategory } from '../business/business-shift';
+import { loadHiddenSeekerIds, loadRemovedPeople } from '../vacancy-marks/vacancy-marks.read';
+import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import {
   loadPreferredAreaCentres, nearestTravelOrigin, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
 } from './travel-distance';
@@ -42,6 +45,8 @@ const OPTIONAL_PROFILE_FIELDS = [
 type FactorName = (typeof WEIGHT_KEYS)[number];
 type MatchCandidate = {
   id: string;
+  /** Made with a store reviewer's number: meets only the other store review account. */
+  storeReview?: boolean;
   status: string;
   name: string;
   minSalary: number;
@@ -119,7 +124,7 @@ type VacancyForMatching = {
   /** The picked business shift's times (17 Nov): day/night is read from them. */
   shiftStartTime?: string | null;
   shiftEndTime?: string | null;
-  business: BusinessCandidateAccessInput;
+  business: BusinessCandidateAccessInput & { storeReview?: boolean };
 };
 
 type CandidateMatch = {
@@ -145,6 +150,144 @@ type CandidateMatch = {
   };
 };
 
+/**
+ * The Laboura app's "Jobs for me" also shows a preview to someone who gave his consents but is not active yet (not paid,
+ * or his ID check not passed): these statuses only. `lead` has not given every consent; every other status is in a job,
+ * ended, paused or banned.
+ */
+export const APP_PREVIEW_SEEKER_STATUSES: readonly string[] = ['consented', 'pending_activation', 'paid_waiting_id'];
+
+/** Why the app shows no jobs to a job seeker, and no people for a vacancy (docs/customer-app-api.md §24). */
+export type AppJobsWaiting = 'consent' | 'details' | 'placed' | 'offer_open' | 'paused';
+export type AppPeopleWaiting = 'not_confirmed' | 'not_approved' | 'fee_due' | 'paused' | 'full' | 'closed';
+export type AppPairCheck = 'suitable' | 'sign_up_not_finished' | 'not_suitable';
+
+/**
+ * Paid interviews in the app (switch app_interviews, owner 26 Dec 2026): looking and tapping Interested are free, so someone
+ * who gave consent takes part before the fee and the ID check, a business before any fee, and an interview already fixed with
+ * another business hides nothing. Every other matching rule stays.
+ */
+export interface AppMatchOptions { freeMatching?: boolean }
+
+export interface AppJob {
+  vacancyId: string;
+  trade: string;
+  roleTitle: string | null;
+  businessKind: string | null;
+  area: string | null;
+  salaryMinPaise: number;
+  salaryMaxPaise: number;
+  shift: string | null;
+  workingHours: string | null;
+  weeklyOff: string | null;
+  extras: string[];
+  distanceKm: number;
+}
+export interface AppJobsPage {
+  page: number;
+  pageSize: number;
+  total: number;
+  waiting: AppJobsWaiting | null;
+  canSayInterested: boolean;
+  jobs: AppJob[];
+  /** Open jobs in his own work that one answer of his keeps away, so an empty list can say why (first page only). */
+  almost?: AppAlmost[];
+}
+/** A job further than this is another town: moving there is not one changed answer. */
+const ALMOST_WITHIN_KM = 40;
+/** A job may ask for its start this many days before he can come, and is still worth asking both. */
+export const START_GRACE_DAYS = 15;
+
+/**
+ * Can he come in time? The start date is the day the business would LIKE someone: a vacancy still open after it needs a person
+ * now. Until 26 Dec 2026 a passed date hid the job from everyone (18 of the 20 open vacancies).
+ */
+export function canStartInTime(availableFrom: Date | null, startDate: Date | null, now: Date): boolean {
+  if (!availableFrom || !startDate) return true;
+  return availableFrom.getTime() <= Math.max(startDate.getTime(), now.getTime()) + START_GRACE_DAYS * 24 * 60 * 60 * 1000;
+}
+export type AppAlmostReason = 'pay' | 'distance' | 'shift';
+export interface AppAlmost {
+  reason: AppAlmostReason;
+  jobs: number;
+  /** pay: the most any of them pays, a month. */
+  payUpToPaise: number | null;
+  /** distance: the nearest of them, in whole kilometres. */
+  nearestKm: number | null;
+}
+export interface AppPerson {
+  /** For the caller only: the app gets an opaque ref instead. */
+  jobSeekerId: string;
+  firstName: string;
+  age: number | null;
+  trade: string;
+  yearsExperience: number | null;
+  languages: string[];
+  distanceKm: number;
+  shift: string | null;
+}
+export interface AppPeoplePage {
+  page: number;
+  pageSize: number;
+  total: number;
+  waiting: AppPeopleWaiting | null;
+  people: AppPerson[];
+}
+
+/** People the free lists may show: consent is checked by evaluate(); anyone not active yet must be using the app himself. */
+const FREE_MATCHING_POOL: Prisma.JobSeekerWhereInput = {
+  OR: [
+    { status: 'active' },
+    { status: { in: [...APP_PREVIEW_SEEKER_STATUSES] }, customerProfiles: { some: { status: 'active' } } },
+  ],
+};
+
+/** The same person without the interviews and offers still running (free matching: they block nothing). Results stay. */
+function withoutLiveOffers(seeker: MatchCandidate): MatchCandidate {
+  return {
+    ...seeker,
+    interviews: seeker.interviews.filter((row) => row.status !== 'offered' && row.status !== 'confirmed'),
+  };
+}
+
+/**
+ * About a kilometre. The app's lists measure from a rough place, never the exact pin: both sides can move their own pin and
+ * watch the distance (or the list) change, which with exact places would lead a stranger to a person's home or to the shop.
+ */
+const ROUGH_PLACE_DEGREES = 0.01;
+const roughly = (degrees: number | null) => (degrees === null ? null : Number((Math.round(degrees / ROUGH_PLACE_DEGREES) * ROUGH_PLACE_DEGREES).toFixed(2)));
+
+/** The same person or vacancy with its pin moved to the middle of its square kilometre. For the Laboura app's lists only. */
+export function withRoughPlace<T extends { latitude: number | null; longitude: number | null }>(row: T): T {
+  return { ...row, latitude: roughly(row.latitude), longitude: roughly(row.longitude) };
+}
+
+/** A square that surely holds every place within `km` (and the rough pin's own half kilometre), for a database filter. */
+export function squareAround(at: { latitude: number; longitude: number }, km: number): { latitude: { gte: number; lte: number }; longitude: { gte: number; lte: number } } {
+  const lat = (km + 2) / 110;
+  const lon = lat / Math.max(0.1, Math.cos(((Math.abs(at.latitude) + lat) * Math.PI) / 180));
+  return { latitude: { gte: at.latitude - lat, lte: at.latitude + lat }, longitude: { gte: at.longitude - lon, lte: at.longitude + lon } };
+}
+
+/** Not turned down, only not looked at yet. A match with a banned business waits in pending_tl_check and is not in this list. */
+export const NOT_CHECKED_YET_STATUSES: readonly string[] = ['lead', 'pending_visit'];
+
+/**
+ * Free matching (the owner, 26 Dec 2026: nobody waits for us to look, post a vacancy or tap Interested): the first-hire fee,
+ * the business check and the check of an unusual vacancy hold nothing here. Suspended, paused, turned-down and possibly banned
+ * businesses stay blocked. The check, when it is asked for, comes before the business pays for an interview
+ * (AppMeetingService, switch app_business_check).
+ */
+function forFreeMatching(vacancy: VacancyForMatching): VacancyForMatching {
+  const failed = (vacancy.business as { appCheckStatus?: string | null }).appCheckStatus === 'failed';
+  const status = failed ? 'rejected' : vacancy.business.verificationStatus ?? 'lead';
+  return {
+    ...vacancy,
+    status: isVacancyWaitingForTeamLead(vacancy.status) ? 'open' : vacancy.status,
+    business: { ...vacancy.business, firstHireRequired: false, verificationStatus: NOT_CHECKED_YET_STATUSES.includes(status) ? 'verified' : status },
+  };
+}
+
 @Injectable()
 export class MatchingService {
   constructor(
@@ -160,6 +303,15 @@ export class MatchingService {
    * Owner, 22 Dec 2026: a person who has not paid is not matched. Only `active` people (who have paid) are in the pool.
    * The consent-only rule stays in RegistrationStepsPolicy for the Rs 99 registration step that comes next.
    */
+  /**
+   * Owner, 26 Dec 2026: who is left off a vacancy's list: a person taken off THAT vacancy ("not for this job", a live mark on
+   * the vacancy work card) or "not looking now" until a date (every vacancy). Read once per call; the answer is a pair test.
+   */
+  private async offListFor(vacancyIds: string[], now: Date): Promise<(vacancyId: string, jobSeekerId: string) => boolean> {
+    const [removed, hidden] = await Promise.all([loadRemovedPeople(this.prisma, { vacancyIds }), loadHiddenSeekerIds(this.prisma, now)]);
+    return (vacancyId, jobSeekerId) => hidden.has(jobSeekerId) || removed.get(vacancyId)?.has(jobSeekerId) === true;
+  }
+
   private async consentOnlyIds(): Promise<string[]> {
     return [];
   }
@@ -167,8 +319,9 @@ export class MatchingService {
   /** The pool filter: `active` people, plus consent-only people. `extra` narrows both (a Team Lead's own team). */
   private async matchablePoolWhere(extra: Prisma.JobSeekerWhereInput = {}): Promise<Prisma.JobSeekerWhereInput> {
     const ids = await this.consentOnlyIds();
-    if (ids.length === 0) return { status: 'active', ...extra };
-    return { AND: [{ OR: [{ status: 'active' }, { id: { in: ids } }] }, extra] };
+    // A store reviewer's record is never offered to a real shop.
+    if (ids.length === 0) return { status: 'active', storeReview: false, ...extra };
+    return { AND: [{ storeReview: false, OR: [{ status: 'active' }, { id: { in: ids } }] }, extra] };
   }
 
   /**
@@ -228,7 +381,9 @@ export class MatchingService {
     }
     const consentOnly = new Set(await this.consentOnlyIds());
     const poolWhere = await this.matchablePoolWhere(teamWhere);
-    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => seeker.status === 'active' || (seeker.status === 'consented' && consentOnly.has(seeker.id)));
+    // Owner, 26 Dec 2026: a person taken off THIS vacancy ("not for this job") or "not looking now" is not shown for it.
+    const offList = await this.offListFor([vacancy.id], now);
+    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => (seeker.status === 'active' || (seeker.status === 'consented' && consentOnly.has(seeker.id))) && !offList(vacancy.id, seeker.id));
     const { matches, nearMisses, leftOut } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now, options.allowPaidNotFieldChecked);
 
     // Close to a refund: a priority candidate goes before others with an equal match.
@@ -300,7 +455,7 @@ export class MatchingService {
     const result = new Map<string, string[] | null>();
     if (vacancyIds.length === 0) return result;
     const vacancies = (await this.prisma.vacancy.findMany({
-      where: { id: { in: vacancyIds } },
+      where: { id: { in: vacancyIds }, business: { storeReview: false } },
       include: { business: true },
     })) as unknown as VacancyForMatching[];
     const listedTrades = new Set(
@@ -312,6 +467,7 @@ export class MatchingService {
     const pool = await this.loadCandidatePool(seekerWhere ?? (await this.matchablePoolWhere()));
     const full = await this.fullVacancyIds(vacancies);
     const trades = await loadTradeResolver(this.prisma);
+    const offList = await this.offListFor(vacancies.map((x) => x.id), now);
     for (const vacancy of vacancies) {
       if (
         full.has(vacancy.id) ||
@@ -324,7 +480,7 @@ export class MatchingService {
         continue;
       }
       const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now);
-      result.set(vacancy.id, matches.map((match) => match.jobSeekerId));
+      result.set(vacancy.id, matches.map((match) => match.jobSeekerId).filter((id) => !offList(vacancy.id, id)));
     }
     return result;
   }
@@ -384,8 +540,7 @@ export class MatchingService {
         continue;
       }
       const vacancyShift = vacancyShiftCategory(vacancy);
-      if (seeker.shiftPreference !== 'any' && seeker.shiftPreference && vacancyShift &&
-        seeker.shiftPreference.toLowerCase() !== vacancyShift) {
+      if (seeker.shiftPreference && vacancyShift && !shiftFits(seeker.shiftPreference, vacancyShift)) {
         shiftOnly += 1;
         continue;
       }
@@ -441,7 +596,7 @@ export class MatchingService {
 
     const weights = this.readWeights(policy.matchingWeights);
     const vacancies = await this.prisma.vacancy.findMany({
-      where: { status: 'open', latitude: { not: null }, longitude: { not: null }, ...(options.vacancyId ? { id: options.vacancyId } : {}) },
+      where: { status: 'open', business: { storeReview: false }, latitude: { not: null }, longitude: { not: null }, ...(options.vacancyId ? { id: options.vacancyId } : {}) },
       include: {
         business: true,
         interviewSlots: {
@@ -455,8 +610,10 @@ export class MatchingService {
     const suitable: Array<{ vacancy: (typeof vacancies)[number]; distanceKm: number; monthlyMax: number; origin: TravelOrigin | null }> = [];
     const seekerOrigins = originsOf(seeker);
     const full = await this.fullVacancyIds(vacancies);
+    // Owner, 26 Dec 2026: a vacancy he was taken off ("not for this job") is not listed for him.
+    const offList = await this.offListFor(vacancies.map((x) => x.id), now);
     for (const row of vacancies) {
-      if (full.has(row.id)) continue;
+      if (full.has(row.id) || offList(row.id, seeker.id)) continue;
       const vacancy = row as unknown as VacancyForMatching;
       if (!seekerTrades.includes(trades.key(vacancy.tradeSkill))) continue;
       if (!businessCandidateAccess(vacancy.business).allowed) continue;
@@ -509,7 +666,255 @@ export class MatchingService {
     return { jobSeekerId: seeker.id, page: options.page, pageSize, total: suitable.length, blockedReason: null, jobs };
   }
 
-  private async loadCandidatePool(seekerWhere: Prisma.JobSeekerWhereInput): Promise<MatchCandidate[]> {
+  // ─── The Laboura app: "Jobs for me" and "People for my vacancy" (read-only; staff matching above is unchanged) ───
+
+  /**
+   * Jobs for one job seeker, for the app: the same suitability as jobsForSeeker (evaluate(), nothing relaxed, no near
+   * misses), nearest first. Someone who gave consent but is not active yet gets the same list as a preview
+   * (`canSayInterested` false). Never the business's name, place or contact, the vacancy's code or its slots.
+   * `hiddenVacancyIds`: vacancies staff already closed for him.
+   */
+  async appJobsForSeeker(jobSeekerId: string, options: { page: number; hiddenVacancyIds?: readonly string[] } & AppMatchOptions): Promise<AppJobsPage> {
+    if (!Number.isInteger(options.page) || options.page < 1) {
+      throw new BadRequestException('page must be a positive integer');
+    }
+    const policy = await this.pricingService.current();
+    const pageSize = policy.matchPageSize;
+    const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
+    if (!loaded) throw new NotFoundException('Job seeker not found');
+    const seeker = withRoughPlace(options.freeMatching ? withoutLiveOffers(loaded) : loaded);
+    const waiting = await this.appSeekerWaiting(seeker, policy);
+    if (waiting) return { page: options.page, pageSize, total: 0, waiting, canSayInterested: false, jobs: [] };
+    const hidden = new Set(options.hiddenVacancyIds ?? []);
+    const suitable = (await this.appSuitableVacancies(seeker, policy, undefined, options)).filter(({ vacancy }) => !hidden.has(vacancy.id));
+    const almost = suitable.length === 0 ? await this.appAlmost(seeker, policy, hidden, options) : [];
+    const offset = (options.page - 1) * pageSize;
+    return {
+      page: options.page,
+      pageSize,
+      total: suitable.length,
+      waiting: null,
+      canSayInterested: options.freeMatching === true || seeker.status === 'active',
+      jobs: suitable.slice(offset, offset + pageSize).map(({ vacancy, distanceKm }) => {
+        const text = (value: string | null) => withoutBusinessDetails(value, vacancy.business.name);
+        return {
+          vacancyId: vacancy.id,
+          trade: vacancy.tradeSkill,
+          roleTitle: text(vacancy.roleTitle),
+          businessKind: vacancy.business.businessType,
+          area: text(vacancy.locality) ?? text(vacancy.business.locality),
+          salaryMinPaise: monthlyAmount(vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
+          salaryMaxPaise: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
+          shift: text(vacancy.shift),
+          workingHours: text(vacancy.workingHours),
+          weeklyOff: text(vacancy.weeklyOff),
+          extras: vacancy.extras,
+          // Whole kilometres: he can move his own pin, so a finer distance would give the shop's place away.
+          distanceKm: Math.round(distanceKm),
+        };
+      }),
+      almost,
+    };
+  }
+
+  /** Which ONE answer keeps jobs in his own work away: his lowest pay, how far he goes, or his shift. Counts only, no job. */
+  private async appAlmost(seeker: MatchCandidate, policy: PricingPolicy, hidden: ReadonlySet<string>, options: AppMatchOptions): Promise<AppAlmost[]> {
+    const relaxed: Array<[AppAlmostReason, MatchCandidate]> = [
+      ['pay', { ...seeker, minSalary: 0, guaranteeFloorPaise: null }],
+      ['distance', { ...seeker, travelDistanceKm: ALMOST_WITHIN_KM }],
+      ['shift', { ...seeker, shiftPreference: 'any' }],
+    ];
+    const found: AppAlmost[] = [];
+    for (const [reason, person] of relaxed) {
+      const jobs = (await this.appSuitableVacancies(person, policy, undefined, options)).filter(({ vacancy }) => !hidden.has(vacancy.id));
+      if (jobs.length === 0) continue;
+      found.push({
+        reason,
+        jobs: jobs.length,
+        payUpToPaise: reason === 'pay' ? Math.max(...jobs.map((job) => job.monthlyMax)) : null,
+        nearestKm: reason === 'distance' ? Math.round(jobs[0]!.distanceKm) : null,
+      });
+    }
+    return found;
+  }
+
+  /**
+   * People for one vacancy, for the app: exactly the people match() returns as matches (no near misses, no left-out
+   * counts), in the same order, only while the business may see candidates today (businessCandidateAccess). No score,
+   * priority, salary, photo or photo link leaves this method; `jobSeekerId` is for the caller, which sends an opaque
+   * ref instead. `hiddenJobSeekerIds`: people staff already closed for this vacancy.
+   */
+  async appPeopleForVacancy(vacancyId: string, options: { page: number; hiddenJobSeekerIds?: readonly string[] } & AppMatchOptions): Promise<AppPeoplePage> {
+    if (!Number.isInteger(options.page) || options.page < 1) {
+      throw new BadRequestException('page must be a positive integer');
+    }
+    const policy = await this.pricingService.current();
+    const pageSize = policy.matchPageSize;
+    const loaded = (await this.prisma.vacancy.findFirst({
+      where: { id: vacancyId },
+      include: { business: true },
+    })) as VacancyForMatching | null;
+    if (!loaded) throw new NotFoundException('Vacancy not found');
+    const vacancy = withRoughPlace(options.freeMatching ? forFreeMatching(loaded) : loaded);
+    const empty = (waiting: AppPeopleWaiting | null): AppPeoplePage => ({ page: options.page, pageSize, total: 0, waiting, people: [] });
+    if (isUnconfirmedVacancyStatus(vacancy.status)) return empty('not_confirmed');
+    if (isVacancyWaitingForTeamLead(vacancy.status)) return empty('not_approved');
+    if (vacancy.status !== 'open') return empty('closed');
+    const access = businessCandidateAccess(vacancy.business);
+    if (!access.allowed) {
+      if (access.reason === 'first_hire_unpaid') return empty('fee_due');
+      return empty(access.reason === 'not_verified' ? 'not_approved' : 'paused');
+    }
+    if ((await this.fullVacancyIds([vacancy])).has(vacancy.id)) return empty('full');
+    const trades = await loadTradeResolver(this.prisma);
+    const listedTrade = await this.prisma.trade.findFirst({
+      where: { active: true, nameKey: trades.key(vacancy.tradeSkill) },
+      select: { id: true },
+    });
+    if (!listedTrade) return empty(null);
+
+    // A store reviewer's shop never sees a real person, whichever way the lists work.
+    if (loaded.business.storeReview && !options.freeMatching) return empty(null);
+
+    const now = this.clock.now();
+    // Only people who do this work are read; a different trade never fits (jobSeekerHasTrade), so nobody is missed.
+    const wanted = trades.key(vacancy.tradeSkill);
+    const names = (await this.prisma.jobSeekerTrade.groupBy({ by: ['trade'] })).map((row) => row.trade).filter((name) => trades.key(name) === wanted);
+    if (names.length === 0) return empty(null);
+    const sameWork: Prisma.JobSeekerWhereInput = { trades: { some: { trade: { in: names } } } };
+    const pool = (options.freeMatching
+      // The two store review accounts meet only each other.
+      ? (await this.loadCandidatePool({ AND: [FREE_MATCHING_POOL, sameWork, { storeReview: loaded.business.storeReview === true }] })).map(withoutLiveOffers)
+      : (await this.loadCandidatePool({ AND: [await this.matchablePoolWhere(), sameWork] })).filter((seeker) => seeker.status === 'active')).map(withRoughPlace);
+    const { matches } = this.evaluate(
+      { ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, this.readWeights(policy.matchingWeights), now,
+    );
+    const byId = new Map(pool.map((seeker) => [seeker.id, seeker]));
+    for (const match of matches) {
+      const marker = refundPriorityOf(byId.get(match.jobSeekerId)!, now, policy.jobSeekerGuaranteeDays, policy.refundPriorityWindowDays);
+      match.priority = marker.priority;
+      match.daysLeft = marker.priority ? marker.daysLeft : null;
+    }
+    matches.sort(compareMatches);
+    const hidden = new Set(options.hiddenJobSeekerIds ?? []);
+    const offList = await this.offListFor([vacancy.id], now);
+    const shown = matches.filter((match) => !hidden.has(match.jobSeekerId) && !offList(vacancy.id, match.jobSeekerId));
+    const offset = (options.page - 1) * pageSize;
+    return {
+      page: options.page,
+      pageSize,
+      total: shown.length,
+      waiting: null,
+      people: shown.slice(offset, offset + pageSize).map((match) => ({
+        jobSeekerId: match.jobSeekerId,
+        firstName: match.card.firstName,
+        age: match.card.age,
+        trade: match.card.trade,
+        yearsExperience: match.card.yearsExperience,
+        languages: match.card.languages,
+        distanceKm: match.card.distanceKm,
+        shift: byId.get(match.jobSeekerId)?.shiftPreference ?? null,
+      })),
+    };
+  }
+
+  /** "Is this pair still suitable?", asked right before an interest is saved: the same rules as the two lists above. */
+  async appPairCheck(vacancyId: string, jobSeekerId: string, options: AppMatchOptions = {}): Promise<AppPairCheck> {
+    const policy = await this.pricingService.current();
+    const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
+    if (!loaded) return 'not_suitable';
+    const seeker = withRoughPlace(options.freeMatching ? withoutLiveOffers(loaded) : loaded);
+    const waiting = await this.appSeekerWaiting(seeker, policy);
+    const stillSigningUp = seeker.status === 'lead' || APP_PREVIEW_SEEKER_STATUSES.includes(seeker.status);
+    if (stillSigningUp && ((!waiting && !options.freeMatching) || waiting === 'consent' || waiting === 'details')) return 'sign_up_not_finished';
+    if (waiting || (seeker.status !== 'active' && !options.freeMatching)) return 'not_suitable';
+    return (await this.appSuitableVacancies(seeker, policy, vacancyId, options)).length > 0 ? 'suitable' : 'not_suitable';
+  }
+
+  /** Why the app lists no jobs for him now, or null. Anything that is not clearly allowed reads as "paused". */
+  private async appSeekerWaiting(seeker: MatchCandidate, policy: PricingPolicy): Promise<AppJobsWaiting | null> {
+    if (seeker.status === 'placed') return 'placed';
+    if (!['lead', 'active', ...APP_PREVIEW_SEEKER_STATUSES].includes(seeker.status)) return 'paused';
+    if ((seeker as MatchCandidate & { anonymisedAt?: Date | null }).anonymisedAt) return 'paused';
+    if (seeker.dateOfBirth && ageOn(seeker.dateOfBirth, this.clock.now()) < policy.adultMinimumAge) return 'paused';
+    const [banReview, under18Stop, deleting] = await Promise.all([
+      openBanReview(this.prisma, 'job_seeker', seeker.id),
+      // The standing under-18 stop of a signed Aadhaar QR (Under18StopService), whatever date of birth he typed.
+      this.prisma.identityVerification.findFirst({
+        where: { jobSeekerId: seeker.id, method: 'aadhaar_qr', vendor: 'uidai_secure_qr', isAdult: false, under18LiftedAt: null },
+        select: { id: true },
+      }),
+      this.prisma.customerProfile.findFirst({
+        where: { jobSeekerId: seeker.id, status: 'active', account: { status: 'deletion_requested' } },
+        select: { id: true },
+      }),
+    ]);
+    if (banReview || under18Stop || deleting) return 'paused';
+    const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
+    if (seeker.status === 'lead' || !purposes.has('job_matching') || !purposes.has('profile_sharing')) return 'consent';
+    if (this.hasLiveOffer(seeker.id, seeker)) return 'offer_open';
+    if (originsOf(seeker).length === 0 || seeker.travelDistanceKm === null) return 'details';
+    const trades = await loadTradeResolver(this.prisma);
+    const listedTrades = await this.listedTradeKeys();
+    return seeker.trades.some((row) => listedTrades.has(trades.key(row.trade))) ? null : 'details';
+  }
+
+  private async listedTradeKeys(): Promise<Set<string>> {
+    return new Set((await this.prisma.trade.findMany({ where: { active: true }, select: { nameKey: true } })).map((row) => row.nameKey));
+  }
+
+  /** The open vacancies that suit him by the rules of jobsForSeeker (evaluate(), near misses left out), nearest first. */
+  private async appSuitableVacancies(seeker: MatchCandidate, policy: PricingPolicy, onlyVacancyId?: string, options: AppMatchOptions = {}) {
+    const now = this.clock.now();
+    const weights = this.readWeights(policy.matchingWeights);
+    const trades = await loadTradeResolver(this.prisma);
+    const listedTrades = await this.listedTradeKeys();
+    const status = options.freeMatching ? { in: ['open', 'pending_tl_check'] } : 'open';
+    // Only his kind of work and the square around the places he can go to are read (load test, 27 Dec 2026: reading every
+    // open vacancy for each person filled the server's memory). The rules below still decide.
+    const wanted = new Set(seeker.trades.map((row) => trades.key(row.trade)));
+    const names = (await this.prisma.vacancy.groupBy({ by: ['tradeSkill'], where: { status } })).map((row) => row.tradeSkill).filter((name) => wanted.has(trades.key(name)));
+    if (names.length === 0) return [];
+    const reach = seeker.travelDistanceKm;
+    const vacancies = await this.prisma.vacancy.findMany({
+      where: {
+        status, tradeSkill: { in: names }, latitude: { not: null }, longitude: { not: null }, business: { storeReview: seeker.storeReview === true },
+        ...(onlyVacancyId ? { id: onlyVacancyId } : {}),
+        ...(reach === null ? {} : { OR: originsOf(seeker).map((origin) => squareAround(origin, reach)) }),
+      },
+      include: { business: true },
+    });
+    const full = await this.fullVacancyIds(vacancies);
+    const origins = originsOf(seeker);
+    const suitable: Array<{ vacancy: (typeof vacancies)[number]; distanceKm: number; monthlyMax: number }> = [];
+    for (const row of vacancies) {
+      if (full.has(row.id)) continue;
+      const asStored = row as unknown as VacancyForMatching;
+      const vacancy = withRoughPlace(options.freeMatching ? forFreeMatching(asStored) : asStored);
+      if (!listedTrades.has(trades.key(vacancy.tradeSkill))) continue;
+      if (!businessCandidateAccess(vacancy.business).allowed) continue;
+      const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, [seeker], policy, weights, now);
+      if (matches.length === 0) continue;
+      const nearest = nearestTravelOrigin(origins, vacancy.latitude!, vacancy.longitude!);
+      if (nearest === null) continue;
+      suitable.push({
+        vacancy: row,
+        distanceKm: nearest.distanceKm,
+        monthlyMax: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
+      });
+    }
+    return suitable.sort((a, b) =>
+      a.distanceKm - b.distanceKm || b.monthlyMax - a.monthlyMax || a.vacancy.code.localeCompare(b.vacancy.code));
+  }
+
+  /** Many people at once is the heaviest read of the server: only a few run at the same moment, the app's and the office's together. */
+  private readonly poolGate = new BusyGate(2, 200);
+
+  private loadCandidatePool(seekerWhere: Prisma.JobSeekerWhereInput): Promise<MatchCandidate[]> {
+    return typeof seekerWhere.id === 'string' ? this.readCandidatePool(seekerWhere) : this.poolGate.run(() => this.readCandidatePool(seekerWhere));
+  }
+
+  private async readCandidatePool(seekerWhere: Prisma.JobSeekerWhereInput): Promise<MatchCandidate[]> {
     const seekers = (await this.prisma.jobSeeker.findMany({
       where: seekerWhere,
       include: {
@@ -647,16 +1052,15 @@ export class MatchingService {
       .map((value) => value.toLowerCase());
     if (vacancy.licencesRequired.some((licence) => !licences.includes(licence.toLowerCase()))) return false;
 
-    if (seeker.availableFrom && vacancy.startDate && seeker.availableFrom.getTime() > vacancy.startDate.getTime()) return false;
+    if (!canStartInTime(seeker.availableFrom, vacancy.startDate, now)) return false;
     if (!seeker.dateOfBirth) return false;
     const age = ageOn(seeker.dateOfBirth, now);
     if (age < adultMinimumAge || (vacancy.ageMin !== null && age < vacancy.ageMin) || (vacancy.ageMax !== null && age > vacancy.ageMax)) return false;
     if (vacancy.genderRequirement && !['none', 'any'].includes(vacancy.genderRequirement.toLowerCase()) &&
       seeker.gender?.toLowerCase() !== vacancy.genderRequirement.toLowerCase()) return false;
     // 17 Nov: a vacancy that picked a business shift is day or night by its times; older ones by their word.
-    if (seeker.shiftPreference !== 'any' && (
-      !seeker.shiftPreference || seeker.shiftPreference.toLowerCase() !== vacancyShiftCategory(vacancy)
-    )) return false;
+    // 25 Dec: a vacancy open to any shift fits day, night and rotational people alike (it used to be hidden from them).
+    if (!shiftFits(seeker.shiftPreference, vacancyShiftCategory(vacancy))) return false;
     if (!businessCandidateAccess(vacancy.business, undefined, { allowPaidNotFieldChecked }).allowed) return false;
     return true;
   }
@@ -823,7 +1227,18 @@ export function tradeKey(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-IN');
 }
 
-function monthlyAmount(amount: number, period: string | null, daysPerMonth: number): number {
+/** Free text on a vacancy as a job seeker may see it in the app: nothing when it names the business or carries a phone number. */
+function withoutBusinessDetails(value: string | null, businessName: string): string | null {
+  const text = value?.trim();
+  if (!text) return null;
+  const name = businessName.trim().toLowerCase();
+  if (name.length > 2 && text.toLowerCase().includes(name)) return null;
+  if (/\d{10,}/.test(text.replace(/[\s-]/g, ''))) return null;
+  // A mobile number written with dots, slashes or brackets. (Hours such as 9.30-6.30 are not one.)
+  return /(?<!\d)(?:\+?91|0)?[6-9]\d{9}(?!\d)/.test(text.replace(/[\s\-.,/()_*|]/g, '')) ? null : text;
+}
+
+export function monthlyAmount(amount: number, period: string | null, daysPerMonth: number): number {
   return period?.toLowerCase() === 'daily' ? amount * daysPerMonth : amount;
 }
 

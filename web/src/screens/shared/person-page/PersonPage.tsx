@@ -18,10 +18,14 @@ import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { ProfileLinkButtons } from '../../call-agent/_lib/ProfileLinkButtons';
 import { StartWhatsAppButton } from '../../call-agent/_lib/StartWhatsApp';
 import { useCallActions } from '../../call-agent/_lib/useCallActions';
+import { signInHelpState } from '../App-SignInHelp/help';
 import { useBusinessJourney, businessJourneyKey } from '../BusinessJourneyCard';
 import { StuckBox } from '../StuckBox';
+import { DeleteProfileButton } from '../../../components/DeleteProfile/DeleteProfile';
 import { useTimeline, type PersonTarget, type TimelineFilter, type TimelineHeader } from './api';
 import { Timeline } from './Timeline';
+import { ManualHitButton } from '../../../hits/ManualHitButton';
+import { PaymentProofBox } from '../PaymentProofBox';
 
 const VIA: Record<string, string> = { call: 'call', chat: 'WhatsApp chat', missed: 'missed call' };
 
@@ -81,6 +85,8 @@ function ButtonRow({ header }: { header: TimelineHeader }) {
   const canSend = portal.key === 'call-agent' || portal.key === 'ceo';
   const record = header.kind === 'phone' || !header.id ? null : { kind: header.kind, id: header.id };
   const chat = header.chat;
+  // App sign-in help (25 Dec 2026): only the Team Lead, Manager and CEO portals have the screen; the server checks the role.
+  const signInHelp = record && portal.screens.some((s) => s.id === 'App-SignInHelp') ? signInHelpState(header.phone) : null;
   return (
     <div className="pp-buttons" data-testid="person-buttons">
       {record && canCall && (
@@ -105,6 +111,12 @@ function ButtonRow({ header }: { header: TimelineHeader }) {
           Ask call team to ring
         </Button>
       )}
+      {signInHelp && (
+        <Link className="btn bs lb-btn" to={to('App-SignInHelp')} state={signInHelp} data-testid="person-app-sign-in">
+          App sign-in help
+        </Link>
+      )}
+      {record && <DeleteProfileButton kind={record.kind} id={record.id} code={header.code ?? ''} />}
     </div>
   );
 }
@@ -177,6 +189,8 @@ export function PersonPageView({ target }: { target: PersonTarget }) {
             actions={<ButtonRow header={header} />}
             testId="person-top"
           />
+          {isSeeker && header.id && <ManualHitButton jobSeekerId={header.id} code={header.code} />}
+          {header.id && (header.kind === 'job_seeker' || header.kind === 'business') && <PaymentProofBox subjectType={header.kind} subjectId={header.id} />}
           <Timeline
             events={events}
             filter={filter}

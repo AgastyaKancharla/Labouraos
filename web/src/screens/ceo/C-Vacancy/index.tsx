@@ -5,6 +5,7 @@ import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -16,6 +17,8 @@ import { Kv, Timeline, humanize } from '../_kit/kit';
 import { VACANCY_STATUS } from '../_kit/labels';
 
 import { BestMatchesCard } from './BestMatches';
+import { VacancyWorkCard } from '../../shared/VacancyWorkCard/VacancyWorkCard';
+import { usePortal } from '../../../portals/PortalContext';
 
 /** CEO vacancy page — design C-Vacancy.dc.html. */
 interface Detail {
@@ -54,7 +57,7 @@ interface Detail {
 const CANDIDATE: Record<string, { label: string; tone: 'good' | 'info' | 'muted' | 'warn' | 'danger' }> = {
   shown: { label: 'Shown', tone: 'info' },
   offered: { label: 'Offer sent', tone: 'info' },
-  confirmed: { label: 'Interview booked', tone: 'info' },
+  confirmed: { label: 'Meeting fixed', tone: 'info' },
   selected: { label: 'Selected', tone: 'good' },
   not_selected: { label: 'Not selected', tone: 'muted' },
   no_show: { label: "Didn't turn up", tone: 'warn' },
@@ -69,6 +72,7 @@ function plural(n: number, word: string): string {
 export default function VacancyDetail() {
   const { id = '' } = useParams();
   const { api: base, to } = useRecordsPortal();
+  const portal = usePortal();
   const query = useQuery({ queryKey: [base, 'vacancy', id], queryFn: () => api.get<Detail>(`${base}/vacancies/${id}`) });
   const d = query.data;
   const back = { to: to('C-Vacancies'), label: 'Vacancies' };
@@ -103,7 +107,7 @@ export default function VacancyDetail() {
               label="Close vacancy"
               variant="danger"
               title="Close this vacancy"
-              description="No more matching or interviews for it. The reason is kept in the history."
+              description="No more matching or meetings for it. The reason is kept in the history."
               reason
               run={({ reason }) => api.post(`/vacancies/${d.id}/close`, { reason })}
               success="Vacancy closed"
@@ -112,29 +116,29 @@ export default function VacancyDetail() {
         }
       />
       <StatGrid>
-        <StatTile label="Matching candidates (same trade)" value={d.tiles.matching} tone="cyan" />
-        <StatTile label="Shown to owner" value={d.tiles.shown} tone="royal" />
-        <StatTile label="Interviews" value={d.tiles.interviews} tone="navy" />
-        <StatTile label="Open" value={plural(d.tiles.openDays, 'day')} tone={d.tiles.openDays > 15 ? 'orange' : 'gold'} />
+        <StatTile counts={OTHER_COUNTS.vdMatching} label="Matching candidates (same trade)" value={d.tiles.matching} tone="cyan" />
+        <StatTile counts={OTHER_COUNTS.vdShown} label="Shown to owner" value={d.tiles.shown} tone="royal" />
+        <StatTile counts={OTHER_COUNTS.vdMeetings} label="Meetings" value={d.tiles.interviews} tone="navy" />
+        <StatTile counts={OTHER_COUNTS.vdOpen} label="Open for" value={plural(d.tiles.openDays, 'day')} tone={d.tiles.openDays > 15 ? 'orange' : 'gold'} />
       </StatGrid>
       <div className="two-col">
         <Card title="Vacancy">
           <Kv
             rows={[
               ['Business', <Link to={to('C-Business', { id: d.business.id })}>{`${d.business.name} · ${d.business.code}`}</Link>],
-              ['Role', `${d.role}${d.trade !== d.role ? ` · ${d.trade}` : ''} · ${plural(d.headcount, 'position')} · ${filledText}`],
+              ['Role', `${d.role}${d.trade !== d.role ? ` · ${d.trade}` : ''} · ${d.headcount === 1 ? '1 person needed' : `${d.headcount} people needed`} · ${filledText}`],
               ['Salary', `${salary}${d.belowLegalMinimum ? ` · below legal minimum${d.ownerToldMinimumWage ? ' (owner told)' : ''}` : ''}`],
               ['Shift', [humanize(d.shift), hoursTextTo12h(d.workingHours), d.weeklyOff ? `weekly off ${d.weeklyOff}` : null].filter((x) => x && x !== '—').join(' · ') || '—'],
               ['Extras', d.extras.length ? d.extras.map(humanize).join(', ') : '—'],
               ['Area', d.locality ?? '—'],
-              ['Confirmed', d.confirmedAt ? <StatusPill tone="good">{`${humanize(d.confirmationMethod) ?? 'Owner OTP'} · ${formatDateIST(d.confirmedAt)}`}</StatusPill> : <StatusPill tone="warn">Waiting for owner OTP</StatusPill>],
+              ['Confirmed', d.confirmedAt ? <StatusPill tone="good">{`${humanize(d.confirmationMethod) ?? 'Owner confirmed'} · ${formatDateIST(d.confirmedAt)}`}</StatusPill> : <StatusPill tone="warn">Waiting for the owner’s code</StatusPill>],
               ['Captured by', d.capturedBy ? `${d.capturedBy.name} (${d.capturedBy.role === 'field_agent' ? 'field' : 'call'})` : '—'],
               ...(d.replacementFor ? ([['Replacement for', <Link to={to('C-Placement', { id: d.replacementFor })}>placement</Link>]] as [string, ReactNode][]) : []),
               ...(d.description ? ([['Description', d.description]] as [string, string][]) : []),
             ]}
           />
         </Card>
-        <Card title="Candidates shown and interviewed" flush>
+        <Card title="Candidates shown and met" flush>
           <div className="scrollx">
             <table>
               <caption className="sr-only">Candidates</caption>
@@ -176,6 +180,11 @@ export default function VacancyDetail() {
           </div>
         </Card>
       </div>
+      {d.status === 'open' && (
+        <Card title="Work card: who fits and what we have heard">
+          <VacancyWorkCard vacancyId={d.id} portalKey={portal.key} hideClose />
+        </Card>
+      )}
       <BestMatchesCard vacancyId={d.id} shownIds={d.candidates.map((c) => c.id)} />
       {(d.placements.length > 0 || d.history.length > 0) && (
         <div className="two-col">

@@ -6,6 +6,7 @@ import { portalByKey } from '../../../portals';
 import { teamLeadSidebar } from '../../../portals/sidebars';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import TeamLeadApprovals from '../T-Approvals';
+import TeamLeadRecords from '../T-Records';
 import TeamLeadTeam from '../T-Team';
 
 /**
@@ -77,6 +78,16 @@ describe('Team Lead menu', () => {
     expect(await within(within(bar).getByRole('link', { name: /Approvals/ })).findByText('5')).toBeInTheDocument();
     expect(await within(within(bar).getByRole('link', { name: /WhatsApp/ })).findByText('3')).toBeInTheDocument();
     expect(within(bar).getByRole('button', { name: 'More' })).toHaveAttribute('aria-controls', 'lb-sidebar');
+  });
+
+  it('App sign-in help is a card on Records, and its page keeps Records lit (25 Dec 2026)', () => {
+    mockApi({});
+    signInAs('team_lead');
+    const records = renderScreen(<TeamLeadRecords />, { portal: 'team-lead', path: '/team-lead/records' });
+    expect(screen.getByRole('link', { name: 'Open app sign-in help' })).toHaveAttribute('href', '/team-lead/app-sign-in-help');
+    records.unmount();
+    renderScreen(<div>page</div>, { portal: 'team-lead', path: '/team-lead/app-sign-in-help' });
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /Records/ })).toHaveClass('active');
   });
 
   it('other portals get no bottom bar', () => {

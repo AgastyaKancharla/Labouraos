@@ -1,6 +1,7 @@
 import './charts.css';
 import { useState } from 'react';
 import { formatDayMonthIST } from '../../lib/format/date';
+import { ChartTip, useChartTip } from './ChartTip';
 
 export type DayTone = 'light' | 'royal' | 'cyan' | 'orange';
 
@@ -8,6 +9,8 @@ export interface DaySeries {
   name: string;
   values: readonly number[];
   tone: DayTone;
+  /** Plain words for what the number counts, shown in the hover and tap box ("Job seekers saved that day."). */
+  meaning?: string;
 }
 
 /** A yyyy-mm-dd IST day as "23 Dec". */
@@ -38,12 +41,12 @@ const PAD_RIGHT = 6;
 
 /**
  * Vertical bars, one column per day. One or two series; the second is drawn narrower, on top of the first.
- * Plain SVG. Each day is a focusable column with a <title>; tapping or focusing it shows its line of text under
- * the chart. The numbers are also in a visually hidden table.
+ * Plain SVG. Each day is a focusable column: hovering, tapping or focusing it shows the shared ChartTip (the day, each
+ * number and what it counts) and its line of text under the chart. The numbers are also in a visually hidden table.
  */
 export function DayBars(props: {
   days: readonly string[];
-  series: readonly { name: string; values: readonly number[]; tone: DayTone }[];
+  series: readonly { name: string; values: readonly number[]; tone: DayTone; meaning?: string }[];
   format?: (value: number) => string;
   height?: number;
   label: string;
@@ -53,6 +56,7 @@ export function DayBars(props: {
   const format = props.format ?? String;
   const plotH = props.height ?? 150;
   const [picked, setPicked] = useState<number | null>(null);
+  const tip = useChartTip();
 
   const n = days.length;
   const valueAt = (s: DaySeries, i: number) => s.values[i] ?? 0;
@@ -120,17 +124,30 @@ export function DayBars(props: {
           const showLabel = (n - 1 - i) % labelStep === 0;
           const text = lineFor(i);
           let lastLabelY = Infinity;
+          const bound = tip.bind(String(i), {
+            label: `${dayLabel(day)}${isToday ? ' (today so far)' : ''}`,
+            lines: series.map((s) => ({ name: s.name, value: format(valueAt(s, i)), meaning: s.meaning })),
+          });
           return (
             <g
               key={day}
               className={picked === i ? 'cbar on' : 'cbar'}
               tabIndex={0}
               aria-label={text}
-              onClick={() => setPicked(i)}
-              onFocus={() => setPicked(i)}
-              onMouseEnter={() => setPicked(i)}
+              {...bound}
+              onClick={(e) => {
+                setPicked(i);
+                bound.onClick(e);
+              }}
+              onFocus={(e) => {
+                setPicked(i);
+                bound.onFocus(e);
+              }}
+              onMouseEnter={(e) => {
+                setPicked(i);
+                bound.onMouseEnter(e);
+              }}
             >
-              <title>{text}</title>
               <rect className="cbar-hit" x={x0} y={PAD_TOP} width={slot} height={plotH + 2} />
               {series.map((s, si) => {
                 const v = valueAt(s, i);
@@ -172,6 +189,7 @@ export function DayBars(props: {
           );
         })}
       </svg>
+      <ChartTip tip={tip.shown} />
 
       {series.length > 1 && (
         <ul className="chart-legend">

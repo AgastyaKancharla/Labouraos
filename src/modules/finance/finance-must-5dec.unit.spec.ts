@@ -98,6 +98,22 @@ describe('No-time credits on Match (S1, 5 Dec 2026)', () => {
     const where = prisma.payment.findMany.mock.calls[0][0].where;
     expect(where.createdAt.lte.toISOString()).toBe('2026-12-05T18:29:59.999Z');
     expect(res.candidates.map((c) => c.paymentId)).toEqual(['p1']);
+    expect(res.typedThisUtr).toEqual([]);
+  });
+  it('a payer who typed this UTR but paid another amount is named, never offered as a match', async () => {
+    const credit = { id: 'bc2', bankUtr: '431212008877', amountPaise: 40_000, receivedAt: at('2026-12-05T09:00:00.000Z'), source: 'finance_manual', receivedDateOnly: false, status: 'unmatched', payerName: null, payerVpaMasked: null, remark: null, returnedUtr: null };
+    const row = (over: Record<string, unknown>) => ({ id: 'p1', code: 'PAY-1', type: 'activation', amount: 49_900, expectedAmountPaise: 49_900, upiReference: 'LB1', createdAt: at('2026-12-05T08:30:00Z'), payerUtrHint: null, jobSeeker: { id: 'j', code: 'JS-00001', name: 'Ravi' }, business: null, placement: null, ...over });
+    const prisma = {
+      bankCredit: { findUnique: jest.fn().mockResolvedValue(credit) },
+      payment: { findMany: jest.fn().mockImplementation(async (args: { where: { status: unknown } }) => (args.where.status === 'pending' ? [row({ payerUtrHint: '431212008877' }), row({ id: 'p2', code: 'PAY-2' })] : [])) },
+    };
+    const service = new FinanceBooksService(prisma as never, { log: jest.fn() } as never);
+    const res = await service.matches('bc2');
+    expect(prisma.payment.findMany.mock.calls[0][0].where.OR).toContainEqual({ payerUtrHint: '431212008877' });
+    expect(res.candidates).toEqual([]);
+    expect(res.typedThisUtr).toEqual([
+      { paymentId: 'p1', paymentCode: 'PAY-1', type: 'activation', who: { code: 'JS-00001', name: 'Ravi' }, expectedPaise: 49_900, receivedPaise: 40_000 },
+    ]);
   });
 });
 

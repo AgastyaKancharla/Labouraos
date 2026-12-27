@@ -64,6 +64,9 @@ import { AttendanceService } from '../attendance/attendance.service';
 import { CallFollowThroughService } from './call-follow-through.service';
 import { CALL_TEST_OUTCOMES, CallTestOutcome, callTestModeEnabled } from './call-test-mode';
 
+/** How long a ringing caller's number is kept in memory to join TeleCMI's agent event to it, and a shown ring is remembered. */
+const TELECMI_RING_MEMORY_MS = 10 * 60 * 1000;
+
 /** A TeleCMI outgoing call still waiting for its report. */
 const TELECMI_OPEN_STATUSES = ['initiated', 'ringing', 'answered'];
 
@@ -227,6 +230,7 @@ export class CallService {
       if (report.reason === 'another app') throw new UnauthorizedException('Report for another TeleCMI app');
       return { ignored: report.reason };
     }
+    if (report.kind === 'ringing') return this.onTeleCmiRinging(report);
     if (report.kind === 'missed_inbound') {
       const result = await this.telephony.handleInboundCall({ callId: report.callId, callerPhone: report.callerPhone, timestamp: report.at });
       // Only the first report made the callback task: a repeated report sends nothing (it never throws either).
@@ -252,6 +256,37 @@ export class CallService {
       return { ignored: 'no matching TeleCMI call' };
     }
     return this.applyStatus({ ...report.event, provider: ours.provider, providerCallId: ours.providerCallId });
+  }
+
+  /** Callers of calls that are ringing now, by TeleCMI's conversation id: kept in memory for a few minutes, never saved or logged. */
+  private readonly ringingCallers = new Map<string, { phone: string; at: number }>();
+  /** Ring events already shown (call id + who), so a repeated delivery shows nothing twice. */
+  private readonly ringsShown = new Map<string, number>();
+
+  /**
+   * 26 Dec 2026: TeleCMI's live "ringing" event → the call bar shows the number (`incoming_call` on the live channel).
+   * The caller's own event (`waiting`) names the number; TeleCMI's call to an agent names the agent (linked by the
+   * conversation id). Never throws: a failure here must not turn TeleCMI's delivery into an error.
+   */
+  private async onTeleCmiRinging(report: Extract<TeleCmiReport, { kind: 'ringing' }>) {
+    if (!this.inboundRouter) return { ignored: 'no live router' };
+    try {
+      const nowMs = this.clock.now().getTime();
+      for (const [key, entry] of this.ringingCallers) if (nowMs - entry.at > TELECMI_RING_MEMORY_MS) this.ringingCallers.delete(key);
+      for (const [key, at] of this.ringsShown) if (nowMs - at > TELECMI_RING_MEMORY_MS) this.ringsShown.delete(key);
+      let phone = report.callerPhone;
+      if (phone && report.conversationId) this.ringingCallers.set(report.conversationId, { phone, at: nowMs });
+      if (!phone && report.conversationId) phone = this.ringingCallers.get(report.conversationId)?.phone ?? null;
+      if (!phone) return { ignored: 'ring of a call we have no caller for' };
+      const staffId = report.agentId ? await this.staffForTeleCmiAgent(report.agentId) : null;
+      const shownKey = `${report.callId ?? report.conversationId ?? tenDigits(phone)}|${staffId ?? '*'}`;
+      if (this.ringsShown.has(shownKey)) return { ignored: 'ring already shown' };
+      this.ringsShown.set(shownKey, nowMs);
+      return { announced: await this.inboundRouter.announceRinging(phone, staffId) };
+    } catch (error) {
+      this.logger.warn(`TeleCMI ring not shown: ${error instanceof Error ? error.message : 'unknown error'}`);
+      return { ignored: 'ring not shown' };
+    }
   }
 
   /** Hands out waiting missed calls at once (in turn). Never breaks saving the missed call. */

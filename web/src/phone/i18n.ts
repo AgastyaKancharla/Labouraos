@@ -38,7 +38,7 @@ export const phoneEn = {
   'phone.qa.back': 'Back to call',
   'phone.caller.unknown': 'Unknown caller',
   'phone.caller.unknownLast4': 'Unknown caller ••{last4}',
-  'phone.caller.unknownNumber': 'Unknown caller {number}',
+  'phone.caller.unknownNumber': 'Incoming call · {number}',
   'phone.caller.newNumber': 'New number {number}',
   'phone.caller.out': 'Outgoing call',
   'phone.caller.in': 'Incoming call',

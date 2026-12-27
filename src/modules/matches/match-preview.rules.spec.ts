@@ -105,6 +105,10 @@ describe('match preview rules', () => {
     expect(far.farAway).toBe(true);
     expect(far.ask[0]).toMatch(/^A bit far: 4\.\d km, limit 3 km$/);
     expect(previewFit(seeker({ shiftPreference: 'day' }), vacancy({ shift: 'rotational' }), policy, NOW, trades)!.ask).toEqual(['Rotational shift, is that OK?']);
+    // 25 Dec: a vacancy open to any shift fits day and night people; it used to be left out as "wrong shift".
+    for (const shiftPreference of ['day', 'night', 'rotational']) {
+      expect(previewFit(seeker({ shiftPreference }), vacancy({ shift: 'any' }), policy, NOW, trades)!.why).toContain('Any shift');
+    }
   });
 
   it('work far away with stay is asked only of people who will move', () => {

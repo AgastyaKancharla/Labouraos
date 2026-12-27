@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { portalByKey } from '../../../portals';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import PPBusiness from '../PP-Business/index';
 import PPPerson from '../PP-Person/index';
@@ -44,6 +45,7 @@ describe('Person page', () => {
     expect(within(row).getByTestId('person-call')).toBeInTheDocument();
     expect(within(row).getByTestId('person-whatsapp')).toHaveAttribute('href', expect.stringContaining('c=w1'));
     expect(within(row).getByTestId('person-ask-call-team')).toBeInTheDocument();
+    expect(await screen.findByTestId('manual-hit')).toBeInTheDocument(); // 26 Dec 2026: "Add hit" on a job seeker's page
     const list = await screen.findByTestId('timeline');
     expect(within(list).getAllByTestId(/^event-/).map((e) => e.getAttribute('data-testid'))).toEqual(['event-call_request', 'event-link', 'event-payment', 'event-message', 'event-call', 'event-missed']);
     expect(within(list).getByText('Consent link sent by Asha Rao')).toBeInTheDocument();
@@ -109,6 +111,20 @@ describe('Person page', () => {
     expect(screen.getByTestId('event-payment')).toHaveTextContent('₹499');
     expect(screen.getByTestId('open-full-profile')).toHaveAttribute('href', expect.stringContaining('/ceo/job-seekers/js1'));
   });
+
+  it('App sign-in help is a button for the CEO, Manager and Team Lead, with no number in its address; a call agent has none', async () => {
+    const stuck = { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
+    const cases = [['ceo', 'ceo'], ['manager', 'manager'], ['team_lead', 'team-lead'], ['call_agent', 'call-agent']] as const;
+    for (const [role, portal] of cases) {
+      mockApi({ 'GET /person-timeline/job-seekers/js1': page(), 'GET /profile-stuck': stuck });
+      signInAs(role);
+      const view = renderScreen(<PPPerson />, { portal, path: `/${portal}/person/js1`, route: `/${portal}/person/:id` });
+      await screen.findByTestId('person-buttons');
+      if (role === 'call_agent') expect(screen.queryByTestId('person-app-sign-in')).toBeNull();
+      else expect(screen.getByTestId('person-app-sign-in')).toHaveAttribute('href', `/${portal}/app-sign-in-help`);
+      view.unmount();
+    }
+  });
 });
 
 describe('Business page', () => {
@@ -126,6 +142,7 @@ describe('Business page', () => {
     expect(await screen.findByTestId('person-send-business-link')).toBeInTheDocument();
     expect(screen.getByTestId('person-copy-business-link')).toBeInTheDocument();
     expect(screen.getByTestId('open-full-profile')).toHaveAttribute('href', expect.stringContaining('/call-agent/people/b1'));
+    expect(screen.queryByTestId('manual-hit')).toBeNull(); // no hit button on a business
   });
 });
 
@@ -149,5 +166,45 @@ describe('Timeline wording', () => {
     expect(lineOf({ kind: 'message', id: 'a', at: '2026-12-22T06:00:00Z', direction: 'out', by: 'bot', staffName: null, text: 'Name?', templateName: null, media: null, status: 'failed', failed: true })).toMatchObject({ title: 'Bot: Name?', detail: 'not delivered', tone: 'bad' });
     expect(lineOf({ kind: 'call', id: 'a', at: '2026-12-22T06:00:00Z', direction: 'in', answered: false, durationSec: 0, staffName: null, recording: false, outcome: null, ownPhone: false }).title).toBe('Incoming call: not answered');
     expect(lineOf({ kind: 'link', id: 'a', at: '2026-12-22T06:00:00Z', purpose: 'registration', label: '₹99 payment link', staffName: null, copied: false, state: 'opened', opened: true, openedAt: null, finished: false, finishedAt: null })).toMatchObject({ title: '₹99 payment link sent (automatic)', detail: 'opened, not finished', tone: 'warn' });
+  });
+});
+
+describe('Delete profile on the person and business pages', () => {
+  const stuck = { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
+
+  it('the CEO and Manager get "Delete profile", a call agent and Team Lead get "Ask to delete", in the row of buttons', async () => {
+    for (const [role, portal, label] of [['ceo', 'ceo', 'Delete profile'], ['manager', 'manager', 'Delete profile'], ['call_agent', 'call-agent', 'Ask to delete'], ['team_lead', 'team-lead', 'Ask to delete']] as const) {
+      mockApi({ 'GET /person-timeline/job-seekers/js1': page(), 'GET /profile-stuck': stuck });
+      signInAs(role);
+      const view = renderScreen(<PPPerson />, { portal, path: `/${portal}/person/js1`, route: `/${portal}/person/:id` });
+      const row = await screen.findByTestId('person-buttons');
+      expect(within(row).getByRole('button', { name: label })).toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it('a business page has it too, with the business code', async () => {
+    mockApi({
+      'GET /person-timeline/businesses/b1': page({ header: header({ kind: 'business', id: 'b1', code: 'BZ-00031', name: 'Sri Sai Tea Stall', chat: null }) }),
+      'GET /profile-stuck': { ...stuck, kind: 'business', id: 'b1', code: 'BZ-00031' },
+      'GET /businesses/b1/journey': { businessId: 'b1', active: false, done: true, current: null, index: 0, total: 0, ownerIsOn: '', stepLabel: '', canResend: false, linkState: 'none', linkSentAt: null, coveredVacancyIds: [], hidesFirstHireLink: false, steps: [] },
+    });
+    signInAs('ceo');
+    renderScreen(<PPBusiness />, { portal: 'ceo', path: '/ceo/business-page/b1', route: '/ceo/business-page/:id' });
+    const row = await screen.findByTestId('person-buttons');
+    await userEvent.click(within(row).getByRole('button', { name: 'Delete profile' }));
+    expect(await screen.findByLabelText('Type BZ-00031 to confirm')).toBeInTheDocument();
+  });
+
+  it('HR, Finance and Quality have no customer profile page at all, so there is no button for them; a number nobody registered has nothing to delete', async () => {
+    for (const key of ['hr', 'finance', 'quality'] as const) {
+      const ids = portalByKey(key).screens.map((x) => x.id);
+      for (const id of ['PP-Person', 'PP-Business', 'C-JobSeeker', 'C-Business', 'CA04-Profile']) expect(ids).not.toContain(id);
+    }
+    mockApi({ 'GET /person-timeline/phone': page({ header: header({ kind: 'phone', id: null, code: null, name: null, stage: null, owner: null, chat: null, details: [], registeredAs: null }), events: [] }) });
+    signInAs('ceo');
+    renderScreen(<PPPhone />, { portal: 'ceo', path: '/ceo/caller?phone=%2B919876543210', route: '/ceo/caller' });
+    await screen.findByTestId('person-buttons');
+    expect(screen.queryByRole('button', { name: /Delete profile|Ask to delete/ })).toBeNull();
   });
 });

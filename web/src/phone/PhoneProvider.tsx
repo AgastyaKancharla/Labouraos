@@ -87,9 +87,10 @@ export interface PhoneActions {
   dismissEnded(): void;
 }
 
-/** What the server tells the console about a call that is ringing: never the full number. */
+/** What the server tells the console about a call that is ringing (the number as office staff may see it, 17 Dec 2026). */
 export interface IncomingHint {
-  callbackTaskId: string;
+  /** Null while the call is only ringing (26 Dec 2026: TeleCMI's live event has no callback task yet). */
+  callbackTaskId: string | null;
   known: boolean;
   name: string | null;
   code: string | null;
@@ -447,7 +448,7 @@ export function PhoneProvider({
       noteIncoming: (hint) => {
         hintRef.current = { hint, at: Date.now() };
         // The ring may already be on: add who it is to the incoming call (never to a call this tab placed).
-        setCallContext((c) => (c && c.direction === 'inbound' ? { ...c, callbackTaskId: hint.callbackTaskId, subject: subjectFromHint(hint) } : c));
+        setCallContext((c) => (c && c.direction === 'inbound' ? { ...c, callbackTaskId: hint.callbackTaskId ?? c.callbackTaskId, subject: subjectFromHint(hint) } : c));
       },
       dismissEnded: () => setEndedCall(null),
     };

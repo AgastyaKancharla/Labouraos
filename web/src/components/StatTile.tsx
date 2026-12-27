@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { CountsLine } from '../screens/ceo/_kit/CountsLine';
 
 /**
  * The `.stat` tile used across the portal screens: a short coloured bar, a
@@ -26,6 +27,8 @@ export interface StatTileProps {
   tone?: StatTone;
   /** Extra line under the label ("team avg 21"). */
   detail?: ReactNode;
+  /** The grey "what this counts" line, one plain sentence (27 Dec 2026). Every number tile on the CEO screens carries one. */
+  counts?: ReactNode;
   /** Makes the whole tile a link to the list behind the number. */
   to?: string;
   /** Makes the whole tile a button, e.g. one that sets the list's filter to the rows behind the number. */
@@ -35,7 +38,7 @@ export interface StatTileProps {
   loading?: boolean;
 }
 
-export function StatTile({ label, value, tone = 'royal', detail, to, onClick, active, loading }: StatTileProps) {
+export function StatTile({ label, value, tone = 'royal', detail, counts, to, onClick, active, loading }: StatTileProps) {
   const t = TONE[tone];
   const body = (
     <>
@@ -47,6 +50,7 @@ export function StatTile({ label, value, tone = 'royal', detail, to, onClick, ac
       )}
       <span className="lb-stat__label">{label}</span>
       {detail && <span className="lb-stat__detail">{detail}</span>}
+      <CountsLine>{counts}</CountsLine>
     </>
   );
   const style = t.border ? { borderColor: t.border } : undefined;

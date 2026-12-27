@@ -104,6 +104,11 @@ describe('CustomerJourneyService', () => {
       expect(b).toMatchObject({ kind: 'interview_booked', businessName: null, address: null, interviewType: 'in_person' });
     });
 
+    it('an interview fixed in the app names the business at once, before any message went out', async () => {
+      const { service } = setup({ interviews: [interview({ id: 'iv-1', status: 'confirmed', businessDetailsSentAt: null, candidateRespondedAt: NOW, suitabilitySnapshot: { source: 'laboura_app' } })] });
+      expect((await service.journey('acc-1', 'p-1')).entries[0]).toMatchObject({ kind: 'interview_booked', businessName: 'Sri Sai Tea Stall', address: '12, 8th Phase' });
+    });
+
     it('declined / no reply / no-show carry the hit (a reversed hit does not count); declined never names the business', async () => {
       const { service } = setup({
         interviews: [

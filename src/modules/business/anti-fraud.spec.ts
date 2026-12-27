@@ -156,6 +156,8 @@ describe('Phase 4 Task 4: Anti-Fraud Controls on Business Visits', () => {
     // Check audit log for flags
     const auditLogs = await prisma.auditLog.findMany({
       where: { entityCode: res.body.code, action: 'business.created' },
+      // Another test file may have made, and removed, a business with the same code: its log stays.
+      orderBy: { createdAt: 'desc' },
     });
     expect(auditLogs.length).toBeGreaterThan(0);
     const afterData = auditLogs[0].after as { flags?: string[] };

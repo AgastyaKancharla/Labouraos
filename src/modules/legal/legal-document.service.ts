@@ -1,6 +1,7 @@
 import type { TickProof } from '../../common/page-gate/page-gate.service';
 import { Injectable, Optional } from '@nestjs/common';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { APP_INTERVIEWS_SWITCH } from '../../common/runtime-switch/runtime-switch.keys';
 import type { BusinessPlanKey, JobSeekerPaymentKind } from './content/two-part-terms.en';
 import { Prisma, PricingPolicy } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -70,6 +71,10 @@ export function legalNumbersFrom(policy: PricingPolicy): LegalNumbers {
     noBypassPenaltyPercent: policy.noBypassPenaltyPercent,
     referralPayoutPaise: policy.referralPayoutPaise,
     payoutDetailsCoolingHours: policy.payoutDetailsCoolingHours,
+    appSeekerInterviews: policy.appSeekerInterviews,
+    appSeekerPayHours: policy.appSeekerPayHours,
+    appFullPlanPeople: policy.appFullPlanPeople,
+    appFreeRebookings: policy.appFreeRebookings,
   };
 }
 
@@ -150,6 +155,11 @@ export class LegalDocumentService {
     }
   }
 
+  /** Switch app_interviews. A switch that cannot be read counts as off: the text stays as before. */
+  async appInterviewsOn(): Promise<boolean> {
+    return this.switches ? this.switches.isOn(APP_INTERVIEWS_SWITCH).catch(() => false) : false;
+  }
+
   async company(): Promise<LegalCompanyDetails> {
     return legalCompanyFrom(await this.pricing.current());
   }
@@ -186,9 +196,12 @@ export class LegalDocumentService {
     numbers: Partial<LegalNumbers> = {},
     policyRead?: Parameters<typeof legalNumbersFrom>[0] & Parameters<typeof legalCompanyFrom>[0],
     /** Switch terms_two_part: the link's payment kind (job seeker) or plan (business), which puts the box in the text. Ignored while the switch is off. */
-    boxFor: { payment?: JobSeekerPaymentKind; plan?: BusinessPlanKey } = {},
+    boxFor: { payment?: JobSeekerPaymentKind; plan?: BusinessPlanKey; /** Shown or accepted inside the Laboura app: the paid-interviews wording while `app_interviews` is on. */ app?: boolean } = {},
   ): Promise<RenderedLegalDocument> {
     const policy = policyRead ?? (await this.pricing.current());
+    if (boxFor.app && (await this.appInterviewsOn())) {
+      return renderLegalDocument(key, language, { ...legalNumbersFrom(policy), ...numbers }, legalCompanyFrom(policy), { twoPart: false, app: true });
+    }
     const twoPart = await this.twoPartOn();
     return renderLegalDocument(
       key, language, { ...legalNumbersFrom(policy), ...numbers }, legalCompanyFrom(policy),
@@ -197,8 +210,8 @@ export class LegalDocumentService {
   }
 
   /** The document plus, for job seekers and partners, the itemised ticks (consent-notices.ts). */
-  async publicDocument(key: LegalDocumentKey, language: LegalLanguage) {
-    const rendered = await this.render(key, language);
+  async publicDocument(key: LegalDocumentKey, language: LegalLanguage, app = false) {
+    const rendered = await this.render(key, language, {}, undefined, { app });
     return {
       key: rendered.key,
       version: rendered.version,
@@ -211,7 +224,9 @@ export class LegalDocumentService {
       noticeVersion: key === 'job_seeker_terms' ? DEFAULT_NOTICE_VERSION : null,
       /** Notice 1.3 (rev 211): the line shown above the job seeker's ticks, word for word. */
       consentNotice: key === 'job_seeker_terms' ? GUARANTEE_START_NOTICE : null,
-      consents: consentTicks(key, language),
+      consents: consentTicks(key, language, app && (await this.appInterviewsOn())),
+      /** Business sign-up in the app: what Laboura may use, asked apart from the agreement and stored with these words. */
+      ...(key === 'business_agreement' && app ? { signupPermissions: BUSINESS_SIGNUP_PERMISSIONS, signupNoticeVersion: BUSINESS_SIGNUP_NOTICE_VERSION } : {}),
     };
   }
 
@@ -289,7 +304,7 @@ export class LegalDocumentService {
 }
 
 /** The ticks a document asks for, in the person's language, from consent-notices.ts. */
-export function consentTicks(key: LegalDocumentKey, language: LegalLanguage) {
+export function consentTicks(key: LegalDocumentKey, language: LegalLanguage, app = false) {
   const purposes: { purpose: string; required: boolean }[] =
     key === 'job_seeker_terms'
       ? JOB_SEEKER_CONSENT_PURPOSES.map((purpose) => ({ purpose, required: (JOB_SEEKER_REQUIRED_CONSENT_PURPOSES as readonly string[]).includes(purpose) }))
@@ -304,7 +319,7 @@ export function consentTicks(key: LegalDocumentKey, language: LegalLanguage) {
             { purpose: 'agreement_authority', required: true },
             { purpose: 'call_recording', required: true },
           ];
-  const notices = key === 'job_seeker_terms' ? CONSENT_NOTICES : key === 'referral_terms' ? REFERRAL_CONSENT_NOTICES : BUSINESS_CONSENT_NOTICES;
+  const notices = key === 'job_seeker_terms' ? CONSENT_NOTICES : key === 'referral_terms' ? REFERRAL_CONSENT_NOTICES : app ? BUSINESS_APP_CONSENT_NOTICES : BUSINESS_CONSENT_NOTICES;
   return purposes.map((p) => ({ ...p, title: notices[p.purpose][language].title, description: notices[p.purpose][language].description, withdrawal: notices[p.purpose][language].withdrawal ?? null }));
 }
 
@@ -320,6 +335,26 @@ export const REFERRAL_CONSENT_NOTICES: Record<string, Notice> = {
   },
   aadhaar_verification: {
     en: { title: 'ID check and selfie', description: 'I consent to Laboura checking my ID (Aadhaar Secure QR or another ID) and taking a live selfie, keeping only what clause 9.2 lists.' },
+  },
+};
+
+/** The business's sign-up in the Laboura app (27 Dec 2026): the agreement and the use of data are asked apart. */
+export const BUSINESS_SIGNUP_NOTICE_VERSION = 'app-1.0';
+export const BUSINESS_SIGNUP_PERMISSIONS = [
+  { purpose: 'business_matching', required: true, title: 'Use my details', description: 'Laboura may use my business details, my name and my mobile number to find people who fit, fix interviews and take payments.' },
+  { purpose: 'business_profile_sharing', required: true, title: 'Show my business', description: 'Laboura may show my kind of business and area to job seekers. They see the name, the address and who to ask for only after an interview is fixed. They never see my number.' },
+] as const;
+
+/** The same ticks as below, in the words of an owner who agrees inside the app. */
+export const BUSINESS_APP_CONSENT_NOTICES: Record<string, Notice> = {
+  agreement_terms: {
+    en: { title: 'I agree to the Business Hiring Agreement', description: 'I had the chance to read all of it, with the two ways to pay, the replacement rules and the no-bypass rule.' },
+  },
+  agreement_authority: {
+    en: { title: 'I am the owner', description: 'I own this business, or I have the right to agree for it.' },
+  },
+  call_recording: {
+    en: { title: 'Record my calls', description: 'Laboura may record my calls with Laboura, and the calls it connects with workers, to check quality and settle complaints.' },
   },
 };
 

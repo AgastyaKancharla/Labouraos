@@ -8,6 +8,7 @@ const bypassLogger = new Logger('BypassChargeTotals');
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
+import { bankNotLinked } from './bank-not-linked';
 import { evaluatePlacementRefundEligibility } from '../placement/placement-refund-eligibility';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import {
@@ -44,7 +45,7 @@ export interface MoneyTotals {
  * no-bypass charges the CEO raises (invoiced like a fee). The books, FN-Tax
  * and the money-in figures all count the same kinds.
  */
-export const MONEY_IN_TYPES = ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'];
+export const MONEY_IN_TYPES = ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'];
 export { isFeePaymentType };
 
 /**
@@ -105,6 +106,8 @@ export function isFirstHireMoney(p: { type: string; placement?: { firstHirePlan?
  * Payments from before these invoices existed fall back to the placement's GST.
  */
 export function receivedGstPaise(p: PaymentWithPlacement): number {
+  // A position bought in the Laboura app: the GST on its own invoice.
+  if (p.type === 'position_fee') return p.invoiceGstPaise ?? 0;
   if (isFirstHireMoney(p)) {
     if (p.type === 'first_hire_fee') return p.invoiceGstPaise ?? 0;
     if (p.type === 'guarantee_upgrade') return p.invoiceGstPaise ?? Math.min(p.amount, p.placement?.gstAmount ?? 0);
@@ -243,7 +246,7 @@ export class CeoMoneyService {
           : []),
       ],
     };
-    const [total, payments, totals, unmatched, unmatchedCount, mismatches, duplicates, unpaid, setAside] = await Promise.all([
+    const [total, payments, totals, unmatched, notLinked, mismatches, duplicates, unpaid, setAside] = await Promise.all([
       this.prisma.payment.count({ where }),
       this.prisma.payment.findMany({
         where,
@@ -258,8 +261,9 @@ export class CeoMoneyService {
       }),
       this.totals(range),
       this.prisma.bankCredit.findMany({ where: { status: 'unmatched' }, orderBy: { receivedAt: 'desc' }, take: 50 }),
-      // The tile counts every unmatched credit; the list under it shows the latest 50 (screen test 4 Dec).
-      this.prisma.bankCredit.count({ where: { status: 'unmatched' } }),
+      // The tile counts every unmatched credit; the list under it shows the latest 50 (screen test 4 Dec). One count and one rupee
+      // figure, the same ones Home and Finance's Money today show (27 Dec 2026).
+      bankNotLinked(this.prisma),
       this.prisma.reviewFlag.count({ where: { kind: 'payment_mismatch', status: 'open' } }),
       this.prisma.payment.count({ where: { type: 'duplicate_refund', status: { in: ['pending', 'approved'] } } }),
       this.prisma.placement.findMany({
@@ -295,7 +299,8 @@ export class CeoMoneyService {
       summary: {
         receivedInclGstPaise: totals.receivedInclGstPaise,
         matched: total,
-        unmatchedCredits: unmatchedCount,
+        unmatchedCredits: notLinked.count,
+        unmatchedPaise: notLinked.paise,
         amountMismatches: mismatches,
         duplicatesToRefund: duplicates,
       },
@@ -506,7 +511,7 @@ export class CeoMoneyService {
           totalPaise: feePaise + gstPaise,
           paidAt: (p.confirmedAt ?? p.paidAt)?.toISOString() ?? null,
           status: p.type === 'first_hire_fee' && p.business && firstHireRefunded.has(p.business.id) ? ('refunded' as const) : ('paid' as const),
-          what: p.type === 'guarantee_upgrade' ? 'Guarantee added' : '₹499 first hire',
+          what: p.type === 'guarantee_upgrade' ? 'Guarantee added' : p.type === 'position_fee' ? 'Position fee (app)' : '₹499 first hire',
         };
       })
       .filter((r) => !s || [r.invoiceCode, r.business.name, r.gstin].some((x) => x?.toLowerCase().includes(s)));

@@ -371,7 +371,7 @@ export interface FollowUpDetail extends Omit<FollowUpRow, 'answer' | 'missed'> {
   introducedBusinesses: Array<{ businessId: string; name: string; introducedAt: string; result: string | null; resultAt: string | null; feePaid: boolean }>;
   /** 4 Dec 2026: a time-change request — the interview to change (Change time / Cancel close the task). */
   interviewId?: string | null;
-  /** The request's words (time-change tasks). */
+  /** The request's words (time-change tasks), or the vacancy code and trade ("both said Interested" tasks). */
   note?: string | null;
 }
 

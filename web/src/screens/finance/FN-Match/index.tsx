@@ -11,6 +11,8 @@ import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/forma
 import { formatINR } from '../../../lib/format/money';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { periodFor, periodToUtcRange } from '../../../lib/period';
+import { useNow } from '../../../lib/useNow';
 import { FormAction } from '../_kit/kit';
 import { ReturnMoney } from '../_kit/ReturnMoney';
 import { SetAside } from '../_kit/statement';
@@ -50,9 +52,19 @@ interface PaidOutside {
   recordedAt: string;
   amountPaise: number;
 }
+/** The payer typed this credit's UTR, but paid another amount than was asked. */
+interface TypedUtr {
+  paymentId: string;
+  paymentCode: string;
+  type: string;
+  who: { code: string; name: string } | null;
+  expectedPaise: number;
+  receivedPaise: number;
+}
 interface Response {
   credit: { id: string; utr: string; voidReason?: string | null; amountPaise: number; at: string; payerName: string | null; payerVpaMasked: string | null; remark: string | null; status: string; returnedUtr: string | null };
   candidates: Candidate[];
+  typedThisUtr?: TypedUtr[];
   paidOutside?: PaidOutside[];
 }
 
@@ -84,7 +96,7 @@ function LinkPaidOutsideButton({ p, creditId, onDone }: { p: PaidOutside; credit
 
 const CREDIT_STATUS_WORDS: Record<string, string> = { matched: 'matched', returned: 'returned to the payer', ignored: "set aside (not Laboura's)" };
 
-const TYPE: Record<string, string> = { placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee · balance' };
+const TYPE: Record<string, string> = { placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', position_fee: 'Position fee (Laboura app)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee · balance' };
 
 function MatchButton({ c, creditId, onDone }: { c: Candidate; creditId: string; onDone: () => void }) {
   if (c.shortByPaise > 0) {
@@ -117,6 +129,80 @@ function MatchButton({ c, creditId, onDone }: { c: Candidate; creditId: string; 
       }}
       success={`Matched to ${c.paymentCode}`}
     />
+  );
+}
+
+interface UnlinkedRow {
+  id: string;
+  kind: 'bank_credit' | 'card';
+  at: string;
+  utr: string | null;
+  payerName: string | null;
+  payerVpaMasked: string | null;
+  remark: string | null;
+  receivedPaise: number;
+  status: string;
+}
+
+/** Statuses of a bank credit that is not linked to anybody (money in, FN-MoneyIn): not matched, short, wrong amount. */
+const UNLINKED = ['not_matched', 'less', 'wrong_amount'];
+
+/**
+ * "Bank money not linked yet" (owner, 27 Dec 2026): the Money today tile opens here. Every bank credit Finance typed in that is not
+ * tied to a person or business yet, every day (Money in lists them whatever the period), each with its own Match button.
+ */
+function UnlinkedCredits() {
+  const to = useScreenPath();
+  const now = useNow(60_000);
+  const query = useQuery({
+    queryKey: ['finance', 'money-in', 'unlinked'],
+    queryFn: () => api.get<{ rows: UnlinkedRow[] }>('/finance/money-in', { query: periodToUtcRange(periodFor('month', now)) }),
+  });
+  const rows = (query.data?.rows ?? []).filter((r) => r.kind === 'bank_credit' && UNLINKED.includes(r.status));
+  const total = rows.reduce((sum, r) => sum + r.receivedPaise, 0);
+  const columns: Column<UnlinkedRow>[] = [
+    { key: 'when', header: 'Received', cell: (r) => formatDateTimeIST(r.at), sortValue: (r) => r.at, csv: (r) => r.at },
+    { key: 'from', header: 'From', cell: (r) => (r.payerName ? `${r.payerName}${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}` : `Unknown UPI ID${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}`), csv: (r) => r.payerName },
+    { key: 'utr', header: 'UTR', cell: (r) => r.utr ?? '—', hideOnPhone: true, csv: (r) => r.utr },
+    { key: 'note', header: 'Note', cell: (r) => r.remark ?? 'No reference in the note', hideOnPhone: true, csv: (r) => r.remark },
+    { key: 'amount', header: 'Amount', align: 'right', cell: (r) => formatINR(r.receivedPaise), sortValue: (r) => r.receivedPaise, csv: (r) => r.receivedPaise / 100 },
+    {
+      key: 'match',
+      header: '',
+      align: 'right',
+      cell: (r) => (
+        <ButtonLink size="compact" to={`${to('FN-Match')}?credit=${encodeURIComponent(r.id)}`}>
+          Match
+        </ButtonLink>
+      ),
+    },
+  ];
+  return (
+    <>
+      <div className="rule" style={{ borderLeftColor: 'var(--gold-raw)', fontSize: 13 }} data-testid="unlinked-total">
+        {query.data ? (
+          <>
+            <strong>Bank money not linked yet: {formatINR(total)}</strong> in {rows.length} bank credit{rows.length === 1 ? '' : 's'}, every day. It is real money in the bank, but it is not in Revenue until each credit is matched to a person or business.
+          </>
+        ) : (
+          'Bank money not linked yet'
+        )}
+      </div>
+      <Card flush>
+        <DataTable
+          columns={columns}
+          rows={query.data ? rows : undefined}
+          rowKey={(r) => r.id}
+          caption="Bank money not linked yet"
+          loading={query.isPending}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          pageSize={50}
+          emptyTitle="Every bank credit is linked."
+        />
+      </Card>
+      <ButtonLink to={`${to('FN-MoneyIn')}?status=not_matched`}>See credits not matched in Money in</ButtonLink>
+    </>
   );
 }
 
@@ -173,10 +259,7 @@ export default function MatchPayment() {
     return (
       <div className="lb-page">
         <TopBar icon="moneyIn" iconTone="cyan" back={back} title="Match a payment" subtitle="Find what an unclaimed bank credit was for." showSearch={false} />
-        <Card>
-          <EmptyState emoji="🔎" title="Choose a bank credit to match.">Open Money in and press Match on a credit nobody claimed.</EmptyState>
-          <ButtonLink to={`${to('FN-MoneyIn')}?status=not_matched`}>See credits not matched</ButtonLink>
-        </Card>
+        <UnlinkedCredits />
       </div>
     );
   }
@@ -217,6 +300,15 @@ export default function MatchPayment() {
               <Card icon="bank" tone="royal" title="Possible matches" flush>
                 <DataTable columns={columns} rows={d.candidates} rowKey={(c) => c.paymentId} caption="Possible matches" pageSize={10} emptyTitle="No waiting payment has this amount." />
               </Card>
+              {d.typedThisUtr && d.typedThisUtr.length > 0 && (
+                <Card icon="flags" tone="orange" title="Paid a different amount">
+                  {d.typedThisUtr.map((p) => (
+                    <p key={p.paymentId} style={{ marginTop: 0 }}>
+                      <strong>{p.who ? `${p.who.code} · ${p.who.name}` : p.paymentCode}</strong> typed this UTR for {TYPE[p.type] ?? p.type} ({p.paymentCode}): asked {formatINR(p.expectedPaise)}, received {formatINR(p.receivedPaise)}. A different amount is never matched. Return the money below and have the person called, so they pay the right amount.
+                    </p>
+                  ))}
+                </Card>
+              )}
               {d.paidOutside && d.paidOutside.length > 0 && (
                 <Card icon="bank" tone="royal" title="Already recorded as paid outside the app" flush>
                   <p style={{ margin: '0 16px 8px' }}>A ₹499 recorded by hand that went into the bank: link this credit to it. It is already counted once as money in.</p>

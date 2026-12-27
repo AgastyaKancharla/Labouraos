@@ -24,6 +24,11 @@ describe('Laboura Field follow-up: a time-change request', () => {
     expect(view).toEqual(expect.objectContaining({ kind: 'interview_time_change', kindLabel: 'Change the interview time', answers: ['no_change_needed'], note: 'Any day after 2 PM', relatedId: 'iv-1' }));
   });
 
+  it('a "both said Interested" task (Laboura app) offers its two answers and shows the vacancy code and trade', async () => {
+    const view = await make({ ...base, kind: 'mutual_interest', relatedType: 'vacancy', relatedId: 'vac-1', notes: 'VC-00001, Cook' }).followUp({ sub: 'fa-1' } as never, 't-1');
+    expect(view).toEqual(expect.objectContaining({ kindLabel: 'Both said Interested: call both and fix the interview', answers: ['interview_booked', 'not_going_ahead'], note: 'VC-00001, Cook' }));
+  });
+
   it('other follow-ups keep their answers and never show a note', async () => {
     const view = await make({ ...base, kind: 'not_selected_day_30', notes: 'private' }).followUp({ sub: 'fa-1' } as never, 't-1');
     expect(view.answers).toEqual(['working_at_introduced_business', 'working_elsewhere', 'not_working']);

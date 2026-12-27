@@ -15,6 +15,9 @@ export interface ScopedProfile {
   referralId: string | null;
 }
 
+/** Links that rest on the account's mobile: `staff_confirmed` too, where a staff member connected the records that carry it. */
+const PHONE_BOUND_LINKS: string[] = ['phone_match', 'self_registered', 'staff_confirmed'];
+
 /**
  * "My own records only" (customer app proposal 7.6, 8.1). Every customer route
  * that touches a job seeker, business or partner goes through `profile()`: the
@@ -46,7 +49,7 @@ export class CustomerScopeService {
   }
 
   /**
-   * A profile that rests on a mobile (linked by phone, or self-registered) stays
+   * A profile that rests on a mobile (linked by phone, by staff on a call, or self-registered) stays
    * only while the record still carries the account's verified mobile and is
    * not anonymised. Otherwise it is revoked (security review M1): an agent who
    * corrects a phone number, or anonymisation, cuts the app's access at once.
@@ -71,7 +74,7 @@ export class CustomerScopeService {
     for (const row of rows) {
       const record = row.jobSeeker ?? row.referral ?? row.business;
       const anonymised = Boolean(record?.anonymisedAt);
-      const phoneBound = row.linkedVia === 'phone_match' || row.linkedVia === 'self_registered';
+      const phoneBound = PHONE_BOUND_LINKS.includes(row.linkedVia);
       const recordPhone = row.branch ? row.branch.contactPersonPhone : record?.phone;
       const ok = !anonymised && (!phoneBound || (mine.length === 10 && digits(recordPhone) === mine));
       if (ok) valid.add(row.id);

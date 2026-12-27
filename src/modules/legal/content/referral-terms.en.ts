@@ -123,7 +123,7 @@ export const REFERRAL_TERMS_EN: LegalDocumentSource = {
 
 9.5 **Who we share it with:** Laboura's service providers (hosting, calling, SMS and WhatsApp, our bank or payout provider), only on our instructions; and the police or authorities only on a lawful request. People you refer never see your payout details.
 
-9.6 **Where:** on servers in **Singapore**.
+9.6 **Where:** on servers in **India (Mumbai)**. Some of our service providers (for example WhatsApp, app notifications, and Anthropic for the assistant on the app's Contact page, if you say yes to it) work outside India.
 
 9.7 **How long:** your partner profile is kept while active plus **23 months** after your last activity, then **anonymised**. Call recordings are kept **1 year**, or until a dispute is closed. Payout and tax records are kept about **8 years**.
 

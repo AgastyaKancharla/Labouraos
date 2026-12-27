@@ -16,6 +16,7 @@ import { ZONE_ADDRESS_FIELDS, zoneForBusiness } from '../trade/minimum-wage';
 import { INDIVIDUAL_ROLES } from '../referral/referral.service';
 import { CustomerDetailChangeService, IdentityField, matchesIdCheck } from './customer-detail-change.service';
 import { normalisePreferredAreas } from '../job-seeker/preferred-areas';
+import { shopAddressFrom } from '../business/shop-address';
 
 /**
  * Why a field cannot be changed in the app (owner, 6 Dec 2026; 7 Dec 2026 for the job seeker and partner):
@@ -688,6 +689,16 @@ export class CustomerProfileDetailsService {
         landmark: pick('landmark', cur.landmark as string | null),
       }).zone;
     }
+    // The one-line address made from the parts follows them; one that somebody wrote by hand stays.
+    const oldParts = { shopNumber: cur.shopNumber as string | null, street: cur.street as string | null, landmark: cur.landmark as string | null, locality: cur.locality as string | null, pincode: cur.pincode as string | null };
+    const madeFromParts = !cur.address || cur.address === shopAddressFrom(oldParts);
+    const lineAddress = has('address') || !madeFromParts ? pick('address', cur.address as string | null) : shopAddressFrom({
+      shopNumber: pick('shopNumber', oldParts.shopNumber),
+      street: pick('street', oldParts.street),
+      landmark: pick('landmark', oldParts.landmark),
+      locality: pick('locality', oldParts.locality),
+      pincode: pick('pincode', oldParts.pincode),
+    });
     const businessType = pick('businessType', cur.businessType as string | null);
     await this.prisma.business.update({
       where: { id },
@@ -705,7 +716,7 @@ export class CustomerProfileDetailsService {
         pincode: pick('pincode', cur.pincode as string | null),
         latitude: pick('latitude', cur.latitude as number | null),
         longitude: pick('longitude', cur.longitude as number | null),
-        address: pick('address', cur.address as string | null),
+        address: lineAddress,
         openingTime: pick('openingTime', cur.openingTime as string | null),
         closingTime: pick('closingTime', cur.closingTime as string | null),
         workingDays: pick('workingDays', cur.workingDays as string[]),

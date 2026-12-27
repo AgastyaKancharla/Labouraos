@@ -78,7 +78,7 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
     const purpose = options?.purpose ?? 'job_seeker';
     // 3 Dec 2026: the store reviewers' number gets the fixed review code, sent nowhere (store-review-login.ts).
     const review = storeReviewLogin();
-    if (review && tenDigits(phone) === review.phone10) return this.sendStoreReview(phone, purpose, review.code);
+    if (review && review.phones.includes(tenDigits(phone))) return this.sendStoreReview(phone, purpose, review.code);
     if (options?.requestId?.startsWith(WHATSAPP_OTP_PREFIX)) {
       return this.resend(options.requestId, phone, purpose, options.channel);
     }

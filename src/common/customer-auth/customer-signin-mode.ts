@@ -1,3 +1,5 @@
+import { APP_SIGNUP_CODE_SWITCH } from '../runtime-switch/runtime-switch.keys';
+
 /**
  * How customers sign in (owner, 10 Dec 2026): `pin` while WhatsApp codes are not
  * approved by Meta (mobile number, then a 4-digit PIN the person sets; no code),
@@ -28,4 +30,25 @@ export function customerPhoneUsable(
   if (!account?.phone) return false;
   if (account.phoneVerifiedAt) return true;
   return pinSignInOn(env) && Boolean(account.pinSetAt);
+}
+
+/** The account's mobile was proven by a code. A number that only has a PIN is not proven. */
+export function customerPhoneProven(account: { phone?: string | null; phoneVerifiedAt?: Date | null } | null | undefined): boolean {
+  return Boolean(account?.phone && account.phoneVerifiedAt);
+}
+
+/**
+ * CustomerIdentity.provider of a number a Team Lead, Manager or the CEO checked on a call: the person set the PIN in
+ * the 30 minutes staff opened, so no code is asked for (people without WhatsApp). It is no way to sign in, and it
+ * does not count as proven by a code.
+ */
+export const STAFF_CHECKED_IDENTITY = 'staff_call';
+
+/**
+ * PIN sign-in asks for a WhatsApp code once, before the PIN is set (CEO switch app_signup_code, off by default).
+ * Never in `otp` mode, where every sign-in is a code already. A failed read throws: it is not taken as "off",
+ * which would let anyone set a PIN on any number.
+ */
+export async function signupCodeOn(switches: { isOn(key: string): Promise<boolean> } | undefined): Promise<boolean> {
+  return pinSignInOn() && Boolean(switches) && (await switches!.isOn(APP_SIGNUP_CODE_SWITCH));
 }

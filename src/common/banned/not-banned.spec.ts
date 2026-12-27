@@ -55,6 +55,8 @@ function sources(dir: string, out: string[] = []): string[] {
  * or add it with a one-line reason in the PR.
  */
 const REVIEWED_WITHOUT_HELPER = new Set<string>([
+  // Only the ids of the store reviewers' own two records (storeReview), to close what they leave behind; nobody is listed.
+  'modules/app-meeting/app-meeting.service.ts',
   'common/banned/banned-callers.ts',
   'common/banned/banned-ids.ts',
   'common/customer-auth/customer-phone-follow.ts',
@@ -72,7 +74,6 @@ const REVIEWED_WITHOUT_HELPER = new Set<string>([
   'modules/ceo-portal/ceo-command-center.service.ts',
   'modules/ceo-portal/ceo-team.service.ts',
   'modules/ceo-portal/record-photos.service.ts',
-  'modules/ceo-scoreboard/ceo-scoreboard.service.ts',
   'modules/conduct/conduct.service.ts',
   'modules/contact-outcome/contact-outcome-report.service.ts',
   'modules/contact-summary/contact-summary.service.ts',
@@ -91,6 +92,8 @@ const REVIEWED_WITHOUT_HELPER = new Set<string>([
   'modules/job-seeker/job-seeker.service.ts',
   'modules/message/missed-call-message.service.ts',
   'modules/pay-gates/pay-gate.service.ts',
+  // Payment proof (27 Dec 2026): money records are never hidden. It only COUNTS every record that shares a phone (banned ones too), so it never guesses whose number a typed UTR is.
+  'modules/payment-proof/payment-proof.service.ts',
   'modules/person-timeline/person-timeline.service.ts',
   'modules/profile-stuck/profile-stuck.service.ts',
   'modules/quality-feedback/my-quality.service.ts',

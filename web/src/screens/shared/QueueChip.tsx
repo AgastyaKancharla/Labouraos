@@ -19,7 +19,7 @@ export const QUEUE_HELP: Record<WorkQueue, string> = {
   chats: 'New WhatsApp chats only. No incoming calls.',
   calls: 'Live calls and missed calls (one Calls queue). No new chats.',
   calls_and_chats: 'Live calls, missed calls and new chats (everyone starts here).',
-  outbound: 'No incoming work. Matches, books interviews and follows up by outbound calls.',
+  outbound: 'No incoming work. Matches, fixes meetings and follows up by outbound calls.',
 };
 
 const TONE: Record<WorkQueue, StatusTone> = { chats: 'info', calls: 'blue', calls_and_chats: 'muted', outbound: 'warn' };

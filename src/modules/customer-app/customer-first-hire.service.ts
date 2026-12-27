@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { appPaymentsOn, assertAppPaymentsOn } from '../../common/customer-auth/app-payment';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { CustomerScopeService } from '../../common/customer-auth/customer-scope.service';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { FirstHireService } from '../first-hire/first-hire.service';
@@ -23,6 +25,8 @@ export class CustomerFirstHireService {
     private readonly firstHire: FirstHireService,
     private readonly pricing: PricingService,
     private readonly prisma: PrismaService,
+    // Global in the app; absent (a unit test): paying in the app reads as off.
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   /**
@@ -64,9 +68,13 @@ export class CustomerFirstHireService {
   private async view(status: Status) {
     const { businessId: _businessId, ...rest } = status;
     void _businessId;
-    const policy = await this.pricing.current();
+    const [policy, payOn] = await Promise.all([this.pricing.current(), appPaymentsOn(this.switches)]);
+    const first = rest.firstPlacement;
     return {
       ...rest,
+      // Paying in the app off: what is asked and where it stands stay visible, the UPI link and QR do not.
+      payment: payOn ? rest.payment : withoutUpi(rest.payment),
+      firstPlacement: first && !payOn ? { ...first, upgradePayment: withoutUpi(first.upgradePayment) } : first,
       guarantee: {
         windowDays: policy.replacementWindowDays,
         freeReplacements: policy.maxFreeReplacements,
@@ -111,6 +119,7 @@ export class CustomerFirstHireService {
    */
   async pay(accountId: string, profileId: string) {
     const businessId = await this.ownerBusinessId(accountId, profileId);
+    await assertAppPaymentsOn(this.switches);
     return this.wrap(async () => {
       const current = await this.firstHire.status(businessId);
       if (current.payment?.status === 'pending' && 'upiUri' in current.payment) return this.view(current);
@@ -122,6 +131,7 @@ export class CustomerFirstHireService {
   /** Add the guarantee to a ₹499 first hire (15% less the ₹499), while the worker is still in the job. */
   async addGuarantee(accountId: string, profileId: string) {
     const businessId = await this.ownerBusinessId(accountId, profileId);
+    await assertAppPaymentsOn(this.switches);
     return this.wrap(async () => {
       const current = await this.firstHire.status(businessId);
       const first = current.firstPlacement;
@@ -130,6 +140,15 @@ export class CustomerFirstHireService {
       return this.view(await this.firstHire.requestUpgrade(first.code, this.actor(accountId)));
     });
   }
+}
+
+/** The request without its UPI link and QR code. */
+function withoutUpi<P extends { upiUri?: string; qrSvg?: string } | object | null>(payment: P): P {
+  if (!payment) return payment;
+  const { upiUri: _uri, qrSvg: _qr, ...rest } = payment as { upiUri?: string; qrSvg?: string };
+  void _uri;
+  void _qr;
+  return rest as P;
 }
 
 function messageOf(error: HttpException): string {

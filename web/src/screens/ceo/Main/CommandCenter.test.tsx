@@ -1,3 +1,4 @@
+import { HOME_COUNTS } from '../../../i18n/tileWords';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,6 +26,7 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
       changePercent: 18,
       refundExposure: { owedNowPaise: 849900, owedNowCount: 2, atRiskPaise: 249500, totalPaise: 1099400 },
       payouts: { duePaise: 40000, dueCount: 2, referralDueCount: 1, failedCount: 1 },
+      bankNotLinked: { count: 29, paise: 527100 },
     },
     'GET /matches/overview': {
       openVacancies: 10, sameWork: { none: 6, oneOrTwo: 3, threeOrMore: 1 }, withRelated: { none: 2, oneOrTwo: 3, threeOrMore: 5 },
@@ -34,7 +36,7 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
     },
     'GET /ceo/command-center/pipeline': {
       jobSeekers: { registered: 412, stuckBeforePaying: 92, paid: 320, paidPercent: 78, offered: 96, accepted: 52, declined: 44, acceptedPercent: 54, joined: 40, joinedPercent: 77, closeToRefund: near(23, 1147700) },
-      businesses: { fieldVisits: 88, signedUp: 58, vacanciesAdded: 40, openingsAdded: 58, filled: 40, fillPercent: 69, droppedOut: 5, replacingNow: 4, closeToRefund: near(4, 3776000) },
+      businesses: { fieldVisits: 88, signedUp: 58, vacanciesAdded: 40, openingsAdded: 58, openNow: { vacancies: 20, people: 53 }, filled: 40, fillPercent: 69, droppedOut: 5, replacingNow: 4, closeToRefund: near(4, 3776000) },
       windowDays: 15,
     },
     'GET /ceo/command-center/verticals': {
@@ -45,14 +47,14 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
       placements: { working: 37, replacing: 4, paused: 1, cleared: 18 },
       payments: { receivedInclGstPaise: 53700000, failed: 2, processing: 3, settled: 360 },
       refunds: { waiting: 4, waitingPaise: 1987800, businessCount: 2, businessPaise: 1888000, jobSeekerCount: 2, jobSeekerPaise: 99800, oldestDays: 2 },
-      callCenter: { callsToday: 63, connectPercent: 38, missedToReturn: 5 },
+      callCenter: { callsMade: 63, madePickedUp: 24, connectPercent: 38, incomingPickedUp: 9, missedPeople: 7, missedRings: 11, missedWaiting: 5, missedWaitingRings: 8 },
       fieldOps: { visitsToday: 14, vacanciesThisWeek: 9, geofenceToday: 1, agentsInField: 3 },
       team: { accounts: 11, twoFactorOnAllManagement: true, invitesPending: 2, signedInNow: 7 },
     },
     'GET /ceo/command-center/insights': {
       revenueByWeek: [
-        { week: '2026-10-01', netPaise: 9200000 },
-        { week: '2026-11-05', netPaise: 12600000 },
+        { week: '2026-10-01', end: '2026-10-07', netPaise: 9200000 },
+        { week: '2026-11-05', end: '2026-11-11', netPaise: 12600000 },
       ],
       joinedByWeek: [
         { week: '2026-10-01', count: 6 },
@@ -99,7 +101,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(screen.getByText('Money · November')).toBeInTheDocument();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹8,499');
     // 18 Dec 2026: small icon tiles; the longer lines are the tile's tooltip and part of its link name.
-    const net = screen.getByRole('link', { name: /Net revenue/ });
+    const net = screen.getByRole('link', { name: /Money earned/ });
     expect(net).toHaveTextContent('Gross ₹8,998 − refunds paid ₹499 · excludes GST');
     expect(net).toHaveTextContent('↑ 18% vs the period before');
     expect(net.getAttribute('title')).toContain('Gross ₹8,998 − refunds paid ₹499 · excludes GST');
@@ -109,7 +111,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(screen.getByText('1 failed')).toBeInTheDocument();
     expect(screen.getByTestId('cc-gst')).toHaveTextContent('₹1,440');
     expect(await screen.findByTestId('cc-under-guarantee')).toHaveTextContent('₹6,000');
-    expect(await screen.findByTestId('cc-first-interview')).toHaveTextContent('7 paid job seekers with no interview 10+ days after paying');
+    expect(await screen.findByTestId('cc-first-interview')).toHaveTextContent('7 paid job seekers with no meeting fixed 10+ days after paying');
 
     // One summary request for the selected range; no list is downloaded to add up in the browser.
     const q = api.calls('GET /ceo/command-center/money')[0].query;
@@ -127,13 +129,60 @@ describe('CEO Command Center (Main.dc.html)', () => {
     const near = screen.getAllByRole('link', { name: /Close to a refund · next 15 days/ });
     expect(near[0]).toHaveAttribute('href', '/ceo/job-seekers/near-refund');
     expect(near[0]).toHaveTextContent('₹11,477 at stake');
-    expect(await screen.findByRole('link', { name: /Job Seekers.*128.*active in pool/s })).toHaveAttribute('href', '/ceo/job-seekers');
+    expect(await screen.findByRole('link', { name: /Job Seekers.*128.*in pool/s })).toHaveAttribute('href', '/ceo/job-seekers');
     expect(screen.getByRole('link', { name: /Refund Approvals.*waiting/s })).toHaveAttribute('href', '/ceo/refunds');
     expect(await screen.findByText('Priya Sharma approved refund')).toBeInTheDocument();
     expect(screen.getByText(/Short on cook/)).toBeInTheDocument();
     expect(screen.getByText('All running')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Net revenue/ })).toHaveAttribute('href', '/ceo/reports');
+    expect(screen.getByRole('link', { name: /Money earned/ })).toHaveAttribute('href', '/ceo/reports');
     expect(screen.getByRole('link', { name: /Payouts due/ })).toHaveAttribute('href', '/ceo/payments/out');
+  });
+
+  it('Revenue by week and Joined by week: real Monday-to-Sunday dates, the running week marked, details on hover', async () => {
+    mockApi(
+      ccRoutes({
+        'GET /ceo/command-center/insights': {
+          revenueByWeek: [
+            { week: '2026-11-02', weekEnd: '2026-11-08', running: false, netPaise: 9200000 },
+            { week: '2026-11-09', weekEnd: '2026-11-15', running: true, netPaise: 12600000 },
+          ],
+          joinedByWeek: [
+            { week: '2026-11-02', weekEnd: '2026-11-08', running: false, count: 6 },
+            { week: '2026-11-09', weekEnd: '2026-11-15', running: true, count: 12 },
+          ],
+          supplyDemand: [{ trade: 'Cook', pool: 9, open: 6 }],
+          shortTrades: ['Cook'],
+          team: { callAgents: [], fieldAgents: [] },
+          openVacanciesByArea: [{ name: 'Koramangala', count: 4 }],
+          openVacanciesTotal: 12,
+          activity: [],
+          pricing: { activationFeePaise: 49900, guaranteeDays: 30, placementFeePercent: 50, gstPercent: 18, replacementWindowDays: 60, replacementSearchDays: 15, referralPayoutPaise: 20000, effectiveFrom: '2026-10-20T00:00:00Z' },
+        },
+      }),
+    );
+    renderCC();
+    await screen.findByRole('heading', { name: 'Revenue by week' });
+    await waitFor(() => expect(screen.getAllByText('2–8 Nov').length).toBeGreaterThan(0));
+    expect(screen.getAllByText('9–15 Nov').length).toBe(2); // once on each weekly chart
+    expect(screen.getAllByText('running')).toHaveLength(2);
+    const user = userEvent.setup();
+    const running = screen.getAllByText('9–15 Nov')[0].closest('.bar-col') as HTMLElement;
+    await user.hover(running);
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent('9–15 Nov (this week, still running)');
+    expect(tip).toHaveTextContent('Money earned');
+    expect(tip).toHaveTextContent('₹1.26L');
+    expect(tip).toHaveTextContent('Money received without GST, minus refunds paid, from Monday to Sunday.');
+    await user.unhover(running);
+    await user.hover(screen.getAllByText('2–8 Nov')[0].closest('.bar-col') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('2–8 Nov');
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('still running');
+    // supply vs demand and open vacancies by area give details too
+    await user.hover(screen.getByText('Cook').closest('.hbar-row') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Candidates in pool');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('People needed');
+    await user.hover(screen.getByText('Koramangala', { selector: '.hbar-row span' }).closest('.hbar-row') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Open vacancies in this area');
   });
 
   it('CEO check 5 Dec: one cohort in the pipeline, "1 day", labelled top area, readable activity, ₹499 and no-bypass in pricing', async () => {
@@ -181,7 +230,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     );
     renderCC();
     await screen.findByTestId('cc-exposure');
-    expect(screen.getByRole('link', { name: /Refund exposure/ })).toHaveTextContent('incl. ₹499 approved, waiting for Finance to pay');
+    expect(screen.getByRole('link', { name: /Refunds we owe or may owe/ })).toHaveTextContent('incl. ₹499 approved, waiting for Finance to pay');
     expect(await screen.findByTestId('cc-guarantee-refunded')).toHaveTextContent('₹499 refunded or refund approved');
   });
 
@@ -190,7 +239,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     mockApi(ccRoutes({ 'GET /ceo/command-center/money': { ...money, bypassChargePaise: 900000, bypassChargeCount: 1, grossPaise: 1799800, netPaise: 1749900 } }));
     renderCC();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹17,499');
-    expect(screen.getByRole('link', { name: /Net revenue/ })).toHaveTextContent('No-bypass charges ₹9,000 · 1');
+    expect(screen.getByRole('link', { name: /Money earned/ })).toHaveTextContent('No-bypass charges ₹9,000 · 1');
   });
 
   it('leaves the no-bypass line out when there are none', async () => {
@@ -211,7 +260,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
   it('shows skeletons while loading', () => {
     mockApi(ccRoutes({ 'GET /ceo/command-center/money': () => new Promise(() => {}) }));
     renderCC();
-    expect(screen.getByRole('link', { name: /Net revenue/ })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('link', { name: /Money earned/ })).toHaveAttribute('aria-busy', 'true');
   });
 
   it('shows an error with the reference and retries with Refresh', async () => {
@@ -339,8 +388,8 @@ describe('CEO Command Center: Today row, and "Needs you" in the bell (C-1; owner
     renderCC();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹8,499');
     const box = await screen.findByTestId('ceo-home-eight');
-    await within(box).findByTestId('h8-calls');
-    await waitFor(() => expect(within(box).getByTestId('h8-calls')).toHaveTextContent('63'));
+    await within(box).findByTestId('h8-calls-made');
+    await waitFor(() => expect(within(box).getByTestId('h8-calls-made')).toHaveTextContent('63'));
     // The staff number is left out (shown as a dash) when its request failed or came in the wrong shape.
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('—');
     // 7 + refunds, payouts failed and close to a refund.
@@ -352,8 +401,8 @@ describe('CEO Command Center: Today row, and "Needs you" in the bell (C-1; owner
     mockApi(todayRoutes({ 'GET /hr/today': { rows: 'nope' } }));
     renderCC();
     const box = await screen.findByTestId('ceo-home-eight');
-    await within(box).findByTestId('h8-calls');
-    await waitFor(() => expect(within(box).getByTestId('h8-calls')).toHaveTextContent('63'));
+    await within(box).findByTestId('h8-calls-made');
+    await waitFor(() => expect(within(box).getByTestId('h8-calls-made')).toHaveTextContent('63'));
     // The staff number is left out (shown as a dash) when its request failed or came in the wrong shape.
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('—');
     const panel = await openBell('Notifications, 11 waiting');
@@ -463,7 +512,7 @@ describe("CEO Command Center: Who's doing what now (owner, 18 Dec 2026)", () => 
     mockApi(ccRoutes());
     signInAs('ceo');
     renderScreen(<CommandCenter />, { portal: 'ceo', path: '/ceo', now: NOW });
-    expect(await screen.findByText('2 with nobody · 3 with 1–2 · 5 with 3 or more')).toBeInTheDocument();
+    expect(await screen.findByText('2 have nobody · 3 have 1–2 people · 5 have 3 or more')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Stuck: owner not confirmed/ })).toHaveTextContent('3 · longest 6 days');
     expect(screen.getByRole('link', { name: /People but no vacancy/ })).toHaveTextContent('Security guard 13');
     expect(screen.getByRole('link', { name: /Recruit for/ })).toHaveTextContent('Waiter 0/7');
@@ -479,17 +528,125 @@ describe('CEO Home: the eight numbers (owner, 23 Dec 2026; the switch was remove
     renderCC();
     const box = await screen.findByTestId('ceo-home-eight');
     expect(await within(box).findByTestId('h8-leads')).toHaveTextContent('12');
-    // Leads and Could not close open a detail box (buttons); the other six open their pages.
-    expect(box.querySelectorAll('a.stage')).toHaveLength(6);
+    // Leads and Could not close open a detail box (buttons); the other nine open their pages.
+    expect(box.querySelectorAll('a.stage')).toHaveLength(9);
     expect(box.querySelectorAll('button.stage')).toHaveLength(2);
     expect(within(box).getByTestId('h8-revenue')).toHaveTextContent('₹1,497');
-    expect(await within(box).findByTestId('h8-calls')).toHaveTextContent('63');
+    expect(await within(box).findByTestId('h8-calls-made')).toHaveTextContent('63');
     expect(within(box).getByTestId('h8-staff')).toHaveTextContent('8');
-    expect(within(box).getByTestId('h8-calls')).toHaveAttribute('href', '/ceo/call-center');
+    expect(within(box).getByTestId('h8-calls-made')).toHaveAttribute('href', '/ceo/call-center');
     expect(within(box).getByTestId('h8-staff')).toHaveAttribute('href', '/ceo/attendance/live');
     expect(screen.queryByTestId('ceo-scoreboard')).toBeNull();
     expect(screen.queryByTestId('ceo-today')).toBeNull();
     // Nothing else on Home was removed.
     expect(await screen.findByTestId('cc-net')).toBeInTheDocument();
+  });
+});
+
+// Owner, 27 Dec 2026 (build 1, "wrong numbers"): every number on Home is one fact, in people, with its period named.
+describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
+  const board = { date: '2026-11-11', leads: 12, newLeads: 9, closed: 3, closedDefinition: 'job_seeker_paid_499', couldNotClose: 9, couldNotCloseReasons: [], couldNotCloseNoReason: 0, businessesOnboarded: 2, businessesStaffed: 1, revenueTodayPaise: 149700 };
+  const withStaff = (v: Record<string, unknown> = {}) => {
+    const base = ccRoutes()['GET /ceo/command-center/verticals'] as Record<string, unknown>;
+    return { ...base, staffStarted: { started: 3, expected: 5 }, ...v };
+  };
+
+  it('calls we made and calls to us are two tiles; the missed-call tile is people, all days; staff reads "3 of 5"', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/verticals': withStaff() }));
+    renderCC();
+    const box = await homeLoaded();
+    const made = await within(box).findByTestId('h8-calls-made');
+    await waitFor(() => expect(made).toHaveTextContent('63'));
+    expect(made).toHaveTextContent('24 picked up');
+    expect(made).toHaveTextContent('38% of the calls we made');
+    const toUs = within(box).getByTestId('h8-calls-to-us');
+    expect(toUs).toHaveTextContent('Calls to us: picked up');
+    expect(toUs).toHaveTextContent('9');
+    expect(toUs).toHaveTextContent('missed: 7 people, 11 rings');
+    const waiting = within(box).getByTestId('h8-missed-waiting');
+    expect(waiting).toHaveTextContent('Missed calls waiting');
+    expect(waiting).toHaveTextContent('5');
+    expect(waiting).toHaveTextContent(HOME_COUNTS.missedWaiting);
+    expect(within(box).getByTestId('h8-staff')).toHaveTextContent('3 of 5');
+    // Home opens on the month, so the label is the period one; it says "Staff today" only when Today is chosen (next test).
+    expect(within(box).getByTestId('h8-staff')).toHaveTextContent('Staff who started their day');
+  });
+
+  it('Calls and Staff follow the chosen period: the request carries the dates, and the label says "Staff today" only on Today', async () => {
+    const api = mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/verticals': withStaff() }));
+    renderCC();
+    await homeLoaded();
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+    await waitFor(() => expect(api.calls('GET /ceo/command-center/verticals').length).toBeGreaterThan(1));
+    const last = api.calls('GET /ceo/command-center/verticals').at(-1)!.query;
+    expect(last.get('fromDate')).toBe('2026-11-10T18:30:00.000Z');
+    expect(last.get('toDate')).toBeTruthy();
+    const box = await screen.findByTestId('ceo-home-eight');
+    await waitFor(() => expect(within(box).getByTestId('h8-staff')).toHaveTextContent('Staff today'));
+    expect(within(box).queryByText(/always show today/i)).toBeNull();
+  });
+
+  it('"Bank money not linked yet" shows the rupees and the count, and opens the Money page', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
+    renderCC();
+    const box = await homeLoaded();
+    const tile = await within(box).findByTestId('h8-bank-not-linked');
+    expect(tile).toHaveTextContent('Bank money not linked yet');
+    expect(tile).toHaveTextContent('₹5,271');
+    expect(tile).toHaveTextContent('29 bank credits');
+    expect(tile).toHaveAttribute('href', '/ceo/payments');
+  });
+
+  it('leaves the bank tile out when the server sends no figure (nothing is invented)', async () => {
+    const money = ccRoutes()['GET /ceo/command-center/money'] as Record<string, unknown>;
+    const { bankNotLinked: _gone, ...without } = money;
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/money': without }));
+    renderCC();
+    const box = await homeLoaded();
+    expect(within(box).queryByTestId('h8-bank-not-linked')).toBeNull();
+  });
+
+  it('Job openings: "26 vacancies · 60 people needed" with "open now" beside it', async () => {
+    const pipe = ccRoutes()['GET /ceo/command-center/pipeline'] as { businesses: Record<string, unknown> };
+    mockApi(
+      todayRoutes({
+        'GET /ceo/scoreboard': board,
+        'GET /ceo/command-center/pipeline': { ...pipe, businesses: { ...pipe.businesses, vacanciesAdded: 26, openingsAdded: 60, openNow: { vacancies: 20, people: 53 } } },
+      }),
+    );
+    renderCC();
+    expect(await screen.findByTestId('cc-openings-added')).toHaveTextContent('26 vacancies · 60 people needed');
+    expect(screen.getByTestId('cc-openings-open')).toHaveTextContent('open now 20 vacancies · 53 people needed');
+  });
+
+  it('Revenue by week bars are named with the real dates they cover, not a start day alone', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
+    renderCC();
+    await screen.findByTestId('cc-net');
+    // Revenue by week and Candidates joined by week both name their bars with the real dates, so a week can appear on both charts.
+    expect((await screen.findAllByText('1–7 Oct')).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('5–11 Nov').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('"Lines in use" is not on Home', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
+    renderCC();
+    await homeLoaded();
+    expect(screen.queryByText(/Lines in use/i)).toBeNull();
+  });
+
+  it('hides "with ID not checked" and "with 2 of 3 no-shows" while their switches are off, and shows each when its switch is on', async () => {
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /runtime-switches/mine': { outcomeGate: true, inboxScreen: false, floodMode: false, automaticHits: false, idCheck: false } }));
+    const first = renderCC();
+    await screen.findByRole('link', { name: /Job Seekers.*128.*in pool/s });
+    expect(screen.getByText(/near the 30-day refund deadline/)).toBeInTheDocument();
+    expect(screen.queryByText(/with ID not checked/)).toBeNull();
+    expect(screen.queryByText(/with 2 of 3 no-shows/)).toBeNull();
+    first.unmount();
+
+    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /runtime-switches/mine': { outcomeGate: true, inboxScreen: false, floodMode: false, automaticHits: true, idCheck: true } }));
+    renderCC();
+    expect(await screen.findByText('14 with ID not checked')).toBeInTheDocument();
+    expect(await screen.findByText('3 with 2 of 3 no-shows')).toBeInTheDocument();
   });
 });

@@ -66,6 +66,28 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     expect(home.nextAction).toBe('wait_for_interview_details');
   });
 
+  it('his own selfie comes as a short private link; none, or storage not answering, is null and Home still opens', async () => {
+    const signedUrl = jest.fn().mockResolvedValue('https://files.test/selfie?token=x');
+    const withPhotos = new CustomerHomeService(
+      prisma as never,
+      { now: () => now } as never,
+      {} as never,
+      { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY) } as never,
+      journey as never,
+    );
+    (withPhotos as unknown as { candidatePhotos: unknown }).candidatePhotos = { signedUrl };
+    prisma.interview.findFirst.mockResolvedValue(null);
+    const seeker = await prisma.jobSeeker.findUniqueOrThrow();
+    expect((await withPhotos.jobSeekerHome(profile)).photoUrl).toBeNull();
+    expect(signedUrl).not.toHaveBeenCalled();
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ ...seeker, photoStoragePath: 'job-seekers/js1/profile-photo' });
+    expect((await withPhotos.jobSeekerHome(profile)).photoUrl).toBe('https://files.test/selfie?token=x');
+    expect(signedUrl).toHaveBeenCalledWith('job-seekers/js1/profile-photo', 300);
+    signedUrl.mockRejectedValue(new Error('storage down'));
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ ...seeker, photoStoragePath: 'job-seekers/js1/profile-photo' });
+    expect((await withPhotos.jobSeekerHome(profile)).photoUrl).toBeNull();
+  });
+
   it('a booked interview shows the business and address', async () => {
     prisma.interview.findFirst.mockResolvedValue({ ...interview, status: 'confirmed', businessDetailsSentAt: new Date('2026-11-28T05:00:00.000Z') });
     const home = await service.jobSeekerHome(profile);

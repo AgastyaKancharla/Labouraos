@@ -6,6 +6,7 @@ import { recordJobRun } from './job-run-recorder';
 import { InterviewService } from '../modules/vacancy/interview.service';
 import { PlacementService } from '../modules/placement/placement.service';
 import { FieldSellingService } from '../modules/field-selling/field-selling.service';
+import { AppMeetingService } from '../modules/app-meeting/app-meeting.service';
 import { INTERVAL_JOB_MS } from './job-schedules';
 import { runsJobs } from '../common/process/process-role';
 
@@ -25,6 +26,8 @@ export class InterviewReplyJob implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly fieldSelling?: FieldSellingService,
     /** Records a JobRun row for every scheduled run (optional only for unit tests). */
     @Optional() private readonly prisma?: PrismaService,
+    /** Paid interviews in the Laboura app (switch app_interviews; does nothing while it is off). */
+    @Optional() private readonly appMeetings?: AppMeetingService,
   ) {}
 
   getQueue(): Queue {
@@ -53,6 +56,8 @@ export class InterviewReplyJob implements OnModuleInit, OnModuleDestroy {
   }
 
   async process() {
+    // First, so an interview fixed just now gets its details message in this same run. A problem here never stops the rest.
+    await this.appMeetings?.sweep().catch((error: Error) => this.logger.warn(`App interviews were not brought up to date: ${error.message}`));
     const replies = await this.interviews.processDueReplies();
     // 5 Dec 2026: a yes whose interview details failed to go out is sent again.
     const details = await this.interviews.processUnsentConfirmationDetails();

@@ -111,6 +111,12 @@ export class PricingService {
       ['firstHireFeePaise', 100, 10_000_000, 'paise (₹1 to ₹1,00,000)'],
       ['firstHireRefundDays', 1, 90, 'days from 1 to 90'],
       ['firstHireRefundTurnDowns', 1, 10, 'people from 1 to 10'],
+      // Laboura app interviews (owner, 26 Dec 2026). A position already bought keeps what it was bought with.
+      ['appSinglePlanPeople', 1, 10, 'people from 1 to 10'],
+      ['appFullPlanPeople', 1, 10, 'people from 1 to 10'],
+      ['appFreeRebookings', 0, 5, 'rebookings from 0 to 5'],
+      ['appSeekerInterviews', 1, 10, 'interviews from 1 to 10'],
+      ['appSeekerPayHours', 2, 168, 'hours from 2 to 168'],
     ] as const) {
       const value = (updates as Record<string, unknown>)[field];
       if (value === undefined || value === null) continue;
@@ -165,6 +171,11 @@ export class PricingService {
         firstHireFeePaise: updates.firstHireFeePaise ?? before.firstHireFeePaise,
         firstHireRefundDays: updates.firstHireRefundDays ?? before.firstHireRefundDays,
         firstHireRefundTurnDowns: updates.firstHireRefundTurnDowns ?? before.firstHireRefundTurnDowns,
+        appSinglePlanPeople: updates.appSinglePlanPeople ?? before.appSinglePlanPeople,
+        appFullPlanPeople: updates.appFullPlanPeople ?? before.appFullPlanPeople,
+        appFreeRebookings: updates.appFreeRebookings ?? before.appFreeRebookings,
+        appSeekerInterviews: updates.appSeekerInterviews ?? before.appSeekerInterviews,
+        appSeekerPayHours: updates.appSeekerPayHours ?? before.appSeekerPayHours,
         maxFreeReplacements: updates.maxFreeReplacements ?? before.maxFreeReplacements,
         maxReplacementRejections: updates.maxReplacementRejections ?? before.maxReplacementRejections,
         claimReportDays: updates.claimReportDays ?? before.claimReportDays,

@@ -42,6 +42,8 @@ describe('InterviewService booking', () => {
     verifyInterviewOwnerOtp: Mock;
   };
   let reviewFlags: { raise: jest.Mock };
+  // 26 Dec 2026: the switch `automatic_hits`. On by default here (these tests are about the rule); the paused tests turn it off.
+  let hitSwitch: { isOn: jest.Mock };
   let placements: { createAwaitingPaymentFromInterview: jest.Mock };
   const previousPublicAppUrl = process.env.PUBLIC_APP_URL;
 
@@ -101,6 +103,7 @@ describe('InterviewService booking', () => {
     messaging = withSendingRules({ send: jest.fn().mockImplementation(({ channel }) => Promise.resolve({ id: `msg-${channel}`, status: 'sent' })) });
     matching = { match: jest.fn().mockResolvedValue({ total: 1, pageSize: 10, matches: [match] }) };
     hits = { recordHit: jest.fn().mockResolvedValue({}) };
+    hitSwitch = { isOn: jest.fn().mockImplementation((key: string) => Promise.resolve(key === 'automatic_hits')) };
     calls = { recordOutcome: jest.fn().mockResolvedValue({}) };
     attendance = { createInterviewAttendanceAssignment: jest.fn().mockResolvedValue({ id: 'assignment-id' }) };
     linkService = {
@@ -133,6 +136,8 @@ describe('InterviewService booking', () => {
       undefined,
       undefined,
       legal as never,
+      undefined,
+      hitSwitch as never,
     );
   });
 
@@ -520,6 +525,45 @@ describe('InterviewService booking', () => {
     expect(tx.interview.updateMany).not.toHaveBeenCalled();
   });
 
+  describe('automatic hits paused (owner, 26 Dec 2026: switch automatic_hits off)', () => {
+    beforeEach(() => {
+      hitSwitch.isOn.mockResolvedValue(false);
+    });
+
+    it('a No link still declines the offer but records no hit', async () => {
+      prisma.interview.findUnique.mockResolvedValue(liveInterview());
+      const result = await service.respondFromLink('single-use-token', 'no');
+      expect(result.status).toBe('declined');
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'declined' }) }));
+      expect(hits.recordHit).not.toHaveBeenCalled();
+    });
+
+    it('an owner-recorded no-show is saved on the interview but records no hit', async () => {
+      prisma.interview.findUnique.mockResolvedValue({ ...confirmedInterview(), slotStartsAt: new Date('2026-11-06T07:00:00.000Z'), slotEndsAt: new Date('2026-11-06T08:00:00.000Z') });
+      await service.submitOwnerResult('single-use-token', {
+        otpRequestId: 'otp-request-id', otpCode: '123456', result: 'candidate_no_show',
+      });
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ result: 'candidate_no_show' }) }));
+      expect(hits.recordHit).not.toHaveBeenCalled();
+    });
+
+    it('a due reply still closes as no_reply but records no hit', async () => {
+      prisma.interview.findMany.mockResolvedValue([liveInterview()]);
+      prisma.callRecord.findFirst.mockResolvedValue({ id: 'call-record-id' });
+      const result = await service.processDueReplies(new Date(now.getTime() + 48 * 60 * 60 * 1000));
+      expect(result.processed).toBe(1);
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'no_reply', cancelReason: null } }));
+      expect(hits.recordHit).not.toHaveBeenCalled();
+    });
+
+    it('the app asks for no "this is a hit" confirmation on a No', async () => {
+      prisma.interview.findUnique.mockResolvedValue(liveInterview());
+      await expect(service.declineWouldBeHit('interview-id')).resolves.toBe(false);
+      hitSwitch.isOn.mockResolvedValue(true);
+      await expect(service.declineWouldBeHit('interview-id')).resolves.toBe(true);
+    });
+  });
+
   it('records a no-show hit but never a hit for not selected', async () => {
     prisma.interview.findUnique.mockResolvedValue({ ...confirmedInterview(), slotStartsAt: new Date('2026-11-06T07:00:00.000Z'), slotEndsAt: new Date('2026-11-06T08:00:00.000Z') });
     await service.submitOwnerResult('single-use-token', {
@@ -590,6 +634,34 @@ describe('InterviewService booking', () => {
       data: expect.objectContaining({ status: 'no_result', candidateCheckAnswer: 'no_answer' }),
     }));
     expect(hits.recordHit).not.toHaveBeenCalled();
+  });
+
+  describe('25 Dec 2026: the job seeker hears selected / not selected in the app', () => {
+    const interviewResultRecorded = jest.fn();
+    const meta = { otpRequestId: 'otp-1', recordedByStaffId: 'field-1', reason: 'Owner confirmed in the shop', source: 'field_otp' as const };
+    beforeEach(() => {
+      interviewResultRecorded.mockReset().mockResolvedValue(undefined);
+      (service as unknown as { customerNotifications: { interviewResultRecorded: jest.Mock } }).customerNotifications = { interviewResultRecorded };
+    });
+
+    it('tells the hook once the result is saved, from the owner\'s link and from staff', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await service.submitOwnerResult('single-use-token', {
+        otpRequestId: 'otp-request-id', otpCode: '123456', result: 'selected', selectedSalaryPaise: 1600000, selectedJoiningDate: '2026-11-20',
+      });
+      expect(interviewResultRecorded.mock.calls).toEqual([['interview-id']]);
+      expect(tx.interview.updateMany.mock.invocationCallOrder[0]).toBeLessThan(interviewResultRecorded.mock.invocationCallOrder[0]);
+      await service.applyOwnerResult('interview-id', { result: 'not_selected', resultReason: 'skills' }, meta, confirmedInterview() as never);
+      expect(interviewResultRecorded).toHaveBeenCalledTimes(2);
+    });
+
+    it('never for a no-show, and never when the result was not saved', async () => {
+      const past = { ...confirmedInterview(), slotEndsAt: new Date('2026-11-05T05:30:00.000Z') };
+      await service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, meta, past as never);
+      tx.interview.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.applyOwnerResult('interview-id', { result: 'not_selected', resultReason: 'skills' }, meta, confirmedInterview() as never)).rejects.toThrow('no longer awaiting');
+      expect(interviewResultRecorded).not.toHaveBeenCalled();
+    });
   });
 
   describe('12 Dec 2026: who recorded a result and how (matchmaker console)', () => {

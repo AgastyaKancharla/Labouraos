@@ -14,6 +14,27 @@ export interface ServiceScopedRoute {
 }
 
 export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
+  // ---------------------------------------------------------------- App chats (27 Dec 2026)
+  'AppChatDeskController.one': {
+    reason: "AppChatDeskService.visible: a chat nobody has taken, the viewer's own, and for a Team Lead or Manager their people's; the CEO all. Anything else is 404. No phone number is shown.",
+    test: 'modules/app-chat/app-chat.spec.ts',
+    proof: 'desk.one(other, id)).rejects',
+  },
+  'AppChatDeskController.take': {
+    reason: "AppChatDeskService.visible: a chat nobody has taken, the viewer's own, and for a Team Lead or Manager their people's; the CEO all. Anything else is 404. No phone number is shown.",
+    test: 'modules/app-chat/app-chat.spec.ts',
+    proof: 'desk.take(other, id)).rejects',
+  },
+  'AppChatDeskController.reply': {
+    reason: "AppChatDeskService.visible: a chat nobody has taken, the viewer's own, and for a Team Lead or Manager their people's; the CEO all. Anything else is 404. No phone number is shown.",
+    test: 'modules/app-chat/app-chat.spec.ts',
+    proof: "desk.reply(other, id, { text: 'x' })).rejects",
+  },
+  'AppChatDeskController.close': {
+    reason: "AppChatDeskService.visible: a chat nobody has taken, the viewer's own, and for a Team Lead or Manager their people's; the CEO all. Anything else is 404. No phone number is shown.",
+    test: 'modules/app-chat/app-chat.spec.ts',
+    proof: 'desk.close(other, id, {})).rejects',
+  },
   // ---------------------------------------------------------------- Ask call team to ring (22 Dec 2026)
   'CallRequestController.call': {
     reason: "CallRequestService looks the request up only inside the viewer's own list (agents: the shared pile; Team Lead: own team's chats and askers; Manager: tree + owner accounts; CEO: all): anything else is 404 before a call is placed. The call itself goes through the dial pad's rules (do not call, recorded-call notice, Available, outcome owed).",
@@ -35,6 +56,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     reason: "MatchesBookingService looks the vacancy and the job seeker up inside the viewer's own scope (Team Lead: own team; Manager: tree + no owner; agents city-wide, as AGENTS.md §7): another team's record is 404. Read-only; the booking itself is POST /interviews, guarded as before.",
     test: 'modules/matches/matches-booking.e2e.spec.ts',
     proof: "// book options: another team's vacancy or job seeker is 404 for a Team Lead",
+  },
+  // ---------------------------------------------------------------- Vacancy work card results (26 Dec 2026)
+  'VacancyMarksController.undo': {
+    reason: "VacancyMarksService.undo reads the mark, then looks its vacancy and job seeker up inside the viewer's own scope (Team Lead: own team; Manager: tree) so another team's record is 404, and mayUndo allows only the agent who made it on the same India day, or a Team Lead, Manager or CEO: anyone else is 403.",
+    test: 'modules/vacancy-marks/vacancy-marks.e2e.spec.ts',
+    proof: '// vacancy mark undo: a Team Lead of another team is 404, another agent is 403',
   },
   // ---------------------------------------------------------------- Karnataka PIN codes (19 Dec 2026)
   'ScreensCallRegistrationController.pincode': {

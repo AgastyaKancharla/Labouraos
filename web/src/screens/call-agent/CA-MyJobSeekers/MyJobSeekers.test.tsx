@@ -36,7 +36,8 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
     const waiting = screen.getByTestId('seeker-row-JS-00103');
     expect(within(waiting).getByRole('img', { name: 'Photo of Waiting Wilson' })).toHaveAttribute('src', 'https://files.test/selfie.jpg');
     expect(within(waiting).getByTestId('row-waiting')).toBeInTheDocument();
-    expect(within(waiting).queryByRole('button')).toBeNull();
+    // The only button a Waiting row may have is the "More" menu (Ask to delete, 26 Dec 2026): no action button.
+    expect(within(waiting).queryByRole('button', { name: /^(?!More )/ })).toBeNull();
 
     const paid = screen.getByTestId('seeker-row-JS-00104');
     expect(within(paid).getByText(/^Day 5 of 30 · 2 hits · Interview 25 Nov/)).toBeInTheDocument();

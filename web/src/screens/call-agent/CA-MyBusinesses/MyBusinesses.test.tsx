@@ -29,7 +29,8 @@ describe('My businesses (call agent console lists, 23 Nov)', () => {
     expect(within(busy).getByText('Busy Restaurant').tagName).toBe('B');
     expect(within(busy).getByTestId('row-status')).toHaveTextContent('Candidates shown');
     expect(within(busy).getByText('3 vacancies · 7 candidates shown · 2 interviews today')).toBeInTheDocument();
-    expect(within(busy).queryByRole('button')).toBeNull();
+    // The only button a Waiting row may have is the "More" menu (Ask to delete, 26 Dec 2026): no action button.
+    expect(within(busy).queryByRole('button', { name: /^(?!More )/ })).toBeNull();
     expect(within(busy).getByRole('link')).toHaveAttribute('href', '/call-agent/business-page/BZ-00206');
     const first = screen.getByTestId('business-row-BZ-00201');
     expect(within(first).getByText(/· Bellandur$/)).toBeInTheDocument();

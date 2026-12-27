@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../test/utils';
 import TeamLeadAppSignups from '../team-lead/T-AppSignups';
 import ManagerAppSignups from '../manager/MG-AppSignups';
-import CeoAppSignups from '../ceo/C-AppSignups';
+import { TeamFollowUp } from '../ceo/C-AppSignups/TeamFollowUp';
 import TeamLeadVisits from '../team-lead/T-Visits';
 import { AppSignupBadgeFor } from './AppSignupBadge';
 import type { SignupRow } from './appSignups';
@@ -139,7 +139,7 @@ describe('CEO · App sign-ups', () => {
         },
       },
     });
-    renderScreen(<CeoAppSignups />, { now: NOW, portal: 'ceo', path: '/ceo/app-signups' });
+    renderScreen(<TeamFollowUp />, { now: NOW, portal: 'ceo', path: '/ceo/app-signups' });
     expect(await screen.findByRole('table', { name: 'All app sign-ups' })).toBeInTheDocument();
     expect(await screen.findByText(/30 minutes and 4 h after they stop/)).toBeInTheDocument();
     expect(screen.getByText(/3 calls over 3 working days/)).toBeInTheDocument();

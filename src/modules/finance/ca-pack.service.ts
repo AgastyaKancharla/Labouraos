@@ -17,7 +17,7 @@ export const CA_PACK_MAX_INVOICES = 3000;
 export const CA_PACK_AUDIT_ACTION = 'finance.ca_pack_downloaded';
 export const CA_PACK_AUDIT_ENTITY = 'ca_pack';
 
-const MONEY_IN_TYPES = ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'bypass_charge'];
+const MONEY_IN_TYPES = ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'position_fee', 'bypass_charge'];
 const REFUND_TYPES = ['refund', 'duplicate_refund'];
 const PAYOUT_TYPES = ['referral_payout'];
 const SAC_ON_INVOICE = '9985';
@@ -153,10 +153,10 @@ export class CaPackService {
       out.push({
         ...base,
         invoiceNumber: f.invoiceCode!, at: f.confirmedAt ?? f.paidAt!, kind: guarantee ? 'first_hire_guarantee' : f.type === 'first_hire_fee' ? 'first_hire' : 'other_payment',
-        kindLabel: guarantee ? 'First hire guarantee' : f.type === 'first_hire_fee' ? 'First hire' : 'Payment invoice', reference: f.code,
+        kindLabel: guarantee ? 'First hire guarantee' : f.type === 'first_hire_fee' ? 'First hire' : f.type === 'position_fee' ? 'Position fee' : 'Payment invoice', reference: f.code,
         business: { code: biz.code, name: biz.name, gstin: biz.gstNumber, address: biz.address, city: biz.city },
         placementLine: null,
-        description: guarantee ? 'Guarantee added to the first hire (fee and GST less the first-hire amount already invoiced)' : f.type === 'first_hire_fee' ? 'First hire fee (first person only)' : 'Fee as invoiced',
+        description: guarantee ? 'Guarantee added to the first hire (fee and GST less the first-hire amount already invoiced)' : f.type === 'first_hire_fee' ? 'First hire fee (first person only)' : f.type === 'position_fee' ? 'Interview and hiring fee for one position (Laboura app)' : 'Fee as invoiced',
         taxablePaise: feePaise, gstPercent: rate, cgstPaise: split.cgstAmountPaise, sgstPaise: split.sgstAmountPaise, totalPaise: feePaise + gstPaise,
       });
     }
@@ -224,7 +224,7 @@ export class CaPackService {
       }),
     ]);
     const header = ['Date', 'Receipt / payment code', 'What', 'Party', 'Invoice number', 'Amount received (Rs)', 'Paid by', 'Confirmed by', 'Bank credit UTR', 'Bank credit date', 'Bank credit amount (Rs)', 'Bank payer name', 'Credit less payment (Rs)', 'TDS deducted by payer (Rs)', 'Match'];
-    const what = (type: string) => ({ activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee balance', placement_fee: 'Placement fee', replacement_upgrade: 'Replacement salary difference', first_hire_fee: 'First hire (business)', guarantee_upgrade: 'First hire guarantee added', bypass_charge: 'No-bypass charge' })[type] ?? type;
+    const what = (type: string) => ({ activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee balance', placement_fee: 'Placement fee', replacement_upgrade: 'Replacement salary difference', first_hire_fee: 'First hire (business)', position_fee: 'Position fee (Laboura app)', guarantee_upgrade: 'First hire guarantee added', bypass_charge: 'No-bypass charge' })[type] ?? type;
     type Row = { at: Date; cells: CsvValue[] };
     const lines: Row[] = payments.map((p) => {
       const at = p.confirmedAt ?? p.paidAt!;

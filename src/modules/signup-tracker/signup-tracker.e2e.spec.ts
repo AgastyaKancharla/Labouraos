@@ -740,6 +740,44 @@ describe('App sign-ups in the back office: assignment, call tasks, timing, team 
       await request(app.getHttpServer()).post(`/signup-tracker/visit-requests/${va2.id}/assign`).set('Authorization', `Bearer ${token(ceo)}`).send({ assignedStaffId: fieldAgent.id }).expect(201);
     });
 
+    it('"Both said Interested" that nobody holds goes to the agent the sign-up is with, else to whoever is on shift; one an agent holds stays (25 Dec 2026)', async () => {
+      const business = await prisma.business.create({ data: { code: `BZ-SUI-${stamp}`, name: 'Appsignup Interested', phone: phone(), verificationStatus: 'verified' } });
+      businessIds.push(business.id);
+      const vacancy = await prisma.vacancy.create({ data: { code: `VC-SUI-${stamp}`, businessId: business.id, tradeSkill: 'Cook', status: 'open' } });
+      const interested = async (name: string, assignedStaffId: string | null) => {
+        const seeker = await makeSeeker(name);
+        const task = await prisma.followUpTask.create({
+          data: { code: `FT-SUI-${stamp}-${seekerIds.length}`, kind: 'mutual_interest', subjectType: 'job_seeker', subjectId: seeker.id, relatedType: 'vacancy', relatedId: vacancy.id, dueAt: WED_11, assignedStaffId },
+        });
+        return { seeker, task };
+      };
+      const known = await interested('Known Appsignup', null);
+      const t = await makeTracker({ subjectType: 'job_seeker', subjectId: known.seeker.id, language: 'kn' });
+      await prisma.signupTracker.update({ where: { id: t.id }, data: { assignedStaffId: hindiAgent.id, assignedAt: WED_11 } });
+      const loose = await interested('Loose Appsignup', null);
+      const held = await interested('Held Appsignup', offShiftAgent.id);
+      const holder = async (id: string) => (await prisma.followUpTask.findUniqueOrThrow({ where: { id } })).assignedStaffId;
+      try {
+        // Before the day starts nobody can take it, and it is not lost.
+        const early = ist('2026-12-02T06:00');
+        await tracker.takeUnassignedInterests(await tracker.context(early));
+        expect(await holder(known.task.id)).toBeNull();
+
+        expect(await tracker.takeUnassignedInterests(await tracker.context(WED_11))).toBeGreaterThanOrEqual(2);
+        expect(await holder(known.task.id)).toBe(hindiAgent.id);
+        expect([hindiAgent.id, kannadaAgent.id]).toContain(await holder(loose.task.id));
+        expect(await holder(held.task.id)).toBe(offShiftAgent.id);
+        const list = await request(app.getHttpServer()).get('/follow-up-tasks?kind=mutual_interest').set('Authorization', `Bearer ${token(hindiAgent)}`).expect(200);
+        expect(list.body.map((row: { id: string }) => row.id)).toContain(known.task.id);
+        // Given out once: the next round has nothing left of these.
+        await tracker.sweep(WED_11);
+        expect(await holder(known.task.id)).toBe(hindiAgent.id);
+      } finally {
+        await prisma.followUpTask.deleteMany({ where: { relatedId: vacancy.id } });
+        await prisma.vacancy.deleteMany({ where: { id: vacancy.id } });
+      }
+    });
+
     it('a "Call me back" with no registered profile becomes a new lead on the missed-call list, tied to the verified mobile (21 Nov fixes)', async () => {
       const account = await makeAccount();
       const cb = await prisma.customerCallbackRequest.create({ data: { accountId: account.id, topic: 'signup' } });

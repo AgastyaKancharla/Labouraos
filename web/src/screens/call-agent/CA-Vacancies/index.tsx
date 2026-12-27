@@ -19,6 +19,7 @@ import { useVacancyBoard, type BoardVacancy } from './api';
 import { useAddToCall } from '../../../phone/addToCall';
 import { VacancyTabs } from './VacancyTabs';
 import { EditVacancy } from './EditVacancy';
+import { VacancyWorkCard } from '../../shared/VacancyWorkCard/VacancyWorkCard';
 import '../_lib/console.css';
 import './vacancies.css';
 
@@ -310,6 +311,11 @@ function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy
             )}
           </div>
         )}
+        {/* Owner, 26 Dec 2026: the vacancy work card: owner buttons, payment in words, and the people who fit with Call, WhatsApp and Result. */}
+        <section className="lb-vb-panel__people" aria-label="People who fit this vacancy">
+          <h3 className="h3">People who fit</h3>
+          <VacancyWorkCard vacancyId={v.id} portalKey={portal.key} compactHeader />
+        </section>
         {!callAgent ? null : lane === 'matchmaker' ? (
           <p className="sub">{t('vb.book.matchmaker')}</p>
         ) : (

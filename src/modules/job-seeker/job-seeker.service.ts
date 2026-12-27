@@ -2,6 +2,8 @@ import { renderTemplate } from '../message/whatsapp-templates';
 import { FIRST_PAYMENT_PAISE, RegistrationPaymentKind } from '../consent/first-payment';
 import { paidInTotalFor } from '../../common/money/two-part-fee';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { automaticHitsOn } from '../../common/runtime-switch/automatic-hits';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
@@ -19,6 +21,8 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { detectSelfieImageType } from '../../common/image-type';
+import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-review-login';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -157,6 +161,8 @@ const NEVER_EDITED_JOB_SEEKER_FIELDS = ['policeVerified', 'cvStoragePath'];
 /** Who pays through a payment-only link (design CA08e "Who is it?"). Never personal data beyond the relation. */
 export const PAYMENT_PAYER_RELATIONS = ['brother', 'sister', 'parent', 'spouse', 'friend', 'other'] as const;
 
+const PHOTO_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+
 @Injectable()
 export class JobSeekerService {
   constructor(
@@ -183,6 +189,8 @@ export class JobSeekerService {
     @Optional() private readonly numberProof?: NumberProofService,
     /** Owner, 21 Dec 2026: call-centre links ask only for consent while the switch is off. */
     @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
+    /** Owner, 26 Dec 2026: the switch `automatic_hits` (paused when absent or off). */
+    @Optional() private readonly runtimeSwitches?: RuntimeSwitchService,
   ) {}
 
   private async getPolicy() {
@@ -248,7 +256,7 @@ export class JobSeekerService {
    * which is the control that makes field-agent candidate capture safe.
    * Do not remove or weaken it, and do not add a bypass for field agents.
    */
-  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; registeredForStaffId?: string | null } = {}) {
+  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin'; phoneProven?: boolean; registeredForStaffId?: string | null } = {}) {
     // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
     const withPhone: CreateJobSeekerDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !dtoIn.phone && dtoIn.phonePrefillRef
       ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
@@ -389,10 +397,11 @@ export class JobSeekerService {
       const created = await tx.jobSeeker.create({
         data: {
           code,
-          name: form.name,
+          name: isStoreReviewPhone(phone) ? storeReviewName(form.name) : form.name,
+          storeReview: isStoreReviewPhone(phone),
           phone,
           // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
-          phoneVerified: !byPin && !(byProof && numberCheckOff()),
+          phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),
           whatsappPhone,
           minSalary: dto.minSalary,
           maxSalary: dto.maxSalary,
@@ -714,7 +723,7 @@ export class JobSeekerService {
     // back after deactivation, closing or a refund is a fresh guarantee, so the current version is recorded.
     const language = productLanguage(options.language);
     // Switch terms_two_part (on): the "Your payment" box of the link he is paying on goes into the saved text, so the proof shows the amount.
-    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, options.paymentKind ? { payment: options.paymentKind } : {}) : null;
+    const rendered = this.legalDocuments ? await this.legalDocuments.render('job_seeker_terms', language, {}, undefined, { ...(options.paymentKind ? { payment: options.paymentKind } : {}), app: options.method === 'in_app' }) : null;
     const changed = await this.prisma.jobSeeker.updateMany({
       where: { id: jobSeekerId, OR: [{ paymentReceivedAt: null }, { status: { in: [...REACTIVATABLE_STATUSES] } }] },
       data: {
@@ -834,6 +843,11 @@ export class JobSeekerService {
       );
     }
     const reason = normalizeHitReason(rawReason);
+
+    // Owner, 26 Dec 2026: the automatic hit rule is paused (switch `automatic_hits`). The callers that record a hit by
+    // themselves (no-pickup sweep, no-show, declined offer, no reply) check the switch before they call this; here the switch
+    // only stops the third hit from switching a profile off.
+    const automaticHitsAreOn = await automaticHitsOn(this.runtimeSwitches);
 
     let resolvedRole = actorRole;
     if (!resolvedRole && actorId && actorId !== 'system') {
@@ -983,7 +997,8 @@ export class JobSeekerService {
 
       const policy = await this.getPolicy();
       const newHitCount = jobSeeker.hitCount + 1;
-      const isNowDeactivated = newHitCount >= policy.maxHits;
+      // Paused (owner, 26 Dec 2026): a hit is counted but never switches the profile off while `automatic_hits` is off.
+      const isNowDeactivated = automaticHitsAreOn && newHitCount >= policy.maxHits;
       const newStatus = isNowDeactivated ? 'deactivated' : jobSeeker.status;
 
       const updatedJobSeeker = await tx.jobSeeker.update({
@@ -1052,6 +1067,126 @@ export class JobSeekerService {
 
       return {
         ...hit,
+        hitCount: updatedJobSeeker.hitCount,
+        status: updatedJobSeeker.status,
+        jobSeeker: withCurrentJobSeekerFields(updatedJobSeeker),
+      };
+    });
+  }
+
+  /**
+   * MANUAL HIT (owner, 26 Dec 2026): staff press "Add hit" by hand on a job seeker's profile. It is a separate path from
+   * `recordHit`: no three-attempt proof is needed, a reason (no pickup, declined a suitable job, missed the interview) and a
+   * written note (at least 5 characters) are required, and the hit is stored with the note prefix `[manual] ` so the profile can
+   * tag it. It counts like any hit (hitCount + 1) and, while the automatic rule is paused (switch `automatic_hits`), it never
+   * switches the profile off. When the rule is on, the hit that reaches the limit deactivates exactly as in `recordHit`.
+   */
+  async recordManualHit(
+    jobSeekerId: string,
+    rawReason: string,
+    rawNote: string | undefined,
+    actorId: string,
+    actorRole?: string,
+  ) {
+    if (!(MANUAL_HIT_REASONS as readonly string[]).includes(rawReason)) {
+      throw new BadRequestException(`Invalid manual hit reason. Allowed: ${MANUAL_HIT_REASONS.join(', ')}`);
+    }
+    const note = typeof rawNote === 'string' ? rawNote.trim() : '';
+    if (note.length < MANUAL_HIT_NOTE_MIN) {
+      throw new BadRequestException(`A note of at least ${MANUAL_HIT_NOTE_MIN} characters is required for a manual hit`);
+    }
+    if (!actorId || actorId === 'system') {
+      throw new ForbiddenException('A manual hit is pressed by a staff member');
+    }
+    let role = actorRole;
+    if (!role) {
+      const actorStaff = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { role: true } });
+      role = actorStaff?.role;
+    }
+    if (!role || !(MANUAL_HIT_ROLES as readonly string[]).includes(role)) {
+      throw new ForbiddenException('Only call agents, field agents, team leads, managers and the CEO can add a manual hit');
+    }
+
+    const automaticHitsAreOn = await automaticHitsOn(this.runtimeSwitches);
+
+    return await this.prisma.$transaction(async (tx) => {
+      const jobSeeker = await tx.jobSeeker.findUnique({ where: { id: jobSeekerId } });
+      if (!jobSeeker) {
+        throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
+      }
+      if (jobSeeker.status === 'deactivated') {
+        throw new BadRequestException('Job seeker is already deactivated');
+      }
+      if (jobSeeker.status === PAID_WAITING_ID) {
+        throw new BadRequestException('He is paid and waiting for the ID check: no hits until his 30 days start');
+      }
+
+      const hit = await tx.jobSeekerHit.create({
+        data: {
+          jobSeekerId: jobSeeker.id,
+          reason: rawReason,
+          note: `${MANUAL_HIT_NOTE_PREFIX}${note}`,
+          recordedBy: actorId,
+          recordedAt: new Date(),
+        },
+      });
+
+      const policy = await this.getPolicy();
+      const newHitCount = jobSeeker.hitCount + 1;
+      // Paused (owner, 26 Dec 2026): counted, never switches the profile off while `automatic_hits` is off.
+      const isNowDeactivated = automaticHitsAreOn && newHitCount >= policy.maxHits;
+      const newStatus = isNowDeactivated ? 'deactivated' : jobSeeker.status;
+
+      const updatedJobSeeker = await tx.jobSeeker.update({
+        where: { id: jobSeeker.id },
+        data: { hitCount: newHitCount, status: newStatus },
+        include: { trades: true, identityVerifications: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      });
+
+      if (jobSeeker.status !== newStatus) {
+        await recordStatusChange(tx, {
+          subjectType: 'job_seeker',
+          subjectId: jobSeeker.id,
+          fromStatus: jobSeeker.status,
+          toStatus: newStatus,
+          changedByStaffId: actorId,
+          reason: 'hit_limit_reached',
+        });
+      }
+
+      await this.auditService.log({
+        actorId,
+        action: 'job_seeker.hit',
+        entityType: 'job_seeker',
+        entityCode: jobSeeker.code,
+        before: { hitCount: jobSeeker.hitCount, status: jobSeeker.status },
+        after: {
+          hitCount: updatedJobSeeker.hitCount,
+          status: updatedJobSeeker.status,
+          hitReason: rawReason,
+          hitId: hit.id,
+          recordedBy: actorId,
+          manual: true,
+        },
+        city: jobSeeker.city,
+      });
+
+      if (isNowDeactivated) {
+        await this.auditService.log({
+          actorId,
+          action: 'job_seeker.deactivated',
+          entityType: 'job_seeker',
+          entityCode: jobSeeker.code,
+          before: { status: jobSeeker.status, hitCount: jobSeeker.hitCount },
+          after: { status: updatedJobSeeker.status, hitCount: updatedJobSeeker.hitCount, reason: '3_hits_accumulated' },
+          city: jobSeeker.city,
+        });
+      }
+
+      return {
+        ...hit,
+        manual: true,
+        note,
         hitCount: updatedJobSeeker.hitCount,
         status: updatedJobSeeker.status,
         jobSeeker: withCurrentJobSeekerFields(updatedJobSeeker),
@@ -1487,6 +1622,10 @@ export class JobSeekerService {
       }
     }
 
+    // One check for every way of deleting a profile (money, refunds, guarantee, placement, interview, vacancy, claim, bypass flag):
+    // 409 ERASE_BLOCKED with every reason in plain words.
+    await this.anonymisationService.assertCanErase('job_seeker', id);
+
     const res = await this.anonymisationService.anonymise(
       'job_seeker',
       id,
@@ -1795,7 +1934,10 @@ export class JobSeekerService {
   }
 
   async uploadPhoto(jobSeekerId: string, photo: { buffer: Buffer; mimetype: string }, actorId: string) {
-    if (!photo.buffer.length || !photo.mimetype.toLowerCase().startsWith('image/')) {
+    // The type kept with the file is read from its bytes, else one of the photo types: never an SVG or a page a browser would run.
+    const claimed = photo.mimetype.toLowerCase();
+    const contentType = detectSelfieImageType(photo.buffer) ?? (PHOTO_TYPES.includes(claimed) ? claimed : null);
+    if (!photo.buffer.length || !contentType) {
       throw new BadRequestException('A valid image file is required');
     }
     const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId } });
@@ -1816,7 +1958,7 @@ export class JobSeekerService {
 
     const path = `job-seekers/${seeker.id}/profile-photo`;
     const photoTakenAt = this.consentClock.now();
-    await this.photoStorage.put(path, photo.buffer, photo.mimetype);
+    await this.photoStorage.put(path, photo.buffer, contentType);
     const updated = await this.prisma.jobSeeker.update({
       where: { id: seeker.id },
       data: { photoStoragePath: path, photoTakenAt },
@@ -2501,6 +2643,17 @@ export class JobSeekerService {
     if (role === 'team_lead') {
       await this.assertTeamLeadMayReverseHit(hit, actorId, reversalReason.trim());
     }
+    // Owner, 26 Dec 2026: an agent can take back only the manual hit he pressed himself, and only on the same day.
+    const isSelfUndo = role === 'call_agent' || role === 'field_agent';
+    if (isSelfUndo) {
+      const ownManualHitToday =
+        hit.recordedBy === actorId &&
+        isManualHitNote(hit.note) &&
+        istDay(hit.recordedAt) === istDay(new Date());
+      if (!ownManualHitToday) {
+        throw new ForbiddenException('You can undo only a manual hit you added yourself, and only on the same day. Ask your Team Lead.');
+      }
+    }
 
     const now = new Date();
     const policy = await this.getPolicy();
@@ -2565,7 +2718,7 @@ export class JobSeekerService {
       return { updatedHit, updatedJobSeeker: withCurrentJobSeekerFields(updatedJobSeeker) };
     });
 
-    if (this.reviewFlagService) {
+    if (this.reviewFlagService && !isSelfUndo) {
       await this.reviewFlagService.raise({
         kind: 'hit_reversed',
         subjectType: 'job_seeker_hit',
@@ -2657,11 +2810,36 @@ export class JobSeekerService {
       where: { jobSeekerId },
       orderBy: { recordedAt: 'desc' },
     });
-    return hits.map((h) => ({
-      ...h,
-      reason: normalizeHitReason(h.reason),
-    }));
+    const staffIds = [...new Set(hits.map((h) => h.recordedBy).filter((id) => id && id !== 'system'))];
+    const staff = staffIds.length
+      ? await this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, code: true, name: true } })
+      : [];
+    const byId = new Map(staff.map((s) => [s.id, s]));
+    return hits.map((h) => {
+      const manual = isManualHitNote(h.note);
+      const who = byId.get(h.recordedBy);
+      return {
+        ...h,
+        reason: normalizeHitReason(h.reason),
+        manual,
+        note: manual ? (h.note ?? '').slice(MANUAL_HIT_NOTE_PREFIX.length) : h.note,
+        recordedByCode: who?.code ?? null,
+        recordedByName: who?.name ?? null,
+      };
+    });
   }
+}
+
+export const MANUAL_HIT_ROLES = ['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo'] as const;
+export const MANUAL_HIT_REASONS = ['no_pickup', 'offer_declined', 'interview_no_show'] as const;
+export const MANUAL_HIT_NOTE_MIN = 5;
+/** A manual hit is marked by this note prefix (no schema change). */
+export const MANUAL_HIT_NOTE_PREFIX = '[manual] ';
+export function isManualHitNote(note: string | null | undefined): boolean {
+  return typeof note === 'string' && note.startsWith(MANUAL_HIT_NOTE_PREFIX);
+}
+function istDay(d: Date): string {
+  return new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
 /** Which of his links it was (owner, 20 Dec 2026): the free registration link, the payment link, or one with both. */

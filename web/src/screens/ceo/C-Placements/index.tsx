@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatINR } from '../../../lib/format/money';
@@ -116,16 +117,16 @@ export default function PlacementsList() {
       {ceo && <PlacementTabs />}
       {sections && <SectionSwitch value={section} onChange={setSection} noun="placements" />}
       <StatGrid>
-        <StatTile label="Working now" value={s?.working ?? '—'} tone="navy" loading={loading} onClick={tile('working')} active={stage === 'working'} />
-        <StatTile label="Joined this month" value={s?.joinedThisMonth ?? '—'} tone="good" loading={loading} onClick={tile('joined_this_month')} active={stage === 'joined_this_month'} />
+        <StatTile counts={OTHER_COUNTS.plWorking} label="Working now" value={s?.working ?? '—'} tone="navy" loading={loading} onClick={tile('working')} active={stage === 'working'} />
+        <StatTile counts={OTHER_COUNTS.plJoinedMonth} label="Joined this month" value={s?.joinedThisMonth ?? '—'} tone="good" loading={loading} onClick={tile('joined_this_month')} active={stage === 'joined_this_month'} />
         {claims ? (
-          <StatTile label="In replacement search" value={s?.inReplacementSearch ?? '—'} tone="orange" loading={loading} to={claims} />
+          <StatTile counts={OTHER_COUNTS.plReplacement} label="In replacement search" value={s?.inReplacementSearch ?? '—'} tone="orange" loading={loading} to={claims} />
         ) : (
-          <StatTile label="In replacement search" value={s?.inReplacementSearch ?? '—'} tone="orange" loading={loading} onClick={tile('replacement')} active={stage === 'replacement'} />
+          <StatTile counts={OTHER_COUNTS.plReplacement} label="In replacement search" value={s?.inReplacementSearch ?? '—'} tone="orange" loading={loading} onClick={tile('replacement')} active={stage === 'replacement'} />
         )}
-        <StatTile label="Clock paused" value={s?.pausedAfterRejections ?? '—'} tone="red" loading={loading} onClick={tile('clock_paused')} active={stage === 'clock_paused'} />
-        <StatTile label="Cleared the 60-day guarantee" value={s?.cleared ?? '—'} tone="cyan" loading={loading} onClick={tile('cleared')} active={stage === 'cleared'} />
-        <StatTile label="Still working at day 60" value={s ? `${s.stillWorkingAtDay60Percent}%` : '—'} tone="good" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.plClockPaused} label="Promise clock paused" value={s?.pausedAfterRejections ?? '—'} tone="red" loading={loading} onClick={tile('clock_paused')} active={stage === 'clock_paused'} />
+        <StatTile counts={OTHER_COUNTS.plCleared} label="Cleared the 60-day guarantee" value={s?.cleared ?? '—'} tone="cyan" loading={loading} onClick={tile('cleared')} active={stage === 'cleared'} />
+        <StatTile counts={OTHER_COUNTS.plStillAtDay60} label="Still working at day 60" value={s ? `${s.stillWorkingAtDay60Percent}%` : '—'} tone="good" loading={loading} />
       </StatGrid>
       <FilterPanel>
         <SearchField value={search} onChange={setSearch} placeholder="Candidate, business or PL- code" />

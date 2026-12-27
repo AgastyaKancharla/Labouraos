@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { MONEY_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
@@ -106,12 +107,13 @@ export default function PaymentsGst() {
       />
       <PaymentTabs />
       <StatGrid>
-        <StatTile label="GST on these invoices" value={s ? formatINR(s.collectedPaise) : '—'} tone="gold" loading={loading} />
+        <StatTile label="GST on these invoices" value={s ? formatINR(s.collectedPaise) : '—'} tone="gold" loading={loading} counts={MONEY_COUNTS.gstCollected} />
         <StatTile
           label="GST to pay"
           value={s ? formatINR(s.toPayPaise) : '—'}
           tone="orange"
           loading={loading}
+          counts={MONEY_COUNTS.gstToPay}
           detail={
             s
               ? [
@@ -125,12 +127,13 @@ export default function PaymentsGst() {
               : undefined
           }
         />
-        <StatTile label="Invoices" value={s?.invoices ?? '—'} tone="royal" loading={loading} />
+        <StatTile label="Invoices" value={s?.invoices ?? '—'} tone="royal" loading={loading} counts={MONEY_COUNTS.invoices} />
         <StatTile
           label={s ? `GSTR-1 due · GSTR-3B ${formatDayMonthIST(istStartOfDay(s.due.gstr3b))}` : 'GSTR-1 due'}
           value={s ? formatDayMonthIST(istStartOfDay(s.due.gstr1)) : '—'}
           tone="cyan"
           loading={loading}
+          counts={MONEY_COUNTS.gstrDue}
         />
       </StatGrid>
       <FilterPanel>

@@ -422,6 +422,8 @@
 .lb-paytip__his { font-size: 12px; font-weight: 700; color: var(--royal, #3a4fd8); }
 .lb-paytip__legal { margin-top: 4px; font-size: 13px; color: var(--muted, #5b6270); }
 .lb-paytip__tip { margin-top: 4px; font-size: 13px; }
+.lb-salarytip p { margin: 0 0 4px; }
+.lb-salarytip__eg { font-size: 13px; color: var(--muted, #5b6270); }
 .lb-paytip__warn { margin-top: 6px; font-weight: 600; color: var(--orange, #b54708); }
 
 /* "What to tell them" boxes (owner, 20 Dec 2026) */

@@ -168,6 +168,8 @@ export class PublicLinkStoreService {
   }
 
   hashToken(token: string): string {
+    // A request with no token, or something that is not one, opens nothing (it was an error 500 until 27 Dec 2026).
+    if (typeof token !== 'string') throw new NotFoundException('Public link token not found');
     return createHash('sha256').update(token, 'utf8').digest('hex');
   }
 }

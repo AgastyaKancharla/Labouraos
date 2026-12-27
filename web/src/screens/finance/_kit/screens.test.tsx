@@ -55,6 +55,16 @@ describe('Money today (FN-Home)', () => {
     expect(screen.getByText(/4 refunds are with the CEO/)).toBeInTheDocument();
   });
 
+  it('27 Dec 2026: "Bank money not linked yet" shows the rupees and the count, and opens Match a payment', async () => {
+    mockApi({ ...common, 'GET /finance/home': home });
+    signInAs('finance');
+    renderScreen(<MoneyToday />, { portal: 'finance', path: '/finance', now: NOW });
+    const tile = await screen.findByRole('link', { name: /Bank money not linked yet/ });
+    await waitFor(() => expect(tile).toHaveTextContent('₹18,097'));
+    expect(tile).toHaveTextContent('4 bank credits');
+    expect(tile).toHaveAttribute('href', '/finance/money-in/match');
+  });
+
   it('"Paid out" shows the parts it adds up from: salaries, refunds, payouts and expenses (owner, 4 Dec 2026)', async () => {
     const paidOut = { salariesPaise: 41260000, refundsPaise: 1043800, payoutsPaise: 45000, expensesPaise: 408400, totalPaise: 42757200 };
     mockApi({ ...common, 'GET /finance/home': { ...home, stats: { ...home.stats, paidOut } } });
@@ -319,6 +329,29 @@ describe('Money in (FN-MoneyIn) and Match a payment (FN-Match)', () => {
     expect(screen.getByText("Bank feed and card only; credits added from the statement count as Finance's")).toBeInTheDocument();
   });
 
+  it('27 Dec 2026: Match a payment with no credit chosen lists every bank credit not linked yet, with its total, each with a Match button', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/money-in': {
+        rows: [
+          credit({ id: 'u1', for: null, payerName: null, remark: null, expectedPaise: null, receivedPaise: 49900, status: 'not_matched', shortByPaise: null }),
+          credit({ id: 'u2', for: null, payerName: 'Ravi K', remark: null, expectedPaise: null, receivedPaise: 99800, status: 'not_matched', shortByPaise: null }),
+          credit({ id: 'm1', receivedPaise: 885000, status: 'matched_finance', shortByPaise: null }),
+          { ...credit({ id: 'card1', receivedPaise: 49900, status: 'matched' }), kind: 'card' },
+        ],
+        summary: { receivedPaise: 0, receivedCount: 4, matchedAutoCount: 0, needYouCount: 2, tdsThisMonthPaise: 0 },
+      },
+    });
+    signInAs('finance');
+    renderScreen(<MatchPayment />, { portal: 'finance', path: '/finance/money-in/match', now: NOW });
+    const total = await screen.findByTestId('unlinked-total');
+    await waitFor(() => expect(total).toHaveTextContent('₹1,497 in 2 bank credits'));
+    const table = screen.getByRole('table', { name: 'Bank money not linked yet' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByRole('link', { name: 'Match' }).getAttribute('href')).toMatch(/\/finance\/money-in\/match\?credit=u[12]$/);
+  });
+
   it('offers the possible matches and matches one', async () => {
     const api = mockApi({
       ...common,
@@ -336,6 +369,23 @@ describe('Money in (FN-MoneyIn) and Match a payment (FN-Match)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Match to this' }));
     await userEvent.click(screen.getByRole('button', { name: 'Match to JS-00249 · Ravi Kumar' }));
     await waitFor(() => expect(api.calls('POST /payments/pj249/confirm')[0].body).toEqual({ bankCreditId: 'c2' }));
+  });
+
+  it('names the payer who typed this UTR but paid another amount, with no way to match it', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/bank-credits/c3/matches': {
+        credit: { id: 'c3', utr: '431212008877', amountPaise: 40000, at: '2026-11-09T04:28:00Z', payerName: 'RAVI K', payerVpaMasked: null, remark: null, status: 'unmatched', returnedUtr: null },
+        candidates: [],
+        typedThisUtr: [{ paymentId: 'pj249', paymentCode: 'PAY-00249', type: 'activation', who: { code: 'JS-00249', name: 'Ravi Kumar' }, expectedPaise: 49900, receivedPaise: 40000 }],
+      },
+    });
+    signInAs('finance');
+    renderScreen(<MatchPayment />, { portal: 'finance', path: '/finance/money-in/match?credit=c3', now: NOW });
+    expect(await screen.findByText('Paid a different amount')).toBeInTheDocument();
+    expect(screen.getByText('JS-00249 · Ravi Kumar')).toBeInTheDocument();
+    expect(screen.getByText(/asked ₹499, received ₹400/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Match to this' })).not.toBeInTheDocument();
   });
 });
 

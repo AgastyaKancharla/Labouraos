@@ -36,9 +36,11 @@ import { ceoQualityEn } from './ceoQuality';
 import { floodBoardEn } from './floodBoard';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
+import { appChatsEn } from './appChats';
 import { callRequestsEn } from './callRequests';
 import { personPageEn } from './personPage';
 import { ceoRegroupEn } from './ceoRegroup';
+import { appSignInEn } from './appSignIn';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
 import { vacancyBoardEn } from '../screens/call-agent/CA-Vacancies/i18n';
@@ -47,6 +49,7 @@ import { statementEn } from './statement';
 import { waMediaEn } from './waMedia';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
+import { manualHitEn } from './manualHit';
 import { noCodeProofOfficeEn } from './noCodeProofOffice';
 import { simpleLinksEn } from './simpleLinks';
 import { agentScriptsEn } from './agentScripts';
@@ -531,12 +534,12 @@ export const en = {
   "cc.place": "Bengaluru",
   "cc.subtitle": "The whole business on one screen. Showing {label}.",
   "cc.money": "Money · {label}",
-  "cc.netRevenue": "Net revenue",
+  "cc.netRevenue": "Money earned",
   "cc.netRevenueDetail": "Gross {gross} − refunds paid {refunds} · excludes GST",
   "cc.placementFees": "Placement fees {amount} · {count}",
   "cc.activationFees": "Activation fees {amount} · {count}",
   "cc.bypassCharges": "No-bypass charges {amount} · {count}",
-  "cc.refundExposure": "Refund exposure",
+  "cc.refundExposure": "Refunds we owe or may owe",
   "cc.act": "Act",
   "cc.awaitingApproval": "owed now (due, or raised and not paid yet)",
   "cc.atRisk": "at risk if not resolved",
@@ -650,7 +653,7 @@ export const en = {
   "screen.C-Business": "Business",
   "screen.C-Vacancies": "Vacancies",
   "screen.C-Vacancy": "Vacancy",
-  "screen.C-Interviews": "Interviews",
+  "screen.C-Interviews": "Meetings",
   "screen.C-Introductions": "Introductions register",
   "screen.C-Placements": "Placements",
   "screen.C-Claims": "Replacement claims",
@@ -848,6 +851,7 @@ export const en = {
   ...registrationEn,
   ...interviewChangeEn,
   ...hitRemovalEn,
+  ...manualHitEn,
   ...noCodeProofOfficeEn,
   ...simpleLinksEn,
   ...agentScriptsEn,
@@ -876,9 +880,11 @@ export const en = {
   ...floodBoardEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,
+  ...appChatsEn,
   ...callRequestsEn,
   ...personPageEn,
   ...ceoRegroupEn,
+  ...appSignInEn,
   ...fixes17En,
   ...reg21NovEn,
   ...visit22En,

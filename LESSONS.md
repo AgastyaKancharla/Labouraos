@@ -707,3 +707,42 @@ Format:
 **Cause:** Most lists filter `status: { notIn: [...] }` or use no status at all, so 'banned' slipped through; tasks, chats and interviews reach a job seeker only through a relation or a phone number, so no status filter touched them.
 **Fix:** ONE helper, `src/common/banned/not-banned.ts` (`NOT_BANNED_SEEKER`, `SEEKER_NOT_BANNED`, `OPTIONAL_SEEKER_NOT_BANNED`, `hideBanned`) plus `banned-callers.ts` (missed calls and chats on his number, also from before the ban) and `banned-ids.ts` (rows that point by subjectType/subjectId). `not-banned.spec.ts` scans `src/` and fails when a NEW file that reads job seekers in bulk (`jobSeeker.findMany/count/groupBy/...`) neither uses the helper nor is on its grandfathered list. Money records (payments, refunds, receipts) are never hidden. Only the CEO's and the Manager's "Banned (N)" chip asks for `ONLY_BANNED_SEEKER`.
 **Watch out:** a Prisma `NOT: { OR: [...] }` around a NULLABLE column drops the rows where that column is NULL (SQL `NOT NULL` is NULL): `notBannedChat` first hid every chat of a new lead, not only the banned ones. Write "keep it if" clauses (`OR: [{ col: null }, { col: { notIn } }]`) instead. "Remove profile completely" (`POST /permanent-bans/job_seeker/:ref/remove-profile`, CEO only) reuses `AnonymisationService`; the `PermanentBan` row (phone hash, ID fingerprints) is untouched, so the same phone or ID still cannot register.
+
+## "Any shift" vacancies were hidden from day and night people (25 Dec 2026)
+**Symptom:** A vacancy open to any shift, or confirmed on WhatsApp without a shift (saved as `any`), was shown only to job seekers who had also chosen "any".
+**Cause:** Matching treated `any` as a wildcard on the job seeker's side only; the vacancy's `any` was compared word for word with `day` or `night`. The same comparison was written in three places.
+**Fix:** ONE rule, `shiftFits()` in `src/modules/business/business-shift.ts`, used by matching, its "left out" count and the Matches preview. A `rotational` vacancy stays strict on purpose: it includes nights.
+**Watch out:** in `matching.service.spec.ts` the default page holds 3 people, so a test with 4 matches must raise `matchPageSize`.
+
+## People the office registered on a call could not get into the app under PIN sign-in (25 Dec 2026)
+**Symptom:** A job seeker or business registered by staff typed the number, made a PIN, got an empty account, and could not register (the number is already on the office's record).
+**Cause:** PIN sign-in does not prove the number, so by design it never links the office's records; there was no other way to link them.
+**Fix:** A staff step, `POST /customer-accounts/connect-records` (`CustomerPinService.connectOfficeRecords`): after a check on a call it links the records (`linkedVia: staff_confirmed`), clears the account's PIN, signs every phone out and opens the 30-minute "set a PIN" window.
+**Watch out:** never link on a typed number alone, and never keep the old PIN when linking: whoever set it was not checked.
+
+## "Let them set a new PIN" said yes for a blocked app account (25 Dec 2026)
+**Symptom:** `POST /customer-accounts/pin-reset` for a blocked account answered 200 with a time, but the app kept answering "needs help", so staff would tell the person something that cannot work.
+**Cause:** `allowPinReset` refused only a missing or deleted account; `state()` answers `needs_help` for a blocked one whatever the window says.
+**Fix:** a blocked account answers `409 NOT_ALLOWED` and no window opens. Found while building the "App sign-in help" screen, which shows staff the time.
+
+## "Both said Interested" between two app sign-ups stood on nobody's work list (25 Dec 2026)
+**Symptom:** The app told a job seeker and a business "Laboura will call you", but when both had signed up in the app the follow-up task had no agent, and no agent, Team Lead or field list shows a task nobody holds.
+**Cause:** The task took the record's own agent (assigned, registering, account agent, lead creator). A record made in the app has none of the four; its agent is on `SignupTracker.assignedStaffId`, and often not yet.
+**Fix:** `SignupTrackerService.takeUnassignedInterests`, part of the sign-up desk's sweep, gives such a task out by that desk's own rule (existing agent on shift, else language, else fair share). Nobody on shift: the next sweep tries again.
+**Watch out:** any new task about an app sign-up needs the same question: who holds it when `assignedStaffId`, `registeredByStaffId`, `accountAgentId` and `leadCreatedByStaffId` are all empty?
+
+## An app account kept a record after staff corrected the record's number (25 Dec 2026)
+**Symptom:** A profile linked by staff on a call (`linkedVia: staff_confirmed`) stayed in the app account of the old number after the number on the record was corrected and the account could not follow it.
+**Cause:** `CustomerScopeService.stillMine` cuts profiles that rest on the mobile, but its list named only `phone_match` and `self_registered`; the new way of linking was not added.
+**Fix:** `PHONE_BOUND_LINKS` holds all three. A new `linkedVia` value must be put there or left out on purpose.
+
+## A code before the PIN must also cover PINs that were set without one (25 Dec 2026)
+**Symptom:** (design trap, found while adding the switch `app_signup_code`) asking for a code only from NEW numbers would leave every PIN made before the switch working, although nobody had checked who made it; and linking the office's records to "an account that has a PIN" would hand them to a stranger.
+**Cause:** `pinHash` says that somebody set a PIN, not that the number is theirs. Only `phoneVerifiedAt` (a code) or a staff check on a call says that.
+**Fix:** `CustomerPinService.state` asks for a code whenever the number is not known to be the person's, whatever PIN is there; a PIN set with a code signs all other phones out. A first PIN set with no proof at all clears an older `phoneVerifiedAt`, which was about somebody else's sign-in.
+**Watch out:** test files share one database, so a runtime switch that changes sign-in is turned on by a spy on `RuntimeSwitchService.isOn` in that one app instance, never by writing the row.
+
+## Tries counted after the check let many guesses through at once
+**Symptom:** 40 PIN guesses sent at the same moment were all compared; the account was meant to lock after 5 (found by a test, 26 Dec 2026).
+**Cause:** The code read `pinFailedAttempts`, compared the PIN (slow, bcrypt), then wrote the count back. Every guess read "no wrong tries yet".
+**Fix:** Take the try first, in one conditional database update (`updateManyAndReturn` with `pinFailedAttempts < 5`), and compare only if it was given. Do the same for any limit on guesses.
