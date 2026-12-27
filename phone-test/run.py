@@ -157,6 +157,11 @@ def common(who):
                 d(className='android.widget.EditText').click(); time.sleep(1); shot(who+'-chat-keyboard'); hide(); break
         d.press('back'); time.sleep(1)
     part(who+' contact',contact)
+    def back():
+        for n in (('People','Interviews','Account','Contact') if who=='biz' else ('Jobs','Interviews','Me','Contact')):
+            tab('Home'); tab(n); time.sleep(.8); d.press('back'); time.sleep(1.2)
+            ok=ID('b2-home').exists(timeout=2) or ID('j2-home').exists(timeout=1); say('back from',n,'-> home',ok); shot(who+'-tab-back-'+n)
+    part(who+' tab back',back)
     def life():
         tab('Home'); d.press('home'); time.sleep(2); d.app_start(PKG); time.sleep(2); shot(who+'-came-back')
         d.app_stop(PKG); d.app_start(PKG); time.sleep(6); shot(who+'-opened-again')
