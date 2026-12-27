@@ -1027,7 +1027,7 @@ export function Input({ label, value, onChangeText, placeholder, keyboardType, p
             onFocus?.();
           }}
           onBlur={() => setFocused(false)}
-          style={{ flex: 1, fontFamily: fonts.body500, fontSize: 16, color: readOnly ? C.greyDark : C.navy, padding: 0, textAlignVertical: multiline ? 'top' : 'center' }}
+          style={{ flex: 1, minWidth: 0, fontFamily: fonts.body500, fontSize: 16, color: readOnly ? C.greyDark : C.navy, padding: 0, textAlignVertical: multiline ? 'top' : 'center' }}
         />
       </View>
       {wrong ? <Txt v="tiny" color={C.redText} w={600} testID={testID ? `${testID}-wrong` : undefined}>{wrong}</Txt> : null}
