@@ -13,6 +13,7 @@ import { formatDateIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { formatMobile } from '../../../lib/format/phone';
 import { ExtraNumbersSection } from '../../shared/ExtraNumbers';
+import { PaymentProofBox } from '../../shared/PaymentProofBox';
 import type { ReactNode } from 'react';
 import { useRecordsPortal } from '../_kit/records';
 import { AssignmentLine, type Assignment } from '../_kit/assign';
@@ -292,6 +293,7 @@ export default function BusinessDetail() {
         </ProfileSection>
           {/* Owner, 21 Dec 2026: the business's extra numbers (manager, partner, staff), each with a Call. */}
           <ExtraNumbersSection subjectType="business" subjectId={d.id} canEdit={role !== 'finance'} />
+          <PaymentProofBox subjectType="business" subjectId={d.id} />
           <ProfileSection title="Agreement and checks">
             <h3 className="lbl">Agreement</h3>
           {d.agreement ? (
