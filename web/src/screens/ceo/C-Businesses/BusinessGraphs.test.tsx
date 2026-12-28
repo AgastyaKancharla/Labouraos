@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { formatTimeIST } from '../../../lib/format/date';
-import BusinessesList from './index';
+import BusinessesList from './LegacyBusinesses';
 import type { BusinessGraphsAnswer } from './BusinessGraphs';
 
 /**

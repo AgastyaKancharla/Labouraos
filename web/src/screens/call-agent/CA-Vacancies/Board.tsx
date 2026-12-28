@@ -20,6 +20,7 @@ import { useVacancyBoard, type BoardVacancy } from './api';
 import { useAddToCall } from '../../../phone/addToCall';
 import { VacancyTabs } from './VacancyTabs';
 import { EditVacancy } from './EditVacancy';
+import { CloseJobMenu } from './CloseJobMenu';
 import { VacancyWorkCard } from '../../shared/VacancyWorkCard/VacancyWorkCard';
 import '../_lib/console.css';
 import './vacancies.css';
@@ -313,6 +314,8 @@ export function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: Board
             ) : (
               <Button variant="secondary" onClick={() => setEditing(true)}>Change this vacancy</Button>
             )}
+            {/* The board lists only jobs that are open or saved on a call. */}
+            <CloseJobMenu id={v.id} status={v.savedOnCall ? 'draft' : 'open'} name={v.code} onClosed={onClose} />
           </div>
         )}
         {/* Owner, 26 Dec 2026: the vacancy work card: owner buttons, payment in words, and the people who fit with Call, WhatsApp and Result. */}

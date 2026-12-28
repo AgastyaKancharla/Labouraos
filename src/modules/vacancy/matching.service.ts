@@ -370,8 +370,8 @@ export class MatchingService {
   }
 
   /** The pool filter: `active` people, plus consent-only people. `extra` narrows both (a Team Lead's own team). */
-  private async matchablePoolWhere(extra: Prisma.JobSeekerWhereInput = {}): Promise<Prisma.JobSeekerWhereInput> {
-    const ids = await this.consentOnlyIds();
+  private async matchablePoolWhere(extra: Prisma.JobSeekerWhereInput = {}, allowId?: string): Promise<Prisma.JobSeekerWhereInput> {
+    const ids = [...(await this.consentOnlyIds()), ...(allowId ? [allowId] : [])];
     // A store reviewer's record is never offered to a real shop.
     if (ids.length === 0) return { status: 'active', storeReview: false, ...extra };
     return { AND: [{ storeReview: false, OR: [{ status: 'active' }, { id: { in: ids } }] }, extra] };
@@ -383,7 +383,7 @@ export class MatchingService {
    * registered (owner decision, 14 Nov; OwnTeam). Everyone else, and the
    * internal callers that pass no viewer, see the city-wide pool.
    */
-  async match(vacancyId: string, options: { page: number; viewer?: { id: string; role: string }; allowPaidNotFieldChecked?: boolean }) {
+  async match(vacancyId: string, options: { page: number; viewer?: { id: string; role: string }; allowPaidNotFieldChecked?: boolean; allowConsentedId?: string }) {
     if (!Number.isInteger(options.page) || options.page < 1) {
       throw new BadRequestException('page must be a positive integer');
     }
@@ -433,10 +433,12 @@ export class MatchingService {
       teamWhere.registeredByStaffId = { in: await new OwnTeam(this.prisma).memberIds(options.viewer.id) };
     }
     const consentOnly = new Set(await this.consentOnlyIds());
-    const poolWhere = await this.matchablePoolWhere(teamWhere);
+    // Owner, 28 Dec 2026: the ₹99 never blocks a booking. Booking passes the one consented, unpaid person it is booking.
+    if (options.allowConsentedId) consentOnly.add(options.allowConsentedId);
+    const poolWhere = await this.matchablePoolWhere(teamWhere, options.allowConsentedId);
     // Owner, 26 Dec 2026: a person taken off THIS vacancy ("not for this job") or "not looking now" is not shown for it.
     const offList = await this.offListFor([vacancy.id], now);
-    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => (seeker.status === 'active' || (seeker.status === 'consented' && consentOnly.has(seeker.id))) && !offList(vacancy.id, seeker.id));
+    const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => (seeker.status === 'active' || (['consented', 'pending_activation'].includes(seeker.status) && consentOnly.has(seeker.id))) && !offList(vacancy.id, seeker.id));
     const { matches, nearMisses, leftOut } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now, options.allowPaidNotFieldChecked);
 
     // Close to a refund: a priority candidate goes before others with an equal match.

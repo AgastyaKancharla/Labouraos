@@ -1,0 +1,94 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { mockApi, renderScreen, signInAs } from '../../../test/utils';
+import CAMatches from '../../call-agent/CA-Matches';
+import { MatchmakerDesk } from './MatchmakerDesk';
+import { cooks, deskRoutes, NOW, person } from './fixtures';
+import { readPlace } from './match-call';
+
+const at = (portal: 'call-agent' | 'ceo' | 'manager' | 'team-lead') => ({ portal, path: `/${portal}/matches`, now: NOW });
+beforeEach(() => sessionStorage.clear());
+
+async function card() {
+  return screen.findByRole('article', { name: 'NASEEMA' });
+}
+
+describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
+  it('a call agent: the person card with every job that fits, and the result line after a saved call', async () => {
+    const at1142 = '2026-12-28T06:12:00Z';
+    mockApi({
+      ...deskRoutes,
+      'GET /matches/desk/by-work/cook/people': {
+        ...cooks,
+        people: [person({ answers: [{ matchInterestId: 'm1', vacancyId: 'v26', answer: 'yes', at: at1142, by: 'Sathya C', ownerSaidYes: false, ownerAnswer: null, closedReason: null }] })],
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    const c = await card();
+    expect(within(c).getByTestId('result-line')).toHaveTextContent('✓ Said YES to The Food Cart · 28 Dec 11:42 AM · Sathya C');
+    expect(c).toHaveTextContent('wants ₹17,000–₹18,000');
+    expect(c).toHaveTextContent('Royal classic');
+    expect(within(c).getByRole('button', { name: '☎ Call' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Handled by: everyone' })).not.toBeInTheDocument();
+  });
+
+  it('every Send link has its Copy beside it, on people, vacancies and owners', async () => {
+    mockApi(deskRoutes);
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    await card();
+    const check = () => {
+      const groups = screen.getAllByTestId('send-group');
+      for (const g of groups) expect(within(g).getByRole('button', { name: /copy/i })).toBeInTheDocument();
+      // No Send button lives outside such a group.
+      for (const b of screen.getAllByRole('button', { name: /whatsapp$/i })) {
+        if (b.closest('.lb-send')) expect(b.closest('[data-testid="send-group"]')).not.toBeNull();
+      }
+      return groups.length;
+    };
+    // The Food Cart: agreement and first-hire fee; NASEEMA: the fee.
+    expect(check()).toBe(3);
+    await userEvent.click(screen.getByRole('tab', { name: '2 · Call owners · by business' }));
+    await screen.findByRole('button', { name: '☎ Call owner' });
+    await waitFor(() => expect(check()).toBe(2));
+  });
+
+  it('Call places a match call and remembers the place', async () => {
+    const api = mockApi({ ...deskRoutes, 'POST /calls': { callRecordId: 'c1' } });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    await userEvent.click(within(await card()).getByRole('button', { name: '☎ Call' }));
+    await waitFor(() => expect(api.calls('POST /calls').length).toBe(1));
+    expect(api.calls('POST /calls')[0]!.body).toMatchObject({ subjectType: 'job_seeker', subjectId: 'js79', purpose: 'match_call', relatedType: 'vacancy-match' });
+    expect(readPlace()).toMatchObject({ tab: 'work', tradeKey: 'cook', calledId: 'js79' });
+  });
+
+  it('a Manager sees no rupee figure and no Call button', async () => {
+    mockApi(deskRoutes);
+    signInAs('manager');
+    renderScreen(<MatchmakerDesk />, at('manager'));
+    const c = await card();
+    expect(document.querySelector('.md')!.textContent).not.toContain('₹');
+    expect(within(c).queryByRole('button', { name: '☎ Call' })).not.toBeInTheDocument();
+  });
+
+  it('the CEO gets the desk with "Handled by"; calls are made from the call agent console', async () => {
+    mockApi(deskRoutes);
+    signInAs('ceo');
+    renderScreen(<CAMatches />, at('ceo'));
+    const c = await card();
+    expect(screen.getByRole('combobox', { name: 'Handled by: everyone' })).toBeInTheDocument();
+    expect(c).toHaveTextContent('Calls are made from the call agent console.');
+    expect(within(c).queryByRole('button', { name: '☎ Call' })).not.toBeInTheDocument();
+  });
+
+  it.each(['team_lead', 'manager'] as const)('the %s portal keeps the old Matches screen for now', async (role) => {
+    const api = mockApi(deskRoutes);
+    signInAs(role);
+    renderScreen(<CAMatches />, at(role === 'team_lead' ? 'team-lead' : 'manager'));
+    expect(screen.queryByRole('tab', { name: '1 · Call job seekers · by work' })).not.toBeInTheDocument();
+    expect(api.calls('GET /matches/desk/summary')).toHaveLength(0);
+  });
+});

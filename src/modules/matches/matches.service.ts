@@ -51,8 +51,8 @@ const PER_JOB_MAX = 20;
 const NONE_FIT_LIST = 20;
 
 /** payState is set only while the switch pay_before_interview is on (paid / unpaid words, never an amount). */
-type Seeker = Omit<PreviewSeeker, 'trades'> & { payState?: SeekerPayState; code: string; name: string; maxSalary: number; createdAt: Date; idVerified: boolean; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
-type Vacancy = PreviewVacancy & {
+export type Seeker = Omit<PreviewSeeker, 'trades'> & { payState?: SeekerPayState; code: string; name: string; maxSalary: number; createdAt: Date; idVerified: boolean; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
+export type Vacancy = PreviewVacancy & {
   code: string;
   roleTitle: string | null;
   headcount: number;
@@ -411,6 +411,11 @@ export class MatchesService {
   }
 
   // ----- loading -----
+
+  /** The matchmaker desk (owner, 28 Dec 2026) reads the same pool, with the same scope and the same people left out, as this tab. */
+  deskPool(actor: JwtPayload) {
+    return this.load(actor, {});
+  }
 
   private async load(actor: JwtPayload, q: MatchesQuery) {
     if (!(MATCHES_ROLES as readonly string[]).includes(actor.role)) throw new ForbiddenException('The Matches tab is for agents, Team Leads, Managers and the CEO');

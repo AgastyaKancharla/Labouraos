@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { business, listPage } from '../_lists/fixtures';
-import MyBusinesses from './index';
+import MyBusinesses from './LegacyMyBusinesses';
 import { businessLinks, off } from '../../shared/PayLinks/testData';
 
 const path = { portal: 'call-agent' as const, path: '/call-agent/my/businesses' };

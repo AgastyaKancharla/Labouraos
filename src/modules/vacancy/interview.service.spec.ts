@@ -21,6 +21,7 @@ describe('InterviewService booking', () => {
     callRecord: { findUnique: Mock; findFirst: Mock };
     messageLog: { findMany: Mock };
     reviewFlag: { findFirst: Mock };
+    matchInterest: { findUnique: Mock };
     businessBranch: { findUnique: Mock };
     $transaction: Mock;
   };
@@ -97,6 +98,8 @@ describe('InterviewService booking', () => {
       callRecord: { findUnique: jest.fn(), findFirst: jest.fn() },
       messageLog: { findMany: jest.fn().mockResolvedValue([{ channel: 'sms' }, { channel: 'whatsapp' }]) },
       reviewFlag: { findFirst: jest.fn().mockResolvedValue(null) },
+      // No yes from the matchmaker desk: the booking sends the offer as before.
+      matchInterest: { findUnique: jest.fn().mockResolvedValue(null) },
       businessBranch: { findUnique: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn().mockImplementation((callback: (client: TxMock) => unknown) => callback(tx)),
     };

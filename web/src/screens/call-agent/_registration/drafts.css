@@ -1,0 +1,9 @@
+/* "Drafts (N)" chip and its list (owner, 28 Dec 2026). */
+.lb-drafts-chip { position: relative; align-self: flex-start; }
+.lb-drafts-chip__button { min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--amber); background: var(--surface, #fff); color: inherit; font-weight: 700; cursor: pointer; }
+.lb-drafts-chip__panel { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: min(440px, 90vw); max-height: 60vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--surface, #fff); border: 1px solid var(--line, #ddd); border-radius: 12px; box-shadow: 0 8px 28px rgb(0 0 0 / 18%); }
+.lb-drafts-chip__panel li { display: flex; align-items: center; gap: 8px; padding: 8px; }
+.lb-drafts-chip__panel li + li { border-top: 1px solid var(--line, #ddd); }
+.lb-drafts-chip__text { display: flex; flex: 1; min-width: 0; flex-direction: column; overflow-wrap: anywhere; }
+/* In a page header the list opens towards the page. */
+.lb-topbar .lb-drafts-chip__panel, header .lb-drafts-chip__panel { left: auto; right: 0; }

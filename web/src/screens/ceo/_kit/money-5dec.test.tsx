@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from '../JobSeekers';
+import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
 import JobSeekerDetail from '../C-JobSeeker';
 import PaymentsGst from '../C-Payments-GST';
 import PlacementsList from '../C-Placements';

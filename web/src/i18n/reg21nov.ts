@@ -43,9 +43,12 @@ export const reg21NovEn = {
   'pub.upiApps.desktopNote': 'Scan the QR code with any UPI app on your phone (PhonePe, Google Pay, Paytm, BHIM…). Or open this link on your phone to pay with one tap.',
 
   // 4. Unfinished registrations (call agent console)
+  'reg.draft.discardBody': 'Everything typed on this form will be deleted. This cannot be undone.',
   'reg.drafts.region': 'Unfinished registrations',
-  'reg.drafts.title': 'Unfinished registration',
-  'reg.drafts.noName': 'no name yet',
+  'reg.drafts.chip': 'Drafts ({count})',
+  'reg.drafts.mobileEnds': 'Mobile …{last}',
+  'reg.drafts.kind.vacancy': 'Vacancy',
+  'reg.drafts.noName': 'Untitled',
   'reg.drafts.kind.job_seeker': 'Job seeker',
   'reg.drafts.kind.business': 'Business',
   'reg.drafts.kind.referral': 'Referral partner',
