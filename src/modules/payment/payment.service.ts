@@ -61,6 +61,7 @@ import { PAID_WAITING_ID_REASON, statusAfterPayment } from '../job-seeker/guaran
 import { randomBytes, randomUUID } from 'node:crypto';
 import { payPageTokenFor, payPageTokenHash } from './pay-page-token';
 import { allowedSeekerKinds, firstHireDuePaise, linkAmounts } from '../finance/credit-suggest';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
 import { FIRST_HIRE_PAYMENT_TYPE } from '../first-hire/first-hire.rules';
 import { UPI_UTR_12 } from '../payment-proof/payment-proof.rules';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
@@ -1558,7 +1559,7 @@ export class PaymentService {
         if (!seeker) throw new NotFoundException(`Job seeker '${person.jobSeekerId}' not found`);
         const payments = await tx.payment.findMany({ where: { jobSeekerId: seeker.id } });
         const amounts = linkAmounts(policy);
-        if (kind === 'first_hire' || !allowedSeekerKinds(seeker, payments, amounts).includes(kind)) throw refuse();
+        if (kind === 'first_hire' || !allowedSeekerKinds(seeker, payments, amounts, await firstPaymentPrices(tx)).includes(kind)) throw refuse();
         if (kind !== 'balance') await assertIdReadyForPayment(tx, seeker, policy.adultMinimumAge, now);
         type = kind === 'balance' ? BALANCE_PAYMENT_TYPE : 'activation';
         amountPaise = amounts[kind];
