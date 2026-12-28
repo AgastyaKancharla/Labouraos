@@ -51,6 +51,7 @@ import {
   businessBody,
   businessErrors,
   businessWarnings,
+  isBlankStaffRow,
   EMPTY_BRANCH,
   EMPTY_BUSINESS,
   EMPTY_STAFF_ROW,
@@ -116,6 +117,7 @@ export default function RegisterBusiness() {
   const errors = businessErrors(form, branchMobiles.map((m) => Boolean(m.requestId)), belowLegal);
   const warnings = businessWarnings(form);
   const missing = warnings.filter((w) => w !== 'gstin' && w !== 'pan');
+  const notAddress = ['contactRole', 'heardFrom', 'employees', 'whatsapp', 'billingEmail'];
   const err = (k: string, text = 'reg.err.required' as const) => (showErrors && errors.includes(k) ? t(text) : undefined);
   const household = form.businessType === 'household';
   const tradeOptions = [...tradePickerOptions(trades.data), { value: OTHER_TRADE, label: t('reg.trade.other') }];
@@ -230,14 +232,14 @@ export default function RegisterBusiness() {
   const has = (...keys: string[]) => errors.some((k) => keys.includes(k));
   const starts = (prefix: string) => errors.some((k) => k.startsWith(prefix));
   const step = (id: string, label: Parameters<typeof t>[0], wrong: boolean, filled = !wrong): FormStep => ({ id, label: t(label), done: filled && !wrong, bad: showErrors && wrong });
-  const contactWrong = !mobile.requestId || has('contactName', 'contactRole', 'heardFrom', 'whatsapp', 'billingEmail');
-  const businessWrong = has('businessType', 'businessTypeOther', ...(household ? ['boardName', 'familyName'] : []));
+  const contactWrong = !mobile.requestId || has('contactName');
+  const businessWrong = has('businessType', 'businessTypeOther', ...(household ? ['boardName'] : []));
   const addressWrong = has('area', 'pincode') || starts('branch');
-  const addressFilled = !missing.some((w) => w !== 'employees');
+  const addressFilled = !missing.some((w) => !notAddress.includes(w));
   const staffWrong = starts('staff');
   const steps: FormStep[] = [
     ...(household ? [] : [step('google', 'bizForm.step.google', has('boardName'))]),
-    step('contact', 'bizForm.step.contact', contactWrong),
+    step('contact', 'bizForm.step.contact', contactWrong, Boolean(form.contactRole && form.heardFrom)),
     step('business', 'bizForm.step.business', businessWrong, Boolean(form.employees)),
     step('address', 'bizForm.step.address', addressWrong, addressFilled),
     // Documents and staff are optional: ticked only once something is there.
@@ -296,7 +298,7 @@ export default function RegisterBusiness() {
           <SectionHead n={stepNo('contact')} title={t('reg.biz.contact')} aside={t('reg.biz.contactAside')} />
           <div className="fg">
             <TextField label={t('reg.biz.contactName')} required value={form.contactName} onChange={(v) => set('contactName', v)} error={err('contactName')} />
-            <ChipChoice label={t('reg.biz.role')} required value={form.contactRole} onChange={(v) => set('contactRole', v)} options={choiceOptions(t, CONTACT_ROLES)} error={err('contactRole')} />
+            <ChipChoice label={t('reg.biz.role')} value={form.contactRole} onChange={(v) => set('contactRole', v)} options={choiceOptions(t, CONTACT_ROLES)} error={err('contactRole')} />
             <VerifiedMobile
               purpose="business_contact"
               value={mobile}
@@ -310,7 +312,7 @@ export default function RegisterBusiness() {
             />
             {mobile.requestId && !noCode && <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />}
             <TextField label={t('reg.biz.billingEmail')} type="email" value={form.billingEmail} onChange={(v) => set('billingEmail', v)} error={showErrors && errors.includes('billingEmail') ? t('reg.err.email') : undefined} />
-            <ChipChoice label={t('reg.heardFrom')} required value={form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} />
+            <ChipChoice label={t('reg.heardFrom')} value={form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} />
           </div>
         </fieldset>
 
@@ -321,7 +323,7 @@ export default function RegisterBusiness() {
               <div className="fld" data-testid="board-name-cell">
                 <TextField label={t('reg.biz.householdName')} required value={form.boardName} onChange={(v) => set('boardName', v)} error={err('boardName')} />
               </div>
-              <TextField label={t('reg.biz.familyName')} required value={form.familyName} onChange={(v) => set('familyName', v)} error={err('familyName')} />
+              <TextField label={t('reg.biz.familyName')} value={form.familyName} onChange={(v) => set('familyName', v)} error={err('familyName')} />
               {typeField}
               {employeesField}
             </div>
@@ -549,7 +551,7 @@ export default function RegisterBusiness() {
         {/* Owner, 20 Dec 2026: what to tell the owner, with the plan picked above (nothing is saved yet). */}
         <fieldset className="sec" id={stepDomId('readout')}>
           <SectionHead n={stepNo('readout')} title={t('reg.biz.explain')} />
-          <AgentScriptBox kind="business" beforeSave plan={form.firstHirePlan ?? 'starter'} proofs={!household && !quick && proofCount(form) < 2} vacancies={form.staff.length > 0} />
+          <AgentScriptBox kind="business" beforeSave plan={form.firstHirePlan ?? 'starter'} proofs={!household && !quick && proofCount(form) < 2} vacancies={form.staff.some((row) => !isBlankStaffRow(row))} />
           <span className="sub">{t('reg.biz.explainNote')}</span>
         </fieldset>
 
@@ -558,7 +560,7 @@ export default function RegisterBusiness() {
             {saveError}
           </div>
         )}
-        {showErrors && missing.length > 0 && (
+        {Boolean(form.boardName) && missing.length > 0 && (
           <span className="reg-hint" data-testid="biz-warnings">
             {t('bizForm.warnings', { list: missing.map((w) => t(`bizForm.warn.${w}`)).join(', ') })}
           </span>

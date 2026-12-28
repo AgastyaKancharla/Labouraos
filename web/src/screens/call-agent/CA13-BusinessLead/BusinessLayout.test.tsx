@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import RegisterBusiness from './index';
-import { EMPTY_BUSINESS, type BusinessForm } from './payload';
+import { EMPTY_BUSINESS, EMPTY_STAFF_ROW, type BusinessForm } from './payload';
 
 const routes = (overrides: Record<string, unknown> = {}) => ({
   'GET /health': { status: 'ok', noCodeProof: true, numberCheck: false, googlePlaces: true },
@@ -51,10 +51,12 @@ describe('CA13 business form layout (28 Dec 2026)', () => {
   it('only the basics block Save: a missing shop number, street, landmark, PIN and staff count are warnings', async () => {
     const user = userEvent.setup();
     const api = mockApi(routes({ 'POST /businesses': { id: 'biz-2', code: 'BZ-2' } }));
-    open({ ...filled, employees: '', shopNumber: '', street: '', landmark: '', place: { ...filled.place, pincode: '' }, gstin: 'ABC' });
+    open({ ...filled, contactRole: '', heardFrom: '', staff: [{ ...EMPTY_STAFF_ROW }], employees: '', shopNumber: '', street: '', landmark: '', place: { ...filled.place, pincode: '' }, gstin: 'ABC' });
     await user.click(await screen.findByRole('button', { name: 'Save business' }));
     await waitFor(() => expect(api.calls('POST /businesses')).toHaveLength(1));
     expect(api.calls('POST /businesses')[0].body).not.toHaveProperty('gstNumber');
+    expect(api.calls('POST /businesses')[0].body).not.toHaveProperty('staffNeededRows');
+    expect(api.calls('POST /businesses')[0].body).toMatchObject({ contactPersonRole: 'other', heardFrom: 'other' });
   });
 
   it('"Not on Google" hides the search; typed fields only are saved, with no pin, Maps link or Google call', async () => {
@@ -72,6 +74,21 @@ describe('CA13 business form layout (28 Dec 2026)', () => {
     expect(body).not.toHaveProperty('businessLatitude');
     expect(body).not.toHaveProperty('mapsLink');
     expect(api.calls('POST /maps-link/places/autocomplete')).toHaveLength(0);
+  });
+
+  it('a type another agent typed is offered to everyone and saved as Other with that name', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(routes({ 'GET /businesses/added-types': ['Flower shop'], 'POST /businesses': { id: 'biz-3', code: 'BZ-3' } }));
+    open({ ...filled, businessType: '' });
+    // The native select shows the type once the added list has arrived; the agent types in the search box beside it.
+    const select = await screen.findByRole('combobox', { name: /Type of business/ });
+    await within(select).findByRole('option', { name: 'Flower shop' });
+    const box = select.closest('.fld')!.querySelector('input[role="combobox"]') as HTMLInputElement;
+    await user.type(box, 'flower');
+    await user.click(within(screen.getByRole('listbox', { name: 'Matches' })).getByRole('option', { name: 'Flower shop' }));
+    await user.click(screen.getByRole('button', { name: 'Save business' }));
+    await waitFor(() => expect(api.calls('POST /businesses')).toHaveLength(1));
+    expect(api.calls('POST /businesses')[0].body).toMatchObject({ businessType: 'other', businessTypeOther: 'Flower shop' });
   });
 
   it('the "Job gives" chips are the vacancy extras', async () => {
