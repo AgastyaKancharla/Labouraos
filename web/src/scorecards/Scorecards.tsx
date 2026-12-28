@@ -535,7 +535,9 @@ export function TeamScorecards({ title = 'Agent scorecards', only }: { title?: s
                 ) : undefined
               }
             >
-              <DataTable columns={columns} rows={rows} rowKey={(r) => r.staffId} caption={`${KIND_LABEL[kind]} scorecards`} />
+              <div className="sc-team">
+                <DataTable columns={columns} rows={rows} rowKey={(r) => r.staffId} caption={`${KIND_LABEL[kind]} scorecards`} />
+              </div>
               {total && (
                 <div className="tl-note" style={{ padding: '8px 18px' }}>
                   Team ({total.agents}): {total.metrics.map((m) => `${m.label} ${shownValue(m)}`).join(' · ')}

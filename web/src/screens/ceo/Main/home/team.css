@@ -34,3 +34,8 @@
 .h-t--staff td .h-sub .h-red { white-space: nowrap; }
 /* Room for the last hour on the time scale, which sits centred on the end of the bar. */
 .h-t.h-t--staff td:last-child, .h-t.h-t--staff th:last-child { padding-right: 14px; }
+/* Sizing pass: the name column gives its spare width to the break and idle times, so a time range stays on one line. */
+.h-t--staff th:first-child { width: 150px; }
+.h-t--staff th:nth-child(6) { width: 22%; }
+.h-t--staff th:nth-child(9) { width: 14%; }
+.h-t--staff th:nth-child(8) { width: 12%; }

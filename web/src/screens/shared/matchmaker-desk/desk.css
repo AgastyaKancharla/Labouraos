@@ -122,3 +122,5 @@
 .md-gap { margin: 0; padding: 3px 8px; border-radius: 8px; background: var(--amber-bg); color: #6d4c05; font-weight: 700; }
 /* Four buttons (Call, Chat, Send ₹99, Copy) fit inside the card at 1366: Copy ran 9px past the edge. */
 .md.md .md-foot button { padding-left: 5px; padding-right: 5px; }
+/* A long list of fits scrolls inside the card. */
+@media (min-width: 901px) { .md .md-fits { max-height: 420px; overflow-y: auto; } }

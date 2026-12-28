@@ -339,7 +339,7 @@ textarea {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 .three-col {
   display: grid;
@@ -351,19 +351,19 @@ textarea {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 .grid2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
 }
 .grid3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 .vgrid {
   display: grid;
@@ -904,3 +904,10 @@ tr:hover td {
   font-weight: 600;
   color: var(--ink);
 }
+
+/* Sizing pass (owner, 28 Dec 2026): a wide table inside a two-column row scrolls in its own box instead of spilling out. */
+.two-col > *, .three-col > * { min-width: 0; }
+.two-col > .panel:has(> table) { overflow-x: auto; }
+/* A last box left alone on its row takes the whole row. */
+.two-col > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 901px) { .lb-shell__main [data-testid='switches'] { max-height: max(460px, calc(100vh - 240px)); overflow-y: auto; } }
