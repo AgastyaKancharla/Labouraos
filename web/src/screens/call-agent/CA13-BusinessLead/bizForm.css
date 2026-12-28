@@ -29,6 +29,8 @@
 .reg .bizform__rail ol { list-style: none; margin: 0; padding: 0; }
 .reg .bizform__rail button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 2px; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); text-align: left; }
 .reg .bizform__rail .d { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
+/* `.console .ok` (design.css) turned a done step into a green padded box (28 Dec fix): keep it a plain row. */
+.reg .bizform__rail li.ok { display: list-item; padding: 0; border: 0; border-radius: 0; background: none; font-size: inherit; }
 .reg .bizform__rail li.ok .d { background: var(--green); border-color: var(--green); color: var(--surface); }
 .reg .bizform__rail li.bad button { color: var(--red, #b91c1c); }
 .reg .bizform__rail li.bad .d { border-color: var(--red, #b91c1c); background: transparent; }
