@@ -46,7 +46,7 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
       const groups = screen.getAllByTestId('send-group');
       for (const g of groups) expect(within(g).getByRole('button', { name: /copy/i })).toBeInTheDocument();
       // No Send button lives outside such a group.
-      for (const b of screen.getAllByRole('button', { name: /whatsapp$/i })) {
+      for (const b of screen.getAllByRole('button', { name: /whatsapp$|^send /i })) {
         if (b.closest('.lb-send')) expect(b.closest('[data-testid="send-group"]')).not.toBeNull();
       }
       return groups.length;
@@ -92,7 +92,7 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     mockApi({ ...deskRoutes, 'GET /matches/desk/by-work/cook/people': { ...cooks, twoPartFee: on, people: [person({ paid99: true })] } });
     signInAs('call_agent');
     renderScreen(<MatchmakerDesk />, at('call-agent'));
-    expect(within(await card()).queryAllByText('₹400 link')).toHaveLength(on ? 1 : 0);
+    expect(within(await card()).queryAllByRole('button', { name: 'Send ₹400' })).toHaveLength(on ? 1 : 0);
   });
 
   it('without consent: the chip, a general call (no job questions) and the registration link instead of the fee', async () => {
@@ -102,8 +102,8 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     const c = await card();
     expect(c).toHaveTextContent('Consent not done — call to finish it');
     expect(c).toHaveTextContent('tick the permissions');
-    expect(c).toHaveTextContent('Registration');
-    expect(c).not.toHaveTextContent('₹99 link');
+    expect(within(c).getByRole('button', { name: 'Send form' })).toBeInTheDocument();
+    expect(within(c).queryByRole('button', { name: 'Send ₹99' })).not.toBeInTheDocument();
     await userEvent.click(within(c).getByRole('button', { name: '☎ Call' }));
     await waitFor(() => expect(api.calls('POST /calls').length).toBe(1));
     expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js79', purpose: 'general' });

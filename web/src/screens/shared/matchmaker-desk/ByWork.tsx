@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -84,7 +85,7 @@ function Work({ data, filters, refundBusinessIds, refundDays }: { data: WorkPeop
   );
 }
 
-/** One business, small: what it needs and where it stands. Owners are called from tab 2, so no send buttons here. */
+/** One business on one line: what it needs and where it stands. Owners are called from tab 2, so no send buttons here. */
 export function VacancyBox({ v }: { v: WorkVacancyInfo }) {
   const { showPay } = useDeskRole();
   const links = useRecordLinks();
@@ -92,12 +93,10 @@ export function VacancyBox({ v }: { v: WorkVacancyInfo }) {
   const pay = vacancyPay(v);
   return (
     <article className="md-card md-vac" aria-label={v.business.name}>
-      <div className="md-head"><b>{v.business.name}</b><span className="sub">{v.code} · {v.business.code}</span></div>
-      <p className="sub">📍 {v.area ?? 'area not set'} · needs {v.openings}{showPay && pay ? ` · ${pay}` : ''}</p>
-      <div className="md-head">
-        <Badges list={badges} />
-        <ProfileLink to={links.business(v.business.code)} label="Business →" />
-      </div>
+      <b>{v.business.name}</b>
+      <span className="sub">📍 {v.area ?? 'area not set'} · needs {v.openings}{showPay && pay ? ` · ${pay}` : ''}</span>
+      <Badges list={badges} />
+      <ProfileLink to={links.business(v.business.code)} label="Business →" />
     </article>
   );
 }
@@ -112,8 +111,9 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
   const top = topFits(p.fits);
   const more = p.fits.length - top.length;
   return (
-    <article className={`md-card${p.call.calledToday ? ' md-card--done' : ''}${next ? ' md-card--next' : ''}`} aria-label={p.name}>
-      <div className="md-head"><b>{p.name}</b><span className="sub">{p.code}</span></div>
+    <article className={`md-card md-seeker${p.call.calledToday ? ' md-card--done' : ''}${next ? ' md-card--next' : ''}`} aria-label={p.name}>
+      <div className="md-head"><b>{p.name}</b><span className="sub">{p.code} · <Link to={links.seeker(p.code)}>Profile →</Link></span></div>
+      <div className="md-body">
       <p className="sub">
         🏠 {p.area ?? 'area not set'}{p.travelKm !== null ? ` · goes up to ${p.travelKm} km` : ''}
         {showPay && p.minSalaryPaise ? <><br />💰 wants {personPay(p.minSalaryPaise, p.maxSalaryPaise)}</> : null}
@@ -135,13 +135,13 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
       </ul>
       {more > 0 && <button type="button" className="linkbtn md-more" aria-expanded={allFits} onClick={() => setAllFits((v) => !v)}>{allFits ? 'Show fewer' : `+${more} more`}</button>}
       <Hints list={badges} />
-      <div className="md-actions md-foot">
-        <SeekerActions p={p} tradeKey={tradeKey} twoPartFee={twoPartFee} place={{ tab: 'work', tradeKey, calledId: p.id }} />
-        {canCall || <span className="sub">Calls are made from the call agent console.</span>}
-      </div>
       <div className="md-actions">
         <Toggle label="Add hit"><ManualHitButton jobSeekerId={p.id} code={p.code} /></Toggle>
-        <ProfileLink to={links.seeker(p.code)} label="Profile →" />
+      </div>
+      {canCall || <span className="sub">Calls are made from the call agent console.</span>}
+      </div>
+      <div className="md-actions md-foot">
+        <SeekerActions p={p} tradeKey={tradeKey} twoPartFee={twoPartFee} place={{ tab: 'work', tradeKey, calledId: p.id }} />
       </div>
     </article>
   );

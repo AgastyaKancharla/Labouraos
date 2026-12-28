@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
@@ -171,18 +172,19 @@ function FitCard({ p, fit, tradeKey, businessId, twoPartFee }: { p: DeskPerson; 
   const distance = distanceLine(fit, p.travelKm);
   const pay = payLine(fit, showPay);
   return (
-    <article className={`md-card${p.call.calledToday ? ' md-card--done' : ''}`} aria-label={p.name}>
-      <div className="md-head"><b>{p.name}</b><span className="sub">{p.code}</span></div>
-      <p className="sub">🏠 {p.area ?? 'area not set'}{showPay && p.minSalaryPaise ? ` · wants ${personPay(p.minSalaryPaise, p.maxSalaryPaise)}` : ''}</p>
-      <div className="md-badges">
-        <span className={`md-pill md-${FIT_TAG[fit.label].tone}`}>{FIT_TAG[fit.label].text}</span>
+    <article className={`md-card md-fit${p.call.calledToday ? ' md-card--done' : ''}`} aria-label={p.name}>
+      <div className="md-head"><b>{p.name}</b><span className="sub">{p.code} · <Link to={links.seeker(p.code)}>Profile →</Link></span></div>
+      <div className="md-body">
+        <p className="sub">🏠 {p.area ?? 'area not set'}{showPay && p.minSalaryPaise ? ` · wants ${personPay(p.minSalaryPaise, p.maxSalaryPaise)}` : ''}</p>
+        <div className="md-badges">
+          <span className={`md-pill md-${FIT_TAG[fit.label].tone}`}>{FIT_TAG[fit.label].text}</span>
+        </div>
+        <Badges list={personBadges(p, showPay, now)} />
+        <p><span className={`md-t-${distance.tone}`}>{distance.text}</span> · <span className={`md-t-${pay.tone}`}>{pay.text}</span></p>
+        <Hints list={personBadges(p, showPay, now).filter((b) => b.key === 'consent')} />
       </div>
-      <Badges list={personBadges(p, showPay, now)} />
-      <Hints list={personBadges(p, showPay, now).filter((b) => b.key === 'consent')} />
-      <p><span className={`md-t-${distance.tone}`}>{distance.text}</span> · <span className={`md-t-${pay.tone}`}>{pay.text}</span></p>
       <div className="md-actions md-foot">
         <SeekerActions p={p} tradeKey={tradeKey} twoPartFee={twoPartFee} place={{ tab: 'owners', businessId }} />
-        <ProfileLink to={links.seeker(p.code)} label="Profile →" />
       </div>
     </article>
   );

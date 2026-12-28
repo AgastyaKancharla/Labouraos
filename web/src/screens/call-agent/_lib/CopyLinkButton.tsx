@@ -30,9 +30,9 @@ async function writeClipboard(text: string): Promise<boolean> {
   }
 }
 
-type Props = { testId?: string; /** In a narrow list row: show the link text only when the clipboard refused it. */ quiet?: boolean; copyPath: string; copyBody?: Record<string, unknown>; disabled?: boolean };
+type Props = { testId?: string; /** In a narrow list row: show the link text only when the clipboard refused it. */ quiet?: boolean; copyPath: string; copyBody?: Record<string, unknown>; disabled?: boolean; /** Shorter words for a narrow card. */ text?: string };
 
-export function CopyLinkButton({ testId, quiet, copyPath, copyBody, disabled }: Props) {
+export function CopyLinkButton({ testId, quiet, copyPath, copyBody, disabled, text: idleText }: Props) {
   const t = useT();
   const [state, setState] = useState<'idle' | 'busy' | 'copied' | 'failed'>('idle');
   const [shown, setShown] = useState<string | null>(null);
@@ -58,7 +58,7 @@ export function CopyLinkButton({ testId, quiet, copyPath, copyBody, disabled }: 
   return (
     <div>
       <Button size="compact" disabled={state === 'busy' || disabled === true} onClick={() => void copy()} data-testid={testId}>
-        {state !== 'copied' ? t('reg.copyLink') : clipboardRefused ? 'Not copied: copy the text below' : t('reg.copyLink.copied')}
+        {state !== 'copied' ? idleText ?? t('reg.copyLink') : clipboardRefused ? 'Not copied: copy the text below' : t('reg.copyLink.copied')}
       </Button>
       {state === 'failed' && <p className="muted" role="alert">{message ?? t('reg.copyLink.failed')}</p>}
       {state === 'copied' && !quiet && <p className="muted">{t('reg.copyLink.hint')}</p>}

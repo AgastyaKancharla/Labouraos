@@ -12,6 +12,7 @@ import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { istDayStartUtc } from '../telephony/call-agent-load';
 import { loadTradeResolver } from '../trade/related-trades';
 import { Board, CALL_BACK_DUE_STATES, DeskBoardService } from './desk-board.service';
+import { workLabel } from './desk-fit';
 import { deskScope, DeskScope } from './desk-scope';
 import { NOT_BANNED_SEEKER, SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 
@@ -177,7 +178,7 @@ export class MatchDeskService {
       const people = [...new Set(vacancies.flatMap((v) => (board.byVacancy.get(v.id) ?? []).map((p) => p.seeker.id)))];
       return {
         tradeKey,
-        trade: board.tradeName(vacancies[0].tradeSkill),
+        trade: workLabel(board.tradeName(vacancies[0].tradeSkill), vacancies.map((v) => v.tradeSkill)),
         businesses: distinct(vacancies.map((v) => v.businessId)),
         vacancies: vacancies.length,
         peopleNeeded: vacancies.reduce((n, v) => n + Math.max(1, v.headcount) - v.taken, 0),
@@ -200,7 +201,7 @@ export class MatchDeskService {
     const signed = await this.signed(vacancies.map((v) => v.businessId));
     return {
       tradeKey,
-      trade: board.tradeName(vacancies[0].tradeSkill),
+      trade: workLabel(board.tradeName(vacancies[0].tradeSkill), vacancies.map((v) => v.tradeSkill)),
       vacancies: vacancies.map((v) => ({
         id: v.id,
         code: v.code,

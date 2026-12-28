@@ -92,26 +92,27 @@ export function MatchCallButton({ subjectType, subjectId, relatedId, label, prim
   );
 }
 
-export function Chat({ kind, id }: { kind: 'job_seeker' | 'business'; id: string }) {
+export function Chat({ kind, id, label = '💬 WhatsApp' }: { kind: 'job_seeker' | 'business'; id: string; label?: string }) {
   const { canChat } = useDeskRole();
-  return canChat ? <StartWhatsAppButton kind={kind} id={id} label="💬 WhatsApp" /> : null;
+  return canChat ? <StartWhatsAppButton kind={kind} id={id} label={label} /> : null;
 }
 
 /** Every Send has its Copy beside it (owner rule: Meta may block a template message). */
-export function SendFee({ jobSeekerId, paid99 = false }: { jobSeekerId: string; paid99?: boolean }) {
+export function SendFee({ jobSeekerId, paid99 = false, short = false }: { jobSeekerId: string; paid99?: boolean; short?: boolean }) {
   const { showPay } = useDeskRole();
   const balance = paid99;
   const label = balance ? (showPay ? '₹400 link' : 'Balance fee link') : showPay ? '₹99 link' : 'Fee link';
   return (
     <span className="md-send" data-testid="send-group">
       <SendLinkButtons
-        label={label}
+        label={short ? undefined : label}
+        sendText={short ? (showPay ? `Send ${balance ? '₹400' : '₹99'}` : 'Send fee link') : undefined}
         testId={`md-send-${balance ? 'balance' : 'fee'}-${jobSeekerId}`}
         memoryKey={`md-${balance ? 'balance' : 'first_payment'}:${jobSeekerId}`}
         run={(channel) =>
           balance ? api.post('/two-part-fee/balance-link', { jobSeekerId, channel }) : api.post('/consent/links', { jobSeekerId, channel, kind: 'first_payment' })}
       />
-      <CopyLinkButton quiet {...(balance ? { copyPath: '/two-part-fee/balance-link/copy', copyBody: { jobSeekerId } } : { copyPath: '/consent/links/copy', copyBody: { jobSeekerId, kind: 'first_payment' } })} />
+      <CopyLinkButton quiet text={short ? 'Copy' : undefined} {...(balance ? { copyPath: '/two-part-fee/balance-link/copy', copyBody: { jobSeekerId } } : { copyPath: '/consent/links/copy', copyBody: { jobSeekerId, kind: 'first_payment' } })} />
     </span>
   );
 }
@@ -152,10 +153,10 @@ export function SeekerActions({ p, tradeKey, twoPartFee, place }: {
     <>
       {/* Without consent it is a general call (the server makes it the consent call), so no job questions after it. */}
       {consent !== 'withdrawn' && <MatchCallButton subjectType="job_seeker" subjectId={p.id} relatedId={consent === 'done' ? tradeKey : undefined} label="Call" primary={!p.call.calledToday} place={place} />}
-      <Chat kind="job_seeker" id={p.id} />
+      <Chat kind="job_seeker" id={p.id} label="💬 Chat" />
       {consent === 'not_done' && <SendRegistration jobSeekerId={p.id} />}
-      {consent === 'done' && !p.paid99 && <SendFee jobSeekerId={p.id} />}
-      {consent === 'done' && p.paid99 && twoPartFee && <SendFee jobSeekerId={p.id} paid99 />}
+      {consent === 'done' && !p.paid99 && <SendFee short jobSeekerId={p.id} />}
+      {consent === 'done' && p.paid99 && twoPartFee && <SendFee short jobSeekerId={p.id} paid99 />}
     </>
   );
 }
@@ -163,8 +164,8 @@ export function SeekerActions({ p, tradeKey, twoPartFee, place }: {
 export function SendRegistration({ jobSeekerId }: { jobSeekerId: string }) {
   return (
     <span className="md-send" data-testid="send-group">
-      <SendLinkButtons label="Registration" memoryKey={`md-registration:${jobSeekerId}`} run={(channel) => api.post('/consent/links', { jobSeekerId, channel, kind: 'registration' })} />
-      <CopyLinkButton quiet copyPath="/consent/links/copy" copyBody={{ jobSeekerId, kind: 'registration' }} />
+      <SendLinkButtons sendText="Send form" memoryKey={`md-registration:${jobSeekerId}`} run={(channel) => api.post('/consent/links', { jobSeekerId, channel, kind: 'registration' })} />
+      <CopyLinkButton quiet text="Copy" copyPath="/consent/links/copy" copyBody={{ jobSeekerId, kind: 'registration' }} />
     </span>
   );
 }

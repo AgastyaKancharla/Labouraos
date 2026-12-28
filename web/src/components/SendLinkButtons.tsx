@@ -85,6 +85,7 @@ export function SendLinkButtons({
   testId,
   memoryKey,
   sentTimes,
+  sendText,
 }: {
   /** Calls the send route with the channel picked. */
   run: (channel: SendChannel) => Promise<unknown>;
@@ -97,6 +98,8 @@ export function SendLinkButtons({
   memoryKey?: string;
   /** Call agent console (owner, 28 Dec 2026): "✓ Sent on WhatsApp 7:40 AM" on the button and "Resend from 7:41 AM" under it. */
   sentTimes?: boolean;
+  /** Shorter words for a narrow card ("Send ₹99"). */
+  sendText?: string;
 }) {
   const t = useT();
   const remembered = memoryKey ? lastSends.get(memoryKey) : undefined;
@@ -147,7 +150,7 @@ export function SendLinkButtons({
         <Button variant={resting ? 'secondary' : 'primary'} onClick={() => void send('whatsapp')} loading={busy === 'whatsapp'} disabled={disabled || busy !== null || resting}>
           {resting && sentTimes && sentAt !== null
             ? `✓ ${result?.key === 'send.result.sms' || result?.key === 'send.result.smsFallback' ? 'Sent by SMS' : 'Sent on WhatsApp'} ${formatTimeIST(new Date(sentAt).toISOString())}`
-            : resting ? t('send.sentWait', { time: waitClock(left) }) : busy === 'whatsapp' ? t('send.sending') : t('send.onWhatsApp')}
+            : resting ? t('send.sentWait', { time: waitClock(left) }) : busy === 'whatsapp' ? t('send.sending') : sendText ?? t('send.onWhatsApp')}
         </Button>
         <WhenSmsCodes>
           <button type="button" className="lb-send__sms" onClick={() => void send('sms')} disabled={disabled || busy !== null || resting} aria-busy={busy === 'sms' || undefined}>
