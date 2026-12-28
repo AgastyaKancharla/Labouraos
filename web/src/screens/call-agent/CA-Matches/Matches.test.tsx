@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import Matches from './index';
+import Matches from './LegacyMatches';
 
 const vacancy = {
   id: 'v1', code: 'VC-00007', trade: 'Salesman', roleTitle: null, business: { id: 'b1', code: 'BZ-00008', name: 'Art of brass' },

@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import Matches from './index';
+import Matches from './LegacyMatches';
 
 /** Today's matches uses the shared vacancy work card (owner, 26 Dec 2026). */
 const job = {
