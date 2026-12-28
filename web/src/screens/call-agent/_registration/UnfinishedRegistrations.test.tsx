@@ -53,7 +53,7 @@ describe('Unfinished registrations in the call agent console (21 Nov)', () => {
 
   it('Resume keeps the draft in this browser and the number still checked', async () => {
     const user = userEvent.setup();
-    mockApi({ ...base, 'GET /registration-drafts': { drafts: [serverDraft({ slot: 'r' })] } });
+    mockApi({ ...base, 'GET /registration-drafts': { drafts: [serverDraft({ slot: 'r', updatedAt: new Date().toISOString() })] } });
     signInAs('call_agent');
     renderScreen(<DraftsChip />, { portal: 'call-agent', path: '/call-agent', now: NOW });
     await user.click(await screen.findByRole('button', { name: /Drafts \(1\)/ }));
