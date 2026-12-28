@@ -20,7 +20,6 @@ import { usePhoneLayout } from "../lib/usePhoneLayout";
 import { NavBadge } from "./Badge";
 import { FamilyContext } from "./family";
 import { NavIcon, UiIcon } from "./Icon";
-import { UnfinishedRegistrationBanner } from "../screens/call-agent/_registration/UnfinishedRegistrationBanner";
 import { IncomingCallWatcher } from "../screens/call-agent/_lib/IncomingCallWatcher";
 import { OutcomeGate } from "../screens/call-agent/_lib/OutcomeGate";
 import { AttendanceProvider } from "../attendance/AttendanceProvider";
@@ -481,7 +480,6 @@ function ConsoleShell({
         <main id="main" className="wrap lb-console__main" tabIndex={-1}>
           <TestSiteStrip portal={portal.key} />
           <StatusBanner />
-          {portal.key === "call-agent" && <UnfinishedRegistrationBanner />}
           <WhatsAppAlertsBar />
           {children}
         </main>

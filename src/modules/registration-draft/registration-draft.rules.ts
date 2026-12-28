@@ -5,7 +5,7 @@ import { normaliseIndianMobile, parseIndianMobile } from '../../common/phone/ind
  * Unfinished registrations (Master Guide rev 204, 21 Nov) — the pure rules,
  * shared by the drafts service and the three create routes.
  */
-export const DRAFT_KINDS = ['job_seeker', 'business', 'referral'] as const;
+export const DRAFT_KINDS = ['job_seeker', 'business', 'referral', 'vacancy'] as const;
 export type DraftKind = (typeof DRAFT_KINDS)[number];
 
 /** Drafts (and an OTP check kept on one) last this long; the nightly cleanup deletes older ones. */

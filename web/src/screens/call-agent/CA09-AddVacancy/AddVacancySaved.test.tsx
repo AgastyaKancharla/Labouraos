@@ -28,6 +28,7 @@ async function save(status: Record<string, unknown>, answer: Record<string, unkn
   });
   signInAs('call_agent');
   sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, business }));
+  sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
   renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
   await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
   await waitFor(() => expect(api.calls('POST /vacancies')).toHaveLength(1));

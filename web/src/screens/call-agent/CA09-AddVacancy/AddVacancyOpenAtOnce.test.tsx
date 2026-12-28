@@ -39,6 +39,7 @@ async function save(answer: Record<string, unknown>, business = lead) {
   });
   signInAs('call_agent');
   sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, business }));
+  sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
   renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
   // The yellow note for an unverified business stays on the form, as before.
   if (!business.canShowCandidates) expect(await screen.findByText(/This business isn’t verified yet. You can still add the vacancy/)).toBeInTheDocument();
