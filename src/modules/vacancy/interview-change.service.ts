@@ -339,6 +339,31 @@ export class InterviewChangeService {
     }
   }
 
+  /**
+   * Staff closed the vacancy: its offered or booked interviews (no result, slot not over) are cancelled the usual way
+   * (no hit, he is freed, both sides told). The close route already checked who may close.
+   */
+  async cancelForClosedVacancy(staffId: string, vacancyId: string): Promise<number> {
+    const open = await this.prisma.interview.findMany({
+      where: { vacancyId, status: { in: ['offered', 'confirmed'] }, resultRecordedAt: null },
+      select: { id: true },
+    });
+    let cancelled = 0;
+    for (const { id } of open) {
+      const interview = await this.load(id);
+      const now = this.clock.now();
+      if (changeBlockedReason(interview, now)) continue;
+      try {
+        await this.cancelLoaded(interview, staffId, staffId, 'vacancy_changed', 'Vacancy closed', now);
+        cancelled += 1;
+      } catch (error) {
+        // It changed meanwhile (a result, the slot started): leave it, the agent sees it.
+        if ((error as { getStatus?: () => number }).getStatus?.() !== HttpStatus.CONFLICT) throw error;
+      }
+    }
+    return cancelled;
+  }
+
   private async cancelLoaded(interview: LoadedInterview, auditActorId: string, staffId: string | null, reason: CancelReason, note: string | null, now: Date) {
     const changed = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Interview" WHERE "id" = ${interview.id} FOR UPDATE`);

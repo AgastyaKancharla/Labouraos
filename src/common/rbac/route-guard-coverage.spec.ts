@@ -314,7 +314,8 @@ describe('every route has a role guard or an explicit @Public() marker', () => {
     // stripped of money fields), so it is an exception. So is the close-to-refund
     // list (Phase 21 Task 7): the guide gives Managers their tree's list and
     // counts without rupees, and the service leaves every rupee field out.
-    const allowedForManager = new Set(['PaymentController.resendPayment', 'RefundPriorityController.list']);
+    // The same for the matchmaker desk's "close to refund" tab (28 Dec 2026): days and counts, no rupees.
+    const allowedForManager = new Set(['PaymentController.resendPayment', 'RefundPriorityController.list', 'DeskController.closeToRefund']);
     const moneyControllers = new Set(['PaymentController', 'RefundController', 'PricingController']);
     const leaks = routes
       .filter(

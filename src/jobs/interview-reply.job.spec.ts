@@ -16,7 +16,7 @@ describe('Interview reply deadline scheduler', () => {
     const processUnsentConfirmationDetails = jest.fn().mockResolvedValue({ sent: 0, failed: 0, gaveUp: 0 });
     const processPaymentDeadlines = jest.fn().mockResolvedValue({ raised: 0 });
     const job = new InterviewReplyJob(
-      { processDueReplies, processResultDeadlines, processUnsentConfirmationDetails } as never,
+      { processDueReplies, processResultDeadlines, processUnsentConfirmationDetails, processMatchReminders: jest.fn().mockResolvedValue({ eve: 0, soon: 0 }) } as never,
       { processPaymentDeadlines } as never,
     );
     const upsertJobScheduler = jest.fn().mockResolvedValue(undefined);
