@@ -5,6 +5,7 @@ import {
   Body,
   Controller,
   Get,
+  Logger,
   Param,
   Patch,
   Post,
@@ -32,6 +33,8 @@ import { RegisterForAgentService } from '../register-for-agent/register-for-agen
 @UseGuards(JwtAuthGuard, RbacGuard)
 @UseInterceptors(PiiMaskingInterceptor)
 export class VacancyController {
+  private readonly logger = new Logger(VacancyController.name);
+
   constructor(
     private readonly vacancyService: VacancyService,
     private readonly matchingService: MatchingService,
@@ -265,7 +268,13 @@ export class VacancyController {
       { id: req.user.sub, role: req.user.role, teamLeadId: req.user.teamLeadId },
       body?.reason,
     );
-    const interviewsCancelled = await this.interviewChanges.cancelForClosedVacancy(req.user.sub, closed.id);
+    // The close is saved: an error from here on would show "failed", and a second press is refused.
+    let interviewsCancelled = 0;
+    try {
+      interviewsCancelled = await this.interviewChanges.cancelForClosedVacancy(req.user.sub, closed.id);
+    } catch (error) {
+      this.logger.error(`Vacancy ${closed.id} closed, but its interviews could not be cancelled`, error instanceof Error ? error.stack : String(error));
+    }
     return { ...closed, interviewsCancelled };
   }
 
