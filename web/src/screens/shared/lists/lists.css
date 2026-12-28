@@ -78,3 +78,7 @@
 .ll1 .c.tile { width: auto; height: auto; flex-shrink: 1; align-items: stretch; justify-content: flex-start; }
 /* `.wrap` is also the app-wide page wrapper (components.css: padding, column, gap 18px); keep the wrapping pill a pill. */
 .ll1 .p.wrap { flex-direction: row; gap: 0; }
+/* Card foot at 1366: the name wraps, so More, Add vacancy and Open stay on one line. */
+.ll1 .pcard .ft > .s { flex: 1 1 0; min-width: 44px; }
+.ll1 .pcard .ft .row-btns { justify-content: flex-end; }
+.ll1 .pcard .ft .row-btns .b, .ll1 .pcard .ft .row-btns button { padding-inline: 9px; }

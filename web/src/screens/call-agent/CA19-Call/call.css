@@ -58,7 +58,7 @@
 .ct-pill--amber { background: #fef3c7; color: #92400e; }
 .ct-outcome { border: 0; border-radius: 8px; padding: 6px 12px; min-height: 30px; font-size: 12.5px; font-weight: 800; background: #c2410c; color: #fff; cursor: pointer; }
 .ct-sub { color: #5b6884; font-size: 12px; }
-.ct-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 270px; }
+.ct-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 300px; }
 .ct-rec { width: 100%; max-width: 380px; }
 .ct-rec audio { height: 36px; }
 .ct-calls { list-style: none; margin: 8px 0 0 14px; padding: 0 0 0 16px; border-left: 2px solid #e2e8f0; }

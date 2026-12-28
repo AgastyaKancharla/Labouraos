@@ -39,3 +39,5 @@
   .reg .bizform__rail { display: none; }
   .reg .bizform__google { grid-template-columns: minmax(0, 1fr); }
 }
+/* Send OTP sat against the mobile number box. */
+.reg .bizform .lb-otpflow { margin-top: 10px; }
