@@ -39,9 +39,13 @@ export function numberProofOf(business: Business): { kind: string; last4: string
   return null;
 }
 
-/** What a new number writes on the business. */
-export function proofNumberData(business: Business, kind: string, value: string): Prisma.BusinessUpdateInput {
-  const number = COLUMNS[kind] ? normaliseRegistrationNumber(value) : value.trim().toUpperCase().replace(/\s+/g, ' ');
-  if (isOther(kind)) return { documentsStatus: 'documented', otherLicences: [...readOtherLicences(business.otherLicences), { kind, number }] as unknown as Prisma.InputJsonValue };
-  return { documentsStatus: 'documented', [COLUMNS[kind]!.column]: number };
+/** The number as it is stored. */
+export function storedProofNumber(kind: string, value: string): string {
+  return COLUMNS[kind] ? normaliseRegistrationNumber(value) : value.trim().toUpperCase().replace(/\s+/g, ' ');
+}
+
+/** The business's other licences with this one added; undefined (nothing written) for a paper that has its own column. */
+export function otherLicencesWith(business: Business, kind: string, number: string): Prisma.InputJsonValue | undefined {
+  if (!isOther(kind)) return undefined;
+  return [...readOtherLicences(business.otherLicences), { kind, number }] as unknown as Prisma.InputJsonValue;
 }

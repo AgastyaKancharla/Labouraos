@@ -540,7 +540,8 @@ export class CustomerProfileDetailsService {
           salaryPeriod: pick('salaryPeriod', cur.salaryPeriod as string | null),
           shiftPreference: pick('shiftPreference', cur.shiftPreference as string | null),
           jobType: pick('jobType', cur.jobType as string | null),
-          ...(real.includes('wantedExtras') ? { wantedExtras: v.wantedExtras as string[], needsAccommodation: (v.wantedExtras as string[]).includes('accommodation') } : {}),
+          wantedExtras: real.includes('wantedExtras') ? (v.wantedExtras as string[]) : undefined,
+          needsAccommodation: real.includes('wantedExtras') ? (v.wantedExtras as string[]).includes('accommodation') : undefined,
         },
       });
       if (updated.count !== 1) throw new LockedMeanwhile();

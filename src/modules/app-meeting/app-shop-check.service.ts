@@ -13,7 +13,7 @@ import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch
 import { businessCandidateAccess } from '../business/business-candidate-access';
 import { metresBetween, SHOP_PHOTO_MAX_METERS_FROM_PIN } from '../business/business-auto-check';
 import { AUTO_CHECK_FLAG } from '../business/business-auto-check.service';
-import { APP_PROOF_KINDS, numberProofOf, proofNumberData, proofNumberOf, validProofNumber } from '../business/app-business-proof';
+import { APP_PROOF_KINDS, numberProofOf, otherLicencesWith, proofNumberOf, storedProofNumber, validProofNumber } from '../business/app-business-proof';
 import { normaliseRegistrationNumber } from '../business/business-proofs';
 import { PROOF_PHOTO, BusinessOwnerPhotoService, parseOwnerPhotoLocation, parseShopVariant } from '../business/business-owner-photo.service';
 import { isHouseholdBusiness } from '../business/business-paths';
@@ -202,7 +202,19 @@ export class AppShopCheckService {
         throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'We already have another number of this kind. Talk to Laboura in Help to change it.');
       }
       if (!before) {
-        saved = await this.prisma.business.update({ where: { id: business.id }, data: proofNumberData(business, kind, number) });
+        const stored = storedProofNumber(kind, number);
+        saved = await this.prisma.business.update({
+          where: { id: business.id },
+          data: {
+            documentsStatus: 'documented',
+            gstNumber: kind === 'gst' ? stored : undefined,
+            fssaiNumber: kind === 'fssai' ? stored : undefined,
+            shopEstablishmentNumber: kind === 'shop_licence' ? stored : undefined,
+            licenceNumber: kind === 'trade_licence' ? stored : undefined,
+            udyamNumber: kind === 'udyam' ? stored : undefined,
+            otherLicences: otherLicencesWith(business, kind, stored),
+          },
+        });
         // Which paper, never the number.
         await this.log(accountId, business, 'business.app_proof_given', { proof: kind, by: 'number' }, 'The owner gave the number of a licence or certificate in the app');
       }
