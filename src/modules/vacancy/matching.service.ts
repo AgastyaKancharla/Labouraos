@@ -1001,15 +1001,17 @@ export class MatchingService {
   private openKept: { stamp: string; until: number; rows: Promise<OpenVacancies> } | null = null;
 
   private async openVacancies(): Promise<OpenVacancies> {
-    const [row] = await this.prisma.$queryRaw<Array<{ stamp: string }>>(Prisma.sql`
+    // `?.`: unit tests hand in a partial Prisma double; without a stamp nothing is kept.
+    const [row] = (await this.prisma.$queryRaw?.<Array<{ stamp: string }>>(Prisma.sql`
       SELECT concat_ws('|',
         (SELECT concat(count(*), '/', max("updatedAt")) FROM "Vacancy" WHERE "status" IN ('open', 'pending_tl_check')),
         (SELECT concat(count(*), '/', max("updatedAt")) FROM "Business"),
         (SELECT count(*) FROM "BusinessAgreement"),
-        (SELECT concat(count(*), '/', max("updatedAt")) FROM "Placement")) AS stamp`);
-    if (this.openKept?.stamp === row!.stamp && this.openKept.until > Date.now()) return this.openKept.rows;
+        (SELECT concat(count(*), '/', max("updatedAt")) FROM "Placement")) AS stamp`)) ?? [];
+    if (!row) return this.readOpenVacancies();
+    if (this.openKept?.stamp === row.stamp && this.openKept.until > Date.now()) return this.openKept.rows;
     const rows = this.readOpenVacancies();
-    const kept = { stamp: row!.stamp, until: Date.now() + 30_000, rows };
+    const kept = { stamp: row.stamp, until: Date.now() + 30_000, rows };
     this.openKept = kept;
     // A read that failed is not kept.
     rows.catch(() => { if (this.openKept === kept) this.openKept = null; });
@@ -1059,7 +1061,7 @@ export class MatchingService {
     const wanted = new Set(names);
     const open = await this.openVacancies();
     const vacancies = open.vacancies.filter((row) => wanted.has(row.tradeSkill) && (options.freeMatching || row.status === 'open')
-      && row.business.storeReview === (seeker.storeReview === true) && (!options.onlyVacancyId || row.id === options.onlyVacancyId));
+      && (row.business.storeReview === true) === (seeker.storeReview === true) && (!options.onlyVacancyId || row.id === options.onlyVacancyId));
     const left = openingsLeftOf(vacancies, open.placements, now);
     const full = new Set(vacancies.filter((row) => (left.get(row.id) ?? 0) <= 0).map((row) => row.id));
     const removed = await loadRemovedPeople(this.prisma, { jobSeekerIds: [seeker.id] });
