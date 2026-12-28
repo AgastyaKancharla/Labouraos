@@ -260,15 +260,20 @@ export class MatchAnswersService {
         const businessSaidAt = side === 'business' ? mineSaidAt : before.businessSaidAt;
         const status = p.answer === 'no' ? 'closed' : seekerSaidAt && businessSaidAt ? 'both_yes' : 'open';
         const closedReason = p.answer === 'no' ? `${side}:${p.reason}` : null;
-        await tx.matchInterest.update({
-          where: pair,
-          data: side === 'seeker'
-            ? {
-                seekerSaidAt, seekerSaidBy: actor.sub, seekerCallRecordId: callRecordId, seekerAnswer: p.answer, status, closedReason,
-                acceptsSalaryPaise: p.acceptsSalaryPaise, canStartOn: p.canStartOn, maybeUntil: p.maybeUntil,
-              }
-            : { businessSaidAt, businessSaidBy: actor.sub, businessCallRecordId: callRecordId, businessAnswer: p.answer, status, closedReason },
-        });
+        if (side === 'seeker') {
+          await tx.matchInterest.update({
+            where: pair,
+            data: {
+              seekerSaidAt, seekerSaidBy: actor.sub, seekerCallRecordId: callRecordId, seekerAnswer: p.answer, status, closedReason,
+              acceptsSalaryPaise: p.acceptsSalaryPaise, canStartOn: p.canStartOn, maybeUntil: p.maybeUntil,
+            },
+          });
+        } else {
+          await tx.matchInterest.update({
+            where: pair,
+            data: { businessSaidAt, businessSaidBy: actor.sub, businessCallRecordId: callRecordId, businessAnswer: p.answer, status, closedReason },
+          });
+        }
         if (p.answer === 'no' && !p.liftMarkId) {
           const liveKey = liveKeyOf(p.vacancyId, p.jobSeekerId, 'not_for_job')!;
           const live = await tx.vacancyMatchMark.findUnique({ where: { liveKey }, select: { id: true } });

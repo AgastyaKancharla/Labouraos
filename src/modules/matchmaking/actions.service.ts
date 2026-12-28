@@ -184,12 +184,17 @@ export class MatchActionsService {
     const note = typeof body.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 300) : null;
     if (note && hasPhone(note)) throw new BadRequestException('note must not hold a phone number');
     const rating = body.rating as string;
-    await this.prisma.interview.update({
-      where: { id: interview.id },
-      data: side === 'business'
-        ? { businessOpinion: rating, businessOpinionTicks: ticks as string[], businessOpinionNote: note, businessOpinionAt: now }
-        : { seekerOpinion: rating, seekerOpinionTicks: ticks as string[], seekerOpinionNote: note, seekerOpinionAt: now },
-    });
+    if (side === 'business') {
+      await this.prisma.interview.update({
+        where: { id: interview.id },
+        data: { businessOpinion: rating, businessOpinionTicks: ticks as string[], businessOpinionNote: note, businessOpinionAt: now },
+      });
+    } else {
+      await this.prisma.interview.update({
+        where: { id: interview.id },
+        data: { seekerOpinion: rating, seekerOpinionTicks: ticks as string[], seekerOpinionNote: note, seekerOpinionAt: now },
+      });
+    }
     await this.audit.log({
       actorId: actor.sub, action: 'interview.opinion_recorded', entityType: 'Interview', entityCode: interview.code,
       city: interview.business.city, after: { side, rating }, changedFields: [`${side}Opinion`],
