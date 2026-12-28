@@ -1,9 +1,11 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { AppProviders, createQueryClient } from '../../../App';
 import { signInAs } from '../../../test/utils';
-import { clearDraft, draftKey, readDraft, useDraft, withoutOtp } from './useDraft';
+import { listRecords } from './draftStore';
+import { clearDraft, draftKey, openOnNextVisit, readDraft, useDraft, withoutOtp } from './useDraft';
 
 interface Form {
   name: string;
@@ -13,7 +15,7 @@ interface Form {
 }
 const EMPTY: Form = { name: '', otp: '', otpRequestId: null, referredBy: null };
 
-function DraftForm({ onClear }: { onClear?: (clear: () => void) => void }) {
+function DraftForm({ onClear }: { onClear?: (clear: () => string) => void }) {
   const [form, setForm, draft] = useDraft<Form>('test-form', EMPTY);
   onClear?.(draft.clear);
   return (
@@ -30,10 +32,12 @@ function DraftForm({ onClear }: { onClear?: (clear: () => void) => void }) {
   );
 }
 
-function mount(onClear?: (clear: () => void) => void) {
+function mount(onClear?: (clear: () => string) => void) {
   return render(
     <AppProviders queryClient={createQueryClient()}>
-      <DraftForm onClear={onClear} />
+      <MemoryRouter>
+        <DraftForm onClear={onClear} />
+      </MemoryRouter>
     </AppProviders>,
   );
 }
@@ -44,27 +48,42 @@ describe('registration drafts', () => {
   it('survive closing the tab (localStorage), never keep an OTP, and are cleared on submit', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const staff = signInAs('call_agent');
-    const key = draftKey('test-form', staff.id);
     const first = mount();
     await userEvent.type(screen.getByLabelText('Name'), 'Ramesh');
     await userEvent.click(screen.getByRole('button', { name: 'fill otp' }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(500);
     });
-    const saved = JSON.parse(localStorage.getItem(key)!);
+    const [record] = listRecords(staff.id);
+    const saved = record!.data;
     expect(saved).toEqual({ name: 'Ramesh', referredBy: { code: 'RF-0012', name: 'Asha' } });
-    expect(localStorage.getItem(key)).not.toContain('482913');
-    expect(sessionStorage.getItem(key)).toBeNull();
+    expect(JSON.stringify(record)).not.toContain('482913');
     first.unmount();
 
     // The tab is closed: sessionStorage is gone, the draft is not.
     sessionStorage.clear();
-    let clear: () => void = () => undefined;
+    let clear: () => string = () => '';
+    openOnNextVisit('test-form', staff.id, `id:${record!.id}`);
     mount((c) => (clear = c));
     expect(screen.getByLabelText('Name')).toHaveValue('Ramesh');
     expect(screen.getByText('restored')).toBeInTheDocument();
-    act(() => clear());
-    expect(localStorage.getItem(key)).toBeNull();
+    act(() => void clear());
+    expect(listRecords(staff.id)).toEqual([]);
+  });
+
+  it('keeps every form typed, with no limit, and a new visit opens empty', async () => {
+    const staff = signInAs('call_agent');
+    for (let i = 1; i <= 12; i += 1) {
+      sessionStorage.clear(); // a new visit, not a reload of the same form
+      const view = mount();
+      expect(screen.getByLabelText('Name')).toHaveValue('');
+      await userEvent.type(screen.getByLabelText('Name'), `Person ${i}`);
+      view.unmount(); // at once: the 400 ms wait has not passed
+    }
+    expect(listRecords(staff.id)).toHaveLength(12);
+    sessionStorage.clear();
+    mount().unmount(); // opened and left untouched: no draft
+    expect(listRecords(staff.id)).toHaveLength(12);
   });
 
   it('strips OTP fields at any depth but keeps record codes', () => {
@@ -93,9 +112,11 @@ describe('registration drafts', () => {
     });
     try {
       expect(readDraft('laboura.draft.x.y')).toBeNull();
-      signInAs('call_agent');
-      mount();
+      const staff = signInAs('call_agent');
+      const view = mount();
       expect(screen.getByLabelText('Name')).toHaveValue('');
+      expect(() => view.unmount()).not.toThrow();
+      expect(listRecords(staff.id)).toEqual([]);
     } finally {
       get.mockRestore();
       set.mockRestore();

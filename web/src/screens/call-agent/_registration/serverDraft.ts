@@ -1,29 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api } from '../../../lib/api/client';
-import { isApiError } from '../../../lib/api/errors';
 import { usePortal } from '../../../portals/PortalContext';
-import { clearDraft, draftKey, openOnNextVisit, writeDraft } from './useDraft';
+import { DRAFTS_EVENT, FORM_OF, readRecord, removeRecord, writeRecord, type DraftKind, type DraftRecord } from './draftStore';
+import { openOnNextVisit } from './useDraft';
 import type { MobileState } from './kit';
 
 /**
- * Unfinished registrations (Master Guide rev 204, 21 Nov): in the call agent
- * console the job seeker, business and referral partner forms are also saved
- * on the server as the agent types (only that agent can read them), so the
- * banner can offer "Resume / Discard" from any screen or another browser.
- * The local draft (useDraft) stays as it was; this mirrors it.
+ * Unfinished registrations (Master Guide rev 204, 21 Nov): in the call agent console the drafts kept in this browser
+ * are also saved on the server (only that agent can read them), so they can be resumed from another browser. Any number
+ * of them (owner, 28 Dec 2026): each is saved under its own slot, the draft's id.
  */
-export type DraftKind = 'job_seeker' | 'business' | 'referral';
-
-/** The useDraft form name of each kind. */
-export const FORM_OF: Record<DraftKind, string> = { job_seeker: 'job-seeker', business: 'business', referral: 'referral' };
-/** The screen that holds each form. */
-export const SCREEN_OF: Record<DraftKind, string> = { job_seeker: 'CA08-Register', business: 'CA13-BusinessLead', referral: 'CA15-RegisterReferral' };
-
 export interface ServerDraft {
   id: string;
   kind: DraftKind;
+  slot?: string;
   name: string | null;
   phone: string | null;
   phoneVerified: boolean;
@@ -33,17 +25,24 @@ export interface ServerDraft {
 
 export const draftsKey = ['registration-drafts'] as const;
 
+/** A server row with no slot (an older console's single draft of its kind) is listed as "legacy-<kind>". */
+export const draftIdOf = (d: ServerDraft): string => d.slot || `legacy-${d.kind}`;
+const slotOf = (id: string): string | undefined => (id.startsWith('legacy-') ? undefined : id);
+
 export const draftsApi = {
   mine: () => api.get<{ drafts: ServerDraft[] }>('/registration-drafts'),
-  save: (body: { kind: DraftKind; data: unknown; name: string | null; mobile: string | null; otpRequestId?: string | null; createOnly?: boolean }) =>
+  save: (body: { kind: DraftKind; slot?: string; data: unknown; name: string | null; mobile: string | null; otpRequestId?: string | null }) =>
     api.put<ServerDraft>('/registration-drafts', body),
-  discard: (kind: DraftKind) => api.delete<{ deleted: number }>('/registration-drafts', { query: { kind } }),
+  discard: (kind: DraftKind, id: string) => api.delete<{ deleted: number }>('/registration-drafts', { query: { kind, slot: slotOf(id) } }),
 };
 
 /** What the create routes take for a resumed draft whose number was checked by OTP. */
 export function draftOtpRequestId(kind: DraftKind): string {
   return `draft:${kind}`;
 }
+
+/** Drafts deleted in this tab: a save still on its way must not bring one back. */
+const removed = new Set<string>();
 
 const VERIFIED_PREFIX = 'laboura.draft.verified.';
 
@@ -98,130 +97,98 @@ export function useConsoleDrafts(): boolean {
 }
 
 /**
- * Saves the form on the server as the agent types (debounced). The OTP request
- * id travels only while the code is fresh, so the server can mark the number
- * checked for this draft; a changed number loses that.
+ * Mirrors the form's draft on the server each time it is written in this browser (debounced). The OTP request id travels
+ * only while the code is fresh, so the server can mark the number checked for this draft.
  */
-export function useServerDraftSync(
-  kind: DraftKind,
-  form: object,
-  mobile: MobileState,
-  name: string,
-  opts: {
-    disabled?: boolean;
-    /** The first save only creates the draft (owner, 17 Dec 2026): a waiting one is never replaced. */
-    createFirst?: boolean;
-    /** The create-only save worked: this form owns the draft now. */
-    onCreated?: () => void;
-    /** The server answered that a draft is already waiting (409 draft_exists). */
-    onExists?: () => void;
-  } = {},
-) {
-  const enabled = useConsoleDrafts() && !opts.disabled;
+export function useServerDraftSync(kind: DraftKind, draft: { id: string; saved: DraftRecord | null }, mobile: MobileState) {
+  const enabled = useConsoleDrafts();
   const { session } = useAuth();
   const staffId = session?.staff.id;
   const queryClient = useQueryClient();
-  // 29 Nov (browser test): Discard empties the form, and that change used to be autosaved — an
-  // empty "Unfinished registration" came back on Home. forget(resetTo) names what the form is
-  // reset to; nothing is saved while the form (and mobile) still equal it. Comparing with the
-  // known reset state, not waiting for "the next change", means a draft that was already blank
-  // cannot swallow the agent's first real edit (review on #209).
-  const payload = JSON.stringify(form);
-  const formKey = `${payload}|${mobile.mobile}`;
-  const latestKey = useRef(formKey);
-  latestKey.current = formKey;
-  // Nothing is saved while the form is as it opened (a resumed draft is not saved back unchanged); anything typed before
-  // saving was allowed is saved as soon as it is (review on #461).
-  const openedKey = useRef(formKey);
-  const skipKey = useRef<string | null>(null);
-  const createFirst = Boolean(opts.createFirst);
-  const onCreated = useRef(opts.onCreated);
-  onCreated.current = opts.onCreated;
-  const onExists = useRef(opts.onExists);
-  onExists.current = opts.onExists;
-  // One create-only save at a time (review on #463): a second one racing the first would get this form's own 409.
-  const creating = useRef(false);
-  const [createTick, setCreateTick] = useState(0);
-  useEffect(() => {
+  const { saved, id } = draft;
+  // A number proved without a code (NO_CODE_PROOF) has no code request to keep with the draft.
+  const otpRequestId = mobile.requestId && !mobile.proof && !mobile.requestId.startsWith('draft:') ? mobile.requestId : null;
+  const previous = useRef<string | null>(null);
+
+  const forget = (draftId: string | null) => {
+    rememberResumedCheck(kind, staffId, null);
+    if (!draftId) return;
+    removed.add(draftId);
     if (!enabled) return;
-    if (formKey === openedKey.current) return;
-    if (skipKey.current !== null) {
-      if (skipKey.current === formKey) return;
-      skipKey.current = null;
+    void draftsApi
+      .discard(kind, draftId)
+      .then(() => queryClient.invalidateQueries({ queryKey: draftsKey }))
+      .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = saved?.id ?? null;
+    if (!saved) {
+      // Everything was rubbed out: the server copy goes too (a submit or Discard changes the id and calls forget).
+      if (before === id) {
+        forget(before);
+        removed.delete(before);
+      }
+      return;
     }
     if (mobile.requestId !== draftOtpRequestId(kind)) rememberResumedCheck(kind, staffId, null);
-    if (createFirst && creating.current) return;
-    const id = setTimeout(() => {
-      if (createFirst) creating.current = true;
+    if (!enabled) return;
+    const timer = setTimeout(() => {
+      removed.delete(saved.id);
       draftsApi
-        .save({
-          kind,
-          data: JSON.parse(payload),
-          name: name.trim() || null,
-          mobile: mobile.mobile || null,
-          // A number proved without a code (NO_CODE_PROOF) has no code request to keep with the draft.
-          otpRequestId: mobile.requestId && !mobile.proof && !mobile.requestId.startsWith('draft:') ? mobile.requestId : null,
-          ...(createFirst ? { createOnly: true } : {}),
-        })
+        .save({ kind, slot: slotOf(saved.id), data: saved.data, name: saved.name, mobile: saved.mobile ?? (mobile.mobile || null), otpRequestId })
         .then(() => {
-          if (createFirst) onCreated.current?.();
+          // Discarded or submitted while this save was on its way.
+          if (removed.has(saved.id)) return draftsApi.discard(kind, saved.id).then(() => undefined);
           return queryClient.invalidateQueries({ queryKey: draftsKey });
         })
-        .catch((e: unknown) => {
-          if (createFirst && isApiError(e) && e.status === 409) onExists.current?.();
-        })
-        .finally(() => {
-          if (!createFirst) return;
-          creating.current = false;
-          // Edits made while the create was on its way are saved next (now as the owner of the draft).
-          setCreateTick((n) => n + 1);
-        });
-    }, 800);
-    return () => clearTimeout(id);
-  }, [enabled, kind, payload, formKey, name, mobile.mobile, mobile.requestId, mobile.proof, staffId, queryClient, createFirst, createTick]);
+        .catch(() => undefined);
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a new copy is written or the number is checked
+  }, [saved, enabled, otpRequestId]);
 
   return {
-    /**
-     * Discard (on the form) or after the registration is saved: the server copy goes too.
-     * `resetTo` is the blank form the screen resets to (its mobile is reset to ""); without it the
-     * form as it is now is not saved again.
-     */
-    forget: (resetTo?: object) => {
-      skipKey.current = resetTo ? `${JSON.stringify(resetTo)}|` : latestKey.current;
-      rememberResumedCheck(kind, staffId, null);
-      if (!enabled) return;
-      void draftsApi
-        .discard(kind)
-        .then(() => queryClient.invalidateQueries({ queryKey: draftsKey }))
-        .catch(() => undefined);
-    },
+    /** After the registration is saved, or Discard on the form: the server copy of that draft goes too. */
+    forget,
   };
 }
 
-/** Resume from the banner: the form opens with every field, and the number checked when the draft kept it. */
-export function prepareResume(draft: ServerDraft, staffId: string | undefined) {
-  writeDraft(draftKey(FORM_OF[draft.kind], staffId), draft.data);
-  openOnNextVisit(FORM_OF[draft.kind], staffId, 'draft');
-  rememberResumedCheck(draft.kind, staffId, draft.phoneVerified ? draft.phone : null);
+/** The drafts list: this browser's and, in the call agent console, the server's. Newest first. */
+export function mergeDrafts(local: DraftRecord[], server: ServerDraft[]): Array<DraftRecord & { server?: ServerDraft }> {
+  const byId = new Map<string, DraftRecord & { server?: ServerDraft }>(local.map((r) => [r.id, r]));
+  for (const d of server) {
+    const id = draftIdOf(d);
+    const mine = byId.get(id);
+    if (mine && Date.parse(mine.updatedAt) >= Date.parse(d.updatedAt)) byId.set(id, { ...mine, server: d });
+    else byId.set(id, { id, kind: d.kind, name: d.name, mobile: d.phone ?? (d.data.mobile as string) ?? null, section: mine?.section ?? null, updatedAt: d.updatedAt, data: d.data, server: d });
+  }
+  return [...byId.values()].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
-/** Discard from the banner: the server copy and this browser's copy. */
-export async function discardEverywhere(kind: DraftKind, staffId: string | undefined) {
-  clearDraft(draftKey(FORM_OF[kind], staffId));
-  rememberResumedCheck(kind, staffId, null);
-  await draftsApi.discard(kind);
-}
-
-/**
- * Whether the server holds a waiting draft of this kind for the signed-in agent (owner, 17 Dec 2026: a new registration
- * opens empty and keeps that draft). Undefined until the first answer; false outside the call agent console.
- */
-export function useOtherServerDraft(kind: DraftKind): boolean | undefined {
+export function useServerDraftList(): ServerDraft[] {
   const enabled = useConsoleDrafts();
   const { session } = useAuth();
   const drafts = useQuery({ queryKey: draftsKey, queryFn: draftsApi.mine, enabled: enabled && Boolean(session?.staff.id), retry: false, staleTime: 15_000 });
-  if (!enabled) return false;
-  if (drafts.isError) return false;
-  if (!drafts.isFetched && !drafts.data) return undefined;
-  return (drafts.data?.drafts ?? []).some((d) => d.kind === kind);
+  return enabled ? (drafts.data?.drafts ?? []).filter((d) => !removed.has(draftIdOf(d))) : [];
+}
+
+/** Resume: the form opens with every field, and the number checked when the server draft kept it. */
+export function prepareResume(draft: DraftRecord & { server?: ServerDraft }, staffId: string | undefined) {
+  if (!readRecord(staffId, draft.id) || draft.server) {
+    const { server: _server, ...record } = draft;
+    writeRecord(staffId, record);
+  }
+  openOnNextVisit(FORM_OF[draft.kind], staffId, `id:${draft.id}`);
+  rememberResumedCheck(draft.kind, staffId, draft.server?.phoneVerified ? draft.server.phone : null);
+}
+
+/** Discard from the list: this browser's copy and the server copy. */
+export async function discardEverywhere(draft: DraftRecord, staffId: string | undefined, console: boolean) {
+  removed.add(draft.id);
+  removeRecord(staffId, draft.id);
+  rememberResumedCheck(draft.kind, staffId, null);
+  if (console) await draftsApi.discard(draft.kind, draft.id);
+  window.dispatchEvent(new Event(DRAFTS_EVENT));
 }

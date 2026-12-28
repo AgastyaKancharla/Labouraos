@@ -4,6 +4,8 @@ export const phoneEn = {
   'phone.ready': 'Phone ready',
   'phone.testRing': 'Test ring',
   'phone.drag': 'Drag to move',
+  'phone.minimise': 'Make small',
+  'phone.restore': 'Open the call card',
   'phone.ringing': 'Calling you… connecting',
   'phone.incoming': 'Someone is calling you',
   'phone.live': 'On a call',
