@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { mockApi, renderScreen, signInAs } from '../../../test/utils';
+import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import CallAgentVacancies from '../../call-agent/CA-Vacancies/CallAgentVacancies';
 import CeoVacancies from '../../ceo/C-Vacancies/CeoVacancies';
 import type { VacancyListResponse, VacancyRow, VacancySummary } from './types';
@@ -144,5 +144,28 @@ describe('Call agent Vacancies page (locked 28 Dec 2026)', () => {
     await userEvent.type(within(box).getByLabelText('His job seeker ID'), 'js-00010');
     await userEvent.click(within(box).getByRole('button', { name: 'Save his yes' }));
     await waitFor(() => expect(api.calls('POST /lists/vacancies/v16/interest')[0]?.body).toEqual({ jobSeekerId: 'JS-00010' }));
+  });
+
+  it('the call agent closes a job from the ⋯ menu; a reason is needed', async () => {
+    const api = show('/call-agent/vacancies', { 'POST /vacancies/v16/close': { id: 'v16', status: 'cancelled' } });
+    await userEvent.click(await screen.findByRole('button', { name: '⋯ · Waiter, VC-00016' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close this job' }));
+    const box = await screen.findByRole('dialog');
+    const confirm = within(box).getByRole('button', { name: 'Close this job' });
+    expect(confirm).toBeDisabled();
+    await userEvent.type(within(box).getByLabelText(/Reason/), 'Owner filled it himself');
+    await userEvent.click(confirm);
+    await waitFor(() => expect(api.calls('POST /vacancies/v16/close')[0]?.body).toEqual({ reason: 'Owner filled it himself' }));
+  });
+
+  it('takes "Close this job" away when the server says the job cannot be closed', async () => {
+    show('/call-agent/vacancies', { 'POST /vacancies/v16/close': apiError(409, 'Someone selected for this vacancy has not joined yet') });
+    await userEvent.click(await screen.findByRole('button', { name: '⋯ · Waiter, VC-00016' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close this job' }));
+    const box = await screen.findByRole('dialog');
+    await userEvent.type(within(box).getByLabelText(/Reason/), 'Not needed now');
+    await userEvent.click(within(box).getByRole('button', { name: 'Close this job' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: '⋯ · Waiter, VC-00016' })).toBeNull());
+    expect(screen.getByRole('button', { name: '⋯ · Salesman, VC-00002' })).toBeInTheDocument();
   });
 });
