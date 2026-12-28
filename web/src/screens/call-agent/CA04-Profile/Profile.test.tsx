@@ -6,8 +6,16 @@ import { homeData, NOW, seekerProfile, workItem } from '../_lib/fixtures';
 import Profile from './index';
 import { interviewAs, personFixture, timelineFixture } from '../../shared/profiles/job-seeker/fixture';
 import type { JobSeekerProfile } from '../../shared/profiles/job-seeker/api';
+import { businessFixture, vacancy } from '../../shared/profiles/business/fixture';
+import type { BusinessProfile } from '../../shared/profiles/business/api';
 
 const opts = { portal: 'call-agent' as const, path: '/call-agent/people/JS-00198', route: '/call-agent/people/:id', now: NOW };
+
+/** A business opens the one-page profile (owner, 28 Dec 2026). */
+const onePage = (id: string, over: Partial<BusinessProfile['contact']> = {}, about: Partial<BusinessProfile['about']> = {}, more: Partial<BusinessProfile> = {}) => {
+  const base = businessFixture('call_agent', more);
+  return { [`GET /profiles/businesses/${id}`]: { ...base, header: { ...base.header, id }, contact: { ...base.contact, ...over }, about: { ...base.about, ...about } } };
+};
 
 describe('Profile (CA04 / CA04b)', () => {
   it('18 Dec: a vacancy still waiting for the owner is listed and says so', async () => {
@@ -23,12 +31,18 @@ describe('Profile (CA04 / CA04b)', () => {
         ],
       },
       'GET /call-work/home': homeData(),
+      ...onePage('b3', {}, {}, {
+        vacancies: [
+          vacancy({ id: 'v1', code: 'VC-00031', trade: 'Washerman', headcount: 1, status: 'awaiting_confirmation', state: 'owner_not_confirmed' }),
+          vacancy({ id: 'v2', code: 'VC-00032', trade: 'Ironing', headcount: 2 }),
+        ],
+      }),
     });
     signInAs('call_agent');
     renderScreen(<Profile />, opts2);
-    expect(await screen.findByText('VC-00031 · 1 needed · Waiting for owner')).toBeInTheDocument();
-    expect(screen.getByText('VC-00032 · 2 needed')).toBeInTheDocument();
-    expect(screen.queryByText('No open vacancies.')).toBeNull();
+    expect(await screen.findByTestId('vacancy-VC-00031')).toHaveTextContent(/needs 1 .*Owner not confirmed/);
+    expect(screen.getByTestId('vacancy-VC-00032')).toHaveTextContent(/needs 2/);
+    expect(screen.queryByText('No vacancies yet.')).toBeNull();
   });
 
   it('30 Nov: a business reads its type in words, calls its contact person, and says when no account agent is set yet', async () => {
@@ -41,12 +55,13 @@ describe('Profile (CA04 / CA04b)', () => {
         accountAgent: null, openVacancies: [],
       },
       'GET /call-work/home': homeData(),
+      ...onePage('b13', { personName: 'Murugan S', addedBy: null }, { type: 'tea_coffee_stall' }),
     });
     signInAs('call_agent');
     renderScreen(<Profile />, opts2);
     expect(await screen.findByRole('button', { name: '☎ Call Murugan' })).toBeInTheDocument();
     expect(screen.queryByText(/tea_coffee_stall/)).toBeNull();
-    expect(screen.getByText('Not yet · the field visit assigns one')).toBeInTheDocument();
+    expect(screen.getByText('No account agent yet')).toBeInTheDocument();
   });
 
   it('30 Nov: an "Other" business shows the type its owner typed', async () => {
@@ -59,10 +74,11 @@ describe('Profile (CA04 / CA04b)', () => {
         verificationStatus: 'lead', accountAgent: null, openVacancies: [],
       },
       'GET /call-work/home': homeData(),
+      ...onePage('b14', {}, { type: 'other', typeOther: 'Flower shop' }),
     });
     signInAs('call_agent');
     renderScreen(<Profile />, opts2);
-    expect(await screen.findByText(/Flower shop/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Flower shop/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Other \(type it\)/)).toBeNull();
   });
 
