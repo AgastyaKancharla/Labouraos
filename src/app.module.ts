@@ -21,6 +21,7 @@ import { VacancyModule } from './modules/vacancy/vacancy.module';
 import { FieldAgentModule } from './modules/field-agent/field-agent.module';
 import { PlacementModule } from './modules/placement/placement.module';
 import { FirstHireModule } from './modules/first-hire/first-hire.module';
+import { PayLinksModule } from './modules/pay-links/pay-links.module';
 import { BusinessJourneyModule } from './modules/business-journey/business-journey.module';
 import { ExtraNumberModule } from './modules/extra-number/extra-number.module';
 import { PaymentProofModule } from './modules/payment-proof/payment-proof.module';
@@ -104,6 +105,8 @@ import { SignupTrackerModule } from './modules/signup-tracker/signup-tracker.mod
 import { APP_GUARD } from '@nestjs/core';
 import { PlainQueryGuard } from './common/http/plain-query';
 import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
+import { BusinessListModule } from './modules/business-list/business-list.module';
+import { ProfileBusinessModule } from './modules/profile-business/profile-business.module';
 
 @Module({
   imports: [
@@ -149,6 +152,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     FieldAgentModule,
     PlacementModule,
     FirstHireModule,
+    PayLinksModule,
     BusinessJourneyModule,
     ExtraNumberModule,
     PaymentProofModule,
@@ -212,6 +216,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     SignupTrackerModule,
     // After StaffModule on purpose (see HrJoinersModule).
     HrJoinersModule,
+    BusinessListModule,
+    ProfileBusinessModule,
     // Last on purpose: its imports must be scanned where they already were, so route order (staff/sessions before staff/:id) is unchanged.
     ListGraphsModule,
     // After everything else: its sections import other modules, which must be scanned where they already were (route order).

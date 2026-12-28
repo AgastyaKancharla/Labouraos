@@ -225,7 +225,7 @@ export class CustomerHomeService {
         paidWaitingForId: seeker.status === PAID_WAITING_ID,
       },
       /** What was received and what is left of the fee; the app shows these figures and works none out. */
-      money: seekerMoneyView(seeker, payments, policy.activationFeePaise),
+      money: seekerMoneyView(seeker, payments, policy.activationFeePaise, { paise: policy.firstPaymentPaise, prices: await this.pricing.firstPaymentPrices() }),
       hits,
       interview: interviewOut,
       refund,

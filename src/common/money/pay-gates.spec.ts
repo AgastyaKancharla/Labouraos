@@ -3,31 +3,33 @@ import {
   businessDetailsMayGo, payGateView, seekerPayState, whyDetailsHeld, whyNotBookable, whyNumbersHeld,
 } from './pay-gates';
 
+/** The first payment prices (PricingPolicy.firstPaymentPaise). */
+const P = [9900];
 const at = (hour: number) => new Date(Date.UTC(2026, 11, 22, hour));
 const pay = (over: Partial<PayGatePayment>): PayGatePayment => ({ id: 'p', type: 'activation', status: 'succeeded', amount: 9900, createdAt: at(1), ...over });
 
 describe('pay gates: the three states', () => {
   it('nothing received is unpaid, whatever else is on the record', () => {
-    expect(seekerPayState({ status: 'active' }, [])).toBe('unpaid');
-    expect(seekerPayState({ status: 'active', paymentReceivedAt: null }, [])).toBe('unpaid');
-    expect(seekerPayState({ status: 'active' }, [pay({ status: 'pending' }), pay({ status: 'failed' })])).toBe('unpaid');
+    expect(seekerPayState({ status: 'active' }, [], P)).toBe('unpaid');
+    expect(seekerPayState({ status: 'active', paymentReceivedAt: null }, [], P)).toBe('unpaid');
+    expect(seekerPayState({ status: 'active' }, [pay({ status: 'pending' }), pay({ status: 'failed' })], P)).toBe('unpaid');
   });
 
   it('the Rs 99 first payment is "first"; the Rs 400 received after it makes it "full"', () => {
-    expect(seekerPayState({}, [pay({})])).toBe('first');
-    expect(seekerPayState({}, [pay({}), pay({ id: 'b', type: 'activation_balance', amount: 40000, createdAt: at(5) })])).toBe('full');
+    expect(seekerPayState({}, [pay({})], P)).toBe('first');
+    expect(seekerPayState({}, [pay({}), pay({ id: 'b', type: 'activation_balance', amount: 40000, createdAt: at(5) })], P)).toBe('full');
     // A balance that is not received yet changes nothing.
-    expect(seekerPayState({}, [pay({}), pay({ id: 'b', type: 'activation_balance', amount: 40000, status: 'pending', createdAt: at(5) })])).toBe('first');
+    expect(seekerPayState({}, [pay({}), pay({ id: 'b', type: 'activation_balance', amount: 40000, status: 'pending', createdAt: at(5) })], P)).toBe('first');
   });
 
   it('an older record with a payment date but no payment row counts as paid in full (never held back)', () => {
-    expect(seekerPayState({ status: 'active', paymentReceivedAt: at(1) }, [])).toBe('full');
-    expect(seekerPayState({ status: 'refunded', paymentReceivedAt: at(1) }, [])).toBe('unpaid');
+    expect(seekerPayState({ status: 'active', paymentReceivedAt: at(1) }, [], P)).toBe('full');
+    expect(seekerPayState({ status: 'refunded', paymentReceivedAt: at(1) }, [], P)).toBe('unpaid');
   });
 
   it('the whole Rs 499 is "full" at once', () => {
-    expect(seekerPayState({}, [pay({ amount: 49900 })])).toBe('full');
-    expect(seekerPayState({}, [pay({ type: 'reactivation', amount: 49900 })])).toBe('full');
+    expect(seekerPayState({}, [pay({ amount: 49900 })], P)).toBe('full');
+    expect(seekerPayState({}, [pay({ type: 'reactivation', amount: 49900 })], P)).toBe('full');
   });
 
   it('a balance from an earlier cycle (before his latest payment) does not count', () => {
@@ -35,24 +37,24 @@ describe('pay gates: the three states', () => {
       pay({ id: 'old', createdAt: at(1) }),
       pay({ id: 'oldb', type: 'activation_balance', amount: 40000, createdAt: at(2) }),
       pay({ id: 'new', createdAt: at(10) }),
-    ])).toBe('first');
+    ], P)).toBe('first');
   });
 
   it('a refund of his latest payment puts him back to unpaid; a refund of an older payment does not', () => {
-    expect(seekerPayState({}, [pay({ id: 'a' }), pay({ id: 'r', type: 'refund', amount: 9900, refundsPaymentId: 'a', createdAt: at(3) })])).toBe('unpaid');
+    expect(seekerPayState({}, [pay({ id: 'a' }), pay({ id: 'r', type: 'refund', amount: 9900, refundsPaymentId: 'a', createdAt: at(3) })], P)).toBe('unpaid');
     expect(seekerPayState({}, [
       pay({ id: 'a' }),
       pay({ id: 'r', type: 'refund', amount: 9900, refundsPaymentId: 'a', createdAt: at(3) }),
       pay({ id: 'a2', createdAt: at(8) }),
-    ])).toBe('first');
-    expect(seekerPayState({ status: 'refunded' }, [pay({ amount: 49900 })])).toBe('unpaid');
+    ], P)).toBe('first');
+    expect(seekerPayState({ status: 'refunded' }, [pay({ amount: 49900 })], P)).toBe('unpaid');
     // A refund that was turned down is not a refund.
-    expect(seekerPayState({}, [pay({ id: 'a' }), pay({ id: 'r', type: 'refund', status: 'rejected', refundsPaymentId: 'a', createdAt: at(3) })])).toBe('first');
+    expect(seekerPayState({}, [pay({ id: 'a' }), pay({ id: 'r', type: 'refund', status: 'rejected', refundsPaymentId: 'a', createdAt: at(3) })], P)).toBe('first');
   });
 
   it('the same input always gives the same answer (repeated calls are harmless)', () => {
     const rows = [pay({}), pay({ id: 'b', type: 'activation_balance', amount: 40000, createdAt: at(5) })];
-    expect([1, 2, 3].map(() => seekerPayState({}, rows))).toEqual(['full', 'full', 'full']);
+    expect([1, 2, 3].map(() => seekerPayState({}, rows, P))).toEqual(['full', 'full', 'full']);
     expect(rows).toHaveLength(2);
   });
 });

@@ -151,7 +151,7 @@ describe('Job seeker fee in two parts: Rs 99 now, Rs 400 later (switch two_part_
       const rows = await balanceRows(js.id);
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ type: 'activation_balance', amount: 40000, expectedAmountPaise: 40000, status: 'pending', jobSeekerId: js.id });
-      const requestMessage = await prisma.messageLog.findFirst({ where: { template: 'payment_request', relatedId: rows[0]!.id } });
+      const requestMessage = await prisma.messageLog.findFirst({ where: { template: { in: ['payment_request', 'js_pay_balance'] }, relatedId: rows[0]!.id } });
       expect(requestMessage).not.toBeNull();
 
       // The copy link makes (or reuses) the same request and sends nothing more.
@@ -212,7 +212,7 @@ describe('Job seeker fee in two parts: Rs 99 now, Rs 400 later (switch two_part_
   });
 
   describe('receipts and money in', () => {
-    const receipt = (type: string, amountPaise: number) => renderReceiptPage({ paymentCode: 'PAY-00001', amountPaise, status: 'succeeded', confirmedAt: new Date(), type });
+    const receipt = (type: string, amountPaise: number) => renderReceiptPage({ paymentCode: 'PAY-00001', amountPaise, status: 'succeeded', confirmedAt: new Date(), type, firstPaymentPrices: [9900] });
 
     it('a Rs 99 receipt says Rs 99, the balance says Rs 400, the full registration still says Rs 499', () => {
       const first = receipt('activation', 9900);
