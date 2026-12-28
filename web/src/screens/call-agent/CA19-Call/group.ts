@@ -1,3 +1,5 @@
+import { istDateKey } from '../../../lib/format/date';
+
 /** The fields the grouping needs from a row of the call log. */
 export interface GroupableCall {
   id: string;
@@ -10,7 +12,7 @@ export interface GroupableCall {
 
 export interface CallGroup<T extends GroupableCall> {
   key: string;
-  /** Every call with this person in the log, newest first. */
+  /** The calls of this line, newest first. */
   calls: T[];
 }
 
@@ -26,16 +28,17 @@ export function callerKey(r: GroupableCall): string {
 }
 
 /**
- * Owner, 28 Dec 2026: one line per person (their record, else their number), like a phone book; the line's dropdown is the
- * whole history with them. Lines come in the order of each person's newest call.
+ * The lines of a phone's call list, newest first: calls of the same kind with the same person that come right after each
+ * other on one day are one line. The key is the oldest call's, so a line stays open when a new call joins it.
  */
-export function groupCalls<T extends GroupableCall>(rows: T[]): CallGroup<T>[] {
-  const groups = new Map<string, CallGroup<T>>();
+export function phoneLines<T extends GroupableCall & { kind?: string; direction: string }>(rows: T[]): CallGroup<T>[] {
+  const lines: CallGroup<T>[] = [];
+  let prev = '';
   for (const r of [...rows].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
-    const key = callerKey(r);
-    const found = groups.get(key);
-    if (found) found.calls.push(r);
-    else groups.set(key, { key, calls: [r] });
+    const same = `${callerKey(r)}|${r.kind ?? r.direction}|${istDateKey(r.at)}`;
+    if (same === prev) lines.at(-1)!.calls.push(r);
+    else lines.push({ key: '', calls: [r] });
+    prev = same;
   }
-  return [...groups.values()];
+  return lines.map((l) => ({ ...l, key: `${l.calls.at(-1)!.kind ?? ''}:${l.calls.at(-1)!.id}` }));
 }

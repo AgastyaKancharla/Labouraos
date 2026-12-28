@@ -1,9 +1,8 @@
-import { istDateKey } from '../../../lib/format/date';
+import { callerKey } from './group';
 
 export type SubjectType = 'job_seeker' | 'business' | 'referral';
 export type CallKind = 'dialled' | 'received' | 'missed';
 export type LogFilter = 'all' | CallKind;
-export type DayFilter = 'today' | 'yesterday' | 'fortnight';
 
 export interface RecentCall {
   id: string;
@@ -40,44 +39,16 @@ export const kindOf = (r: RecentCall): CallKind => r.kind ?? (r.direction === 'i
 export const isDue = (r: RecentCall): boolean => kindOf(r) !== 'missed' && Boolean(r.outcomeDue ?? r.needsOutcome);
 export const inProgress = (r: RecentCall): boolean => ['initiated', 'ringing', 'in_progress', 'answered'].includes(r.status);
 
-export function onDay(at: string, day: DayFilter, now: Date = new Date()): boolean {
-  if (day === 'fortnight') return true;
-  return istDateKey(at) === istDateKey(day === 'today' ? now : new Date(now.getTime() - 24 * 60 * 60_000));
-}
-
-export interface Standing {
-  /** Missed calls from them since we last talked: the red (n) beside the name. */
-  waiting: number;
-  /** Their missed calls were returned: when, and the call that did it (when it is in this log). */
-  returned: { at: string | null; by: RecentCall | null } | null;
-  /** Answered calls still without an outcome, oldest first. */
-  due: RecentCall[];
-  /** The newest answered call that has its outcome. */
-  done: RecentCall | null;
-  /** A dialled call nobody picked up, to be tried again. */
-  retry: RecentCall | null;
-  needsAction: boolean;
-}
-
-/** Where one person stands now. `calls` is the whole history with them, newest first. */
-export function standingOf(calls: RecentCall[]): Standing {
-  const t = (r: RecentCall) => Date.parse(r.at);
-  const ours = calls.filter((r) => kindOf(r) !== 'missed');
-  const talk = ours.find((r) => r.answered) ?? null;
-  const newest = ours[0] ?? null;
-  const unanswered = newest && kindOf(newest) === 'dialled' && !newest.answered && !inProgress(newest) ? newest : null;
-  const missed = calls.filter((r) => kindOf(r) === 'missed');
-  // Waiting: rang after we last talked, and not closed by a call back (a call back nobody picked up does not clear it).
-  const waiting = missed.filter((m) => (!talk || t(m) > t(talk)) && (!m.calledBackAt || Boolean(unanswered && t(unanswered) > t(m)))).length;
-  const last = missed[0] ?? null;
-  let returned: Standing['returned'] = null;
-  if (last && waiting === 0) {
-    // The first time we talked after their newest ring.
-    const by = [...ours].reverse().find((r) => r.answered && t(r) > t(last)) ?? null;
-    returned = { at: by?.at ?? last.calledBackAt ?? null, by };
+/**
+ * Missed calls nobody has called back: after the ring there is no call from us to that person, picked up or not, and no
+ * talk when they rang again. The person's next missed call counts again.
+ */
+export function notCalledBack(rows: RecentCall[]): RecentCall[] {
+  const last = new Map<string, number>();
+  for (const r of rows) {
+    if (kindOf(r) === 'missed' || (kindOf(r) === 'received' && !r.answered)) continue;
+    const key = callerKey(r);
+    last.set(key, Math.max(last.get(key) ?? 0, Date.parse(r.at)));
   }
-  const due = ours.filter(isDue).reverse();
-  const done = ours.find((r) => r.answered && r.outcomeLabel) ?? null;
-  const retry = unanswered && (!talk || t(unanswered) > t(talk)) ? unanswered : null;
-  return { waiting, returned, due, done, retry, needsAction: Boolean(waiting || retry || due.length) };
+  return rows.filter((r) => kindOf(r) === 'missed' && !r.calledBackAt && Date.parse(r.at) > (last.get(callerKey(r)) ?? 0));
 }
