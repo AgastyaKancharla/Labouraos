@@ -98,7 +98,7 @@ describe('CA13 business form layout (28 Dec 2026)', () => {
     await user.click(await screen.findByRole('button', { name: /Add a role|Add another role/ }));
     const box = screen.getByTestId('staff-extras-0');
     expect(box).toHaveTextContent('Job gives');
-    expect(within(box).getAllByRole('checkbox')).toHaveLength(7);
+    expect(within(box).getAllByRole('checkbox')).toHaveLength(11);
     await user.click(within(box).getByLabelText(/Food/));
     expect(within(box).getByLabelText(/Food/)).toBeChecked();
   });
