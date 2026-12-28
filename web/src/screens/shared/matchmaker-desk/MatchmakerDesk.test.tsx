@@ -90,6 +90,26 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     expect(readPlace()).toMatchObject({ tab: 'owners', businessId: 'b32' });
   });
 
+  it('both said yes: the distance and pay gaps warn and Book still works', async () => {
+    const v = foodCartDesk.vacancies[0]!;
+    const both = { matchInterestId: 'm1', jobSeeker: { id: 'yes', code: 'JS-Y', name: 'Both Yes', area: null, minSalaryPaise: 1_800_000, maxSalaryPaise: 1_800_000, salaryPeriod: 'month', paid99: true }, saidYesAt: null, ownerSaidYesAt: null, acceptsSalaryPaise: null, canStartOn: null, booked: false, gap: { kmOverLimit: 0.7, limitKm: 3, payGapPaise: 200_000 } };
+    const api = mockApi({
+      ...deskRoutes,
+      'GET /matches/desk/by-business/b32': { business: { ...foodCartDesk.business, signed: true }, vacancies: [{ ...v, bothSaidYes: [both] }] },
+      'POST /matchmaking/book': { id: 'i1' },
+    });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    await userEvent.click(await screen.findByRole('tab', { name: '2 · Call owners · by business' }));
+    const form = await screen.findByRole('group', { name: 'Book interview for Both Yes' });
+    expect(form).toHaveTextContent('0.7 km more than the 3 km limit');
+    expect(form).toHaveTextContent('pays ₹2,000 less than asked');
+    await userEvent.type(within(form).getByLabelText('Date'), '2026-12-30');
+    await userEvent.type(within(form).getByLabelText('Time'), '11:00');
+    await userEvent.click(within(form).getByRole('button', { name: 'Book and send to both' }));
+    await waitFor(() => expect(api.calls('POST /matchmaking/book')).toHaveLength(1));
+  });
+
   it.each([true, false])('the balance link shows for a paid person only while the two-part switch is on (%s)', async (on) => {
     mockApi({ ...deskRoutes, 'GET /matches/desk/by-work/cook/people': { ...cooks, twoPartFee: on, people: [person({ paid99: true })] } });
     signInAs('call_agent');
