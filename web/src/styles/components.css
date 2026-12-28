@@ -2262,3 +2262,73 @@ img.lb-staffphoto {
     padding-bottom: 84px;
   }
 }
+
+/* ---------- sizing pass (owner, 28 Dec 2026: fixed-size boxes that scroll inside) ---------- */
+/* A long table scrolls inside its own box, with its headings staying on top. */
+.lb-table__scroll,
+.lb-shell__main .scrollx,
+.lb-console .scrollx {
+  max-height: max(360px, calc(100vh - 240px));
+  overflow: auto;
+}
+.lb-table__scroll thead th,
+.lb-shell__main .scrollx thead th,
+.lb-console .scrollx thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+/* Columns fit the box before it scrolls sideways: headings (and, on a laptop, cells) may take two lines. */
+.lb-shell__main table th,
+.lb-console table th {
+  white-space: normal;
+}
+@media (min-width: 901px) and (max-width: 1500px) {
+  .lb-shell__main :is(.panel, .card, .scrollx) table th,
+  .lb-console :is(.panel, .card, .scrollx) table th {
+    padding-left: 9px;
+    padding-right: 9px;
+    letter-spacing: 0.02em;
+  }
+  .lb-shell__main :is(.panel, .card, .scrollx) table td,
+  .lb-console :is(.panel, .card, .scrollx) table td {
+    white-space: normal;
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+  .lb-shell__main table td :is(button, .btn2, .btn, .pill),
+  .lb-console table td :is(button, .btn2, .btn, .pill) {
+    white-space: nowrap;
+  }
+}
+/* A row of number tiles always fills the width: equal heights, and a short last row stretches. */
+.lb-stat-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+.lb-stat-grid > * {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+@media (min-width: 1280px) {
+  /* up to 8 tiles: one row; 9 or 10: five a row; 11 or more: six a row */
+  .lb-stat-grid > * { flex: 1 1 0; }
+  .lb-stat-grid:has(> :nth-child(9)) > * { flex: 1 1 calc(20% - 10px); }
+  .lb-stat-grid:has(> :nth-child(11)) > * { flex: 1 1 calc(16.66% - 10px); }
+}
+@media print {
+  .lb-table__scroll,
+  .lb-shell__main .scrollx,
+  .lb-console .scrollx { max-height: none; overflow: visible; }
+}
+@media (min-width: 901px) {
+  .lb-shell__main .lb-table__scroll td { white-space: normal; overflow-wrap: break-word; }
+  .lb-shell__main .lb-page > * { min-width: 0; }
+}
+/* The call agent tables sit in .scroll: the same fixed box, headings on top. */
+@media (min-width: 901px) {
+  .lb-console .lb-page .card > .scroll, .lb-console .lb-page > .card.scroll { max-height: max(360px, calc(100vh - 240px)); overflow: auto; }
+  .lb-console .lb-page .card > .scroll thead th, .lb-console .lb-page > .card.scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+  .lb-shell__main .two-col .scrollx td { white-space: normal; }
+}
