@@ -59,7 +59,7 @@ describe('Add a vacancy (CA09) — open at once with quick onboarding', () => {
   it('an open vacancy on an unverified business goes to the saved vacancy, not "Owner confirms the vacancy"', async () => {
     const { api } = await save({ id: 'v1', code: 'VC-00071', status: 'open', confirmationMethod: 'agent_form', confirmation: null });
     expect(await screen.findByTestId('vacancy-saved')).toBeInTheDocument();
-    expect(screen.getByText(/Vacancy saved · VC-00071 · Sri Sai Hotel/)).toBeInTheDocument();
+    expect(screen.getByText(/VC-00071 Cook ×2 is open · in Vacancies and Matches/)).toBeInTheDocument();
     expect(screen.getByText(/Open now · matching starts once the business is verified/)).toBeInTheDocument();
     expect(screen.queryByText('Owner confirms the vacancy')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send code to the owner' })).not.toBeInTheDocument();
@@ -67,10 +67,10 @@ describe('Add a vacancy (CA09) — open at once with quick onboarding', () => {
     expect(api.calls('POST /vacancies/v1/confirmation/send-code')).toHaveLength(0);
   });
 
-  it('a verified business: "matching has started"; "Add another vacancy" opens the form again for the same business', async () => {
+  it('a verified business: "matching has started"; "Add another" opens the form again for the same business', async () => {
     const { user } = await save({ id: 'v1', code: 'VC-00072', status: 'open' }, { ...lead, verificationStatus: 'verified', canShowCandidates: true });
-    expect(await screen.findByText(/Open now · matching has started/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Add another vacancy for this business' }));
+    expect(await screen.findByText(/VC-00072 Cook ×2 is open/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add another' }));
     expect(await screen.findByRole('button', { name: 'Save vacancy' })).toBeInTheDocument();
     expect(screen.getByText(/Sri Sai Hotel/)).toBeInTheDocument();
   });
