@@ -1,11 +1,16 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useContactSummary } from '../../../components/SamePersonStrip';
+import { useMutation } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import type { ContactSummary } from '../../../components/SamePersonStrip';
+import { useToast } from '../../../components/Toast';
 import { useT } from '../../../i18n/I18nProvider';
+import { api } from '../../../lib/api/client';
+import { isApiError } from '../../../lib/api/errors';
 import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { RecordingPlayer } from '../_quality/RecordingPlayer';
 import { StartWhatsAppButton } from '../_lib/StartWhatsApp';
+import { ActionSvg, CallKindIcon, type ActionIcon } from './icons';
 import { phoneLines, type CallGroup } from './group';
 import { inProgress, isDue, kindOf, notCalledBack, type CallKind, type RecentCall } from './log';
 
@@ -42,8 +47,9 @@ function dayText(t: T, at: string, now = new Date()): string {
 /**
  * The call list, like a mobile phone's (owner, 28 Dec 2026: "exactly how in a mobile phone", and no tabs): ONE list, every
  * call newest first under Today, Yesterday or its date; calls of one kind with one person right after each other are one
- * line with (n). Red = a missed call nobody has called back; calling the person, picked up or not, takes the red away.
- * Everything else is behind a tap on the line.
+ * line with (n). The icon says which: a handset with the arrow in (green), out (blue), or in and away again (red, missed).
+ * A red NAME = a missed call nobody has called back; calling the person, picked up or not, takes the red away.
+ * Small round buttons at the end of the line do the rest; a tap on the line shows how long each call was.
  */
 export function CallLog({
   rows,
@@ -91,86 +97,87 @@ export function CallLog({
   );
 }
 
-function Line({ line, red, open, onToggle, ...actions }: LogActions & { line: CallLine; red: boolean; open: boolean; onToggle: () => void }) {
+/** A small round button with an icon; its name is read out and shown on hover. */
+function Round({ icon, name, disabled, onClick }: { icon: ActionIcon; name: string; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={`ct-round ct-round--${icon}`} aria-label={name} title={name} disabled={disabled} onClick={onClick}>
+      <ActionSvg icon={icon} />
+    </button>
+  );
+}
+
+function Line({ line, red, open, onToggle, onCall, onRegister, onAddOutcome, canRegister, busy }: LogActions & { line: CallLine; red: boolean; open: boolean; onToggle: () => void }) {
   const t = useT();
+  const to = useScreenPath();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const portal = usePortal();
+  const has = (id: string) => portal.screens.some((x) => x.id === id);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [firstMessage, setFirstMessage] = useState(false);
   const r = line.calls[0]!;
   const kind = kindOf(r);
-  const canCall = Boolean(r.subjectType && r.subjectId) || r.canRedial !== false;
+  const who = whoOf(t, r);
+  const registered = Boolean(r.subjectType && r.subjectId);
+  const recorded = line.calls.find((c) => kindOf(c) !== 'missed' && c.hasRecording);
+  const due = [...line.calls].reverse().find(isDue);
+  const registerFrom = registered || !canRegister ? undefined : line.calls.find((c) => c.canRegister);
+
+  /** Their chat opens. With no chat yet, a person on record gets the approved first message, sent only on a second press. */
+  const chat = useMutation({
+    mutationFn: () => api.get<ContactSummary>('/contact-summary', { query: kind === 'missed' ? { callbackTaskId: r.id } : { callRecordId: r.id } }),
+    onSuccess: (s) => {
+      if (s.chat) navigate(`${to('CA18-WhatsApp')}?c=${encodeURIComponent(s.chat.id)}`);
+      else if (registered) setFirstMessage(true);
+      else toast.error(t('call.recent.noChat'));
+    },
+    onError: (e) => toast.error(isApiError(e) ? e.message : t('call.recent.noChat')),
+  });
+
   return (
     <div className="ct-item">
       <div data-testid="call-row" className="ct-row">
         <button type="button" className="ct-tap" aria-expanded={open} onClick={onToggle}>
-          <span className={`ct-dir${red ? ' ct-dir--missed' : ''}`} role="img" aria-label={kindLabel(t, kind)}>
-            {kind === 'dialled' ? '↗' : '↙'}
+          <span className={`ct-dir ct-dir--${kind}`} role="img" aria-label={kindLabel(t, kind)} title={kindLabel(t, kind)}>
+            <CallKindIcon kind={kind} />
           </span>
           <strong className={red ? 'ct-missed' : undefined}>
-            {whoOf(t, r)}
+            {who}
             {line.calls.length > 1 && ` (${line.calls.length})`}
           </strong>
           <span className="ct-time">{formatTimeIST(r.at)}</span>
         </button>
-        {canCall && (
-          <button type="button" className="btn bg lb-btn" aria-label={t('call.match.call', { name: whoOf(t, r) })} disabled={actions.busy} onClick={() => actions.onCall(r)}>
-            {t('call.people.call')}
-          </button>
-        )}
+        <div className="ct-rounds">
+          {due && <Round icon="outcome" name={t('call.recent.addOutcome')} onClick={() => onAddOutcome(due, who)} />}
+          {registered && r.personCode && has('CA04-Profile') && <Round icon="profile" name={t('call.recent.open')} onClick={() => navigate(to('CA04-Profile', { id: r.personCode! }))} />}
+          {registerFrom && <Round icon="register" name={t('call.recent.register')} disabled={busy} onClick={() => onRegister(registerFrom)} />}
+          {recorded && <Round icon="play" name={t('mqr.play')} onClick={() => setPlaying(playing === recorded.id ? null : recorded.id)} />}
+          {has('CA18-WhatsApp') && <Round icon="whatsapp" name={t('call.recent.whatsapp')} disabled={chat.isPending} onClick={() => chat.mutate()} />}
+          {(registered || r.canRedial !== false) && <Round icon="call" name={t('call.match.call', { name: who })} disabled={busy} onClick={() => onCall(r)} />}
+        </div>
       </div>
-      {open && <Details line={line} {...actions} />}
-    </div>
-  );
-}
-
-/** What a phone shows on a tap: each call with its length, and what can be done with the person. */
-function Details({ line, onRegister, onAddOutcome, canRegister, busy }: LogActions & { line: CallLine }) {
-  const t = useT();
-  const to = useScreenPath();
-  const portal = usePortal();
-  const has = (id: string) => portal.screens.some((x) => x.id === id);
-  const r = line.calls[0]!;
-  const who = whoOf(t, r);
-  const registered = Boolean(r.subjectType && r.subjectId);
-  const canChat = has('CA18-WhatsApp');
-  const summary = useContactSummary(kindOf(r) === 'missed' ? { callbackTaskId: r.id } : { callRecordId: r.id }, canChat);
-  const chatId = summary.data?.chat?.id ?? null;
-  const registerFrom = registered ? null : (line.calls.find((c) => c.canRegister) ?? null);
-  return (
-    <div className="ct-details" data-testid="call-details">
-      <ul className="ct-calls">
-        {line.calls.map((c) => (
-          <li key={c.id} className="ct-call-line">
-            <span>{formatTimeIST(c.at)}</span>
-            <span className="ct-sub">{kindOf(c) === 'missed' ? kindLabel(t, 'missed') : `${kindLabel(t, kindOf(c))} · ${lengthOf(t, c)}`}</span>
-            {isDue(c) && (
-              <button type="button" className="ct-outcome" onClick={() => onAddOutcome(c, who)}>
-                {t('call.recent.addOutcome')}
-              </button>
-            )}
-            {kindOf(c) !== 'missed' && c.hasRecording && (
-              <div className="ct-rec" data-testid="call-recording">
-                <RecordingPlayer callId={c.id} compact refusedText={t('call.rec.refused')} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      <div className="ct-actions">
-        {registered && r.personCode && has('CA04-Profile') && (
-          <Link className="btn bs lb-btn" to={to('CA04-Profile', { id: r.personCode })}>
-            {t('call.recent.open')}
-          </Link>
-        )}
-        {canChat && chatId && (
-          <Link className="btn bs lb-btn" to={`${to('CA18-WhatsApp')}?c=${encodeURIComponent(chatId)}`}>
-            {t('call.recent.whatsapp')}
-          </Link>
-        )}
-        {canChat && !chatId && registered && <StartWhatsAppButton kind={r.subjectType!} id={r.subjectId!} label={t('call.recent.whatsapp')} />}
-        {canRegister && registerFrom && (
-          <button type="button" className="btn bs lb-btn" disabled={busy} onClick={() => onRegister(registerFrom)}>
-            {t('call.recent.register')}
-          </button>
-        )}
-      </div>
+      {playing && (
+        <div className="ct-under" data-testid="call-recording">
+          <RecordingPlayer key={playing} callId={playing} compact autoStart refusedText={t('call.rec.refused')} />
+        </div>
+      )}
+      {firstMessage && (
+        <div className="ct-under">
+          <StartWhatsAppButton kind={r.subjectType!} id={r.subjectId!} label={t('call.recent.sendFirst')} />
+        </div>
+      )}
+      {open && (
+        <ul className="ct-under ct-calls" data-testid="call-details">
+          {line.calls.map((c) => (
+            <li key={c.id} className="ct-call-line">
+              <span>{formatTimeIST(c.at)}</span>
+              <span className="ct-sub">{kindOf(c) === 'missed' ? kindLabel(t, 'missed') : `${kindLabel(t, kindOf(c))} · ${lengthOf(t, c)}`}</span>
+              {line.calls.length > 1 && isDue(c) && <Round icon="outcome" name={t('call.recent.addOutcome')} onClick={() => onAddOutcome(c, who)} />}
+              {line.calls.length > 1 && kindOf(c) !== 'missed' && c.hasRecording && <Round icon="play" name={t('mqr.play')} onClick={() => setPlaying(c.id)} />}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -89,20 +89,33 @@ describe('Call tab', () => {
     expect(api.calls('POST /call-tab/dial')).toHaveLength(0);
   });
 
-  it('a line has only the arrow, the name or number, the time and Call; the rest opens on a tap (owner, 28 Dec 2026)', async () => {
+  it('a line has the call icon, the name or number, the time and small round buttons (owner, 28 Dec 2026)', async () => {
     mockApi({ 'GET /call-tab/recent': RECENT });
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     await screen.findByText('Ramesh Gowda', { selector: '.ct-tap strong' });
-    expect(rowOf('Ramesh Gowda')).toHaveTextContent(/^↗Ramesh Gowda3:30 PMCall$/);
-    expect(rowOf('••••5511')).toHaveTextContent(/^↙••••551112:30 PMCall$/);
-    expect(screen.queryByText(/Not registered|Try again|Needs action|Last 14 days/)).toBeNull();
-    const details = await tap('Ramesh Gowda');
-    expect(details).toHaveTextContent('Dialled · 1m 35s');
-    expect(within(details).getByRole('link', { name: 'Open profile' })).toHaveAttribute('href', '/call-agent/people/JS-00198');
+    const names = (text: string) => within(rowOf(text)).getAllByRole('button').slice(1).map((b) => b.getAttribute('aria-label'));
+    expect(names('Ramesh Gowda')).toEqual(['Open profile', '▶ Play my call', 'WhatsApp', 'Call Ramesh Gowda']);
+    expect(names('••••5511')).toEqual(['Register', 'WhatsApp', 'Call ••••5511']);
+    expect(within(rowOf('Ramesh Gowda')).getByRole('img', { name: 'Dialled' })).toHaveClass('ct-dir--dialled');
+    expect(within(rowOf('Sunita Rao')).getByRole('img', { name: 'Received' })).toHaveClass('ct-dir--received');
+    expect(within(rowOf('••••5511')).getByRole('img', { name: 'Missed' })).toHaveClass('ct-dir--missed');
+    expect(await tap('Ramesh Gowda')).toHaveTextContent('Dialled · 1m 35s');
   });
 
-  it('an answered call with no outcome has Add outcome behind the tap; saving it takes the button away', async () => {
+  it('WhatsApp opens their chat; with no chat the first message waits for a second press', async () => {
+    const api = mockApi({ 'GET /call-tab/recent': RECENT, 'GET /contact-summary': { chat: null, calls: {}, missedCalls: {}, owner: null } });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    await screen.findByText('Ramesh Gowda', { selector: '.ct-tap strong' });
+    await userEvent.click(within(rowOf('Ramesh Gowda')).getByRole('button', { name: 'WhatsApp' }));
+    expect(await screen.findByRole('button', { name: 'No chat yet: send the first WhatsApp message' })).toBeInTheDocument();
+    expect(api.calls('POST /whatsapp/start')).toHaveLength(0);
+    await userEvent.click(within(rowOf('••••5511')).getByRole('button', { name: 'WhatsApp' }));
+    expect(await screen.findByText('No WhatsApp chat with this number yet.')).toBeInTheDocument();
+  });
+
+  it('an answered call with no outcome has Add outcome on its line; saving it takes the button away', async () => {
     let saved = false;
     const api = mockApi({
       'GET /call-tab/recent': () => RECENT.map((r) => (r.id === 'c3' ? { ...r, durationSec: 1, outcomeDue: !saved, outcomeLabel: saved ? 'Question answered' : null } : r)),
@@ -115,7 +128,7 @@ describe('Call tab', () => {
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    await user.click(within(await tap('Sunita Rao')).getByRole('button', { name: 'Add outcome' }));
+    await user.click(await screen.findByRole('button', { name: 'Add outcome' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(await within(dialog).findByRole('radio', { name: /Question answered/ }));
     await user.click(within(dialog).getByRole('button', { name: /Save/ }));
@@ -163,7 +176,7 @@ describe('Call tab', () => {
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     expect(await screen.findByText('Kiran (2)', { selector: '.ct-tap strong' })).toBeInTheDocument();
     expect(screen.getAllByTestId('call-row')).toHaveLength(3);
-    expect(document.querySelectorAll('.ct-missed')).toHaveLength(0);
+    expect(document.querySelectorAll('strong.ct-missed')).toHaveLength(0);
   });
 
   it('a person who rings again after the call back is red again', async () => {
@@ -172,7 +185,7 @@ describe('Call tab', () => {
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     await screen.findByText('Kiran (2)', { selector: '.ct-tap strong' });
-    expect(document.querySelectorAll('.ct-missed')).toHaveLength(1);
+    expect(document.querySelectorAll('strong.ct-missed')).toHaveLength(1);
     expect(rowOf('Kiran (2)').querySelector('.ct-missed')).toBeNull();
   });
 
@@ -182,7 +195,6 @@ describe('Call tab', () => {
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     await screen.findByText('Ramesh Gowda', { selector: '.ct-tap strong' });
     expect(screen.queryByTestId('call-recording')).toBeNull();
-    await tap('Ramesh Gowda');
     expect(api.calls('GET /calls/c1/recording')).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: '▶ Play my call' }));
     await waitFor(() => expect(api.calls('GET /calls/c1/recording')).toHaveLength(1));
@@ -250,7 +262,7 @@ describe('Call tab', () => {
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    await user.click(within(await tap('••••0878')).getByRole('button', { name: 'Register' }));
+    await user.click(within((await screen.findByText('••••0878', { selector: '.ct-tap strong' })).closest('[data-testid="call-row"]') as HTMLElement).getByRole('button', { name: 'Register' }));
     await waitFor(() => expect(api.calls('POST /call-tab/recent/c2/prefill')).toHaveLength(1));
   });
 
