@@ -377,12 +377,14 @@ export function WhatsAppField({
   value,
   onChange,
   required,
+  error,
 }: {
   same: boolean;
   onSame: (same: boolean) => void;
   value: string;
   onChange: (v: string) => void;
   required?: boolean;
+  error?: ReactNode;
 }) {
   const t = useT();
   const noCode = useNoCodeProof('agent_form');
@@ -404,7 +406,7 @@ export function WhatsAppField({
         </div>
         {!same && (
           <>
-            <MobileField label={t('proof.whatsappNumber')} value={value} onChange={onChange} required hint={t('proof.whatsappHint')} />
+            <MobileField label={t('proof.whatsappNumber')} value={value} onChange={onChange} required hint={t('proof.whatsappHint')} error={error} />
             {isValidMobile(value) && (
               <span className="warn" role="status">
                 {t('proof.linkGoesTo', { number: maskMobile(value) })}
@@ -424,7 +426,7 @@ export function WhatsAppField({
       <label className={`reg-check${same ? ' on' : ''}`}>
         <input type="checkbox" checked={same} onChange={(e) => onSame(e.target.checked)} /> {t('reg.whatsapp.same')}
       </label>
-      {!same && <MobileField label={t('reg.whatsapp.number')} value={value} onChange={onChange} required={required} />}
+      {!same && <MobileField label={t('reg.whatsapp.number')} value={value} onChange={onChange} required={required} error={error} />}
     </div>
   );
 }
@@ -588,7 +590,7 @@ export function ChipPicker({
   const remaining = allRemaining;
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
   return (
-    <div className="fld" role="group" aria-label={typeof label === 'string' ? label : undefined}>
+    <div className="fld" role="group" aria-label={typeof label === 'string' ? label : undefined} data-missing={error ? 'true' : undefined}>
       <span className="reg-label">
         {label}
         {required && <span className="req"> *</span>}

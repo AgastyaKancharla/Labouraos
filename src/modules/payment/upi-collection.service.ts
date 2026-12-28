@@ -9,6 +9,8 @@ import { publicPageLink } from '../../common/public-pages';
 import { renderTemplate } from '../message/whatsapp-templates';
 import { NotSent, whyNotSent } from '../message/link-not-sent';
 import { PricingService } from '../pricing/pricing.service';
+import { PAY_PAGE_OPENED } from '../pay-links/link-progress';
+import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { forBusiness, forJobSeeker } from '../pay-links/for-person';
 import { AuditService } from '../../common/audit/audit.service';
 import { firstHireChoice, refuseFirstHirePlanChangeOnLink } from '../first-hire/first-hire-choice';
@@ -483,6 +485,7 @@ export class UpiCollectionService {
    */
   async getPublicSummary(token: string, now: Date = new Date()) {
     const found = await this.paymentForPage(token);
+    if (found?.status === 'pending') await this.notePayPageOpened(found);
     const payment = found && await this.prisma.payment.findUnique({
       where: { id: found.id },
       include: {
@@ -602,6 +605,17 @@ export class UpiCollectionService {
     if (payment.status !== 'pending') throw new ConflictException('This payment is already made or closed: the plan can no longer change here');
     await refuseFirstHirePlanChangeOnLink(this.prisma, payment.businessId, plan);
     return this.getPublicSummary(token, now);
+  }
+
+  /** Owner, 28 Dec 2026: agents see that the pay page was opened. Written once per payment; never stops the page. */
+  private async notePayPageOpened(payment: { code: string; city: string }) {
+    if (!this.audit) return;
+    try {
+      const seen = await this.prisma.auditLog.findFirst({ where: { action: PAY_PAGE_OPENED, entityType: 'Payment', entityCode: payment.code }, select: { id: true } });
+      if (!seen) await this.audit.log({ actorId: SYSTEM_ACTOR_ID, action: PAY_PAGE_OPENED, entityType: 'Payment', entityCode: payment.code, city: payment.city, reason: 'The payer opened the pay page' });
+    } catch {
+      // Only the dot on the agent's screen is lost.
+    }
   }
 
   /** The business's ₹499 first-hire payment that covered a ₹0 fee: its amount and when it was paid. */

@@ -20,7 +20,7 @@ export function ChipChoice({
 }) {
   const id = useId();
   return (
-    <div className="fld" role="radiogroup" aria-labelledby={id} aria-invalid={error ? true : undefined}>
+    <div className="fld" role="radiogroup" aria-labelledby={id} aria-invalid={error ? true : undefined} data-missing={error ? 'true' : undefined}>
       <span className="reg-label" id={id}>
         {label}
         {required && <span className="req"> *</span>}

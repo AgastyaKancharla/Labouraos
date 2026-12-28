@@ -12,6 +12,8 @@ import { formatINR } from '../../../lib/format/money';
  */
 /** The PricingPolicy values the scripts read out. Rupee amounts are absent for Managers. */
 export interface ScriptTerms {
+  /** The CEO switch `registration_selfie_id`: false = no selfie and no ID check, so the script has no such steps. */
+  registrationSelfieId?: boolean;
   activationFeePaise?: number | null;
   referralPayoutPaise?: number | null;
   placementFeePercent: number;

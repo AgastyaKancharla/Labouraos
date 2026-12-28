@@ -6,6 +6,8 @@ import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatINR } from '../../../lib/format/money';
+import { useOptionalPortal } from '../../../portals/PortalContext';
+import { LinkDots, type LinkProgress } from './LinkDots';
 
 export interface PayLinkNumber {
   key: string;
@@ -44,8 +46,15 @@ export interface CopyRoute {
   body?: Record<string, unknown>;
 }
 
+/** Owner, 28 Dec 2026: the dots and send times are the call agent console's. */
+export function useLinkDots(): boolean {
+  return useOptionalPortal()?.key === 'call-agent';
+}
+
 /** One link: its own send and copy buttons, why it cannot be sent when it cannot, and the number it goes to. */
-export function PayLinkRow({ label, data, to, run, copy, onSent, memoryKey, testId }: {
+export function PayLinkRow({ label, data, to, run, copy, onSent, memoryKey, testId, progress, lastStep = 'Paid' }: {
+  progress?: LinkProgress;
+  lastStep?: 'Consent' | 'Signed' | 'Paid';
   label: string;
   data: { canSend: boolean; reason: string | null };
   to?: ReactNode;
@@ -56,14 +65,16 @@ export function PayLinkRow({ label, data, to, run, copy, onSent, memoryKey, test
   testId: string;
 }) {
   const t = useT();
+  const dots = useLinkDots();
   return (
     <div className="reg-links__one" data-testid={testId}>
-      <SendLinkButtons testId={`${testId}-send`} label={label} run={run} onSent={(res) => onSent?.(res)} disabled={!data.canSend} memoryKey={memoryKey} />
+      <SendLinkButtons testId={`${testId}-send`} label={label} run={run} onSent={(res) => onSent?.(res)} disabled={!data.canSend} memoryKey={memoryKey} sentTimes={dots} />
       <CopyLinkButton copyPath={copy.path} copyBody={copy.body} disabled={!data.canSend} testId={`copy-${testId}`} />
       {!data.canSend && data.reason && (
         <p className="sub">{t((REASONS.includes(data.reason) ? `pl.reason.${data.reason}` : 'pl.reason.other') as MessageKey)}</p>
       )}
       {data.canSend && to}
+      {dots && progress && <LinkDots progress={progress} last={lastStep} testId={`dots-${testId}`} />}
     </div>
   );
 }

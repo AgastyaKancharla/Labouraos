@@ -174,7 +174,6 @@ function OnboardingSteps({ businessId, name, code, household, onPreviewAgreement
             {/* Owner, 28 Dec 2026: one button per link, to the business's own saved numbers only. */}
             <BusinessPayLinks
               businessId={businessId}
-              only={['agreement', 'firstHire']}
               onSent={() => {
                 void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) });
                 void queryClient.invalidateQueries({ queryKey: firstHireKey });

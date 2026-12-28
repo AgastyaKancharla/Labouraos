@@ -29,7 +29,7 @@ describe('Where they’re stuck', () => {
     expect(await screen.findByTestId('send-result')).toHaveTextContent('Sent on WhatsApp.');
     // Owner, 17 Dec 2026: both buttons rest for a minute after a send, with a countdown.
     expect(screen.getByRole('button', { name: 'Send by SMS' })).toBeDisabled();
-    expect(screen.getByTestId('send-wait')).toHaveTextContent('You can send it again in');
+    expect(screen.getByTestId('send-wait')).toHaveTextContent(/^Resend from \d{1,2}:\d{2} [AP]M$/);
   });
 
   it('says when WhatsApp could not take it and it went by SMS', async () => {

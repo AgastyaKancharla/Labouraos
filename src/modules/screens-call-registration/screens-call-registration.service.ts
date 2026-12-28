@@ -19,6 +19,7 @@ import { readPublicLinkPhone } from '../../common/public-link-store.service';
 import { AreaService } from '../area/area.service';
 import { areaAutoFillMaxMeters } from '../business/area-auto-fill';
 import { LegalDocumentService } from '../legal/legal-document.service';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 
 /**
  * Read endpoints for the call agent console's registration screens
@@ -65,6 +66,7 @@ export class ScreensCallRegistrationService {
     private readonly areas: AreaService,
     @Optional() private readonly legal?: LegalDocumentService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -90,6 +92,8 @@ export class ScreensCallRegistrationService {
       // area's centre is within this distance; otherwise the agent picks it.
       areaAutoFillMaxMeters: areaAutoFillMaxMeters(policy),
       scriptTerms: {
+        // The CEO switch `registration_selfie_id`: off means the call agent's script leaves out the selfie and ID steps.
+        registrationSelfieId: this.registrationSteps ? await this.registrationSteps.switchOn() : true,
         activationFeePaise: policy.activationFeePaise,
         referralPayoutPaise: policy.referralPayoutPaise,
         placementFeePercent: policy.placementFeePercent,

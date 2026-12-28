@@ -98,7 +98,7 @@ describe('ScreensCallRegistrationService', () => {
     const pricing = { current: jest.fn().mockResolvedValue(policy) };
     const areas = { options: jest.fn().mockResolvedValue([]) };
     const service = new ScreensCallRegistrationService({} as never, {} as never, pricing as never, { now: () => NOW } as never, areas as never);
-    expect((await service.options()).scriptTerms).toEqual(policy);
+    expect((await service.options()).scriptTerms).toEqual({ ...policy, registrationSelfieId: true });
 
     // Settings changed: the next answer carries the new values.
     pricing.current.mockResolvedValue({ ...policy, activationFeePaise: 49900, placementFeePercent: 50, gstPercent: 18 });
@@ -428,5 +428,14 @@ describe('ScreensCallRegistrationService', () => {
     };
     const result = await makeService(prisma).referral('RF-00043');
     expect(result).toMatchObject({ code: 'RF-00043', phoneVerifiedAt: NOW, registrationLink: { live: true } });
+  });
+});
+
+describe('script terms: the selfie and ID switch (28 Dec 2026)', () => {
+  it.each([true, false])('says registrationSelfieId %s as the CEO switch does', async (on) => {
+    const pricing = { current: async () => ({}) };
+    const areas = { options: async () => [] };
+    const service = new ScreensCallRegistrationService({} as never, {} as never, pricing as never, { now: () => new Date() } as never, areas as never, undefined, undefined, { switchOn: async () => on } as never);
+    expect((await service.options()).scriptTerms.registrationSelfieId).toBe(on);
   });
 });
