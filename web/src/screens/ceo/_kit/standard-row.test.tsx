@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lastCallLine, lastChatLine, lastContactLines } from '../../../lib/lastContact';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { listPage, seeker } from '../../call-agent/_lists/fixtures';
-import MyJobSeekers from '../../call-agent/CA-MyJobSeekers';
-import JobSeekersList from '../JobSeekers';
-import BusinessesList from '../C-Businesses';
+import MyJobSeekers from '../../call-agent/CA-MyJobSeekers/LegacyMyJobSeekers';
+import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
+import BusinessesList from '../C-Businesses/LegacyBusinesses';
 import VacanciesList from '../C-Vacancies';
 import InterviewsList from '../C-Interviews';
 

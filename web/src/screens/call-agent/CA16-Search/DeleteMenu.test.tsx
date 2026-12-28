@@ -2,8 +2,8 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { business, listPage, seeker } from '../_lists/fixtures';
-import MyBusinesses from '../CA-MyBusinesses/index';
-import MyJobSeekers from '../CA-MyJobSeekers/index';
+import MyBusinesses from '../CA-MyBusinesses/LegacyMyBusinesses';
+import MyJobSeekers from '../CA-MyJobSeekers/LegacyMyJobSeekers';
 import Search from './index';
 
 /** Owner, 26 Dec 2026: a "More" menu with Ask to delete on person and business rows of the call agent lists and search. */

@@ -2,10 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from '../JobSeekers';
+import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
 import JobSeekerDetail from '../C-JobSeeker';
 import BusinessDetail from '../C-Business';
-import BusinessesList from '../C-Businesses';
+import BusinessesList from '../C-Businesses/LegacyBusinesses';
 import { BusinessNumbers, CloseToRefund } from '../../team-lead/_kit/business';
 import { personFixture, timelineFixture } from '../../shared/profiles/job-seeker/fixture';
 
