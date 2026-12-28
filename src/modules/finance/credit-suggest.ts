@@ -47,7 +47,7 @@ export function allowedSeekerKinds(
   amounts: Record<SeekerKind, number>,
 ): SeekerKind[] {
   if (['banned', 'deactivated', 'closed', 'refunded'].includes(seeker.status)) return [];
-  const state = seekerPayState(seeker, payments, amounts.first);
+  const state = seekerPayState(seeker, payments, [amounts.first]);
   if (state === 'unpaid') return ['first', 'full'];
   return state === 'first' ? ['balance'] : [];
 }
