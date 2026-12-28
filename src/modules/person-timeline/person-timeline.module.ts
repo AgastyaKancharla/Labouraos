@@ -8,5 +8,6 @@ import { PersonTimelineService } from './person-timeline.service';
   imports: [PrismaModule],
   controllers: [PersonTimelineController],
   providers: [PersonTimelineService],
+  exports: [PersonTimelineService],
 })
 export class PersonTimelineModule {}

@@ -13,5 +13,6 @@ import { PayLinksService } from './pay-links.service';
   imports: [PrismaModule, PricingModule, PaymentModule, FirstHireModule, BusinessJourneyModule, ConsentModule, RegistrationStepsModule],
   controllers: [PayLinksController],
   providers: [PayLinksService],
+  exports: [PayLinksService],
 })
 export class PayLinksModule {}

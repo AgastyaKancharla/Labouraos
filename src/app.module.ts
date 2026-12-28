@@ -88,6 +88,7 @@ import { CallbackLeadModule } from './modules/callback-lead/callback-lead.module
 import { ProfileStuckModule } from './modules/profile-stuck/profile-stuck.module';
 import { StaffDayModule } from './modules/staff-day/staff-day.module';
 import { PersonTimelineModule } from './modules/person-timeline/person-timeline.module';
+import { ProfileJobSeekerModule } from './modules/profile-job-seeker/profile-job-seeker.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { ComplaintsModule } from './modules/complaints/complaints.module';
 import { PlaybookModule } from './modules/playbook/playbook.module';
@@ -217,6 +218,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     HrJoinersModule,
     JobSeekerListModule,
     // Last on purpose: its imports must be scanned where they already were, so route order (staff/sessions before staff/:id) is unchanged.
+    ProfileJobSeekerModule,
     ListGraphsModule,
     // After everything else: its sections import other modules, which must be scanned where they already were (route order).
     CeoHomeModule,
