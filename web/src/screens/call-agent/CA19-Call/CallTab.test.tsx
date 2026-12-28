@@ -181,9 +181,42 @@ describe('Call tab', () => {
     expect(screen.getByText(/^Called back .* talked 1m 10s$/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /4 calls/ }));
     expect(within(screen.getByTestId('call-group-list')).getAllByRole('listitem')).toHaveLength(4);
-    // It stays under Missed.
-    await user.click(screen.getByRole('button', { name: 'Missed (1)' }));
+  });
+
+  it('a person called back leaves Missed and its count; "Show called back" reveals them greyed (owner, 28 Dec 2026)', async () => {
+    const returned = RINGS.map((r) => ({ ...r, calledBackAt: callBack.at }));
+    mockApi({ 'GET /call-tab/recent': [callBack], 'GET /call-tab/missed-log': returned });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    await fortnight();
+    await screen.findByText('Kiran', { selector: 'a' });
+    await user.click(screen.getByRole('button', { name: 'Missed (0)' }));
+    expect(screen.queryByTestId('call-row')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show called back (1)' }));
+    const list = screen.getByTestId('returned-list');
+    expect(list).toHaveClass('ct-list--returned');
+    expect(within(list).getByText(/^Called back .* talked 1m 10s$/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hide called back (1)' }));
+    expect(screen.queryByTestId('call-row')).toBeNull();
+    // The other tabs have no such toggle.
+    await user.click(screen.getByRole('button', { name: 'All (1)' }));
+    expect(screen.queryByRole('button', { name: /called back \(/ })).toBeNull();
     expect(screen.getAllByTestId('call-row')).toHaveLength(1);
+  });
+
+  it('a person who rings again after being called back comes back into Missed', async () => {
+    const again = { ...kiran, id: 'm5', at: '2026-12-07T14:00:00.000Z', calledBackAt: null };
+    const rings = [again, ...RINGS.map((r) => ({ ...r, calledBackAt: callBack.at }))];
+    mockApi({ 'GET /call-tab/recent': [callBack], 'GET /call-tab/missed-log': rings });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    await fortnight();
+    await user.click(await screen.findByRole('button', { name: 'Missed (1)' }));
+    expect(screen.getAllByTestId('call-row')).toHaveLength(1);
+    expect(screen.getByTestId('missed-count')).toHaveTextContent('(1)');
+    expect(screen.queryByRole('button', { name: /Show called back/ })).toBeNull();
   });
 
   it('Needs action keeps only people who are waiting, owe an outcome or did not pick up', async () => {
