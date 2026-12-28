@@ -329,4 +329,46 @@ describe('Matchmaker desk', () => {
     const callRecordId = await call('agent', 'job_seeker', ids.ravi);
     await post('agent', '/matchmaking/seeker-answers', { callRecordId, jobSeekerId: ids.ravi, answers: [{ vacancyId: ids.v1, answer: 'yes' }], next: 'ask_owner' }).expect(404);
   });
+
+  /** A person who is too far (about 3.7 km, goes 3 km) or asks ₹2,000 more than the vacancy's top pay. */
+  async function mismatched(key: string, gap: 'far' | 'pay') {
+    await seeker(key, 'active', who.agent.id);
+    await prisma.jobSeeker.update({
+      where: { id: ids[key] },
+      data: gap === 'far' ? { latitude: 13.0049, travelDistanceKm: 3 } : { minSalary: 2000000, maxSalary: 2200000 },
+    });
+  }
+  const seekerYes = async (key: string) => post('agent', '/matchmaking/seeker-answers', {
+    callRecordId: await call('agent', 'job_seeker', ids[key]), jobSeekerId: ids[key], answers: [{ vacancyId: ids.v2, answer: 'yes' }], next: 'ask_owner',
+  }).expect(201);
+  const ownerYes = async (key: string) => post('agent', '/matchmaking/owner-answers', {
+    callRecordId: await call('agent', 'business', ids.royal), businessId: ids.royal, answers: [{ vacancyId: ids.v2, jobSeekerId: ids[key], answer: 'yes' }],
+  }).expect(201);
+  const bookV2 = (key: string) => post('agent', '/matchmaking/book', { vacancyId: ids.v2, jobSeekerId: ids[key], mode: 'in_person', startsAt: inDays(5) });
+
+  it.each([['far', 'tooFar'], ['pay', 'lowPay']] as const)('both said yes: a %s gap is shown as a warning and does not block the booking', async (gap, key) => {
+    await mismatched(key, gap);
+    await seekerYes(key);
+    const refused = await bookV2(key).expect(400);
+    expect(refused.body.message).toBe('The job seeker does not pass current matching rules for this vacancy');
+    await ownerYes(key);
+    const desk = (await get('tl', `/matches/desk/by-business/${ids.royal}`).expect(200)).body;
+    const waiting = desk.vacancies.find((v: { id: string }) => v.id === ids.v2).bothSaidYes.find((p: { jobSeeker: { id: string } }) => p.jobSeeker.id === ids[key]);
+    expect(waiting.gap).toMatchObject(gap === 'far' ? { limitKm: 3, payGapPaise: 0 } : { kmOverLimit: 0, payGapPaise: 200000 });
+
+    const booked = (await bookV2(key).expect(201)).body;
+    const row = await prisma.interview.findUniqueOrThrow({ where: { id: booked.id } });
+    expect(row.suitabilitySnapshot).toMatchObject({ distance: { passed: gap !== 'far' }, salary: { passed: gap !== 'pay' } });
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'interview.booked_with_gap', entityCode: booked.code } });
+    expect(audit.after).toMatchObject(gap === 'far' ? { payGapPaise: 0 } : { kmOverLimit: 0, payGapPaise: 200000 });
+    if (gap === 'far') expect((audit.after as { kmOverLimit: number }).kmOverLimit).toBeGreaterThan(0);
+  });
+
+  it('only the owner said yes: a person who is too far is still refused', async () => {
+    await mismatched('oneSide', 'far');
+    await ownerYes('oneSide');
+    const refused = await bookV2('oneSide').expect(400);
+    expect(refused.body.message).toBe('The job seeker does not pass current matching rules for this vacancy');
+    expect(await prisma.interview.count({ where: { jobSeekerId: ids.oneSide } })).toBe(0);
+  });
 });

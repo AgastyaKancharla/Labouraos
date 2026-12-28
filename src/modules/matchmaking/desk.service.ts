@@ -312,7 +312,14 @@ export class MatchDeskService {
             joined: people(held.filter((x) => x.placement?.joinedDate)),
           },
           waitingForOwner: pairs.filter((i) => i.seekerSaidAt && !i.businessSaidAt).map(person),
-          bothSaidYes: pairs.filter((i) => i.seekerSaidAt && i.businessSaidAt).map(person),
+          // Distance and pay only warn here: the booking is allowed (owner, 28 Dec 2026).
+          bothSaidYes: pairs.filter((i) => i.seekerSaidAt && i.businessSaidAt).map((i) => {
+            const fit = (board.byVacancy.get(v.id) ?? []).find((p) => p.seeker.id === i.jobSeekerId)?.fit;
+            const gap = fit && (fit.kmOverLimit > 0 || fit.payGapPaise > 0)
+              ? { kmOverLimit: fit.kmOverLimit, limitKm: fit.kmOverLimit > 0 ? Math.round((fit.distanceKm! - fit.kmOverLimit) * 10) / 10 : null, payGapPaise: fit.payGapPaise }
+              : null;
+            return { ...person(i), gap };
+          }),
         };
       }),
     };

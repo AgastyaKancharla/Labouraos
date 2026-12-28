@@ -156,6 +156,7 @@ interface MatchForBooking {
   jobSeekerId: string;
   score: number;
   matchReasons: string[];
+  gap?: { kmOverLimit: number; payGapPaise: number };
   card: {
     trade: string;
     distanceKm: number;
@@ -283,6 +284,15 @@ export class InterviewService {
     // One call can confirm several bookings; Interview.callRecordId holds it once (unique).
     const used = await this.prisma.interview.findFirst({ where: { callRecordId: call.id }, select: { id: true } });
     return { matchInterestId: interest.id, followUpTaskId: interest.followUpTaskId, callRecordId: used ? null : call.id };
+  }
+
+  /** Owner, 28 Dec 2026: both yes recorded (desk or app) means distance and pay no longer block the booking. */
+  private async bothSaidYes(vacancyId: string, jobSeekerId: string): Promise<boolean> {
+    const interest = await this.prisma.matchInterest.findUnique({
+      where: { vacancyId_jobSeekerId: { vacancyId, jobSeekerId } },
+      select: { seekerSaidAt: true, businessSaidAt: true, status: true },
+    });
+    return Boolean(interest?.seekerSaidAt && interest.businessSaidAt && interest.status !== 'closed');
   }
 
   /** The desk books any time of day: the one 60-minute slot of this vacancy at that time. */
@@ -450,8 +460,9 @@ export class InterviewService {
     // rules pass, so a refused booking never leaves a slot behind.
     let walkInMatch: Awaited<ReturnType<InterviewService['findMatchingCandidate']>> | null = null;
     let slotId = dto.slotId;
+    const bothYes = await this.bothSaidYes(vacancy.id, seeker.id);
     if (!slotId) {
-      walkInMatch = await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null);
+      walkInMatch = await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes);
       if (!walkInMatch) throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
       slotId = dto.slotAt ? await this.exactSlotFor(vacancy.id, dto.slotAt) : await this.walkInSlotFor(vacancy.id, dto.walkInDate as string);
     }
@@ -468,7 +479,7 @@ export class InterviewService {
       throw new BadRequestException('The interview slot must end after it starts');
     }
 
-    const match = walkInMatch ?? await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null);
+    const match = walkInMatch ?? await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes);
     if (!match) {
       throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
     }
@@ -528,12 +539,12 @@ export class InterviewService {
               vacancyPeriod: vacancy.salaryPeriod,
               candidateMinPaise: match.card.expectedSalary.minPaise,
               candidateMaxPaise: match.card.expectedSalary.maxPaise,
-              passed: true,
+              passed: !match.gap?.payGapPaise,
             },
             distance: {
               distanceKm: match.card.distanceKm,
               travelDistanceKm: seeker.travelDistanceKm,
-              passed: true,
+              passed: !match.gap?.kmOverLimit,
             },
             shift: { candidate: seeker.shiftPreference, vacancy: vacancy.shift, passed: true },
             slot: {
@@ -584,6 +595,15 @@ export class InterviewService {
 
     if (!created.created) {
       return created.interview;
+    }
+    if (match.gap) {
+      await this.auditService.log({
+        entityType: 'Interview', entityCode: created.interview.code, actorId: actor.id, city: vacancy.city,
+        action: 'interview.booked_with_gap',
+        after: { jobSeekerId: seeker.id, ...match.gap },
+        changedFields: ['suitabilitySnapshot'],
+        reason: 'Both said yes; booked despite a distance or pay gap',
+      });
     }
 
     const booked = {
@@ -2242,8 +2262,8 @@ export class InterviewService {
     return this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
   }
 
-  private async findMatchingCandidate(vacancyId: string, jobSeekerId: string, unpaid = false) {
-    const options = { allowPaidNotFieldChecked: true, ...(unpaid ? { allowConsentedId: jobSeekerId } : {}) };
+  private async findMatchingCandidate(vacancyId: string, jobSeekerId: string, unpaid = false, bothYes = false) {
+    const options = { allowPaidNotFieldChecked: true, ...(unpaid ? { allowConsentedId: jobSeekerId } : {}), ...(bothYes ? { bothSaidYesId: jobSeekerId } : {}) };
     const firstPage = await this.matchingService.match(vacancyId, { page: 1, ...options });
     const pageCount = Math.ceil(firstPage.total / firstPage.pageSize);
     for (let page = 1; page <= pageCount; page += 1) {

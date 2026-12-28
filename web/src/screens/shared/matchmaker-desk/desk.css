@@ -100,3 +100,5 @@
   .md-tiles, .md-split, .md-two, .md-irow { grid-template-columns: 1fr; }
   .md-list { height: 260px; }
 }
+/* Both said yes: the distance or pay gap, shown above Book (a warning, never a block). */
+.md-gap { margin: 0; padding: 3px 8px; border-radius: 8px; background: var(--amber-bg); color: #6d4c05; font-weight: 700; }
