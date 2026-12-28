@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import Matches from './index';
+import Matches from './LegacyMatches';
 import { BusinessPaymentBlock, type BusinessPayment } from './BusinessPayment';
 
 const v = (n: number, paid: boolean, amountPaise?: number) => ({ id: `v${n}`, code: `VC-0001${n}`, trade: 'Store helper', needs: 2, paid, ...(amountPaise !== undefined ? { amountPaise } : {}) });

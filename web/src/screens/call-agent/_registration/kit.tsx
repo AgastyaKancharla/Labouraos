@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
 import { Button, ButtonLink } from '../../../components/Button';
+import { Modal } from '../../../components/Modal';
 import { Skeleton } from '../../../components/Skeleton';
 import { MobileField, OtpVerification, PincodeField, SelectField, useStaffOtp } from '../../../components/fields';
 import { SEARCHABLE_FROM, SearchPopup } from '../../../components/fields/TextField';
@@ -715,13 +716,35 @@ export function AlreadyRegistered({
 /** "Draft restored" note with Discard. */
 export function DraftNote({ restored, onDiscard }: { restored: boolean; onDiscard: () => void }) {
   const t = useT();
+  const [asking, setAsking] = useState(false);
   if (!restored) return null;
   return (
     <div className="reg-hint reg-draft" role="status">
       <span>{t('reg.draft.restored')}</span>
-      <button type="button" className="reg-link-btn danger" onClick={onDiscard}>
+      <button type="button" className="reg-link-btn danger" onClick={() => setAsking(true)}>
         {t('reg.draft.discard')}
       </button>
+      <Modal
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={t('reg.drafts.discardTitle')}
+        footer={
+          <>
+            <Button onClick={() => setAsking(false)}>{t('common.cancel')}</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setAsking(false);
+                onDiscard();
+              }}
+            >
+              {t('reg.drafts.discardYes')}
+            </Button>
+          </>
+        }
+      >
+        <p>{t('reg.draft.discardBody')}</p>
+      </Modal>
     </div>
   );
 }

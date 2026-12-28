@@ -37,6 +37,7 @@ import { WhatsAppModule } from './common/whatsapp/whatsapp.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { TargetModule } from './modules/target/target.module';
 import { MatchesModule } from './modules/matches/matches.module';
+import { MatchmakingModule } from './modules/matchmaking/matchmaking.module';
 import { VacancyMarksModule } from './modules/vacancy-marks/vacancy-marks.module';
 import { VacancyListModule } from './modules/vacancy-list/vacancy-list.module';
 import { StatusHistoryModule } from './modules/status-history/status-history.module';
@@ -176,6 +177,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     PasswordResetModule,
     TargetModule,
     MatchesModule,
+    MatchmakingModule,
     VacancyMarksModule,
     VacancyListModule,
     ConsentModule,

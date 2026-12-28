@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -7,6 +7,7 @@ import { outcomeGateStore } from '../../../phone/outcomeOwed';
 import { EndedCallNotice } from '../../../phone/QuickActions';
 import { outcomeOptionsFixture } from '../../shared/ContactOutcome/fixtures';
 import { NOW } from './fixtures';
+import { callQuestions, cooks } from '../../shared/matchmaker-desk/fixtures';
 
 const phoneNow: { value: Partial<PhoneApi> } = { value: {} };
 vi.mock('../../../phone/PhoneProvider', async (orig) => {
@@ -148,5 +149,27 @@ describe('Outcome gate (owner, 21 Dec 2026)', () => {
     outcomeGateStore.setOwed(true);
     renderScreen(<EndedCallNotice ended={ended} time="1:00" onDismiss={() => undefined} />, { now: NOW });
     expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('Outcome gate for a match call (owner, 28 Dec 2026)', () => {
+  it('asks the same job questions as the call page, and saves them once', async () => {
+    const api = routes({
+      'GET /call-work/calls/c1': { id: 'c1', subjectType: 'job_seeker', subjectId: 'js79', direction: 'outbound', purpose: 'match_call', relatedType: 'vacancy-match', final: true, agentOutcome: null },
+      'GET /matchmaking/call-questions/c1': callQuestions,
+      'GET /matches/desk/by-work/cook/people': cooks,
+      'POST /matchmaking/seeker-answers': () => {
+        owed = null;
+        return { ok: true };
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<p>Some page</p>, opts);
+    const cart = await screen.findByRole('group', { name: 'The Food Cart' });
+    await userEvent.click(within(cart).getByLabelText('Yes'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByTestId('outcome-gate')).not.toBeInTheDocument());
+    expect(api.calls('POST /matchmaking/seeker-answers')).toHaveLength(1);
+    expect(api.calls('POST /calls/c1/outcome')).toHaveLength(0);
   });
 });

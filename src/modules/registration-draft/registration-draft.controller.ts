@@ -28,13 +28,13 @@ export class RegistrationDraftController {
 
   @Put()
   @RequireRoles('call_agent')
-  save(@Req() req: Authed, @Body() body: { kind?: unknown; data?: unknown; name?: unknown; mobile?: unknown; otpRequestId?: unknown; createOnly?: unknown }) {
+  save(@Req() req: Authed, @Body() body: { kind?: unknown; data?: unknown; name?: unknown; mobile?: unknown; otpRequestId?: unknown; createOnly?: unknown; slot?: unknown }) {
     return this.drafts.save(req.user.sub, body ?? {});
   }
 
   @Delete()
   @RequireRoles('call_agent')
-  discard(@Req() req: Authed, @Query('kind') kind: unknown) {
-    return this.drafts.discard(req.user.sub, queryText(kind, 'kind'));
+  discard(@Req() req: Authed, @Query('kind') kind: unknown, @Query('slot') slot?: unknown) {
+    return this.drafts.discard(req.user.sub, queryText(kind, 'kind'), queryText(slot, 'slot'));
   }
 }

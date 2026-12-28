@@ -49,9 +49,11 @@ import {
 } from '../_registration/options';
 import { guaranteeFloorPaise, isAboveMarket } from '../_registration/salary';
 import { jobSeekerConsentScript } from '../_registration/scripts';
+import { DraftsChip } from '../_registration/DraftsChip';
+import { useResumeKey } from '../_registration/useResumeKey';
 import { useDraft } from '../_registration/useDraft';
 import { useRegistrationHost } from '../_registration/RegistrationHost';
-import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
+import { initialMobileState, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { CallBackLaterButton } from '../_callback/CallBackLaterButton';
@@ -112,6 +114,10 @@ const FIELD_NAMES: Record<FieldError, MessageKey> = {
 };
 
 export default function RegisterJobSeeker() {
+  return <RegisterJobSeekerForm key={useResumeKey()} />;
+}
+
+function RegisterJobSeekerForm() {
   const t = useT();
   const host = useRegistrationHost();
   const scriptTerms = useScriptTerms();
@@ -124,19 +130,13 @@ export default function RegisterJobSeeker() {
   const toast = useToast();
   const now = useNow();
   const todayKey = istDateKey(now);
-  // Owner, 17 Dec 2026: New registration opens an empty form; a waiting draft opens only with Resume.
-  const otherDraftExists = useOtherServerDraft('job_seeker');
-  const [form, setForm, draft] = useDraft<JobSeekerForm>('job-seeker', EMPTY_FORM, { newUnlessResumed: true, otherDraftExists });
+  // Every form is its own draft (owner, 28 Dec 2026); an old one opens only with Resume.
+  const [form, setForm, draft] = useDraft<JobSeekerForm>('job-seeker', EMPTY_FORM);
   // 21 Nov (rev 204): in the call agent console the form is also saved on the server (Resume / Discard
   // banner); a resumed draft whose number was checked by OTP opens with it still checked.
   const { session: authSession } = useAuth();
   const [mobile, setMobile] = useState<MobileState>(() => initialMobileState('job_seeker', authSession?.staff.id, form.mobile));
-  const serverDraft = useServerDraftSync('job_seeker', form, mobile, form.name, {
-    disabled: draft.beside || draft.undecided,
-    createFirst: draft.createFirst,
-    onCreated: draft.markOwned,
-    onExists: draft.moveBeside,
-  });
+  const serverDraft = useServerDraftSync('job_seeker', draft, mobile);
   // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who handles this registration.
   const senior = useIsSeniorPortal();
   const [forStaffId, setForStaffId] = useState('');
@@ -212,8 +212,7 @@ export default function RegisterJobSeeker() {
       return created;
     },
     onSuccess: (created) => {
-      draft.clear();
-      if (!draft.beside) serverDraft.forget();
+      serverDraft.forget(draft.clear());
       callbackLead.finish(created.id);
       // Inside the WhatsApp side panel: tell the host, stay on the chat.
       if (host) {
@@ -271,10 +270,9 @@ export default function RegisterJobSeeker() {
 
   return (
     <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'} ref={pageRef}>
-      <TopBar icon="jobSeekers" iconTone="royal" back={host?.embedded ? undefined : back} title={t('screen.CA08-Register')} subtitle={t('reg.js.subtitle')} />
+      <TopBar icon="jobSeekers" iconTone="royal" back={host?.embedded ? undefined : back} title={t('screen.CA08-Register')} actions={host?.embedded ? undefined : <DraftsChip current={draft.id} />} subtitle={t('reg.js.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
-        draft.discard();
-        if (!draft.beside) serverDraft.forget(EMPTY_FORM);
+        serverDraft.forget(draft.discard());
         setMobile({ mobile: '', requestId: null, verifiedAt: null });
       }} />
       <Card className="reg-form">
@@ -570,8 +568,7 @@ export default function RegisterJobSeeker() {
             leadId={callbackLead.leadId}
             onSaved={() => {
               callbackLead.forget();
-              draft.discard();
-              if (!draft.beside) serverDraft.forget(EMPTY_FORM);
+              serverDraft.forget(draft.discard());
               setMobile({ mobile: '', requestId: null, verifiedAt: null });
             }}
           />
