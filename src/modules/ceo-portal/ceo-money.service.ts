@@ -301,6 +301,11 @@ export class CeoMoneyService {
         matched: total,
         unmatchedCredits: notLinked.count,
         unmatchedPaise: notLinked.paise,
+        // 28 Dec 2026: of the unlinked money, what is probably in Received already (paid outside), and the bank total.
+        probablyCountedPaise: notLinked.probablyCountedPaise,
+        probablyCountedCount: notLinked.probablyCountedCount,
+        linkedPaise: notLinked.linkedPaise,
+        bankTotalPaise: notLinked.totalPaise,
         amountMismatches: mismatches,
         duplicatesToRefund: duplicates,
       },

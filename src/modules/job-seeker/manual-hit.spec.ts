@@ -3,11 +3,11 @@ import { JobSeekerService } from './job-seeker.service';
 
 /**
  * Owner, 26 Dec 2026: the manual "Add hit" button. Hand-built service (no database): roles, the required note, no three-attempt
- * proof, no switch-off while automatic hits are paused, the normal switch-off when they are on, undo permissions and the audit entry.
+ * proof, the third hit forfeits whether automatic hits are on or off (owner, 28 Dec 2026), undo permissions and the audit entry.
  */
 type Hit = { id: string; jobSeekerId: string; reason: string; note: string | null; recordedBy: string; recordedAt: Date; reversedAt: Date | null; supersededAt: Date | null };
 
-function build(options: { automaticHits: boolean; hitCount?: number; status?: string; hit?: Partial<Hit>; hitOwnerCount?: number }) {
+function build(options: { automaticHits: boolean; hitCount?: number; status?: string; hit?: Partial<Hit>; hitOwnerCount?: number; offer?: { id: string } }) {
   const seeker = { id: 'js-1', code: 'JS-0001', city: 'Bengaluru', hitCount: options.hitCount ?? 0, status: options.status ?? 'active', registeredByStaffId: 'ca-1', trades: [] };
   const created: Array<Record<string, unknown>> = [];
   const audits: Array<Record<string, unknown>> = [];
@@ -29,7 +29,9 @@ function build(options: { automaticHits: boolean; hitCount?: number; status?: st
         return { id: 'hit-1', ...data };
       }),
       update: jest.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'hit-1', ...data })),
+      findMany: jest.fn().mockResolvedValue([]),
     },
+    interview: { findFirst: jest.fn().mockResolvedValue(options.offer ?? null) },
     statusHistory: { create: jest.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => { histories.push(data); }) },
   };
   const existingHit: Hit = {
@@ -119,27 +121,27 @@ describe('manual hit (owner, 26 Dec 2026)', () => {
     expect(created[0]).toMatchObject({ reason });
   });
 
-  it.each(['offer_no_reply', 'offer_rejected', 'banana', ''])('refuses reason %j', async (reason) => {
+  it.each(['offer_rejected', 'banana', ''])('refuses reason %j', async (reason) => {
     const { service, created } = build({ automaticHits: false });
     await expect(service.recordManualHit('js-1', reason, 'a real note', 'staff-1', 'ceo')).rejects.toBeInstanceOf(BadRequestException);
     expect(created).toHaveLength(0);
   });
 
-  it('the third manual hit does NOT switch the profile off while automatic hits are paused', async () => {
-    const { service, state, histories, audits } = build({ automaticHits: false, hitCount: 2 });
-    const res = await service.recordManualHit('js-1', 'no_pickup', 'third one by hand', 'staff-1', 'call_agent');
-    expect(state.hitCount).toBe(3);
-    expect(state.status).toBe('active');
-    expect(res.status).toBe('active');
-    expect(histories).toHaveLength(0);
-    expect(audits.map((a) => a.action)).toEqual(['job_seeker.hit']);
+  it('"no reply to an offer" needs an unanswered offer past the reply hours, and names it', async () => {
+    const without = build({ automaticHits: false });
+    await expect(without.service.recordManualHit('js-1', 'offer_no_reply', 'a real note', 'staff-1', 'ceo')).rejects.toBeInstanceOf(BadRequestException);
+    expect(without.created).toHaveLength(0);
+    const withOffer = build({ automaticHits: false, offer: { id: 'int-1' } });
+    await withOffer.service.recordManualHit('js-1', 'offer_no_reply', 'a real note', 'staff-1', 'ceo');
+    expect(withOffer.created[0]).toMatchObject({ reason: 'offer_no_reply', interviewId: 'int-1' });
   });
 
-  it('with automatic hits ON the third hit deactivates exactly as before', async () => {
-    const { service, state, histories, audits } = build({ automaticHits: true, hitCount: 2 });
-    await service.recordManualHit('js-1', 'interview_no_show', 'third one by hand', 'staff-1', 'team_lead');
+  it.each([false, true])('the third hit forfeits the profile (automatic hits %s)', async (automaticHits) => {
+    const { service, state, histories, audits } = build({ automaticHits, hitCount: 2 });
+    const res = await service.recordManualHit('js-1', 'interview_no_show', 'third one by hand', 'staff-1', 'team_lead');
+    expect(res.status).toBe('deactivated');
     expect(state.status).toBe('deactivated');
-    expect(histories[0]).toMatchObject({ fromStatus: 'active', toStatus: 'deactivated', reason: 'hit_limit_reached' });
+    expect(histories[0]).toMatchObject({ fromStatus: 'active', toStatus: 'deactivated', reason: 'forfeited_three_hits' });
     expect(audits.map((a) => a.action)).toEqual(['job_seeker.hit', 'job_seeker.deactivated']);
   });
 
@@ -199,6 +201,11 @@ describe('listing and undoing hits', () => {
     await expect(system.service.reverseHit('hit-1', 'x ok', 'ca-1', 'call_agent')).rejects.toBeInstanceOf(ForbiddenException);
     const old = build({ automaticHits: false, hitCount: 1, hit: { recordedAt: new Date(Date.now() - 2 * 24 * 3600 * 1000) } });
     await expect(old.service.reverseHit('hit-1', 'x ok', 'ca-1', 'call_agent')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('an agent cannot undo the hit that forfeited the profile', async () => {
+    const { service } = build({ automaticHits: false, hitCount: 3, status: 'deactivated' });
+    await expect(service.reverseHit('hit-1', 'pressed by mistake', 'ca-1', 'call_agent')).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it.each(['manager', 'ceo'])('%s can undo any hit, including an old one from someone else', async (role) => {

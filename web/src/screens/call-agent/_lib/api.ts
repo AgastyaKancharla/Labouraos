@@ -75,6 +75,8 @@ export interface NewCallerRow {
   maskedPhone: string;
   firstCalledAt: string;
   lastCalledAt: string;
+  /** He has already rung them back at least once. */
+  tried?: boolean;
 }
 
 export interface MetricView {
@@ -130,6 +132,8 @@ export interface HomeData {
     teamAverage: { agents: number; callsAnswered: number; callsDialled?: number; talkSeconds: number; registrations: number; interviewsBooked: number };
   };
   work: { items: WorkItem[]; counts: Record<'all' | WorkCategory, number> };
+  /** 28 Dec 2026: every number to ring today (missed, promised, asked), one row per person. Older answers leave it out. */
+  callBack?: WorkItem[];
   month: MonthTargets;
   stuck: StuckRow[];
   /** Older answers leave it out. */

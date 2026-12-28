@@ -38,6 +38,7 @@ import { StaffModule } from './modules/staff/staff.module';
 import { TargetModule } from './modules/target/target.module';
 import { MatchesModule } from './modules/matches/matches.module';
 import { VacancyMarksModule } from './modules/vacancy-marks/vacancy-marks.module';
+import { VacancyListModule } from './modules/vacancy-list/vacancy-list.module';
 import { StatusHistoryModule } from './modules/status-history/status-history.module';
 import { ReviewFlagModule } from './modules/review-flag/review-flag.module';
 import { LoginCodeModule } from './modules/login-code/login-code.module';
@@ -88,6 +89,7 @@ import { CallbackLeadModule } from './modules/callback-lead/callback-lead.module
 import { ProfileStuckModule } from './modules/profile-stuck/profile-stuck.module';
 import { StaffDayModule } from './modules/staff-day/staff-day.module';
 import { PersonTimelineModule } from './modules/person-timeline/person-timeline.module';
+import { ProfileJobSeekerModule } from './modules/profile-job-seeker/profile-job-seeker.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { ComplaintsModule } from './modules/complaints/complaints.module';
 import { PlaybookModule } from './modules/playbook/playbook.module';
@@ -177,6 +179,7 @@ import { ProfileBusinessModule } from './modules/profile-business/profile-busine
     TargetModule,
     MatchesModule,
     VacancyMarksModule,
+    VacancyListModule,
     ConsentModule,
     LegalModule,
     ConductModule,
@@ -221,6 +224,7 @@ import { ProfileBusinessModule } from './modules/profile-business/profile-busine
     BusinessListModule,
     ProfileBusinessModule,
     // Last on purpose: its imports must be scanned where they already were, so route order (staff/sessions before staff/:id) is unchanged.
+    ProfileJobSeekerModule,
     ListGraphsModule,
     // After everything else: its sections import other modules, which must be scanned where they already were (route order).
     CeoHomeModule,

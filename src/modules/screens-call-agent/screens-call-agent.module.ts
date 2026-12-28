@@ -1,3 +1,4 @@
+import { AgentHomeService } from './agent-home.service';
 import { MatchesModule } from '../matches/matches.module';
 import { LegalModule } from '../legal/legal.module';
 import { Module } from '@nestjs/common';
@@ -24,7 +25,7 @@ import { ScreensFieldModule } from '../screens-field/screens-field.module';
 @Module({
   imports: [PrismaModule, PricingModule, AttendanceModule, CallModule, VacancyModule, TelephonyModule, TargetModule, SignupTrackerModule, ScreensFieldModule, LegalModule, AuditModule, CeoPortalModule, MatchesModule],
   controllers: [CallWorkController, SearchController],
-  providers: [CallWorkService, CallWorkClock, SearchService, CallPeopleService, MatchmakerService, VacancyBoardService],
+  providers: [AgentHomeService, CallWorkService, CallWorkClock, SearchService, CallPeopleService, MatchmakerService, VacancyBoardService],
   exports: [CallWorkService, SearchService, MatchmakerService],
 })
 export class ScreensCallAgentModule {}

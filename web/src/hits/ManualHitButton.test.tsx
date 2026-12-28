@@ -45,21 +45,15 @@ describe('ManualHitButton', () => {
     expect(api.calls('POST /job-seekers/js1/manual-hit')[0].body).toEqual({ reason: 'no_pickup', note: 'abcde' });
   });
 
-  it('says the hit rules are paused while the switch is off, and the plain rule when it is on', async () => {
-    show('ceo', { 'GET /job-seekers/js1/hits': [] });
-    await userEvent.click(await screen.findByTestId('manual-hit-button'));
-    const text = await screen.findByTestId('manual-hit-confirm');
-    expect(text).toHaveTextContent('This counts as 1 hit on JS-00012. 3 hits switch a profile off when the owner turns the rule back on.');
-    expect(text).toHaveTextContent('Hit rules are paused, this hit is recorded but will not switch the profile off.');
-  });
-
-  it('with automatic hits on it does not say the rules are paused', async () => {
+  // Owner, 28 Dec 2026: a hand-made third hit forfeits whether the automatic rule is on or off.
+  it.each([false, true])('states the forfeit rule (automatic hits %s)', async (automaticHits) => {
     signInAs('manager');
-    mockApi({ 'GET /runtime-switches/mine': { ...SW, automaticHits: true }, 'GET /job-seekers/js1/hits': [] });
+    mockApi({ 'GET /runtime-switches/mine': { ...SW, automaticHits }, 'GET /job-seekers/js1/hits': [] });
     renderScreen(<ManualHitButton jobSeekerId="js1" code="JS-00012" />);
     await userEvent.click(await screen.findByTestId('manual-hit-button'));
-    await waitFor(() => expect(screen.getByTestId('manual-hit-confirm')).toHaveTextContent('This counts as 1 hit on JS-00012. 3 hits switch a profile off.'));
-    expect(screen.getByTestId('manual-hit-confirm')).not.toHaveTextContent('paused');
+    const text = await screen.findByTestId('manual-hit-confirm');
+    expect(text).toHaveTextContent('This counts as 1 hit on JS-00012. The 3rd hit forfeits the profile, with no refund.');
+    expect(text).not.toHaveTextContent('paused');
   });
 
   it('lists hits with the manual tag, who pressed it, the reason and the note', async () => {
