@@ -29,6 +29,7 @@ import { LIVE_VACANCY_STATUSES } from '../vacancy/live-vacancy-count';
 import { csvOf } from './job-seeker-list.csv';
 import { buildFacets, buildTiles, Filters, OpenVacancy, parseFilters, parseRange, passes, Person, sortPeople, toRow, tradeLines } from './job-seeker-list.rules';
 import { ListRole, ListRow } from './job-seeker-list.types';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
 
 export interface ListViewer {
   id: string;
@@ -198,6 +199,7 @@ export class JobSeekerListService {
   }
 
   private async load(viewer: ListViewer, q: ListQueryString): Promise<Loaded> {
+    const firstPrices = await firstPaymentPrices(this.prisma);
     const now = this.clock();
     const range = parseRange(q.from, q.to);
     const [scope, policy, resolver] = await Promise.all([this.scope(viewer, q.section), this.pricing.current(), loadTradeResolver(this.prisma)]);
@@ -408,7 +410,7 @@ export class JobSeekerListService {
         lastLinkByStaff: byStaff ? { at: byStaff.createdAt, by: senders.get(byStaff.createdByStaffId!) ?? '' } : null,
         saysPaid: withProof.has(r.id),
         paid: activation
-          ? { kind: seekerPaymentKind(activation) === 'first_part' ? 'first_part' : 'full', at: activation.confirmedAt ?? activation.paidAt, amountPaise: activation.amount, balancePaise: total - activation.amount }
+          ? { kind: seekerPaymentKind(activation, firstPrices) === 'first_part' ? 'first_part' : 'full', at: activation.confirmedAt ?? activation.paidAt, amountPaise: activation.amount, balancePaise: total - activation.amount }
           : null,
         refunds: liveRefunds.map((p) => ({ paidOut: RECEIVED_STATUSES.includes(p.status), amountPaise: p.amount })),
         refundable,
