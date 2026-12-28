@@ -1421,6 +1421,21 @@ export class BusinessService {
     };
   }
 
+  /** The types typed under "Other" on saved businesses, one per name (case and spaces ignored). */
+  async addedBusinessTypes(): Promise<string[]> {
+    const rows = await this.prisma.business.findMany({
+      where: { businessType: OTHER_BUSINESS_TYPE, businessTypeOther: { not: null } },
+      select: { businessTypeOther: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    const byKey = new Map<string, string>();
+    for (const row of rows) {
+      const name = row.businessTypeOther?.replace(/\s+/g, ' ').trim();
+      if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+    }
+    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+  }
+
   private assertOptionalValue(value: string | undefined, allowed: readonly string[], field: string) {
     if (value === undefined || value === null || value.trim() === '') return;
     if (!allowed.includes(value.trim())) throw new BadRequestException(`${field} is invalid`);

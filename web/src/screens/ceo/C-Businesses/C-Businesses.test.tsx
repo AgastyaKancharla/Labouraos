@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import BusinessesList from './index';
+import BusinessesList from './LegacyBusinesses';
 import BusinessDetail from '../C-Business';
 import { businessStageView, vacancyCountText, vacancyWaitingText } from '../_kit/labels';
 
