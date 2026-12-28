@@ -194,7 +194,7 @@ export interface WaitingPerson {
   canStartOn: string | null;
   booked: boolean;
   /** Both said yes only: what does not fit. A warning, never a block. */
-  gap?: { kmOverLimit: number; limitKm: number | null; payGapPaise: number } | null;
+  gap?: { kmOverLimit: number; limitKm: number | null; payGapPaise: number; distanceUnknown?: 'place' | 'limit' | null; payNotSet?: boolean } | null;
 }
 
 export const VACANCY_COUNT_KEYS = ['saidYes', 'ownerYes', 'booked', 'went', 'result', 'paid', 'joined'] as const;

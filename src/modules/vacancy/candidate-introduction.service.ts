@@ -20,7 +20,7 @@ type CurrentMatch = {
     trade: string;
     yearsExperience: number;
     languages: string[];
-    distanceKm: number;
+    distanceKm: number | null;
     expectedSalary: { minPaise: number; maxPaise: number };
     matchReasons: string[];
   };

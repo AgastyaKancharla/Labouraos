@@ -83,5 +83,8 @@ describe('gapWarnings', () => {
     expect(gapWarnings(gap, true)).toEqual(['0.7 km more than the 3 km limit', 'pays ₹2,000 less than asked']);
     expect(gapWarnings(gap, false)).toEqual(['0.7 km more than the 3 km limit', 'pays less than asked']);
     expect(gapWarnings(null, true)).toEqual([]);
+    const unknown = { kmOverLimit: 0, limitKm: null, payGapPaise: 0, distanceUnknown: 'place' as const, payNotSet: true };
+    expect(gapWarnings(unknown, false)).toEqual(['distance not known — check the address on the call', 'pay not set']);
+    expect(gapWarnings({ ...unknown, distanceUnknown: 'limit', payNotSet: false }, true)).toEqual(['how far they travel is not known — ask on the call']);
   });
 });

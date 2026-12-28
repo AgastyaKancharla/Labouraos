@@ -35,7 +35,7 @@ import { recordStatusChange } from '../../common/status-history/status-history.h
 import { localCalendarToUtc } from '../../common/time/period-boundary';
 import { resultChaseFrom } from './interview-result-chase';
 import { formatINR } from '../../common/money/money';
-import { MatchingService } from './matching.service';
+import { MatchingService, BookingGap } from './matching.service';
 import { publicPageLink } from '../../common/public-pages';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
 import { CallService } from '../call/call.service';
@@ -137,14 +137,14 @@ export function interviewOfferVariables(
   const interviewDay = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' }).format(startsAt);
   const interviewTime = formatClock12IST(startsAt);
   const salaryMin = vacancy.salaryMinPaise;
-  if (salaryMin === null) throw new BadRequestException('The vacancy must have a salary range before an offer is sent');
   const salaryMax = vacancy.salaryMaxPaise ?? salaryMin;
   return {
     jobType: vacancy.roleTitle?.trim() || vacancy.tradeSkill,
     // B9f: the candidate is told before the interview that the workplace is a home.
     area: `${vacancy.locality || vacancy.business.locality || ''}${vacancy.business.runsFromHome ? " (the workplace is the owner's home)" : ''}${interviewType === 'laboura_office' ? ', interview at the Laboura office' : interviewType === 'phone' ? ', interview by phone' : ''}`,
     // Item 40 (3 Dec 2026): one figure when the vacancy has one salary, not "₹15,000–₹15,000".
-    salaryRange: salaryMax === salaryMin ? formatINR(salaryMin) : `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
+    // No pay set happens only when both already said yes (owner, 28 Dec 2026): the offer says so.
+    salaryRange: salaryMin === null ? 'to be confirmed' : salaryMax === null || salaryMax === salaryMin ? formatINR(salaryMin) : `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
     shift: vacancy.shift ?? '',
     interviewDay,
     interviewTime,
@@ -156,10 +156,10 @@ interface MatchForBooking {
   jobSeekerId: string;
   score: number;
   matchReasons: string[];
-  gap?: { kmOverLimit: number; payGapPaise: number };
+  gap?: BookingGap;
   card: {
     trade: string;
-    distanceKm: number;
+    distanceKm: number | null;
     expectedSalary: { minPaise: number; maxPaise: number };
     matchReasons: string[];
   };
@@ -539,12 +539,12 @@ export class InterviewService {
               vacancyPeriod: vacancy.salaryPeriod,
               candidateMinPaise: match.card.expectedSalary.minPaise,
               candidateMaxPaise: match.card.expectedSalary.maxPaise,
-              passed: !match.gap?.payGapPaise,
+              passed: !match.gap?.payGapPaise && !match.gap?.payNotSet,
             },
             distance: {
               distanceKm: match.card.distanceKm,
               travelDistanceKm: seeker.travelDistanceKm,
-              passed: !match.gap?.kmOverLimit,
+              passed: !match.gap?.kmOverLimit && !match.gap?.distanceUnknown,
             },
             shift: { candidate: seeker.shiftPreference, vacancy: vacancy.shift, passed: true },
             slot: {
@@ -602,7 +602,7 @@ export class InterviewService {
         action: 'interview.booked_with_gap',
         after: { jobSeekerId: seeker.id, ...match.gap },
         changedFields: ['suitabilitySnapshot'],
-        reason: 'Both said yes; booked despite a distance or pay gap',
+        reason: 'Both said yes; booked with distance or pay not fitting or not known',
       });
     }
 

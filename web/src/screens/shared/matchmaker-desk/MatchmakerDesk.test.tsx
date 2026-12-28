@@ -6,7 +6,7 @@ import { outcomeGateStore } from '../../../phone/outcomeOwed';
 import CAMatches from '../../call-agent/CA-Matches';
 import { MatchmakerDesk } from './MatchmakerDesk';
 import { outcomeOptionsFixture } from '../ContactOutcome/fixtures';
-import { businessRows, cooks, deskRoutes, foodCartDesk, NOW, person, workRows } from './fixtures';
+import { businessRows, cooks, deskRoutes, foodCartDesk, NOW, person, workRows, fits } from './fixtures';
 import { readPlace, writePlace } from './match-call';
 
 const at = (portal: 'call-agent' | 'ceo' | 'manager' | 'team-lead') => ({ portal, path: `/${portal}/matches`, now: NOW });
@@ -334,5 +334,12 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Find a business' }), 'zzz');
     expect(within(list).queryByRole('listitem')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'The Food Cart' })).toBeInTheDocument();
+  });
+
+  it('a job with no known distance says so on the card', async () => {
+    mockApi({ ...deskRoutes, 'GET /matches/desk/by-work/cook/people': { ...cooks, people: [person({ fits: [{ ...fits[0]!, distanceKm: null, withinTravel: null, kmOverLimit: 0 }] })] } });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    expect(within(await card()).getByRole('list', { name: 'Jobs that fit' })).toHaveTextContent('distance not known');
   });
 });

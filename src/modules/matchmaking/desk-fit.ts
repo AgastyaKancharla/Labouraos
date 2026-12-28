@@ -68,6 +68,26 @@ export function deskFit(seeker: PreviewSeeker, vacancy: PreviewVacancy, policy: 
   };
 }
 
+/**
+ * What the booking form warns about once both said yes: nothing here blocks. The same rules as the booking itself
+ * (matching.service.ts). Null when distance and pay both fit. limitKm is set only when he is over it.
+ */
+export function bothYesGap(seeker: PreviewSeeker, vacancy: PreviewVacancy, policy: Policy) {
+  const anywhere = anywhereApplies(seeker, vacancy.city);
+  const reach = vacancy.latitude !== null && vacancy.longitude !== null
+    ? travelReach(travelOrigins(seeker, seeker.preferredAreas), vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhere)
+    : null;
+  const days = policy.salaryDaysPerMonth;
+  const payNotSet = vacancy.salaryMinPaise === null;
+  const floorPaise = seeker.guaranteeFloorPaise ?? monthly(seeker.minSalary, seeker.salaryPeriod, days);
+  const payGapPaise = payNotSet ? 0 : Math.max(0, floorPaise - monthly(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise!, vacancy.salaryPeriod, days));
+  const distanceUnknown = reach === null ? 'place' as const : !reach.within && reach.limitKm === null ? 'limit' as const : null;
+  const over = reach && !reach.within && reach.limitKm !== null ? { km: Math.round((reach.distanceKm - reach.limitKm) * 10) / 10, limit: reach.limitKm } : null;
+  const kmOverLimit = over && over.km > 0 ? over.km : 0;
+  if (!kmOverLimit && !payGapPaise && !distanceUnknown && !payNotSet) return null;
+  return { kmOverLimit, limitKm: kmOverLimit ? over!.limit : null, payGapPaise, distanceUnknown, payNotSet };
+}
+
 export const LABEL_ORDER: readonly FitLabel[] = ['full', 'close', 'weak'];
 
 /**
