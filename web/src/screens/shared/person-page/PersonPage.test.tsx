@@ -145,7 +145,7 @@ describe('Caller page (a number nobody registered)', () => {
     renderScreen(<PPPhone />, { portal: 'call-agent', path: '/call-agent/caller?phone=%2B919876543210', route: '/call-agent/caller' });
     const note = await screen.findByTestId('registered-as');
     expect(note).toHaveTextContent('Mohan (JS-00090)');
-    expect(within(note).getByRole('link', { name: 'Open their page' })).toHaveAttribute('href', expect.stringContaining('/call-agent/person/js9'));
+    expect(within(note).getByRole('link', { name: 'Open their page' })).toHaveAttribute('href', expect.stringContaining('/call-agent/people/js9'));
     expect(api.calls('GET /person-timeline/phone')[0]!.query.get('phone')).toBe('+919876543210');
   });
 });

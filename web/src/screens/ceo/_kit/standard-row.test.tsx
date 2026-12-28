@@ -105,7 +105,7 @@ describe('Job seekers, Businesses, Vacancies and Interviews show the standard ro
     const row = await screen.findByTestId('seeker-row-JS-00101');
     expect(row).toHaveTextContent('Last call: ');
     expect(row).toHaveTextContent('Can I come tomorrow?');
-    expect(within(row).getByRole('link', { name: /Ravi Kumar/ })).toHaveAttribute('href', '/call-agent/person/JS-00101');
+    expect(within(row).getByRole('link', { name: /Ravi Kumar/ })).toHaveAttribute('href', '/call-agent/people/JS-00101');
   });
 });
 

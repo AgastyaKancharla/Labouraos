@@ -161,7 +161,7 @@ describe('Vacancy work card (owner, 26 Dec 2026)', () => {
       await waitFor(() => expect(api.calls('POST /vacancy-marks')[0]?.body).toEqual({ vacancyId: 'v1', jobSeekerId: 's1', result: 'not_for_job', reason: 'too_far', note: 'wants a driver job' }));
       menu = within(await screen.findByTestId('too-far-next'));
       expect(menu.getByText('Which areas are OK for Ravi?')).toBeInTheDocument();
-      expect(menu.getByRole('link', { name: 'Pick his areas on his profile' })).toHaveAttribute('href', '/call-agent/person/JS-00010');
+      expect(menu.getByRole('link', { name: 'Pick his areas on his profile' })).toHaveAttribute('href', '/call-agent/people/JS-00010');
       fireEvent.change(menu.getByLabelText('Will travel up to (km)'), { target: { value: '12' } });
       fireEvent.click(menu.getByRole('button', { name: 'Save distance' }));
       await waitFor(() => expect(api.calls('PATCH /job-seekers/s1')[0]?.body).toEqual({ travelDistanceKm: 12 }));
