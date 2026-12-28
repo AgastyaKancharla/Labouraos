@@ -142,8 +142,8 @@ describe('Add a vacancy (CA09)', () => {
     expect(await screen.findByRole('heading', { name: 'Finish the vacancy' })).toBeInTheDocument();
     expect(await screen.findByText(/Annapoorna Mess · BTM · not verified yet/)).toBeInTheDocument();
     // The draft's old shift word shows until a business shift is picked; picking one fills the working hours.
-    expect(await screen.findByText('Shift written earlier: day')).toBeInTheDocument();
     await user.click(await screen.findByTestId('vacancy-more-toggle'));
+    expect(await screen.findByText('Shift written earlier: day')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: morning.label }));
     expect(screen.getByLabelText(/^Starts/)).toHaveValue('07:00');
     expect(screen.getByLabelText(/^Ends/)).toHaveValue('15:00');
