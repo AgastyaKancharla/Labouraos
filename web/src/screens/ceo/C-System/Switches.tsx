@@ -23,8 +23,12 @@ export interface SwitchRow {
   changedBy: string | null;
 }
 
-const WORDS: Record<string, string> = { on: w.on, off: w.off, shadow: w.shadow };
+const WORDS: Record<string, string> = { on: w.on, off: w.off, shadow: w.shadow, test: w.test, both: w.both, at_registration: w.at_registration, at_interview: w.at_interview };
 const word = (value: string) => WORDS[value] ?? value;
+const PLAIN_VALUES = ['on', 'off', 'shadow'];
+/** A switch with choices of its own (test / on / off, or three ways): every choice gets a button, so "on" is never the only step up from "off". */
+const hasChoices = (row: SwitchRow) => !row.allowsCodes && row.allowed.some((value) => !PLAIN_VALUES.includes(value));
+const choiceWord = (row: SwitchRow, value: string) => (value === 'on' && row.allowed.includes('test') ? w.onForPeople : word(value));
 
 /** Runtime switches (owner, 21 Dec 2026): plain words per switch, one toggle each, a reason box, the last change. CEO only. */
 export function SwitchesCard() {
@@ -58,11 +62,12 @@ function SwitchLine({ row }: { row: SwitchRow }) {
     await api.put(`/runtime-switches/${row.key}`, { value, reason });
   };
   const reason = { label: w.reasonLabel, required: true, validate: (t: string) => (t.trim().length < 3 ? w.reasonHint : null) };
-  const isCodes = row.value !== 'off' && row.value !== 'on' && row.value !== 'shadow';
+  const choices = hasChoices(row);
+  const isCodes = !choices && !PLAIN_VALUES.includes(row.value);
   const onValue = row.allowed.includes('shadow') ? 'shadow' : 'on';
   // "All WhatsApp chats to" has no plain On: it always names the people.
   const plainOn = row.allowed.includes(onValue);
-  const current = isCodes ? row.value.split(',').join(', ') : word(row.value);
+  const current = isCodes ? row.value.split(',').join(', ') : choices ? choiceWord(row, row.value) : word(row.value);
   const tone = row.value === 'off' ? 'muted' : 'good';
   return (
     <div className="kv" data-testid={`switch-${row.key}`} style={{ alignItems: 'start', padding: '8px 0' }}>
@@ -83,7 +88,11 @@ function SwitchLine({ row }: { row: SwitchRow }) {
         <StatusPill tone={tone}>{current}</StatusPill>
         {row.forcedOff && <div className="ceo-sub">{w.forcedOff}</div>}
         <div>
-          {plainOn && (row.value === 'off' || isCodes) ? (
+          {choices && row.allowed.filter((value) => value !== row.value && value !== 'off').map((value) => {
+            const label = w.changeTo.replace('{value}', choiceWord(row, value));
+            return <ActionButton key={value} label={label} title={`${label}: ${row.label}`} reason={reason} run={set(value)} success={w.saved} />;
+          })}
+          {!choices && plainOn && (row.value === 'off' || isCodes) ? (
             <ActionButton
               label={w.turnOn}
               variant="primary"
@@ -93,7 +102,7 @@ function SwitchLine({ row }: { row: SwitchRow }) {
               success={w.saved}
             />
           ) : null}
-          {row.value !== 'off' && (
+          {row.value !== 'off' && row.allowed.includes('off') && (
             <ActionButton label={w.turnOff} title={`${w.turnOff}: ${row.label}`} reason={reason} run={set('off')} success={w.saved} />
           )}
         </div>
