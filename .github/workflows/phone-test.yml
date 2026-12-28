@@ -50,8 +50,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: new-phone, api: 36, profile: pixel_7, font: '1.0' }
-          - { name: oldest-small, api: 24, profile: 'Nexus 4', font: '1.3' }
+          - { name: new-phone-seeker, api: 35, profile: pixel_7, font: '1.0', only: 'live,seeker' }
+          - { name: oldest-small-business, api: 24, profile: 'Nexus 4', font: '1.3', only: 'business' }
     steps:
       - uses: actions/checkout@v4
         with: { path: b, persist-credentials: false }
@@ -70,7 +70,7 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
           disable-animations: true
-          script: python3 b/phone-test/run.py ${{ matrix.font }}
+          script: ONLY=${{ matrix.only }} python3 b/phone-test/run.py ${{ matrix.font }}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-${{ matrix.name }}', path: out, retention-days: 3 }
