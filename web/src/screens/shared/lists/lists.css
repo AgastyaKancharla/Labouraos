@@ -38,7 +38,7 @@
 .ll1 tr.click { cursor: pointer; }
 .ll1 tr.click:hover td { background: #f7faff; }
 .ll1 .barw { display: flex; align-items: center; gap: 8px; min-width: 140px; }
-.ll1 .bar { height: 14px; border-radius: 5px; background: #c7d7f5; overflow: hidden; min-width: 2px; }
+.ll1 .bar { height: 14px; max-width: none; border-radius: 5px; background: #c7d7f5; overflow: hidden; min-width: 2px; }
 .ll1 .bar span { display: block; height: 100%; background: #0b4fbf; }
 .ll1 .fbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ll1 .fbar input[type='search'] { flex: 1; min-width: 220px; border: 1px solid #c5d4ef; border-radius: 10px; padding: 7px 11px; font: inherit; }
