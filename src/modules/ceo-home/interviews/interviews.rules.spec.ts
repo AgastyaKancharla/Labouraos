@@ -1,10 +1,11 @@
+import { SEEDED_PRICING_POLICY } from '../../../test-support/seeded-pricing';
 import { homeFees } from '../vacancies/home-fees';
 import { homeInterviews, InterviewsInput, PaidSeekerIn } from './interviews.rules';
 
 const NOW = new Date('2026-12-28T06:30:00.000Z');
 const at = (day: string) => new Date(`${day}T10:00:00+05:30`);
 const range = { from: new Date('2026-12-27T18:30:00.000Z'), lastDay: new Date('2026-12-27T18:30:00.000Z'), to: new Date('2026-12-28T18:30:00.000Z') };
-const fees = homeFees({ activationFeePaise: 1000, firstHireFeePaise: 1000, placementFeePercent: 15 });
+const fees = homeFees({ activationFeePaise: 1000, firstPaymentPaise: SEEDED_PRICING_POLICY.firstPaymentPaise, firstHireFeePaise: 1000, placementFeePercent: 15 });
 const seeker = (id: string, started: string, over: Partial<PaidSeekerIn> = {}): PaidSeekerIn => ({
   id, code: id, name: id, trade: 'Cook', area: 'Jayanagar', paidAt: at(started), clockStartedAt: at(started), paidPaise: 100, vacancies: [], interviews: 0,
   steps: { offered: false, saidYes: false, went: false, selected: false, joined: false }, ...over,
