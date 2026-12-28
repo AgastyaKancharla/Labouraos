@@ -4,7 +4,9 @@ import { JwtService } from '@nestjs/jwt';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { CHAT_FOLLOWS_CALLS_FROM } from './lead-assignment';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 
 /** "All WhatsApp chats to" (owner, 22 Dec 2026): every open chat, old and new, goes to the call agents the CEO names. */
 describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
@@ -23,6 +25,7 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
   const seekerIds: string[] = [];
   const businessIds: string[] = [];
   const callbackIds: string[] = [];
+  const callRecordIds: string[] = [];
   let n = 0;
 
   const bearer = (s: S) => `Bearer ${jwt.sign({ sub: s.id, role: s.role, code: s.code, email: null })}`;
@@ -77,6 +80,7 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
   afterAll(async () => {
     await prisma.runtimeSwitch.deleteMany({ where: { key: 'all_chats_to' } });
     await prisma.callbackTask.deleteMany({ where: { id: { in: callbackIds } } });
+    await prisma.callRecord.deleteMany({ where: { id: { in: callRecordIds } } });
     await prisma.whatsAppMessage.deleteMany({ where: { conversationId: { in: chatIds } } });
     await prisma.whatsAppConversation.deleteMany({ where: { id: { in: chatIds } } });
     await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
@@ -145,7 +149,7 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
     expect(await prisma.whatsAppConversation.count({ where: { id: { in: chatIds }, assignedStaffId: owner2.id } })).toBe(chatIds.length - 1);
   });
 
-  describe('chats follow the call agent who already handles the person (owner decision, 23 Dec 2026; missed-call tasks do not count)', () => {
+  describe('a call agent gets only the chats of people they were on a call with (owner, 28 Dec 2026; missed-call tasks do not count)', () => {
     let holderA: S;
     let holderB: S;
     let tenDigits = 0;
@@ -179,27 +183,28 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
       await setSwitch(ceo, owner1.code).expect(200);
     });
 
-    it('sweep: a profile owned by a call agent, or an own_agent chat, keeps the chat with the call agent; everyone else goes to the chosen account', async () => {
-      const [ten3, ten4, ten5, ten6, ten7] = [phoneOf(), phoneOf(), phoneOf(), phoneOf(), phoneOf()];
-      const seekerId = await seeker(holderA.id, ten3);
-      const businessId = await business(holderB.id, ten4);
-
-      const bySeeker = await chat(owner1, 'manual', { phone: `+91${ten3}`, subject: { type: 'job_seeker', id: seekerId } });
-      const byBusiness = await chat(agent, 'morning_share', { phone: `+91${ten4}`, subject: { type: 'business', id: businessId } });
-      const bySeekerNobody = await chat(null, null, { phone: `+91${phoneOf()}`, waiting: true, subject: { type: 'job_seeker', id: seekerId } });
-      const alreadyOwn = await chat(holderB, 'own_agent', { phone: `+91${ten5}` });
-      const noHolderWithAgent = await chat(agent, 'fair_share_off_shift', { phone: `+91${ten6}` });
-      const noHolderUnassigned = await chat(null, null, { phone: `+91${ten7}` });
+    it('sweep: owning the profile or an own_agent mark without a call does not give or keep a chat; with a call it does', async () => {
+      const [ten1, ten2, ten3, ten4] = [phoneOf(), phoneOf(), phoneOf(), phoneOf()];
+      const seekerId = await seeker(holderA.id, ten1);
+      const businessId = await business(holderB.id, ten2);
+      const bySeeker = await chat(owner1, 'manual', { phone: `+91${ten1}`, subject: { type: 'job_seeker', id: seekerId } });
+      const byBusiness = await chat(agent, 'morning_share', { phone: `+91${ten2}`, subject: { type: 'business', id: businessId } });
+      const ownNoCall = await chat(holderB, 'own_agent', { phone: `+91${ten3}` });
+      const ownWithCall = await chat(holderB, 'own_agent', { phone: `+91${ten4}` });
+      await dialled(holderB, ten4);
 
       await inbox.sweep(new Date());
 
+      expect(await holderOf(bySeeker)).toBe(owner1.id);
+      expect(await holderOf(byBusiness)).toBe(owner1.id);
+      expect(await holderOf(ownNoCall)).toBe(owner1.id);
+      expect(await holderOf(ownWithCall)).toBe(holderB.id);
+
+      // Once the agent has called the person, the chat is theirs.
+      await dialled(holderA, ten1);
+      await inbox.sweep(new Date());
       expect(await holderOf(bySeeker)).toBe(holderA.id);
       expect(await reasonOf(bySeeker)).toBe('own_agent');
-      expect(await holderOf(byBusiness)).toBe(holderB.id);
-      expect(await holderOf(bySeekerNobody)).toBe(holderA.id);
-      expect(await holderOf(alreadyOwn)).toBe(holderB.id);
-      expect(await holderOf(noHolderWithAgent)).toBe(owner1.id);
-      expect(await holderOf(noHolderUnassigned)).toBe(owner1.id);
       expect(await prisma.whatsAppMessage.count({ where: { conversationId: { in: chatIds } } })).toBe(0);
     });
 
@@ -231,22 +236,6 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
       expect(await holderOf(id)).toBe(owner1.id);
     });
 
-    it('a chat with the chosen account goes to the agent who owns the profile, and once it is a plain share with nobody owning the profile it goes back to the chosen account', async () => {
-      const ten = phoneOf();
-      const seekerId = await seeker(holderA.id, ten);
-      const id = await chat(owner1, 'manual', { phone: `+91${ten}`, subject: { type: 'job_seeker', id: seekerId } });
-      await inbox.sweep(new Date());
-      expect(await holderOf(id)).toBe(holderA.id);
-      // It is now an own_agent chat, so it stays with the agent.
-      await prisma.jobSeeker.update({ where: { id: seekerId }, data: { assignedStaffId: null } });
-      await inbox.sweep(new Date());
-      expect(await holderOf(id)).toBe(holderA.id);
-      // A plain share with nobody owning the profile moves to the chosen account.
-      await prisma.whatsAppConversation.update({ where: { id }, data: { assignmentReason: 'fair_share' } });
-      await inbox.sweep(new Date());
-      expect(await holderOf(id)).toBe(owner1.id);
-    });
-
     it('a chat a senior handed over, or an agent took, after the switch was set stays even when a call agent owns the profile', async () => {
       const [ten1, ten2] = [phoneOf(), phoneOf()];
       const s1 = await seeker(holderA.id, ten1);
@@ -258,18 +247,143 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
       expect(await holderOf(taken)).toBe(holderB.id);
     });
 
-    it('a new message from a person a call agent owns goes to that agent; from anyone else (even with a missed-call task) to the chosen account', async () => {
-      const [ten1, ten2] = [phoneOf(), phoneOf()];
+    it('a new message goes to the agent only when that agent had a call; a profile or an own_agent mark alone goes to the chosen account', async () => {
+      const [ten1, ten2, ten3] = [phoneOf(), phoneOf(), phoneOf()];
       const seekerId = await seeker(holderB.id, ten1);
       await callback(holderA.id, ten2, 'assigned');
-      const mine = await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: await chat(null, null, { phone: `+91${ten1}`, subject: { type: 'job_seeker', id: seekerId } }) } });
-      const other = await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: await chat(agent, 'fair_share', { phone: `+91${ten2}` }) } });
-      const assign = (c: typeof mine) => (inbox as unknown as { assign: (c: typeof mine, now: Date, o: { allowAutoReply: boolean; inbound: boolean }) => Promise<typeof mine> }).assign(c, new Date(), { allowAutoReply: true, inbound: true });
-      const first = await assign(mine);
-      expect(first.assignedStaffId).toBe(holderB.id);
-      expect(first.assignmentReason).toBe('own_agent');
-      expect((await assign(other)).assignedStaffId).toBe(owner1.id);
-      expect(await prisma.whatsAppMessage.count({ where: { conversationId: { in: [mine.id, other.id] } } })).toBe(0);
+      await dialled(holderB, ten3, { at: new Date(CHAT_FOLLOWS_CALLS_FROM.getTime() - 60_000) });
+      const load = async (id: string) => prisma.whatsAppConversation.findUniqueOrThrow({ where: { id } });
+      const owned = await load(await chat(null, null, { phone: `+91${ten1}`, subject: { type: 'job_seeker', id: seekerId } }));
+      const missed = await load(await chat(agent, 'fair_share', { phone: `+91${ten2}` }));
+      const oldCall = await load(await chat(holderB, 'own_agent', { phone: `+91${ten3}` }));
+      const assign = (c: typeof owned) => (inbox as unknown as { assign: (c: typeof owned, now: Date, o: { allowAutoReply: boolean; inbound: boolean }) => Promise<typeof owned> }).assign(c, new Date(), { allowAutoReply: true, inbound: true });
+      for (const c of [owned, missed, oldCall]) expect((await assign(c)).assignedStaffId).toBe(owner1.id);
+      await dialled(holderB, ten1);
+      const after = await assign(await load(owned.id));
+      expect(after.assignedStaffId).toBe(holderB.id);
+      expect(after.assignmentReason).toBe('own_agent');
+      expect(await prisma.whatsAppMessage.count({ where: { conversationId: { in: [owned.id, missed.id, oldCall.id] } } })).toBe(0);
+    });
+
+    async function dialled(by: S, ten: string | null, options: { minutesAgo?: number; direction?: string; answered?: boolean; at?: Date; subject?: { type: string; id: string } } = {}) {
+      n += 1;
+      const row = await prisma.callRecord.create({
+        data: {
+          code: `CL-AC-${stamp}-${n}`, provider: 'mock', providerCallId: `ac-dial-${stamp}-${n}`, direction: options.direction ?? 'outbound', staffId: by.id,
+          subjectType: options.subject?.type ?? null, subjectId: options.subject?.id ?? null, providerStatus: 'initiated', answered: options.answered ?? false,
+          customerPhoneHash: ten ? phoneProofHash(`+91${ten}`) : null, createdAt: options.at ?? new Date(Date.now() - (options.minutesAgo ?? 5) * 60_000),
+        },
+      });
+      callRecordIds.push(row.id);
+    }
+    const inboundFrom = async (id: string) => {
+      const c = await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id } });
+      return (inbox as unknown as { assign: (x: typeof c, now: Date, o: { allowAutoReply: boolean; inbound: boolean }) => Promise<typeof c> }).assign(c, new Date(), { allowAutoReply: true, inbound: true });
+    };
+
+    it('a new message from a number a call agent dialled goes to that agent', async () => {
+      const ten = phoneOf();
+      await dialled(holderA, ten);
+      const result = await inboundFrom(await chat(null, null, { phone: `+91${ten}`, waiting: true }));
+      expect(result.assignedStaffId).toBe(holderA.id);
+      expect(result.assignmentReason).toBe('own_agent');
+    });
+
+    it('sweep: a chat with the chosen account moves to the agent after the agent dials the number; a number nobody called goes to the chosen account', async () => {
+      const [ten, nobody, byRecord] = [phoneOf(), phoneOf(), phoneOf()];
+      const id = await chat(owner1, 'manual', { phone: `+91${ten}` });
+      const uncalled = await chat(agent, 'fair_share', { phone: `+91${nobody}` });
+      const seekerId = await seeker(null, byRecord);
+      const linked = await chat(null, null, { phone: `+91${byRecord}`, subject: { type: 'job_seeker', id: seekerId } });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(owner1.id);
+      expect(await holderOf(uncalled)).toBe(owner1.id);
+      expect(await holderOf(linked)).toBe(owner1.id);
+
+      await dialled(holderA, ten);
+      // A call without the number's hash is matched by the record the chat is linked to.
+      await dialled(holderB, null, { subject: { type: 'job_seeker', id: seekerId } });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderA.id);
+      expect(await reasonOf(id)).toBe('own_agent');
+      expect(await holderOf(linked)).toBe(holderB.id);
+      expect(await holderOf(uncalled)).toBe(owner1.id);
+    });
+
+    it('the latest caller wins, over an earlier caller who did not get an answer', async () => {
+      const ten = phoneOf();
+      const seekerId = await seeker(holderA.id, ten);
+      await dialled(holderA, ten, { minutesAgo: 120 });
+      const id = await chat(holderA, 'own_agent', { phone: `+91${ten}`, subject: { type: 'job_seeker', id: seekerId } });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderA.id);
+      await dialled(holderB, ten);
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderB.id);
+      expect((await inboundFrom(id)).assignedStaffId).toBe(holderB.id);
+    });
+
+    it('calls by a CEO, an owner account or an inactive agent, and unanswered incoming calls, do not count', async () => {
+      const [ten1, ten2] = [phoneOf(), phoneOf()];
+      const leaver = await makeStaff('call_agent');
+      await prisma.staff.update({ where: { id: leaver.id }, data: { status: 'inactive' } });
+      await dialled(ceo, ten1);
+      await dialled(owner2, ten1);
+      await dialled(leaver, ten1);
+      await dialled(holderA, ten1, { direction: 'inbound' });
+      // An earlier call by an active agent still counts when the later ones do not.
+      await dialled(holderB, ten2, { minutesAgo: 60 });
+      await dialled(ceo, ten2);
+      const none = await chat(agent, 'fair_share', { phone: `+91${ten1}` });
+      const earlier = await chat(agent, 'fair_share', { phone: `+91${ten2}` });
+      await inbox.sweep(new Date());
+      expect(await holderOf(none)).toBe(owner1.id);
+      expect(await holderOf(earlier)).toBe(holderB.id);
+    });
+
+    it('an incoming call the agent answered counts, and someone who only dialled later does not take the chat', async () => {
+      const ten = phoneOf();
+      await dialled(holderA, ten, { minutesAgo: 60, direction: 'inbound', answered: true });
+      await dialled(holderB, ten);
+      const id = await chat(owner1, 'manual', { phone: `+91${ten}` });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderA.id);
+      expect((await inboundFrom(id)).assignedStaffId).toBe(holderA.id);
+    });
+
+    it('the agent who talks moves the chat from one who only dialled; the first speaker who holds it keeps it', async () => {
+      const ten = phoneOf();
+      await dialled(holderA, ten, { minutesAgo: 60 });
+      const id = await chat(null, null, { phone: `+91${ten}` });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderA.id);
+      await dialled(holderB, ten, { minutesAgo: 30, answered: true });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderB.id);
+      await dialled(holderA, ten, { answered: true });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderB.id);
+    });
+
+    it('a chat handed over by hand after the switch stays even when another agent called the number', async () => {
+      const ten = phoneOf();
+      await dialled(holderA, ten);
+      const id = await chat(holderB, 'manual', { phone: `+91${ten}`, assignedAt: new Date(Date.now() + 60_000) });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderB.id);
+    });
+
+    it('a call made before the start date (28 Dec 2026, IST) does not move a chat', async () => {
+      const [ten1, ten2] = [phoneOf(), phoneOf()];
+      const before = new Date(CHAT_FOLLOWS_CALLS_FROM.getTime() - 60_000);
+      await dialled(holderA, ten1, { at: before });
+      await dialled(holderA, ten2, { at: before, answered: true, direction: 'inbound' });
+      const ids = [await chat(owner1, 'manual', { phone: `+91${ten1}` }), await chat(owner1, 'manual', { phone: `+91${ten2}` })];
+      await inbox.sweep(new Date());
+      for (const id of ids) {
+        expect(await holderOf(id)).toBe(owner1.id);
+        expect((await inboundFrom(id)).assignedStaffId).toBe(owner1.id);
+      }
     });
 
     it('with the switch off nothing of this applies: chats stay where they are', async () => {
@@ -277,6 +391,7 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
       const ten = phoneOf();
       const seekerId = await seeker(holderA.id, ten);
       const id = await chat(agent, 'fair_share', { phone: `+91${ten}`, subject: { type: 'job_seeker', id: seekerId } });
+      await dialled(holderB, ten);
       await inbox.sweep(new Date());
       expect(await holderOf(id)).toBe(agent.id);
     });

@@ -27,7 +27,7 @@ import { EditPolicyService, EditActor, pickEditableFields } from '../../common/e
 import { normalizeTradeName, TradeService } from '../trade/trade.service';
 import { AGENT_FORM_CONFIRMATION, MAX_VACANCY_BATCH, staffVacanciesOpenAtOnce, VacancyConfirmationService } from './vacancy-confirmation.service';
 import { shiftLabel } from '../business/business-shift';
-import { BUSINESS_SUSPENDED_MESSAGE, businessAccessMessage, businessCandidateAccess, isBusinessSuspended } from '../business/business-candidate-access';
+import { BUSINESS_SUSPENDED_MESSAGE, businessAccessMessage, businessCandidateAccess, isBusinessSuspended, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 
 const IST_OFFSET_MINUTES = 330;
 
@@ -413,19 +413,35 @@ export class VacancyService {
   /**
    * Close a vacancy (C-Vacancy "Close vacancy"): no more matching or interviews.
    * Was PATCH { status: 'cancelled' } before security AC-1 took status off the
-   * edit route. Team Lead (own team, through the edit policy), Manager or CEO;
-   * a reason is required; open, draft or waiting-for-owner vacancies only.
+   * edit route. Owner, 28 Dec 2026: call agents and field agents may close too.
+   * A call agent any vacancy, a field agent only one of a business where he is
+   * the account agent, a Team Lead his own team's; Manager and CEO as before.
+   * For agents the usual "money involved" lock stays. A reason of 3 to 200
+   * characters is required; open, draft or waiting vacancies only, and never
+   * while a selected person's fee is unpaid or a paid person has not joined.
+   * The caller then cancels the upcoming interviews.
    */
   async close(id: string, actor: EditActor, reasonInput: unknown) {
     const reason = typeof reasonInput === 'string' ? reasonInput.trim() : '';
-    if (!reason) throw new BadRequestException('A reason is required to close a vacancy');
-    if (!['team_lead', 'manager', 'ceo'].includes(actor.role)) {
-      throw new ForbiddenException('Only a Team Lead, a Manager or the CEO can close a vacancy');
+    if (reason.length < 3 || reason.length > 200) throw new BadRequestException('A reason of 3 to 200 characters is required to close a vacancy');
+    if (!['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo'].includes(actor.role)) {
+      throw new ForbiddenException('Your role cannot close a vacancy');
     }
-    const { record } = await this.editPolicyService.assertCanEdit({ actor, entityType: 'vacancy', entityId: id });
+    // A field agent goes by the business's account agent, not by who added the vacancy (the edit rule).
+    const record = actor.role === 'field_agent'
+      ? await this.fieldAgentClosable(id, actor)
+      : (await this.editPolicyService.assertCanEdit({ actor, entityType: 'vacancy', entityId: id })).record;
     const vacancyId = record.id as string;
     const fromStatus = record.status as string;
     const closed = await this.prisma.$transaction(async (tx) => {
+      // Lock the row, so a selection cannot slip in between the check and the close.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Vacancy" WHERE "id" = ${vacancyId} FOR UPDATE`);
+      const hiring = await tx.placement.count({
+        where: { vacancyId, OR: [{ status: 'awaiting_payment' }, { status: 'confirmed', joinedDate: null }] },
+      });
+      if (hiring > 0) {
+        throw codedError(HttpStatus.CONFLICT, 'VACANCY_NOT_CLOSABLE', 'Someone selected for this vacancy has not joined yet. It cannot be closed until they join or the selection is cancelled.', { why: 'hire_in_progress' });
+      }
       const changed = await tx.vacancy.updateMany({
         where: { id: vacancyId, status: { in: CLOSABLE_VACANCY_STATUSES } },
         data: { status: 'cancelled' },
@@ -456,6 +472,17 @@ export class VacancyService {
       city: (record.city as string | undefined) ?? 'Bengaluru',
     });
     return this.prisma.vacancy.findUniqueOrThrow({ where: { id: vacancyId } });
+  }
+
+  private async fieldAgentClosable(id: string, actor: EditActor) {
+    const record = await this.editPolicyService.loadEntity('vacancy', id);
+    if ((record.business as { accountAgentId?: string | null } | undefined)?.accountAgentId !== actor.id) {
+      throw new ForbiddenException('Only the account agent of this business can close its vacancy');
+    }
+    if (await this.editPolicyService.isMoneyInvolved('vacancy', record)) {
+      throw new ForbiddenException('Locked — money involved, ask your Team Lead');
+    }
+    return record;
   }
 
   /**
@@ -911,7 +938,7 @@ export class VacancyService {
   async getCandidates(vacancyId: string, actorId: string) {
     const vacancy = await this.prisma.vacancy.findFirst({
       where: vacancyId.startsWith('VC-') ? { code: vacancyId } : { id: vacancyId },
-      include: { business: true },
+      include: { business: { include: SIGNED_AGREEMENT } },
     });
     if (!vacancy) {
       throw new NotFoundException(`Vacancy '${vacancyId}' not found`);

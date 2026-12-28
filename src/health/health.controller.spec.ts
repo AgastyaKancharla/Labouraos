@@ -49,6 +49,7 @@ describe('Phase 6.5 Task 5: Health Check & Readiness Probe Split', () => {
           : 'UPI collection not configured',
         smsCodes: process.env.SMS_PROVIDER_MODE?.trim().toLowerCase() !== 'off',
         cardPayments: expect.any(Boolean),
+        businessCheckRequired: false,
       });
       expect(dbSpy).not.toHaveBeenCalled();
       expect(redisSpy).not.toHaveBeenCalled();
@@ -227,6 +228,7 @@ describe('Phase 6.5 Task 5: Health Check & Readiness Probe Split', () => {
           : 'UPI collection not configured',
         smsCodes: process.env.SMS_PROVIDER_MODE?.trim().toLowerCase() !== 'off',
         cardPayments: expect.any(Boolean),
+        businessCheckRequired: false,
       });
     });
 

@@ -113,7 +113,7 @@ export class CallController {
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
   outcome(
     @Param('id') id: string,
-    @Body() body: { agentOutcome?: string; reason?: string; callbackAt?: string; outcome?: string; reasons?: string[]; note?: string; followUpAt?: string; month?: string },
+    @Body() body: { agentOutcome?: string; reason?: string; callbackAt?: string; outcome?: string; reasons?: string[]; note?: string; followUpAt?: string; month?: string; days?: number },
     @Req() req: AuthenticatedRequest,
   ) {
     return this.calls.recordOutcome({ id: req.user.sub, role: req.user.role }, id, body);

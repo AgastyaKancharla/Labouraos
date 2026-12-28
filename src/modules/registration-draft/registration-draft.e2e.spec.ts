@@ -12,7 +12,7 @@ jest.setTimeout(120000);
 
 /**
  * Unfinished registrations (Master Guide rev 204, 21 Nov): the call agent's
- * forms saved on the server as they type, one per agent and kind, read only
+ * forms saved on the server as they type, any number per agent, read only
  * by that agent; the OTP check kept for the draft until the number changes;
  * deleted on submit, on Discard and after 7 days.
  */
@@ -79,6 +79,17 @@ describe('Unfinished registrations (call agent drafts)', () => {
     // Discard (asked once on the screen) deletes it.
     expect((await http().delete('/registration-drafts?kind=job_seeker').set('Authorization', as(mine)).expect(200)).body).toEqual({ deleted: 1 });
     await http().put('/registration-drafts').set('Authorization', as(mine)).send({ kind: 'vacancy', data: {} }).expect(400);
+  });
+
+  it('owner, 28 Dec 2026: any number of drafts per agent; submit and Discard remove only their own', async () => {
+    const agent = await make('call_agent');
+    const put = (slot: string, kind = 'job_seeker') =>
+      http().put('/registration-drafts').set('Authorization', as(agent)).send({ kind, slot, name: slot, data: { name: slot } }).expect(200);
+    for (let i = 0; i < 12; i += 1) await put(`draft-${i}`);
+    await put('v-1', 'vacancy');
+    expect((await http().get('/registration-drafts').set('Authorization', as(agent)).expect(200)).body.drafts).toHaveLength(13);
+    expect((await http().delete('/registration-drafts?kind=job_seeker&slot=draft-3').set('Authorization', as(agent)).expect(200)).body).toEqual({ deleted: 1 });
+    expect(await prisma.registrationDraft.count({ where: { staffId: agent.id } })).toBe(12);
   });
 
   it('owner, 17 Dec 2026: a create-only save never replaces a waiting draft (409 draft_exists); without one it creates it', async () => {

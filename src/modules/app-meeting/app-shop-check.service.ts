@@ -10,7 +10,7 @@ import { CustomerScopeService } from '../../common/customer-auth/customer-scope.
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { appInterviewsOn, businessCheckNeeded } from '../../common/customer-auth/app-interviews';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
-import { businessCandidateAccess } from '../business/business-candidate-access';
+import { businessCandidateAccess, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { metresBetween, SHOP_PHOTO_MAX_METERS_FROM_PIN } from '../business/business-auto-check';
 import { AUTO_CHECK_FLAG } from '../business/business-auto-check.service';
 import { APP_PROOF_KINDS, numberProofOf, otherLicencesWith, proofNumberOf, storedProofNumber, validProofNumber } from '../business/app-business-proof';
@@ -39,6 +39,9 @@ export type ShopCheckNeed = 'done' | 'photo' | 'proof' | 'call' | 'failed' | 'bl
 type Body = Record<string, unknown> | null | undefined;
 
 const hour = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+
+/** A business with whether its owner signed (businessCandidateAccess). */
+type ShopBusiness = Business & { agreements: Array<{ id: string }> };
 
 /** The shop on Google Maps this business already picked, if any. */
 function savedPlace(business: Business): ShopPlace | null {
@@ -71,7 +74,7 @@ export class AppShopCheckService {
   ) {}
 
   /** Where a business stands before its first payment. */
-  async needOf(business: Business, now: Date): Promise<ShopCheckNeed> {
+  async needOf(business: ShopBusiness, now: Date): Promise<ShopCheckNeed> {
     if (business.appCheckStatus === 'failed') return 'failed';
     // A store reviewer has no shop to photograph, and never meets a real person.
     if (business.storeReview) return 'done';
@@ -91,6 +94,30 @@ export class AppShopCheckService {
     return business.appCheckStatus === 'call' ? 'call' : 'photo';
   }
 
+  /**
+   * What the owner's app shows next. With the business check on it is `needOf`. With it off (27 Dec 2026) nothing holds the business
+   * back, but the owner is still asked for his shop photo (his ID card) and one proof of the business (28 Dec 2026): a step is
+   * `done` only when he gave it, and no staff member is asked to look.
+   */
+  private async stepOf(business: ShopBusiness, now: Date): Promise<{ step: ShopCheckNeed; holds: boolean }> {
+    const need = await this.needOf(business, now);
+    const holds = await businessCheckNeeded(this.switches);
+    if (holds || need === 'failed' || business.storeReview) return { step: need, holds };
+    if (need !== 'done') {
+      // Only the signature is missing: that is its own step in the app, so these are still open to him.
+      const access = businessCandidateAccess({ ...business, firstHireRequired: false }, now);
+      if (access.allowed || !access.unsigned) return { step: need, holds };
+    }
+    const known = Boolean(business.appCheckedByStaffId || business.verifiedByStaffId || business.fieldVerifiedAt || business.inPersonOnboardedAt) || savedByStaff(business.leadChannel);
+    if (known) return { step: 'done', holds };
+    const photo = (await this.photos.signedPhotos(business.id)).shop !== null;
+    const proof = isHouseholdBusiness(business.businessType) || (await this.proofOf(business)) !== null;
+    if (photo && proof) return { step: 'done', holds };
+    // He asked for a call himself.
+    if (business.appCheckStatus === 'call' && (business.appCheckReason === 'no_proof' || business.appCheckReason === 'no_place')) return { step: 'call', holds };
+    return { step: photo ? 'proof' : 'photo', holds };
+  }
+
   /** The proof the owner gave: a number of the right shape, else a photo of the paper. */
   private async proofOf(business: Business): Promise<{ kind: string; last4: string | null } | null> {
     const number = numberProofOf(business);
@@ -105,8 +132,8 @@ export class AppShopCheckService {
     return this.view(business, isOwner);
   }
 
-  private async view(business: Business, isOwner: boolean) {
-    const need = await this.needOf(business, this.clock.now());
+  private async view(business: ShopBusiness, isOwner: boolean) {
+    const { step: need, holds } = await this.stepOf(business, this.clock.now());
     const jobs = need === 'photo' ? await this.prisma.vacancy.count({ where: { businessId: business.id, status: { in: ['open', 'pending_tl_check'] } } }) : 0;
     // The owner's own picture, for his ID card in the app. No job seeker's answer has it.
     const shopPhoto = isOwner ? (await this.photos.signedPhotos(business.id).catch(() => null))?.shop ?? null : null;
@@ -116,7 +143,9 @@ export class AppShopCheckService {
       photoUrl: shopPhoto?.url ?? null,
       proof: await this.proofOf(business),
       proofKinds: isHouseholdBusiness(business.businessType) ? [] : APP_PROOF_KINDS,
-      asked: need === 'photo' && jobs > 0,
+      asked: holds && need === 'photo' && jobs > 0,
+      // False: a step for trust, and nothing waits for it.
+      holds,
       canDo: isOwner,
       reason: need === 'photo' || need === 'call' ? business.appCheckReason : null,
       // "Too far" says how far: a wrong shop picked on Google Maps is seen at once (28 Dec 2026).
@@ -157,6 +186,12 @@ export class AppShopCheckService {
       captureSource: typeof body?.captureSource === 'string' ? body.captureSource : undefined,
       location, takenVia: 'laboura_app', takenByStaffId: null, auditActorId: `customer:${accountId}`,
     });
+    const { holds } = await this.stepOf(business, now);
+    // Nobody checks a business (27 Dec 2026): the photo is kept for his ID card. What does not fit is a note, never a task.
+    if (!place && !holds) {
+      await this.heldForBan(business, accountId, now);
+      return this.view(await this.fresh(business.id), true);
+    }
     // Not on Google Maps: the photo is kept (his ID card, and the staff who call him), and a person decides.
     if (!place) {
       if (!(await this.heldForBan(business, accountId, now))) await this.toStaff(business, accountId, 'no_place', [], now);
@@ -172,6 +207,11 @@ export class AppShopCheckService {
     const metres = known ? Math.round(metresBetween(location.latitude!, location.longitude!, place.latitude, place.longitude)) : null;
     const sameAs = await sameShopCodes(this.prisma, saved);
     const reason: ShopCheckReason | null = metres === null ? 'no_location' : metres > SHOP_PHOTO_MAX_METERS_FROM_PIN ? 'too_far' : sameAs.length ? 'same_shop' : null;
+    if (!holds) {
+      await this.prisma.business.update({ where: { id: business.id }, data: { appCheckReason: reason } });
+      await this.log(accountId, business, 'business.app_shop_photo_kept', { reason, distanceMeters: metres, sameAs }, 'The owner gave a live shop photo; the business check is off, so nobody is asked to look');
+      return this.view(await this.fresh(business.id), true);
+    }
     if (reason === null) {
       await this.pass(saved, accountId, metres!, now);
       return this.view(await this.fresh(business.id), true);
@@ -189,7 +229,7 @@ export class AppShopCheckService {
   /** One proof of the business: `kind` with its `number`, or a live photo of the paper. */
   async giveProof(accountId: string, profileId: string, photo: Buffer | undefined, body: Body) {
     const { business } = await this.mine(accountId, profileId, true);
-    const need = await this.needOf(business, this.clock.now());
+    const { step: need, holds } = await this.stepOf(business, this.clock.now());
     if (need === 'blocked' || need === 'failed') throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This cannot be done now. Talk to Laboura in Help.');
     const kind = typeof body?.kind === 'string' ? body.kind : '';
     if (!APP_PROOF_KINDS.includes(kind)) throw new CustomerApiError(HttpStatus.BAD_REQUEST, CUSTOMER_ERROR_CODES.VALIDATION, 'Pick which paper it is', { field: 'kind' });
@@ -205,6 +245,7 @@ export class AppShopCheckService {
         const stored = storedProofNumber(kind, number);
         saved = await this.prisma.business.update({
           where: { id: business.id },
+          include: SIGNED_AGREEMENT,
           data: {
             documentsStatus: 'documented',
             gstNumber: kind === 'gst' ? stored : undefined,
@@ -225,7 +266,7 @@ export class AppShopCheckService {
       });
     }
     // Another business already has this licence: a person looks, as with the same shop.
-    if (saved.appCheckStatus === 'passed' && !saved.appCheckedByStaffId) {
+    if (holds && saved.appCheckStatus === 'passed' && !saved.appCheckedByStaffId) {
       const sameAs = await sameShopCodes(this.prisma, saved);
       if (sameAs.length) await this.toStaff(saved, accountId, 'same_shop', sameAs, this.clock.now());
     }
@@ -238,7 +279,7 @@ export class AppShopCheckService {
     const now = this.clock.now();
     await this.assertDue(business, now, true);
     if (!(await this.heldForBan(business, accountId, now))) {
-      await this.toStaff(business, accountId, business.appCheckStatus === 'passed' ? 'no_proof' : (business.appCheckReason as ShopCheckReason | null) ?? 'no_place', [], now);
+      await this.toStaff(business, accountId, (await this.stepOf(business, now)).step === 'proof' ? 'no_proof' : (business.appCheckReason as ShopCheckReason | null) ?? 'no_place', [], now);
     }
     return this.view(await this.fresh(business.id), true);
   }
@@ -300,6 +341,11 @@ export class AppShopCheckService {
         });
       }
     });
+    // Recorded on the business too, so a possible ban match stays blocked when the business check is off (heldForPermanentBan).
+    await this.prisma.business.update({
+      where: { id: business.id },
+      data: { autoCheckStatus: 'failed', autoCheckedAt: now, autoCheckReasons: [{ code: 'not_blocked', ok: false, detail: 'The business matches a permanent ban' }] },
+    });
     await this.flags.raise({
       kind: AUTO_CHECK_FLAG, subjectType: 'business', subjectId: business.id, raisedForStaffId: agentForBusiness(business, null),
       details: { businessCode: business.code, failed: [{ code: 'not_blocked', detail: 'The business matches a permanent ban' }] },
@@ -308,14 +354,14 @@ export class AppShopCheckService {
     return true;
   }
 
-  private async assertDue(business: Business, now: Date, forCall = false): Promise<void> {
-    const need = await this.needOf(business, now);
+  private async assertDue(business: ShopBusiness, now: Date, forCall = false): Promise<void> {
+    const { step: need } = await this.stepOf(business, now);
     if (need !== 'photo' && need !== 'call' && !(forCall && need === 'proof')) {
       throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, need === 'done' || need === 'proof' ? 'Your shop is already confirmed' : 'This cannot be done now. Talk to Laboura in Help.');
     }
   }
 
-  private async mine(accountId: string, profileId: string, toChange = false): Promise<{ business: Business; isOwner: boolean }> {
+  private async mine(accountId: string, profileId: string, toChange = false): Promise<{ business: ShopBusiness; isOwner: boolean }> {
     if (!(await appInterviewsOn(this.switches))) throw new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.FEATURE_OFF, 'This is not available yet');
     const profile = await this.scope.profile(accountId, profileId);
     if (profile.kind !== 'business' || !profile.businessId) throw new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.PROFILE_NOT_FOUND, 'Profile not found');
@@ -323,8 +369,8 @@ export class AppShopCheckService {
     return { business: await this.fresh(profile.businessId), isOwner: profile.role === 'owner' && !profile.branchId };
   }
 
-  private fresh(id: string): Promise<Business> {
-    return this.prisma.business.findUniqueOrThrow({ where: { id } });
+  private fresh(id: string): Promise<ShopBusiness> {
+    return this.prisma.business.findUniqueOrThrow({ where: { id }, include: SIGNED_AGREEMENT });
   }
 
   private async log(accountId: string, business: Business, action: string, after: Record<string, unknown>, reason: string): Promise<void> {

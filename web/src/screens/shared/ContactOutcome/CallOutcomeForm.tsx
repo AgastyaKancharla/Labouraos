@@ -6,9 +6,23 @@ import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { callWorkKeys } from '../../call-agent/_lib/api';
+import { callWorkKeys, useCallState } from '../../call-agent/_lib/api';
+import { SkeletonCard } from '../../../components/Skeleton';
+import { isMatchCall } from '../matchmaker-desk/match-call';
+import { FitsLine, MatchOutcome } from './MatchOutcomeForm';
 import { OutcomePicker } from './OutcomePicker';
 import type { OutcomePayload } from './api';
+
+interface OutcomeFormProps {
+  callId: string;
+  profileCode: string | null;
+  relatedType?: string | null;
+  relatedId?: string | null;
+  onSaved: (primary: boolean) => void;
+  /** Show the grey "Save & call next" button (CA05). The gate leaves it out: it never dials. */
+  withCallNext?: boolean;
+  showLinks?: boolean;
+}
 
 /**
  * The outcome after any answered call (owner, 21 Dec 2026): the same list as chats and partner leads, shown even when the
@@ -18,24 +32,24 @@ import type { OutcomePayload } from './api';
  * agent goes (`primary` is the main Save button; false is "Save & call next", offered only when `onSavedAndNext` is given).
  * `showLinks` adds "Book interview" and "Withdraw" for a call with a record (CA05 only: the gate never leaves its page).
  */
-export function CallOutcomeForm({
-  callId,
-  profileCode,
-  relatedType,
-  relatedId,
-  onSaved,
-  withCallNext,
-  showLinks = true,
-}: {
-  callId: string;
-  profileCode: string | null;
-  relatedType?: string | null;
-  relatedId?: string | null;
-  onSaved: (primary: boolean) => void;
-  /** Show the grey "Save & call next" button (CA05). The gate leaves it out: it never dials. */
-  withCallNext?: boolean;
-  showLinks?: boolean;
-}) {
+export function CallOutcomeForm(props: OutcomeFormProps) {
+  const { callId, onSaved } = props;
+  // Which questions the box shows depends on why the call happened (owner, 28 Dec 2026). The same box is used on the call
+  // page and in the full-screen "outcome needed" box, so a forgotten outcome shows the same job questions.
+  const call = useCallState(callId);
+  const c = call.data;
+  const normal = <NormalOutcome {...props} />;
+  if (call.isPending) return <SkeletonCard height={220} />;
+  if (c?.subjectId && isMatchCall(c) && (c.subjectType === 'job_seeker' || c.subjectType === 'business')) {
+    return <MatchOutcome callId={callId} subjectType={c.subjectType} subjectId={c.subjectId} onSaved={() => onSaved(true)} normal={normal} />;
+  }
+  if (c?.subjectId && c.subjectType === 'job_seeker' && c.direction === 'inbound') {
+    return <FitsLine callId={callId} jobSeekerId={c.subjectId} onSaved={() => onSaved(true)} normal={normal} />;
+  }
+  return normal;
+}
+
+function NormalOutcome({ callId, profileCode, relatedType, relatedId, onSaved, withCallNext, showLinks = true }: OutcomeFormProps) {
   const t = useT();
   const toast = useToast();
   const to = useScreenPath();

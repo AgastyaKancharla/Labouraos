@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SendChannel } from '../../../components/SendLinkButtons';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
-import { ChatLinkRow, PayLinkRow, usePayLinkLabel, type PayLinkButtonData } from './PayLinkRow';
+import { ChatLinkRow, PayLinkRow, useLinkDots, usePayLinkLabel, type PayLinkButtonData } from './PayLinkRow';
+import { LinkDots, type LinkProgress } from './LinkDots';
 import { ToNumberPicker } from './ToNumberPicker';
 
 export type BusinessLink = 'agreement' | 'firstHire' | 'atSelection' | 'guaranteeUpgrade';
@@ -13,6 +14,12 @@ export interface BusinessPayLinksData {
   firstHire: PayLinkButtonData;
   atSelection: { placementId: string; code: string; kind: 'balance' | 'full' | 'upgrade_diff'; amountPaise?: number }[];
   guaranteeUpgrade: (PayLinkButtonData & { placementId: string; code: string }) | null;
+  progress?: {
+    agreement: LinkProgress;
+    firstHire: LinkProgress;
+    atSelection: (LinkProgress & { placementId: string; code: string })[];
+    guaranteeUpgrade: LinkProgress;
+  };
 }
 
 const AT_SELECTION_KEY = { balance: 'pl.atBalance', full: 'pl.atFull', upgrade_diff: 'pl.atUpgrade' } as const;
@@ -33,12 +40,14 @@ export function BusinessPayLinks({ businessId, only, placementId, fallback, chat
   const t = useT();
   const label = usePayLinkLabel();
   const queryClient = useQueryClient();
+  const dots = useLinkDots();
   const [picked, setPicked] = useState<Partial<Record<BusinessLink, string>>>({});
   const links = useQuery({
     queryKey: businessPayLinksKey(businessId),
     queryFn: () => api.get<BusinessPayLinksData>(`/businesses/${encodeURIComponent(businessId)}/pay-links`),
     enabled: Boolean(businessId),
     retry: false,
+    refetchInterval: dots ? 5000 : false,
   });
   if (links.isLoading) return null;
   if (!links.data) return <>{fallback}</>;
@@ -48,7 +57,20 @@ export function BusinessPayLinks({ businessId, only, placementId, fallback, chat
   const firstHire = wanted('firstHire') && data.firstHire?.show ? data.firstHire : null;
   const atSelection = wanted('atSelection') && !chat ? (data.atSelection ?? []).filter((p) => !placementId || p.placementId === placementId) : [];
   const upgrade = wanted('guaranteeUpgrade') && !chat && data.guaranteeUpgrade?.show ? data.guaranteeUpgrade : null;
-  if (!agreement && !firstHire && atSelection.length === 0 && !upgrade) return <>{fallback}</>;
+  // A finished step's button goes; its dots (the green ticks) stay.
+  const progress = dots && !chat ? data.progress : undefined;
+  const started = (p: LinkProgress | undefined): p is LinkProgress => Boolean(p && (p.done || p.sentAt || p.openedAt));
+  const finished = [
+    ...(wanted('agreement') && !agreement && started(progress?.agreement)
+      ? [<LinkDots key="agreement" title="Business agreement" progress={progress!.agreement} last="Signed" testId="dots-pay-link-agreement" />] : []),
+    ...(wanted('firstHire') && !firstHire && started(progress?.firstHire)
+      ? [<LinkDots key="firstHire" title="First hire payment" progress={progress!.firstHire} last="Paid" testId="dots-pay-link-firstHire" />] : []),
+    ...(wanted('atSelection') ? (progress?.atSelection ?? []).filter((p) => (!placementId || p.placementId === placementId) && started(p) && !atSelection.some((a) => a.placementId === p.placementId))
+      .map((p) => <LinkDots key={p.placementId} title={`Fee at selection ${p.code}`} progress={p} last="Paid" testId={`dots-pay-link-atSelection-${p.code}`} />) : []),
+    ...(wanted('guaranteeUpgrade') && !upgrade && started(progress?.guaranteeUpgrade)
+      ? [<LinkDots key="upgrade" title="Guarantee upgrade" progress={progress!.guaranteeUpgrade} last="Paid" testId="dots-pay-link-guaranteeUpgrade" />] : []),
+  ];
+  if (!agreement && !firstHire && atSelection.length === 0 && !upgrade) return <>{finished}{fallback}</>;
 
   const base = `/businesses/${encodeURIComponent(businessId)}`;
   const refresh = () => {
@@ -81,25 +103,26 @@ export function BusinessPayLinks({ businessId, only, placementId, fallback, chat
   const firstHireTo = firstHire ? numbers('firstHire', firstHire) : null;
   return (
     <div className="reg-links" data-testid="pay-links">
+      {finished}
       {agreement && (chat ? (
         <ChatLinkRow testId="pay-link-agreement" label={label('pl.agreement')} data={agreement} busy={chat.busy} onSend={() => chat.send('agreement')} copy={agreementCopy} />
       ) : (
-        <PayLinkRow testId="pay-link-agreement" label={label('pl.agreement')} data={agreement} to={agreementTo!.picker} copy={agreementCopy}
+        <PayLinkRow testId="pay-link-agreement" progress={data.progress?.agreement} lastStep="Signed" label={label('pl.agreement')} data={agreement} to={agreementTo!.picker} copy={agreementCopy}
           memoryKey={`pay-link:agreement:${businessId}:${agreementTo!.value}`} run={sendTo('agreement', '/journey/resend', agreementTo!.value)} onSent={done('agreement')} />
       ))}
       {firstHire && (chat ? (
         <ChatLinkRow testId="pay-link-firstHire" label={label('pl.firstHire', firstHire.amountPaise)} data={firstHire} busy={chat.busy} onSend={() => chat.send('first_hire')} copy={firstHireCopy} />
       ) : (
-        <PayLinkRow testId="pay-link-firstHire" label={label('pl.firstHire', firstHire.amountPaise)} data={firstHire} to={firstHireTo!.picker} copy={firstHireCopy}
+        <PayLinkRow testId="pay-link-firstHire" progress={data.progress?.firstHire} label={label('pl.firstHire', firstHire.amountPaise)} data={firstHire} to={firstHireTo!.picker} copy={firstHireCopy}
           memoryKey={`pay-link:firstHire:${businessId}:${firstHireTo!.value}`} run={sendTo('payment', '/first-hire/payment-request', firstHireTo!.value)} onSent={done('firstHire')} />
       ))}
       {atSelection.map((p) => (
-        <PayLinkRow key={p.placementId} testId={`pay-link-atSelection-${p.code}`} label={label(AT_SELECTION_KEY[p.kind], p.amountPaise, { code: p.code })}
+        <PayLinkRow key={p.placementId} testId={`pay-link-atSelection-${p.code}`} progress={data.progress?.atSelection.find((x) => x.placementId === p.placementId)} label={label(AT_SELECTION_KEY[p.kind], p.amountPaise, { code: p.code })}
           data={{ canSend: true, reason: null }} to={usualOnly} copy={{ path: `/placements/${encodeURIComponent(p.placementId)}/resend-payment/copy` }} memoryKey={`pay-link:atSelection:${p.placementId}`}
           run={(channel) => api.post(`/placements/${encodeURIComponent(p.placementId)}/resend-payment`, { channel })} onSent={done('atSelection')} />
       ))}
       {upgrade && (
-        <PayLinkRow testId="pay-link-guaranteeUpgrade" label={label('pl.guarantee', upgrade.amountPaise)} data={upgrade} to={usualOnly} copy={{ path: `/placements/${encodeURIComponent(upgrade.placementId)}/guarantee-upgrade/copy` }}
+        <PayLinkRow testId="pay-link-guaranteeUpgrade" progress={data.progress?.guaranteeUpgrade} label={label('pl.guarantee', upgrade.amountPaise)} data={upgrade} to={usualOnly} copy={{ path: `/placements/${encodeURIComponent(upgrade.placementId)}/guarantee-upgrade/copy` }}
           memoryKey={`pay-link:guarantee:${upgrade.placementId}`}
           run={(channel) => api.post(`/placements/${encodeURIComponent(upgrade.placementId)}/guarantee-upgrade`, { channel })} onSent={done('guaranteeUpgrade')} />
       )}

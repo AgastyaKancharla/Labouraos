@@ -1,4 +1,5 @@
 import { BUSINESS_SIGNUP_NOTICE_VERSION, BUSINESS_SIGNUP_PERMISSIONS } from '../legal/legal-document.service';
+import { businessCheckRequired } from '../business/business-check-switch';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -406,7 +407,8 @@ export class CustomerRegistrationService {
     // request is made now, with the time the owner picked, and the back office assigns the field
     // agent. Every other business is checked automatically after it signs the agreement (owner
     // photos, proofs): no visit request unless that check fails and a Team Lead asks for one.
-    if (isHouseholdBusiness(typeof body.businessType === 'string' ? body.businessType : null)) {
+    // 27 Dec 2026: with the business check off no visit is asked for.
+    if (businessCheckRequired() && isHouseholdBusiness(typeof body.businessType === 'string' ? body.businessType : null)) {
       await this.prisma.visitAssignment.create({
         data: {
           businessId: created.id,

@@ -17,6 +17,7 @@ import type { VacancyInterestResponse, VacancyListResponse, VacancyRow } from '.
 import { VacancyJobsList } from '../../shared/vacancies/VacancyJobsList';
 import type { VacancyBoard } from './api';
 import { VacancyPanel } from './Board';
+import { CloseJobMenu } from './CloseJobMenu';
 import '../_lib/console.css';
 import './vacancies.css';
 
@@ -47,6 +48,8 @@ export default function CallAgentVacancies() {
   const [wanted, setWanted] = useState<string[]>([]);
   const [asking, setAsking] = useState<VacancyRow | null>(null);
   const [opened, setOpened] = useState<VacancyRow | null>(null);
+  // Jobs the server refused to close: their "Close this job" goes away.
+  const [unclosable, setUnclosable] = useState<string[]>([]);
 
   const query = {
     trade: trades.length ? trades.join(',') : undefined,
@@ -153,6 +156,9 @@ export default function CallAgentVacancies() {
                       {done ? 'Saved ✓' : 'He wants this'}
                     </Button>
                     <Button variant="secondary" onClick={() => setOpened(row)}>Open</Button>
+                    {!unclosable.includes(row.id) && (
+                      <CloseJobMenu id={row.id} status={row.status} name={`${row.trade}, ${row.code}`} onRefused={() => setUnclosable((u) => [...u, row.id])} />
+                    )}
                   </>
                 );
               }}

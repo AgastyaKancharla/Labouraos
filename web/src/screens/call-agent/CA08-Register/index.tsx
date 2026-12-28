@@ -14,6 +14,7 @@ import { isApiError } from '../../../lib/api/errors';
 import { useNoCodeProof } from '../../../lib/api/serverFeatures';
 import { ageOn, istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
+import { cleanMobileInput, isValidMobile } from '../../../lib/format/phone';
 import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { errorDetail, findTrade, tradePickerOptions, useAddArea, useFormOptions, useScriptTerms, useTrades } from '../_registration/api';
@@ -48,13 +49,16 @@ import {
 } from '../_registration/options';
 import { guaranteeFloorPaise, isAboveMarket } from '../_registration/salary';
 import { jobSeekerConsentScript } from '../_registration/scripts';
+import { DraftsChip } from '../_registration/DraftsChip';
+import { useResumeKey } from '../_registration/useResumeKey';
 import { useDraft } from '../_registration/useDraft';
 import { useRegistrationHost } from '../_registration/RegistrationHost';
-import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
+import { initialMobileState, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { CallBackLaterButton } from '../_callback/CallBackLaterButton';
 import { useResumedCallbackLead } from '../_callback/api';
+import { useGoToMissing } from '../_registration/missing';
 import { createBody, EMPTY_FORM, MAX_PREFERRED_AREAS, hasDriverTrade, profileBody, tradeName, validate, type FieldError, type JobSeekerForm, type TradeRow } from './payload';
 
 /**
@@ -110,6 +114,10 @@ const FIELD_NAMES: Record<FieldError, MessageKey> = {
 };
 
 export default function RegisterJobSeeker() {
+  return <RegisterJobSeekerForm key={useResumeKey()} />;
+}
+
+function RegisterJobSeekerForm() {
   const t = useT();
   const host = useRegistrationHost();
   const scriptTerms = useScriptTerms();
@@ -122,19 +130,13 @@ export default function RegisterJobSeeker() {
   const toast = useToast();
   const now = useNow();
   const todayKey = istDateKey(now);
-  // Owner, 17 Dec 2026: New registration opens an empty form; a waiting draft opens only with Resume.
-  const otherDraftExists = useOtherServerDraft('job_seeker');
-  const [form, setForm, draft] = useDraft<JobSeekerForm>('job-seeker', EMPTY_FORM, { newUnlessResumed: true, otherDraftExists });
+  // Every form is its own draft (owner, 28 Dec 2026); an old one opens only with Resume.
+  const [form, setForm, draft] = useDraft<JobSeekerForm>('job-seeker', EMPTY_FORM);
   // 21 Nov (rev 204): in the call agent console the form is also saved on the server (Resume / Discard
   // banner); a resumed draft whose number was checked by OTP opens with it still checked.
   const { session: authSession } = useAuth();
   const [mobile, setMobile] = useState<MobileState>(() => initialMobileState('job_seeker', authSession?.staff.id, form.mobile));
-  const serverDraft = useServerDraftSync('job_seeker', form, mobile, form.name, {
-    disabled: draft.beside || draft.undecided,
-    createFirst: draft.createFirst,
-    onCreated: draft.markOwned,
-    onExists: draft.moveBeside,
-  });
+  const serverDraft = useServerDraftSync('job_seeker', draft, mobile);
   // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who handles this registration.
   const senior = useIsSeniorPortal();
   const [forStaffId, setForStaffId] = useState('');
@@ -183,7 +185,13 @@ export default function RegisterJobSeeker() {
     setForm((f) => ({ ...f, trades: f.trades.map((row, j) => (j === i ? { ...row, ...patch } : row)) }));
 
   const errors = validate(form);
-  const err = (key: FieldError) => (showErrors && errors.includes(key) ? t(ERROR_TEXT[key]) : undefined);
+  const { ref: pageRef, go: goToMissing } = useGoToMissing();
+  // Empty says "Needed"; something typed that is wrong says what is wrong with it.
+  const typedWrong = (key: FieldError) =>
+    key === 'salaryOrder' || key === 'duplicateTrade' || (key === 'pincode' && form.place.pincode !== '') || (key === 'whatsapp' && form.whatsapp !== '');
+  const err = (key: FieldError) => (showErrors && errors.includes(key) ? (typedWrong(key) ? t(ERROR_TEXT[key]) : 'Needed') : undefined);
+  const mobileValid = isValidMobile(mobile.mobile);
+  const mobileError = showErrors && !mobile.requestId && !mobileValid ? (mobile.mobile ? t('form.mobile.invalid') : 'Needed') : undefined;
   const primaryTrade = findTrade(trades.data, tradeName(form.trades[0] ?? { trade: '', other: '', years: '' }));
   const aboveMarket = isAboveMarket(primaryTrade, form.minSalaryPaise, form.period);
   const tradeOptions = [...tradePickerOptions(trades.data), { value: OTHER_TRADE, label: t('reg.trade.other') }];
@@ -204,8 +212,7 @@ export default function RegisterJobSeeker() {
       return created;
     },
     onSuccess: (created) => {
-      draft.clear();
-      if (!draft.beside) serverDraft.forget();
+      serverDraft.forget(draft.clear());
       callbackLead.finish(created.id);
       // Inside the WhatsApp side panel: tell the host, stay on the chat.
       if (host) {
@@ -236,10 +243,7 @@ export default function RegisterJobSeeker() {
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
-    if (senior && !forStaffId) return;
-    if (!mobile.requestId) return;
-    if (errors.length > 0) return;
-    if (aboveMarket && !form.keepHighSalary) return;
+    if ((senior && !forStaffId) || !mobile.requestId || errors.length > 0 || (aboveMarket && !form.keepHighSalary)) return goToMissing();
     save.mutate();
   };
 
@@ -260,15 +264,15 @@ export default function RegisterJobSeeker() {
     );
   }
 
+  const needed = errors.length + (mobile.requestId ? 0 : 1) + (senior && !forStaffId ? 1 : 0) + (aboveMarket && !form.keepHighSalary ? 1 : 0);
   const canAddTrade = form.trades.length < 3;
   const pronoun = form.gender === 'male' ? 'he' : form.gender === 'female' ? 'she' : 'they';
 
   return (
-    <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'}>
-      <TopBar icon="jobSeekers" iconTone="royal" back={host?.embedded ? undefined : back} title={t('screen.CA08-Register')} subtitle={t('reg.js.subtitle')} />
+    <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'} ref={pageRef}>
+      <TopBar icon="jobSeekers" iconTone="royal" back={host?.embedded ? undefined : back} title={t('screen.CA08-Register')} actions={host?.embedded ? undefined : <DraftsChip current={draft.id} />} subtitle={t('reg.js.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
-        draft.discard();
-        if (!draft.beside) serverDraft.forget(EMPTY_FORM);
+        serverDraft.forget(draft.discard());
         setMobile({ mobile: '', requestId: null, verifiedAt: null });
       }} />
       <Card className="reg-form">
@@ -287,9 +291,10 @@ export default function RegisterJobSeeker() {
                 set('mobile', next);
               }}
               required
+              error={mobileError}
               hint={mobile.requestId ? t(noCode ? 'proof.formChecked' : 'reg.checkMobile.checked') : t(noCode ? 'proof.formHint' : 'reg.checkMobile.below')}
             />
-            <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />
+            <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} error={err('whatsapp')} />
             <DateField
               label={t('reg.js.dob')}
               mode="dob"
@@ -383,7 +388,7 @@ export default function RegisterJobSeeker() {
                     value={row.years}
                     onChange={(v) => setTrade(i, { years: v })}
                     options={choiceOptions(t, YEARS)}
-                    error={tradeName(row) && !row.years ? err('years') : undefined}
+                    error={tradeName(row) && !row.years && showErrors ? 'Needed' : undefined}
                   />
                 </div>
               </div>
@@ -452,7 +457,7 @@ export default function RegisterJobSeeker() {
             <SelectField label={t('reg.js.jobType')} required value={form.jobType} onChange={(v) => set('jobType', v)} options={choiceOptions(t, JOB_TYPES)} error={err('jobType')} />
           </div>
           {aboveMarket && primaryTrade && form.minSalaryPaise && (
-            <div className="warn" role="alert">
+            <div className="warn" role="alert" data-missing={showErrors && !form.keepHighSalary ? 'true' : undefined}>
               <strong>⚠ {t('reg.salary.aboveTitle')}</strong>{' '}
               {t('reg.salary.aboveBody', {
                 trade: primaryTrade.name,
@@ -513,7 +518,7 @@ export default function RegisterJobSeeker() {
         />
 
         {!noCheck && (
-        <fieldset className="sec">
+        <fieldset className="sec" data-missing={showErrors && !mobile.requestId && mobileValid ? 'true' : undefined}>
           <SectionHead n={8} title={t('reg.checkMobile.title')} />
           <span className="sub">{t(noCode ? 'proof.sectionHint' : 'reg.checkMobile.hint')}</span>
           {codeRanOut && !mobile.requestId && (
@@ -563,11 +568,15 @@ export default function RegisterJobSeeker() {
             leadId={callbackLead.leadId}
             onSaved={() => {
               callbackLead.forget();
-              draft.discard();
-              if (!draft.beside) serverDraft.forget(EMPTY_FORM);
+              serverDraft.forget(draft.discard());
               setMobile({ mobile: '', requestId: null, verifiedAt: null });
             }}
           />
+          {showErrors && needed > 0 && (
+            <strong className="reg-needed" data-testid="fields-needed">
+              {needed === 1 ? '1 field needed' : `${needed} fields needed`}
+            </strong>
+          )}
           <span className="sub" id="reg-save-note">
             {!mobile.requestId
               ? t(noCode ? 'proof.saveNote' : 'reg.checkMobile.saveNote')
@@ -620,7 +629,11 @@ function ReferredBy({ form, setForm }: { form: JobSeekerForm; setForm: (fn: (f: 
         placeholder="RF-00042"
         error={error ?? undefined}
       />
-      <Button onClick={() => find.mutate(form.referredByQuery.trim())} loading={find.isPending} disabled={form.referredByQuery.trim().length < 4}>
+      <Button onClick={() => {
+        // A partner's mobile typed with +91, spaces or dashes is looked up by its 10 digits.
+        const q = form.referredByQuery.trim();
+        find.mutate(/^[+\d\s()-]+$/.test(q) && q.replace(/\D/g, '').length >= 10 ? cleanMobileInput(q) : q);
+      }} loading={find.isPending} disabled={form.referredByQuery.trim().length < 4}>
         {t('reg.js.findPartner')}
       </Button>
     </div>

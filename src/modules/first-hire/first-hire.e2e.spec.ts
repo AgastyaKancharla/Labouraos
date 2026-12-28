@@ -19,6 +19,9 @@ import { businessCandidateAccess } from '../business/business-candidate-access';
  * and can take the guarantee while still in the job; the 15% plan owes the fee less the ₹499; every
  * later hire is the usual fee; the ₹499 is refunded after 15 days with no one selected.
  */
+// These tests are for the earlier rules (the business is checked). The rule with no check: no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -371,7 +374,7 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
 
       // Before the plan: ₹499 is due and no candidate shows.
       const beforeRow = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
-      expect(businessCandidateAccess(beforeRow)).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
+      expect(businessCandidateAccess({ agreements: [], ...beforeRow })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
 
       const chosen = await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'full_at_selection' }).expect(201);
       expect(chosen.body).toMatchObject({ plan: 'full_at_selection', upfrontDue: false, required: true, paid: false, planLocked: false, planChosen: true });
@@ -386,7 +389,7 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
 
       // Candidates show with nothing paid.
       const afterRow = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
-      expect(businessCandidateAccess(afterRow)).toEqual({ allowed: true, basis: 'verified' });
+      expect(businessCandidateAccess({ agreements: [], ...afterRow })).toEqual({ allowed: true, basis: 'verified' });
 
       // Selection: the full 15% of ₹20,000 asked automatically, once, with no credit.
       const first = await selected(vacancy.id, business.id, 'P31');

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { noCheckLeft } from '../business/business-candidate-access';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { VISIT_PURPOSE_BUSINESS_SIGNUP } from '../../common/customer-auth/customer-app.constants';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
@@ -70,7 +71,7 @@ export class SignupFactsService {
 
   private async business(id: string): Promise<StageResult> {
     const [business, agreement, visits] = await Promise.all([
-      this.prisma.business.findUnique({ where: { id }, select: { verificationStatus: true, businessType: true, autoCheckStatus: true } }),
+      this.prisma.business.findUnique({ where: { id }, select: { verificationStatus: true, businessType: true, autoCheckStatus: true, autoCheckReasons: true, appCheckStatus: true } }),
       this.prisma.businessAgreement.findFirst({ where: { businessId: id }, select: { id: true } }),
       this.prisma.visitAssignment.findMany({
         where: { businessId: id, purpose: { in: ['verification', VISIT_PURPOSE_BUSINESS_SIGNUP] }, status: { not: 'cancelled' } },
@@ -86,7 +87,7 @@ export class SignupFactsService {
       visitBooked: visits.some((v) => v.status === 'assigned' || v.status === 'done'),
       visitRequested: visits.some((v) => v.status === 'pending'),
       visitDone: status === 'pending_tl_check' || visits.some((v) => v.status === 'done'),
-      verified: status === 'verified',
+      verified: status === 'verified' || noCheckLeft(business, Boolean(agreement)),
       rejected: status === 'rejected',
     });
   }

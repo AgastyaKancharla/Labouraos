@@ -31,6 +31,7 @@ export const lists22En = {
   'lists.biz.status.waiting_tl': 'Waiting for the Team Lead’s check',
   'lists.biz.status.visit_outside_area': 'Needs a visit at the shop',
   'lists.biz.status.not_verified': 'Waiting for the verification visit',
+  'lists.biz.status.not_shown': 'No candidates shown',
   'lists.biz.status.no_shifts': 'No shifts yet',
   'lists.biz.status.no_vacancy': 'No vacancy yet',
   'lists.biz.status.ready': 'Ready to show candidates',

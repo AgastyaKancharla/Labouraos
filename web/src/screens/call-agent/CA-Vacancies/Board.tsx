@@ -1,3 +1,4 @@
+import { useBusinessCheckRequired } from '../../../lib/api/serverFeatures';
 import { lastContactLines } from '../../../lib/lastContact';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -19,6 +20,7 @@ import { useVacancyBoard, type BoardVacancy } from './api';
 import { useAddToCall } from '../../../phone/addToCall';
 import { VacancyTabs } from './VacancyTabs';
 import { EditVacancy } from './EditVacancy';
+import { CloseJobMenu } from './CloseJobMenu';
 import { VacancyWorkCard } from '../../shared/VacancyWorkCard/VacancyWorkCard';
 import '../_lib/console.css';
 import './vacancies.css';
@@ -163,11 +165,12 @@ function needsText(v: BoardVacancy, t: Translate): string {
   ].filter(Boolean).join(' · ');
 }
 
-function profilesTag(v: BoardVacancy, t: Translate) {
+function profilesTag(v: BoardVacancy, t: Translate, checkRequired: boolean) {
   if (v.savedOnCall) return <span className="tag ta" data-testid="vb-saved-on-call">{t('vb.savedOnCall')}</span>;
   return v.profiles.canSend
     ? <span className="tag tg">{t('vb.profiles.ready')}</span>
-    : <span className="tag ta">{t(`vb.profiles.${v.profiles.blockedReason ?? 'not_verified'}` as MessageKey)}</span>;
+    // 27 Dec 2026: with no business check, what blocks an unchecked business is its unsigned agreement (or a "no" from staff).
+    : <span className="tag ta">{t(!checkRequired && (v.profiles.blockedReason ?? 'not_verified') === 'not_verified' ? 'vb.profiles.not_signed' : (`vb.profiles.${v.profiles.blockedReason ?? 'not_verified'}` as MessageKey))}</span>;
 }
 
 function typeText(v: BoardVacancy): string {
@@ -175,6 +178,7 @@ function typeText(v: BoardVacancy): string {
 }
 
 function VacancyCard({ v, onOpen }: { v: BoardVacancy; onOpen: () => void }) {
+  const checkRequired = useBusinessCheckRequired();
   const t = useT();
   const place = [v.area, v.pincode ? t('vb.pin', { pin: v.pincode }) : null].filter(Boolean).join(' · ');
   const needs = needsText(v, t);
@@ -205,7 +209,7 @@ function VacancyCard({ v, onOpen }: { v: BoardVacancy; onOpen: () => void }) {
         </span>
       )}
       <span className="lb-vb-card__foot">
-        {profilesTag(v, t)}
+        {profilesTag(v, t, checkRequired)}
         <span className="sub">{daysOpenText(v, t)}</span>
       </span>
     </button>
@@ -213,6 +217,7 @@ function VacancyCard({ v, onOpen }: { v: BoardVacancy; onOpen: () => void }) {
 }
 
 export function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: BoardVacancy | null; lane: string | null; person: string; callAgent: boolean; onClose: () => void }) {
+  const checkRequired = useBusinessCheckRequired();
   const t = useT();
   const to = useScreenPath();
   const navigate = useNavigate();
@@ -288,7 +293,7 @@ export function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: Board
         <dl className="lb-vb-dl">
           <div className="lb-vb-dl__row">
             <dt>{t('vb.panel.profiles')}</dt>
-            <dd>{profilesTag(v, t)}</dd>
+            <dd>{profilesTag(v, t, checkRequired)}</dd>
           </div>
           {rows.filter(([, value]) => value).map(([label, value]) => (
             <div key={label} className="lb-vb-dl__row">
@@ -309,6 +314,8 @@ export function VacancyPanel({ v, lane, person, callAgent, onClose }: { v: Board
             ) : (
               <Button variant="secondary" onClick={() => setEditing(true)}>Change this vacancy</Button>
             )}
+            {/* The board lists only jobs that are open or saved on a call. */}
+            <CloseJobMenu id={v.id} status={v.savedOnCall ? 'draft' : 'open'} name={v.code} onClosed={onClose} />
           </div>
         )}
         {/* Owner, 26 Dec 2026: the vacancy work card: owner buttons, payment in words, and the people who fit with Call, WhatsApp and Result. */}

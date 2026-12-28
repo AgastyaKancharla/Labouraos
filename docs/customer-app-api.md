@@ -2187,6 +2187,10 @@ passes it by itself when the photo was taken within 200 m of that place, no othe
 blocked. Nobody looks. A GST or Udyam number passes nothing here. What does not pass becomes one call (follow-up kind
 `app_shop_check`, answers `shop_ok` and `shop_not_ok`). The business waits only before its first payment.
 
+With the business check off (`BUSINESS_CHECK_REQUIRED`, the default since 27 Dec 2026) nothing waits: `holds` is false. The owner is still
+asked for the shop photo (his ID card) and one proof; `state` is `done` only when both are given, and no staff task is made unless he asks
+for a call.
+
 - **Same shop:** the same Google Maps place, or the same FSSAI, trade or shop licence. Two places in one building are two shops. Where
   the places cannot be compared, the same name within 30 m is the same shop.
 - **Not asked:** a business staff already visited or called.

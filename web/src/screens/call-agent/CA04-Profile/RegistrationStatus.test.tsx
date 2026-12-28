@@ -4,6 +4,7 @@ import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { homeData, NOW, seekerProfile } from '../_lib/fixtures';
 import Profile from './index';
 import { personFixture, timelineFixture } from '../../shared/profiles/job-seeker/fixture';
+import { businessFixture } from '../../shared/profiles/business/fixture';
 
 /**
  * Owner, 18 Dec 2026: "like how the Registration status is shown in CEO, same in Agent console."
@@ -40,6 +41,12 @@ const business = {
   id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall', maskedPhone: '******0002',
   businessType: 'tea_coffee_stall', locality: 'JP Nagar', contactName: 'Murugan S', contactRole: 'owner', verificationStatus: 'pending_tl_check',
   accountAgent: 'Kavya', openVacancies: [],
+};
+
+const onePage = businessFixture('call_agent');
+const businessPage = {
+  'GET /profiles/businesses/b13': { ...onePage, header: { ...onePage.header, id: 'b13' }, contact: { ...onePage.contact, personName: 'Murugan S' } },
+  'GET /person-timeline/businesses/b13': timelineFixture,
 };
 
 describe('Registration status on the call agent profile (CA04)', () => {
@@ -93,6 +100,7 @@ describe('Registration status on the call agent profile (CA04)', () => {
         createdAt: '2026-12-10T05:00:00.000Z',
       },
       'GET /call-work/home': homeData(),
+      ...businessPage,
     });
     signInAs('call_agent');
     renderScreen(<Profile />, bizOpts);
@@ -114,12 +122,13 @@ describe('Registration status on the call agent profile (CA04)', () => {
       'GET /call-work/people/BZ-00013': business,
       'GET /call-work/people/b13/registration-status': apiError(403, 'Not yours'),
       'GET /call-work/home': homeData(),
+      ...businessPage,
     });
     signInAs('call_agent');
     renderScreen(<Profile />, bizOpts);
     expect(await screen.findByRole('button', { name: '☎ Call Murugan' })).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByTestId('registration-status')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Agreement and checks' })).toBeNull();
+    expect(screen.getByTestId('checks')).toBeInTheDocument();
   });
 });

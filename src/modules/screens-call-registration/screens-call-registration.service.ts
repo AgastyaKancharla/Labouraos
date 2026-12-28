@@ -1,4 +1,6 @@
+import { googleListingState } from '../business/google-listing';
 import { agentSeesFullBusiness, agentViewerFor, businessForViewer } from '../business/business-agent-view';
+import { SIGNED_AGREEMENT, noCheckLeft } from '../business/business-candidate-access';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -19,6 +21,7 @@ import { readPublicLinkPhone } from '../../common/public-link-store.service';
 import { AreaService } from '../area/area.service';
 import { areaAutoFillMaxMeters } from '../business/area-auto-fill';
 import { LegalDocumentService } from '../legal/legal-document.service';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 
 /**
  * Read endpoints for the call agent console's registration screens
@@ -65,6 +68,7 @@ export class ScreensCallRegistrationService {
     private readonly areas: AreaService,
     @Optional() private readonly legal?: LegalDocumentService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -90,6 +94,8 @@ export class ScreensCallRegistrationService {
       // area's centre is within this distance; otherwise the agent picks it.
       areaAutoFillMaxMeters: areaAutoFillMaxMeters(policy),
       scriptTerms: {
+        // The CEO switch `registration_selfie_id`: off means the call agent's script leaves out the selfie and ID steps.
+        registrationSelfieId: this.registrationSteps ? await this.registrationSteps.switchOn() : true,
         activationFeePaise: policy.activationFeePaise,
         referralPayoutPaise: policy.referralPayoutPaise,
         placementFeePercent: policy.placementFeePercent,
@@ -396,6 +402,7 @@ export class ScreensCallRegistrationService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, inPersonOnboardedAt: true,
         pausedAt: true, additionalContactName: true, contactRole: true, pincode: true, latitude: true, longitude: true,
+        autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
         branches: { select: { id: true, name: true, locality: true } },
       },
     });
@@ -405,7 +412,7 @@ export class ScreensCallRegistrationService {
       name: row.name,
       locality: row.locality,
       verificationStatus: row.verificationStatus,
-      canShowCandidates: (row.verificationStatus === 'verified' || Boolean(row.inPersonOnboardedAt)) && !row.pausedAt,
+      canShowCandidates: (row.verificationStatus === 'verified' || Boolean(row.inPersonOnboardedAt) || noCheckLeft(row, row.agreements.length > 0)) && !row.pausedAt,
       contactName: row.additionalContactName,
       contactRole: row.contactRole,
       branches: row.branches,
@@ -506,6 +513,8 @@ export class ScreensCallRegistrationService {
             : step(agreement ? 'in_progress' : 'not_started'),
       },
       household: isHouseholdBusiness(found.businessType),
+      // 27 Dec 2026: a warning for staff only (google-listing.ts).
+      googleListing: googleListingState(found),
       draftVacancies: business.vacancies.map((vacancy) => ({
         id: vacancy.id,
         code: vacancy.code,

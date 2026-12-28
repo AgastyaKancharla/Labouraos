@@ -36,6 +36,7 @@ async function saveVacancy() {
   const user = userEvent.setup();
   signInAs('call_agent');
   sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify(form));
+  sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
   renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
   await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
   await screen.findByText(/Vacancy saved · VC-00071/);

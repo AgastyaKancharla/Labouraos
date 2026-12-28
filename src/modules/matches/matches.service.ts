@@ -1,4 +1,5 @@
 import { chatPeopleFor, contactKey, loadLastContact } from '../../common/last-contact/last-contact';
+import { SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -19,7 +20,7 @@ import { istDayStartUtc } from '../telephony/call-agent-load';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
   assessFit, bookable, Fit, GROUP_ORDER, MatchGroup, matchGroup, NO_FIT_LABEL, NoFitReason, PAST_SEEKER_STATUSES,
-  POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit, SEEKER_LABEL, SeekerReadiness, seekerReadiness, VACANCY_LABEL, VacancyReadiness, vacancyNotFieldChecked, vacancyReadiness,
+  POOL_SEEKER_STATUSES, POOL_VACANCY_STATUSES, PreviewSeeker, PreviewVacancy, previewFit, SEEKER_LABEL, SeekerReadiness, seekerReadiness, vacancyLabels, VacancyReadiness, vacancyNotFieldChecked, vacancyReadiness,
 } from './match-preview.rules';
 import { PayGateService } from '../pay-gates/pay-gate.service';
 import { BusinessPaymentView, loadBusinessPayments } from './matches-business-payment';
@@ -50,8 +51,8 @@ const PER_JOB_MAX = 20;
 const NONE_FIT_LIST = 20;
 
 /** payState is set only while the switch pay_before_interview is on (paid / unpaid words, never an amount). */
-type Seeker = Omit<PreviewSeeker, 'trades'> & { payState?: SeekerPayState; code: string; name: string; maxSalary: number; createdAt: Date; idVerified: boolean; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
-type Vacancy = PreviewVacancy & {
+export type Seeker = Omit<PreviewSeeker, 'trades'> & { payState?: SeekerPayState; code: string; name: string; maxSalary: number; createdAt: Date; idVerified: boolean; trades: Array<{ trade: string; isPrimary: boolean; yearsExperience: number }> };
+export type Vacancy = PreviewVacancy & {
   code: string;
   roleTitle: string | null;
   headcount: number;
@@ -411,6 +412,11 @@ export class MatchesService {
 
   // ----- loading -----
 
+  /** The matchmaker desk (owner, 28 Dec 2026) reads the same pool, with the same scope and the same people left out, as this tab. */
+  deskPool(actor: JwtPayload) {
+    return this.load(actor, {});
+  }
+
   private async load(actor: JwtPayload, q: MatchesQuery) {
     if (!(MATCHES_ROLES as readonly string[]).includes(actor.role)) throw new ForbiddenException('The Matches tab is for agents, Team Leads, Managers and the CEO');
     const now = this.clock.now();
@@ -481,6 +487,7 @@ export class MatchesService {
               id: true, code: true, name: true, pincode: true, locality: true, accountAgentId: true, leadCreatedByStaffId: true,
               verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, pausedAt: true, suspendedAt: true, suspendedUntil: true,
               firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true,
+              autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
             },
           },
         },
@@ -612,7 +619,7 @@ export class MatchesService {
       openings: Math.max(1, v.headcount),
       shiftStartTime: v.shiftStartTime ?? null,
       shiftEndTime: v.shiftEndTime ?? null,
-      readiness: readinessOf(readiness, VACANCY_LABEL),
+      readiness: readinessOf(readiness, vacancyLabels()),
       /** Ready only because the shop paid: the field visit is not done (the booking box shows a warning). */
       notFieldChecked: readiness === 'ready' && vacancyNotFieldChecked(v, this.clock.now()),
       createdAt: v.createdAt,

@@ -29,6 +29,7 @@ import { payLinksEn } from './payLinks';
 import { consentOnlyEn } from './consentOnly';
 import { handledByEn } from './handledBy';
 import { vacancyFormEn } from './vacancyForm';
+import { bizFormEn } from './bizForm';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { contactOutcomesEn } from './contactOutcomes';
@@ -864,6 +865,7 @@ export const en = {
   ...consentOnlyEn,
   ...handledByEn,
   ...vacancyFormEn,
+  ...bizFormEn,
   ...staffAccessEn,
   ...referralTermsEn,
   ...legalEn,

@@ -1,5 +1,9 @@
 import { businessStage, type BusinessStageFacts } from './business-stage';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /** 18 Dec 2026 (owner): the business list's status pill says what is really happening. */
 describe('businessStage', () => {
   const facts = (over: Partial<BusinessStageFacts>): BusinessStageFacts => ({

@@ -1,4 +1,5 @@
 import { TradeResolver, tradeTier } from '../trade/related-trades';
+import { businessCheckRequired } from '../business/business-check-switch';
 import { distanceLabel, nearestTravelOrigin, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import { businessCandidateAccess, BusinessCandidateAccessInput } from '../business/business-candidate-access';
@@ -141,6 +142,11 @@ const FAR_EXTRA_KM = 3;
 const RAISE_FLOOR = 0.7;
 
 const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
+
+/** The vacancy readiness words. 27 Dec 2026: with the business check off, what is left of it is the owner's signature. */
+export function vacancyLabels(): typeof VACANCY_LABEL {
+  return businessCheckRequired() ? VACANCY_LABEL : { ...VACANCY_LABEL, business_check_left: { label: 'Agreement not signed', next: 'Owner signs' } };
+}
 
 export function seekerReadiness(s: Pick<PreviewSeeker, 'status' | 'liveOffers'>): SeekerReadiness {
   if ((PAST_SEEKER_STATUSES as readonly string[]).includes(s.status)) return 'past';

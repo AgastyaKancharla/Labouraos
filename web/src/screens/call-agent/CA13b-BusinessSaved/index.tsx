@@ -5,7 +5,7 @@ import { businessJourneyKey, useBusinessJourney } from '../../shared/BusinessJou
 import { BusinessSteps } from '../../shared/BusinessSteps';
 import { useToast } from '../../../components/Toast';
 import { ApiError } from '../../../lib/api/errors';
-import { useFeePlanAtSelection } from '../../../lib/api/serverFeatures';
+import { useBusinessCheckRequired, useFeePlanAtSelection } from '../../../lib/api/serverFeatures';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, ButtonLink } from '../../../components/Button';
 import { Card } from '../../../components/Card';
@@ -33,6 +33,7 @@ import '../_registration/registration.css';
  */
 export default function BusinessSaved() {
   const t = useT();
+  const checkRequired = useBusinessCheckRequired();
   const scriptTerms = useScriptTerms();
   const to = useScreenPath();
   const home = usePortalHome();
@@ -73,13 +74,18 @@ export default function BusinessSaved() {
         <p className="sub" data-testid="saved-contact">
           {[role ? `${contact} (${t(role.label).toLowerCase()})` : contact, b.phone].filter(Boolean).join(' · ')}
         </p>
+        {b.googleListing === 'not_picked' || b.googleListing === 'name_differs' ? (
+          <p className="tag ta" data-testid="google-listing">
+            {b.googleListing === 'name_differs' ? 'Not matched to a Google listing (the name differs)' : 'Not matched to a Google listing'}
+          </p>
+        ) : null}
         {/* Owner, 20 Dec 2026: one list with the owner's dots (link, sign, proofs, vacancies, payment), and the sends under it. */}
         <OnboardingSteps businessId={b.id} name={b.name} code={b.code} onPreviewAgreement={() => setPreview(true)} household={b.household === true} />
         <div className="reg-actions" style={{ marginTop: 14 }}>
           <ButtonLink to={home}>{t('reg.backHome')}</ButtonLink>
         </div>
         <p className="muted" style={{ marginTop: 10 }}>
-          {b.paused ? t('reg.biz.paused') : t('reg.biz.noCandidates')}
+          {b.paused ? t('reg.biz.paused') : t(checkRequired ? 'reg.biz.noCandidates' : 'reg.biz.noCandidatesSigned')}
         </p>
       </Card>
       <Card>
@@ -111,7 +117,7 @@ export default function BusinessSaved() {
       </Card>
       <Modal open={preview} onClose={() => setPreview(false)} title={t('reg.biz.previewAgreement')}>
         <div className="script" style={{ whiteSpace: 'pre-line' }}>
-          {scriptTerms ? businessScript(scriptTerms, { household: b.household === true }) : t('common.loading')}
+          {scriptTerms ? businessScript(scriptTerms, { household: b.household === true, checkRequired }) : t('common.loading')}
         </div>
         <p className="muted">{t('reg.biz.previewNote')}</p>
       </Modal>
@@ -174,7 +180,6 @@ function OnboardingSteps({ businessId, name, code, household, onPreviewAgreement
             {/* Owner, 28 Dec 2026: one button per link, to the business's own saved numbers only. */}
             <BusinessPayLinks
               businessId={businessId}
-              only={['agreement', 'firstHire']}
               onSent={() => {
                 void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) });
                 void queryClient.invalidateQueries({ queryKey: firstHireKey });

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, HttpStatus, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpStatus, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IdService } from '../../common/id/id.service';
@@ -52,6 +52,8 @@ const CLOSED_VACANCY = ['closed', 'filled', 'cancelled'];
  */
 @Injectable()
 export class InterviewChangeService {
+  private readonly logger = new Logger(InterviewChangeService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly ids: IdService,
@@ -337,6 +339,36 @@ export class InterviewChangeService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Staff closed the vacancy: its offered or booked interviews (no result, slot not over) are cancelled the usual way
+   * (no hit, he is freed, both sides told). The close route already checked who may close.
+   */
+  async cancelForClosedVacancy(staffId: string, vacancyId: string): Promise<number> {
+    const open = await this.prisma.interview.findMany({
+      where: { vacancyId, status: { in: ['offered', 'confirmed'] }, resultRecordedAt: null },
+      select: { id: true },
+    });
+    let cancelled = 0;
+    for (const { id } of open) {
+      // The vacancy is already closed, so nothing here may fail the request: log it and go on to the next.
+      try {
+        const interview = await this.load(id);
+        const now = this.clock.now();
+        if (changeBlockedReason(interview, now)) continue;
+        await this.cancelLoaded(interview, staffId, staffId, 'vacancy_changed', 'Vacancy closed', now);
+        cancelled += 1;
+      } catch (error) {
+        // 409: it changed meanwhile (a result, the slot started): leave it, the agent sees it.
+        if ((error as { getStatus?: () => number }).getStatus?.() === HttpStatus.CONFLICT) continue;
+        this.logger.error(`Vacancy ${vacancyId} closed, but cancelling interview ${id} failed`, error instanceof Error ? error.stack : String(error));
+        // A step after the cancel was saved (a message, the audit entry) may be what failed: count it then.
+        const after = await this.prisma.interview.findUnique({ where: { id }, select: { status: true } }).catch(() => null);
+        if (after?.status === 'cancelled') cancelled += 1;
+      }
+    }
+    return cancelled;
   }
 
   private async cancelLoaded(interview: LoadedInterview, auditActorId: string, staffId: string | null, reason: CancelReason, note: string | null, now: Date) {

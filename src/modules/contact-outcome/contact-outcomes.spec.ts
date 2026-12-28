@@ -5,6 +5,7 @@ import {
   firstOfMonthIst,
   istMonthOf,
   mapOldOutcome,
+  outcomeOptions,
   toLegacyCallOutcome,
   validateOutcome,
 } from './contact-outcomes';
@@ -23,9 +24,17 @@ function codeOf(fn: () => unknown): string | undefined {
 }
 
 describe('Contact outcomes: the one list', () => {
-  it('has the ten outcomes in four groups', () => {
-    expect(CONTACT_OUTCOME_CODES).toHaveLength(10);
-    expect(CONTACT_OUTCOMES.map((o) => o.group)).toEqual(['won', 'won', 'won', 'later', 'later', 'closed', 'closed', 'closed', 'dead', 'dead']);
+  it('has the ten outcomes in four groups, and the three of a Matches call after them', () => {
+    expect(CONTACT_OUTCOME_CODES).toHaveLength(13);
+    expect(CONTACT_OUTCOMES.map((o) => o.group)).toEqual(['won', 'won', 'won', 'later', 'later', 'closed', 'closed', 'closed', 'dead', 'dead', 'won', 'later', 'closed']);
+    expect(outcomeOptions().outcomes).toHaveLength(10);
+    expect(outcomeOptions().matchOutcomes.map((o) => o.code)).toEqual(['said_yes_to_job', 'not_looking_now', 'already_got_job']);
+  });
+
+  it('"Not looking now" needs 15, 30 or 60 days', () => {
+    expect(codeOf(() => validateOutcome({ outcome: 'not_looking_now' }, NOW))).toBe('DAYS_REQUIRED');
+    expect(codeOf(() => validateOutcome({ outcome: 'not_looking_now', days: 20 }, NOW))).toBe('DAYS_REQUIRED');
+    expect(validateOutcome({ outcome: 'not_looking_now', days: 15 }, NOW).followUpAt).toEqual(new Date(NOW.getTime() + 15 * 86_400_000));
   });
 
   it('needs nothing extra for the simple outcomes', () => {

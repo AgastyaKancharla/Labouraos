@@ -37,6 +37,7 @@ import { WhatsAppModule } from './common/whatsapp/whatsapp.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { TargetModule } from './modules/target/target.module';
 import { MatchesModule } from './modules/matches/matches.module';
+import { MatchmakingModule } from './modules/matchmaking/matchmaking.module';
 import { VacancyMarksModule } from './modules/vacancy-marks/vacancy-marks.module';
 import { VacancyListModule } from './modules/vacancy-list/vacancy-list.module';
 import { StatusHistoryModule } from './modules/status-history/status-history.module';
@@ -108,6 +109,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { JobSeekerListModule } from './modules/job-seeker-list/job-seeker-list.module';
 import { PlainQueryGuard } from './common/http/plain-query';
 import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
+import { BusinessListModule } from './modules/business-list/business-list.module';
+import { ProfileBusinessModule } from './modules/profile-business/profile-business.module';
 
 @Module({
   imports: [
@@ -176,6 +179,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     PasswordResetModule,
     TargetModule,
     MatchesModule,
+    MatchmakingModule,
     VacancyMarksModule,
     VacancyListModule,
     ConsentModule,
@@ -219,6 +223,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     // After StaffModule on purpose (see HrJoinersModule).
     HrJoinersModule,
     JobSeekerListModule,
+    BusinessListModule,
+    ProfileBusinessModule,
     // Last on purpose: its imports must be scanned where they already were, so route order (staff/sessions before staff/:id) is unchanged.
     ProfileJobSeekerModule,
     ListGraphsModule,

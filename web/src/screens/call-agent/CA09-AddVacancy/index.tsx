@@ -2,7 +2,7 @@ import { SendLinkButtons, type SendChannel } from '../../../components/SendLinkB
 import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
@@ -20,15 +20,20 @@ import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
 import { usePortalHome } from '../../../portals/PortalContext';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
-import { errorDetail, findTrade, tradePickerOptions, useTrades, type BusinessHit } from '../_registration/api';
+import { errorDetail, findTrade, qk, tradePickerOptions, useTrades, type BusinessHit } from '../_registration/api';
 import { hasPayTip, PayTip } from '../_registration/PayTip';
 import { choiceOptions, DraftNote, SectionHead } from '../_registration/kit';
 import { EXPERIENCE_NEEDED, HEADCOUNTS, OTHER_TRADE, VACANCY_EXTRAS, WEEKLY_OFF } from '../_registration/options';
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
+import { DraftsChip } from '../_registration/DraftsChip';
+import { useResumeKey } from '../_registration/useResumeKey';
+import { useServerDraftSync } from '../_registration/serverDraft';
 import { useDraft } from '../_registration/useDraft';
-import { draftPatchBody, needsOwnerConfirmation, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
+import { DEFAULT_WEEKLY_OFF, draftPatchBody, hasShift, needsOwnerConfirmation, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
 import { useBusinessJourney } from '../../shared/BusinessJourneyCard';
 import '../_registration/registration.css';
+import './vacancy.css';
+import { SavedVacancy } from './SavedVacancy';
 
 /**
  * Add a vacancy — design CA09-AddVacancy, plus the owner's confirmation the
@@ -71,16 +76,9 @@ const VACANCY_FIELD_NAMES: Record<string, MessageKey> = {
   salaryMin: 'reg.vac.salaryFromMonth',
   // BUG-CA-01: named like the job seeker form's own "Still needed" list, which
   // names this same problem with the clear sentence, not just the field label.
+  salaryMax: 'reg.vac.salaryTo',
   salaryOrder: 'reg.err.salaryOrder',
   ownerTold: 'reg.legal.tick',
-  shift: 'reg.vac.shiftPick',
-  startsAt: 'reg.vac.starts',
-  endsAt: 'reg.vac.ends',
-  weeklyOff: 'reg.vac.weeklyOff',
-  experience: 'reg.vac.experience',
-  startDate: 'reg.vac.startDate',
-  interviewDate: 'reg.vac.interviewDay',
-  slot: 'reg.vac.slotFrom',
   genderReason: 'reg.vac.genderReason',
 };
 
@@ -107,17 +105,26 @@ function joinMissing(items: string[]): string {
     .join(', ');
 }
 
+/** A vacancy has no number to check. */
+const NO_MOBILE = { mobile: '', requestId: null, verifiedAt: null };
+
 /** `businessCode`: the form sits beside a WhatsApp chat, for that chat's business only (22 Dec 2026). */
-export default function AddVacancy({ businessCode, onClose }: { businessCode?: string; onClose?: () => void } = {}) {
+export default function AddVacancy(props: { businessCode?: string; onClose?: () => void } = {}) {
+  return <AddVacancyForm key={useResumeKey()} {...props} />;
+}
+
+function AddVacancyForm({ businessCode, onClose }: { businessCode?: string; onClose?: () => void }) {
   const embedded = Boolean(businessCode);
   const t = useT();
   const [params] = useSearchParams();
   const draftId = embedded ? null : params.get('draft');
   const now = useNow();
   const todayKey = istDateKey(now);
-  const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) || embedded });
+  const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) || embedded, ignore: ['business'] });
+  const serverDraft = useServerDraftSync('vacancy', draft, NO_MOBILE);
   // Rev 193: the legal minimum shown is the one for the chosen business's zone.
   const trades = useTrades(form.business?.id ?? null);
+  const queryClient = useQueryClient();
   // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who follows this vacancy.
   const senior = useIsSeniorPortal();
   const [forStaffId, setForStaffId] = useState('');
@@ -180,8 +187,12 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
   const belowLegal = isBelowLegalMinimum(trade, form.salaryMinPaise, form.period) || legalFromApi !== null;
   const legalMinimum = trade?.legalMinimumPaise ?? legalFromApi;
   const aboveMarket = isAboveMarket(trade, form.salaryMinPaise, form.period);
-  const errors = vacancyErrors(form, tradeName, belowLegal, Boolean(draftId));
+  const errors = vacancyErrors(form, tradeName, belowLegal);
   const err = (k: string) => (showErrors && errors.includes(k) ? t(VACANCY_ERROR_TEXT[k] ?? 'reg.err.required') : undefined);
+  // Owner, 28 Dec 2026: business, trade, how many and pay are all that is asked; the rest waits under "More details".
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreErrors = ['genderReason'];
+  const showMore = moreOpen || (showErrors && errors.some((k) => moreErrors.includes(k)));
 
   // 20 Dec (owner): the shift is the typed Start / End. On Save it is matched to one of the business's shifts or added, so the
   // vacancy's stored shift times are always the times typed here.
@@ -191,16 +202,13 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
     queryFn: () => api.get<BusinessShift[]>(`/businesses/${encodeURIComponent(businessId!)}/shifts`),
     enabled: Boolean(businessId),
   });
-  const [moreOpen, setMoreOpen] = useState(false);
-  const hiddenErrors = ['interviewDate', 'slot', 'genderReason', 'startDate'];
-  const showMore = moreOpen || (showErrors && errors.some((k) => hiddenErrors.includes(k)));
-
   const save = useMutation({
     mutationFn: async (): Promise<Saved> => {
-      let shiftId: string;
+      let shiftId = '';
+      const withShift = hasShift(form);
       const same = (shifts.data ?? []).find((x) => x.startTime === form.startsAt && x.endTime === form.endsAt);
       if (same) shiftId = same.id;
-      else {
+      else if (withShift) {
         try {
           const added = await api.post<BusinessShift>(`/businesses/${encodeURIComponent(form.business!.id)}/shifts`, { startTime: form.startsAt, endTime: form.endsAt });
           shiftId = added.id;
@@ -211,13 +219,15 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
       }
       const timed = { ...form, businessShiftId: shiftId };
       if (draftId) {
-        await api.patch(`/vacancies/${draftId}`, draftPatchBody(timed, tradeName));
+        await api.patch(`/vacancies/${draftId}`, draftPatchBody(timed, tradeName, todayKey));
         return api.post<Saved>(`/vacancies/${draftId}/submit-for-confirmation`, { ownerToldMinimumWage: form.ownerTold });
       }
       return api.post<Saved>('/vacancies', { ...vacancyBody(timed, tradeName, todayKey), ...(senior ? { forStaffId } : {}) });
     },
     onSuccess: (v) => {
-      draft.clear();
+      serverDraft.forget(draft.clear());
+      // A typed trade is added to the list by this save: read the list again.
+      void queryClient.invalidateQueries({ queryKey: qk.trades });
       setSaved({ id: v.id, code: v.code, belowLegalMinimum: v.belowLegalMinimum === true, status: v.status });
     },
     onError: (e) => {
@@ -235,7 +245,10 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
     return (
       <SavedVacancy
         vacancy={saved}
+        businessId={form.business?.id}
         businessName={form.business?.name ?? ''}
+        trade={tradeName}
+        headcount={form.headcount}
         canShowCandidates={Boolean(form.business?.canShowCandidates)}
         onClose={onClose}
         onAddAnother={
@@ -268,7 +281,7 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
     ]
       .filter(Boolean)
       .join(', ');
-    return <ConfirmVacancy vacancy={saved} businessId={form.business?.id} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} details={details} />;
+    return <ConfirmVacancy preAccepted={form.ownerTold} vacancy={saved} businessId={form.business?.id} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} details={details} />;
   }
   if (draftId && draftVacancy.isLoading) return <div className="reg"><TopBar icon="vacancies" iconTone="gold" title={t('screen.CA09-AddVacancy')} /><SkeletonCard height={400} /></div>;
   if (draftId && draftVacancy.error) {
@@ -290,14 +303,22 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
 
   return (
     <div className="reg reg--wide">
-      <TopBar icon="vacancies" iconTone="gold" title={draftId ? t('reg.vac.finishTitle') : t('screen.CA09-AddVacancy')} subtitle={t('reg.vac.subtitle')} />
-      <DraftNote restored={draft.restored} onDiscard={draft.discard} />
+      <TopBar icon="vacancies" iconTone="gold" title={draftId ? t('reg.vac.finishTitle') : t('screen.CA09-AddVacancy')} actions={embedded ? undefined : <DraftsChip current={draft.id} />} subtitle={t('reg.vac.subtitle')} />
+      <DraftNote restored={draft.restored} onDiscard={() => serverDraft.forget(draft.discard())} />
       <Card className="reg-form">
         {!draftId && <HandledByPicker value={forStaffId} onChange={setForStaffId} error={showErrors && !forStaffId ? t('handled.required') : undefined} />}
         <fieldset className="sec">
-          <SectionHead title={t('reg.vac.whatNeeded')} />
+          <SectionHead title={t('vac.form.secJob')} />
           <div className="fg">
             <BusinessPicker value={form.business} onChange={(b) => setForm((f) => ({ ...f, business: b, branchId: '', businessShiftId: '' }))} error={err('business')} locked={Boolean(draftId) || embedded} />
+            {form.business && form.business.branches.length > 0 && (
+              <Chips
+                label={t('reg.vac.branch')}
+                value={form.branchId}
+                onPick={(v) => set('branchId', v)}
+                options={[{ value: '', label: t('reg.vac.mainOutlet') }, ...form.business.branches.map((b) => ({ value: b.id, label: `${b.name}${b.locality ? ` · ${b.locality}` : ''}` }))]}
+              />
+            )}
             <SelectField
               label={t('reg.vac.trade')}
               required
@@ -316,7 +337,26 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
             {form.trade === OTHER_TRADE && (
               <TextField label={t('reg.trade.typeIt')} value={form.otherTrade} onChange={(v) => set('otherTrade', v)} hint={t('reg.trade.newTrade')} />
             )}
-            <TextField label={t('reg.vac.jobTitle')} value={form.roleTitle} onChange={(v) => set('roleTitle', v)} />
+            <SelectField label={t('reg.vac.openings')} required value={form.headcount} onChange={(v) => set('headcount', v)} options={HEADCOUNTS.map((n) => ({ value: n, label: n }))} placeholder={null} />
+          </div>
+          <Chips
+            label={t('vac.form.per')}
+            value={form.period}
+            onPick={(v) => set('period', v as VacancyForm['period'])}
+            options={[
+              { value: 'monthly', label: t('vac.form.perMonth') },
+              { value: 'daily', label: t('vac.form.perDay') },
+            ]}
+          />
+          <div className="fg">
+            <MoneyField
+              label={form.period === 'daily' ? t('reg.vac.salaryFromDay') : t('reg.vac.salaryFromMonth')}
+              required
+              value={form.salaryMinPaise}
+              onChange={(v) => setForm((f) => ({ ...f, salaryMinPaise: v }))}
+              error={err('salaryMin') ?? err('salaryOrder')}
+            />
+            <MoneyField label={t('reg.vac.salaryTo')} required value={form.salaryMaxPaise} onChange={(v) => set('salaryMaxPaise', v)} error={err('salaryMax')} />
             {hasPayTip(trade) ? (
               <PayTip
                 trade={trade}
@@ -330,17 +370,6 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
                 ⓘ {t((trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? 'reg.salary.marketHintSingle' : 'reg.salary.marketHint', { trade: trade.name, from: formatINR(trade.hintMinPaise ?? trade.salaryMinPaise), to: formatINR(trade.hintMaxPaise ?? trade.salaryMaxPaise) })}
               </span>
             )}
-            <SelectField label={t('reg.vac.openings')} required value={form.headcount} onChange={(v) => set('headcount', v)} options={HEADCOUNTS.map((n) => ({ value: n, label: n }))} placeholder={null} />
-            <MoneyField
-              label={form.period === 'daily' ? t('reg.vac.salaryFromDay') : t('reg.vac.salaryFromMonth')}
-              required
-              value={form.salaryMinPaise}
-              onChange={(v) => setForm((f) => ({ ...f, salaryMinPaise: v }))}
-              period={form.period === 'daily' ? 'day' : 'month'}
-              onPeriodChange={(p) => set('period', p === 'day' ? 'daily' : 'monthly')}
-              error={err('salaryMin') ?? err('salaryOrder')}
-            />
-            <MoneyField label={t('reg.vac.salaryTo')} value={form.salaryMaxPaise} onChange={(v) => set('salaryMaxPaise', v)} />
           </div>
           {aboveMarket && trade && <div className="warn">⚠ {t('reg.vac.aboveMarket', { trade: trade.name, to: formatINR(trade.salaryMaxPaise) })}</div>}
           {belowLegal && (
@@ -352,11 +381,17 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
               {err('ownerTold') && <span className="vno">{t('reg.legal.tickFirst')}</span>}
             </div>
           )}
+          {form.business && !form.business.canShowCandidates && <div className="warn">{t('reg.vac.unverified')}</div>}
         </fieldset>
 
         <fieldset className="sec">
-          <SectionHead title={t('vac.form.shiftTimes')} />
-          <div className="fg">
+          <button type="button" className="reg-more" aria-expanded={showMore} onClick={() => setMoreOpen(!showMore)} data-testid="vacancy-more-toggle">
+            {showMore ? t('vac.form.moreClose') : t('vac.form.moreOpen')}
+          </button>
+          <span className="sub">{t('vac.form.moreHint')}</span>
+          {showMore && (
+            <div className="sec" data-testid="vacancy-more">
+              <div className="fg">
             <ShiftChips
               shifts={shifts.data ?? []}
               startsAt={form.startsAt}
@@ -365,92 +400,81 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
               oldShift={!form.startsAt && !form.endsAt ? form.shift : ''}
               onPick={(shift) => setForm((f) => ({ ...f, businessShiftId: shift.id, startsAt: shift.startTime, endsAt: shift.endTime }))}
             />
-            <TimeField label={t('reg.vac.starts')} value={form.startsAt} onChange={(v) => set('startsAt', v)} required error={err('startsAt')} />
-            <TimeField label={t('reg.vac.ends')} value={form.endsAt} onChange={(v) => set('endsAt', v)} required error={err('endsAt')} />
-            <SelectField label={t('reg.vac.weeklyOff')} required value={form.weeklyOff} onChange={(v) => set('weeklyOff', v)} options={choiceOptions(t, WEEKLY_OFF)} error={err('weeklyOff')} />
-          </div>
-        </fieldset>
-
-        <fieldset className="sec">
-          <button type="button" className="reg-more" aria-expanded={showMore} onClick={() => setMoreOpen(!showMore)} data-testid="vacancy-more-toggle">
-            {showMore ? t('vac.form.moreClose') : t('vac.form.moreOpen')}
-          </button>
-          {!showMore && <span className="sub">{t('vac.form.moreHint')}</span>}
-          {showMore && (
-            <div data-testid="vacancy-more">
+            <TimeField label={t('reg.vac.starts')} value={form.startsAt} onChange={(v) => set('startsAt', v)} />
+            <TimeField label={t('reg.vac.ends')} value={form.endsAt} onChange={(v) => set('endsAt', v)} />
+            <DateField label={t('vac.form.neededFrom')} value={form.startDate || (draftId ? '' : todayKey)} min={todayKey} onChange={(v) => set('startDate', v)} />
+                <SelectField label={t('reg.vac.weeklyOff')} value={form.weeklyOff || DEFAULT_WEEKLY_OFF} onChange={(v) => set('weeklyOff', v)} options={choiceOptions(t, WEEKLY_OFF).map((o) => (o.value === DEFAULT_WEEKLY_OFF ? { ...o, label: t('vac.form.anyDay') } : o))} placeholder={null} />
+              </div>
+          {!draftId && (
+            <>
+              <Chips
+                label={t('reg.vac.interviewType')}
+                value={form.interviewType}
+                onPick={(v) => set('interviewType', v as VacancyForm['interviewType'])}
+                options={[
+                  { value: 'walk_in', label: t('reg.vac.walkIn') },
+                  { value: 'scheduled', label: t('reg.vac.fixedTime') },
+                ]}
+              />
               <div className="fg">
-                {form.business && form.business.branches.length > 0 && (
-                  <SelectField
-                    label={t('reg.vac.branch')}
-                    value={form.branchId}
-                    onChange={(v) => set('branchId', v)}
-                    options={form.business.branches.map((b) => ({ value: b.id, label: `${b.name}${b.locality ? ` · ${b.locality}` : ''}` }))}
-                    placeholder={t('reg.vac.mainOutlet')}
-                  />
-                )}
-                <SelectField label={t('reg.vac.experience')} value={form.experience} onChange={(v) => set('experience', v)} options={choiceOptions(t, EXPERIENCE_NEEDED)} placeholder={t('vac.form.expAny')} />
-                <DateField label={t('reg.vac.startDate')} required={Boolean(draftId)} value={form.startDate || (draftId ? '' : todayKey)} min={todayKey} onChange={(v) => set('startDate', v)} error={err('startDate')} />
-                {!draftId && (
+                <DateField
+                  label={form.interviewType === 'scheduled' ? t('reg.vac.interviewDay') : t('vac.form.interviewDayLater')}
+                  value={form.interviewDate}
+                  min={todayKey}
+                  onChange={(v) => set('interviewDate', v)}
+                  
+                />
+                {form.interviewType === 'scheduled' && (
                   <>
-                    <SelectField
-                      label={t('reg.vac.interviewType')}
-                      value={form.interviewType}
-                      onChange={(v) => set('interviewType', (v || 'walk_in') as VacancyForm['interviewType'])}
-                      options={[
-                        { value: 'walk_in', label: t('reg.vac.walkIn') },
-                        { value: 'scheduled', label: t('reg.vac.fixedTime') },
-                      ]}
-                      placeholder={null}
-                    />
-                    <DateField
-                      label={form.interviewType === 'scheduled' ? t('reg.vac.interviewDay') : t('vac.form.interviewDayLater')}
-                      required={form.interviewType === 'scheduled'}
-                      value={form.interviewDate}
-                      min={todayKey}
-                      onChange={(v) => set('interviewDate', v)}
-                      error={err('interviewDate')}
-                    />
-                    {form.interviewType === 'scheduled' && (
-                      <>
-                        <TimeField label={t('reg.vac.slotFrom')} value={form.slotStart} onChange={(v) => set('slotStart', v)} required error={err('slot')} />
-                        <TimeField label={t('reg.vac.slotTo')} value={form.slotEnd} onChange={(v) => set('slotEnd', v)} required error={err('slot')} />
-                      </>
-                    )}
-                    <TextField label={t('reg.vac.contact')} value={form.contactName} onChange={(v) => set('contactName', v)} />
+                    <TimeField label={t('reg.vac.slotFrom')} value={form.slotStart} onChange={(v) => set('slotStart', v)} />
+                    <TimeField label={t('reg.vac.slotTo')} value={form.slotEnd} onChange={(v) => set('slotEnd', v)} />
                   </>
                 )}
-                <SelectField
-                  label={t('reg.vac.gender')}
-                  value={form.gender}
-                  onChange={(v) => set('gender', v)}
-                  options={[
-                    { value: 'female', label: t('reg.gender.female') },
-                    { value: 'male', label: t('reg.gender.male') },
-                  ]}
-                  placeholder={t('reg.vac.genderAny')}
-                />
-                {form.gender && <TextField label={t('reg.vac.genderReason')} required value={form.genderReason} onChange={(v) => set('genderReason', v)} error={err('genderReason')} />}
-                <TextField label={t('reg.vac.description')} value={form.description} onChange={(v) => set('description', v)} />
               </div>
-              <div className="fld">
-                <span className="reg-label">{t('reg.vac.extras')}</span>
-                <div className="chk">
-                  {VACANCY_EXTRAS.map((x) => {
-                    const on = form.extras.includes(x.value);
-                    return (
-                      <label key={x.value} className={on ? 'on' : ''}>
-                        <input type="checkbox" checked={on} onChange={(e) => set('extras', e.target.checked ? [...form.extras, x.value] : form.extras.filter((v) => v !== x.value))} /> {t(x.label)}
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
+              {form.interviewType === 'scheduled' && <span className="sub">{t('vac.form.slotOrWalkIn')}</span>}
+            </>
+          )}
+          <div className="fld" role="group" aria-label={t('vac.form.gives')}>
+            <span className="reg-label">{t('vac.form.gives')}</span>
+            <div className="vac-chips">
+              {VACANCY_EXTRAS.map((x) => {
+                const on = form.extras.includes(x.value);
+                return (
+                  <button key={x.value} type="button" className={on ? 'vac-chip on' : 'vac-chip'} aria-pressed={on} onClick={() => set('extras', on ? form.extras.filter((v) => v !== x.value) : [...form.extras, x.value])}>
+                    {t(x.label)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="fg">
+            <TextField label={t('reg.vac.jobTitle')} value={form.roleTitle} onChange={(v) => set('roleTitle', v)} />
+            <SelectField label={t('reg.vac.experience')} value={form.experience} onChange={(v) => set('experience', v)} options={choiceOptions(t, EXPERIENCE_NEEDED)} placeholder={t('vac.form.expAny')} />
+            {!draftId && (
+              <TextField
+                label={t('reg.vac.contact')}
+                value={form.contactName}
+                onChange={(v) => set('contactName', v)}
+                hint={form.business?.contactName ? t('vac.form.contactOnRecord', { name: form.business.contactName }) : undefined}
+              />
+            )}
+          </div>
+          <Chips
+            label={t('reg.vac.gender')}
+            value={form.gender}
+            onPick={(v) => set('gender', v)}
+            options={[
+              { value: '', label: t('reg.vac.genderAny') },
+              { value: 'female', label: t('reg.gender.female') },
+              { value: 'male', label: t('reg.gender.male') },
+            ]}
+          />
+          {form.gender && <TextField label={t('reg.vac.genderReason')} required value={form.genderReason} onChange={(v) => set('genderReason', v)} error={err('genderReason')} />}
+          <TextField label={t('reg.vac.description')} value={form.description} onChange={(v) => set('description', v)} />
             </div>
           )}
         </fieldset>
 
-        {form.business && !form.business.canShowCandidates && <div className="warn">{t('reg.vac.unverified')}</div>}
-        {form.business?.canShowCandidates && <div className="warn">{t('reg.vac.verified')}</div>}
         {saveError && (
           <div className="warn" role="alert">
             {saveError}
@@ -522,6 +546,22 @@ function ShiftChips({ shifts, startsAt, endsAt, hasBusiness, oldShift, onPick }:
   );
 }
 
+/** One choice as tap chips. */
+function Chips({ label, value, options, onPick }: { label: string; value: string; options: { value: string; label: string }[]; onPick: (value: string) => void }) {
+  return (
+    <div className="fld reg-full" role="group" aria-label={label}>
+      <span className="reg-label">{label}</span>
+      <div className="vac-chips">
+        {options.map((o) => (
+          <button key={o.value} type="button" className={o.value === value ? 'vac-chip on' : 'vac-chip'} aria-pressed={o.value === value} onClick={() => onPick(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TimeField({ label, value, onChange, required, error }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; error?: string }) {
   return (
     <TextField label={label} type="time" value={value} onChange={onChange} required={required} error={error} />
@@ -574,52 +614,11 @@ function BusinessPicker({ value, onChange, error, locked }: { value: BusinessHit
 }
 
 /**
- * Owner, 21 Dec 2026 ("The business is not verified, but I want to add vacancies… fix this"): the vacancy the
- * agent saved is open at once (BUSINESS_QUICK_ONBOARDING on), so the agent sees the saved vacancy, not a
- * confirmation step. Candidates still wait for a verified business, and an unusual one for the Team Lead.
- */
-function SavedVacancy({ vacancy, businessName, canShowCandidates, onAddAnother, onClose }: { onClose?: () => void; vacancy: Saved; businessName: string; canShowCandidates: boolean; onAddAnother?: () => void }) {
-  const t = useT();
-  const home = usePortalHome();
-  const waitsForCheck = vacancy.status === 'pending_tl_check';
-  return (
-    <div className="reg" data-testid="vacancy-saved">
-      <TopBar icon="vacancies" iconTone="gold" title={t('vac.saved.title')} />
-      <div className="ok" role="status">
-        ✓ {t('reg.vac.saved', { code: vacancy.code, business: businessName })}
-      </div>
-      <Card>
-        {waitsForCheck ? (
-          <div className="warn" role="status">{t('vac.saved.waitsForCheck')}</div>
-        ) : (
-          <div className="ok" role="status">✓ {t(canShowCandidates ? 'vac.saved.openMatching' : 'vac.saved.openWaitVerify')}</div>
-        )}
-        {vacancy.belowLegalMinimum && <p className="muted">{t('vac.saved.belowMinimum')}</p>}
-        <div className="reg-actions" style={{ marginTop: 14 }}>
-          {onAddAnother && (
-            <Button variant="secondary" onClick={onAddAnother}>
-              {t('vac.saved.addAnother')}
-            </Button>
-          )}
-          {onClose ? (
-            <Button variant="primary" onClick={onClose}>{t('wa.regPanel.closeBtn')}</Button>
-          ) : (
-            <ButtonLink variant="primary" to={home}>
-              {t('reg.backHome')}
-            </ButtonLink>
-          )}
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-/**
  * Owner confirms the vacancy: the agent sends a code to the business's
  * contact person and types what they read out (method code_on_call), or
  * sends a 48-hour link instead (vacancy confirmation endpoints).
  */
-function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, details }: { vacancy: Saved; businessId?: string; businessName: string; canShowCandidates: boolean; details: string }) {
+function ConfirmVacancy({ preAccepted, vacancy, businessId, businessName, canShowCandidates, details }: { preAccepted: boolean; vacancy: Saved; businessId?: string; businessName: string; canShowCandidates: boolean; details: string }) {
   const t = useT();
   const home = usePortalHome();
   const toast = useToast();
@@ -635,7 +634,8 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
   const [linkSent, setLinkSent] = useState<{ expiresAt: string; sentToLast4: string; sentToPhone?: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // 1 Dec (owner): below the legal minimum, the owner agrees on the call before the code confirms.
-  const [acceptBelow, setAcceptBelow] = useState(false);
+  // 28 Dec: already ticked once on the form, so it comes ticked and never holds the confirmation up.
+  const [acceptBelow, setAcceptBelow] = useState(preAccepted);
   const needsAccept = vacancy.belowLegalMinimum === true;
   const [nowMs, setNowMs] = useState(() => clock().getTime());
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { waitsForBusinessCheck } from '../business/business-candidate-access';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { verificationView } from '../business/business-verification-view';
@@ -85,7 +86,7 @@ export class BusinessChecksService {
     const businessWhere: Prisma.BusinessWhereInput = {
       AND: [{ anonymisedAt: null, verificationStatus: 'pending_tl_check' }, ...(scope.business ? [scope.business] : [])],
     };
-    const businesses = await this.prisma.business.findMany({
+    const inCheck = await this.prisma.business.findMany({
       where: businessWhere,
       orderBy: [{ autoCheckedAt: 'asc' }, { createdAt: 'asc' }],
       include: {
@@ -97,6 +98,8 @@ export class BusinessChecksService {
         visitAssignments: { where: { status: { in: ['pending', 'assigned', 'done'] } }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, purpose: true, status: true } },
       },
     });
+    // 27 Dec 2026: with the business check off only a possible ban match still waits for a person.
+    const businesses = inCheck.filter(waitsForBusinessCheck);
     const decidableIds = scope.decidable
       ? new Set((await this.prisma.business.findMany({ where: { AND: [businessWhere, scope.decidable] }, select: { id: true } })).map((b) => b.id))
       : null;

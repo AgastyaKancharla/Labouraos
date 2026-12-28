@@ -9,6 +9,10 @@ import { FollowUpService } from '../follow-up/follow-up.service';
 import { MapsLinkService } from '../maps-link/maps-link.service';
 import { AppShopCheckService } from './app-shop-check.service';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 jest.setTimeout(120000);
 
 const API = '/customer-api/v1';
@@ -207,4 +211,27 @@ describe('Laboura app: shop check (API and database)', () => {
     });
     return app.get(FollowUpService).completeTask(task!.id, { callRecordId: call.id, answer: value, notes } as never, agentId);
   }
+
+  describe('with the business check off (the default)', () => {
+    beforeAll(() => { process.env.BUSINESS_CHECK_REQUIRED = 'off'; });
+    afterAll(() => { process.env.BUSINESS_CHECK_REQUIRED = 'on'; });
+
+    it('nothing given is never "done": photo, then proof, then done, and no staff member gets a task', async () => {
+      const o = await owner();
+      expect(await state(o)).toMatchObject({ state: 'photo', hasPhoto: false, proof: null, holds: false, asked: false });
+      expect((await send(o, { placeId: `off-${stamp}`, ...at(2000) }).expect((r) => expect([200, 201]).toContain(r.status))).body).toMatchObject({ state: 'proof', hasPhoto: true });
+      expect((await business(o)).appCheckReason).toBe('too_far');
+      expect((await prove(o, { kind: 'trade_licence', number: `TL${stamp}9` })).body).toMatchObject({ state: 'done', proof: { kind: 'trade_licence' } });
+      expect(await tasks(o)).toHaveLength(0);
+    });
+
+    it('not on Google Maps: the photo is enough; a call comes only when he asks for it', async () => {
+      const o = await owner();
+      expect((await send(o, { noPlace: 'true', ...at(0) })).body).toMatchObject({ state: 'proof', hasPhoto: true });
+      expect(await tasks(o)).toHaveLength(0);
+      expect((await http().post(`${path(o)}/call`).set('Authorization', o.bearer)).body.state).toBe('call');
+      expect(await tasks(o)).toHaveLength(1);
+      expect((await prove(o, { kind: 'trade_licence', number: `TL${stamp}8` })).body.state).toBe('done');
+    });
+  });
 });

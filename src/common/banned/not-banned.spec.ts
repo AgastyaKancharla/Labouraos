@@ -126,7 +126,6 @@ const REVIEWED_WITHOUT_HELPER = new Set<string>([
   'modules/vacancy/matching.service.ts',
   'modules/vacancy/vacancy.service.ts',
   'modules/whatsapp-inbox/agent-waiting.ts',
-  'modules/whatsapp-inbox/lead-assignment.ts',
   'modules/whatsapp-inbox/lead-call.service.ts',
   'modules/whatsapp-inbox/whatsapp-retention.ts',
   'scripts/clear-test-data.ts',

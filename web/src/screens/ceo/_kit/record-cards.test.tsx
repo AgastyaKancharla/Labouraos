@@ -3,8 +3,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from '../JobSeekers';
-import BusinessesList from '../C-Businesses';
+import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
+import BusinessesList from '../C-Businesses/LegacyBusinesses';
 import VacanciesList from '../C-Vacancies';
 
 /** Owner, 20 Dec 2026: Businesses, Job seekers and Vacancies open as cards with a details panel; Table is one click away. */
