@@ -210,6 +210,12 @@ export async function ownAgentsOf(prisma: PrismaService, subjectType: string | n
   return [];
 }
 
+/**
+ * Only calls (answered or dialled) from this moment count for who a chat belongs to (owner, 28 Dec 2026: all old leads and
+ * chats are parked as one cold list on the holding account). An older call never moves a chat.
+ */
+export const CHAT_FOLLOWS_CALLS_FROM = new Date('2026-12-28T00:00:00+05:30');
+
 /** What the "all chats to" switch needs to know about a chat to tell who already handles the person. */
 export interface ChatHolderInput {
   id: string;
@@ -229,7 +235,7 @@ export interface ChatHolderInput {
  *   3. who most recently dialled the number without an answer (owner, 24 Dec), else
  *   4. who already holds the chat with reason own_agent, else
  *   5. who owns the person's profile (job seeker's assigned agent, business's account agent) (owner, 23 Dec).
- * Calls are matched by the number or by the record the chat is linked to. Calls by anyone else (CEO, Team Lead, owner account,
+ * Only calls from CHAT_FOLLOWS_CALLS_FROM count. Calls are matched by the number or by the record the chat is linked to. Calls by anyone else (CEO, Team Lead, owner account,
  * inactive) and unanswered incoming calls are ignored. Open call-back (missed-call) tasks do NOT count (owner, 23 Dec 10:04).
  * A chat with nobody handling the person is left out of the map.
  */
@@ -303,7 +309,7 @@ async function agentCalls(prisma: PrismaService, chats: ChatHolderInput[], staff
   };
   for (const where of wheres) {
     const rows = await prisma.callRecord.findMany({
-      where: { AND: [where, { staffId: { in: staffIds } }, { OR: [{ direction: 'outbound' }, { direction: 'inbound', answered: true }] }] },
+      where: { AND: [where, { createdAt: { gte: CHAT_FOLLOWS_CALLS_FROM } }, { staffId: { in: staffIds } }, { OR: [{ direction: 'outbound' }, { direction: 'inbound', answered: true }] }] },
       select: { staffId: true, createdAt: true, answered: true, customerPhoneHash: true, subjectType: true, subjectId: true },
     });
     for (const r of rows) {

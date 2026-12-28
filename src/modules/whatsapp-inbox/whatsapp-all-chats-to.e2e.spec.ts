@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { CHAT_FOLLOWS_CALLS_FROM } from './lead-assignment';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
 import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 
@@ -275,13 +276,13 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
       expect(await prisma.whatsAppMessage.count({ where: { conversationId: { in: [mine.id, other.id] } } })).toBe(0);
     });
 
-    async function dialled(by: S, ten: string | null, options: { minutesAgo?: number; direction?: string; answered?: boolean; subject?: { type: string; id: string } } = {}) {
+    async function dialled(by: S, ten: string | null, options: { minutesAgo?: number; direction?: string; answered?: boolean; at?: Date; subject?: { type: string; id: string } } = {}) {
       n += 1;
       const row = await prisma.callRecord.create({
         data: {
           code: `CL-AC-${stamp}-${n}`, provider: 'mock', providerCallId: `ac-dial-${stamp}-${n}`, direction: options.direction ?? 'outbound', staffId: by.id,
           subjectType: options.subject?.type ?? null, subjectId: options.subject?.id ?? null, providerStatus: 'initiated', answered: options.answered ?? false,
-          customerPhoneHash: ten ? phoneProofHash(`+91${ten}`) : null, createdAt: new Date(Date.now() - (options.minutesAgo ?? 5) * 60_000),
+          customerPhoneHash: ten ? phoneProofHash(`+91${ten}`) : null, createdAt: options.at ?? new Date(Date.now() - (options.minutesAgo ?? 5) * 60_000),
         },
       });
       callRecordIds.push(row.id);
@@ -323,7 +324,7 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
     it('the latest caller wins, over an earlier caller, an own_agent chat and the profile owner', async () => {
       const ten = phoneOf();
       const seekerId = await seeker(holderA.id, ten);
-      await dialled(holderA, ten, { minutesAgo: 24 * 60 });
+      await dialled(holderA, ten, { minutesAgo: 120 });
       const id = await chat(holderA, 'own_agent', { phone: `+91${ten}`, subject: { type: 'job_seeker', id: seekerId } });
       await inbox.sweep(new Date());
       expect(await holderOf(id)).toBe(holderA.id);
@@ -381,6 +382,19 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
       const id = await chat(holderB, 'manual', { phone: `+91${ten}`, assignedAt: new Date(Date.now() + 60_000) });
       await inbox.sweep(new Date());
       expect(await holderOf(id)).toBe(holderB.id);
+    });
+
+    it('a call made before the start date (28 Dec 2026, IST) does not move a chat', async () => {
+      const [ten1, ten2] = [phoneOf(), phoneOf()];
+      const before = new Date(CHAT_FOLLOWS_CALLS_FROM.getTime() - 60_000);
+      await dialled(holderA, ten1, { at: before });
+      await dialled(holderA, ten2, { at: before, answered: true, direction: 'inbound' });
+      const ids = [await chat(owner1, 'manual', { phone: `+91${ten1}` }), await chat(owner1, 'manual', { phone: `+91${ten2}` })];
+      await inbox.sweep(new Date());
+      for (const id of ids) {
+        expect(await holderOf(id)).toBe(owner1.id);
+        expect((await inboundFrom(id)).assignedStaffId).toBe(owner1.id);
+      }
     });
 
     it('with the switch off nothing of this applies: chats stay where they are', async () => {
