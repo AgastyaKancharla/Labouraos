@@ -1,6 +1,9 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useContext } from 'react';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthProvider';
 import { LoadingState } from '@/components';
+import { AppError } from '@/components/AppError';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import type { V2Route } from '@/v2/artboards';
@@ -9,6 +12,13 @@ import { LIVE_SCREENS, PUBLIC_SCREENS } from '@/v2/live/liveScreens';
 import NotYet from '@/v2/live/NotYet';
 import { V2_ALL, v2Href } from '@/v2/nav';
 import { isV2Route, V2_REGISTRY } from '@/v2/registry';
+
+/** One page that breaks stays one page: the rest of the app is there, and the answers it broke on are asked for again. */
+export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+  const client = useContext(QueryClientContext);
+  const fresh = () => void client?.resetQueries();
+  return <AppError retry={() => { fresh(); void retry(); }} home={() => { fresh(); router.replace(routes.start); }} help={() => router.push(v2Href('X2Help'))} />;
+}
 
 /**
  * One address for every remade screen: `/v2/J2Home?state=Verified`. The name picks the screen; the

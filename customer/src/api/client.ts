@@ -95,6 +95,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     outer?.addEventListener('abort', onOuterAbort);
 
     let response: Response;
+    let text: string;
     try {
       response = await doFetch(buildUrl(config.baseUrl, path, query), {
         method,
@@ -102,6 +103,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
         signal: controller.signal,
       });
+      // Read before the clock stops: an answer that starts and then stands still is given up too.
+      text = await response.text();
     } catch (err) {
       if (outer?.aborted) throw err;
       // Only a real connection problem is "no internet". Anything else (the request could not even be
@@ -117,7 +120,6 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       outer?.removeEventListener('abort', onOuterAbort);
     }
 
-    const text = await response.text().catch(() => '');
     let parsed: unknown = undefined;
     if (text) {
       try {
@@ -137,6 +139,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       }
       throw error;
     }
+    // A page of another program (a proxy, a maintenance page) or nothing at all, with 200, is not an answer of Laboura's server.
+    if (typeof parsed === 'string' || (parsed === undefined && method === 'GET')) throw new ApiError({ status: 502, messages: ['Not an answer of the server'], body: parsed });
     announceTestMode(parsed);
     return parsed as T;
   }

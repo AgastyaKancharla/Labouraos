@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
+import { queryKeys } from '@/api/queryClient';
 import { isApiError } from '@/api/errors';
 import { shopCheckKey, type ShopCheck, type ShopPlace, type ShopPlaceChoice } from '@/api/shopCheck';
 import { readPin } from '@/device/location';
@@ -102,8 +103,15 @@ export function ShopCheckSteps({ profileId, onDone }: { profileId: string; onDon
   const payOn = usePaySwitch() === 'on';
   /** Waiting for the call, he may still show the shop himself: the server takes the photo either way. */
   const [again, setAgain] = useState(false);
-  if (!data) return check.isError ? <ErrorBody error={check.error} onRetry={() => void check.refetch()} /> : <LoadingBody />;
-  if (data.state === 'done') {
+  const api = useCustomerApi();
+  const config = useQuery({ queryKey: queryKeys.config, queryFn: () => api.config(), staleTime: 10 * 60_000 });
+  // Switched off, or the switches could not be read: the check is never asked for, so this must not wait for it.
+  const off = config.data !== undefined && config.data.appInterviews !== true;
+  if (!data && !off) {
+    const failed = config.data === undefined && config.isError ? config : check.isError ? check : null;
+    return failed ? <ErrorBody error={failed.error} onRetry={() => void failed.refetch()} /> : <LoadingBody />;
+  }
+  if (data?.state === 'done') {
     return (
       <>
         <BigIcon bg={C.green100} d={ic.check} color={C.green} />
@@ -112,7 +120,7 @@ export function ShopCheckSteps({ profileId, onDone }: { profileId: string; onDon
       </>
     );
   }
-  if (data.state === 'failed' || data.state === 'blocked') {
+  if (!data || data.state === 'failed' || data.state === 'blocked') {
     return (
       <>
         <Note tone="warn"><Txt v="note" color={NOTE_FG.warn} testID="shop-stopped">This cannot be done here now. Talk to Laboura in Help.</Txt></Note>

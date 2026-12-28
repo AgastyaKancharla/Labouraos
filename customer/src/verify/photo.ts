@@ -24,7 +24,8 @@ export type PhotoKind = 'selfie' | 'card';
 
 export async function preparePhoto(shotUri: string, kind: PhotoKind): Promise<PhotoFile> {
   try {
-    let image = await ImageManipulator.manipulate(shotUri).renderAsync();
+    // The phone makes it small while it opens it: a 12 to 50 megapixel picture opened whole can take all the memory of a cheap phone.
+    let image = await ImageManipulator.manipulate(shotUri, kind === 'card' ? { maxWidth: CARD_LONGEST_SIDE, maxHeight: CARD_LONGEST_SIDE } : { maxWidth: SELFIE_WIDTH }).renderAsync();
     const { width, height } = image;
     if (kind === 'card') {
       if (Math.min(width, height) < CARD_SHORTEST_SIDE) throw new Error('PHOTO_TOO_SMALL');

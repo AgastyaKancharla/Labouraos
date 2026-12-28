@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, StyleSheet, View } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
 import { Banner, Button, Card, Text } from '@/components';
 import { useI18n } from '@/i18n';
 import { colors, radius } from '@/theme';
 import { discardPhoto, preparePhoto, type PhotoKind } from './photo';
 import type { PhotoFile } from './types';
+import { useCameraAllowed } from './useCameraAllowed';
 
 interface Props {
   kind: PhotoKind;
@@ -25,7 +26,7 @@ interface Props {
  */
 export function LiveCapture({ kind, tips, takeLabel, savingLabel, onCapture, testID }: Props) {
   const { t } = useI18n();
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission] = useCameraAllowed();
   const camera = useRef<CameraView>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -39,7 +40,15 @@ export function LiveCapture({ kind, tips, takeLabel, savingLabel, onCapture, tes
   useEffect(() => {
     shown.current = preview?.uri ?? null;
   }, [preview]);
-  useEffect(() => () => discardPhoto(shown.current), []);
+  /** The page was left while a photo was being made ready: that photo is not kept on the phone either. */
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      discardPhoto(shown.current);
+    };
+  }, []);
   const dropPreview = () => {
     discardPhoto(preview?.uri);
     setPreview(null);
@@ -69,7 +78,9 @@ export function LiveCapture({ kind, tips, takeLabel, savingLabel, onCapture, tes
     try {
       // No EXIF from the camera; preparePhoto saves a fresh JPEG anyway.
       const shot = await camera.current.takePictureAsync({ quality: 0.9, exif: false, shutterSound: false });
-      setPreview(await preparePhoto(shot.uri, kind));
+      const ready = await preparePhoto(shot.uri, kind);
+      if (left.current) discardPhoto(ready.uri);
+      else setPreview(ready);
     } catch {
       setTakeFailed(true);
     } finally {

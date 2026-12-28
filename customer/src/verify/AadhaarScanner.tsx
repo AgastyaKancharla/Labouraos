@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Linking, Platform, Pressable, StyleSheet, useWindowDimensions, Vibration, View } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
 import { useI18n } from '@/i18n';
 import { t2 } from '@/v2/i18n';
 import { Pic, type PicName } from '@/v2/pictures';
 import { Btn, C, Card, Col, Grid, Icon, ic, Note, NOTE_FG, Side, Txt } from '@/v2/ui';
 import { AadhaarDrawing } from './AadhaarDrawing';
+import { useCameraAllowed } from './useCameraAllowed';
 
 /** The zoom is a share of the phone's own maximum (0 to 1). Phones cannot focus close up, so we start a little zoomed. */
 const ZOOM_START = 0.2;
@@ -63,7 +64,7 @@ const plain = ({ testID, children, footer }: ScanFrame) => (
  */
 export function AadhaarScanner({ onText, onCancel, onOtherId, frame = plain }: Props) {
   const { t } = useI18n();
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission] = useCameraAllowed();
   const [started, setStarted] = useState(false);
   const back = <Btn label={t('camera.back')} variant="line" onPress={onCancel} testID="qr-back" />;
 

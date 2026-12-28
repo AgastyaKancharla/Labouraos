@@ -60,7 +60,7 @@ export async function askPermission(): Promise<PermissionState> {
  * Never throws: a phone that cannot get a token (no Google Play services,
  * Expo Go, no project id yet) is reported without one.
  */
-export async function registerDevice(api: PushApi, permission?: PermissionState, tokenOverride?: string | null): Promise<string | null> {
+export async function registerDevice(api: PushApi, permission?: PermissionState, tokenOverride?: string | null, devicePushToken?: Notifications.DevicePushToken): Promise<string | null> {
   if (Platform.OS === 'web') return null;
   try {
     const state = permission ?? (await currentPermission());
@@ -68,7 +68,7 @@ export async function registerDevice(api: PushApi, permission?: PermissionState,
     if (state === 'granted' && token === null) {
       const projectId = easProjectId();
       if (projectId) {
-        token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+        token = (await Notifications.getExpoPushTokenAsync({ projectId, ...(devicePushToken ? { devicePushToken } : {}) })).data;
       }
     }
     const device = await deviceInfo();

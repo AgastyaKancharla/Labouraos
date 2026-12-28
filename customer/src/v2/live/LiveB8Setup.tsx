@@ -95,7 +95,9 @@ export default function LiveB8Setup() {
   const shop = useShopCheck(profileId);
   // Kept on this phone while it is being typed, so going to Help or answering a call loses nothing.
   const [typed, setTyped, draftReady] = useDraft<TypedVacancy>('vacancy_v2', emptyTyped());
-  const { trade, fields } = typed;
+  const { trade } = typed;
+  // A form saved by an older version of the app has not every answer of this one.
+  const fields: VacancyFields = { ...emptyFields(), ...typed.fields };
   const setTrade = (name: string) => setTyped((x) => ({ ...x, trade: name }));
   const [tradeQ, setTradeQ] = useState('');
   const [tries, setTries] = useState(0);
@@ -301,7 +303,7 @@ export default function LiveB8Setup() {
     const given = shop.data?.proof ?? null;
     return (
       <Screen testID="b8-setup" header={<Header back onBack={() => nav.back()} kicker="Business" title="Business proof" sub="With this we know that your business is real." right={help} />}>
-        {!shop.data ? <LoadingBody /> : given || shop.data.state === 'done' ? (
+        {!shop.data ? (mine.error ? <ErrorBody error={mine.error} onRetry={mine.retry} /> : <ShopCheckSteps profileId={profileId} />) : given || shop.data.state === 'done' ? (
           <>
             <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID="proof-done">{given ? t2('{paper}: we have it. Thank you.', { paper: paperName(given.kind) }) : 'Your business is confirmed.'}</Txt></Note>
             <Btn label="Go to Home" onPress={() => nav.replace('B2Home')} testID="proof-home" />

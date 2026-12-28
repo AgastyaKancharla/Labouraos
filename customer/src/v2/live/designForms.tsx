@@ -1,8 +1,8 @@
 import { AadhaarScanner } from '@/verify/AadhaarScanner';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, PixelRatio, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { apiBaseUrl } from '@/api/config';
@@ -18,10 +18,12 @@ import { stepErrorText } from '@/verify/errors';
 import { OTHER_IDS, formatDob } from '@/verify/IdCheckPanel';
 import { LegalBox } from '@/verify/LegalBox';
 import { ConsentNotice, PermissionTick, useReadGate } from './consentParts';
+import { openUrl } from '@/screens/shared/useSupport';
 import { discardPhoto, preparePhoto, type PhotoKind } from '@/verify/photo';
 import { isCodeExpired, openWithoutCode, PAGE_PASS_REQUEST_ID, receiptUrl } from '@/verify/stepsApi';
 import { useStepsApi } from '@/verify/StepsApiProvider';
 import type { AadhaarQrResult, OtherIdResult, OtherIdType, PhotoFile, RegistrationOpen, RegistrationStep } from '@/verify/types';
+import { useCameraAllowed } from '@/verify/useCameraAllowed';
 import { useRun } from '@/verify/useRun';
 import { asTyped, t2, tallScript } from '../i18n';
 import { formatDateKey, formatDayIst, formatStampIst } from '../i18n/format';
@@ -109,11 +111,11 @@ interface PictureTileProps {
 /** `.pick` with a name to find it by: a square picture choice. */
 export function PictureTile({ label, d = '', pic, note = null, on = false, onPress, testID }: PictureTileProps) {
   // Three tiles share the line: a long word gets smaller letters, so that it does not break in the middle.
-  const small = t2(label).split(/[\s/]+/).some((word) => word.length > 11);
+  const longest = Math.max(...t2(label).split(/[\s/]+/).map((word) => word.length)) * Math.max(1, PixelRatio.getFontScale());
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.pick, on ? styles.pickOn : null]} testID={testID}>
       <Pic name={pic ?? TILE_OF_PATH.get(d) ?? 'work'} size={44} />
-      <Txt v="tiny" w={on ? 700 : 600} center color={on ? C.blue : C.navy} size={small ? 12 : 13.5} style={tall(18) ?? { lineHeight: 18 }}>
+      <Txt v="tiny" w={on ? 700 : 600} center color={on ? C.blue : C.navy} size={longest > 13.5 ? 10.5 : longest > 11 ? 12 : 13.5} style={tall(18) ?? { lineHeight: 18 }}>
         {label}
       </Txt>
       {note ? (
@@ -1146,7 +1148,7 @@ interface CapturePageProps {
 function CapturePage({ kind, title, place, hint, takeLabel, savingLabel, onCapture, error, more, stepID, testID, children }: CapturePageProps) {
   const { t } = useI18n();
   const box = useCameraBox(false);
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission] = useCameraAllowed();
   const camera = useRef<CameraView>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -1160,7 +1162,15 @@ function CapturePage({ kind, title, place, hint, takeLabel, savingLabel, onCaptu
   useEffect(() => {
     shown.current = preview?.uri ?? null;
   }, [preview]);
-  useEffect(() => () => discardPhoto(shown.current), []);
+  /** The page was left while a photo was being made ready: that photo is not kept on the phone either. */
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      discardPhoto(shown.current);
+    };
+  }, []);
   const dropPreview = () => {
     discardPhoto(preview?.uri);
     setPreview(null);
@@ -1194,7 +1204,9 @@ function CapturePage({ kind, title, place, hint, takeLabel, savingLabel, onCaptu
     try {
       // No EXIF from the camera; preparePhoto saves a fresh JPEG anyway.
       const shot = await camera.current.takePictureAsync({ quality: 0.9, exif: false, shutterSound: false });
-      setPreview(await preparePhoto(shot.uri, kind));
+      const ready = await preparePhoto(shot.uri, kind);
+      if (left.current) discardPhoto(ready.uri);
+      else setPreview(ready);
     } catch {
       setTakeFailed(true);
     } finally {
@@ -1827,7 +1839,7 @@ function PaidPage({ status, onBackToPay, onIdCheck, onFinished }: { status: Regi
           <Card gap={0}>
             {p.confirmedAt ? <DL k={t('paid.confirmedBy')} v={formatStampIst(p.confirmedAt)} last={!p.guaranteeEndsAt} /> : null}
             {p.guaranteeEndsAt ? <DL k={t('paid.daysEnd')} v={formatDayIst(p.guaranteeEndsAt)} last /> : null}
-            {receipt ? <Btn label={t('paid.viewReceipt')} variant="line" onPress={() => void Linking.openURL(receipt)} style={{ marginTop: 10 }} testID="reg-paid-receipt" /> : null}
+            {receipt ? <Btn label={t('paid.viewReceipt')} variant="line" onPress={() => openUrl(receipt)} style={{ marginTop: 10 }} testID="reg-paid-receipt" /> : null}
           </Card>
         ) : null}
       </StepPage>

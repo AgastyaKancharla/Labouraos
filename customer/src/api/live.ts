@@ -28,7 +28,7 @@ import type { ChatPage, MyPermission , BusinessInterview,
 import type { SessionStore } from '@/auth/session';
 import type { ApiClient } from './client';
 import type { CustomerApi } from './customerApi';
-import { isApiError } from './errors';
+import { isApiError, networkError } from './errors';
 import { liveInterestApi } from './interest';
 import { liveMeetingsApi } from './meetings';
 import { liveShopCheckApi } from './shopCheck';
@@ -575,23 +575,34 @@ export function toCallbackRequests(w: unknown): CallbackRequestItem[] {
 
 // ------------------------------------------------------------ refresh
 
-/** POST /auth/refresh with the saved refresh token; true when new tokens are stored. */
+const REFRESH_TIMEOUT_MS = 20_000;
+
+/**
+ * POST /auth/refresh with the saved refresh token; true when new tokens are stored, false when the server says the
+ * sign-in is over. No signal, or a server that is down, throws: the person stays signed in and tries again.
+ */
 export async function refreshSession(baseUrl: string, store: SessionStore, fetchImpl: typeof fetch = (...a) => fetch(...a)): Promise<boolean> {
   const refreshToken = store.session()?.refreshToken;
   if (!refreshToken) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
   try {
     const response = await fetchImpl(`${baseUrl}/auth/refresh`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Laboura-Installation': await installationId() },
       body: JSON.stringify({ refreshToken }),
+      signal: controller.signal,
     });
-    if (!response.ok) return false;
+    if (response.status === 400 || response.status === 401 || response.status === 403) return false;
+    if (!response.ok) throw networkError();
     const body = JSON.parse(await response.text()) as WireSession;
-    if (!body.accessToken) return false;
+    if (!body.accessToken) throw networkError();
     await store.start(body.accessToken, body.refreshToken ?? refreshToken);
     return true;
   } catch {
-    return false;
+    throw networkError();
+  } finally {
+    clearTimeout(timer);
   }
 }
 

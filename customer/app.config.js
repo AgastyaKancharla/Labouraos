@@ -112,7 +112,8 @@ module.exports = () => ({
     ['expo-secure-store', { faceIDPermission: false }],
     'expo-font',
     'expo-web-browser',
-    ['expo-location', { locationWhenInUsePermission: LOCATION_REASON }],
+    // Only while the app is open: the "Always" and motion texts iPhone would otherwise carry are left out.
+    ['expo-location', { locationWhenInUsePermission: LOCATION_REASON, locationAlwaysAndWhenInUsePermission: false, locationAlwaysPermission: false, motionUsagePermission: false, locationFullAccuracyPermission: false }],
     // Native verification steps (21 Nov): live camera only, never the gallery or the microphone.
     ['expo-camera', { cameraPermission: CAMERA_REASON, microphonePermission: false, recordAudioAndroid: false }],
     // Push (Agent C, customer/src/push/): small icon tint and the default Android channel.

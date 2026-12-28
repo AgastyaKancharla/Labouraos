@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Linking } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import type { ProfileKind } from '@/api/types';
@@ -80,7 +79,7 @@ export default function LiveX4Privacy() {
       <Card>
         <Txt v="h2">Read in full</Txt>
         <List flat>
-          <Li title="Privacy policy" sub="On Laboura's website. It opens in your browser." chevron last onPress={() => void Linking.openURL(PRIVACY_URL)} testID="x4-privacy-open" />
+          <Li title="Privacy policy" sub="On Laboura's website. It opens in your browser." chevron last onPress={() => openUrl(PRIVACY_URL)} testID="x4-privacy-open" />
         </List>
       </Card>
 

@@ -56,6 +56,7 @@ export function PushBridge({ api = defaultPushApi(), storage = secureStorage, ma
   const queryClient = useQueryClient();
   const [prompt, setPrompt] = useState(false);
   const handled = useRef(new Set<string>());
+  const lastToken = useRef<unknown>(null);
   const ready = Boolean(account && numberReady(account)) && Platform.OS !== 'web';
   const profileIds = account?.profiles.map((p) => p.id).join(',') ?? '';
 
@@ -104,8 +105,11 @@ export function PushBridge({ api = defaultPushApi(), storage = secureStorage, ma
       void queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY });
     });
     const tapped = Notifications.addNotificationResponseReceivedListener(openFromNotification);
-    const tokenChanged = Notifications.addPushTokenListener(() => {
-      void registerDevice(api, 'granted');
+    // Reading the phone's token sends this event too: the token that came is used, never read again, or it would go round without end.
+    const tokenChanged = Notifications.addPushTokenListener((token) => {
+      if (lastToken.current === token.data) return;
+      lastToken.current = token.data;
+      void registerDevice(api, 'granted', null, token);
     });
     // The tap that opened the app from closed.
     void Notifications.getLastNotificationResponseAsync()
