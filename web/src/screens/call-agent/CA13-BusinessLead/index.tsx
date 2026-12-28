@@ -42,9 +42,11 @@ import {
 } from '../_registration/options';
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
 import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, distanceText, nearestArea } from '../_registration/nearestArea';
+import { DraftsChip } from '../_registration/DraftsChip';
+import { useResumeKey } from '../_registration/useResumeKey';
 import { useDraft } from '../_registration/useDraft';
 import { useRegistrationHost } from '../_registration/RegistrationHost';
-import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
+import { initialMobileState, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import {
@@ -67,6 +69,10 @@ import {
  * agreement link goes to the contact person and the status panel opens (CA13b).
  */
 export default function RegisterBusiness() {
+  return <RegisterBusinessForm key={useResumeKey()} />;
+}
+
+function RegisterBusinessForm() {
   const t = useT();
   const host = useRegistrationHost();
   const scriptTerms = useScriptTerms();
@@ -74,19 +80,13 @@ export default function RegisterBusiness() {
   const navigate = useNavigate();
   const todayKey = istDateKey(useNow());
   const trades = useTrades();
-  // Owner, 17 Dec 2026: New registration opens an empty form; a waiting draft opens only with Resume.
-  const otherDraftExists = useOtherServerDraft('business');
-  const [form, setForm, draft] = useDraft<BusinessForm>('business', EMPTY_BUSINESS, { newUnlessResumed: true, otherDraftExists });
+  // Every form is its own draft (owner, 28 Dec 2026); an old one opens only with Resume.
+  const [form, setForm, draft] = useDraft<BusinessForm>('business', EMPTY_BUSINESS);
   // 21 Nov (rev 204): in the call agent console the form is also saved on the server (Resume / Discard
   // banner); a resumed draft whose number was checked by OTP opens with it still checked.
   const { session: authSession } = useAuth();
   const [mobile, setMobile] = useState<MobileState>(() => initialMobileState('business', authSession?.staff.id, form.mobile));
-  const serverDraft = useServerDraftSync('business', form, mobile, form.boardName || form.contactName, {
-    disabled: draft.beside || draft.undecided,
-    createFirst: draft.createFirst,
-    onCreated: draft.markOwned,
-    onExists: draft.moveBeside,
-  });
+  const serverDraft = useServerDraftSync('business', draft, mobile);
   const [branchMobiles, setBranchMobiles] = useState<MobileState[]>(() => form.branches.map((b) => ({ mobile: b.mobile, requestId: null, verifiedAt: null })));
   // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the call agent who follows this business up (and may pick a field agent for the shop visit).
   const senior = useIsSeniorPortal();
@@ -147,8 +147,7 @@ export default function RegisterBusiness() {
       return created;
     },
     onSuccess: (created) => {
-      draft.clear();
-      if (!draft.beside) serverDraft.forget();
+      serverDraft.forget(draft.clear());
       // Inside the WhatsApp side panel: tell the host, stay on the chat.
       if (host) {
         host.onSaved({ kind: 'business', id: created.id, code: created.code });
@@ -221,10 +220,9 @@ export default function RegisterBusiness() {
 
   return (
     <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'}>
-      <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} subtitle={t('reg.biz.subtitle')} />
+      <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} actions={host?.embedded ? undefined : <DraftsChip current={draft.id} />} subtitle={t('reg.biz.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
-        draft.discard();
-        if (!draft.beside) serverDraft.forget(EMPTY_BUSINESS);
+        serverDraft.forget(draft.discard());
         setMobile({ mobile: '', requestId: null, verifiedAt: null });
         setBranchMobiles([]);
       }} />

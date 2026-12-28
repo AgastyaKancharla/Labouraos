@@ -4,10 +4,10 @@ import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { HOME_COUNTS, PEOPLE_COUNTS, CALL_COUNTS } from '../../../i18n/tileWords';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import BusinessesList from '../C-Businesses';
+import BusinessesList from '../C-Businesses/LegacyBusinesses';
 import CallCenter from '../C-CallCenter';
 import FieldOps from '../C-FieldOps';
-import JobSeekersList from '../JobSeekers';
+import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
 import CommandCenter from '../Main';
 
 /**

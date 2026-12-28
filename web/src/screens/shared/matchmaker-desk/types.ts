@@ -1,0 +1,246 @@
+/**
+ * The desk answers of PR A (src/modules/matchmaking/desk.service.ts and desk-board.service.ts), as the web reads them.
+ * Money is integer paise; times are UTC strings.
+ */
+export type Answer = 'yes' | 'maybe' | 'no';
+export type FitLabel = 'full' | 'close' | 'weak';
+export type CallStateKey = 'call_back_due' | 'tried' | 'never_called' | 'called';
+
+export interface DeskSummary {
+  seekers: {
+    called: number; pickedUp: number; saidYes: number; saidYesJobs: number; saidNo: number; callBack: number;
+    ownerSaidYes: number; booked: number; went: number; didNotGo: number; selected: number; joined: number;
+  };
+  owners: {
+    toCall: number; called: number; pickedUp: number; saidYes: number; saidNo: number; topNoReason: string | null;
+    booked: number; selected: number; paid: number;
+  };
+  closeToRefund: {
+    businesses: { count: number; withoutOpenVacancy: number; soonest: RefundBusiness[] };
+    jobSeekers: { count: number; fewestDaysLeft: number | null; withVacancy: number; withoutVacancy: number };
+  };
+  openWork: {
+    vacancies: number; businesses: number; peopleNeeded: number; filled: number; peopleWhoFit: number; toCall: number;
+    vacanciesWithNobody: number; businessesNotSigned: number; businessesNotPaid499: number; vacanciesNotConfirmed: number;
+    peopleNotPaid99: number; peopleWithHit: number;
+  };
+}
+
+export interface WorkRow {
+  tradeKey: string;
+  trade: string;
+  businesses: number;
+  vacancies: number;
+  peopleNeeded: number;
+  filled: number;
+  peopleWhoFit: number;
+  paid99: number;
+  saidYes: number;
+  toCall: number;
+  withHit: number;
+}
+
+export interface WorkVacancyInfo {
+  id: string;
+  code: string;
+  business: { id: string; code: string; name: string };
+  area: string | null;
+  openings: number;
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: string | null;
+  signed: boolean;
+  paid499: boolean;
+  planKey: string | null;
+  confirmed: boolean;
+  fit: number;
+  fullMatches: number;
+}
+
+export interface PersonFit {
+  vacancyId: string;
+  vacancyCode: string;
+  tradeKey: string;
+  trade: string;
+  business: { id: string; code: string; name: string };
+  area: string | null;
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: string | null;
+  confirmed: boolean;
+  label: FitLabel;
+  related: boolean;
+  distanceKm: number | null;
+  withinTravel: boolean | null;
+  kmOverLimit: number;
+  payGapPaise: number;
+}
+
+export interface HitMark {
+  count: number;
+  of: number;
+  latest: { reason: string; at: string; business: string | null; noticeStatus: string | null };
+}
+
+export interface CallInfo {
+  state: CallStateKey;
+  tries: number;
+  lastAt: string | null;
+  by: string | null;
+  calledToday: boolean;
+  callBackAt: string | null;
+}
+
+export interface PersonAnswer {
+  matchInterestId: string;
+  vacancyId: string;
+  answer: Answer | null;
+  at: string;
+  by: string | null;
+  ownerSaidYes: boolean;
+  ownerAnswer: Answer | null;
+  closedReason: string | null;
+}
+
+export interface DeskPerson {
+  id: string;
+  code: string;
+  name: string;
+  area: string | null;
+  travelKm: number | null;
+  minSalaryPaise: number;
+  maxSalaryPaise: number;
+  salaryPeriod: string | null;
+  registeredBy: string | null;
+  registeredAt: string;
+  status: string;
+  paid99: boolean;
+  hits: HitMark | null;
+  call: CallInfo;
+  interview: { id: string; vacancyId: string; status: string; startsAt: string; business: string } | null;
+  best: FitLabel | null;
+  bestKm: number | null;
+  fits: PersonFit[];
+  answers: PersonAnswer[];
+}
+
+export interface WorkPeople {
+  tradeKey: string;
+  trade: string;
+  vacancies: WorkVacancyInfo[];
+  people: DeskPerson[];
+}
+
+export interface BusinessRow {
+  id: string;
+  code: string;
+  name: string;
+  area: string | null;
+  vacancies: Array<{ id: string; trade: string; openings: number }>;
+  peopleNeeded: number;
+  waitingForOwner: number;
+  signed: boolean;
+  paid499: boolean;
+  planKey: string | null;
+  notConfirmed: number;
+}
+
+export interface WaitingPerson {
+  matchInterestId: string;
+  jobSeeker: { id: string; code: string; name: string; area: string | null; minSalaryPaise: number; maxSalaryPaise: number; salaryPeriod: string | null; paid99: boolean };
+  saidYesAt: string | null;
+  ownerSaidYesAt: string | null;
+  acceptsSalaryPaise: number | null;
+  canStartOn: string | null;
+  booked: boolean;
+}
+
+export const VACANCY_COUNT_KEYS = ['saidYes', 'ownerYes', 'booked', 'went', 'result', 'paid', 'joined'] as const;
+
+export interface BusinessVacancy {
+  id: string;
+  code: string;
+  trade: string;
+  tradeKey: string;
+  roleTitle: string | null;
+  openings: number;
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: string | null;
+  confirmed: boolean;
+  counts: { fit: number; toCall: number } & Record<(typeof VACANCY_COUNT_KEYS)[number], number>;
+  waitingForOwner: WaitingPerson[];
+  bothSaidYes: WaitingPerson[];
+}
+
+export interface BusinessDesk {
+  business: { id: string; code: string; name: string; area: string | null; ownerName: string | null; signed: boolean; paid499: boolean; planKey: string | null };
+  vacancies: BusinessVacancy[];
+}
+
+export interface RefundBusiness {
+  id: string;
+  code: string;
+  name: string;
+  paidAt: string;
+  daysLeft: number;
+  openVacancies: number;
+  work: Array<{ trade: string; headcount: number; confirmed: boolean }>;
+}
+export interface RefundSeeker {
+  id: string;
+  code: string;
+  name: string;
+  area: string | null;
+  trades: string[];
+  daysLeft: number;
+  hasVacancy: boolean;
+}
+export interface CloseToRefund {
+  businesses: RefundBusiness[];
+  jobSeekers: RefundSeeker[];
+}
+
+export const INTERVIEW_TABS = ['today', 'upcoming', 'waiting', 'selected', 'noshows'] as const;
+export type InterviewTab = (typeof INTERVIEW_TABS)[number];
+
+export interface InterviewRow {
+  id: string;
+  code: string;
+  jobSeeker: { id: string; code: string; name: string; paid99: boolean; hits: HitMark | null };
+  business: { id: string; code: string; name: string };
+  vacancy: { id: string; trade: string };
+  startsAt: string;
+  status: string;
+  interviewType: string | null;
+  confirmedVia: string | null;
+  unpaidBookingReason: string | null;
+  reminderEveSentAt: string | null;
+  reminder2hSentAt: string | null;
+  arrivedAt: string | null;
+  result: string | null;
+  placement: { id: string; paidAt: string | null; joinedDate: string | null; joiningDate: string | null } | null;
+  nextStep: 'mark_joined' | 'ask_payment' | 'call_owner_for_result' | 'reached_or_not' | 'call_both' | 'change_time';
+}
+
+export interface NoShowRow {
+  hitId: string | null;
+  jobSeeker: { id: string; code: string; name: string };
+  hits: HitMark | null;
+  interviewId: string | null;
+  business: string | null;
+  trade: string | null;
+  interviewAt: string | null;
+  noticeStatus: string | null;
+  noticeAt: string | null;
+  days: Array<{ day: number; date: string; tries: number; answered: boolean; messageSent: boolean }>;
+  nextStep: 'add_hit' | 'done' | 'call' | 'send_whatsapp';
+}
+
+/** GET /matchmaking/call-questions/:callRecordId: what the job questions of one call are about. */
+export interface CallQuestions {
+  matchCall: boolean;
+  subjectId: string | null;
+  fits: PersonFit[];
+  waiting: Array<{ vacancyId: string; vacancyCode: string; trade: string; people: Array<{ jobSeekerId: string; code: string; name: string }> }>;
+}
