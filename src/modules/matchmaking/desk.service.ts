@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { TWO_PART_FEE_SWITCH } from '../../common/money/two-part-fee';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { normaliseFirstHirePlan } from '../first-hire/first-hire.rules';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
@@ -10,6 +12,7 @@ import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { istDayStartUtc } from '../telephony/call-agent-load';
 import { loadTradeResolver } from '../trade/related-trades';
 import { Board, CALL_BACK_DUE_STATES, DeskBoardService } from './desk-board.service';
+import { workLabel } from './desk-fit';
 import { deskScope, DeskScope } from './desk-scope';
 import { NOT_BANNED_SEEKER, SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 
@@ -40,6 +43,7 @@ export class MatchDeskService {
     private readonly pricing: PricingService,
     private readonly clock: ConsentClock,
     private readonly boards: DeskBoardService,
+    private readonly switches: RuntimeSwitchService,
   ) {}
 
   async summary(actor: JwtPayload, from?: string, to?: string) {
@@ -174,7 +178,7 @@ export class MatchDeskService {
       const people = [...new Set(vacancies.flatMap((v) => (board.byVacancy.get(v.id) ?? []).map((p) => p.seeker.id)))];
       return {
         tradeKey,
-        trade: board.tradeName(vacancies[0].tradeSkill),
+        trade: workLabel(board.tradeName(vacancies[0].tradeSkill), vacancies.map((v) => v.tradeSkill)),
         businesses: distinct(vacancies.map((v) => v.businessId)),
         vacancies: vacancies.length,
         peopleNeeded: vacancies.reduce((n, v) => n + Math.max(1, v.headcount) - v.taken, 0),
@@ -197,7 +201,7 @@ export class MatchDeskService {
     const signed = await this.signed(vacancies.map((v) => v.businessId));
     return {
       tradeKey,
-      trade: board.tradeName(vacancies[0].tradeSkill),
+      trade: workLabel(board.tradeName(vacancies[0].tradeSkill), vacancies.map((v) => v.tradeSkill)),
       vacancies: vacancies.map((v) => ({
         id: v.id,
         code: v.code,
@@ -215,6 +219,8 @@ export class MatchDeskService {
         fullMatches: (board.byVacancy.get(v.id) ?? []).filter((p) => p.fit.label === 'full').length,
       })),
       people: await this.boards.people(board, ids, tradeKey),
+      // The balance link shows on the desk only while the CEO's two-part fee switch is on.
+      twoPartFee: await this.switches.isOn(TWO_PART_FEE_SWITCH),
     };
   }
 

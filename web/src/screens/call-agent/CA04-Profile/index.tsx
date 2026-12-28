@@ -77,16 +77,21 @@ function SeekerPage({ profile }: { profile: SeekerProfile }) {
   const [params] = useSearchParams();
   const item = profile.onList;
   const followUp = Boolean(params.get('followUp')) || item?.kind === 'follow_up' || item?.kind === 'refund_check';
+  // Not answered the recording question yet: call anyway, as a general call (the server makes it the consent call).
+  // Answered and not given: no call.
+  const noConsent = !profile.glance.callRecordingConsent;
+  const withdrawn = noConsent && Boolean(profile.glance.callRecordingAnswered);
   const blocked = profile.contactBlocks?.includes('do_not_call')
     ? t('ca.locked.do_not_call')
     : !profile.attendanceAvailable
       ? t('ca.blocked.not_available')
-      : !profile.glance.callRecordingConsent && item?.call.purpose !== 'consent_explain'
-        ? t('ca.locked.no_call_consent')
+      : withdrawn
+        ? 'They took back (or refused) consent for call recording, so we cannot call them.'
         : null;
+  const general = { purpose: 'general', relatedType: null, relatedId: null };
   const purpose =
-    item?.call ??
-    (profile.liveOffer ? { purpose: 'offer', relatedType: 'interview', relatedId: profile.liveOffer.interviewId } : { purpose: 'general', relatedType: null, relatedId: null });
+    (noConsent && item?.call.purpose !== 'consent_explain' ? general : item?.call) ??
+    (profile.liveOffer ? { purpose: 'offer', relatedType: 'interview', relatedId: profile.liveOffer.interviewId } : general);
   const liked = item?.detail.likedVacancyId;
   return (
     <JobSeekerProfile

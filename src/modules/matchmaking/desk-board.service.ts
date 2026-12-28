@@ -129,7 +129,7 @@ export class DeskBoardService {
   async people(board: Board, seekerIds: string[], sortTradeKey?: string) {
     const seekers = board.seekers.filter((s) => seekerIds.includes(s.id));
     const ids = seekers.map((s) => s.id);
-    const [states, hits, paid, staffRows, interviews, interests] = await Promise.all([
+    const [states, hits, paid, staffRows, interviews, interests, consents] = await Promise.all([
       this.callStates('job_seeker', ids, board.now),
       this.hits(ids),
       this.paid99(ids),
@@ -142,6 +142,10 @@ export class DeskBoardService {
       this.prisma.matchInterest.findMany({
         where: { jobSeekerId: { in: ids }, OR: [{ seekerAnswer: { not: null } }, { seekerSaidAt: { not: null } }, { businessSaidAt: { not: null } }] },
         select: { id: true, jobSeekerId: true, vacancyId: true, seekerAnswer: true, seekerSaidAt: true, seekerSaidBy: true, businessSaidAt: true, businessAnswer: true, closedReason: true, status: true, updatedAt: true },
+      }),
+      this.prisma.consent.findMany({
+        where: { subjectType: 'job_seeker', subjectId: { in: ids }, purpose: { in: ['call_recording', 'job_matching'] } },
+        select: { subjectId: true, purpose: true, granted: true, grantedAt: true, withdrawnAt: true },
       }),
     ]);
     const staffIds = [...new Set([...staffRows.flatMap((r) => r.registeredByStaffId ?? []), ...interests.flatMap((i) => i.seekerSaidBy ?? [])])];
@@ -165,6 +169,7 @@ export class DeskBoardService {
         registeredAt: s.createdAt,
         status: s.status,
         paid99: paid.has(s.id),
+        consent: consentState(consents.filter((c) => c.subjectId === s.id)),
         hits: hits.get(s.id) ?? null,
         call,
         interview: interviews.filter((i) => i.jobSeekerId === s.id).map((i) => ({ id: i.id, vacancyId: i.vacancyId, status: i.status, startsAt: i.slotStartsAt, business: i.business.name }))[0] ?? null,
@@ -189,6 +194,16 @@ export class DeskBoardService {
       (a.bestKm ?? 9999) - (b.bestKm ?? 9999) ||
       a.name.localeCompare(b.name));
   }
+}
+
+/**
+ * What a call to this person can be, by the rule in CallService.place: 'done' = a job call; 'not_done' = a general call,
+ * which becomes the call that explains consent; 'withdrawn' = the recording question was answered and it is not given.
+ */
+export function consentState(rows: Array<{ purpose: string; granted: boolean; grantedAt: Date | null; withdrawnAt: Date | null }>): 'done' | 'not_done' | 'withdrawn' {
+  const given = (purpose: string) => rows.some((r) => r.purpose === purpose && r.granted && r.grantedAt && !r.withdrawnAt);
+  if (given('call_recording')) return given('job_matching') ? 'done' : 'not_done';
+  return rows.some((r) => r.purpose === 'call_recording') ? 'withdrawn' : 'not_done';
 }
 
 const rank = (label: FitLabel | null) => (label ? LABEL_ORDER.indexOf(label) : LABEL_ORDER.length);
