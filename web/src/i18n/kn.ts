@@ -8,12 +8,14 @@ import type { MessageKey } from './en';
 import { knBusiness } from './knBusiness';
 import { knAgentScripts } from './knAgentScripts';
 import { knJobSeeker } from './knJobSeeker';
+import { knPayLinks } from './knPayLinks';
 
 /** The switch's own label for Kannada, written in Kannada. */
 export const KANNADA_NAME = 'ಕನ್ನಡ';
 
 export const kn: Partial<Record<MessageKey, string>> = {
   ...knJobSeeker,
+  ...knPayLinks,
   ...knBusiness,
   ...knAgentScripts,
 };

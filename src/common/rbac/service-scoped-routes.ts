@@ -63,6 +63,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/vacancy-marks/vacancy-marks.e2e.spec.ts',
     proof: '// vacancy mark undo: a Team Lead of another team is 404, another agent is 403',
   },
+  // ---------------------------------------------------------------- Vacancies pages (28 Dec 2026)
+  'VacancyListController.interest': {
+    reason: "Only the CEO and call agents are admitted, and both work city-wide (AGENTS.md §7: call agents read all vacancies). The record is written by VacancyMarksService.record, which checks the actor's scope; Team Lead, Manager, field agent and Finance are refused.",
+    test: 'modules/vacancy-list/vacancy-list.e2e.spec.ts',
+    proof: '// vacancy interest route: every other role is 403',
+  },
   // ---------------------------------------------------------------- Karnataka PIN codes (19 Dec 2026)
   'ScreensCallRegistrationController.pincode': {
     reason: 'The parameter is a PIN code, not a record: the answer is the India Post directory (district and centre), the same for every caller, with no personal data.',
@@ -764,6 +770,17 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     reason: "ProfileBusinessService asks PersonTimelineService.mayOpen: a call agent opens every business, a Team Lead or Manager only his team's or tree's or an unowned one (404 otherwise), the CEO everyone. A Manager gets no amount and no fee percentage; agents and Team Leads one link's price, never a total.",
     test: 'modules/profile-business/profile-business.e2e.spec.ts',
     proof: '// scope: a Team Lead cannot open another team business profile',
+  },
+  // ---------------------------------------------------------------- One-page job seeker profile (28 Dec 2026)
+  'ProfileJobSeekerController.profile': {
+    reason: "ProfileJobSeekerService.open applies the person timeline's own scope (PersonTimelineService.mayOpen): a Team Lead or Manager only his team's or tree's or an unowned person, a call agent every job seeker unless in the matchmaker lane, the CEO everyone. Outside it is 404 on reading and on editing. No rupee amount to a Manager, no totals to agents or Team Leads.",
+    test: 'modules/profile-job-seeker/profiles-job-seeker.e2e.spec.ts',
+    proof: '// scope: another team cannot open this job seeker',
+  },
+  'ProfileJobSeekerController.update': {
+    reason: "ProfileJobSeekerService.open applies the person timeline's own scope (PersonTimelineService.mayOpen): a Team Lead or Manager only his team's or tree's or an unowned person, a call agent every job seeker unless in the matchmaker lane, the CEO everyone. Outside it is 404 on reading and on editing. No rupee amount to a Manager, no totals to agents or Team Leads.",
+    test: 'modules/profile-job-seeker/profiles-job-seeker.e2e.spec.ts',
+    proof: '// scope: another team cannot edit this job seeker',
   },
   // ---------------------------------------------------------------- Agent day (21 Dec 2026)
   'StaffDayController.day': {

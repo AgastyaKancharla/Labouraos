@@ -1,4 +1,5 @@
 import { OwnTeam } from '../rbac/own-team';
+import { callLaneOf, seesJobSeekerLists } from '../../modules/screens-call-agent/call-lane-scope';
 import {
   BadRequestException,
   ForbiddenException,
@@ -406,6 +407,14 @@ export class EditPolicyService {
 
     if (['ceo', 'manager'].includes(actor.role)) {
       return { allowed: true, isMoneyInvolved: isMoney };
+    }
+
+    // Owner, 28 Dec 2026: any call agent who may open a job seeker changes his current details at once, paid or not, whoever
+    // registered him. Money records keep their own routes, and every change is audited. A matchmaker-lane agent works no job
+    // seekers; unit tests that hand in a partial Prisma double have no staff table.
+    if (actor.role === 'call_agent' && entityType === 'job_seeker') {
+      const lane = typeof this.prisma.staff?.findUnique === 'function' ? await callLaneOf(this.prisma, actor.id) : null;
+      if (seesJobSeekerLists(lane)) return { allowed: true, isMoneyInvolved: isMoney };
     }
 
     if (actor.role === 'team_lead' && entityType === 'business') {
