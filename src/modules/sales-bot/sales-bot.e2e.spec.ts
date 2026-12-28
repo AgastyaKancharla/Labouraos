@@ -7,6 +7,7 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { MockWhatsAppProvider } from '../../common/whatsapp/mock-whatsapp.provider';
 import { WHATSAPP_PROVIDER } from '../../common/whatsapp/whatsapp.interface';
+import { phoneHash } from '../conduct/permanent-ban.check';
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
 import { SalesBotService } from './sales-bot.service';
 import { BIG_MODEL, SMALL_MODEL } from './sales-bot.rules';
@@ -275,6 +276,21 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await sweepAt(23.5);
     await sweepAt(30);
     expect(await ours(phone)).toHaveLength(3);
+  });
+
+  it('a banned number never gets a word, also when the ban comes in the middle of the chat', async () => {
+    const ban = (phone: string) => prisma.permanentBan.create({ data: { subjectType: 'job_seeker', subjectId: `gone-${phone}`, category: 'fraud', reason: 'test', phoneHash: phoneHash(phone), bannedByStaffId: staffIds[0], bannedAt: clock.at } });
+    const known = newPhone();
+    const first = await ban(known);
+    await says(known, 'driver job');
+    expect((await chatRow(known)).salesBotChat).toBeNull();
+    const later = newPhone();
+    await says(later, 'driver job', line('Which side do you stay?'));
+    const second = await ban(later);
+    await says(later, 'Jayanagar');
+    expect(asked).toHaveLength(1);
+    expect((await chatRow(later)).salesBotChat?.status).toBe('stopped');
+    await prisma.permanentBan.deleteMany({ where: { id: { in: [first.id, second.id] } } });
   });
 
   it('three quick messages get one answer that has read them all', async () => {

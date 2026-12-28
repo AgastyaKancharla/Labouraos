@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma, SalesBotChat, WhatsAppConversation } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { isOfficeOpen } from '../../common/office-hours';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
@@ -10,6 +11,7 @@ import { getCalendarPartsInTimezone, localCalendarToUtc } from '../../common/tim
 import { WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
 import { BusinessService } from '../business/business.service';
 import type { CreateBusinessDto } from '../business/dto/create-business.dto';
+import { findBan } from '../conduct/permanent-ban.check';
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { FirstHireService } from '../first-hire/first-hire.service';
 import type { CreateJobSeekerDto } from '../job-seeker/dto/create-job-seeker.dto';
@@ -156,7 +158,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const existing = await this.prisma.salesBotChat.findUnique({ where: { conversationId: conversation.id } });
     if (existing) return existing.status === 'active' ? existing : null;
 
-    if (!(await this.brain.mayAnswer()) || (await this.leadCalls.messagesBlockedOnNumber(conversation.phone))) return null;
+    if (!(await this.brain.mayAnswer()) || (await this.blocked(conversation.phone))) return null;
     if (!(await this.mayBeSoldTo(conversation))) return null;
     if (!test) {
       // The details bot is in the middle of its questions: it finishes them.
@@ -180,6 +182,11 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
       return this.prisma.salesBotChat.findUnique({ where: { conversationId: conversation.id } });
     }
+  }
+
+  /** Asked not to be contacted, a wrong number, or banned: never a word from the bot. */
+  private async blocked(phone: string): Promise<boolean> {
+    return (await this.leadCalls.messagesBlockedOnNumber(phone)) || Boolean(await findBan(this.prisma, { phone }));
   }
 
   /** New people, and registered ones who have not paid. Anyone who paid, a referral partner or a banned person is the team's. */
@@ -515,7 +522,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       await this.end(chat.id, 'handed_over', now);
       return false;
     }
-    if (await this.leadCalls.messagesBlockedOnNumber(conversation.phone)) {
+    if (await this.blocked(conversation.phone)) {
       await this.end(chat.id, 'stopped', now);
       return false;
     }
@@ -785,7 +792,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   private async peopleFor(work: string): Promise<number> {
     const trade = tradeOf(work, await this.tradeNames());
-    return this.prisma.jobSeeker.count({ where: { status: 'active', anonymisedAt: null, trades: { some: { trade: { equals: trade, mode: 'insensitive' } } } } });
+    return this.prisma.jobSeeker.count({ where: { ...NOT_BANNED_SEEKER, AND: [{ status: 'active' }], anonymisedAt: null, trades: { some: { trade: { equals: trade, mode: 'insensitive' } } } } });
   }
 
   // ------------------------------------------------------------------ the CEO's numbers
@@ -798,7 +805,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     });
     const ids = (type: string) => chats.filter((c) => c.conversation.subjectType === type && c.conversation.subjectId).map((c) => c.conversation.subjectId as string);
     const [paidSeekers, came, paidBusinesses, spent] = await Promise.all([
-      this.prisma.jobSeeker.findMany({ where: { id: { in: ids('job_seeker') }, paymentReceivedAt: { not: null } }, select: { id: true } }),
+      this.prisma.jobSeeker.findMany({ where: { ...NOT_BANNED_SEEKER, id: { in: ids('job_seeker') }, paymentReceivedAt: { not: null } }, select: { id: true } }),
       this.prisma.interview.findMany({ where: { jobSeekerId: { in: ids('job_seeker') }, status: 'completed' }, select: { jobSeekerId: true }, distinct: ['jobSeekerId'] }),
       this.prisma.business.findMany({ where: { id: { in: ids('business') }, firstHirePaidAt: { not: null } }, select: { id: true } }),
       this.brain.spentMicros(),
