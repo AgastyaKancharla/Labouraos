@@ -32,7 +32,7 @@ import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
 import { ExtraNumbersSection } from '../../shared/ExtraNumbers';
 import { PaymentProofBox } from '../../shared/PaymentProofBox';
 import { ManualHitButton } from '../../../hits/ManualHitButton';
-import { ProfileLinkButtons } from '../_lib/ProfileLinkButtons';
+import { JobSeekerPayLinks } from '../../shared/PayLinks/JobSeekerPayLinks';
 
 /**
  * The one full profile — designs CA04-Profile and CA04b-FollowUpProfile.
@@ -124,7 +124,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
             <StuckBox kind={profile.type} id={profile.id} linksBelow={profile.type === 'job_seeker'} />
             {profile.type === 'job_seeker' && <PartlyVerifiedBox info={profile.partlyVerified} />}
             {profile.type === 'job_seeker' && profile.terms?.needsReconsent && <TermsUpdateBox profile={profile} />}
-            {profile.type === 'job_seeker' && <ProfileLinkButtons jobSeekerId={profile.id} />}
+            {profile.type === 'job_seeker' && <JobSeekerPayLinks jobSeekerId={profile.id} />}
             <NoWhatsAppToggle kind={profile.type} id={profile.id} />
           </>
         }

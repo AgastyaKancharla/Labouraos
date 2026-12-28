@@ -1,5 +1,6 @@
 import { SendLinkButtons, notSent, sentResultKey, sentResultVars, type SendChannel } from '../../../components/SendLinkButtons';
 import { CopyLinkButton } from '../_lib/CopyLinkButton';
+import { PayerNumberPicker } from '../../shared/PayLinks/ToNumberPicker';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,7 +9,7 @@ import { Card } from '../../../components/Card';
 import { Modal } from '../../../components/Modal';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
-import { MobileField, SelectField } from '../../../components/fields';
+import { SelectField } from '../../../components/fields';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isValidMobile } from '../../../lib/format/phone';
@@ -60,7 +61,7 @@ export default function OtherPayer() {
     <div className="reg">
       <TopBar icon="payments" iconTone="gold" title={t('reg.payer.title')} subtitle={t('reg.payer.subtitle', { name: first || '…' })} />
       <Card className="fg" as="div">
-        <MobileField label={t('reg.payer.mobile')} value={mobile} onChange={setMobile} required />
+        {s && <PayerNumberPicker subjectId={s.id} value={mobile} onChange={setMobile} />}
         <SelectField label={t('reg.payer.who')} value={relation} onChange={setRelation} options={choiceOptions(t, PAYER_RELATIONS)} />
       </Card>
       <div className="warn">{t('reg.payer.warn', { minutes })}</div>
