@@ -464,7 +464,7 @@ describe('Phase 19 Task 2: One way to anonymise', () => {
       expect(res.message).toContain('anonymised successfully');
 
       const updated = await prisma.business.findUniqueOrThrow({ where: { id: bz.id } });
-      expect(updated).toMatchObject({ name: 'Anonymised', businessType: 'food_beverage', locality: null, pincode: null, latitude: null, longitude: null, udyamNumber: null, otherLicences: null });
+      expect(updated).toMatchObject({ name: 'Anonymised', businessType: 'food_beverage', locality: 'Indiranagar', pincode: null, latitude: null, longitude: null, udyamNumber: null, otherLicences: null });
       expect(await prisma.businessOwnerPhoto.count({ where: { businessId: bz.id } })).toBe(0);
       expect(photos.has(photoPath)).toBe(false);
 
@@ -486,7 +486,7 @@ describe('Phase 19 Task 2: One way to anonymise', () => {
       bizIds.push(bz.id);
       const paid = await prisma.payment.create({ data: { code: `PY-ER${suffix}`, type: 'placement_fee', status: 'succeeded', amount: 49900, businessId: bz.id, subjectType: 'business', subjectId: bz.id, paidAt: new Date() } as never });
       await anonymisationService.anonymise('business', bz.id, 'Erase Invoiced Bakery');
-      expect(await prisma.business.findUniqueOrThrow({ where: { id: bz.id } })).toMatchObject({ name: 'Invoiced Bakery', locality: null });
+      expect(await prisma.business.findUniqueOrThrow({ where: { id: bz.id } })).toMatchObject({ name: 'Invoiced Bakery', pincode: null, latitude: null });
       await prisma.payment.delete({ where: { id: paid.id } });
     });
 

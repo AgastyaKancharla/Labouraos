@@ -194,7 +194,7 @@ export class AnonymisationService {
           data: {
             name: invoiced ? undefined : 'Anonymised',
             businessTypeOther: null,
-            locality: null,
+            // The area's name stays for counting; alone it names nobody.
             pincode: null,
             latitude: null,
             longitude: null,
