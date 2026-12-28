@@ -89,6 +89,8 @@ export interface SeekerFacts {
   shift: string | null;
   jobType: string | null;
   languages: string | null;
+  /** What the person wants besides the pay. */
+  wants: string[];
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
@@ -132,6 +134,7 @@ export function seekerFacts(details: ProfileDetails | undefined): SeekerFacts {
     shift,
     jobType: type !== null && JOB_TYPE_WORDS[type] ? t2(JOB_TYPE_WORDS[type]) : null,
     languages: spoken.length > 0 ? t2Join(spoken) : null,
+    wants: Array.isArray(values.wantedExtras) ? (values.wantedExtras as unknown[]).filter((x): x is string => typeof x === 'string') : [],
   };
 }
 

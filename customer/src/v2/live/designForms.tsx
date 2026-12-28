@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Image, Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { apiBaseUrl } from '@/api/config';
@@ -266,21 +265,6 @@ export function TravelPicker({ km, onChange, bengaluru, testID }: TravelPickerPr
 
 // ------------------------------------------------------------------ salary
 
-/** The colours of the salary bar: green where the usual pay starts, red where it ends. */
-const SALARY_BAR: readonly (readonly [flex: number, color: string])[] = [
-  [55, '#1C9A6C'],
-  [12, '#8FA94B'],
-  [11, '#F0B429'],
-  [11, '#E37D37'],
-  [11, '#D64545'],
-];
-
-/** Where an amount stands between the two ends of the usual pay, in percent (never quite off the bar). */
-export function salaryDot(paise: number, usual: { minPaise: number; maxPaise: number }): number {
-  if (usual.maxPaise <= usual.minPaise) return 50;
-  return Math.max(3, Math.min(97, Math.round(((paise - usual.minPaise) / (usual.maxPaise - usual.minPaise)) * 100)));
-}
-
 interface SalaryCardProps {
   label: string;
   /** In paise; null = nothing typed yet. */
@@ -288,26 +272,21 @@ interface SalaryCardProps {
   onChange: (paise: number | null) => void;
   /** Paid by the day: smaller steps. */
   daily: boolean;
-  /** The server's usual pay for this work, for a month. Without a lowest one (job seekers), only the most is shown. */
-  usual?: { minPaise?: number; maxPaise: number; work: string } | null;
   /** Where the first tap on + or − starts: the pay hoped for starts at the lowest one, never under it. */
   from?: number | null;
   bad?: Marked;
   wrong?: string | null;
   testID: string;
-  /** A business offers the pay: the more, the greener. */
-  business?: boolean;
 }
 
 const RUPEE = 100;
 
-/** The design's salary card: − and + around the amount, which can also be typed, over the bar of the usual pay. */
-export function SalaryCard({ label, paise, onChange, daily, usual = null, from = null, bad = false, wrong = null, business = false, testID }: SalaryCardProps) {
+/** The design's salary card: − and + around the amount, which can also be typed. No "What businesses pay" under it: a figure that is
+ * not what our own shops pay does harm on both sides (owner, 28 Dec 2026). */
+export function SalaryCard({ label, paise, onChange, daily, from = null, bad = false, wrong = null, testID }: SalaryCardProps) {
   const step = (daily ? 50 : 1000) * RUPEE;
-  const start = from ?? usual?.minPaise ?? (daily ? 500 : 15_000) * RUPEE;
+  const start = from ?? (daily ? 500 : 15_000) * RUPEE;
   const move = (by: number) => onChange(paise === null ? start : Math.max(step, Math.min(999_999 * RUPEE, paise + by)));
-  const topOnly = !!usual && usual.minPaise === undefined;
-  const dot = usual && paise !== null ? (`${salaryDot(paise, { minPaise: usual.minPaise ?? 0, maxPaise: usual.maxPaise })}%` as const) : null;
   return (
     <Card gap={12}>
       <Row gap={10} align="flex-end">
@@ -317,27 +296,6 @@ export function SalaryCard({ label, paise, onChange, daily, usual = null, from =
         </Col>
         <IconBtn d={ic.plus} label={t2('Raise: {what}', { what: t2(label) })} onPress={() => move(step)} light />
       </Row>
-      {usual ? (
-        <Col gap={8}>
-          <View style={styles.salBar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {topOnly ? (
-              <LinearGradient colors={business ? ['#D64545', '#F0B429', '#1C9A6C', '#1C9A6C'] : ['#1C9A6C', '#1C9A6C', '#F0B429', '#D64545']} locations={business ? [0, 0.3, 0.6, 1] : [0, 0.5, 0.8, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.salTrack} />
-            ) : (
-              <View style={styles.salTrack}>
-                {SALARY_BAR.map(([flex, color]) => (
-                  <View key={color} style={{ flex, backgroundColor: color }} />
-                ))}
-              </View>
-            )}
-            {dot ? <View style={[styles.salDot, { left: dot }]} /> : null}
-          </View>
-          <Between gap={6} align="flex-start">
-            {usual.minPaise === undefined ? null : <Txt v="tiny" muted w={600}>{rupees(usual.minPaise)}</Txt>}
-            <Txt v="tiny" muted w={600} center={!topOnly} style={{ flex: 1 }}>What businesses pay</Txt>
-            <Txt v="tiny" muted w={600}>{rupees(usual.maxPaise)}</Txt>
-          </Between>
-        </Col>
-      ) : null}
     </Card>
   );
 }
@@ -397,6 +355,16 @@ export function PayTip({ works, testID }: { works: ReturnType<typeof topPays>; t
         ))}
       </Row>
     </Card>
+  );
+}
+
+/** The same for a business: fair pay finds people, without a figure of what others pay. */
+export function FairPayTip({ testID }: { testID: string }) {
+  return (
+    <Row gap={10} style={{ paddingHorizontal: 4 }}>
+      <Pic name="team" size={36} />
+      <Txt v="small" muted style={{ flex: 1 }} testID={testID}>Fair pay finds people faster. You can still talk about pay in the interview.</Txt>
+    </Row>
   );
 }
 
@@ -511,7 +479,8 @@ export function MonthCalendar({ value, min, max, onPick, testID }: MonthCalendar
               style={styles.calCell}
               testID={`${testID}-day-${key}`}
             >
-              <View style={[styles.calDay, on ? { backgroundColor: C.blue } : null]}>
+              {/* Its own key: Android keeps square corners on a box that only gets its colour later. */}
+              <View key={on ? 'on' : 'off'} style={[styles.calDay, on ? { backgroundColor: C.blue } : null]}>
                 <Text style={{ fontFamily: on ? fonts.body700 : fonts.body600, fontSize: 15, color: on ? C.white : off ? '#A7B1C9' : C.navy }}>{String(i + 1)}</Text>
               </View>
             </Pressable>
@@ -527,6 +496,11 @@ export function StartDate({ value, today = todayKeyIst(), onChange, pastIsNow = 
   const later = value > today;
   const now = value === today || (pastIsNow && value !== '' && value < today);
   const [open, setOpen] = useState(false);
+  // The day is picked: the calendar folds away and the line under it says the day (owner, 28 Dec 2026).
+  const pick = (day: string) => {
+    onChange(day);
+    setOpen(false);
+  };
   return (
     <Col gap={8}>
       <Grid cols={2} gap={8}>
@@ -542,7 +516,7 @@ export function StartDate({ value, today = todayKeyIst(), onChange, pastIsNow = 
         />
         <Chip label="Pick a date" on={later || (open && !now)} onPress={() => setOpen((o) => !o)} center style={{ alignSelf: 'stretch' }} />
       </Grid>
-      {open ? <MonthCalendar value={value} min={today} max={lastStartDay(today)} onPick={onChange} testID={testID} /> : null}
+      {open ? <MonthCalendar value={value} min={today} max={lastStartDay(today)} onPick={pick} testID={testID} /> : null}
       {later ? (
         <Txt v="small" w={700} testID={lineTestID}>{t2(business ? 'They start on {date}' : 'You can start on {date}', { date: shortDay(value) })}</Txt>
       ) : pastIsNow ? (
@@ -1917,15 +1891,12 @@ const styles = StyleSheet.create({
   areaText: { fontFamily: fonts.body700, fontSize: 13.5, color: C.white, textAlign: 'center' },
   payTile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14, backgroundColor: C.white, borderWidth: 1, borderColor: C.line },
   kindTile: { justifyContent: 'flex-start', paddingTop: 12, paddingHorizontal: 5 },
-  calendar: { backgroundColor: C.white, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 8, gap: 6 },
+  calendar: { backgroundColor: C.white, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 10, gap: 6 },
   calOff: { opacity: 0.3 },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calHead: { width: '14.2857%', paddingVertical: 4 },
   calCell: { width: '14.2857%', height: 46, alignItems: 'center', justifyContent: 'center' },
-  calDay: { width: '92%', maxWidth: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  salBar: { height: 24, justifyContent: 'center' },
-  salTrack: { height: 14, borderRadius: 7, overflow: 'hidden', flexDirection: 'row' },
-  salDot: { position: 'absolute', top: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: C.white, borderWidth: 4, borderColor: C.navy, marginLeft: -12 },
+  calDay: { width: '92%', maxWidth: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   result: { gap: 8 },
   fee: { gap: 6, backgroundColor: C.soft, borderRadius: 14, padding: 14 },
   camera: { width: '100%', borderRadius: 26, backgroundColor: CAMERA, overflow: 'hidden' },

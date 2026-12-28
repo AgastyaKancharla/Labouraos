@@ -51,6 +51,8 @@ export interface JobSeekerDraft {
   shift: '' | Shift;
   jobType: '' | JobSeekerForm['jobType'];
   languagesSpoken: string[];
+  /** Optional (an older saved draft has none). */
+  wantedExtras?: string[];
   heardFrom: HeardFrom;
   /** A partner's code, when one sent the person (the remade sign-up asks for it; optional). */
   referralCode?: string;
@@ -137,6 +139,7 @@ export function toJobSeekerForm(d: JobSeekerDraft, areas: Area[] = [], todayKey:
     shift: d.shift as Shift,
     jobType: d.jobType as JobSeekerForm['jobType'],
     languagesSpoken: d.languagesSpoken,
+    ...(d.wantedExtras?.length ? { wantedExtras: d.wantedExtras } : {}),
     heardFrom: d.heardFrom,
     ...(d.referralCode?.trim() ? { referralCode: d.referralCode.trim().toUpperCase() } : {}),
   };

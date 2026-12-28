@@ -27,6 +27,8 @@ export interface PlaceValue {
   area: string;
   pincode: string;
   pin: Pin | null;
+  /** Only for a shop (`exact`): the pin is on it, not in the middle of its area. */
+  sure?: boolean;
 }
 
 const LOCATE_ICON = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4';
@@ -50,6 +52,9 @@ interface PlacePickerProps {
 /** Most areas shown before anything is typed. */
 const AREAS_SHOWN = 8;
 
+/** The phone's own place is taken for the shop's only when it is this close, in metres. */
+const CLOSE_ENOUGH_M = 100;
+
 /** How far apart two points are, only to put the list in order. */
 function away(from: Pin, area: Area): number {
   return Math.hypot(area.latitude - from.latitude, (area.longitude - from.longitude) * Math.cos((from.latitude * Math.PI) / 180));
@@ -69,8 +74,8 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
   const [located, setLocated] = useState<Pin | null>(null);
   const keep = (at: { latitude: number; longitude: number }): Pin => (exact ? { latitude: Number(at.latitude.toFixed(6)), longitude: Number(at.longitude.toFixed(6)) } : roughPin(at));
 
-  const pick = (area: string, pincode: string, pin: Pin | null = null) => {
-    onChange(() => ({ area, pincode, pin }));
+  const pick = (area: string, pincode: string, pin: Pin | null = null, sure = false) => {
+    onChange(() => ({ area, pincode, pin, sure }));
     setQ('');
     setNote('');
   };
@@ -93,9 +98,10 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
     const found = where.area ?? closest?.name ?? null;
     // Measured from the person, never from the middle of the area: two phases of one area can be 4 km apart.
     const pin = exact ? result.pin : roughPin(result.pin);
-    if (found) pick(found, where.pincode ?? '', pin);
+    const sure = exact && (result.pin.accuracyM ?? 0) <= CLOSE_ENOUGH_M;
+    if (found) pick(found, where.pincode ?? '', pin, sure);
     else {
-      if (exact) onChange((old) => ({ ...old, pin }));
+      if (exact) onChange((old) => ({ ...old, pin, sure }));
       setNote('We could not match your place to an area in our list. Pick the nearest area from the list.');
     }
   };
@@ -115,7 +121,7 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
   const parts = (partsOf.data ?? []).filter((place) => place.name.toLowerCase().startsWith(`${value.area.toLowerCase()} `)).slice(0, 12);
   const pickPlace = async (place: Place, keepPincode = '') => {
     // A shop whose place is known already keeps it: only the area's name gets closer.
-    pick(place.name, keepPincode, exact && keepPincode && value.pin ? value.pin : keep(place));
+    pick(place.name, keepPincode, exact && keepPincode && value.pin ? value.pin : keep(place), exact && keepPincode !== '' && value.pin !== null && value.sure === true);
     if (keepPincode) return;
     const code = await postalCodeAt(place.latitude, place.longitude);
     if (code) onChange((old) => (old.area === place.name && !old.pincode ? { ...old, pincode: code } : old));
@@ -145,18 +151,28 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
       {value.area ? (
         <Card gap={8}>
           {near && noMap ? (
-            middle ? <OwnPinButton onPress={() => onChange((old) => ({ ...old, pin: keep(middle) }))} testID={`${testPrefix}-own-pin`} /> : null
+            middle ? <OwnPinButton onPress={() => onChange((old) => ({ ...old, pin: keep(middle), sure: false }))} testID={`${testPrefix}-own-pin`} /> : null
           ) : near ? (
             <>
               <RealMap
                 at={near}
                 km={exact ? null : 1}
                 height={exact ? 260 : 190}
-                onMove={exact ? (at) => onChange((old) => ({ ...old, pin: keep(at) })) : undefined}
+                onMove={exact ? (at) => onChange((old) => ({ ...old, pin: keep(at), sure: true })) : undefined}
                 label={t2('Map of {area}', { area: value.area })}
                 testID={`${testPrefix}-map`}
               />
-              {exact ? <Txt v="small" w={700}>Move the map until the pin is on your shop.</Txt> : null}
+              {exact && value.sure ? (
+                <Row gap={8}>
+                  <Icon d={ic.check} size={18} color={C.greenText} sw={3} />
+                  <Txt v="small" w={700} color={C.greenText} style={{ flex: 1 }} testID={`${testPrefix}-pin-sure`}>The pin is on your shop. You can still move it.</Txt>
+                </Row>
+              ) : exact ? (
+                <>
+                  <Txt v="small" w={700} color={tries ? C.redText : undefined} testID={`${testPrefix}-pin-ask`}>Move the map until the pin is on your shop.</Txt>
+                  <Btn label="The pin is on my shop" d={ic.check} variant="line" size="sm" onPress={() => onChange((old) => ({ ...old, pin: old.pin ?? near, sure: true }))} testID={`${testPrefix}-pin-yes`} />
+                </>
+              ) : null}
             </>
           ) : null}
           <Txt v="tiny" muted>{title}</Txt>
@@ -186,7 +202,7 @@ export function PlacePicker({ areas, value, onChange, exact = false, title = 'Yo
             ))}
           </Grid>
           {own ? (
-            <Pressable onPress={() => pick(own, value.pincode, exact ? value.pin : null)} accessibilityRole="button" style={styles.own} testID={`${testPrefix}-area-own`}>
+            <Pressable onPress={() => pick(own, value.pincode, exact ? value.pin : null, exact && value.pin !== null && value.sure === true)} accessibilityRole="button" style={styles.own} testID={`${testPrefix}-area-own`}>
               <Icon d={ic.plus} size={20} color={C.orangeText} />
               <Txt v="small" w={600} color={C.orangeText} style={{ flex: 1 }}>{t2('Use "{words}" as my area', { words: own })}</Txt>
             </Pressable>

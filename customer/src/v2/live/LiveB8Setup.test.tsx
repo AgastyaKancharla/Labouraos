@@ -331,6 +331,37 @@ describe('before the first interview (paid interviews switched on)', () => {
     expect(await screen.findByTestId('shop-search')).toBeTruthy();
   });
 
+  it('a photo too far away says how far, offers another shop, and while the call waits it can be taken again', async () => {
+    await show(fakeApi({ ...base, config: on, shopCheck: async () => shop({ state: 'call', reason: 'too_far', photoKm: 297, placeName: 'Test Tiffins', proofKinds: ['gst'], proof: null }) }));
+    await fireEvent.press(await screen.findByTestId('b8-shop'));
+    expect(await screen.findByTestId('shop-call-why')).toHaveTextContent(/297 km away from the shop you picked/);
+    await fireEvent.press(screen.getByTestId('shop-again'));
+    await fireEvent.press(await screen.findByTestId('shop-other'));
+    expect(await screen.findByTestId('shop-search')).toBeTruthy();
+    // Not on Google Maps: the photo is still taken, for the ID card and the team.
+    await fireEvent.press(screen.getByTestId('shop-no-place'));
+    expect(await screen.findByText('Take a photo of the front of your shop')).toBeTruthy();
+  });
+
+  it('one proof of the business: its number is sent, a wrong one is said plainly, and none at all is a call', async () => {
+    searchParams.current = { proof: '1' };
+    const asked = shop({ state: 'proof', proofKinds: ['gst', 'fssai', 'shop_licence', 'trade_licence', 'udyam'], proof: null });
+    const sendShopProof = jest.fn().mockRejectedValueOnce(new ApiError({ status: 400, body: { code: 'VALIDATION_FAILED' }, messages: ['x'] })).mockResolvedValue({ ...asked, state: 'done', proof: { kind: 'gst', last4: '1Z5' } });
+    const askShopCall = jest.fn().mockResolvedValue({ ...asked, state: 'call' });
+    await show(fakeApi({ ...base, config: on, shopCheck: async () => asked, sendShopProof, askShopCall } as never));
+    expect(await screen.findByTestId('proof-none')).toBeTruthy();
+    expect(screen.queryByText('Udyam (MSME)')).toBeNull();
+    await fireEvent.press(screen.getByTestId('proof-more'));
+    expect(screen.getByText('Udyam (MSME)')).toBeTruthy();
+    await fireEvent.press(screen.getByText('GST number'));
+    await fireEvent.changeText(screen.getByTestId('proof-number'), '29abcde1234f1z5');
+    await fireEvent.press(screen.getByTestId('proof-save'));
+    expect(await screen.findByTestId('proof-problem')).toHaveTextContent(/This number is not right/);
+    expect(sendShopProof).toHaveBeenCalledWith('p-biz', 'gst', { number: '29ABCDE1234F1Z5' });
+    await fireEvent.press(screen.getByTestId('proof-save'));
+    expect(await screen.findByTestId('proof-done')).toHaveTextContent(/GST number: we have it/);
+  });
+
   it('a live vacancy says how many people it has and leads to them', async () => {
     const home = async () => bizHome({ tracker: { ...bizHome().tracker, approval: 'approved' }, vacancies: [] });
     const config = async () => ({ ...(await configWith(true)()), ...(await on()) });

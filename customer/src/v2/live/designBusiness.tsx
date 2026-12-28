@@ -322,6 +322,8 @@ interface BizCardProps {
   good?: string;
   /** The shop's photo is still asked for. */
   photoDue: boolean;
+  /** The owner's own shop photo, never shown to a job seeker. */
+  photoUrl?: string | null;
   /** The words at the end of the bottom line ("Edit"); left out when this person cannot change anything. */
   edit?: string;
   onPress: () => void;
@@ -329,7 +331,7 @@ interface BizCardProps {
 }
 
 /** The dark blue business card of the design (ui.tsx IdCard), with a shop in place of a face. */
-export function BizCard({ name, code, kind, area, verified, chips, good, photoDue, edit, onPress, testID }: BizCardProps) {
+export function BizCard({ name, code, kind, area, verified, chips, good, photoDue, photoUrl = null, edit, onPress, testID }: BizCardProps) {
   const id = code ? t2('ID {code}', { code }) : null;
   const foot = [id, edit ? `${t2(edit)} ›` : null].filter((x): x is string => x !== null);
   return (
@@ -345,7 +347,7 @@ export function BizCard({ name, code, kind, area, verified, chips, good, photoDu
             <IdState verified={verified} />
           </View>
           <View style={idLook.mid}>
-            <IdShop verified={verified}>
+            <IdShop verified={verified} uri={photoUrl}>
               {photoDue ? (
                 <View style={idLook.hint}>
                   <Text style={idLook.hintText}>{t2('Add the shop photo')}</Text>

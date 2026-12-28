@@ -14,6 +14,7 @@ import { DeletionCard, ErrorBody, LoadingBody, TermsChangedCard, isBusinessOwner
 import { BizCard, Face, IconTile, InterviewCard, Ring, RowCard, VacancyCard, isOver, pic, useBusinessFacts, vacancyRows } from './designBusiness';
 import { RESULT_DUE, homeNext, type NextStep } from './homeNext';
 import { WaitsForYou, useJobsAndPeople, usePeopleCounts } from './interestParts';
+import { StepRow, type Step } from './profileCard';
 import { guaranteeLine } from './LiveB6Staff';
 import { fixedNext, interviewTold, useMatches } from './matchParts';
 import { useMeetingsOn } from './payParts';
@@ -152,6 +153,17 @@ export default function LiveB2Home() {
   const wanted = stopped ? null : ([...(counts ?? [])].filter((c) => c.theyInterested > 0 && open.some((row) => row.id === c.vacancyId)).sort((a, b) => b.theyInterested - a.theyInterested)[0] ?? null);
   const wantedWork = open.find((row) => row.id === wanted?.vacancyId)?.trade ?? '';
 
+  // The shop photo, one proof and the agreement stand on Home from the first day (owner, 28 Dec 2026): not first when an
+  // interview waits. An older server says nothing of the proof: then the page is as it was.
+  const papers = shop.data;
+  const toShop = () => nav.go('B8Setup', { shop: '1' });
+  const steps: Step[] = stopped || !papers?.proofKinds || !papers.canDo || papers.state === 'failed' || papers.state === 'blocked' ? [] : [
+    { id: 'details', title: 'Details', pic: 'document', state: 'done', onPress: toShop, testID: 'b2-step-details' },
+    { id: 'photo', title: 'Shop photo', pic: 'camera', state: papers.state === 'done' || papers.state === 'proof' ? 'done' : papers.state === 'call' ? 'checking' : 'todo', onPress: toShop, testID: 'b2-step-photo' },
+    ...(papers.proofKinds.length > 0 ? [{ id: 'proof', title: 'Business proof', pic: 'shield' as const, state: papers.proof || papers.state === 'done' ? ('done' as const) : ('todo' as const), onPress: () => nav.go('B8Setup', { proof: '1' }), testID: 'b2-step-proof' }] : []),
+    { id: 'agreement', title: 'Agreement', pic: 'sign', state: signed ? 'done' : 'todo', onPress: () => nav.go('J9Verify', { for: 'business' }), testID: 'b2-step-agreement' },
+  ];
+
   const working = (staff.data ?? []).filter((s) => s.state !== 'left' && s.state !== 'replaced');
   const toHiring = () => nav.go('B5Hiring');
   const toStaff = () => nav.go('B6Staff');
@@ -183,7 +195,8 @@ export default function LiveB2Home() {
                 ...(facts.owner ? [`${t2('Owner')}: ${facts.owner}`] : []),
               ]}
               good={hiring.data && open.length > 0 ? t2(open.length === 1 ? '1 live vacancy' : '{n} live vacancies', { n: open.length }) : undefined}
-              photoDue={photoDue}
+              photoDue={photoDue && !shop.data?.hasPhoto}
+              photoUrl={shop.data?.photoUrl ?? null}
               edit={owner ? 'Edit' : undefined}
               onPress={() => (owner ? nav.go('J2fSalaryNudge', { for: 'business' }) : nav.replace('B7Account'))}
               testID="b2-card"
@@ -219,6 +232,13 @@ export default function LiveB2Home() {
           ) : null}
           {step ? <NextCard step={step} /> : null}
           {stopped ? null : <ShopNews profileId={profileId} />}
+          {steps.length > 0 ? (
+            <Card gap={12} testID="b2-steps">
+              <Txt v="h2">Your business</Txt>
+              <StepRow steps={steps} />
+              {steps.some((x) => x.state !== 'done') ? <Txt v="tiny" muted>Finish these before your first interview. Job seekers never see your photo or your papers.</Txt> : null}
+            </Card>
+          ) : null}
 
           <Sec title="Your vacancies" link={active.length > 0 ? 'See all' : undefined} onLink={active.length > 0 ? () => nav.go('B8Setup') : undefined} />
           {active.slice(0, 2).map((row) => (

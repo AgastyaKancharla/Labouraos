@@ -307,11 +307,7 @@ export function hoursWords(hours: string | null): string | null {
   return match?.[1] && match[2] ? t2('{from} to {to}', { from: formatShiftTime(match[1]), to: formatShiftTime(match[2]) }) : hours;
 }
 
-const EXTRA_WORDS: Record<string, string> = { food: 'Food', accommodation: 'Place to stay', transport: 'Transport', uniform: 'Uniform', overtime: 'Overtime', incentives: 'Incentives', pf_esi: 'PF and ESI' };
-
-export function extraWords(extra: string): string {
-  return t2(EXTRA_WORDS[extra] ?? tidy(extra));
-}
+export { extraWords } from './extras';
 
 export function distanceWords(km: number | null): string | null {
   if (km !== null && km < 1) return t2('Less than 1 km away');

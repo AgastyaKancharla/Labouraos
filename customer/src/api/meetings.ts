@@ -98,7 +98,7 @@ export const meetingQueryKeys = {
   plans: (profileId: string, vacancyId: string, ref: string) => ['meeting-plans', profileId, vacancyId, ref] as const,
 };
 
-const CHECKS: readonly MeetingPlans['check'][] = ['done', 'photo', 'call', 'vacancy', 'failed', 'blocked'];
+const CHECKS: readonly MeetingPlans['check'][] = ['done', 'photo', 'proof', 'call', 'vacancy', 'failed', 'blocked'];
 type Wire = Record<string, unknown>;
 const rec = (v: unknown): Wire => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Wire) : {});
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);

@@ -16,6 +16,7 @@ import { callUrl, openUrl, useSupport } from '@/screens/shared/useSupport';
 import { LegalBox } from '@/verify/LegalBox';
 import { openWithoutCode, PAGE_PASS_REQUEST_ID, tokenFromLink } from '@/verify/stepsApi';
 import { useStepsApi } from '@/verify/StepsApiProvider';
+import { ExtrasPicker } from './extras';
 import { LanguagePicker } from './LanguagePicker';
 import { ConsentLinks, ConsentNotice, LockTick, PermissionTick, useReadGate } from './consentParts';
 import { asTyped, t2 } from '../i18n';
@@ -693,6 +694,7 @@ function SignUp({ draft, setDraft }: { draft: JobSeekerDraft; setDraft: Dispatch
           {usual && (draft.salaryMinPaise ?? 0) <= usual.maxPaise && (draft.salaryMaxPaise ?? 0) > usual.maxPaise ? (
             <Txt v="small" muted testID="j1-like-high">Only a few businesses pay this much. We also show you jobs from your least pay up.</Txt>
           ) : null}
+          <ExtrasPicker label="What else do you want? (optional)" offered={options.data?.jobSeeker?.wantedExtras ?? []} values={draft.wantedExtras ?? []} onChange={(next) => set('wantedExtras', next)} testID="j1-extras" />
         </>
       ) : null}
 

@@ -87,6 +87,8 @@ export interface SuitablePerson {
   interest: Interest;
   fits?: boolean;
   notes?: MatchNote[];
+  /** What he wants besides the pay. An older server does not send it. */
+  wants?: string[];
 }
 
 export interface SuitablePeoplePage {
@@ -213,6 +215,7 @@ function toPerson(raw: unknown): SuitablePerson[] {
       distanceKm: num(p.distanceKm),
       shift: str(p.shift),
       interest: toInterest(p.interest),
+      ...(Array.isArray(p.wants) ? { wants: words(p.wants) } : {}),
       ...toFit(p),
     },
   ];

@@ -90,3 +90,22 @@ export const BUSINESS_KIND_WORDS: Readonly<Record<string, string>> = {
   retail: 'Shop',
   hospital_clinic: 'Hospital or clinic',
 };
+
+/** Words on a shop's board that say what it is. The first that fits counts. */
+const KIND_BY_NAME: readonly (readonly [RegExp, string])[] = [
+  [/\bcloud kitchen\b/, 'cloud_kitchen'], [/\bdhaba\b/, 'dhaba'], [/\bbaker(y|s)\b/, 'bakery'], [/\bsweets?\b/, 'sweet_shop'],
+  [/\b(tea|chai|coffee) (stall|shop|point)\b/, 'tea_coffee_stall'], [/\b(ice ?cream|juice)\b/, 'juice_ice_cream_shop'], [/\bcater(ers?|ing)\b/, 'catering'],
+  [/\brest(au|o|u)rants?\b|\bresta?urants?\b|\bdarshini\b|\btiffins?\b/, 'restaurant'], [/\b(lodge|residency|guest house)\b/, 'hotel_lodge'],
+  [/\b(super ?market|super ?bazaar?|hyper ?market)\b/, 'supermarket'], [/\b(kirana|provisions?|provision stores?|grocer(y|ies))\b/, 'grocery_kirana'],
+  [/\b(silks|sarees|garments|textiles)\b/, 'clothing_textiles'], [/\bfootwear\b/, 'footwear'], [/\bjewell?ers?y?\b/, 'jewellery'], [/\bfurnitures?\b/, 'furniture'],
+  [/\b(salon|saloon|beauty parlou?r)\b/, 'salon'], [/\bspa\b/, 'spa_massage'], [/\b(gym|fitness)\b/, 'gym_fitness'], [/\b(laundry|dry ?clean(ers|ing)?)\b/, 'laundry_dry_cleaning'],
+  [/\bdental\b/, 'dental_clinic'], [/\b(pharmacy|medicals|medical stores?|chemists?)\b/, 'pharmacy'], [/\bnursing home\b/, 'nursing_home'],
+  [/\b(diagnostics?|scan cent(re|er))\b/, 'diagnostic_lab'], [/\bhospitals?\b/, 'hospital'], [/\b(clinic|polyclinic)\b/, 'clinic'],
+];
+
+/** The kind of business its name says, when the server offers that kind; the owner sees it and can change it. */
+export function kindFromName(name: string, offered: readonly string[]): string | null {
+  const low = name.toLowerCase();
+  const kind = KIND_BY_NAME.find(([words]) => words.test(low))?.[1];
+  return kind && offered.includes(kind) ? kind : null;
+}

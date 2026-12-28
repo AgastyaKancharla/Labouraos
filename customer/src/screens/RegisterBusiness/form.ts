@@ -19,6 +19,8 @@ export interface StaffRow {
   startDate: string;
   /** Experience needed (24 Nov): '0' fresher OK, '1', '2', '3', '5' years. */
   experience: string;
+  /** What the job gives besides the pay; optional. */
+  extras?: string[];
 }
 
 export interface BusinessDraft {
@@ -45,6 +47,10 @@ export interface BusinessDraft {
   googleShop?: { name: string; address: string; mapsLink: string } | null;
   /** The pin is Google's own and the owner has not moved it: it may be drawn on Google's map only. */
   pinIsGoogles?: boolean;
+  /** The pin is the shop's exact place: from Google, from the phone at the shop, or put there by the owner. */
+  pinSure?: boolean;
+  /** The shop is not picked from Google: the owner gives the place himself. */
+  placeByHand?: boolean;
   gstin: string;
   fssai: string;
   shopEstablishment: string;
@@ -171,6 +177,7 @@ export function toBusinessForm(d: BusinessDraft, areas: Area[] = []): BusinessFo
       shift: row.shift,
       startDate: row.startDate,
       experienceYears: experienceYears(row.experience ?? ''),
+      ...(row.extras?.length ? { extras: row.extras } : {}),
     })),
     billingEmail: d.billingEmail.trim(),
     heardFrom: d.heardFrom,

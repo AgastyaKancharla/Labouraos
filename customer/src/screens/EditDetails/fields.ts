@@ -13,7 +13,7 @@ import { ageOn, isEmail, isPincode } from '@/lib/validate';
 export type FieldType =
   | 'text' | 'pincode' | 'email' | 'date' | 'gender' | 'select' | 'chips' | 'money' | 'period' | 'time' | 'checkbox' | 'pin' | 'trades';
 
-export type ChoiceSet = 'area' | 'travel' | 'shift' | 'jobType' | 'businessType' | 'employeeBand' | 'refKind' | 'spoken' | 'days';
+export type ChoiceSet = 'area' | 'travel' | 'shift' | 'jobType' | 'businessType' | 'employeeBand' | 'refKind' | 'spoken' | 'days' | 'extras';
 
 export interface FieldSpec {
   key: string;
@@ -55,6 +55,7 @@ export const FIELDS: Record<ProfileKind, FieldSpec[]> = {
     { key: 'salaryPeriod', label: 'details.salaryPeriod', labelEn: 'Salary per month or per day', type: 'period', section: JS_PAY },
     { key: 'minSalary', label: 'jobSeeker.salaryMin', labelEn: 'Lowest salary', type: 'money', section: JS_PAY, required: true },
     { key: 'maxSalary', label: 'jobSeeker.salaryMax', labelEn: 'Highest salary', type: 'money', section: JS_PAY, required: true },
+    { key: 'wantedExtras', label: 'jobSeeker.sectionPay', labelEn: 'What else he wants', type: 'chips', choices: 'extras', section: JS_PAY },
   ],
   business: [
     { key: 'name', label: 'business.boardName', labelEn: 'Business name (board)', type: 'text', section: BIZ, required: true },

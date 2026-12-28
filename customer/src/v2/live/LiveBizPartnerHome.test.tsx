@@ -131,6 +131,17 @@ describe('connected business home (LiveB2Home)', () => {
     expect(router.push).toHaveBeenCalledWith('/v2/B6Staff');
   });
 
+  it('what is left before the first interview stands in one row, and each opens its page', async () => {
+    const api = fakeApi({
+      config: async () => ({ ...(await configWith(true)()), appInterviews: true }), home: async () => bizHome({ vacancies: [] }), hiring: async () => hiringAnswer(),
+      shopCheck: async () => ({ state: 'photo', asked: true, canDo: true, reason: null, placeName: null, placeSearch: true, calls: { from: '09:00', to: '19:00' }, hasPhoto: false, photoUrl: null, proof: null, proofKinds: ['gst'] }),
+    } as never);
+    await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });
+    expect(await screen.findByTestId('b2-steps')).toHaveTextContent(/Details.*Shop photo.*Do now.*Business proof.*Do now.*Agreement/);
+    await fireEvent.press(screen.getByTestId('b2-step-proof'));
+    expect(router.push).toHaveBeenLastCalledWith('/v2/B8Setup?proof=1');
+  });
+
   it('people switched off: no way to an empty page is offered; switched on: the way to them', async () => {
     const api = fakeApi({ home: async () => bizHome({ vacancies: [] }), hiring: async () => hiringAnswer() });
     const off = await renderWithApp(<V2Provider><LiveB2Home /></V2Provider>, { api, account: bizAccount() });

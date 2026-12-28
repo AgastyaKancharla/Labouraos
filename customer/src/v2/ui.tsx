@@ -729,10 +729,10 @@ export function Pill({ tone = 'blue', d, dot = false, children }: { tone?: Tone;
 }
 
 /** `.tag`: a grey fact chip (never a status). */
-export function Tag({ children }: { children?: ReactNode }) {
+export function Tag({ children, bg, fg }: { children?: ReactNode; bg?: string; fg?: string }) {
   return (
-    <View style={styles.tag}>
-      <Text numberOfLines={1} style={{ fontFamily: fonts.body600, fontSize: 14, color: C.greyDark }}>
+    <View style={[styles.tag, bg ? { backgroundColor: bg } : null]}>
+      <Text numberOfLines={1} style={{ fontFamily: fonts.body600, fontSize: 14, color: fg ?? C.greyDark }}>
         {trText(children)}
       </Text>
     </View>
@@ -1575,11 +1575,12 @@ export function IdPhoto({ verified, uri }: { verified: boolean; uri?: string | n
 }
 
 /** A shop front in the same frame, on a business's card. */
-export function IdShop({ verified, children }: { verified: boolean; children?: ReactNode }) {
+export function IdShop({ verified, uri = null, children }: { verified: boolean; /** The owner's own shop photo; it shows only in his app. */ uri?: string | null; children?: ReactNode }) {
+  const [broken, setBroken] = useState<string | null>(null);
   return (
     <View style={[idLook.frame, verified ? idLook.frameGold : null]}>
       <View style={[idLook.photo, { width: 86, height: 86 }, verified ? idLook.photoGold : null]}>
-        <ShopFront size={84} />
+        {uri && uri !== broken ? <Image source={{ uri }} style={{ width: 86, height: 86 }} resizeMode="cover" onError={() => setBroken(uri)} accessibilityIgnoresInvertColors /> : <ShopFront size={84} />}
       </View>
       {children}
     </View>

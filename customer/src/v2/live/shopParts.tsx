@@ -16,6 +16,7 @@ import { BigIcon, Btn, C, Card, Col, Input, Li, List, Note, NOTE_FG, Num, Row, T
 import { ErrorBody, LoadingBody } from './accountParts';
 import { plainError } from './jobSeekerForm';
 import { useMeetingsOn, usePaySwitch } from './payParts';
+import { ProofSteps } from './proofParts';
 
 /**
  * The shop check (contract §27; the owner's decision of 26 Dec 2026): at the first job the owner picks his shop on Google Maps
@@ -73,7 +74,8 @@ export function ShopNews({ profileId }: { profileId: string }) {
       </Card>
     );
   }
-  if (data.state !== 'photo' || !data.asked || !data.canDo) return null;
+  // A newer server: the steps stand in "Your business", in one row.
+  if (data.proofKinds || data.state !== 'photo' || !data.asked || !data.canDo) return null;
   return (
     <Card variant="flat" gap={12} testID="b2-shop">
       <ShopLine d={SHOP} tone="blue" title="Show us your shop" body="One photo at your shop. It takes a minute, and you need it before you fix your first interview." />
@@ -87,13 +89,19 @@ const WHY = {
   no_location: "Your phone did not give its location. Switch location on and allow it for Laboura, stand at your shop and take the photo again.",
   no_place: null,
   same_shop: null,
+  no_proof: null,
 } as const;
+
+/** Said with the distance: a wrong shop picked on Google Maps is seen at once. */
+const farWords = (km: number) => t2('Your photo was taken {km} km away from the shop you picked on Google Maps. Is it the right shop? If yes, stand at the shop and take the photo there.', { km });
 
 /** What is asked now, wherever the shop check stands. */
 export function ShopCheckSteps({ profileId, onDone }: { profileId: string; onDone?: () => void }) {
   const nav = useNav();
   const { check, data } = useShopCheck(profileId);
   const payOn = usePaySwitch() === 'on';
+  /** Waiting for the call, he may still show the shop himself: the server takes the photo either way. */
+  const [again, setAgain] = useState(false);
   if (!data) return check.isError ? <ErrorBody error={check.error} onRetry={() => void check.refetch()} /> : <LoadingBody />;
   if (data.state === 'done') {
     return (
@@ -112,12 +120,22 @@ export function ShopCheckSteps({ profileId, onDone }: { profileId: string; onDon
       </>
     );
   }
+  if (data.state === 'proof' && data.canDo) {
+    return (
+      <>
+        <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID="shop-photo-ok">Your shop photo is done. One last thing: a proof of your business.</Txt></Note>
+        <ProofSteps profileId={profileId} data={data} />
+      </>
+    );
+  }
   if (!data.canDo) return <Note tone="info">Only the owner of the business can do this.</Note>;
-  if (data.state === 'call') {
+  if (data.state === 'call' && !again) {
     return (
       <Card variant="focus" gap={12} testID="shop-call">
         <ShopLine d={ic.phone} tone="blue" title="Laboura will call you about your shop" body={callHours(data)} />
+        {data.reason === 'too_far' && data.photoKm ? <Txt v="small" testID="shop-call-why">{farWords(data.photoKm)}</Txt> : null}
         <Txt v="small" muted>{payOn ? 'You can keep looking at people and tapping Interested. You pay for your first interview after this call.' : 'You can keep looking at people and tapping Interested.'}</Txt>
+        <Btn label="Do not wait: take the photo again" variant="line" size="sm" onPress={() => setAgain(true)} testID="shop-again" />
       </Card>
     );
   }
@@ -146,13 +164,14 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
     onSuccess: save,
   });
   const call = useMutation({ mutationFn: () => api.askShopCall(profileId), onSuccess: save });
-  const why = data.reason ? WHY[data.reason] : null;
+  const why = data.reason === 'too_far' && data.photoKm && data.photoKm > 1 ? farWords(data.photoKm) : data.reason ? WHY[data.reason] : null;
   const problem = send.error;
   const badPlace = isApiError(send.error) && send.error.code === 'VALIDATION_FAILED';
   // Beside the camera once a shop is picked: a person who just sent a photo is looking there, not at the top of the page.
   const said = (
     <>
       {why && !send.isPending ? <Note tone="warn"><Txt v="note" color={NOTE_FG.warn} testID="shop-why">{why}</Txt></Note> : null}
+      {why && data.reason === 'too_far' && place && !send.isPending ? <Btn label="Pick another shop" variant="line" size="sm" onPress={() => setPlace(null)} testID="shop-other" /> : null}
       {why && data.reason === 'no_location' && !send.isPending ? <Btn label="Open phone settings" variant="line" size="sm" onPress={() => void Linking.openSettings()} testID="shop-settings" /> : null}
       {problem ? (
         <Note tone="bad"><Txt v="note" color={NOTE_FG.bad} testID="shop-problem">{badPlace ? 'This link did not open a shop on Google Maps. Pick your shop again.' : plainError(t, problem)}</Txt></Note>
@@ -163,10 +182,10 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
     <Col gap={14}>
       {place ? null : said}
       {place || why ? null : <Note tone="info">Why this photo? It shows that your shop is real, so workers can trust it.</Note>}
-      <ShopStep n={1} label={place ? 'Your shop on Google Maps' : 'Find your shop on Google Maps'} />
+      <ShopStep n={1} label={place && 'noPlace' in place ? 'Not on Google Maps' : place ? 'Your shop on Google Maps' : 'Find your shop on Google Maps'} />
       {place ? (
         <List>
-          <Li left={<TileIcon d={ic.pin} size={38} tone="green" />} title={placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />
+          <Li left={<TileIcon d={ic.pin} size={38} tone="green" />} title={'noPlace' in place ? 'My shop is not on Google Maps' : placeName ? asTyped(placeName) : 'Your Google Maps link'} sub="Tap to change" last onPress={() => setPlace(null)} testID="shop-place" />
         </List>
       ) : (
         <PlacePicker profileId={profileId} search={data.placeSearch} onPick={(next, name) => { setPlace(next); setPlaceName(name); }} />
@@ -179,7 +198,7 @@ function ShopPhoto({ profileId, data }: { profileId: string; data: ShopCheck }) 
           <LiveCapture kind="card" tips={t('owner.shopTips')} takeLabel={t('owner.take')} savingLabel={t('owner.saving')} onCapture={async (photo) => { await send.mutateAsync(photo).catch(() => undefined); return 'retry'; }} testID="shop-photo" />
         </>
       ) : null}
-      <Btn label={call.isPending ? 'Sending…' : 'My shop is not on Google Maps'} variant="ghost" disabled={call.isPending || send.isPending} onPress={() => call.mutate()} testID="shop-no-place" />
+      <Btn label={call.isPending ? 'Sending…' : place && 'noPlace' in place ? 'Skip the photo and call me' : 'My shop is not on Google Maps'} variant="ghost" disabled={call.isPending || send.isPending} onPress={() => (data.proofKinds && !(place && 'noPlace' in place) ? setPlace({ noPlace: true }) : call.mutate())} testID="shop-no-place" />
       {call.error ? <Note tone="bad"><Txt v="note" color={NOTE_FG.bad} testID="shop-call-problem">{plainError(t, call.error)}</Txt></Note> : null}
       <Txt v="tiny" muted center>For a home, a new shop, or if you want us to call you instead.</Txt>
     </Col>

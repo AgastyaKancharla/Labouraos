@@ -116,7 +116,7 @@ describe('the connected job seeker home (LiveJ2Home)', () => {
   });
 
   it('a detail that was not saved is left out of the card', () => {
-    expect(seekerFacts(undefined)).toEqual({ name: null, trades: [], work: null, area: null, travelKm: null, monthPaise: null, pay: null, shift: null, jobType: null, languages: null });
+    expect(seekerFacts(undefined)).toEqual({ name: null, trades: [], work: null, area: null, travelKm: null, monthPaise: null, pay: null, shift: null, jobType: null, languages: null, wants: [] });
     expect(seekerFacts({ ...saved, values: { trades: [{ trade: 'other', otherName: null, years: 2 }], minSalary: 90_000, salaryPeriod: 'daily' } })).toMatchObject({ work: null, pay: '₹900 a day', monthPaise: null });
   });
 

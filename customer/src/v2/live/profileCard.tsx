@@ -64,37 +64,57 @@ const LOOK: Record<TileState, { fill: string; ink: string }> = {
   checking: { fill: C.tintDue, ink: C.amberText },
 };
 
-function StepTile({ tile }: { tile: ProfileTile }) {
-  const nav = useNav();
-  const left = tile.state === 'todo' || tile.state === 'add';
-  const { fill, ink } = LOOK[tile.state];
+export interface Step {
+  id: string;
+  title: string;
+  pic: PicName;
+  state: TileState;
+  /** Where the step is done. */
+  onPress: () => void;
+  testID: string;
+}
+
+function StepTile({ step }: { step: Step }) {
+  const left = step.state === 'todo' || step.state === 'add';
+  const { fill, ink } = LOOK[step.state];
   return (
     <Pressable
-      onPress={left ? () => nav.go(tile.to) : undefined}
+      onPress={left ? step.onPress : undefined}
       disabled={!left}
       accessible
       accessibilityRole={left ? 'button' : 'text'}
-      accessibilityLabel={`${t2(tile.title)}: ${t2(STATE_WORDS[tile.state])}`}
+      accessibilityLabel={`${t2(step.title)}: ${t2(STATE_WORDS[step.state])}`}
       style={({ pressed }) => [styles.step, pressed ? { opacity: 0.7 } : null]}
-      testID={`j2-profile-${tile.id}`}
+      testID={step.testID}
     >
       <View style={[styles.disc, { backgroundColor: fill }]}>
-        <Pic name={tile.pic} size={30} tile={false} />
-        {tile.state === 'done' ? (
+        <Pic name={step.pic} size={30} tile={false} />
+        {step.state === 'done' ? (
           <View style={styles.tick}>
             <Icon d={ic.check} size={11} color={C.white} sw={4} />
           </View>
         ) : null}
       </View>
       <Txt v="tiny" w={700} center>
-        {tile.title}
+        {step.title}
       </Txt>
-      {tile.state === 'done' ? null : (
+      {step.state === 'done' ? null : (
         <Txt v="tiny" w={700} color={ink} center>
-          {STATE_WORDS[tile.state]}
+          {STATE_WORDS[step.state]}
         </Txt>
       )}
     </Pressable>
+  );
+}
+
+/** What is done and what is left, in one row of small pictures: the job seeker's and the business's Home. */
+export function StepRow({ steps }: { steps: readonly Step[] }) {
+  return (
+    <Row gap={4} align="flex-start">
+      {steps.map((step) => (
+        <StepTile key={step.id} step={step} />
+      ))}
+    </Row>
   );
 }
 
@@ -110,11 +130,7 @@ export function ProfileCard({ profileId, home, detailsMissing, checking }: { pro
   return (
     <Card gap={12} testID="j2-profile">
       <Txt v="h2">Your profile</Txt>
-      <Row gap={4} align="flex-start">
-        {tiles.map((tile) => (
-          <StepTile key={tile.id} tile={tile} />
-        ))}
-      </Row>
+      <StepRow steps={tiles.map((tile) => ({ ...tile, onPress: () => nav.go(tile.to), testID: `j2-profile-${tile.id}` }))} />
       {money ? (
         <View style={{ gap: 8 }} testID="j2-money">
           <Row gap={8} align="stretch">

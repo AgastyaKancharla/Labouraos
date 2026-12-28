@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n';
 import { t2, t2Join } from '../i18n';
 import { useNav, useParams } from '../nav';
 import { Btn, C, Card, Chip, Col, Header, Note, Row, Screen, Sec, Tabs, Tag, Txt, ic } from '../ui';
+import { wantsLine } from './extras';
 import { LoadingBody, useMyProfile } from './accountParts';
 import { NotLiveYet } from './bizParts';
 import { CalmCard, Face, RowCard } from './designBusiness';
@@ -52,6 +53,7 @@ function PersonCard({ person, onOpen }: { person: SuitablePerson; onOpen: () => 
           ))}
         </Row>
       ) : null}
+      {wantsLine(person.wants) ? <Txt v="small" testID={`b3-wants-${person.ref}`}>{wantsLine(person.wants)}</Txt> : null}
       <NoteTags notes={person.notes} side="business" testID={`b3-note-${person.ref}`} />
       <Btn label="See this person" variant="line" size="sm" block onPress={onOpen} testID={`b3-see-${person.ref}`} />
     </Card>

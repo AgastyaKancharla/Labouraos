@@ -8,6 +8,7 @@ import { t2, t2Join } from '../i18n';
 import { useParams } from '../nav';
 import { workPic, type PicName } from '../pictures';
 import { Btn, C, Card, Fact, Header, Icon, Note, Num, Row, Screen, Sec, Txt, ic } from '../ui';
+import { extraWords } from './extras';
 import { LoadingBody, useMyProfile } from './accountParts';
 import { CalmCard, Face, pic, workIcon } from './designBusiness';
 import {
@@ -139,6 +140,7 @@ export default function LiveB4Candidate() {
   const facts: { k: string; v: string; d: string; pic?: PicName }[] = [
     ...(person.trade ? [{ k: 'Work', v: person.trade, d: workIcon(person.trade), pic: workPic(person.trade) }] : []),
     ...(years ? [{ k: 'Experience', v: years, d: ic.star }] : []),
+    ...(person.wants?.length ? [{ k: 'Wants', v: t2Join(person.wants.map(extraWords)), d: ic.check }] : []),
     ...(person.languages.length > 0 ? [{ k: 'Speaks', v: t2Join(person.languages), d: pic.words }] : []),
     ...(distance ? [{ k: 'Distance', v: distance, d: ic.pin }] : []),
     ...(shift ? [{ k: 'Shift', v: shift, d: ic.clock }] : []),

@@ -21,6 +21,7 @@ import { CalmCard, IconTile, SearchField, StepTile, VacancyCard, pic, workIcon }
 import { businessStatus } from './LiveB2Home';
 import { useJobsAndPeople, usePeopleCounts } from './interestParts';
 import { useMeetingsOn, usePaySwitch } from './payParts';
+import { ProofSteps, paperName } from './proofParts';
 import { ShopCheckSteps, useShopCheck } from './shopParts';
 
 import { findWork, WorkList } from './workSearch';
@@ -173,6 +174,7 @@ export default function LiveB8Setup() {
       startDate: fields.startDate,
       experienceYears: experienceYears(fields.experience),
       description: fields.description.trim(),
+      ...(fields.extras?.length ? { extras: fields.extras } : {}),
       legalMinimumAcknowledged: knows,
     };
     setSaving(true);
@@ -293,11 +295,26 @@ export default function LiveB8Setup() {
     );
   }
 
+  // ---------------------------------------------------------------- one proof of the business
+
+  if (p.proof === '1' && view !== 'form' && view !== 'confirm') {
+    const given = shop.data?.proof ?? null;
+    return (
+      <Screen testID="b8-setup" header={<Header back onBack={() => nav.back()} kicker="Business" title="Business proof" sub="With this we know that your business is real." right={help} />}>
+        {!shop.data ? <LoadingBody /> : given || shop.data.state === 'done' ? (
+          <>
+            <Note tone="ok"><Txt v="note" color={NOTE_FG.ok} testID="proof-done">{given ? t2('{paper}: we have it. Thank you.', { paper: paperName(given.kind) }) : 'Your business is confirmed.'}</Txt></Note>
+            <Btn label="Go to Home" onPress={() => nav.replace('B2Home')} testID="proof-home" />
+          </>
+        ) : <ProofSteps profileId={profileId} data={shop.data} />}
+      </Screen>
+    );
+  }
+
   // ---------------------------------------------------------------- add a vacancy
 
   if (view === 'form' && !biz?.suspension) {
     const tradeHits = findWork(trades, tradeQ);
-    const usualPay = picked && picked.salaryMinPaise > 0 && picked.salaryMaxPaise > 0 ? t2('Usual pay for this work: {from} to {to} a month.', { from: rupees(picked.salaryMinPaise), to: rupees(picked.salaryMaxPaise) }) : null;
     const ready = !!profileId && !!options.data && draftReady;
     // How many of the six questions have their answer: the bar in the header (the last tenth is the confirmation).
     const answered = Math.round(([trade !== '', fields.openings > 0, !!fields.salaryMinPaise, fields.shiftId !== '', fields.startDate !== '', fields.experience !== ''].filter(Boolean).length / 6) * 90);
@@ -356,7 +373,7 @@ export default function LiveB8Setup() {
                 ) : null}
               </>
             )}
-            <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setTyped((x) => ({ ...x, fields: { ...x.fields, ...patch } }))} legalMinimumPaise={legalMinimum} usualPay={usualPay} usual={picked && picked.salaryMinPaise > 0 ? { minPaise: picked.salaryMinPaise, maxPaise: picked.salaryMaxPaise, work: picked.name } : null} today={today} first={2} tries={tries} testID="b8" />
+            <VacancyFieldsForm profileId={profileId} value={fields} onChange={(patch) => setTyped((x) => ({ ...x, fields: { ...x.fields, ...patch } }))} legalMinimumPaise={legalMinimum} offered={options.data?.vacancy?.extras ?? []} usual={picked && picked.salaryMinPaise > 0 ? { minPaise: picked.salaryMinPaise, maxPaise: picked.salaryMaxPaise, work: picked.name } : null} today={today} first={2} tries={tries} testID="b8" />
             <Note tone="info">The pay is offered by you, the employer. Laboura only introduces people. After you save, you make it live with your PIN.</Note>
           </>
         ) : null}
@@ -434,7 +451,7 @@ export default function LiveB8Setup() {
                 <Li
                   left={<StepTile n={1} done={shopDone} />}
                   title="Show us your shop"
-                  sub={shop.data?.state === 'done' ? undefined : shop.data?.state === 'call' ? 'Laboura will call you about it' : 'One photo at your shop'}
+                  sub={shop.data?.state === 'done' ? undefined : shop.data?.state === 'proof' ? 'One proof of your business is left' : shop.data?.state === 'call' ? 'Laboura will call you about it' : 'One photo at your shop'}
                   right={shop.data?.state === 'done' ? <Pill tone="green">Done</Pill> : undefined}
                   chevron={shop.data?.state !== 'done'}
                   onPress={shop.data?.state === 'done' ? undefined : () => setView('shop')}

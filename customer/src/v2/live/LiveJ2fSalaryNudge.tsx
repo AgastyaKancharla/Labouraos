@@ -55,6 +55,7 @@ import { kindOf } from './LiveJ9Verify';
 
 // ------------------------------------------------------------------ plain words
 
+import { ExtrasPicker, extraWords } from './extras';
 import { findWork } from './workSearch';
 const LABEL: Record<string, string> = {
   name: 'Full name',
@@ -71,6 +72,7 @@ const LABEL: Record<string, string> = {
   salaryPeriod: 'Salary for',
   minSalary: 'Lowest salary you will take',
   maxSalary: 'Salary you hope for',
+  wantedExtras: 'What else do you want?',
   legalName: 'Registered name',
   ownerName: "Owner's name",
   contactPersonName: 'Contact person',
@@ -204,6 +206,7 @@ function shownValue(f: FieldSpec, draft: Draft, lists: FormOptions): string {
   if (f.type === 'date') return formatDateKey(String(value));
   if (f.type === 'time') return formatClock(String(value));
   if (f.choices === 'travel') return distanceWords(Number(value));
+  if (f.choices === 'extras') return t2Join(listOf(value).map(extraWords)) || none;
   const choices = f.type === 'gender' ? GENDERS : f.type === 'period' ? PERIODS : choicesOf(f.choices, lists);
   const word = (v: string) => choices.find((c) => c.value === v)?.label ?? (choices.length > 0 ? readable(v) : v);
   if (Array.isArray(value)) return t2Join(listOf(value).map(word)) || none;
@@ -674,6 +677,7 @@ function EditForm({ profileId, details, lists, first, add, reload }: { profileId
       case 'chips': {
         const picked = listOf(value);
         const flip = (next: string) => set(f.key, picked.includes(next) ? picked.filter((v) => v !== next) : [...picked, next]);
+        if (f.choices === 'extras') return <ExtrasPicker label={label} offered={lists.jobSeeker?.wantedExtras ?? []} values={picked} onChange={(next) => set(f.key, next)} testID={testID} />;
         if (f.choices === 'spoken') {
           return (
             <Col gap={8}>

@@ -6,11 +6,12 @@ import { fonts } from '@/theme';
 import { t2 } from '../i18n';
 import { useNav } from '../nav';
 import { Pic, workPic } from '../pictures';
-import { Btn, C, Card, Col, Header, Icon, Note, Row, Screen, Sec, Seg, Tabs, Tag, Txt, ic } from '../ui';
+import { Btn, C, Card, Col, Header, Icon, Note, Row, Screen, Sec, Seg, Tabs, Txt, ic } from '../ui';
 import { Text } from '../words';
 import { LoadingBody } from './accountParts';
 import { IconTile, payRange, seekerFacts, useSeekerDetails } from './designSeeker';
-import { AddWorkButton, AlmostCards, NoteTags, SimilarJobs, TeamLooks, areaWords, noteWords, shiftOnce, weeklyOffWords, hasNote, otherWorkTitle, splitFits, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, extraWords, hoursWords, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { AddWorkButton, AlmostCards, NoteTags, SimilarJobs, TeamLooks, areaWords, noteWords, shiftOnce, weeklyOffWords, hasNote, otherWorkTitle, splitFits, InterestPill, JobsWaitingCard, ShowMore, businessKindWords, distanceWords, hoursWords, isFeatureOff, jobTitle, listProblem, useJobsAndPeople, useSuitableJobs } from './interestParts';
+import { GivesTags } from './extras';
 import { useMyJobSeeker } from './jobSeekerForm';
 
 /**
@@ -41,7 +42,7 @@ function Fact({ d, words }: { d: string; words: string }) {
   );
 }
 
-export function JobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void }) {
+export function JobCard({ job, wants = [], onOpen }: { job: SuitableJob; /** What this person asked for besides the pay. */ wants?: readonly string[]; onOpen: () => void }) {
   const where = [businessKindWords(job.businessKind), areaWords(job.area)].filter(Boolean).join(' · ');
   const farNote = job.notes?.find((note) => note.code === 'distance');
   const distance = farNote ? noteWords(farNote, 'job_seeker') : distanceWords(job.distanceKm);
@@ -82,13 +83,7 @@ export function JobCard({ job, onOpen }: { job: SuitableJob; onOpen: () => void 
           {off ? <Fact d={ic.cal} words={off} /> : null}
         </Row>
         <NoteTags notes={job.notes?.filter((note) => note.code !== 'distance')} testID={`j3-note-${job.id}`} />
-        {job.extras.length > 0 ? (
-          <Row wrap gap={6}>
-            {job.extras.map((extra) => (
-              <Tag key={extra}>{extraWords(extra)}</Tag>
-            ))}
-          </Row>
-        ) : null}
+        <GivesTags gives={job.extras} wants={wants} />
         {pay ? null : see}
       </Col>
     </Card>
@@ -114,7 +109,7 @@ export default function LiveJ3Jobs() {
   // With no job in the person's work, the open jobs of other works take the place of an empty page.
   const others = jobs.length === 0 ? (first?.otherOpenings ?? []) : [];
   const open = more.length > 0 || others.length > 0;
-  const card = (job: SuitableJob) => <JobCard key={job.id} job={job} onOpen={() => nav.go('J4Job', { jobId: job.id })} />;
+  const card = (job: SuitableJob) => <JobCard key={job.id} job={job} wants={mine.wants} onOpen={() => nav.go('J4Job', { jobId: job.id })} />;
 
   const countWords = shown
     ? more.length > 0

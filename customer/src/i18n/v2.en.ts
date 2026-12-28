@@ -32,7 +32,7 @@ export const v2En = {
   'owner.body': "Laboura checks every business. Take a live selfie, then the second photo. Your phone's location is saved with the second photo.",
   'owner.selfie': 'Your live selfie',
   'owner.selfieTips': 'Face the light, look at the camera, no cap or sunglasses.',
-  'owner.shopTips': 'Hold the phone steady so the name or the licence can be read.',
+  'owner.shopTips': 'Hold the phone steady so the name on the board can be read.',
   'owner.take': 'Take photo',
   'owner.saving': 'Saving the photo…',
   'owner.done': 'Taken',

@@ -292,6 +292,9 @@ export interface FormOptions {
   trades: Trade[];
   /** rewardPaise: what a partner earns per referred person who joins (the CEO's setting). Missing on older servers. */
   referral?: { rewardPaise?: number };
+  /** What a vacancy may give, and what a job seeker may ask for. Missing on older servers. */
+  vacancy?: { extras?: string[] };
+  jobSeeker?: { wantedExtras?: string[] };
 }
 
 export interface Pin {
@@ -331,6 +334,8 @@ export interface JobSeekerForm {
   jobType: 'full_time' | 'part_time' | 'live_in';
   /** English names, as the agent form stores them: "Kannada", "Hindi"… */
   languagesSpoken: string[];
+  /** What he wants besides the pay. */
+  wantedExtras?: string[];
   heardFrom: HeardFrom;
   /** The partner's code, when a partner sent the person ("RF-…"). The server checks it. */
   referralCode?: string;
@@ -352,6 +357,8 @@ export interface StaffNeeded {
   startDate: string;
   /** Experience needed, in years (0 = fresher OK). */
   experienceYears: number;
+  /** What the job gives besides the pay. */
+  extras?: string[];
 }
 
 /** A shop found on Google: its name and area. */
@@ -747,6 +754,7 @@ export interface VacancyDraft {
   /** Experience needed, in years (0 = fresher OK). */
   experienceYears: number;
   description: string;
+  extras?: string[];
   /** Required (true) when the salary is below the legal minimum wage. */
   legalMinimumAcknowledged: boolean;
 }

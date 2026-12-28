@@ -53,7 +53,6 @@ async function fillBusiness() {
   await fireEvent.changeText(screen.getByTestId('b1-biz-name'), 'Asha Stores');
   await pressText('Restaurant');
   await pressText('1-5 people');
-  await next();
 }
 
 async function fillWhere() {
@@ -61,6 +60,7 @@ async function fillWhere() {
   await fireEvent.changeText(screen.getByTestId('b1-door'), '12');
   await fireEvent.changeText(screen.getByTestId('b1-street'), '4th Cross');
   await fireEvent.changeText(screen.getByTestId('b1-landmark'), 'Near the bus stand');
+  await fireEvent.press(screen.getByTestId('b1-pin-yes'));
   await next();
 }
 
@@ -135,7 +135,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
   it('starts empty: no sample name, business or ID', async () => {
     await show(fakeApi({ formOptions: async () => options, config: pinConfig }));
     expect((await screen.findByTestId('b1-name')).props.value).toBe('');
-    expect(screen.getByText('1 of 5')).toBeTruthy();
+    expect(screen.getByText('1 of 4')).toBeTruthy();
     expect(screen.queryByText('Suresh Gowda')).toBeNull();
     expect(screen.queryByText('Sri Sai Tiffins')).toBeNull();
     expect(screen.queryByText(/BZ-00412/)).toBeNull();
@@ -244,7 +244,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     // No list of words: the boxes that still need an answer are red.
     for (const red of ['b1-name-red', 'b1-role-red']) expect(screen.getByTestId(red)).toBeTruthy();
     expect(screen.queryByText(/Please add/)).toBeNull();
-    expect(screen.getByText('1 of 5')).toBeTruthy();
+    expect(screen.getByText('1 of 4')).toBeTruthy();
 
     await fillYou();
     await next();
@@ -252,7 +252,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fillBusiness();
     await next();
     expect(screen.getByTestId('b1-street-red')).toBeTruthy();
-    expect(screen.getByText('3 of 5')).toBeTruthy();
+    expect(screen.getByText('2 of 4')).toBeTruthy();
     expect(api.registerBusiness).not.toHaveBeenCalled();
   });
 
@@ -265,7 +265,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await pressText('Cook');
     await next();
     for (const red of ['b1-staff-min-0-red', 'b1-staff-max-0-red', 'b1-staff-start-red-0', 'b1-staff-experience-red-0']) expect(screen.getByTestId(red)).toBeTruthy();
-    expect(screen.getByText('4 of 5')).toBeTruthy();
+    expect(screen.getByText('3 of 4')).toBeTruthy();
     expect(api.registerBusiness).not.toHaveBeenCalled();
   });
 
@@ -284,7 +284,7 @@ describe('connected business sign-up (LiveB1Register)', () => {
     await fillBusiness();
     await fillWhere();
     await fireEvent.press(screen.getByTestId('b1-skip'));
-    expect(screen.getByText('5 of 5')).toBeTruthy();
+    expect(screen.getByText('4 of 4')).toBeTruthy();
     expect(await screen.findByTestId('b1-legal')).toBeTruthy();
     await readToEnd('b1-legal-full');
 
@@ -336,15 +336,65 @@ describe('connected business sign-up (LiveB1Register)', () => {
     } as never);
     await show(api);
     await fillYou();
-    await fillBusiness();
+    // The search is the name box itself; the rest of the page waits for the shop.
+    await fireEvent.changeText(screen.getByTestId('b1-biz-name'), 'asha store');
+    expect(screen.queryByTestId('b1-kind-search')).toBeNull();
     await fireEvent.press(await screen.findByTestId('b1-shop-0', {}, { timeout: 3000 }));
     expect(await screen.findByTestId('b1-shop-picked')).toHaveTextContent(/Asha Stores/);
+    expect(screen.getByTestId('b1-biz-name').props.value).toBe('Asha Stores');
+    // The address came whole: it is not asked, only shown on a tap.
+    expect(screen.queryByTestId('b1-street')).toBeNull();
+    await fireEvent.press(screen.getByTestId('b1-address-open'));
     expect(screen.getByTestId('b1-street').props.value).toBe('4th Cross');
+    await pressText('Restaurant');
+    await pressText('1-5 people');
     await next();
     await fireEvent.press(screen.getByTestId('b1-skip'));
     await tickNeeded();
     await send();
     await waitFor(() => expect(api.registerBusiness).toHaveBeenCalledWith(expect.objectContaining({ mapsLink: 'https://maps.google.com/?cid=1', area: 'JP Nagar', pincode: '560078' }), expect.anything()));
+  });
+
+  it('a shop that is not on Google: Continue says what to do, and the owner adds the place with an exact pin', async () => {
+    const api = fakeApi({ formOptions: async () => options, config: async () => ({ ...(await pinConfig()), shopSearch: true }), registerBusiness: async () => registered, findShops: async () => [] } as never);
+    await show(api);
+    await fillYou();
+    await fireEvent.changeText(screen.getByTestId('b1-biz-name'), 'New Asha Restaurant');
+    expect(await screen.findByTestId('b1-shop-none', {}, { timeout: 3000 })).toBeTruthy();
+    await next();
+    expect(screen.getByTestId('b1-shop-red')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('b1-shop-by-hand'));
+    // The name says the kind; it can be changed.
+    expect(screen.getByTestId('b1-kind-change')).toBeTruthy();
+    await pressText('1-5 people');
+    await fireEvent.press(screen.getByTestId('b1-area-JP Nagar'));
+    await fireEvent.changeText(screen.getByTestId('b1-street'), '4th Cross');
+    await next();
+    // The middle of an area is not the shop.
+    expect(screen.getByText('2 of 4')).toBeTruthy();
+    expect(screen.getByTestId('b1-pin-ask')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('b1-pin-yes'));
+    expect(screen.getByTestId('b1-pin-sure')).toBeTruthy();
+    await next();
+    expect(screen.getByText('3 of 4')).toBeTruthy();
+  });
+
+  it('"Not my shop" leaves nothing of the other place behind; a search that fails asks for the place', async () => {
+    const found = { name: 'Asha Stores', address: '12, 4th Cross', street: '4th Cross', shopNumber: '12', area: 'JP Nagar', pincode: '560078', latitude: 12.9061, longitude: 77.5851, mapsLink: 'https://maps.google.com/?cid=1' };
+    const config = async () => ({ ...(await pinConfig()), shopSearch: true });
+    const first = await show(fakeApi({ formOptions: async () => options, config, findShops: async () => [{ placeId: 'g-1', name: 'Asha Stores', area: 'JP Nagar' }], pickShop: async () => found } as never));
+    await fillYou();
+    await fireEvent.changeText(screen.getByTestId('b1-biz-name'), 'asha');
+    await fireEvent.press(await screen.findByTestId('b1-shop-0', {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByTestId('b1-shop-change'));
+    await fireEvent.press(screen.getByTestId('b1-shop-by-hand'));
+    expect(screen.getByTestId('b1-street').props.value).toBe('');
+    expect(screen.queryByTestId('b1-area')).toBeNull();
+    await first.unmount();
+    await show(fakeApi({ formOptions: async () => options, config, findShops: async () => null } as never));
+    await fillYou();
+    await fireEvent.changeText(screen.getByTestId('b1-biz-name'), 'Asha Stores');
+    expect(await screen.findByTestId('b1-area-search', {}, { timeout: 3000 })).toBeTruthy();
   });
 
   it('never offers a household, and a typed kind goes as "other" with the typed words', async () => {

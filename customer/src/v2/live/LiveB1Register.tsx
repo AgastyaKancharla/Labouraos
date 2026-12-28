@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
-import { PIN_PROOF, type BusinessContactRole, type BusinessType, type EmployeeBand, type FormOptions, type ProfileSummary, type Shift, type Trade } from '@/api/types';
+import { PIN_PROOF, type BusinessContactRole, type BusinessType, type EmployeeBand, type FormOptions, type Pin, type ProfileSummary, type Shift, type Trade } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { todayKeyIst } from '@/components/form';
 import { useI18n } from '@/i18n';
@@ -33,30 +33,31 @@ import {
   type KindGroup,
   type RegisterProblem,
 } from './accountParts';
-import { ALL_PICTURE, LabouraCard, PictureTile, SalaryCard, SearchField, StartDate, WORK_PICTURES, pictured } from './designForms';
+import { ALL_PICTURE, FairPayTip, LabouraCard, PictureTile, SalaryCard, SearchField, StartDate, WORK_PICTURES, pictured } from './designForms';
 import { LowPay } from './bizParts';
 import { usableStart } from './jobSeekerForm';
+import { kindFromName } from './businessKinds';
+import { ExtrasPicker } from './extras';
 import { KindPicker } from './kindPicker';
-import { PlacePicker } from './placePicker';
-import { ShopFinder } from './shopFinder';
+import { PlacePicker, placePoint } from './placePicker';
+import { PickedShop, ShopChoices, useShopSearch } from './shopFinder';
 import { HOME_SCREEN } from './liveScreens';
 import { useMeetingsOn } from './payParts';
 import { findWork, WorkList } from './workSearch';
 
 /**
  * Business sign-up, connected to Laboura's server (POST /me/register/business). The steps and the look are the
- * sample B1Register's: about you, the business and its kind, where it is, who they need, then a yes before
+ * sample B1Register's: about you, the business with its kind and its exact place, who they need, then a yes before
  * sending, and the real Business ID from the server's answer. It starts empty and nothing is made up. The picture tiles
  * are the server's own kinds of business and work; how many people live near is left out (the server does not say).
  * The answers are kept as the old form's draft (`BusinessDraft`), so the request is built by `toBusinessForm`.
  */
 
-const TITLES = ['What is your name?', 'Tell us about your business', 'Where is it?', 'Who do you need?', 'Your agreement', 'You are registered'] as const;
+const TITLES = ['What is your name?', 'Tell us about your business', 'Who do you need?', 'Your agreement', 'You are registered'] as const;
 
 /** One line under each question: why Laboura asks it. */
 const WHYS: readonly string[] = [
   'For our team. Workers never see your number.',
-  'Workers want to know what kind of place it is.',
   'Workers see only the area until an interview is fixed.',
   'Tell us once. We look for people who fit.',
   'Read it, then tick. No box is ticked for you.',
@@ -87,6 +88,12 @@ const CONTACT = 'contact_me';
 /** The two that belong to the contract; everything else the server lists is a permission, asked under its own heading. */
 const AGREEMENT_PURPOSES: readonly string[] = ['agreement_terms', 'agreement_authority'];
 
+const SAME_SHOP_KM = 0.3;
+
+function kmBetween(a: Pin, b: Pin): number {
+  return 111.2 * Math.hypot(a.latitude - b.latitude, (a.longitude - b.longitude) * Math.cos((a.latitude * Math.PI) / 180));
+}
+
 /** A fresh form: every answer empty and no staff row. */
 function startDraft(): BusinessDraft {
   return { ...emptyBusiness(), staffNeeded: [] };
@@ -109,6 +116,8 @@ interface StaffCardProps {
   index: number;
   /** The server's trade, for its usual pay. */
   trade: Trade | undefined;
+  /** What a job may give, by the server's list. */
+  offered: readonly string[];
   today: string;
   /** What still needs an answer is red: 0, or how many times Continue was tapped. */
   tries: number;
@@ -117,7 +126,7 @@ interface StaffCardProps {
 }
 
 /** One kind of staff: how many, the pay range, the shift, the start and the experience (all needed by the server). */
-function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: StaffCardProps) {
+function StaffCard({ row, index, trade, offered, today, tries, onChange, onRemove }: StaffCardProps) {
   const name = t2(staffTradeName(row));
   const count = row.count ?? 1;
   const usual = trade && trade.salaryMinPaise > 0 && trade.salaryMaxPaise > 0 ? { minPaise: trade.salaryMinPaise, maxPaise: trade.salaryMaxPaise, work: trade.name } : null;
@@ -143,9 +152,11 @@ function StaffCard({ row, index, trade, today, tries, onChange, onRemove }: Staf
         downLabel={t2('Fewer: {work}', { work: name })}
         upLabel={t2('More: {work}', { work: name })}
       />
-      <SalaryCard label="Pay from, a month" paise={row.salaryMinPaise} onChange={(paise) => onChange({ salaryMinPaise: paise })} daily={false} usual={usual ? { maxPaise: usual.maxPaise, work: usual.work } : null} from={usual?.minPaise} business bad={!row.salaryMinPaise && tries} testID={`b1-staff-min-${index}`} />
+      <SalaryCard label="Pay from, a month" paise={row.salaryMinPaise} onChange={(paise) => onChange({ salaryMinPaise: paise })} daily={false} from={usual?.minPaise} bad={!row.salaryMinPaise && tries} testID={`b1-staff-min-${index}`} />
+      <FairPayTip testID={`b1-fair-pay-${index}`} />
       <SalaryCard label="Pay up to, a month" from={row.salaryMinPaise} paise={row.salaryMaxPaise} onChange={(paise) => onChange({ salaryMaxPaise: paise })} daily={false} bad={!row.salaryMaxPaise && tries} wrong={tries > 0 && row.salaryMinPaise && row.salaryMaxPaise && row.salaryMaxPaise < row.salaryMinPaise ? 'This is less than "Pay from".' : null} testID={`b1-staff-max-${index}`} />
       {usual && row.salaryMaxPaise ? <LowPay from={row.salaryMinPaise} upTo={row.salaryMaxPaise} usual={usual} onFix={onChange} testID={`b1-low-pay-${index}`} /> : null}
+      <ExtrasPicker label="What do you give besides the pay? (optional)" offered={offered} values={row.extras ?? []} onChange={(extras) => onChange({ extras })} testID={`b1-extras-${index}`} />
       <Txt v="lbl">Shift</Txt>
       <Grid cols={2} gap={8}>
         {SHIFTS.map((s) => (
@@ -221,7 +232,7 @@ export default function LiveB1Register() {
   const [step, setStep] = useState(0);
   // Only the owner can bind the business: a manager gives the permissions, and the owner signs later.
   const isOwner = draft.contactRole === 'owner';
-  const terms = useQuery({ queryKey: ['verify', 'legal', 'business_agreement', language], queryFn: () => steps.legalDocument('business_agreement', language), staleTime: 10 * 60_000, enabled: step >= 3 });
+  const terms = useQuery({ queryKey: ['verify', 'legal', 'business_agreement', language], queryFn: () => steps.legalDocument('business_agreement', language), staleTime: 10 * 60_000, enabled: step >= 2 });
   const doc = terms.data ?? null;
   const agreementTicks = isOwner ? (doc?.consents ?? []).filter((c) => AGREEMENT_PURPOSES.includes(c.purpose)) : [];
   const permissionTicks = [...(doc?.signupPermissions ?? []), ...(isOwner ? (doc?.consents ?? []).filter((c) => !AGREEMENT_PURPOSES.includes(c.purpose)) : [])];
@@ -238,6 +249,47 @@ export default function LiveB1Register() {
   const [problem, setProblem] = useState<RegisterProblem | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const today = todayKeyIst();
+
+  // The shop is looked for on Google while its name is typed; without Google, or when it is not there, the owner gives the place.
+  const [addressOpen, setAddressOpen] = useState(false);
+  const byHand = draft.placeByHand === true || (draft.area !== '' && !draft.googleShop);
+  const guessKind = (d: BusinessDraft): Partial<BusinessDraft> => {
+    const kind = d.businessType ? null : kindFromName(d.boardName, options.data ? kindGroups(options.data, t).flatMap((g) => g.types.map((k) => k.value)) : []);
+    return kind ? { businessType: kind as BusinessType } : {};
+  };
+  const search = useShopSearch(draft.boardName, step === 1 && !draft.googleShop && !byHand, draft.pin, (shop) => {
+    const pin = { latitude: shop.latitude, longitude: shop.longitude };
+    const where = areaFromLocation([...(options.data?.areas ?? [])], pin, shop.pincode, shop.area);
+    setAddressOpen(false);
+    setTries(0);
+    // Google's spelling of the name takes the place of the typed one; he can still change it in the box.
+    setDraft((d) => ({
+      ...d,
+      ...guessKind({ ...d, boardName: shop.name }),
+      boardName: shop.name,
+      googleShop: { name: shop.name, address: shop.address, mapsLink: shop.mapsLink },
+      placeByHand: false,
+      pin,
+      pinIsGoogles: true,
+      pinSure: true,
+      area: where.area ?? shop.area,
+      pincode: shop.pincode || where.pincode || '',
+      street: shop.street,
+      shopNumber: shop.shopNumber,
+    }));
+  });
+  /** "Not my shop", "Search again": nothing of the other place may stay behind. */
+  const forgetShop = () => {
+    setAddressOpen(false);
+    setDraft((d) => ({ ...d, googleShop: null, placeByHand: false, pin: null, pinIsGoogles: false, pinSure: false, area: '', pincode: '', street: '', shopNumber: '', landmark: '' }));
+  };
+  const askShop = search.usable && !draft.googleShop && !byHand;
+  const addressDone = draft.street.trim().length > 1 && draft.area !== '' && isPincode(draft.pincode);
+  const placeOpen = draft.googleShop ? addressOpen || !addressDone : !askShop;
+  /** Neither picked nor typed yet. */
+  const needsShop = askShop;
+  // The exact place of the shop (owner, 28 Dec 2026). An area nobody knows the place of has no map to put a pin on.
+  const pinDue = draft.pinSure !== true && placePoint(options.data?.areas ?? [], { area: draft.area, pincode: draft.pincode, pin: draft.pin }) !== null;
 
   // A draft from the older form can hold a staff row with no job picked, or "Other" with no name: such a row has no card here.
   useEffect(() => {
@@ -306,7 +358,7 @@ export default function LiveB1Register() {
     return (
       <Screen
         testID="b1-register"
-        header={<Header kicker="You are in" title={TITLES[5]} progress={100} right={help} />}
+        header={<Header kicker="You are in" title={TITLES[4]} progress={100} right={help} />}
         footer={
           <>
             {meetings && done.opened > 0 ? <Btn label="See people" onPress={() => nav.replace('B3People')} testID="b1-people" /> : meetings && done.staffSent > 0 ? <Btn label="Make my vacancy live" onPress={() => nav.replace('B8Setup', { open: '1' })} testID="b1-open-vacancy" /> : meetings ? <Btn label="Add a vacancy" onPress={() => nav.replace('B8Setup', { add: '1' })} testID="b1-add-vacancy" /> : null}
@@ -411,7 +463,7 @@ export default function LiveB1Register() {
   };
   /** The list of every work is open: "skip" stands beside "Show the pictures". */
   const listShown = showWorkList && !(rows.length > 0 && !tradeQq && !moreWork);
-  const skip = <Btn variant="line" size="sm" label="Not sure yet · skip" onPress={() => setStep(4)} testID="b1-skip" />;
+  const skip = <Btn variant="line" size="sm" label="Not sure yet · skip" onPress={() => setStep(3)} testID="b1-skip" />;
   const sameRow = (a: StaffRow, b: StaffRow) => a.trade === b.trade && staffTradeName(a) === staffTradeName(b);
   const setRow = (row: StaffRow, patch: Partial<StaffRow>) => setDraft((d) => ({ ...d, staffNeeded: d.staffNeeded.map((r) => (sameRow(r, row) ? { ...r, ...patch } : r)) }));
   const removeRow = (row: StaffRow) => setDraft((d) => ({ ...d, staffNeeded: d.staffNeeded.filter((r) => !sameRow(r, row)) }));
@@ -425,23 +477,25 @@ export default function LiveB1Register() {
     }
     if (at === 1) {
       if (draft.boardName.trim().length < 2) missing.push('the business name');
+      if (needsShop) missing.push('your shop');
+      if (!needsShop) {
+        if (draft.street.trim().length < 2) missing.push('the street');
+        if (!draft.area) missing.push('the area');
+        if (!isPincode(draft.pincode)) missing.push('a 6-digit PIN code');
+        if (pinDue) missing.push('the pin on your shop');
+      }
       if (!draft.businessType) missing.push('the kind of business');
       else if (draft.businessType === 'other' && (draft.businessTypeOther ?? '').trim().length < 2) missing.push('the kind of business, in your words');
       if (!draft.employeeBand) missing.push('how many people work there now');
     }
     if (at === 2) {
-      if (draft.street.trim().length < 2) missing.push('the street');
-      if (!draft.area) missing.push('the area');
-      if (!isPincode(draft.pincode)) missing.push('a 6-digit PIN code');
-    }
-    if (at === 3) {
       rows.forEach((row) => staffRowMissing(row, today).forEach((what) => missing.push(`${t2(staffTradeName(row))}: ${t2(what)}`)));
     }
     return missing;
   };
 
   const missing = missingOn(step);
-  const ticksTried = step === 4 && tries > 0;
+  const ticksTried = step === 3 && tries > 0;
 
   const next = () => {
     if (missing.length > 0) {
@@ -449,7 +503,7 @@ export default function LiveB1Register() {
       return;
     }
     setTries(0);
-    setStep(Math.min(4, step + 1));
+    setStep(Math.min(3, step + 1));
   };
   const back = () => {
     if (step === 0) nav.back();
@@ -483,14 +537,14 @@ export default function LiveB1Register() {
   };
 
   const button =
-    step < 4 ? (
+    step < 3 ? (
       <Btn label="Continue" onPress={next} testID="b1-next" />
     ) : (
       <Btn label={send.isPending ? 'Sending…' : isOwner ? 'I agree and join' : 'Send my details'} variant={send.isPending || !ticksReady ? 'dis' : 'primary'} onPress={submit} testID="b1-send" />
     );
   const footer = (
     <>
-      {step === 3 && rows.length > 0 ? (
+      {step === 2 && rows.length > 0 ? (
         <View style={{ gap: 8 }} testID="b1-chosen">
           <Txt v="small" w={700}>You need</Txt>
           <Row wrap gap={8}>
@@ -503,14 +557,14 @@ export default function LiveB1Register() {
           </Row>
         </View>
       ) : null}
-      {step === 4 && problem ? <ProblemNote problem={problem} testID="b1-error" /> : null}
+      {step === 3 && problem ? <ProblemNote problem={problem} testID="b1-error" /> : null}
       <TickMissing show={ticksTried && doc !== null && !locked && !ticksReady} testID="b1-tick-missing" />
       {button}
     </>
   );
 
   return (
-    <Screen testID="b1-register" middle={step === 0} footer={footer} header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 5 }), Math.round(((step + 1) / 5) * 100), back)}>
+    <Screen testID="b1-register" middle={step === 0} footer={footer} header={header(TITLES[step] ?? '', t2('{n} of {total}', { n: step + 1, total: 4 }), Math.round(((step + 1) / 4) * 100), back)}>
       {step === 0 ? (
         <>
           <RegisteredBefore testID="b1-before" />
@@ -530,6 +584,48 @@ export default function LiveB1Register() {
       {step === 1 ? (
         <>
           <Input label="Business name (as on the board)" value={draft.boardName} onChangeText={(text) => set('boardName', text)} bad={draft.boardName.trim().length < 2 && tries} testID="b1-biz-name" />
+          {draft.googleShop ? (
+            <PickedShop shop={draft.googleShop} onClear={forgetShop} testID="b1-shop" />
+          ) : askShop ? (
+            <ShopChoices search={search} typed={draft.boardName.trim().length > 2} bad={tries > 0 && draft.boardName.trim().length > 1} onByHand={() => setDraft((d) => ({ ...d, placeByHand: true, ...guessKind(d) }))} testID="b1-shop" />
+          ) : null}
+          {draft.googleShop && !placeOpen ? <Btn label="See or change the address" variant="line" size="sm" onPress={() => setAddressOpen(true)} testID="b1-address-open" /> : null}
+          {placeOpen ? (
+            <>
+              <Between>
+                <Txt v="h2" style={{ flexShrink: 1 }}>Where is it?</Txt>
+                {search.usable && !draft.googleShop ? <Txt v="link" onPress={forgetShop} testID="b1-shop-again">Search again</Txt> : null}
+              </Between>
+              <PlacePicker
+                exact
+                tries={tries}
+                googlePin={draft.pinIsGoogles === true}
+                areas={areas}
+                value={{ area: draft.area, pincode: draft.pincode, pin: draft.pin, sure: draft.pinSure === true }}
+                onChange={(change) =>
+                  setDraft((d) => {
+                    const next = change({ area: d.area, pincode: d.pincode, pin: d.pin, sure: d.pinSure === true });
+                    // The owner moved the pin or picked another place: from now on it is his own pin. Far from the shop he picked on
+                // Google it is another shop: that one is let go, or its photo check could never pass (28 Dec 2026).
+                const other = d.googleShop && d.pin && (!next.pin || kmBetween(d.pin, next.pin) > SAME_SHOP_KM);
+                    return { ...d, area: next.area, pincode: next.pincode, pin: next.pin, pinSure: next.sure === true, pinIsGoogles: d.pinIsGoogles === true && next.pin?.latitude === d.pin?.latitude && next.pin?.longitude === d.pin?.longitude , ...(other ? { googleShop: null, placeByHand: true } : {}) };
+                  })
+                }
+                title="Area of your shop"
+                testPrefix="b1"
+              />
+              <Input label="Door or shop number (optional)" value={draft.shopNumber} onChangeText={(text) => set('shopNumber', text)} testID="b1-door" />
+              <Input label="Street" value={draft.street} onChangeText={(text) => set('street', text)} bad={draft.street.trim().length < 2 && tries} testID="b1-street" />
+              <Input label="Landmark (optional)" value={draft.landmark} onChangeText={(text) => set('landmark', text)} testID="b1-landmark" />
+              <Note tone="info">
+                <Txt v="note" color={NOTE_FG.info}>
+                  {rich('We save the <b>address</b> so the people you choose can reach you. Job seekers see only the area until an interview is fixed.')}
+                </Txt>
+              </Note>
+            </>
+          ) : null}
+          {askShop ? null : (
+            <>
           {pickedKind ? (
             <Row wrap gap={8}>
               <Txt v="small" muted w={600}>
@@ -554,60 +650,12 @@ export default function LiveB1Register() {
               ))}
             </Grid>
           </Need>
+            </>
+          )}
         </>
       ) : null}
 
       {step === 2 ? (
-        <>
-          <ShopFinder
-            name={draft.boardName}
-            near={draft.pin ?? areas.find((a) => a.name === draft.area) ?? null}
-            shop={draft.googleShop ?? null}
-            onPick={(shop) => {
-              const pin = { latitude: shop.latitude, longitude: shop.longitude };
-              const where = areaFromLocation([...areas], pin, shop.pincode, shop.area);
-              setDraft((d) => ({
-                ...d,
-                googleShop: { name: shop.name, address: shop.address, mapsLink: shop.mapsLink },
-                pin,
-                pinIsGoogles: true,
-                area: where.area ?? shop.area,
-                pincode: shop.pincode || where.pincode || d.pincode,
-                street: shop.street || d.street,
-                shopNumber: shop.shopNumber || d.shopNumber,
-              }));
-            }}
-            onClear={() => setDraft((d) => ({ ...d, googleShop: null, ...(d.pinIsGoogles ? { pin: null, pinIsGoogles: false } : {}) }))}
-            testID="b1-shop"
-          />
-          <PlacePicker
-            exact
-            tries={tries}
-            googlePin={draft.pinIsGoogles === true}
-            areas={areas}
-            value={{ area: draft.area, pincode: draft.pincode, pin: draft.pin }}
-            onChange={(change) =>
-              setDraft((d) => {
-                const next = change({ area: d.area, pincode: d.pincode, pin: d.pin });
-                // The owner moved the pin or picked another place: from now on it is his own pin.
-                return { ...d, ...next, pinIsGoogles: d.pinIsGoogles === true && next.pin?.latitude === d.pin?.latitude && next.pin?.longitude === d.pin?.longitude };
-              })
-            }
-            title="Area of your shop"
-            testPrefix="b1"
-          />
-          <Input label="Door or shop number (optional)" value={draft.shopNumber} onChangeText={(text) => set('shopNumber', text)} testID="b1-door" />
-          <Input label="Street" value={draft.street} onChangeText={(text) => set('street', text)} bad={draft.street.trim().length < 2 && tries} testID="b1-street" />
-          <Input label="Landmark (optional)" value={draft.landmark} onChangeText={(text) => set('landmark', text)} testID="b1-landmark" />
-          <Note tone="info">
-            <Txt v="note" color={NOTE_FG.info}>
-              {rich('We save the <b>address</b> so the people you choose can reach you. Job seekers see only the area until an interview is fixed.')}
-            </Txt>
-          </Note>
-        </>
-      ) : null}
-
-      {step === 3 ? (
         <>
           <Txt v="lbl">Which staff do you need?</Txt>
           <SearchField label="Which staff do you need?" placeholder="Type the work: cook, driver…" value={tradeQ} onChangeText={setTradeQ} testID="b1-trade-search" />
@@ -657,6 +705,7 @@ export default function LiveB1Register() {
               row={row}
               index={index}
               trade={trades.find((tr) => tr.name === row.trade)}
+              offered={options.data.vacancy?.extras ?? []}
               today={today}
               tries={tries}
               onChange={(patch) => setRow(row, patch)}
@@ -668,7 +717,7 @@ export default function LiveB1Register() {
         </>
       ) : null}
 
-      {step === 4 ? (
+      {step === 3 ? (
         <>
           {terms.isLoading ? <LoadingBody /> : null}
           {!terms.isLoading && !doc ? (

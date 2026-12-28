@@ -19,7 +19,8 @@ import { useNav } from '../nav';
 import { Btn, C, Card, Chip, Col, Grid, Input, NOTE_FG, Need, Note, Num, Row, Seg, Stepper, Tick, TileIcon, Txt, ic, type Tone } from '../ui';
 import { LoadingBody, PAY_OFF_TEXT } from './accountParts';
 import { CHOICE_PIC } from '../pictures';
-import { StartDate } from './designForms';
+import { ExtrasPicker } from './extras';
+import { FairPayTip, StartDate } from './designForms';
 import { useMeetingsOn, usePaySwitch } from './payParts';
 
 /**
@@ -463,6 +464,8 @@ export interface VacancyFields {
   /** '' until picked, then '0', '1', '2', '3' or '5'. */
   experience: ExperienceNeeded | '';
   description: string;
+  /** What the job gives besides the pay. */
+  extras: string[];
   /** The tick "I know the legal minimum wage". */
   ownerTold: boolean;
 }
@@ -476,6 +479,7 @@ export const emptyFields = (): VacancyFields => ({
   startDate: '',
   experience: '',
   description: '',
+  extras: [],
   ownerTold: false,
 });
 
@@ -489,6 +493,7 @@ export const fieldsOf = (v: VacancyView): VacancyFields => ({
   startDate: v.startDate ?? '',
   experience: experienceValue(v.experienceYears),
   description: v.description ?? '',
+  extras: v.extras ?? [],
   ownerTold: false,
 });
 
@@ -536,6 +541,7 @@ export function vacancyChanges(before: VacancyView, f: VacancyFields): VacancyEd
   if (f.startDate && f.startDate !== (before.startDate ?? '')) c.startDate = f.startDate;
   if (f.experience && experienceYears(f.experience) !== before.experienceYears) c.experienceYears = experienceYears(f.experience);
   if (f.description.trim() !== (before.description ?? '')) c.description = f.description.trim();
+  if (before.extras && [...f.extras].sort().join() !== [...before.extras].sort().join()) c.extras = f.extras;
   return c;
 }
 
@@ -563,7 +569,7 @@ export function LowPay({ from, upTo, usual, onFix, testID }: { from: number | nu
     <Note tone="bad">
       <Col gap={8}>
         <Txt v="note" color={NOTE_FG.bad} testID={testID}>
-          {rich('<b>You may not find people at this pay.</b> For {work}, most businesses pay {from} or more a month.', { work: t2(usual.work), from: rupees(usual.minPaise) })}
+          {rich('<b>You may not find people at this pay.</b> For {work}, try {from} or more a month.', { work: t2(usual.work), from: rupees(usual.minPaise) })}
         </Txt>
         <Btn label={t2('Change to {amount}', { amount: rupees(usual.minPaise) })} variant="line" size="sm" onPress={() => onFix({ salaryMinPaise: usual.minPaise, salaryMaxPaise: Math.max(usual.minPaise, upTo ?? 0) })} testID={`${testID}-fix`} />
       </Col>
@@ -577,8 +583,8 @@ interface VacancyFieldsFormProps {
   onChange: (patch: Partial<VacancyFields>) => void;
   /** The legal minimum for this work, paise a month, when known (the warning and its tick show under it). */
   legalMinimumPaise: number | null;
-  /** "Usual pay for this work: …", from the server's own list. */
-  usualPay?: string | null;
+  /** What a job may give (the server's list). Without it nothing is asked. */
+  offered?: readonly string[];
   /** The same range as figures, with the work's name: a pay under it gets a warning before it is saved. */
   usual?: UsualPay | null;
   today: string;
@@ -602,7 +608,7 @@ export function Ask({ n, label }: { n: number; label: string }) {
 }
 
 /** How many people, the pay, the shift, the start, the experience and a note: the answers the server takes for a vacancy. */
-export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, usualPay, usual = null, today, first = 1, tries = 0, testID }: VacancyFieldsFormProps) {
+export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPaise, offered = [], usual = null, today, first = 1, tries = 0, testID }: VacancyFieldsFormProps) {
   const period = PERIODS.find((p) => p.value === value.salaryPeriod)?.label ?? 'Each month';
   const below = belowMinimum(value, legalMinimumPaise);
   return (
@@ -632,11 +638,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
         <Input label={value.salaryPeriod === 'daily' ? 'Pay from (₹ a day)' : 'Pay from (₹ a month)'} value={paiseTyped(value.salaryMinPaise)} onChangeText={(text) => onChange({ salaryMinPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} bad={!value.salaryMinPaise && tries} testID={`${testID}-pay-from`} />
         <Input label="Pay up to (optional)" value={paiseTyped(value.salaryMaxPaise)} onChangeText={(text) => onChange({ salaryMaxPaise: typedPaise(text) })} keyboardType="number-pad" maxLength={7} wrong={tries > 0 && value.salaryMinPaise && value.salaryMaxPaise && value.salaryMaxPaise < value.salaryMinPaise ? 'This is less than "Pay from".' : null} testID={`${testID}-pay-to`} />
       </Grid>
-      {usualPay ? (
-        <Txt v="tiny" muted>
-          {usualPay}
-        </Txt>
-      ) : null}
+      <FairPayTip testID={`${testID}-fair-pay`} />
       {usual && value.salaryPeriod !== 'daily' ? <LowPay from={value.salaryMinPaise} upTo={value.salaryMaxPaise} usual={usual} onFix={(patch) => onChange(patch)} testID={`${testID}-low-pay`} /> : null}
       {below && legalMinimumPaise ? (
         <Col gap={8}>
@@ -650,6 +652,7 @@ export function VacancyFieldsForm({ profileId, value, onChange, legalMinimumPais
           </Tick>
         </Col>
       ) : null}
+      <ExtrasPicker label="What do you give besides the pay? (optional)" offered={offered} values={value.extras} onChange={(extras) => onChange({ extras })} testID={`${testID}-extras`} />
       <Ask n={first + 2} label="Shift and timing" />
       <Need on={!value.shiftId && tries} testID={`${testID}-shift-red`}>
         <ShiftPick profileId={profileId} value={value.shiftId} onChange={(shiftId) => onChange({ shiftId })} testID={`${testID}-shift`} />

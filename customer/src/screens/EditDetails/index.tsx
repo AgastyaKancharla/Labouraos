@@ -48,6 +48,8 @@ function choicesFor(set: ChoiceSet, t: T, options: FormOptions | undefined): Cho
       return (['auto_driver', 'shop_staff', 'shop_owner', 'security_guard', 'existing_worker', 'other'] as const).map((v) => ({ value: v, label: t(`refKind.${v}`) }));
     case 'spoken':
       return spokenLanguageChoices(t);
+    case 'extras':
+      return [];
     case 'days':
       return DAYS.map((d) => ({ value: d, label: t(`day.${d}`) }));
   }
