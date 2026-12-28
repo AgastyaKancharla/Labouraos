@@ -73,3 +73,8 @@
 .ll1 .ft { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid #f0f3f9; padding-top: 8px; margin-top: auto; }
 .ll1 .pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12.5px; }
 @media (max-width: 1000px) { .ll1 .tiles, .ll1 .tiles.two { grid-template-columns: minmax(0, 1fr); } }
+/* 28 Dec deploy fix: the tiles are <section class="c tile">, and the app-wide icon rule `.tile` (design.css: 34×34px, centred)
+   squeezed every tile to a 34px strip that spilled over the title and tables. Undo it inside these lists only. */
+.ll1 .c.tile { width: auto; height: auto; flex-shrink: 1; align-items: stretch; justify-content: flex-start; }
+/* `.wrap` is also the app-wide page wrapper (components.css: padding, column, gap 18px); keep the wrapping pill a pill. */
+.ll1 .p.wrap { flex-direction: row; gap: 0; }
