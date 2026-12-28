@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { istDateKey } from '../signup-tracker/signup-timing';
@@ -288,7 +289,7 @@ async function agentCalls(prisma: PrismaService, chats: ChatHolderInput[], staff
   }
   const hashes = [...new Set(hashOf.values())];
   const subjectIds = [...new Set(chats.filter((c) => c.subjectType && c.subjectId).map((c) => c.subjectId as string))];
-  const wheres = [];
+  const wheres: Prisma.CallRecordWhereInput[] = [];
   for (let i = 0; i < hashes.length; i += 1000) wheres.push({ customerPhoneHash: { in: hashes.slice(i, i + 1000) } });
   for (let i = 0; i < subjectIds.length; i += 1000) wheres.push({ subjectId: { in: subjectIds.slice(i, i + 1000) } });
 
