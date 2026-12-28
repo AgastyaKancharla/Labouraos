@@ -111,8 +111,10 @@ export class JobSeekerController {
     @Param('id') id: string,
     @Req() req: Request & { user?: JwtPayload },
     @Body('channel') channel?: unknown,
+    @Body('kind') kind?: unknown,
+    @Body('to') to?: unknown,
   ) {
-    return this.jobSeekerService.createActivationPayment(id, req.user?.sub, linkChannel(channel));
+    return this.jobSeekerService.resendPayment(id, this.paymentKind(kind, req.user?.role), req.user?.sub, linkChannel(channel), to);
   }
 
   /**
@@ -135,12 +137,17 @@ export class JobSeekerController {
     return this.jobSeekerService.getRegistrationStatus(id);
   }
 
-  /** "Copy link" beside "Resend payment" (23 Dec 2026): same roles and checks; sends nothing. */
+  /** "Copy link" beside "Resend payment" (23 Dec 2026; kept 28 Dec): same amount choice, roles and checks; sends nothing. */
   @Post(':id/resend-payment/copy')
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write')
-  async copyResendPayment(@Param('id') id: string, @Req() req: Request & { user?: JwtPayload }) {
-    return this.jobSeekerService.createActivationPayment(id, req.user?.sub, undefined, undefined, true);
+  async copyResendPayment(
+    @Param('id') id: string,
+    @Req() req: Request & { user?: JwtPayload },
+    @Body('kind') kind?: unknown,
+    @Body('to') to?: unknown,
+  ) {
+    return this.jobSeekerService.resendPayment(id, this.paymentKind(kind, req.user?.role), req.user?.sub, undefined, to, true);
   }
 
   /** "Copy link" beside "Send payment-only link" (23 Dec 2026): same roles and checks; sends nothing. */
@@ -390,6 +397,15 @@ export class JobSeekerController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.jobSeekerService.deleteLanguage(id, languageId, req.user.sub);
+  }
+
+  /** Owner, 28 Dec 2026: say which amount. A field agent's button asks the full fee as before. */
+  private paymentKind(kind: unknown, role?: string): 'first' | 'full' {
+    const asked = kind === undefined && role === 'field_agent' ? 'full_payment' : kind;
+    if (asked !== 'first_payment' && asked !== 'full_payment' && asked !== 'payment') {
+      throw new BadRequestException("kind must be 'first_payment' or 'full_payment'");
+    }
+    return asked === 'first_payment' ? 'first' : 'full';
   }
 }
 

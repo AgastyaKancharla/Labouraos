@@ -2136,6 +2136,8 @@ model Target {
 model PricingPolicy {
   id                                      String    @id @default(uuid())
   activationFeePaise                      Int
+  /// Owner, 28 Dec 2026: the first part of the registration fee (₹99). The ₹400 balance is the fee less this.
+  firstPaymentPaise                       Int       @default(9900)
   placementFeePercent                     Int
   gstPercent                              Int
   referralPayoutPaise                     Int

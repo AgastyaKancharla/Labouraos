@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { forJobSeeker, ForPerson } from '../pay-links/for-person';
 import { legalCopyLink } from '../legal/legal-copy-link';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -15,6 +16,8 @@ const PAYMENT_NOT_HELD_STATUSES = ['refunded', 'banned'];
 
 export interface JourneyLocked {
   otpRequired: true;
+  /** Whose link this is: first name and the last 4 digits (owner, 28 Dec 2026). */
+  forPerson: ForPerson | null;
   maskedPhone: string;
   language: PublicLanguage | null;
   /** Lets a page that waits for the bank stop polling without a fresh OTP. Nothing else is shown. */
@@ -40,7 +43,7 @@ export interface JourneyLocked {
 }
 
 /** payPageToken (INF-1): opens his ₹499 pay page while it waits for money; the UPI reference no longer does. */
-export type JourneyResponse = JourneyLocked | (JourneyStatus & { receiptToken: string | null; payPageToken: string | null; reconsent: LegalStatus | null; termsCopyUrl: string | null });
+export type JourneyResponse = JourneyLocked | (JourneyStatus & { forPerson: ForPerson | null; receiptToken: string | null; payPageToken: string | null; reconsent: LegalStatus | null; termsCopyUrl: string | null });
 
 /** Loads what the public registration pages need (see registration-journey.ts). */
 @Injectable()
@@ -67,6 +70,7 @@ export class RegistrationJourneyService {
       const { status: locked } = await this.computeStatus(seeker, paymentOnLink, selfieIdRequired, options.amountPaise);
       return {
         otpRequired: true,
+        forPerson: forJobSeeker(seeker),
         maskedPhone: maskPublicPhone(seeker.phone),
         language: publicLanguage(seeker.messageLanguage),
         // Complete means the 30 days have started: paid and ID verified (rev 211 order puts
@@ -97,6 +101,7 @@ export class RegistrationJourneyService {
     // Item 12 (3 Dec 2026): once he has agreed to the terms, his own printable copy (signed link, 7 days).
     const acceptanceId = this.legal ? await this.legal.latestAcceptanceId('job_seeker', seeker.id, 'job_seeker_terms') : null;
     return {
+      forPerson: forJobSeeker(seeker),
       termsCopyUrl: acceptanceId ? legalCopyLink(acceptanceId) : null,
       ...status,
       receiptToken: status.payment.paymentId ? receiptToken(status.payment.paymentId) : null,
@@ -146,7 +151,20 @@ export class RegistrationJourneyService {
     const askedPaise = amountOverridePaise ?? policy.activationFeePaise;
     const openForOtherAmount = latestPayment?.status === 'pending' && !latestPayment.payerUtrHint
       && latestPayment.expectedAmountPaise !== null && latestPayment.expectedAmountPaise !== askedPaise;
-    const shownPayment = openForOtherAmount ? null : latestPayment;
+    // 28 Dec 2026: the Rs 99 and Rs 499 requests can both be open (show the one this link asks), and paying one closes the
+    // other (a closed request must never hide the payment that was made).
+    const otherRow = openForOtherAmount
+      ? { status: 'pending' as const, expectedAmountPaise: askedPaise }
+      : latestPayment?.status === 'failed' && seeker.paymentReceivedAt ? { status: 'succeeded' as const } : null;
+    let shownPayment = openForOtherAmount ? null : latestPayment;
+    if (otherRow) {
+      const found = await this.prisma.payment.findFirst({
+        where: { jobSeekerId: seeker.id, type: 'activation', ...otherRow },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, status: true, upiReference: true, expectedAmountPaise: true, payerUtrHint: true, confirmedAt: true },
+      });
+      if (found && found.status === otherRow.status && (!openForOtherAmount || found.expectedAmountPaise === askedPaise)) shownPayment = found;
+    }
     const status = buildJourneyStatus({
       seeker: {
         ...seeker,

@@ -159,7 +159,12 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     const requestId = await open(token);
     await giveConsent(token, requestId);
     await request(server()).post(`/registration/${token}/terms-and-payment`).send({ requestId, acceptTerms: true }).expect(201);
-    const payerLink = (n: number) => request(server()).post(`/job-seekers/${id}/payment-only-link`).set('Authorization', `Bearer ${callAgentToken}`).send({ phone: `98${String(Date.now()).slice(-7)}${n}` });
+    // Owner, 28 Dec 2026: the payer's number is saved on his record first; a typed number that is not saved is refused.
+    const payerPhones = [1, 2].map((n) => `98${String(Date.now()).slice(-7)}${n}`);
+    for (const [i, phone] of payerPhones.entries()) {
+      await prisma.extraContactNumber.create({ data: { subjectType: 'job_seeker', subjectId: id, name: `Payer ${i + 1}`, relation: 'family', phone: `+91${phone}`, createdByStaffId: agentId } });
+    }
+    const payerLink = (n: number) => request(server()).post(`/job-seekers/${id}/payment-only-link`).set('Authorization', `Bearer ${callAgentToken}`).send({ phone: payerPhones[n - 1] });
     const pending = () => prisma.payment.findMany({ where: { jobSeekerId: id, type: 'activation', status: 'pending' } });
 
     await prisma.payment.updateMany({ where: { jobSeekerId: id }, data: { payerUtrHint: '612345678901' } });
@@ -168,7 +173,8 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
 
     await prisma.payment.updateMany({ where: { jobSeekerId: id }, data: { payerUtrHint: null } });
     await payerLink(2).expect(201);
-    expect((await pending()).map((p) => p.expectedAmountPaise)).toEqual([9900]);
+    // Owner, 28 Dec 2026: the Rs 99 request is made beside the open Rs 499 one.
+    expect((await pending()).map((p) => p.expectedAmountPaise).sort()).toEqual([49900, 9900].sort());
   });
 
   it('free link: consent only, then "thank you"; no selfie, no ID check, no payment; not matched until he pays', async () => {
@@ -241,30 +247,41 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     const open99 = await prisma.payment.findFirstOrThrow({ where: { jobSeekerId: id, type: 'activation', status: 'pending' } });
     expect(open99.expectedAmountPaise).toBe(9900);
 
-    // The Rs 499 payment link opened next asks Rs 499: the open Rs 99 request is closed, a new one is made.
+    // Owner, 28 Dec 2026: the Rs 499 link opened next asks Rs 499 and the Rs 99 request stays open beside it.
     const { token: fullToken } = await withIssuedLinkToken(app, () => sendLink(id, 'payment').expect(201));
     const fullRequest = await open(fullToken);
     // The open Rs 99 request is not shown on the Rs 499 link: Rs 499, no pay page yet, so the page asks him to agree again.
     expect((await status(fullToken, fullRequest)).body).toMatchObject({ payment: { amountPaise: 49900, state: 'not_started' }, payPageToken: null });
     const fullAccepted = await request(server()).post(`/registration/${fullToken}/terms-and-payment`).send({ requestId: fullRequest, acceptTerms: true }).expect(201);
     expect(fullAccepted.body.payment.amountPaise).toBe(49900);
-    expect((await prisma.payment.findUniqueOrThrow({ where: { id: open99.id } })).status).toBe('failed');
+    const openAmounts = await prisma.payment.findMany({ where: { jobSeekerId: id, type: 'activation', status: 'pending' }, select: { expectedAmountPaise: true } });
+    expect(openAmounts.map((p) => p.expectedAmountPaise).sort()).toEqual([49900, 9900].sort());
 
-    // And back to the Rs 99 link: Rs 99 again.
+    // And back to the Rs 99 link: its own open request is shown, and agreeing again makes no second one.
     const { token: again } = await withIssuedLinkToken(app, () => sendLink(id, 'first_payment').expect(201));
     const againRequest = await open(again);
-    expect((await status(again, againRequest)).body).toMatchObject({ payment: { amountPaise: 9900, state: 'not_started' }, payPageToken: null });
+    expect((await status(again, againRequest)).body).toMatchObject({ payment: { amountPaise: 9900 } });
     const back = await request(server()).post(`/registration/${again}/terms-and-payment`).send({ requestId: againRequest, acceptTerms: true }).expect(201);
     expect(back.body.payment.amountPaise).toBe(9900);
+    expect(await prisma.payment.count({ where: { jobSeekerId: id, type: 'activation', status: 'pending' } })).toBe(2);
 
-    // Paying the Rs 99 is the registration payment: active, the 30 days start that day.
+    // Paying the Rs 99 is the registration payment: active, the 30 days start that day, and the Rs 499 request closes.
     const confirmedAt = new Date(Date.now() - 60 * 60 * 1000);
-    const row = await prisma.payment.findFirstOrThrow({ where: { jobSeekerId: id, type: 'activation', status: 'pending' } });
-    expect(row.expectedAmountPaise).toBe(9900);
-    await payments.onPaymentSucceeded(row.id, { confirmedAt, confirmedBy: 'bank_feed', bankUtr: `UTR99${stamp}${Math.floor(Math.random() * 1e6)}` });
+    const row = await prisma.payment.findFirstOrThrow({ where: { jobSeekerId: id, type: 'activation', status: 'pending', expectedAmountPaise: 9900 } });
+    expect(row.id).toBe(open99.id);
+    const utr = `UTR99${stamp}${Math.floor(Math.random() * 1e6)}`;
+    await payments.onPaymentSucceeded(row.id, { confirmedAt, confirmedBy: 'bank_feed', bankUtr: utr });
+    // A repeated webhook changes nothing.
+    await payments.onPaymentSucceeded(row.id, { confirmedAt, confirmedBy: 'bank_feed', bankUtr: utr });
     const after = await prisma.jobSeeker.findUniqueOrThrow({ where: { id } });
     expect(after.status).toBe('active');
     expect(after.guaranteeStartsAt?.getTime()).toBe(confirmedAt.getTime());
+    const closed = await prisma.payment.findFirstOrThrow({ where: { jobSeekerId: id, type: 'activation', expectedAmountPaise: 49900 } });
+    expect(closed.status).toBe('failed');
+    expect(await prisma.statusHistory.count({ where: { subjectType: 'payment', subjectId: closed.id, reason: 'closed_other_paid' } })).toBe(1);
+    // The closed request never hides the payment he made: the page and the staff panel both say paid.
+    expect((await status(again, againRequest)).body).toMatchObject({ currentStep: 'complete', payment: { state: 'confirmed' } });
+    expect((await jobSeekers.getRegistrationStatus(id)).steps.payment.state).toBe('done');
   });
 
   it('a standing under-18 stop keeps a payer at "paid, waiting for ID"', async () => {
