@@ -801,6 +801,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/person-timeline/person-timeline.e2e.spec.ts',
     proof: '// scope: a Team Lead cannot open another team business',
   },
+  // ---------------------------------------------------------------- One-page business profile (28 Dec 2026)
+  'ProfileBusinessController.business': {
+    reason: "ProfileBusinessService asks PersonTimelineService.mayOpen: a call agent opens every business, a Team Lead or Manager only his team's or tree's or an unowned one (404 otherwise), the CEO everyone. A Manager gets no amount and no fee percentage; agents and Team Leads one link's price, never a total.",
+    test: 'modules/profile-business/profile-business.e2e.spec.ts',
+    proof: '// scope: a Team Lead cannot open another team business profile',
+  },
   // ---------------------------------------------------------------- One-page job seeker profile (28 Dec 2026)
   'ProfileJobSeekerController.profile': {
     reason: "ProfileJobSeekerService.open applies the person timeline's own scope (PersonTimelineService.mayOpen): a Team Lead or Manager only his team's or tree's or an unowned person, a call agent every job seeker unless in the matchmaker lane, the CEO everyone. Outside it is 404 on reading and on editing. No rupee amount to a Manager, no totals to agents or Team Leads.",

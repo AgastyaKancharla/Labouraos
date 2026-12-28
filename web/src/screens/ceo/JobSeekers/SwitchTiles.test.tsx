@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from './index';
+import JobSeekersList from './LegacyJobSeekers';
 
 /**
  * Owner, 27 Dec 2026 (build 1, "wrong numbers"): a tile for a step that is switched off only shows a number nobody can act on.

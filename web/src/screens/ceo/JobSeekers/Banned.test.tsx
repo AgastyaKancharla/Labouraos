@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from './index';
+import JobSeekersList from './LegacyJobSeekers';
 
 /**
  * Owner, 23 Dec 2026: banned people are in no list; the "Banned (N)" chip on the Job Seekers list shows only them.
