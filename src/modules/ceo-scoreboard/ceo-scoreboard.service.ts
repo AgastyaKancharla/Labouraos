@@ -13,6 +13,9 @@ import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { leadBreakdown, type LeadBreakdown, type LeadKind, type LeadRow, type LeadSource } from './ceo-scoreboard.leads';
 import { chatCameFromAd, contactSplit, earliestReach, isAnswered, leadsBox, TOLD_BLANK, TOLD_NO_RECORD, type ContactPerson, type ContactSplit, type FirstReach, type LeadsBox } from './contact-split';
 import { needsUsNow, type NeedPerson, type NeedsUsNow } from './needs-us-now';
+import { callSplitWhere } from '../ceo-portal/call-split';
+import { filterBusinesses, filterSeekers, section1, type BusinessLine, type Section1, type Section1Box, type Section1Row, type SeekerLine } from './section1';
+import { businessRows, openVacancyRows, seekerRows } from './section1-read';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IST_OFFSET_MS = (5 * 60 + 30) * 60_000;
@@ -87,6 +90,8 @@ export interface Scoreboard {
   leadsBox: LeadsBox;
   /** Additive (27 Dec 2026): the people waiting on us right now, ALL days (not only the chosen range). Counts of people only. */
   needsUsNow: NeedsUsNow;
+  /** Additive (27 Dec 2026, section 1): the Job seekers and Businesses tiles. Counts only. */
+  section1: Section1;
 }
 
 /** What the software knows about the saved record behind a number (a job seeker or a business). */
@@ -126,7 +131,69 @@ export class CeoScoreboardService {
   ) {}
 
   async scoreboard(dateValue: string | undefined, now: Date, toValue?: string): Promise<Scoreboard> {
-    return (await this.compute(dateValue, now, toValue)).board;
+    const { board } = await this.compute(dateValue, now, toValue);
+    const range = scoreboardRange(dateValue, toValue, now);
+    const [seekers, businesses, open] = await Promise.all([seekerRows(this.prisma, range), businessRows(this.prisma, range), openVacancyRows(this.prisma)]);
+    return { ...board, section1: section1(seekers, businesses, open) };
+  }
+
+  /**
+   * The list behind a number of section 1 that is not a list of leads: job seekers, businesses, open vacancies, calls we made and
+   * the times people rang us. Each uses the same rows or the same `where` as the number.
+   */
+  async section1List(box: Section1Box, line: string | undefined, dateValue: string | undefined, now: Date, toValue?: string): Promise<{ from: string; to: string; rows: Section1Row[] }> {
+    const range = scoreboardRange(dateValue, toValue, now);
+    const out = (rows: Section1Row[]) => ({ from: dayKeyOf(range.from), to: dayKeyOf(range.lastDay), rows });
+    const person = <T extends { id: string; code: string; name: string | null; phone: string | null; at: Date }>(type: LeadKind, what: (r: T) => string) => (r: T): Section1Row => ({
+      id: r.id,
+      name: r.name,
+      phone: r.phone,
+      at: r.at.toISOString(),
+      what: what(r),
+      record: { type, id: r.id, code: r.code },
+    });
+    if (box === 'job_seekers') return out(filterSeekers(await seekerRows(this.prisma, range), line as SeekerLine | undefined).map(person('job_seeker', (r) => r.state)));
+    if (box === 'businesses') return out(filterBusinesses(await businessRows(this.prisma, range), line as BusinessLine | undefined).map(person('business', (r) => (r.paid ? 'paid' : 'not_paid'))));
+    if (box === 'open_vacancies') {
+      return out(
+        (await openVacancyRows(this.prisma)).map((v) => ({
+          id: v.id,
+          name: v.business.name,
+          phone: v.business.phone,
+          at: v.createdAt.toISOString(),
+          what: `${v.tradeSkill} × ${v.headcount}`,
+          record: { type: 'business' as const, id: v.business.id, code: v.business.code },
+        })),
+      );
+    }
+    // The same days as the Command Center's call numbers: both ends included.
+    const inclusive = { from: range.from, to: new Date(range.to.getTime() - 1) };
+    const calls = await this.prisma.callRecord.findMany({
+      where: { ...callSplitWhere(inclusive), direction: box === 'rings' ? 'inbound' : { not: 'inbound' }, ...(box === 'rings' ? { answered: true } : {}) },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, createdAt: true, answered: true, subjectType: true, subjectId: true, dialledPhoneEncrypted: true, extraNumberId: true },
+    });
+    const wanted = calls.filter((c) => box === 'rings' || line === undefined || (line === 'picked_up') === Boolean(c.answered));
+    const phones = await this.callPhones(wanted);
+    const rows: Section1Row[] = wanted.map((c) => ({ id: c.id, name: null, phone: phones.get(c.id) ?? null, at: c.createdAt.toISOString(), what: c.answered ? 'picked_up' : 'not_picked_up', record: null }));
+    if (box === 'rings') {
+      // The missed rings: every missed call of these days that the "missed" count counts.
+      const tasks = await this.prisma.callbackTask.findMany({
+        where: { AND: [{ createdAt: { gte: inclusive.from, lte: inclusive.to } }, await notBannedCaller(this.prisma)] },
+        select: { id: true, phone: true, createdAt: true },
+      });
+      rows.push(...tasks.map((t) => ({ id: t.id, name: null, phone: t.phone, at: t.createdAt.toISOString(), what: 'missed', record: null })));
+      rows.sort((a, b) => a.at.localeCompare(b.at));
+    }
+    const keys = [...new Set(rows.map((r) => leadKey(r.phone)).filter((k): k is string => k !== null))];
+    const profiles = await this.leadProfiles(keys, new Map());
+    return out(
+      rows.map((r) => {
+        const profile = profiles.get(leadKey(r.phone) ?? '');
+        const record = profile?.record ?? null;
+        return { ...r, name: record?.name ?? profile?.chatName ?? null, record: record ? { type: record.type, id: record.id, code: record.code } : null };
+      }),
+    );
   }
 
   /**
@@ -167,7 +234,7 @@ export class CeoScoreboardService {
     return { chats, missed };
   }
 
-  private async compute(dateValue: string | undefined, now: Date, toValue?: string): Promise<{ board: Scoreboard; people: ContactPerson[]; needs: NeedPerson[] }> {
+  private async compute(dateValue: string | undefined, now: Date, toValue?: string): Promise<{ board: Omit<Scoreboard, 'section1'>; people: ContactPerson[]; needs: NeedPerson[] }> {
     const { from, lastDay, to } = scoreboardRange(dateValue, toValue, now);
     const inDay = { gte: from, lt: to };
 
@@ -406,7 +473,7 @@ export class CeoScoreboardService {
       };
     });
 
-    const board: Scoreboard = {
+    const board: Omit<Scoreboard, 'section1'> = {
       date: dayKeyOf(from),
       from: dayKeyOf(from),
       to: dayKeyOf(lastDay),

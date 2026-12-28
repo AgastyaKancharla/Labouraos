@@ -1,6 +1,6 @@
 import { noCodeProofOn } from '../../common/number-proof/no-code-proof';
 import { linkTargetPhone } from '../../common/number-proof/link-target-phone';
-import { smsCodesAvailable } from '../../common/otp/sms-availability';
+import { SmsNotAvailableException, smsCodesAvailable } from '../../common/otp/sms-availability';
 import { OwnTeam } from '../../common/rbac/own-team';
 import {
   ForbiddenException,
@@ -87,7 +87,15 @@ export interface PreferWhatsAppResult {
   smsMessageId: string | null;
   /** The message-log row that carried it (else the last one tried), or null when nothing was logged. */
   id: string | null;
+  /** Meta's error code when nothing went and SMS is off (there is no other channel to try). */
+  errorCode?: string | null;
 }
+
+/** Meta refuses the Rs 99 template itself: it does not exist, has other details, or is paused or switched off. */
+const TEMPLATE_UNUSABLE_CODES: ReadonlySet<string> = new Set(['132000', '132001', '132015', '132016']);
+
+/** Until Meta approves `first_payment_link`, the same Rs 99 link goes in the approved registration-link words. */
+const STAND_IN_TEMPLATES: Readonly<Record<string, string>> = { first_payment_link: 'consent_link' };
 
 /**
  * The exceptions that always go on both WhatsApp and SMS (Master Guide rev 211):
@@ -187,12 +195,12 @@ export class MessagingService {
   ) {}
 
   /**
-   * Owner, 22 Dec 2026: Meta lets us start only about 250 conversations a day, so a link sent as a template mostly fails.
-   * With the switch link_chat_only on (the default), these links go as a normal WhatsApp message in the person's chat, and
-   * only while the 24-hour window is open (they wrote to us in the last 24 hours). With the window closed nothing is sent
-   * (errorCode WINDOW_CLOSED): the agent asks them to message us first.
+   * Owner, 22 Dec 2026: Meta lets us start only about 250 conversations a day. With the switch link_chat_only on (the
+   * default), these links go as a normal WhatsApp message in the person's chat while the 24-hour window is open (they wrote
+   * to us in the last 24 hours). Owner, 28 Dec 2026: with the window closed, or when the chat message is refused, the link
+   * still goes, as the approved template ('not_chat').
    */
-  private async linkSentAsChat(phone: string, template: string, variables: Record<string, string>): Promise<'sent' | 'window_closed' | 'not_chat'> {
+  private async linkSentAsChat(phone: string, template: string, variables: Record<string, string>): Promise<{ messageId: string | null } | 'not_chat'> {
     if (!CHAT_ONLY_LINK_TEMPLATES.has(template) || !this.switches || !this.whatsapp.sendTextMessage) return 'not_chat';
     if (!(await this.switches.isOn('link_chat_only'))) return 'not_chat';
     const conversation = await this.prisma.whatsAppConversation.findFirst({
@@ -201,10 +209,10 @@ export class MessagingService {
       orderBy: { lastInboundAt: 'desc' },
     });
     const windowOpen = Boolean(conversation?.lastInboundAt && conversation.lastInboundAt.getTime() + 24 * 60 * 60 * 1000 > Date.now());
-    if (!conversation || !windowOpen) return 'window_closed';
+    if (!conversation || !windowOpen) return 'not_chat';
     const text = renderTemplate(template, variables);
     const result = await this.whatsapp.sendTextMessage(conversation.phone, text);
-    return result.status === 'failed' ? 'window_closed' : 'sent';
+    return result.status === 'failed' ? 'not_chat' : { messageId: result.messageId || null };
   }
 
   /**
@@ -235,6 +243,7 @@ export class MessagingService {
 
   /**
    * The one sending rule (Master Guide rev 211): WhatsApp first, SMS as backup.
+   * - SMS off (SMS_PROVIDER_MODE=off): no SMS is tried or logged; the answer carries WhatsApp's error code.
    * - Nothing goes to a person with a live "wrong number" or "do not call" block
    *   (contactBlocksFor), unless the template is exempt (MESSAGE_BLOCK_EXEMPT_TEMPLATES).
    * - A number marked "No WhatsApp" gets the SMS straight away.
@@ -257,7 +266,15 @@ export class MessagingService {
     const phone = normaliseIndianMobile(input.recipientPhone ?? (await this.defaultPhoneFor(input.template, input.subjectType, input.subjectId)));
     const withPhone = { ...input, ...(phone ? { recipientPhone: phone } : {}) };
     if (phone && (await isNoWhatsApp(this.prisma, phone))) {
-      return this.smsOnly(withPhone, null);
+      if (smsCodesAvailable()) return this.smsOnly(withPhone, null);
+      // SMS off: nothing can reach this number. One failed row keeps the record of the try.
+      const row = await this.prisma.messageLog.create({
+        data: {
+          channel: 'whatsapp', template: input.template, subjectType: input.subjectType, subjectId: input.subjectId,
+          relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null, status: 'failed', errorCode: '131026', failedAt: now,
+        },
+      });
+      return { channel: null, status: 'failed', whatsappMessageId: row.id, smsMessageId: null, id: row.id, errorCode: '131026' };
     }
     // Every message goes through send() (one row per channel), so callers and tests see each send.
     const waRow = await this.send({ ...withPhone, channel: 'whatsapp' });
@@ -279,6 +296,10 @@ export class MessagingService {
     if (phone && isNoWhatsAppError(errorCode)) {
       await markNoWhatsApp(this.prisma, phone, { source: 'meta', errorCode });
     }
+    if (!smsCodesAvailable()) {
+      const status = waRow?.status === 'blocked' ? 'blocked' : 'failed';
+      return { channel: null, status, whatsappMessageId: waRow?.id ?? null, smsMessageId: null, id: waRow?.id ?? null, errorCode };
+    }
     return this.smsOnly(withPhone, waRow?.id ?? null);
   }
 
@@ -287,6 +308,7 @@ export class MessagingService {
    * SMS, so no WhatsApp is tried. Same blocks as every message.
    */
   async sendBySms(input: Omit<SendMessageInput, 'channel'>): Promise<PreferWhatsAppResult> {
+    if (!smsCodesAvailable()) throw new SmsNotAvailableException();
     if (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template))) {
       return { channel: null, status: 'blocked', whatsappMessageId: null, smsMessageId: null, id: null };
     }
@@ -447,11 +469,17 @@ export class MessagingService {
     try {
       if (input.channel === 'whatsapp') {
         const asChat = await runWithOutboxSubject(subject, () => this.linkSentAsChat(phone, input.template, variables));
-        if (asChat === 'window_closed') return { row: await this.mark(row.id, 'failed', null, attempt, 'WINDOW_CLOSED'), errorCode: 'WINDOW_CLOSED' };
-        if (asChat === 'sent') return { row: await this.mark(row.id, 'sent', null, attempt), errorCode: null };
+        // Meta's id is kept for a chat message too, so it gets its ticks from the status webhook.
+        if (asChat !== 'not_chat') return { row: await this.mark(row.id, 'sent', asChat.messageId, attempt), errorCode: null };
         const result = await runWithOutboxSubject(subject, () => this.whatsapp.sendTemplateMessage(phone, input.template, variables));
         if (result.status === 'failed') {
           const errorCode = result.errorCode ?? null;
+          const standIn = STAND_IN_TEMPLATES[input.template];
+          if (standIn && errorCode && TEMPLATE_UNUSABLE_CODES.has(String(errorCode))) {
+            // The first try stays in the log with Meta's code; no "WhatsApp problem" bell for it. One retry only.
+            await this.mark(row.id, 'failed', result.messageId || null, attempt, errorCode);
+            return this.deliver({ ...input, template: standIn, recipientPhone: phone });
+          }
           await this.raiseWhatsAppProblem(errorCode, input.template);
           return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt, errorCode), errorCode };
         }

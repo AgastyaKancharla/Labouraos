@@ -281,6 +281,7 @@ export class FirstHireService {
     });
     return {
       sentBy: request.sentBy,
+      ...(request.notSentReason ? { notSentReason: request.notSentReason, metaCode: request.metaCode } : {}),
       paymentCode: request.paymentCode,
       amountPaise: request.amountPaise,
       upiUri: request.upiUri,
