@@ -7,6 +7,7 @@ import { duration } from './format';
 import { Section2Agents } from './Section2Agents';
 import { Section3StaffDay, shortWords } from './Section3StaffDay';
 import { Section7Field } from './Section7Field';
+import { axisFor } from './StaffTimeline';
 import { Section8Quality } from './Section8Quality';
 
 const NOW = new Date('2026-12-26T14:00:00Z');
@@ -109,6 +110,63 @@ describe('CEO Home sections 2, 3, 7, 8', () => {
     expect(screen.getByTestId('staff-team')).toHaveTextContent('total 4 h 30 min late');
     expect(screen.getByTestId('staff-scroll')).toHaveStyle({ maxHeight: '520px' });
     expect(screen.getByText(/shift 9:30 AM – 6:30 PM · 10 min grace · 8 h production/)).toBeInTheDocument();
+  });
+
+  it('staff day: a 5:31 AM sign-in keeps its day bar, on one scale with everyone, with nothing cut off', async () => {
+    const person = (code: string, loginAt: string) => ({
+      staffId: code,
+      code,
+      name: code,
+      ymd: '2026-12-26',
+      now: 'available',
+      shift: { start: '09:30', end: '18:30' },
+      loginAt,
+      lateMinutes: 0,
+      logoutAt: null,
+      earlyMinutes: 0,
+      stayedMinutes: 0,
+      startOfDaySeconds: 0,
+      productionSeconds: 3600,
+      targetSeconds: 8 * 3600,
+      breaks: [],
+      breakSeconds: 0,
+      breakAllowanceSeconds: 3600,
+      idle: [],
+      idleSeconds: 0,
+      shortSeconds: 0,
+      shortParts: { late: 0, early: 0, extraBreak: 0, idle: 0, startOfDay: 0, stayedExtra: 0, other: 0 },
+      segments: [
+        { status: 'start_of_day', startedAt: loginAt, endedAt: loginAt },
+        { status: 'available', startedAt: loginAt, endedAt: '2026-12-26T03:23:00Z' },
+        { status: 'idle', startedAt: '2026-12-26T03:23:00Z', endedAt: '2026-12-26T03:57:00Z' },
+        { status: 'available', startedAt: '2026-12-26T03:57:00Z', endedAt: null },
+      ],
+    });
+    mockApi({
+      'GET /ceo/home/staff-day': {
+        shift: { start: '09:30', end: '18:30', graceMinutes: 10, productionSeconds: 8 * 3600, shortBreaks: 2, shortBreakMinutes: 15, lunchMinutes: 30 },
+        days: ['2026-12-26'],
+        rows: [person('CA-2', '2026-12-26T04:05:00Z'), person('CA-1', '2026-12-26T00:01:00Z')],
+        team: { productionSeconds: 7200, targetSeconds: 57600, breakSeconds: 0, breakAllowanceSeconds: 7200, overBreak: 0, withBreaks: 0, late: 0, loggedIn: 2, lateMinutes: 0, shortSeconds: 0 },
+      },
+    });
+    render(<Section3StaffDay period={period} />);
+    await screen.findByTestId('staff-CA-1-2026-12-26');
+    const [other, early] = screen.getAllByTestId('staff-timeline');
+    expect(early).toHaveTextContent('in 5:31 AM→ Start of day 5:31 AM–5:31 AM→ Idle 8:53 AM–9:27 AM');
+    const bars = [...early.querySelectorAll<HTMLElement>('.h-bar span')];
+    // The scale runs from 5 AM to 8 PM (it is 7:30 PM), so 5:31 is inside it, and every part has a place on the bar.
+    expect(parseFloat(bars[1].style.left)).toBeCloseTo((31 * 100) / (15 * 60), 3);
+    expect(parseFloat(bars[1].style.width)).toBeGreaterThan(0);
+    // 9:30 AM sits at the same place for both people.
+    const mark = (el: HTMLElement) => el.querySelector<HTMLElement>('.h-mark')!.style.left;
+    expect(mark(early)).toBe(mark(other));
+    expect(screen.getByTestId('staff-scroll').style.maxHeight).toBe('');
+  });
+
+  it('staff day: the scale stretches to now for someone still in late in the evening', () => {
+    const rows = [{ ymd: '2026-12-26', loginAt: '2026-12-26T04:00:00Z', logoutAt: null, segments: [{ status: 'available', startedAt: '2026-12-26T04:00:00Z', endedAt: null }] }];
+    expect(axisFor(rows, new Date('2026-12-26T14:40:00Z'))).toEqual({ from: 9 * 60, to: 21 * 60 });
   });
 
   it('writes the parts that count against the others', () => {
