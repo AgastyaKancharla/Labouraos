@@ -28,3 +28,9 @@
 .h-team { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; text-align: left; }
 .h-team b { font-size: 20px; }
 @media (max-width: 640px) { .h-team { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Staff day: the break and short-of-hours words wrap, so the last column is not cut off at 1366. */
+.h-t.h-t--staff { min-width: 960px; }
+.h-t--staff td .h-sub { white-space: normal; }
+.h-t--staff td .h-sub .h-red { white-space: nowrap; }
+/* Room for the last hour on the time scale, which sits centred on the end of the bar. */
+.h-t.h-t--staff td:last-child, .h-t.h-t--staff th:last-child { padding-right: 14px; }

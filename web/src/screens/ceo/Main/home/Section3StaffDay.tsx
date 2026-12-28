@@ -216,7 +216,7 @@ export function Section3StaffDay({ period }: HomeSectionProps) {
                 <span className="h-sub">{w.none}</span>
               ) : (
                 <ScrollBox height={!many && data.rows.length <= SHOWN_IN_FULL ? undefined : 520} label={w.title} testId="staff-scroll">
-                  <table className="h-t" style={{ fontSize: 13 }}>
+                  <table className="h-t h-t--staff" style={{ fontSize: 13 }}>
                     <thead>
                       <tr>
                         {[w.cols.person, w.cols.login, w.cols.startOfDay, w.cols.ended, w.cols.production, w.cols.breaks, w.cols.breakTotal, w.cols.idle, w.cols.short(duration(data.shift.productionSeconds))].map((c) => (
@@ -246,7 +246,7 @@ export function Section3StaffDay({ period }: HomeSectionProps) {
                       </tr>
                     </tbody>
                   </table>
-                  <div className="h-team" data-testid="staff-team" style={{ borderTop: '2px solid #0f1d3a', paddingTop: 10, minWidth: 1050 }}>
+                  <div className="h-team" data-testid="staff-team" style={{ borderTop: '2px solid #0f1d3a', paddingTop: 10, minWidth: 960 }}>
                     <div>
                       <div className="h-sub">{w.teamProduction}</div>
                       <b>{duration(t.productionSeconds)}</b> <span className="h-sub">of {duration(t.targetSeconds)}</span>

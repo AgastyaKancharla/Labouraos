@@ -102,3 +102,5 @@
 }
 /* Both said yes: the distance or pay gap, shown above Book (a warning, never a block). */
 .md-gap { margin: 0; padding: 3px 8px; border-radius: 8px; background: var(--amber-bg); color: #6d4c05; font-weight: 700; }
+/* Four buttons (Call, Chat, Send ₹99, Copy) fit inside the card at 1366: Copy ran 9px past the edge. */
+.md.md .md-foot button { padding-left: 5px; padding-right: 5px; }
