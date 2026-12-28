@@ -236,6 +236,8 @@ export class TradeService {
           alsoCalled: validated.alsoCalled,
           payTip: validated.payTip,
           nameKey: tradeNameKey(validated.name),
+          // The CEO or a Manager saved its pay: it is no longer "waiting for pay".
+          ...(updates.salaryMinPaise === undefined && updates.salaryMaxPaise === undefined ? {} : { payFloorSet: true }),
           ...(updates.active === undefined ? {} : { active: updates.active }),
         },
       });
@@ -528,7 +530,7 @@ export class TradeService {
       try {
         // "special cook" is listed as "Special Cook"; matching stays case-insensitive.
         const listedName = name.replace(/(^|\s)(\p{Ll})/gu, (_m, gap: string, ch: string) => `${gap}${ch.toLocaleUpperCase('en-IN')}`);
-        trade = await tx.trade.create({ data: { name: listedName, nameKey, salaryMinPaise: range.min, salaryMaxPaise: range.max, minimumWageLevel: 'unskilled' } });
+        trade = await tx.trade.create({ data: { name: listedName, nameKey, salaryMinPaise: range.min, salaryMaxPaise: range.max, minimumWageLevel: 'unskilled', addedByStaffId: staffId, payFloorSet: false } });
       } catch (error: unknown) {
         if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
         trade = await tx.trade.findUnique({ where: { nameKey } });

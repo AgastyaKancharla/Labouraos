@@ -1062,6 +1062,21 @@ describe('Pricing & policy', () => {
     await waitFor(() => expect(api.calls('POST /trades/suggestions/s1/map')[0].body).toEqual({ tradeId: 't1' }));
   });
 
+  it('28 Dec 2026: trades added by agents are listed until their pay is set', async () => {
+    mockApi({
+      ...common,
+      'GET /trades/manage': [{ id: 't2', name: 'Cow Milker', nameKey: 'cow milker', salaryMinPaise: 1500000, salaryMaxPaise: 1500000, minimumWageLevel: 'unskilled', active: true, sortOrder: 0, addedByStaffId: 'fa1', payFloorSet: false }],
+      'GET /trades/suggestions': [],
+      'GET /ceo/pricing/trades': { rows: [] },
+      'GET /ceo/team': { rows: [{ id: 'fa1', name: 'Kiran Kumar' }] },
+    });
+    render(<Trades />, '/ceo/pricing/trades');
+    expect(await screen.findByText('New trades added by agents (1)')).toBeInTheDocument();
+    expect(await screen.findByText(/Cow Milker · Kiran Kumar/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Set pay' }));
+    expect(within(await dialog()).getByText('Edit Cow Milker')).toBeInTheDocument();
+  });
+
   it('areas: lists counts, adds an area and merges a duplicate', async () => {
     const area = (id: string, name: string, pin: string) => ({ id, name, pincode: pin, latitude: 12.9, longitude: 77.6, active: true, mergedInto: null, businesses: 14, jobSeekers: 22, openVacancies: 4 });
     const api = mockApi({
