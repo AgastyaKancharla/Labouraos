@@ -5013,7 +5013,7 @@ model FieldHandover {
 model RegistrationDraft {
   id            String    @id @default(uuid())
   staffId       String
-  /// job_seeker, business, referral
+  /// job_seeker, business, referral, vacancy
   kind          String
   /// The name typed so far (the banner shows "no name yet" without one).
   name          String?
@@ -5024,10 +5024,13 @@ model RegistrationDraft {
   verifiedAt    DateTime?
   /// The form's fields, as the console holds them.
   data          Json
+  /// Which of the agent's drafts of this kind (28 Dec 2026: no limit). "" is the single draft of an older console.
+  slot          String    @default("")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  @@unique([staffId, kind])
+  @@unique([staffId, kind, slot])
+  @@index([staffId, kind, updatedAt])
   @@index([updatedAt])
 }
 

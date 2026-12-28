@@ -35,6 +35,7 @@ describe('Add a vacancy (CA09)', () => {
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     expect(await screen.findByText(/Cook: the legal minimum is ₹23,400 a month/)).toBeInTheDocument();
     expect(screen.queryByText(/usually earns/)).not.toBeInTheDocument();
@@ -51,6 +52,7 @@ describe('Add a vacancy (CA09)', () => {
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     expect(await screen.findByText('Below the legal minimum wage.')).toBeInTheDocument();
     // Rev 193: the legal minimum shown is the one for the chosen business's zone.
@@ -90,6 +92,7 @@ describe('Add a vacancy (CA09)', () => {
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByLabelText('Owner told about the legal minimum wage'));
     await user.click(screen.getByRole('button', { name: 'Save vacancy' }));
@@ -114,6 +117,7 @@ describe('Add a vacancy (CA09)', () => {
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
     // Rev 211: the link goes with "Send on WhatsApp" (SMS as backup) or "Send by SMS".
@@ -166,6 +170,7 @@ describe('Add a vacancy (CA09)', () => {
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, businessShiftId: 'sh-1', endsAt: '16:00', salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
     await waitFor(() => expect(api.calls('POST /vacancies')).toHaveLength(1));
@@ -179,6 +184,7 @@ describe('Add a vacancy (CA09)', () => {
     mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning, night] });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, businessShiftId: '', startsAt: '', endsAt: '' }));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: morning.label }));
     expect(screen.getByLabelText(/^Starts/)).toHaveValue('07:00');
@@ -193,6 +199,7 @@ describe('Add a vacancy (CA09)', () => {
     const api = mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning], 'POST /vacancies': { id: 'v1', code: 'VC-00071' } });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, businessShiftId: '', salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
     await waitFor(() => expect(api.calls('POST /vacancies')).toHaveLength(1));
@@ -210,6 +217,7 @@ describe('Add a vacancy (CA09)', () => {
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, businessShiftId: '', startsAt: '', endsAt: '', salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     expect(screen.queryByRole('button', { name: 'Save shift' })).not.toBeInTheDocument();
     await user.type(await screen.findByLabelText(/^Starts/), '22:00');
@@ -225,6 +233,7 @@ describe('Add a vacancy (CA09)', () => {
     mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning] });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     expect(await screen.findByLabelText(/^Starts/)).toBeInTheDocument();
     for (const label of [/Weekly off/, /Openings/, /Job title/]) expect(screen.getByLabelText(label)).toBeInTheDocument();
@@ -238,6 +247,7 @@ describe('Add a vacancy (CA09)', () => {
     const api = mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning], 'POST /vacancies': { id: 'v1', code: 'VC-00071' } });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, experience: '', startDate: '', interviewDate: '', salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
     await waitFor(() => expect(api.calls('POST /vacancies')).toHaveLength(1));
@@ -251,6 +261,7 @@ describe('Add a vacancy (CA09)', () => {
     const api = mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning] });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, interviewType: 'scheduled', interviewDate: '', salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
     expect(await screen.findByText(/Still needed: Interview day, Slot from/)).toBeInTheDocument();
@@ -262,6 +273,7 @@ describe('Add a vacancy (CA09)', () => {
     mockApi({ 'GET /trades': [{ ...cook, zone: 2, legalMinimumPaise: 2340000 }], 'GET /businesses/b1/shifts': [morning] });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     expect(await screen.findByText(/The legal minimum for this trade in this area \(Zone 2\) is about ₹23,400 a month/)).toBeInTheDocument();
     expect(screen.queryByText(/Bengaluru’s legal minimum/)).not.toBeInTheDocument();
@@ -275,6 +287,7 @@ describe('Add a vacancy (CA09)', () => {
     signInAs('call_agent');
     // Both filled, max below min: vacancyErrors() reports 'salaryOrder', not 'salaryMin'.
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, salaryMinPaise: 2500000, salaryMaxPaise: 2000000 }));
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
     expect(await screen.findByText('The maximum can’t be lower than the minimum.')).toBeInTheDocument();
@@ -293,6 +306,7 @@ describe('Add a vacancy (CA09)', () => {
       'laboura.draft.vacancy.staff-ca',
       JSON.stringify({ ...form, salaryMinPaise: 2500000, salaryMaxPaise: 2000000, weeklyOff: '' }),
     );
+    sessionStorage.setItem('laboura.draft.open.vacancy.staff-ca', 'draft'); // opened by Resume
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
     const summary = await screen.findByText(/^Still needed:/);

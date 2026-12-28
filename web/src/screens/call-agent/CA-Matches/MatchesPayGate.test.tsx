@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import Matches from './index';
+import Matches from './LegacyMatches';
 import { BookInterviewBox } from '../../shared/BookInterviewBox';
 
 /** Pay before interview (owner, 22 Dec 2026, switch pay_before_interview): unpaid people are shown, marked Unpaid, with a disabled Book button and the reason. */

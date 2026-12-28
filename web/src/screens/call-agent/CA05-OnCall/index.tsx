@@ -22,6 +22,7 @@ import { useCallActions } from '../_lib/useCallActions';
 import { useLiveCall } from '../_lib/useLiveCall';
 import { CallTestButtons } from '../_lib/CallTestButtons';
 import { CallOutcomeForm } from '../../shared/ContactOutcome/CallOutcomeForm';
+import { isMatchCall } from '../../shared/matchmaker-desk/match-call';
 
 /**
  * On a call — design CA05-OnCall. Whether the call connected comes only from
@@ -87,10 +88,11 @@ export default function OnCall() {
                   profileCode={p?.code ?? null}
                   relatedType={c.relatedType}
                   relatedId={c.relatedId}
-                  withCallNext
+                  withCallNext={!isMatchCall(c)}
                   // Owner, 21 Dec 2026: saving must never dial by itself. The main button (and Enter) only saves; the next call
                   // starts only from the separate "Save & call next" button.
-                  onSaved={(primary) => (primary ? navigate(to('CA03-Home')) : callNext())}
+                  // 28 Dec 2026: a call placed from Matches goes back to Matches, at the next person.
+                  onSaved={(primary) => (isMatchCall(c) ? navigate(to('CA-Matches')) : primary ? navigate(to('CA03-Home')) : callNext())}
                 />}
               {!c.answered && <p className="sub">{t('ca.call.noAnswerLink')}</p>}
             </div>
