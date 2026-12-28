@@ -20,10 +20,13 @@ describe('Edit policy for app sign-ups', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('an agent who is not the assigned helper cannot edit an app sign-up', async () => {
+  it('a field agent who is not the assigned helper cannot edit an app sign-up; any call agent can (owner, 28 Dec 2026)', async () => {
     tracker.findFirst.mockResolvedValue({ assignedStaffId: 'agent-helper' });
-    const result = await policy.checkEditPermission({ id: 'agent-other', role: 'call_agent' } as never, 'job_seeker', seeker);
-    expect(result.allowed).toBe(false);
+    expect((await policy.checkEditPermission({ id: 'agent-other', role: 'field_agent' } as never, 'job_seeker', seeker)).allowed).toBe(false);
+    expect((await policy.checkEditPermission({ id: 'agent-other', role: 'call_agent' } as never, 'job_seeker', seeker)).allowed).toBe(true);
+    prisma.staff.findUnique.mockResolvedValue({ callLane: 'matchmaker' });
+    expect((await policy.checkEditPermission({ id: 'agent-other', role: 'call_agent' } as never, 'job_seeker', seeker)).allowed).toBe(false);
+    prisma.staff.findUnique.mockReset();
   });
 
   it('the assigned helper can, and so can nobody when no helper is assigned yet (Team Lead and above only)', async () => {

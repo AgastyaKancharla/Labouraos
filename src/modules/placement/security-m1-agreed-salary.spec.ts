@@ -158,7 +158,7 @@ describe('Security M1: a placement’s agreed salary is CEO only and the unpaid 
     const send = jest.spyOn(app.get(MessagingService), 'send');
     try {
       expect((await patch(tokens.ceo, pl.id, { agreedSalary: 2000000, reason: 'Owner agreed' })).status).toBe(200);
-      const requests = send.mock.calls.map(([input]) => input).filter((input) => input.template === 'payment_request');
+      const requests = send.mock.calls.map(([input]) => input).filter((input) => input.template === 'biz_pay_link');
       expect(requests.length).toBeGreaterThan(0);
       for (const input of requests) expect(input.recipientPhone).toBe(`+9194${digits}220`);
       void req;

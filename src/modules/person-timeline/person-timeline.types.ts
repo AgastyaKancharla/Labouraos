@@ -1,15 +1,18 @@
+import type { FieldChange } from './person-timeline.changes';
+
 /** Who asks: the signed-in staff member. */
 export interface TimelineActor {
   id: string;
   role: string;
 }
 
-export type TimelineFilter = 'all' | 'calls' | 'chats' | 'links' | 'payments';
-export const TIMELINE_FILTERS: readonly TimelineFilter[] = ['all', 'calls', 'chats', 'links', 'payments'];
+/** talk, money, jobs, changes, milestones are the profile's chips; calls, chats, links, payments stay for the older screens. */
+export type TimelineFilter = 'all' | 'talk' | 'money' | 'jobs' | 'changes' | 'milestones' | 'calls' | 'chats' | 'links' | 'payments';
+export const TIMELINE_FILTERS: readonly TimelineFilter[] = ['all', 'talk', 'money', 'jobs', 'changes', 'milestones', 'calls', 'chats', 'links', 'payments'];
 
 /** What one line of the timeline is, so the screen can filter and draw it. */
 export type TimelineKind =
-  | 'message' | 'sent' | 'call' | 'missed' | 'call_request' | 'outcome' | 'link' | 'payment' | 'status' | 'interview' | 'match' | 'registered';
+  | 'message' | 'sent' | 'call' | 'missed' | 'call_request' | 'outcome' | 'link' | 'payment' | 'status' | 'interview' | 'match' | 'registered' | 'change';
 
 /** How the person's link is doing, in words the screen shows as they are. */
 export type LinkState = 'finished' | 'opened' | 'sent' | 'expired' | 'cancelled';
@@ -41,7 +44,8 @@ export type TimelineEvent =
   | { kind: 'status'; id: string; at: string; from: string | null; to: string; reason: string | null; staffName: string | null }
   | { kind: 'interview'; id: string; at: string; with: string; status: string; slotAt: string; staffName: string | null }
   | { kind: 'match'; id: string; at: string; with: string; staffName: string | null }
-  | { kind: 'registered'; id: string; at: string; staffName: string | null; code: string | null };
+  | { kind: 'registered'; id: string; at: string; staffName: string | null; code: string | null }
+  | { kind: 'change'; id: string; at: string; staffName: string | null; changes: FieldChange[] };
 
 export interface TimelineHeader {
   kind: 'job_seeker' | 'business' | 'phone';

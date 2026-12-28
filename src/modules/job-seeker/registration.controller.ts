@@ -27,7 +27,8 @@ import { Public } from '../../common/rbac/public.decorator';
 import { publicPageLink, wantsHtml } from '../../common/public-pages';
 import { RegistrationJourneyService } from './registration-journey.service';
 import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
-import { firstPaymentPaiseOf, registrationPaymentKindOf } from '../consent/first-payment';
+import { firstPaymentPaiseOf, linkAmountPaiseOf, registrationPaymentKindOf } from '../consent/first-payment';
+import { forJobSeeker } from '../pay-links/for-person';
 import { isPaymentLink, linkTakesPayment, publicLanguage, shortNameOf } from './registration-journey';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { CheckLinkBeforeUpload } from '../../common/public-link-upload.guard';
@@ -187,7 +188,7 @@ export class RegistrationController {
     const link = await this.requireRegistrationLink(token);
     await this.requirePageOpen(link, token, requestId, req);
     this.refuseRegistrationOnly(link);
-    return this.jobSeekers.registrationTerms(link.subjectId, { selfieRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined, paymentKind: registrationPaymentKindOf(link.metadata) });
+    return this.jobSeekers.registrationTerms(link.subjectId, { selfieRequired: await this.selfieIdRequired(link), amountPaise: linkAmountPaiseOf(link.metadata) ?? undefined, paymentKind: registrationPaymentKindOf(link.metadata) });
   }
 
   @Post(':token/terms-and-payment')
@@ -215,7 +216,7 @@ export class RegistrationController {
       proof,
       method: typeof issuedTo === 'string' && issuedTo.startsWith('customer:') ? 'in_app' : 'sms_link',
       selfieRequired: await this.selfieIdRequired(link),
-      amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined,
+      amountPaise: linkAmountPaiseOf(link.metadata) ?? undefined,
       paymentKind: registrationPaymentKindOf(link.metadata),
     });
   }
@@ -240,7 +241,8 @@ export class RegistrationController {
   @Public(TOKEN_PAGE)
   async paymentOnlyInfo(@Param('token') token: string) {
     const link = await this.requirePaymentLink(token);
-    return { maskedPhone: maskPhone(link.phone!), language: publicLanguage(link.language), expiresAt: link.expiresAt };
+    const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: link.subjectId }, select: { name: true, phone: true } });
+    return { maskedPhone: maskPhone(link.phone!), language: publicLanguage(link.language), expiresAt: link.expiresAt, forPerson: forJobSeeker(seeker) };
   }
 
   @Post('payment/:token/send-otp')
@@ -295,12 +297,13 @@ export class RegistrationController {
     }
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: link.subjectId },
-      select: { name: true, code: true },
+      select: { name: true, code: true, phone: true },
     });
     if (!seeker) throw new BadRequestException('Job seeker not found');
     // The payer sees the ₹499 only while the ID gate still holds: getPaymentPage closes it otherwise (L-5).
     const paymentDetails = await this.upi.paymentPageFor(payment);
     return {
+      forPerson: forJobSeeker(seeker),
       firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name,
       displayName: shortNameOf(seeker.name),
       jobSeekerCode: seeker.code,
