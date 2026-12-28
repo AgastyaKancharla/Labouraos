@@ -8,6 +8,8 @@ export interface DeskPlace {
   tab?: 'work' | 'owners' | 'refund' | 'needs';
   tradeKey?: string | null;
   businessId?: string | null;
+  /** Tab 2 shows "All kinds of work", whatever tab 1 has picked. */
+  ownerAll?: boolean;
   /** The person just called: the desk scrolls to the one after them. */
   calledId?: string | null;
 }

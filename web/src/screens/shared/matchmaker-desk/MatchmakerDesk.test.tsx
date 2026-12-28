@@ -5,8 +5,8 @@ import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import CAMatches from '../../call-agent/CA-Matches';
 import { MatchmakerDesk } from './MatchmakerDesk';
 import { outcomeOptionsFixture } from '../ContactOutcome/fixtures';
-import { cooks, deskRoutes, foodCartDesk, NOW, person } from './fixtures';
-import { readPlace } from './match-call';
+import { businessRows, cooks, deskRoutes, foodCartDesk, NOW, person, workRows } from './fixtures';
+import { readPlace, writePlace } from './match-call';
 
 const at = (portal: 'call-agent' | 'ceo' | 'manager' | 'team-lead') => ({ portal, path: `/${portal}/matches`, now: NOW });
 beforeEach(() => sessionStorage.clear());
@@ -209,5 +209,66 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     renderScreen(<CAMatches />, at(role === 'team_lead' ? 'team-lead' : 'manager'));
     expect(screen.queryByRole('tab', { name: '1 · Call job seekers · by work' })).not.toBeInTheDocument();
     expect(api.calls('GET /matches/desk/summary')).toHaveLength(0);
+  });
+
+  describe('tab 2 and the "Kind of work" box (owner, 28 Dec 2026)', () => {
+    const cook = foodCartDesk.vacancies[0]!;
+    const waiter = { ...cook, id: 'v30', code: 'VC-00030', trade: 'Waiter', tradeKey: 'waiter', counts: { ...cook.counts, fit: 2, toCall: 2 } };
+    const onlyCook = businessRows[0]!;
+    const both = { ...onlyCook, id: 'b40', code: 'BZ-00040', name: 'Udupi Grand', vacancies: [{ id: 'v26', trade: 'Cook', tradeKey: 'cook', openings: 1 }, { id: 'v30', trade: 'Waiter', tradeKey: 'waiter', openings: 1 }] };
+    const routes = {
+      ...deskRoutes,
+      'GET /matches/desk/by-work': { rows: [...workRows, { ...workRows[0]!, tradeKey: 'waiter', trade: 'Waiter' }] },
+      'GET /matches/desk/by-work/waiter/people': { ...cooks, tradeKey: 'waiter', trade: 'Waiter', vacancies: [], people: [] },
+      'GET /matches/desk/by-business': { rows: [onlyCook, both] },
+      'GET /matches/desk/by-business/b40': { business: { ...foodCartDesk.business, id: 'b40', code: 'BZ-00040', name: 'Udupi Grand' }, vacancies: [cook, waiter] },
+    };
+    const box = () => screen.getByRole('combobox', { name: 'Kind of work' });
+    const listed = async () => within(await screen.findByRole('list', { name: 'Businesses with open work' })).getAllByRole('listitem').map((li) => li.querySelector('b')!.textContent);
+    const tab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
+    const tab1 = () => tab('1 · Call job seekers · by work');
+    const tab2 = () => tab('2 · Call owners · by business');
+    const open = async () => {
+      mockApi(routes);
+      signInAs('call_agent');
+      renderScreen(<MatchmakerDesk />, at('call-agent'));
+      await screen.findByRole('option', { name: 'Waiter' });
+    };
+
+    it('opened directly it shows all; picking a work filters the list, puts that vacancy first, and stays on tab 2', async () => {
+      await open();
+      await tab2();
+      expect(box()).toHaveDisplayValue('All kinds of work');
+      expect(await listed()).toEqual(['The Food Cart', 'Udupi Grand']);
+      await userEvent.selectOptions(box(), 'waiter');
+      expect(screen.getByRole('tab', { name: '2 · Call owners · by business' })).toHaveAttribute('aria-selected', 'true');
+      expect(await listed()).toEqual(['Udupi Grand']);
+      const first = await screen.findByRole('region', { name: 'Waiter' });
+      expect(first.compareDocumentPosition(screen.getByRole('region', { name: 'Cook' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await userEvent.selectOptions(box(), '');
+      expect(await listed()).toEqual(['The Food Cart', 'Udupi Grand']);
+      // The pick stays for tab 1.
+      await tab1();
+      expect(box()).toHaveValue('waiter');
+    });
+
+    it('the work picked in tab 1 comes along, and "N to call" goes back to tab 1 for that work', async () => {
+      await open();
+      await userEvent.selectOptions(box(), 'waiter');
+      await tab2();
+      expect(box()).toHaveValue('waiter');
+      expect(await listed()).toEqual(['Udupi Grand']);
+      await userEvent.click(await screen.findByRole('button', { name: '3 to call in Cook' }));
+      expect(screen.getByRole('tab', { name: '1 · Call job seekers · by work' })).toHaveAttribute('aria-selected', 'true');
+      expect(box()).toHaveValue('cook');
+    });
+
+    it('says so when no business needs the picked work', async () => {
+      writePlace({ tab: 'owners', tradeKey: 'waiter' });
+      mockApi({ ...routes, 'GET /matches/desk/by-business': { rows: [onlyCook] } });
+      signInAs('call_agent');
+      renderScreen(<MatchmakerDesk />, at('call-agent'));
+      expect(await screen.findByText('No business needs Waiter right now.')).toBeInTheDocument();
+    });
   });
 });

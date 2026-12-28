@@ -30,21 +30,26 @@ export function filterBusinesses(rows: BusinessRow[], f: Filters, refundIds: Rea
 }
 
 /** Tab 2: owners are called by BUSINESS, so one owner call covers every vacancy. */
-export function ByBusiness({ filters, refundBusinessIds, businessId, onBusiness, onWork }: {
+export function ByBusiness({ filters, refundBusinessIds, businessId, onBusiness, onWork, tradeKey, trade }: {
   filters: Filters;
   refundBusinessIds: ReadonlySet<string>;
   businessId: string | null;
   onBusiness: (id: string) => void;
   onWork: (tradeKey: string) => void;
+  /** The kind of work picked at the top; null = all. */
+  tradeKey: string | null;
+  trade: string | null;
 }) {
   const list = useByBusiness();
   const { showPay } = useDeskRole();
-  const rows = filterBusinesses(list.data?.rows ?? [], filters, refundBusinessIds);
+  const needing = (list.data?.rows ?? []).filter((r) => !tradeKey || r.vacancies.some((v) => v.tradeKey === tradeKey));
+  const rows = filterBusinesses(needing, filters, refundBusinessIds);
   const selected = businessId && rows.some((r) => r.id === businessId) ? businessId : rows[0]?.id ?? null;
   const desk = useBusinessDesk(selected);
   if (list.error) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data) return <SkeletonCard height={400} />;
-  if (rows.length === 0) return <p className="sub">No business with open work matches.</p>;
+  if (tradeKey && needing.length === 0) return <p className="sub">No business needs {trade ?? 'this work'} right now.</p>;
+  if (rows.length === 0) return <p className="sub">{trade ? `No business needing ${trade} matches these filters.` : 'No business with open work matches.'}</p>;
   return (
     <div className="md-split">
       <div className="md-box md-list" role="list" aria-label="Businesses with open work">
@@ -62,17 +67,19 @@ export function ByBusiness({ filters, refundBusinessIds, businessId, onBusiness,
       <div className="md-box">
         {desk.error && <ErrorState error={desk.error} onRetry={() => void desk.refetch()} />}
         {!desk.data && !desk.error && <SkeletonCard height={400} />}
-        {desk.data && <OwnerPanel desk={desk.data} onWork={onWork} />}
+        {desk.data && <OwnerPanel desk={desk.data} onWork={onWork} tradeKey={tradeKey} />}
       </div>
     </div>
   );
 }
 
-function OwnerPanel({ desk, onWork }: { desk: BusinessDesk; onWork: (tradeKey: string) => void }) {
+function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (tradeKey: string) => void; tradeKey: string | null }) {
   const { showPay } = useDeskRole();
   const links = useRecordLinks();
   const b = desk.business;
   const badges = businessBadges({ ...b, confirmed: desk.vacancies.every((v) => v.confirmed) }, showPay);
+  // The picked work's vacancy comes first; the rest keep their order.
+  const vacancies = [...desk.vacancies].sort((x, y) => Number(y.tradeKey === tradeKey) - Number(x.tradeKey === tradeKey));
   return (
     <>
       <div className="md-head">
@@ -87,7 +94,7 @@ function OwnerPanel({ desk, onWork }: { desk: BusinessDesk; onWork: (tradeKey: s
         <SendBusiness businessId={b.id} signed={b.signed} paid499={b.paid499} planKey={b.planKey} />
         <ProfileLink to={links.business(b.code)} label="Open business →" />
       </div>
-      {desk.vacancies.map((v) => (
+      {vacancies.map((v) => (
         <VacancySection key={v.id} v={v} businessId={b.id} signed={b.signed} onWork={onWork} />
       ))}
     </>

@@ -243,6 +243,13 @@ describe('Matchmaker desk', () => {
     }
   });
 
+  it('each business row carries the same kind-of-work keys as the by-work rows', async () => {
+    const keys = (await get('agent', '/matches/desk/by-work').expect(200)).body.rows.map((r: { tradeKey: string }) => r.tradeKey);
+    const rows: Array<{ vacancies: Array<{ tradeKey: string }> }> = (await get('agent', '/matches/desk/by-business').expect(200)).body.rows;
+    expect(rows.length).toBeGreaterThan(0);
+    for (const v of rows.flatMap((r) => r.vacancies)) expect(keys).toContain(v.tradeKey);
+  });
+
   it('owner says yes, then in person: confirmed at once, and each side gets the other’s number', async () => {
     const callRecordId = await call('agent', 'business', ids.royal);
     await post('agent', '/matchmaking/owner-answers', { callRecordId, businessId: ids.royal, answers: [{ vacancyId: ids.v1, jobSeekerId: ids.ravi, answer: 'yes' }] }).expect(201);
