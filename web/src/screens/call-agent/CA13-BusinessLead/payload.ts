@@ -142,6 +142,16 @@ export function proofCount(form: BusinessForm): number {
   return gst + licence + maps;
 }
 
+/** A row or branch that was added and never filled is left out, not a reason to stop the save. */
+export function isBlankStaffRow(row: StaffRow): boolean {
+  return !staffTrade(row) && !row.salaryMinPaise && !row.salaryMaxPaise && !row.shift && !row.startDate;
+}
+export function isBlankBranch(b: BranchRow): boolean {
+  return !b.name.trim() && !b.contactName.trim() && !b.mobile && !b.street.trim();
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function staffTrade(row: StaffRow): string {
   return (row.trade === OTHER_TRADE ? row.other : row.trade).trim();
 }
@@ -159,36 +169,45 @@ export function businessErrors(
   belowLegal: (row: StaffRow) => boolean,
 ): string[] {
   const e: string[] = [];
-  const household = form.businessType === 'household';
   if (!form.contactName.trim()) e.push('contactName');
-  if (!form.contactRole) e.push('contactRole');
-  if (!form.heardFrom) e.push('heardFrom');
-  if (!form.whatsappSame && !/^[6-9]\d{9}$/.test(form.whatsapp)) e.push('whatsapp');
-  if (form.billingEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.billingEmail.trim())) e.push('billingEmail');
   if (!form.boardName.trim()) e.push('boardName');
-  if (household && !form.familyName.trim()) e.push('familyName');
   if (!form.businessType) e.push('businessType');
   if (form.businessType === 'other' && !(form.businessTypeOther ?? '').trim()) e.push('businessTypeOther');
-  if (!form.employees) e.push('employees');
-  if (!form.shopNumber.trim()) e.push('shopNumber');
-  if (!form.street.trim()) e.push('street');
-  if (!form.landmark.trim()) e.push('landmark');
   if (!form.place.area) e.push('area');
-  if (!/^\d{6}$/.test(form.place.pincode)) e.push('pincode');
   // Owner, 19 Dec 2026: "remove the set pin completely" — no map pin is asked.
-  if (!household && !form.noDocuments) {
-    if (form.gstin && !GSTIN.test(form.gstin.trim().toUpperCase())) e.push('gstin');
-    if (form.pan && !PAN.test(form.pan.trim().toUpperCase())) e.push('pan');
-  }
   form.branches.forEach((b, i) => {
+    if (isBlankBranch(b)) return;
     if (!b.name.trim() || !b.contactName.trim() || !b.contactRole || !branchVerified[i]) e.push(`branch${i}`);
   });
   form.staff.forEach((row, i) => {
+    if (isBlankStaffRow(row)) return;
     if (!staffTrade(row) || !row.salaryMinPaise || !row.shift || !row.startDate) e.push(`staff${i}`);
     if (row.salaryMinPaise && row.salaryMaxPaise && row.salaryMaxPaise < row.salaryMinPaise) e.push(`staff${i}`);
     if (belowLegal(row) && !row.ownerTold) e.push(`staffLegal${i}`);
   });
   return e;
+}
+
+/**
+ * Owner, 28 Dec 2026: nothing blocks a registration except what the server cannot save without. These are only
+ * pointed out. A GSTIN or PAN in the wrong shape is left out of what is saved.
+ */
+export function businessWarnings(form: BusinessForm): ('contactRole' | 'heardFrom' | 'employees' | 'shopNumber' | 'street' | 'landmark' | 'pincode' | 'whatsapp' | 'billingEmail' | 'gstin' | 'pan')[] {
+  const w: ReturnType<typeof businessWarnings> = [];
+  if (!form.contactRole) w.push('contactRole');
+  if (!form.heardFrom) w.push('heardFrom');
+  if (!form.employees) w.push('employees');
+  if (!form.shopNumber.trim()) w.push('shopNumber');
+  if (!form.street.trim()) w.push('street');
+  if (!form.landmark.trim()) w.push('landmark');
+  if (!/^\d{6}$/.test(form.place.pincode)) w.push('pincode');
+  if (!form.whatsappSame && !/^[6-9]\d{9}$/.test(form.whatsapp)) w.push('whatsapp');
+  if (form.billingEmail.trim() && !EMAIL.test(form.billingEmail.trim())) w.push('billingEmail');
+  if (form.businessType !== 'household' && !form.noDocuments) {
+    if (form.gstin.trim() && !GSTIN.test(form.gstin.trim().toUpperCase())) w.push('gstin');
+    if (form.pan.trim() && !PAN.test(form.pan.trim().toUpperCase())) w.push('pan');
+  }
+  return w;
 }
 
 /** Body for POST /businesses. */
@@ -201,25 +220,29 @@ export function businessBody(
 ) {
   const household = form.businessType === 'household';
   const docs = household || form.noDocuments;
-  const address = [form.shopNumber, form.street, form.landmark, form.place.area, form.place.pincode].map((s) => s.trim()).filter(Boolean).join(', ');
+  const pincode = /^\d{6}$/.test(form.place.pincode) ? form.place.pincode : '';
+  const whatsapp = form.whatsappSame ? form.mobile : /^[6-9]\d{9}$/.test(form.whatsapp) ? form.whatsapp : '';
+  const branches = form.branches.map((b, i) => ({ b, i })).filter(({ b }) => !isBlankBranch(b));
+  const staff = form.staff.filter((row) => !isBlankStaffRow(row));
+  const address = [form.shopNumber, form.street, form.landmark, form.place.area, pincode].map((s) => s.trim()).filter(Boolean).join(', ');
   return {
     firstHirePlan: form.firstHirePlan ?? 'starter',
     ...(!household && form.googlePinned && form.googlePin ? { businessLatitude: form.googlePin.latitude, businessLongitude: form.googlePin.longitude } : {}),
     name: form.boardName.trim(),
     ...(household
-      ? { familyName: form.familyName.trim() }
+      ? { familyName: form.familyName.trim() || form.boardName.trim() }
       : form.legalSameAsShop && form.boardName.trim()
         ? { legalName: form.boardName.trim() }
         : form.legalName.trim()
           ? { legalName: form.legalName.trim() }
           : {}),
     contactPersonName: form.contactName.trim(),
-    contactPersonRole: form.contactRole,
+    contactPersonRole: form.contactRole || 'other',
     phone: form.mobile,
     ...(proofs?.main ? { proofMethod: proofs.main } : { otpRequestId }),
-    contactWhatsAppPhone: form.whatsappSame ? form.mobile : form.whatsapp,
-    ...(form.billingEmail.trim() ? { billingEmail: form.billingEmail.trim() } : {}),
-    heardFrom: form.heardFrom,
+    ...(whatsapp ? { contactWhatsAppPhone: whatsapp } : {}),
+    ...(EMAIL.test(form.billingEmail.trim()) ? { billingEmail: form.billingEmail.trim() } : {}),
+    heardFrom: form.heardFrom || 'other',
     businessType: form.businessType,
     ...(form.businessType === 'other' ? { businessTypeOther: (form.businessTypeOther ?? '').trim() } : {}),
     employeeCountBand: form.employees,
@@ -232,7 +255,7 @@ export function businessBody(
     street: form.street.trim(),
     landmark: form.landmark.trim(),
     locality: form.place.area,
-    pincode: form.place.pincode,
+    pincode,
     address,
     // Owner, 19 Dec 2026: no map pin and no fixed city. The server keeps the business without a guessed pin (a field
     // visit's GPS sets the real one), places its vacancies at the area's or PIN code's centre and works the city out
@@ -240,16 +263,16 @@ export function businessBody(
     ...(docs
       ? { noDocuments: !household }
       : {
-          ...(form.gstin.trim() ? { gstNumber: form.gstin.trim().toUpperCase() } : {}),
+          ...(GSTIN.test(form.gstin.trim().toUpperCase()) ? { gstNumber: form.gstin.trim().toUpperCase() } : {}),
           ...(form.fssai.trim() ? { fssaiNumber: form.fssai.trim() } : {}),
           ...(form.licenceNumber.trim() ? { [form.licenceKind]: form.licenceNumber.trim() } : {}),
-          ...(form.pan.trim() ? { pan: form.pan.trim().toUpperCase() } : {}),
+          ...(PAN.test(form.pan.trim().toUpperCase()) ? { pan: form.pan.trim().toUpperCase() } : {}),
         }),
     ...(!household && (form.mapsLink ?? '').trim() ? { mapsLink: (form.mapsLink ?? '').trim() } : {}),
     ...(!household && form.runsFromHome ? { runsFromHome: true } : {}),
-    ...(form.branches.length
+    ...(branches.length
       ? {
-          branches: form.branches.map((b, i) => ({
+          branches: branches.map(({ b, i }) => ({
             name: b.name.trim(),
             shopNumber: b.shopNumber.trim() || undefined,
             street: b.street.trim() || undefined,
@@ -263,9 +286,9 @@ export function businessBody(
           })),
         }
       : {}),
-    ...(form.staff.length
+    ...(staff.length
       ? {
-          staffNeededRows: form.staff.map((row) => ({
+          staffNeededRows: staff.map((row) => ({
             trade: staffTrade(row),
             headcount: Number(row.headcount),
             salaryMinPaise: row.salaryMinPaise!,
