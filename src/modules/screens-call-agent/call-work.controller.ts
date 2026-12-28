@@ -12,6 +12,7 @@ import { CallPeopleService } from './call-people.service';
 import { queryText } from '../../common/http/plain-query';
 import { SearchService } from './search.service';
 import { VacancyBoardService } from './vacancy-board.service';
+import { AgentHomeService, MY_DAY_RANGES, type MyDayRange } from './agent-home.service';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
@@ -37,6 +38,7 @@ export class CallWorkController {
     private readonly people: CallPeopleService,
     private readonly matchmaker: MatchmakerService,
     private readonly vacancyBoard: VacancyBoardService,
+    private readonly agentHome: AgentHomeService,
   ) {}
 
   /**
@@ -123,6 +125,21 @@ export class CallWorkController {
   @RequireRoles('call_agent')
   home(@Req() req: AuthedRequest) {
     return this.work.home(req.user);
+  }
+
+  /** Home (owner-locked design, 28 Dec 2026): today's own registrations, app sign-ups that need him, chat unread counts. */
+  @Get('home-extra')
+  @RequireRoles('call_agent')
+  homeExtra(@Req() req: AuthedRequest) {
+    return this.agentHome.extra(req.user.sub);
+  }
+
+  /** Home "My day": his own numbers for ?range=today|yesterday|week. Counts only, no rupees. */
+  @Get('my-day')
+  @RequireRoles('call_agent')
+  myDay(@Req() req: AuthedRequest, @Query('range') range?: unknown) {
+    const wanted = queryText(range, 'range');
+    return this.agentHome.myDay(req.user.sub, MY_DAY_RANGES.includes(wanted as MyDayRange) ? (wanted as MyDayRange) : 'today');
   }
 
   @Get('queue')

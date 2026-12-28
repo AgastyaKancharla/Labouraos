@@ -1,6 +1,7 @@
 import { renderTemplate } from '../message/whatsapp-templates';
 import { whyNotSent } from '../message/link-not-sent';
-import { FIRST_PAYMENT_PAISE, RegistrationPaymentKind } from '../consent/first-payment';
+import { RegistrationPaymentKind } from '../consent/first-payment';
+import { assertOwnNumber, resolveTo } from '../pay-links/own-number';
 import { paidInTotalFor } from '../../common/money/two-part-fee';
 import type { TickProof } from '../../common/page-gate/page-gate.service';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
@@ -27,6 +28,8 @@ import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-revi
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
+import { parseIndianMobile } from '../../common/phone/indian-mobile';
 import { decisionTime } from '../../common/time/decision-time';
 import { IdService } from '../../common/id/id.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -584,7 +587,7 @@ export class JobSeekerService {
     };
   }
 
-  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number, noSend = false) {
+  async createActivationPayment(jobSeekerId: string, actorId?: string, channel?: 'whatsapp' | 'sms', amountPaise?: number, recipientPhone?: string, noSend = false) {
     void actorId;
     const jobSeeker = await this.prisma.jobSeeker.findUnique({
       where: { id: jobSeekerId },
@@ -626,6 +629,7 @@ export class JobSeekerService {
       notifySubjectType: 'job_seeker',
       notifySubjectId: jobSeeker.id,
       notifyChannel: channel,
+      ...(recipientPhone ? { notifyRecipientPhone: recipientPhone } : {}),
       ...(noSend ? { noSend: true } : {}),
     });
     if (noSend && actorId) {
@@ -637,6 +641,7 @@ export class JobSeekerService {
     return {
       ...(noSend ? { link: upiRequest.paymentLink, text: upiRequest.text } : {}),
       sentBy: upiRequest.sentBy ?? null,
+      ...(upiRequest.reason ? { reason: upiRequest.reason } : {}),
       paymentId: upiRequest.paymentId,
       paymentCode: upiRequest.paymentCode,
       paymentLink: upiRequest.paymentLink,
@@ -647,6 +652,13 @@ export class JobSeekerService {
       amountPaise: upiRequest.amountPaise,
       status: upiRequest.status,
     };
+  }
+
+  /** "Resend payment" for the first payment or the full fee (28 Dec 2026), to a number saved on his record. */
+  async resendPayment(jobSeekerId: string, kind: 'first' | 'full', actorId?: string, channel?: 'whatsapp' | 'sms', to?: unknown, noSend = false) {
+    const policy = await this.getPolicy();
+    const recipient = await resolveTo(this.prisma, 'job_seeker', jobSeekerId, to);
+    return this.createActivationPayment(jobSeekerId, actorId, channel, kind === 'first' ? policy.firstPaymentPaise : policy.activationFeePaise, recipient, noSend);
   }
 
   /** Review H3: no ₹499 request while he must accept the updated terms (RECONSENT_REQUIRED). */
@@ -849,8 +861,8 @@ export class JobSeekerService {
     const reason = normalizeHitReason(rawReason);
 
     // Owner, 26 Dec 2026: the automatic hit rule is paused (switch `automatic_hits`). The callers that record a hit by
-    // themselves (no-pickup sweep, no-show, declined offer, no reply) check the switch before they call this; here the switch
-    // only stops the third hit from switching a profile off.
+    // themselves (no-pickup sweep, no-show, declined offer, no reply) check the switch before they call this. Owner, 28 Dec
+    // 2026: the switch gates only those system hits; a staff member's third hit forfeits whether it is on or off.
     const automaticHitsAreOn = await automaticHitsOn(this.runtimeSwitches);
 
     let resolvedRole = actorRole;
@@ -1001,8 +1013,8 @@ export class JobSeekerService {
 
       const policy = await this.getPolicy();
       const newHitCount = jobSeeker.hitCount + 1;
-      // Paused (owner, 26 Dec 2026): a hit is counted but never switches the profile off while `automatic_hits` is off.
-      const isNowDeactivated = automaticHitsAreOn && newHitCount >= policy.maxHits;
+      // A system hit never switches a profile off while `automatic_hits` is off.
+      const isNowDeactivated = (isHumanActor || automaticHitsAreOn) && newHitCount >= policy.maxHits;
       const newStatus = isNowDeactivated ? 'deactivated' : jobSeeker.status;
 
       const updatedJobSeeker = await tx.jobSeeker.update({
@@ -1021,7 +1033,7 @@ export class JobSeekerService {
           fromStatus: jobSeeker.status,
           toStatus: newStatus,
           changedByStaffId: recordedBy === 'system' ? null : recordedBy,
-          reason: isNowDeactivated ? 'hit_limit_reached' : undefined,
+          reason: isNowDeactivated ? 'forfeited_three_hits' : undefined,
         });
       }
 
@@ -1082,8 +1094,9 @@ export class JobSeekerService {
    * MANUAL HIT (owner, 26 Dec 2026): staff press "Add hit" by hand on a job seeker's profile. It is a separate path from
    * `recordHit`: no three-attempt proof is needed, a reason (no pickup, declined a suitable job, missed the interview) and a
    * written note (at least 5 characters) are required, and the hit is stored with the note prefix `[manual] ` so the profile can
-   * tag it. It counts like any hit (hitCount + 1) and, while the automatic rule is paused (switch `automatic_hits`), it never
-   * switches the profile off. When the rule is on, the hit that reaches the limit deactivates exactly as in `recordHit`.
+   * tag it. It counts like any hit (hitCount + 1). Owner, 28 Dec 2026: the hit that reaches the limit forfeits the profile
+   * (no refund), whatever the `automatic_hits` switch says; a Team Lead or above brings it back by undoing a hit.
+   * "No reply to an offer" needs a real offer he has left unanswered for the policy's reply hours.
    */
   async recordManualHit(
     jobSeekerId: string,
@@ -1091,6 +1104,7 @@ export class JobSeekerService {
     rawNote: string | undefined,
     actorId: string,
     actorRole?: string,
+    meta: { interviewId?: string; callRecordId?: string } = {},
   ) {
     if (!(MANUAL_HIT_REASONS as readonly string[]).includes(rawReason)) {
       throw new BadRequestException(`Invalid manual hit reason. Allowed: ${MANUAL_HIT_REASONS.join(', ')}`);
@@ -1111,8 +1125,6 @@ export class JobSeekerService {
       throw new ForbiddenException('Only call agents, field agents, team leads, managers and the CEO can add a manual hit');
     }
 
-    const automaticHitsAreOn = await automaticHitsOn(this.runtimeSwitches);
-
     return await this.prisma.$transaction(async (tx) => {
       const jobSeeker = await tx.jobSeeker.findUnique({ where: { id: jobSeekerId } });
       if (!jobSeeker) {
@@ -1125,20 +1137,24 @@ export class JobSeekerService {
         throw new BadRequestException('He is paid and waiting for the ID check: no hits until his 30 days start');
       }
 
+      const policy = await this.getPolicy();
+      const interviewId = await this.hitInterview(tx, jobSeeker.id, rawReason, meta.interviewId, policy.offerReplyHours);
+      if (meta.callRecordId) await this.assertOwnCall(tx, jobSeeker, meta.callRecordId);
+
       const hit = await tx.jobSeekerHit.create({
         data: {
           jobSeekerId: jobSeeker.id,
           reason: rawReason,
           note: `${MANUAL_HIT_NOTE_PREFIX}${note}`,
+          interviewId,
+          callRecordId: meta.callRecordId || null,
           recordedBy: actorId,
           recordedAt: new Date(),
         },
       });
 
-      const policy = await this.getPolicy();
       const newHitCount = jobSeeker.hitCount + 1;
-      // Paused (owner, 26 Dec 2026): counted, never switches the profile off while `automatic_hits` is off.
-      const isNowDeactivated = automaticHitsAreOn && newHitCount >= policy.maxHits;
+      const isNowDeactivated = newHitCount >= policy.maxHits;
       const newStatus = isNowDeactivated ? 'deactivated' : jobSeeker.status;
 
       const updatedJobSeeker = await tx.jobSeeker.update({
@@ -1154,7 +1170,7 @@ export class JobSeekerService {
           fromStatus: jobSeeker.status,
           toStatus: newStatus,
           changedByStaffId: actorId,
-          reason: 'hit_limit_reached',
+          reason: 'forfeited_three_hits',
         });
       }
 
@@ -1196,6 +1212,42 @@ export class JobSeekerService {
         jobSeeker: withCurrentJobSeekerFields(updatedJobSeeker),
       };
     });
+  }
+
+  /**
+   * The offer a manual hit is about. A given one must be his. "No reply to an offer" needs an offer he has not answered
+   * after the reply hours: the given one, else the latest such offer that carries no counted hit yet.
+   */
+  private async hitInterview(tx: Prisma.TransactionClient, jobSeekerId: string, reason: string, interviewId: string | undefined, replyHours: number): Promise<string | null> {
+    if (reason !== 'offer_no_reply') {
+      if (!interviewId) return null;
+      const own = await tx.interview.findFirst({ where: { id: interviewId, jobSeekerId }, select: { id: true } });
+      if (!own) throw new BadRequestException('That interview is not this job seeker’s');
+      return own.id;
+    }
+    const counted = await tx.jobSeekerHit.findMany({ where: { jobSeekerId, reversedAt: null, supersededAt: null, interviewId: { not: null } }, select: { interviewId: true } });
+    const offer = await tx.interview.findFirst({
+      where: {
+        jobSeekerId,
+        status: { in: ['offered', 'no_reply'] },
+        candidateRespondedAt: null,
+        offerSentAt: { lte: new Date(Date.now() - replyHours * 60 * 60 * 1000) },
+        AND: [interviewId ? { id: interviewId } : {}, { id: { notIn: counted.map((h) => h.interviewId as string) } }],
+      },
+      orderBy: { offerSentAt: 'desc' },
+      select: { id: true },
+    });
+    if (!offer) throw new BadRequestException(`"No reply to an offer" needs an offer he has not answered for ${replyHours} hours and has no hit for yet`);
+    return offer.id;
+  }
+
+  /** A call named on a hit must be a call with this person. */
+  private async assertOwnCall(tx: Prisma.TransactionClient, seeker: { id: string; phone: string | null }, callRecordId: string): Promise<void> {
+    const or: Prisma.CallRecordWhereInput[] = [{ subjectType: 'job_seeker', subjectId: seeker.id }];
+    const phone = seeker.phone ? parseIndianMobile(seeker.phone) : null;
+    if (phone) or.push({ customerPhoneHash: phoneProofHash(phone) });
+    const own = await tx.callRecord.findFirst({ where: { id: callRecordId, OR: or }, select: { id: true } });
+    if (!own) throw new BadRequestException('That call is not with this job seeker');
   }
 
   /**
@@ -1987,7 +2039,7 @@ export class JobSeekerService {
       where: { id: jobSeekerId },
       include: {
         identityVerifications: { orderBy: { createdAt: 'desc' }, take: 1 },
-        payments: { where: { type: 'activation' }, orderBy: { createdAt: 'desc' }, take: 1 },
+        payments: { where: { type: 'activation' }, orderBy: { createdAt: 'desc' }, take: 5 },
       },
     });
     if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
@@ -2024,7 +2076,8 @@ export class JobSeekerService {
       }),
     ]);
     const latestVerification = seeker.identityVerifications[0];
-    const latestPayment = seeker.payments[0];
+    // 28 Dec 2026: paying one of the Rs 99 / Rs 499 requests closes the other; a closed request never hides the payment made.
+    const latestPayment = (seeker.paymentReceivedAt ? seeker.payments.find((row) => row.status !== 'failed') : undefined) ?? seeker.payments[0];
     const requiredConsents = ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'job_updates'];
     const consentCount = requiredConsents.filter((purpose) => consents.some((consent) => consent.purpose === purpose)).length;
     const phone = { state: seeker.phoneVerified ? 'done' : 'not_started', time: seeker.phoneVerified ? seeker.createdAt : null, reason: null };
@@ -2117,28 +2170,36 @@ export class JobSeekerService {
     const phone = requireIndianMobile(recipientPhone, 'phone');
     const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId } });
     if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
+    if (seeker.status === 'banned') throw new ForbiddenException(BANNED_MESSAGE);
     if (sameIndianMobile(phone, seeker.phone)) {
       throw new BadRequestException('The payment-only link must use another number');
     }
-    let payment = await this.prisma.payment.findFirst({
+    const pricing = await this.pricingService.current();
+    // The ₹99 and ₹499 requests can both be open: the call centre's payer pays the first part, a field agent's the full fee.
+    const open = await this.prisma.payment.findMany({
       where: { jobSeekerId: seeker.id, type: 'activation', status: 'pending', expectedAmountPaise: { not: null } },
       orderBy: { createdAt: 'desc' },
     });
+    const wanted = firstPayment ? pricing.firstPaymentPaise : pricing.activationFeePaise;
+    let payment = open.find((row) => row.expectedAmountPaise === wanted) ?? open[0] ?? null;
     // 21 Nov: say plainly why someone else cannot pay yet (the money and ID rules themselves are unchanged).
     if (!payment) {
       throw new BadRequestException(
         'Someone else can pay once the job seeker has opened the payment step on his link and agreed to the terms there. Ask him to open his link, then send the payment-only link again.',
       );
     }
+    // Owner, 28 Dec 2026: staff send it only to a number saved on his record (save the payer's number first). His own link
+    // page ('system') is his own choice of payer, as before.
+    if (actorId !== 'system') await assertOwnNumber(this.prisma, 'job_seeker', seeker.id, phone);
     // Rev 211: payment comes before the ID check, so only an under-18 stop refuses someone else paying.
     await this.assertIdReadyForPayment(seeker);
     await this.assertTermsCurrent(seeker.id);
-    // Owner, 22 Dec 2026: from the call centre, someone else pays the Rs 99 too. An open request for another amount is replaced,
-    // unless the payer already gave a bank reference for it.
-    if (firstPayment && payment.expectedAmountPaise !== FIRST_PAYMENT_PAISE && !payment.payerUtrHint) {
+    // Owner, 22 Dec 2026: from the call centre, someone else pays the Rs 99 too, unless the payer already gave a bank
+    // reference for the request that is open.
+    if (firstPayment && payment.expectedAmountPaise !== pricing.firstPaymentPaise && !payment.payerUtrHint) {
       payment = await this.prisma.$transaction((tx) =>
         this.upiCollectionService.createRequestRecord(tx, {
-          type: 'activation', subjectType: 'job_seeker', subjectId: seeker.id, amountPaise: FIRST_PAYMENT_PAISE, city: seeker.city, jobSeekerId: seeker.id,
+          type: 'activation', subjectType: 'job_seeker', subjectId: seeker.id, amountPaise: pricing.firstPaymentPaise, city: seeker.city, jobSeekerId: seeker.id,
         }),
       );
     }
@@ -2146,8 +2207,7 @@ export class JobSeekerService {
     const now = this.consentClock?.now() ?? new Date();
     await this.publicLinks.revokeActive('payment_only', 'job_seeker', seeker.id, now);
     // C-Pricing "Payment-only link" (PricingPolicy.paymentOnlyLinkMinutes, 15 by default).
-    const policy = await this.pricingService.current();
-    const validMinutes = Number.isInteger(policy.paymentOnlyLinkMinutes) && policy.paymentOnlyLinkMinutes > 0 ? policy.paymentOnlyLinkMinutes : 15;
+    const validMinutes = Number.isInteger(pricing.paymentOnlyLinkMinutes) && pricing.paymentOnlyLinkMinutes > 0 ? pricing.paymentOnlyLinkMinutes : 15;
     const expiresAt = new Date(now.getTime() + validMinutes * 60 * 1000);
     const { token } = await this.publicLinks.create({
       purpose: 'payment_only',
@@ -2657,6 +2717,10 @@ export class JobSeekerService {
       if (!ownManualHitToday) {
         throw new ForbiddenException('You can undo only a manual hit you added yourself, and only on the same day. Ask your Team Lead.');
       }
+      // Owner, 28 Dec 2026: a forfeited profile is brought back by a Team Lead or above.
+      if (hit.jobSeeker.status === 'deactivated') {
+        throw new ForbiddenException('This profile is forfeited: only a Team Lead or above can undo the hit');
+      }
     }
 
     const now = new Date();
@@ -2676,7 +2740,11 @@ export class JobSeekerService {
 
       const wasDeactivated = hit.jobSeeker.status === 'deactivated';
       const shouldReactivate = wasDeactivated && newHitCount < policy.maxHits;
-      const newStatus = shouldReactivate ? 'active' : hit.jobSeeker.status;
+      // Back to what he was before the hits switched him off (a person who had not paid does not come back "active").
+      const lastOff = shouldReactivate && typeof tx.statusHistory?.findFirst === 'function'
+        ? await tx.statusHistory.findFirst({ where: { subjectType: 'job_seeker', subjectId: hit.jobSeekerId, toStatus: 'deactivated' }, orderBy: { changedAt: 'desc' }, select: { fromStatus: true } })
+        : null;
+      const newStatus = shouldReactivate ? (lastOff?.fromStatus ?? 'active') : hit.jobSeeker.status;
 
       const updatedJobSeeker = await tx.jobSeeker.update({
         where: { id: hit.jobSeekerId },
@@ -2835,7 +2903,7 @@ export class JobSeekerService {
 }
 
 export const MANUAL_HIT_ROLES = ['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo'] as const;
-export const MANUAL_HIT_REASONS = ['no_pickup', 'offer_declined', 'interview_no_show'] as const;
+export const MANUAL_HIT_REASONS = ['no_pickup', 'offer_declined', 'offer_no_reply', 'interview_no_show'] as const;
 export const MANUAL_HIT_NOTE_MIN = 5;
 /** A manual hit is marked by this note prefix (no schema change). */
 export const MANUAL_HIT_NOTE_PREFIX = '[manual] ';

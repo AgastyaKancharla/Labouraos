@@ -31,6 +31,7 @@ import { NotificationService } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { renderTemplate } from './whatsapp-templates';
+import { TEMPLATE_FALLBACKS, whatsappTemplateFor } from './template-approval';
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
 
 export interface SendMessageInput {
@@ -61,6 +62,7 @@ export interface SendMessageInput {
 /** The link messages that go as a chat message when the switch link_chat_only is on. */
 export const CHAT_ONLY_LINK_TEMPLATES: ReadonlySet<string> = new Set([
   'consent_link', 'first_payment_link', 'agreement_link', 'referral_terms_link', 'payment_request', 'payment_only_link',
+  'js_consent_link', 'js_pay_first', 'js_pay_full', 'js_pay_balance', 'biz_pay_link',
 ]);
 
 /**
@@ -94,8 +96,8 @@ export interface PreferWhatsAppResult {
 /** Meta refuses the Rs 99 template itself: it does not exist, has other details, or is paused or switched off. */
 const TEMPLATE_UNUSABLE_CODES: ReadonlySet<string> = new Set(['132000', '132001', '132015', '132016']);
 
-/** Until Meta approves `first_payment_link`, the same Rs 99 link goes in the approved registration-link words. */
-const STAND_IN_TEMPLATES: Readonly<Record<string, string>> = { first_payment_link: 'consent_link' };
+/** When Meta refuses a template as unusable, the same link goes once in an approved one. */
+const STAND_IN_TEMPLATES: Readonly<Record<string, string>> = { first_payment_link: 'consent_link', ...TEMPLATE_FALLBACKS };
 
 /**
  * The exceptions that always go on both WhatsApp and SMS (Master Guide rev 211):
@@ -178,7 +180,7 @@ export interface MessageActor {
  * Payout, other-payer, interview and invoice links are not here: they keep going to the main phone.
  */
 export const ONBOARDING_LINK_TEMPLATES: ReadonlySet<string> = new Set([
-  'consent_link', 'agreement_link', 'referral_terms_link', 'vacancy_confirm_link',
+  'consent_link', 'js_consent_link', 'js_pay_first', 'js_pay_full', 'agreement_link', 'referral_terms_link', 'vacancy_confirm_link',
   'registration_stopped', 'payment_stuck', 'details_saved_pay_next', 'payment_received_id_left', 'id_check_reminder',
   'js_steps_left_details', 'js_steps_left_pay', 'biz_steps_left_agreement',
   'rp_steps_left_terms', 'rp_steps_left_selfie', 'rp_steps_left_id', 'rp_steps_left_upi',
@@ -411,10 +413,12 @@ export class MessagingService {
     }
     // Test site only (pretend SMS): the request that sent a link answers with it (DEPLOY.md F12).
     recordTestModeLink(input.template, input.variables?.link);
+    // SMS uses the approved fallback name: the new templates have no DLT template.
+    const loggedAs = input.channel === 'sms' ? TEMPLATE_FALLBACKS[input.template] ?? input.template : input.template;
     const row = await this.prisma.messageLog.create({
       data: {
         channel: input.channel,
-        template: input.template,
+        template: loggedAs,
         subjectType: input.subjectType,
         subjectId: input.subjectId,
         relatedType: input.relatedType ?? null,
@@ -438,33 +442,36 @@ export class MessagingService {
         const asChat = await runWithOutboxSubject(subject, () => this.linkSentAsChat(phone, input.template, variables));
         // Meta's id is kept for a chat message too, so it gets its ticks from the status webhook.
         if (asChat !== 'not_chat') return { row: await this.mark(row.id, 'sent', asChat.messageId, attempt), errorCode: null };
-        const result = await runWithOutboxSubject(subject, () => this.whatsapp.sendTemplateMessage(phone, input.template, variables));
+        // Outside the chat window only an approved template may go; the log says which one did.
+        const template = whatsappTemplateFor(input.template);
+        if (template !== input.template) await this.prisma.messageLog.update({ where: { id: row.id }, data: { template } });
+        const result = await runWithOutboxSubject(subject, () => this.whatsapp.sendTemplateMessage(phone, template, variables));
         if (result.status === 'failed') {
           const errorCode = result.errorCode ?? null;
-          const standIn = STAND_IN_TEMPLATES[input.template];
+          const standIn = STAND_IN_TEMPLATES[template];
           if (standIn && errorCode && TEMPLATE_UNUSABLE_CODES.has(String(errorCode))) {
             // The first try stays in the log with Meta's code; no "WhatsApp problem" bell for it. One retry only.
             await this.mark(row.id, 'failed', result.messageId || null, attempt, errorCode);
             return this.deliver({ ...input, template: standIn, recipientPhone: phone });
           }
-          await this.raiseWhatsAppProblem(errorCode, input.template);
+          await this.raiseWhatsAppProblem(errorCode, template);
           return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt, errorCode), errorCode };
         }
         // A held message is already on the Test messages screen (safety list).
-        if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, input, phone);
+        if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, { ...input, template }, phone);
         return { row: await this.mark(row.id, 'sent', result.messageId || null, attempt), errorCode: null };
       }
       const result = await runWithOutboxSubject(subject, () => this.sms.sendTemplate(
         phone,
-        input.template,
-        dltTemplateId(input.template),
+        loggedAs,
+        dltTemplateId(loggedAs),
         variables,
       ));
       if (result.status === 'failed') {
         return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt), errorCode: null };
       }
       // Test site only (pretend vendors): kept for the CEO's "Test messages" screen (test-outbox.ts).
-      if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, input, phone);
+      if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, { ...input, template: loggedAs }, phone);
       return { row: await this.mark(row.id, 'sent', result.messageId || null, attempt), errorCode: null };
     } catch {
       return { row: await this.mark(row.id, 'failed', null, attempt), errorCode: null };

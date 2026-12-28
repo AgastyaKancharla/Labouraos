@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CopyLinkButton } from '../_lib/CopyLinkButton';
-import { SendLinkButtons } from '../../../components/SendLinkButtons';
+import { BusinessPayLinks } from '../../shared/PayLinks/BusinessPayLinks';
 import { businessJourneyKey, useBusinessJourney } from '../../shared/BusinessJourneyCard';
 import { BusinessSteps } from '../../shared/BusinessSteps';
-import { SendToOtherNumberButton } from '../../shared/ExtraNumbers';
 import { useToast } from '../../../components/Toast';
 import { ApiError } from '../../../lib/api/errors';
 import { useFeePlanAtSelection } from '../../../lib/api/serverFeatures';
@@ -153,7 +151,6 @@ function OnboardingSteps({ businessId, name, code, household, onPreviewAgreement
   const j = journey.data as (typeof journey.data & { steps?: { key: string }[] }) | undefined;
   const plan = f?.plan ?? 'starter';
   const signed = f?.agreementSigned === true;
-  const paymentDue = f ? (f.upfrontDue ?? (f.required && plan !== 'full_at_selection' && !f.paid)) : false;
   const choose = useMutation({
     mutationFn: (p: string) => api.post(`/businesses/${encodeURIComponent(businessId)}/first-hire/plan`, { plan: p }),
     onSuccess: () => {
@@ -174,37 +171,16 @@ function OnboardingSteps({ businessId, name, code, household, onPreviewAgreement
         businessId={businessId}
         footer={
           <div className="reg-actions" style={{ marginTop: 12, flexDirection: 'column', alignItems: 'flex-start' }} data-testid="business-sends">
-            {j?.canResend ? (
-              <SendLinkButtons
-                label={j.linkState === 'not_sent' ? 'Send agreement link' : 'Resend link'}
-                testId="journey-resend"
-                memoryKey={`business-journey:${businessId}`}
-                run={(channel) => api.post(`/businesses/${encodeURIComponent(businessId)}/journey/resend`, { channel })}
-                onSent={() => void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) })}
-              />
-            ) : null}
-            {j?.canResend ? <CopyLinkButton copyPath={`/businesses/${encodeURIComponent(businessId)}/journey/copy`} testId="journey-copy-link" /> : null}
-            {/* Owner, 21 Dec 2026: "they want the link sent to a different number" — once, the business's numbers unchanged. */}
-            {j?.canResend ? (
-              <SendToOtherNumberButton subjectType="business" subjectId={businessId} purpose="agreement" label="Send agreement link to another number" onSent={() => void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) })} />
-            ) : null}
-            {f && plan !== 'full_at_selection' && (paymentDue || !signed) && !f.paid ? (
-              <>
-                <SendLinkButtons
-                  label="Send payment link"
-                  testId="first-hire-send"
-                  memoryKey={`business-payment:${businessId}`}
-                  disabled={!signed || !paymentDue}
-                  run={(channel) => api.post(`/businesses/${encodeURIComponent(businessId)}/first-hire/payment-request`, { channel })}
-                  onSent={() => void queryClient.invalidateQueries({ queryKey: firstHireKey })}
-                />
-                <CopyLinkButton copyPath={`/businesses/${encodeURIComponent(businessId)}/first-hire/payment-request/copy`} disabled={!signed || !paymentDue} testId="first-hire-copy" />
-                {!signed ? <span className="sub">after the owner signs</span> : null}
-                {signed && paymentDue ? (
-                  <SendToOtherNumberButton subjectType="business" subjectId={businessId} purpose="payment" label="Send payment link to another number" onSent={() => void queryClient.invalidateQueries({ queryKey: firstHireKey })} />
-                ) : null}
-              </>
-            ) : null}
+            {/* Owner, 28 Dec 2026: one button per link, to the business's own saved numbers only. */}
+            <BusinessPayLinks
+              businessId={businessId}
+              only={['agreement', 'firstHire']}
+              onSent={() => {
+                void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) });
+                void queryClient.invalidateQueries({ queryKey: firstHireKey });
+              }}
+            />
+            {f && plan !== 'full_at_selection' && !signed && !f.paid ? <span className="sub">The first-hire payment button appears after the owner signs.</span> : null}
             {f && !household ? (
               <div data-testid="plan-buttons">
                 <span className="reg-label">Fee plan</span>

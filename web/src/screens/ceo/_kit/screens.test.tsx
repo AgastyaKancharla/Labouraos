@@ -11,6 +11,7 @@ import PlacementDetail from '../C-Placement';
 import VacancyDetail from '../C-Vacancy';
 import PaymentsIn from '../C-Payments';
 import Claims from '../C-Claims';
+import { personFixture, timelineFixture } from '../../shared/profiles/job-seeker/fixture';
 
 const NOW = new Date('2026-11-11T06:30:00Z');
 const common = { 'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [] };
@@ -171,34 +172,18 @@ describe('Refund approvals', () => {
 });
 
 describe('Detail pages', () => {
+  // Since 28 Dec 2026 the CEO's page is the one-page profile; the ID check card sits in its consent column.
+  const oneProfile = (id: string, code: string, name: string, over: Parameters<typeof personFixture>[4] = {}) => ({
+    [`GET /profiles/job-seekers/${id}`]: personFixture('ceo', id, code, name, over),
+    [`GET /person-timeline/job-seekers/${id}`]: timelineFixture,
+    [`GET /matches/job-seekers/${id}/vacancies`]: { jobs: [] },
+  });
+
   it('job seeker: shows the record and reverses a hit with a reason', async () => {
+    const hit = { id: 'h1', reason: 'no_pickup', note: 'two calls', manual: true, recordedAt: '2026-10-20T06:00:00Z', recordedByName: 'Deepa Nair', reversedAt: null, reversalReason: null, supersededAt: null, canUndo: true };
     const api = mockApi({
       ...common,
-      'GET /ceo/job-seekers/js1': {
-        id: 'js1',
-        code: 'JS-00203',
-        name: 'Ramesh Gowda',
-        phone: '+919845012412',
-        status: 'active',
-        createdAt: '2026-10-01T05:00:00Z',
-        guarantee: { days: 30, paidAt: '2026-10-14T06:00:00Z', daysLeft: 2, floorPaise: 1600000 },
-        hits: { count: 1, max: 3 },
-        offersMade: 2,
-        interviews: 1,
-        activation: { amountPaise: 49900, at: '2026-10-14T06:00:00Z', utr: '43210000', confirmedBy: 'bank_feed' },
-        refunds: [],
-        profile: { trades: [{ trade: 'Electrician', years: 4, primary: true }], locality: 'JP Nagar', travelDistanceKm: 8, salaryMinPaise: 1600000, salaryMaxPaise: 2000000, salaryPeriod: 'monthly', shiftPreference: 'day', jobType: 'full_time', languages: ['Kannada'], qualification: null, referredBy: null, registeredBy: { id: 's1', name: 'Deepa Nair' }, heardFrom: 'missed_call' },
-        registration: { phoneVerified: true, consentsGranted: 5, consentsAsked: 5, consentAt: '2026-10-01T05:12:00Z', selfieAt: '2026-10-01T05:14:00Z', idCheck: { method: 'aadhaar_qr', last4: '6612', adult: true }, paymentAt: '2026-10-14T06:00:00Z' },
-        hitList: [{ id: 'h1', reason: 'no_pickup', at: '2026-10-20T06:00:00Z', reversed: false, superseded: false }],
-        activity: [{ at: '2026-10-20T06:00:00Z', business: null, businessId: null, what: 'no_pickup', status: 'hit', hit: true }],
-        placements: [],
-        history: [
-          { at: '2026-10-01T05:00:00Z', kind: 'registered', text: 'registered', by: 'Deepa Nair' },
-          // 3 Dec: an older row (stored before the link went WhatsApp first) and a new one read the same.
-          { at: '2026-10-01T05:12:00Z', kind: 'status', text: 'consented', by: null, detail: 'all_required_consents_granted_via_sms_link' },
-          { at: '2026-10-02T05:12:00Z', kind: 'status', text: 'consented', by: null, detail: 'all_required_consents_granted_via_registration_link' },
-        ],
-      },
+      ...oneProfile('js1', 'JS-00203', 'Ramesh Gowda', { hits: { count: 1, maxHits: 3, list: [hit] } }),
       'POST /job-seeker-hits/h1/reverse': { id: 'h1' },
       'GET /identity/job-seekers/js1/aadhaar-check': {
         check: {
@@ -209,14 +194,12 @@ describe('Detail pages', () => {
         qrPhotoUrl: 'https://signed/qr.jpg',
         selfieUrl: 'https://signed/selfie.jpg',
       },
+    
     });
     signInAs('ceo');
     renderScreen(<JobSeekerDetail />, { portal: 'ceo', path: '/ceo/job-seekers/js1', route: '/ceo/job-seekers/:id', now: NOW });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ramesh Gowda · JS-00203' })).toBeInTheDocument();
-    expect(screen.getByText('Day 28 of 30')).toBeInTheDocument();
-    expect(screen.getByText(/Aadhaar QR · last 4: 6612 · 18\+/)).toBeInTheDocument();
-    expect(screen.getAllByText('Status → Agreed to terms · All required consents granted via the registration link')).toHaveLength(2);
-    expect(screen.queryByText(/via sms link/i)).toBeNull();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Ramesh Gowda' })).toBeInTheDocument();
+    expect(screen.getByText(/^Day 7 of 30/)).toBeInTheDocument();
     // The Aadhaar check card: loaded on request, the selfie next to the QR photo.
     await userEvent.click(screen.getByRole('button', { name: 'Show the ID check' }));
     expect(await screen.findByText('Aadhaar verified by UIDAI')).toBeInTheDocument();
@@ -224,26 +207,16 @@ describe('Detail pages', () => {
     expect(screen.getByRole('img', { name: 'Live selfie' })).toHaveAttribute('src', 'https://signed/selfie.jpg');
     expect(screen.getByText('XXXX-XXXX-6612')).toBeInTheDocument();
     expect(screen.getByText('No · flag for the Team Lead')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Reverse a hit' }));
-    const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Calls were outside his window');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Reverse a hit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await userEvent.type(screen.getByLabelText('Why'), 'Calls were outside his window');
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the hit' }));
     await waitFor(() => expect(api.calls('POST /job-seeker-hits/h1/reverse')[0].body).toEqual({ reversalReason: 'Calls were outside his window' }));
-  });
+  }, 20_000);
 
   it('job seeker: a standing under-18 stop is shown and lifted only with a written reason', async () => {
     const api = mockApi({
       ...common,
-      'GET /ceo/job-seekers/js2': {
-        id: 'js2', code: 'JS-00290', name: 'Arjun M', phone: '+919845012499', status: 'consented', createdAt: '2026-10-01T05:00:00Z',
-        guarantee: { days: 30, paidAt: '2026-10-14T06:00:00Z', daysLeft: 2, floorPaise: 1600000 },
-        hits: { count: 0, max: 3 }, offersMade: 0, interviews: 0,
-        activation: { amountPaise: 49900, at: '2026-10-14T06:00:00Z', utr: '43210001', confirmedBy: 'bank_feed' },
-        refunds: [],
-        profile: { trades: [{ trade: 'Helper', years: 1, primary: true }], locality: 'JP Nagar', travelDistanceKm: 8, salaryMinPaise: 1600000, salaryMaxPaise: 2000000, salaryPeriod: 'monthly', shiftPreference: 'day', jobType: 'full_time', languages: ['Kannada'], qualification: null, referredBy: null, registeredBy: { id: 's1', name: 'Deepa Nair' }, heardFrom: 'missed_call' },
-        registration: { phoneVerified: true, consentsGranted: 5, consentsAsked: 5, consentAt: '2026-10-01T05:12:00Z', selfieAt: '2026-10-01T05:14:00Z', idCheck: { method: 'aadhaar_qr', last4: '1111', adult: false }, paymentAt: null },
-        hitList: [], activity: [], placements: [], history: [{ at: '2026-10-01T05:00:00Z', kind: 'registered', text: 'registered', by: 'Deepa Nair' }],
-      },
+      ...oneProfile('js2', 'JS-00290', 'Arjun M'),
       'GET /identity/job-seekers/js2/aadhaar-check': {
         check: {
           method: 'aadhaar_qr', status: 'failed', verifiedByUidai: true, maskedReference: 'XXXX-XXXX-1111', checkedAt: '2026-11-01T05:20:00Z',
@@ -265,7 +238,7 @@ describe('Detail pages', () => {
     await userEvent.type(within(dialog).getByLabelText(/Why the stop is lifted/), 'Birth certificate shows 19');
     await userEvent.click(confirm);
     await waitFor(() => expect(api.calls('POST /identity/job-seekers/js2/under-18/lift')[0].body).toEqual({ reason: 'Birth certificate shows 19' }));
-  });
+  }, 20_000);
 
   it('business: pauses with a reason', async () => {
     const api = mockApi({

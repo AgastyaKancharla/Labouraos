@@ -8,8 +8,8 @@ import { JobSeekerService } from './job-seeker.service';
 
 /**
  * Owner, 26 Dec 2026: the automatic hit rule is paused (switch `automatic_hits`; no row means off). This spec runs against the
- * real database with the switch at its default (no row): a third hit, even one a staff member records, never switches the
- * profile off. (The rule with the switch on is tested in phase-3-deactivation.spec.ts.)
+ * real database with the switch at its default (no row): a system hit never switches the profile off; a staff member's third
+ * hit does (owner, 28 Dec 2026). (The rule with the switch on is tested in phase-3-deactivation.spec.ts.)
  */
 describe('3-hit switch-off while automatic hits are paused (26 Dec 2026)', () => {
   let app: INestApplication;
@@ -66,9 +66,10 @@ describe('3-hit switch-off while automatic hits are paused (26 Dec 2026)', () =>
     await expect(switches.isOn('automatic_hits')).resolves.toBe(false);
   });
 
-  it('three hits are counted but the third does not deactivate the profile', async () => {
+  // Owner, 28 Dec 2026: the switch gates only the hits the system records by itself; a staff member's third hit forfeits.
+  it('a hit the system records is counted but never switches the profile off', async () => {
     for (const reason of ['offer_rejected', 'interview_no_show', 'offer_declined']) {
-      await jobSeekers.recordHit(seekerId, reason, 'staff recorded', staffId);
+      await jobSeekers.recordHit(seekerId, reason, 'system recorded', 'system');
     }
     const seeker = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seekerId } });
     expect(seeker.hitCount).toBe(3);
@@ -77,5 +78,14 @@ describe('3-hit switch-off while automatic hits are paused (26 Dec 2026)', () =>
     expect(history).toHaveLength(0);
     const audits = await prisma.auditLog.findMany({ where: { entityCode: seekerCode, action: 'job_seeker.deactivated' } });
     expect(audits).toHaveLength(0);
+  });
+
+  it('a hit staff record at the limit forfeits the profile although the switch is off', async () => {
+    await jobSeekers.recordHit(seekerId, 'offer_declined', 'staff recorded', staffId);
+    const seeker = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seekerId } });
+    expect(seeker.status).toBe('deactivated');
+    const history = await prisma.statusHistory.findMany({ where: { subjectId: seekerId, toStatus: 'deactivated' } });
+    expect(history).toHaveLength(1);
+    expect(history[0].reason).toBe('forfeited_three_hits');
   });
 });

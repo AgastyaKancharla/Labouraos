@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { CopyLinkButton } from '../_lib/CopyLinkButton';
+import { BusinessPayLinks } from '../../shared/PayLinks/BusinessPayLinks';
+import { PayLinksToggle } from '../../shared/PayLinks/PayLinkRow';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
@@ -130,13 +132,25 @@ function FeeRow({ r, ago, lines, onMark }: {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
         <span className={`tag ${r.pastWindow ? 'tr' : 'tn'}`}>{r.pastWindow ? t('mm.fee.pastWindow') : t('mm.fee.inWindow')}</span>
-        <SendLinkButtons
-          label={t('mm.fee.resend')}
-          testId={`mm-resend-${r.placementCode}`}
-          run={(channel) => api.post(`/placements/${encodeURIComponent(r.placementId)}/resend-payment`, { channel })}
-          onSent={() => { toast.success(t('mm.fee.resent')); void qc.invalidateQueries({ queryKey: matchmakerKeys.lists }); }}
-        />
-        <CopyLinkButton quiet copyPath={`/placements/${encodeURIComponent(r.placementId)}/resend-payment/copy`} testId={`mm-copy-${r.placementCode}`} />
+        <PayLinksToggle label={t('mm.fee.resend')} testId={`mm-open-${r.placementCode}`}>
+          <BusinessPayLinks
+            businessId={r.businessCode}
+            only={['atSelection']}
+            placementId={r.placementId}
+            onSent={() => { toast.success(t('mm.fee.resent')); void qc.invalidateQueries({ queryKey: matchmakerKeys.lists }); }}
+            fallback={
+              <>
+              <SendLinkButtons
+                label={t('mm.fee.resend')}
+                testId={`mm-resend-${r.placementCode}`}
+                run={(channel) => api.post(`/placements/${encodeURIComponent(r.placementId)}/resend-payment`, { channel })}
+                onSent={() => { toast.success(t('mm.fee.resent')); void qc.invalidateQueries({ queryKey: matchmakerKeys.lists }); }}
+              />
+              <CopyLinkButton quiet copyPath={`/placements/${encodeURIComponent(r.placementId)}/resend-payment/copy`} testId={`mm-copy-${r.placementCode}`} />
+              </>
+            }
+          />
+        </PayLinksToggle>
         {r.task && <Button size="compact" variant="secondary" onClick={() => onMark(r.task)}>{t('mm.row.mark')}</Button>}
       </div>
     </div>

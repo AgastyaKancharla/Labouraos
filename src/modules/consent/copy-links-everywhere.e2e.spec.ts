@@ -188,10 +188,15 @@ describe('Copy link beside every send button (owner, 23 Dec 2026)', () => {
     });
     seekerIds.push(s.id);
     const before = await messages([s.id]);
-    const resend = await request(server()).post(`/job-seekers/${s.id}/resend-payment/copy`).set(as(agentToken)).expect(201);
+    const resend = await request(server()).post(`/job-seekers/${s.id}/resend-payment/copy`).set(as(agentToken)).send({ kind: 'full_payment' }).expect(201);
     expect(resend.body.link).toMatch(/^https:\/\/app\.laboura\.in\/p\//);
     expect(resend.body.text).toContain(resend.body.link);
-    const other = await request(server()).post(`/job-seekers/${s.id}/payment-only-link/copy`).set(as(agentToken)).send({ phone: `+91${phone()}` }).expect(201);
+    // Owner, 28 Dec 2026: the copy is for this record only; a number that is not saved on it is refused.
+    const unsaved = await request(server()).post(`/job-seekers/${s.id}/payment-only-link/copy`).set(as(agentToken)).send({ phone: `+91${phone()}` }).expect(400);
+    expect(unsaved.body.code).toBe('SAVE_NUMBER_FIRST');
+    const payer = `+91${phone()}`;
+    await prisma.extraContactNumber.create({ data: { subjectType: 'job_seeker', subjectId: s.id, name: 'Payer', relation: 'family', phone: payer, createdByStaffId: agentId } });
+    const other = await request(server()).post(`/job-seekers/${s.id}/payment-only-link/copy`).set(as(agentToken)).send({ phone: payer }).expect(201);
     expect(other.body.link).toMatch(/^https:\/\/app\.laboura\.in\/p\//);
     expect(other.body.text).toContain(other.body.link);
     expect(await messages([s.id])).toBe(before);
@@ -201,9 +206,20 @@ describe('Copy link beside every send button (owner, 23 Dec 2026)', () => {
     await prisma.payment.deleteMany({ where: { jobSeekerId: s.id } });
   });
 
+  it('every copy shows on the timeline as "Link copied by <name>", and a typed number is refused', async () => {
+    const b = await business();
+    await request(server()).post(`/businesses/${b.id}/journey/copy`).set(as(agentToken)).expect(201);
+    const page = await request(server()).get(`/person-timeline/businesses/${b.id}`).query({ filter: 'links' }).set(as(agentToken)).expect(200);
+    const copied = page.body.events.filter((e: { copied?: boolean }) => e.copied);
+    expect(copied).toHaveLength(1);
+    expect(copied[0]).toMatchObject({ kind: 'link', label: 'Link', staffName: expect.any(String) });
+    const typed = await request(server()).post('/consent/links/copy').set(as(agentToken)).send({ jobSeekerId: seekerIds[0], kind: 'registration', phone: `+91${phone()}` });
+    expect([typed.status, typed.body.code]).toEqual([400, 'SAVE_NUMBER_FIRST']);
+  });
+
   it('the Rs 99 receipt names the amount really paid', () => {
     const base = { paymentCode: 'PAY-1', type: 'activation', status: 'succeeded', confirmedAt: new Date() };
-    expect(renderReceiptPage({ ...base, amountPaise: 9900 })).toContain('Laboura registration · first payment ₹99 · no GST added');
+    expect(renderReceiptPage({ ...base, amountPaise: 9900, firstPaymentPrices: [9900] })).toContain('Laboura registration · first payment ₹99 · no GST added');
     expect(renderReceiptPage({ ...base, amountPaise: 49900 })).toContain('Laboura registration · ₹499 · no GST added');
   });
 });

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger } from '@nes
 import { Prisma, PricingPolicy } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { firstPaymentPrices } from './first-payment-price';
 import { QUALITY_SETTING_RANGES } from '../screens-team-lead/quality';
 
 export { PricingPolicy };
@@ -68,6 +69,11 @@ export class PricingService {
     return policy;
   }
 
+  /** Every price the first payment has had (first-payment-price.ts). */
+  firstPaymentPrices(): Promise<number[]> {
+    return firstPaymentPrices(this.prisma);
+  }
+
   async getPolicy(): Promise<PricingPolicy> {
     return this.current();
   }
@@ -88,6 +94,15 @@ export class PricingService {
       const meters = updates.areaAutoFillMaxMeters;
       if (!Number.isSafeInteger(meters) || meters < 1 || meters > MAX_AREA_AUTO_FILL_METERS) {
         throw new BadRequestException(`areaAutoFillMaxMeters must be a whole number of metres from 1 to ${MAX_AREA_AUTO_FILL_METERS}`);
+      }
+    }
+
+    // The first part of the registration fee is more than nothing and less than the whole fee (the balance is the difference).
+    if ((updates.firstPaymentPaise ?? null) !== null || (updates.activationFeePaise ?? null) !== null) {
+      const first = updates.firstPaymentPaise ?? before.firstPaymentPaise;
+      const full = updates.activationFeePaise ?? before.activationFeePaise;
+      if (!Number.isSafeInteger(first) || !Number.isSafeInteger(full) || first <= 0 || first >= full) {
+        throw new BadRequestException('firstPaymentPaise (the first payment) must be a whole number of paise above 0 and below activationFeePaise (the full registration fee)');
       }
     }
 
@@ -155,6 +170,7 @@ export class PricingService {
     const created = await this.prisma.pricingPolicy.create({
       data: {
         activationFeePaise: updates.activationFeePaise ?? before.activationFeePaise,
+        firstPaymentPaise: updates.firstPaymentPaise ?? before.firstPaymentPaise,
         placementFeePercent: updates.placementFeePercent ?? before.placementFeePercent,
         gstPercent: updates.gstPercent ?? before.gstPercent,
         referralPayoutPaise: updates.referralPayoutPaise ?? before.referralPayoutPaise,

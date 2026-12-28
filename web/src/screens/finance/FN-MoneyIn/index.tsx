@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
+import { ProbablyCountedLink, type ProbablyCounted } from '../_kit/probablyCounted';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { ButtonLink } from '../../../components/Button';
@@ -55,6 +56,7 @@ export interface MoneyInRow {
   returnedUtr: string | null;
   ignoredReason?: string | null;
   duplicateRefund: { paymentId: string; status: string } | null;
+  probablyCounted?: ProbablyCounted | null;
 }
 interface Response {
   rows: MoneyInRow[];
@@ -236,6 +238,7 @@ export default function MoneyIn() {
           return (
             <>
               <StatusPill tone={st.tone}>{st.text}</StatusPill>
+              {r.probablyCounted && <ProbablyCountedLink creditId={r.id} amountPaise={r.receivedPaise} p={r.probablyCounted} />}
               <Actions r={r} />
             </>
           );
