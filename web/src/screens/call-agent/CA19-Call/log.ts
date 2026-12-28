@@ -2,7 +2,6 @@ import { callerKey } from './group';
 
 export type SubjectType = 'job_seeker' | 'business' | 'referral';
 export type CallKind = 'dialled' | 'received' | 'missed';
-export type LogFilter = 'all' | CallKind;
 
 export interface RecentCall {
   id: string;

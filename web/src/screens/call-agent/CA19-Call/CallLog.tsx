@@ -7,9 +7,7 @@ import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { RecordingPlayer } from '../_quality/RecordingPlayer';
 import { StartWhatsAppButton } from '../_lib/StartWhatsApp';
 import { phoneLines, type CallGroup } from './group';
-import { inProgress, isDue, kindOf, notCalledBack, type CallKind, type LogFilter, type RecentCall } from './log';
-
-const FILTERS: LogFilter[] = ['all', 'missed', 'received', 'dialled'];
+import { inProgress, isDue, kindOf, notCalledBack, type CallKind, type RecentCall } from './log';
 
 type T = ReturnType<typeof useT>;
 type CallLine = CallGroup<RecentCall>;
@@ -42,47 +40,34 @@ function dayText(t: T, at: string, now = new Date()): string {
 }
 
 /**
- * The call list, like a mobile phone's (owner, 28 Dec 2026: "exactly how in a mobile phone, nothing less, nothing more"):
- * All, Missed, Received, Dialled; every call newest first under Today, Yesterday or its date; calls of one kind with one
- * person right after each other are one line with (n); a missed call is red. Everything else is behind a tap on the line.
- * Missed holds the calls nobody has called back: calling the person, picked up or not, takes them out (All keeps them).
+ * The call list, like a mobile phone's (owner, 28 Dec 2026: "exactly how in a mobile phone", and no tabs): ONE list, every
+ * call newest first under Today, Yesterday or its date; calls of one kind with one person right after each other are one
+ * line with (n). Red = a missed call nobody has called back; calling the person, picked up or not, takes the red away.
+ * Everything else is behind a tap on the line.
  */
 export function CallLog({
   rows,
-  notLoaded,
   hasMoreMissed,
   loadingMore,
   onMore,
   ...actions
 }: LogActions & {
   rows: RecentCall[];
-  /** Older people with an open missed call that are not loaded yet. */
-  notLoaded: number;
   hasMoreMissed: boolean;
   loadingMore: boolean;
   onMore: () => void;
 }) {
   const t = useT();
-  const [filter, setFilter] = useState<LogFilter>('all');
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const missed = notCalledBack(rows);
-  const lines = phoneLines(filter === 'all' ? rows : filter === 'missed' ? missed : rows.filter((r) => kindOf(r) === filter));
-  const missedCount = missed.length + notLoaded;
+  const toReturn = new Set(notCalledBack(rows).map((r) => r.id));
+  const lines = phoneLines(rows);
   let day = '';
 
   return (
     <section className="card ct-log">
-      <div className="ct-chips" role="group" aria-label={t('call.filter.label')}>
-        {FILTERS.map((f) => (
-          <button key={f} type="button" className={`ct-tab${filter === f ? ' ct-tab--on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {t(`call.filter.${f}`)}
-            {f === 'missed' && missedCount > 0 && ` (${missedCount})`}
-          </button>
-        ))}
-      </div>
       <div className="ct-scroll">
-        {lines.length === 0 && <p className="ct-help">{t(rows.length === 0 ? 'call.recent.empty' : 'call.recent.emptyFilter')}</p>}
+        {lines.length === 0 && <p className="ct-help">{t('call.recent.empty')}</p>}
         <ul className="ct-list">
           {lines.map((line) => {
             const text = dayText(t, line.calls[0]!.at);
@@ -91,12 +76,12 @@ export function CallLog({
             return (
               <li key={line.key}>
                 {header && <div className="ct-day">{header}</div>}
-                <Line line={line} open={openId === line.key} onToggle={() => setOpenId(openId === line.key ? null : line.key)} {...actions} />
+                <Line line={line} red={line.calls.some((c) => toReturn.has(c.id))} open={openId === line.key} onToggle={() => setOpenId(openId === line.key ? null : line.key)} {...actions} />
               </li>
             );
           })}
         </ul>
-        {hasMoreMissed && (filter === 'all' || filter === 'missed') && (
+        {hasMoreMissed && (
           <button type="button" className="btn bs ct-older" disabled={loadingMore} onClick={onMore}>
             {t(loadingMore ? 'call.recent.loadingMore' : 'call.recent.showOlder')}
           </button>
@@ -106,7 +91,7 @@ export function CallLog({
   );
 }
 
-function Line({ line, open, onToggle, ...actions }: LogActions & { line: CallLine; open: boolean; onToggle: () => void }) {
+function Line({ line, red, open, onToggle, ...actions }: LogActions & { line: CallLine; red: boolean; open: boolean; onToggle: () => void }) {
   const t = useT();
   const r = line.calls[0]!;
   const kind = kindOf(r);
@@ -115,10 +100,10 @@ function Line({ line, open, onToggle, ...actions }: LogActions & { line: CallLin
     <div className="ct-item">
       <div data-testid="call-row" className="ct-row">
         <button type="button" className="ct-tap" aria-expanded={open} onClick={onToggle}>
-          <span className={`ct-dir ct-dir--${kind}`} role="img" aria-label={kindLabel(t, kind)}>
+          <span className={`ct-dir${red ? ' ct-dir--missed' : ''}`} role="img" aria-label={kindLabel(t, kind)}>
             {kind === 'dialled' ? '↗' : '↙'}
           </span>
-          <strong className={kind === 'missed' ? 'ct-missed' : undefined}>
+          <strong className={red ? 'ct-missed' : undefined}>
             {whoOf(t, r)}
             {line.calls.length > 1 && ` (${line.calls.length})`}
           </strong>
