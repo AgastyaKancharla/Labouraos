@@ -12,6 +12,7 @@ import { liveKeyOf, NOT_FOR_JOB_REASONS, NOT_LOOKING_MAX_DAYS } from '../vacancy
 import { DeskBoardService } from './desk-board.service';
 import { deskScope, DeskScope } from './desk-scope';
 import { Answer, ANSWERS, OWNER_NO_REASONS } from './matchmaking.types';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 
 type Side = 'seeker' | 'business';
 interface ParsedAnswer {
@@ -71,7 +72,7 @@ export class MatchAnswersService {
     const now = this.clock.now();
     const callRecordId = text(body.callRecordId, 'callRecordId');
     const seeker = await this.prisma.jobSeeker.findFirst({
-      where: { AND: [scope.seeker, { id: text(body.jobSeekerId, 'jobSeekerId') }] },
+      where: { AND: [scope.seeker, NOT_BANNED_SEEKER, { id: text(body.jobSeekerId, 'jobSeekerId') }] },
       select: { id: true, code: true, travelDistanceKm: true },
     });
     if (!seeker) throw new NotFoundException('Job seeker not found');
@@ -220,7 +221,7 @@ export class MatchAnswersService {
           where: { AND: [side === 'seeker' ? scope.vacancy : {}, { id: a.vacancyId, status: { in: POOL_VACANCY }, ...(businessId ? { businessId } : {}) }] },
           select: { id: true, code: true, businessId: true },
         }),
-        this.prisma.jobSeeker.findFirst({ where: { AND: [scope.seeker, { id: a.jobSeekerId }] }, select: { id: true, code: true } }),
+        this.prisma.jobSeeker.findFirst({ where: { AND: [scope.seeker, NOT_BANNED_SEEKER, { id: a.jobSeekerId }] }, select: { id: true, code: true } }),
       ]);
       if (!vacancy) throw new NotFoundException('Vacancy not found');
       if (!seeker) throw new NotFoundException('Job seeker not found');

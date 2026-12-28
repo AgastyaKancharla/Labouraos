@@ -8,6 +8,7 @@ import { istDayStartUtc } from '../telephony/call-agent-load';
 import { FINAL_CALL_STATUSES } from '../call/call-status';
 import { DeskFit, LABEL_ORDER, deskFit } from './desk-fit';
 import { CallState, FitLabel } from './matchmaking.types';
+import { hideBanned } from '../../common/banned/not-banned';
 
 export interface BoardFit extends DeskFit {
   vacancy: Vacancy;
@@ -132,7 +133,7 @@ export class DeskBoardService {
       this.callStates('job_seeker', ids, board.now),
       this.hits(ids),
       this.paid99(ids),
-      this.prisma.jobSeeker.findMany({ where: { id: { in: ids } }, select: { id: true, registeredByStaffId: true } }),
+      this.prisma.jobSeeker.findMany({ where: hideBanned({ id: { in: ids } }), select: { id: true, registeredByStaffId: true } }),
       this.prisma.interview.findMany({
         where: { jobSeekerId: { in: ids }, status: { in: ['offered', 'confirmed'] }, slotEndsAt: { gte: board.now } },
         orderBy: { slotStartsAt: 'asc' },

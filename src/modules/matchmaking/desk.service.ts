@@ -11,6 +11,7 @@ import { istDayStartUtc } from '../telephony/call-agent-load';
 import { loadTradeResolver } from '../trade/related-trades';
 import { Board, CALL_BACK_DUE_STATES, DeskBoardService } from './desk-board.service';
 import { deskScope, DeskScope } from './desk-scope';
+import { NOT_BANNED_SEEKER, SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 
 const DAY_MS = 86_400_000;
 export const INTERVIEW_TABS = ['today', 'upcoming', 'waiting', 'selected', 'noshows'] as const;
@@ -54,18 +55,18 @@ export class MatchDeskService {
         select: { id: true, subjectType: true, subjectId: true, answered: true },
       }),
       this.prisma.matchInterest.findMany({
-        where: { OR: [{ seekerSaidAt: range }, { businessSaidAt: range }, { updatedAt: range }] },
+        where: { ...SEEKER_NOT_BANNED, OR: [{ seekerSaidAt: range }, { businessSaidAt: range }, { updatedAt: range }] },
         select: { jobSeekerId: true, businessId: true, vacancyId: true, seekerSaidAt: true, businessSaidAt: true, seekerAnswer: true, businessAnswer: true, closedReason: true, updatedAt: true },
       }),
       this.prisma.interview.findMany({
-        where: { AND: [scope.interview, { OR: [{ proposedAt: range }, { candidateArrivedAt: range }, { resultRecordedAt: range }] }] },
+        where: { AND: [scope.interview, SEEKER_NOT_BANNED, { OR: [{ proposedAt: range }, { candidateArrivedAt: range }, { resultRecordedAt: range }] }] },
         select: { jobSeekerId: true, businessId: true, status: true, proposedAt: true, candidateArrivedAt: true, result: true, resultRecordedAt: true },
       }),
       this.prisma.placement.findMany({ where: { joinedDate: range, jobSeeker: scope.seeker }, select: { jobSeekerId: true } }),
       this.prisma.placement.findMany({ where: { paidAt: range, business: scope.business }, select: { businessId: true } }),
       this.prisma.jobSeekerHit.findMany({ where: { reason: 'interview_no_show', recordedAt: range, reversedAt: null, jobSeeker: scope.seeker }, select: { jobSeekerId: true } }),
       this.prisma.matchInterest.findMany({
-        where: { seekerSaidAt: { not: null }, businessSaidAt: null, status: { not: 'closed' }, vacancy: scope.vacancy },
+        where: { ...SEEKER_NOT_BANNED, seekerSaidAt: { not: null }, businessSaidAt: null, status: { not: 'closed' }, vacancy: scope.vacancy },
         select: { businessId: true },
       }),
     ]);
@@ -164,7 +165,7 @@ export class MatchDeskService {
       this.boards.paid99(ids),
       this.boards.callStates('job_seeker', ids, board.now),
       this.boards.hits(ids),
-      this.prisma.matchInterest.findMany({ where: { jobSeekerId: { in: ids }, seekerSaidAt: { not: null }, status: { not: 'closed' } }, select: { jobSeekerId: true, vacancyId: true } }),
+      this.prisma.matchInterest.findMany({ where: { ...SEEKER_NOT_BANNED, jobSeekerId: { in: ids }, seekerSaidAt: { not: null }, status: { not: 'closed' } }, select: { jobSeekerId: true, vacancyId: true } }),
     ]);
     const groups = new Map<string, typeof board.vacancies>();
     for (const v of board.vacancies) groups.set(board.tradeKey(v.tradeSkill), [...(groups.get(board.tradeKey(v.tradeSkill)) ?? []), v]);
@@ -222,7 +223,7 @@ export class MatchDeskService {
     const ids = [...new Set(board.vacancies.map((v) => v.businessId))];
     const [signed, waiting] = await Promise.all([
       this.signed(ids),
-      this.prisma.matchInterest.findMany({ where: { businessId: { in: ids }, seekerSaidAt: { not: null }, businessSaidAt: null, status: { not: 'closed' } }, select: { businessId: true, jobSeekerId: true } }),
+      this.prisma.matchInterest.findMany({ where: { ...SEEKER_NOT_BANNED, businessId: { in: ids }, seekerSaidAt: { not: null }, businessSaidAt: null, status: { not: 'closed' } }, select: { businessId: true, jobSeekerId: true } }),
     ]);
     const rows = ids.map((id) => {
       const vacancies = board.vacancies.filter((v) => v.businessId === id);
@@ -260,7 +261,7 @@ export class MatchDeskService {
         orderBy: { seekerSaidAt: 'asc' },
       }),
       this.prisma.interview.findMany({
-        where: { vacancyId: { in: vacancyIds }, status: { notIn: ['cancelled', 'rescheduled'] } },
+        where: { ...SEEKER_NOT_BANNED, vacancyId: { in: vacancyIds }, status: { notIn: ['cancelled', 'rescheduled'] } },
         select: { vacancyId: true, jobSeekerId: true, status: true, result: true, candidateArrivedAt: true, placement: { select: { paidAt: true, joinedDate: true } } },
       }),
       this.boards.callStates('job_seeker', fitIds, board.now),
@@ -326,7 +327,7 @@ export class MatchDeskService {
       selected: { result: 'selected', OR: [{ placement: { is: null } }, { placement: { joinedDate: null, status: { notIn: ['cancelled', 'dropped_out', 'replaced', 'rejected'] } } }] },
     };
     let rows = await this.prisma.interview.findMany({
-      where: { AND: [scope.interview, where[tab as Exclude<InterviewTab, 'noshows'>]] },
+      where: { AND: [scope.interview, SEEKER_NOT_BANNED, where[tab as Exclude<InterviewTab, 'noshows'>]] },
       orderBy: { slotStartsAt: 'asc' },
       take: 200,
       include: {
@@ -385,7 +386,7 @@ export class MatchDeskService {
       this.boards.hits(seekerIds),
       this.prisma.interview.findMany({ where: { id: { in: hits.flatMap((h) => h.interviewId ?? []) } }, select: { id: true, slotStartsAt: true, business: { select: { name: true } }, vacancy: { select: { tradeSkill: true } } } }),
       this.prisma.interview.findMany({
-        where: { AND: [scope.interview, { status: 'no_show', slotStartsAt: { gte: since } }] },
+        where: { AND: [scope.interview, SEEKER_NOT_BANNED, { status: 'no_show', slotStartsAt: { gte: since } }] },
         select: { id: true, slotStartsAt: true, jobSeeker: { select: { id: true, code: true, name: true } }, business: { select: { name: true } }, vacancy: { select: { tradeSkill: true } } },
       }),
     ]);
@@ -445,7 +446,7 @@ export class MatchDeskService {
       }),
       this.prisma.jobSeeker.findMany({
         where: {
-          AND: [scope.seeker, { status: 'active', anonymisedAt: null, guaranteeStartsAt: { gt: new Date(now.getTime() - policy.jobSeekerGuaranteeDays * DAY_MS) } }],
+          AND: [scope.seeker, NOT_BANNED_SEEKER, { status: 'active', anonymisedAt: null, guaranteeStartsAt: { gt: new Date(now.getTime() - policy.jobSeekerGuaranteeDays * DAY_MS) } }],
           // An offer is a confirmed interview; a refund-ending hit ends the promise.
           interviews: { none: { status: { in: ['confirmed', 'completed'] } } },
           hits: { none: { reason: { in: [...REFUND_FORFEITING_HIT_REASONS] }, reversedAt: null, supersededAt: null } },
@@ -471,7 +472,7 @@ export class MatchDeskService {
   }
 
   private async scopedSeekers(scope: DeskScope, ids: string[]): Promise<Set<string>> {
-    const rows = await this.prisma.jobSeeker.findMany({ where: { AND: [scope.seeker, { id: { in: [...new Set(ids)] } }] }, select: { id: true } });
+    const rows = await this.prisma.jobSeeker.findMany({ where: { AND: [scope.seeker, NOT_BANNED_SEEKER, { id: { in: [...new Set(ids)] } }] }, select: { id: true } });
     return new Set(rows.map((r) => r.id));
   }
 

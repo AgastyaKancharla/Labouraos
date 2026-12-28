@@ -14,6 +14,7 @@ import { InterviewStaffResultService } from '../vacancy/interview-staff-result.s
 import { InterviewService } from '../vacancy/interview.service';
 import { deskScope } from './desk-scope';
 import { BOOKING_MODES, BookingMode, HitNoticeStatus, OPINIONS } from './matchmaking.types';
+import { NOT_BANNED_SEEKER, SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 
 /** Owner, 28 Dec 2026: after a no-show he is called for 3 days, 2 or 3 times a day, then messaged. */
 const ROUTINE_DAYS = 3;
@@ -55,7 +56,7 @@ export class MatchActionsService {
     const jobSeekerId = typeof body.jobSeekerId === 'string' ? body.jobSeekerId : '';
     const [vacancy, seeker] = await Promise.all([
       this.prisma.vacancy.findFirst({ where: { AND: [scope.vacancy, { id: vacancyId }] }, select: { id: true } }),
-      this.prisma.jobSeeker.findFirst({ where: { AND: [scope.seeker, { id: jobSeekerId }] }, select: { id: true } }),
+      this.prisma.jobSeeker.findFirst({ where: { AND: [scope.seeker, NOT_BANNED_SEEKER, { id: jobSeekerId }] }, select: { id: true } }),
     ]);
     if (!vacancy) throw new NotFoundException('Vacancy not found');
     if (!seeker) throw new NotFoundException('Job seeker not found');
@@ -208,7 +209,7 @@ export class MatchActionsService {
     if (actor.role === 'finance' || actor.role === 'hr') throw new ForbiddenException();
     const scope = await deskScope(this.prisma, this.reporting, actor);
     const interview = await this.prisma.interview.findFirst({
-      where: { AND: [scope.interview, { id: interviewId }] },
+      where: { AND: [scope.interview, SEEKER_NOT_BANNED, { id: interviewId }] },
       include: { business: true, jobSeeker: true },
     });
     if (!interview) throw new NotFoundException('Interview not found');

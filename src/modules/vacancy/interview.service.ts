@@ -2134,6 +2134,7 @@ export class InterviewService {
   async processMatchReminders(now = this.clock.now()) {
     const due = await this.prisma.interview.findMany({
       where: {
+        ...SEEKER_NOT_BANNED,
         confirmedVia: 'call', status: 'confirmed', needsNewTimeAt: null,
         slotStartsAt: { gt: now, lte: new Date(now.getTime() + 36 * 60 * 60 * 1000) },
         OR: [{ reminderEveSentAt: null }, { reminder2hSentAt: null }],

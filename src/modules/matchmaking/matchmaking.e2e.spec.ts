@@ -318,4 +318,15 @@ describe('Matchmaker desk', () => {
     // desk scope followUpMessage: another team is 404
     await post('tlOther', `/matchmaking/hits/${hit.id}/follow-up-message`).expect(404);
   });
+
+  it('a banned person is on no desk list and cannot be answered for or booked', async () => {
+    await prisma.jobSeeker.update({ where: { id: ids.ravi }, data: { status: 'banned' } });
+    expect((await people('tl')).map((p) => p.id)).not.toContain(ids.ravi);
+    for (const url of [`/matches/desk/by-business/${ids.royal}`, '/matches/desk/interviews?tab=noshows', '/matches/desk/interviews?tab=waiting']) {
+      expect(JSON.stringify((await get('tl', url).expect(200)).body)).not.toContain(ids.ravi);
+    }
+    await post('agent', '/matchmaking/book', { vacancyId: ids.v1, jobSeekerId: ids.ravi, mode: 'in_person', startsAt: inDays(4) }).expect(404);
+    const callRecordId = await call('agent', 'job_seeker', ids.ravi);
+    await post('agent', '/matchmaking/seeker-answers', { callRecordId, jobSeekerId: ids.ravi, answers: [{ vacancyId: ids.v1, answer: 'yes' }], next: 'ask_owner' }).expect(404);
+  });
 });

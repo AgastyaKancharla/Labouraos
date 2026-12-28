@@ -57,14 +57,6 @@ Templates: 67.
 | `rp_steps_left_id` | Utility | en | 3 |
 | `rp_steps_left_upi` | Utility | en | 4 |
 | `future_follow_up` | Utility | en | 2 |
-| `details_saved_pay_next` | Utility | en | 5 |
-| `payment_received_id_left` | Utility | en | 4 |
-| `registration_successful` | Utility | en | 2 |
-| `guarantee_started` | Utility | en | 3 |
-| `id_check_failed_refund` | Utility | en | 4 |
-| `id_check_reminder` | Utility | en | 3 |
-| `js_steps_left_details` | Utility | en | 4 |
-| `js_steps_left_pay` | Utility | en | 5 |
 | `interview_in_person_js` | Utility | en | 8 |
 | `interview_phone_js` | Utility | en | 3 |
 | `interview_in_person_owner` | Utility | en | 6 |
@@ -75,6 +67,14 @@ Templates: 67.
 | `hit_recorded` | Utility | en | 4 |
 | `hit_final_warning` | Utility | en | 3 |
 | `account_forfeited` | Utility | en | 3 |
+| `details_saved_pay_next` | Utility | en | 5 |
+| `payment_received_id_left` | Utility | en | 4 |
+| `registration_successful` | Utility | en | 2 |
+| `guarantee_started` | Utility | en | 3 |
+| `id_check_failed_refund` | Utility | en | 4 |
+| `id_check_reminder` | Utility | en | 3 |
+| `js_steps_left_details` | Utility | en | 4 |
+| `js_steps_left_pay` | Utility | en | 5 |
 
 ## registration_done
 
@@ -1003,177 +1003,6 @@ Hi {{first_name}}, this is Laboura. You asked us to contact you in {{month}}. Re
 | `{{first_name}}` | Ravi |
 | `{{month}}` | February |
 
-## details_saved_pay_next
-
-- **Name:** `details_saved_pay_next`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Job seeker: details saved, pay next
-
-**Body**
-
-```text
-Hi {{first_name}}, your details for Laboura registration {{code}} are saved. Next, pay {{amount}} on your link: {{link}} Your {{days}} days start once your ID is verified.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{code}}` | LB-00123 |
-| `{{amount}}` | 499.00 |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-| `{{days}}` | 30 |
-
-## payment_received_id_left
-
-- **Name:** `payment_received_id_left`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Job seeker: payment received, only the ID check is left
-
-**Body**
-
-```text
-Hi {{first_name}}, payment received for Laboura registration {{code}}. Only your ID check is left: {{link}} Your {{days}} days start once your ID is verified.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{code}}` | LB-00123 |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-| `{{days}}` | 30 |
-
-## registration_successful
-
-- **Name:** `registration_successful`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Job seeker: registration successful (free registration, no payment yet)
-
-**Body**
-
-```text
-Hi {{first_name}}, your Laboura registration {{code}} is successful. Our team is now finding a job for you and will contact you as soon as we find one. If you have any doubts or want an update, reply to this message on WhatsApp.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{code}}` | JS-00123 |
-
-## guarantee_started
-
-- **Name:** `guarantee_started`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Job seeker: your 30 days have started
-
-**Body**
-
-```text
-Hi {{first_name}}, your ID is verified and your {{days}} days have started. They end on {{end_date}}. Our team will call you about suitable jobs.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{days}}` | 30 |
-| `{{end_date}}` | 25 Dec 2026 |
-
-## id_check_failed_refund
-
-- **Name:** `id_check_failed_refund`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Job seeker: ID check did not pass, refund on request
-
-**Body**
-
-```text
-Hi {{first_name}}, your ID check for Laboura registration {{code}} did not pass: {{reason}}. If your ID cannot be verified, contact us for a full refund of {{amount}}. Reply to this message or call us.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{code}}` | LB-00123 |
-| `{{reason}}` | the name on the ID does not match your registration |
-| `{{amount}}` | Rs 499 |
-
-## id_check_reminder
-
-- **Name:** `id_check_reminder`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Job seeker: reminder to finish the ID check
-
-**Body**
-
-```text
-Hi {{first_name}}, your Laboura payment is received, but your ID check is not done yet, so your {{days}} days have not started. Finish it here: {{link}} It takes two minutes.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{days}}` | 30 |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-
-## js_steps_left_details
-
-- **Name:** `js_steps_left_details`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Job seeker: details saved, 3 steps left
-
-**Body**
-
-```text
-Hi {{first_name}}, your basic details are saved on Laboura ({{code}}).
-
-3 more steps to start getting job offers:
-1. Give your consent and take a selfie
-2. Pay {{amount}}
-3. Check your ID
-
-Continue here: {{link}} Reply to this message if you need help.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{code}}` | JS-00123 |
-| `{{amount}}` | Rs 499 |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-
-## js_steps_left_pay
-
-- **Name:** `js_steps_left_pay`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Job seeker: consent done, 2 steps left (pay, ID)
-
-**Body**
-
-```text
-Hi {{first_name}}, your details are saved and your consent is done ({{code}}).
-
-2 steps left to start getting job offers:
-1. Pay {{amount}}
-2. Check your ID
-
-No job offer in {{days}} days? You get a full refund. Continue here: {{link}} Reply to this message if you need help.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{code}}` | JS-00123 |
-| `{{amount}}` | Rs 499 |
-| `{{days}}` | 30 |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
-
 ## interview_in_person_js
 
 - **Name:** `interview_in_person_js`
@@ -1373,3 +1202,174 @@ Laboura notice for {{first_name}}: a third hit was added on {{hit_date}}, reason
 | `{{first_name}}` | Ravi |
 | `{{hit_date}}` | 27 Dec 2026 |
 | `{{reason}}` | you did not come to the interview |
+
+## details_saved_pay_next
+
+- **Name:** `details_saved_pay_next`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: details saved, pay next
+
+**Body**
+
+```text
+Hi {{first_name}}, your details for Laboura registration {{code}} are saved. Next, pay {{amount}} on your link: {{link}} Your {{days}} days start once your ID is verified.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{code}}` | LB-00123 |
+| `{{amount}}` | 499.00 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+| `{{days}}` | 30 |
+
+## payment_received_id_left
+
+- **Name:** `payment_received_id_left`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: payment received, only the ID check is left
+
+**Body**
+
+```text
+Hi {{first_name}}, payment received for Laboura registration {{code}}. Only your ID check is left: {{link}} Your {{days}} days start once your ID is verified.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{code}}` | LB-00123 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+| `{{days}}` | 30 |
+
+## registration_successful
+
+- **Name:** `registration_successful`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: registration successful (free registration, no payment yet)
+
+**Body**
+
+```text
+Hi {{first_name}}, your Laboura registration {{code}} is successful. Our team is now finding a job for you and will contact you as soon as we find one. If you have any doubts or want an update, reply to this message on WhatsApp.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{code}}` | JS-00123 |
+
+## guarantee_started
+
+- **Name:** `guarantee_started`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: your 30 days have started
+
+**Body**
+
+```text
+Hi {{first_name}}, your ID is verified and your {{days}} days have started. They end on {{end_date}}. Our team will call you about suitable jobs.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{days}}` | 30 |
+| `{{end_date}}` | 25 Dec 2026 |
+
+## id_check_failed_refund
+
+- **Name:** `id_check_failed_refund`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: ID check did not pass, refund on request
+
+**Body**
+
+```text
+Hi {{first_name}}, your ID check for Laboura registration {{code}} did not pass: {{reason}}. If your ID cannot be verified, contact us for a full refund of {{amount}}. Reply to this message or call us.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{code}}` | LB-00123 |
+| `{{reason}}` | the name on the ID does not match your registration |
+| `{{amount}}` | Rs 499 |
+
+## id_check_reminder
+
+- **Name:** `id_check_reminder`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: reminder to finish the ID check
+
+**Body**
+
+```text
+Hi {{first_name}}, your Laboura payment is received, but your ID check is not done yet, so your {{days}} days have not started. Finish it here: {{link}} It takes two minutes.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{days}}` | 30 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_steps_left_details
+
+- **Name:** `js_steps_left_details`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: details saved, 3 steps left
+
+**Body**
+
+```text
+Hi {{first_name}}, your basic details are saved on Laboura ({{code}}).
+
+3 more steps to start getting job offers:
+1. Give your consent and take a selfie
+2. Pay {{amount}}
+3. Check your ID
+
+Continue here: {{link}} Reply to this message if you need help.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{code}}` | JS-00123 |
+| `{{amount}}` | Rs 499 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_steps_left_pay
+
+- **Name:** `js_steps_left_pay`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: consent done, 2 steps left (pay, ID)
+
+**Body**
+
+```text
+Hi {{first_name}}, your details are saved and your consent is done ({{code}}).
+
+2 steps left to start getting job offers:
+1. Pay {{amount}}
+2. Check your ID
+
+No job offer in {{days}} days? You get a full refund. Continue here: {{link}} Reply to this message if you need help.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{code}}` | JS-00123 |
+| `{{amount}}` | Rs 499 |
+| `{{days}}` | 30 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |

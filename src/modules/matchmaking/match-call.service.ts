@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { DeskBoardService, fitView } from './desk-board.service';
+import { SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 
 /**
  * Owner, 28 Dec 2026 (one outcome box): what the screen needs to ask the job questions for a call, wherever the box opens
@@ -35,7 +36,7 @@ export class MatchCallService {
   /** The business's vacancies with the people who said yes and wait for the owner. Names and codes only. */
   private async waitingForOwner(businessId: string): Promise<WaitingVacancy[]> {
     const rows = await this.prisma.matchInterest.findMany({
-      where: { businessId, status: 'open', seekerSaidAt: { not: null }, businessSaidAt: null },
+      where: { ...SEEKER_NOT_BANNED, businessId, status: 'open', seekerSaidAt: { not: null }, businessSaidAt: null },
       orderBy: { seekerSaidAt: 'asc' },
       select: {
         vacancy: { select: { id: true, code: true, roleTitle: true, tradeSkill: true } },
