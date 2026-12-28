@@ -8,6 +8,7 @@ import { qualityAuditorScopeIds } from '../../common/rbac/quality-scope';
 import {
   BadRequestException,
   ForbiddenException,
+  HttpStatus,
   Inject,
   Injectable,
   Logger,
@@ -25,7 +26,10 @@ import { Role, RBAC_MATRIX } from '../../common/rbac/rbac.types';
 import { PricingService } from '../pricing/pricing.service';
 import { TELEPHONY_PROVIDER, TelephonyProvider } from '../telephony/telephony.interface';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
-import { normaliseIndianMobile, parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { mobileLookupValues, normaliseIndianMobile, parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
+import { codedError } from '../../common/http/coded-error';
+import { heldBySafetyList } from '../../common/safe-recipients/safe-recipients';
 import { decryptDialledNumber, encryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { chatFollowsCall } from '../whatsapp-inbox/chat-follows-call';
 import { LiveEventsService } from '../../common/live/live-events.service';
@@ -56,6 +60,7 @@ import {
 } from '../telephony/telecmi';
 import { recordRing, settleRings } from '../telephony/agent-ring';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
+import { controlTeleCmiTransfer, isTransferCallId, isTransferTarget, startTeleCmiTransfer, type TransferAnswer } from '../telephony/telecmi-transfer';
 import { statusForQueue } from './work-queue-presence';
 import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
@@ -1514,6 +1519,61 @@ export class CallService {
     // Work queues (21 Dec 2026): a person whose queue takes no calls is held as `break`, whatever his screen asks
     // (only with WORK_QUEUE_TELECMI_ENFORCE=true; see work-queue.ts).
     return { ok: await setTeleCmiUserStatus(agentId, statusForQueue(status, actor.role, caller.workQueue)) };
+  }
+
+  /** The signed-in person's own TeleCMI user, for a hand-over on his own call. */
+  private async ownTeleCmiUser(actor: { id: string; role: string }): Promise<string> {
+    if (actor.role === 'field_agent' || this.telephony.getCapacity().vendor !== TELECMI_VENDOR || (process.env.TELECMI_PLATFORM ?? '').toLowerCase() !== 'chub') {
+      throw new BadRequestException('Transfer works only with the browser phone');
+    }
+    const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
+    const agentId = caller?.callRoutingPhone ? teleCmiAgentMap().get(tenDigits(decryptCallRoutingPhone(caller.callRoutingPhone))) : undefined;
+    if (!agentId) throw new BadRequestException('No TeleCMI user is set for your calling phone yet: tell your Team Lead.');
+    return agentId;
+  }
+
+  /** 28 Dec 2026: call a second person from the live call (telecmi-transfer.ts). A refusal comes back with TeleCMI's reason. */
+  async transferCall(actor: { id: string; role: string }, body: { callId?: unknown; to?: unknown }): Promise<TransferAnswer> {
+    if (!isTransferCallId(body?.callId)) throw new BadRequestException('There is no live call to transfer');
+    if (!isTransferTarget(body?.to)) throw new BadRequestException('Type a 10-digit mobile number');
+    const agentId = await this.ownTeleCmiUser(actor);
+    if (body.to.startsWith('91') && body.to.length === 12) {
+      // The same two rules as every other call we place: the test setup's safety list, and "do not call".
+      if (heldBySafetyList(body.to)) return { ok: false, code: null, reason: 'this number is not on the test safety list' };
+      if (await this.doNotCallOnNumber(body.to)) {
+        throw codedError(HttpStatus.FORBIDDEN, 'DO_NOT_CALL', 'This number asked not to be called (do not call). A Team Lead can lift it.');
+      }
+    }
+    const answer = await startTeleCmiTransfer(agentId, body.callId, body.to);
+    await this.auditService.log({ actorId: actor.id, action: 'call.transfer_started', entityType: 'Staff', entityCode: actor.id, after: { toLast4: body.to.slice(-4), ok: answer.ok, code: answer.code } });
+    return answer;
+  }
+
+  /** Any job seeker, business or partner on this number (phone, WhatsApp or saved extra number) with a live "do not call". */
+  private async doNotCallOnNumber(to: string): Promise<boolean> {
+    const values = mobileLookupValues(to);
+    const select = { id: true } as const;
+    const [seekers, businesses, partners, extra] = await Promise.all([
+      this.prisma.jobSeeker.findMany({ where: { OR: [{ phone: { in: values } }, { whatsappPhone: { in: values } }] }, select }),
+      this.prisma.business.findMany({ where: { OR: [{ phone: { in: values } }, { contactWhatsAppPhone: { in: values } }] }, select }),
+      this.prisma.referral.findMany({ where: { OR: [{ phone: { in: values } }, { whatsappPhone: { in: values } }] }, select }),
+      extraNumberOwners(this.prisma, to),
+    ]);
+    const subjects = [
+      ...seekers.map((r) => ({ subjectType: 'job_seeker' as const, subjectId: r.id })),
+      ...businesses.map((r) => ({ subjectType: 'business' as const, subjectId: r.id })),
+      ...partners.map((r) => ({ subjectType: 'referral' as const, subjectId: r.id })),
+      ...extra.map((o) => ({ subjectType: o.subjectType, subjectId: o.subjectId })),
+    ];
+    for (const s of subjects) if (await callsBlocked(this.prisma, s)) return true;
+    return false;
+  }
+
+  /** Join all three, or drop the second person and go back to the first. */
+  async transferControl(actor: { id: string; role: string }, body: { callId?: unknown; action?: unknown }): Promise<TransferAnswer> {
+    if (!isTransferCallId(body?.callId)) throw new BadRequestException('There is no live call to transfer');
+    if (body.action !== 'merge' && body.action !== 'cancel') throw new BadRequestException('action must be merge or cancel');
+    return controlTeleCmiTransfer(await this.ownTeleCmiUser(actor), body.callId, body.action);
   }
 
 }

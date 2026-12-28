@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
+import { isApiError } from '../lib/api/errors';
 import { setCallInProgress } from '../lib/staleBuild';
 import { useNow } from '../lib/useNow';
 import { incomingLabel, markTabRinging, notifyIncoming } from './incomingAlert';
@@ -41,10 +42,9 @@ export interface PhoneEngine {
   hold(): void;
   unHold(): void;
   sendDtmf(tone: string): void;
-  transfer(target: string): void;
-  merge(): void;
-  cancel(): void;
-  on(event: string, handler: (data: { code?: number; status?: string; state?: string }) => void): void;
+  /** The live call's id, for a hand-over through our server. */
+  getCallId?(): string | false;
+  on(event: string, handler: (data: { code?: number; status?: string; state?: string; reason?: string }) => void): void;
 }
 
 export type PhoneEngineFactory = (displayName: string) => Promise<PhoneEngine>;
@@ -181,6 +181,8 @@ export function PhoneProvider({
   liveSinceRef.current = liveSince;
   const hintRef = useRef<{ hint: IncomingHint; at: number } | null>(null);
   const engine = useRef<PhoneEngine | null>(null);
+  /** The newest hand-over: a late answer to an older one is dropped. */
+  const transferTry = useRef(0);
   const lastPlacedAt = useRef<number | null>(null);
   const outgoingCall = useRef(false);
   const stateRef = useRef<PhoneState>(state);
@@ -409,7 +411,7 @@ export function PhoneProvider({
       phone.on('transfer', (data) => {
         setState((s) => {
           if (s.kind !== 'live') return s;
-          const next = nextTransfer(s.transfer, data?.state ?? data?.status);
+          const next = nextTransfer(s.transfer, data?.state ?? data?.status, data?.reason);
           // A cold transfer: they answered, so our side leaves and the two of them talk.
           if (next.stage === 'talking' && next.handOverWhenConnected) {
             window.setTimeout(() => phone?.terminate(), 0);
@@ -454,6 +456,21 @@ export function PhoneProvider({
   const actions = useMemo<PhoneActions>(() => {
     const live = (change: (s: Extract<PhoneState, { kind: 'live' }>) => PhoneState) =>
       setState((s) => (s.kind === 'live' ? change(s) : s));
+    /**
+     * One step of a hand-over, through our server (28 Dec 2026). `reason` is null when TeleCMI took it; `unsure` when no
+     * clear answer came, so the second person may be ringing and the buttons must stay.
+     */
+    const transferStep = async (path: '' | '/control', body: { to?: string; action?: 'merge' | 'cancel' }): Promise<{ reason: string | null; unsure: boolean }> => {
+      const callId = engine.current?.getCallId?.();
+      if (!callId) return { reason: 'the phone does not know this call', unsure: false };
+      try {
+        const answer = await api.post<{ ok: boolean; reason: string | null; maybeCalling?: boolean }>(`/telephony/browser-phone/transfer${path}`, { callId, ...body });
+        return answer?.ok ? { reason: null, unsure: false } : { reason: answer?.reason || 'no reason given', unsure: answer?.maybeCalling === true };
+      } catch (e) {
+        const refused = isApiError(e) && e.status >= 400 && e.status < 500;
+        return { reason: isApiError(e) ? e.message : 'our server did not answer', unsure: !refused };
+      }
+    };
     return {
       // The ring stops on the press itself, without waiting for the calling system.
       answer: () => {
@@ -486,18 +503,40 @@ export function PhoneProvider({
       },
       transferTo: (target, label, handOver) => {
         if (stateRef.current.kind !== 'live') return;
-        engine.current?.transfer(target);
-        live((cur) => ({ ...cur, transfer: { stage: 'calling', label, handOverWhenConnected: handOver } }));
+        const mine = (transferTry.current += 1);
+        const mobile = /^91\d{10}$/.test(target);
+        live((cur) => ({ ...cur, transfer: { stage: 'calling', label, handOverWhenConnected: handOver, mobile, busy: true } }));
+        void transferStep('', { to: target }).then(({ reason, unsure }) => {
+          if (mine !== transferTry.current) return;
+          live((cur) => {
+            if (cur.transfer.stage !== 'calling') return { ...cur, transfer: { ...cur.transfer, busy: false } };
+            if (!reason) return { ...cur, transfer: { ...cur.transfer, busy: false } };
+            return { ...cur, transfer: unsure ? { ...cur.transfer, busy: false, failed: reason } : { ...NO_TRANSFER, label, failed: reason } };
+          });
+        });
       },
       merge: () => {
         if (stateRef.current.kind !== 'live') return;
-        engine.current?.merge();
-        live((cur) => ({ ...cur, transfer: { ...cur.transfer, stage: 'merged', handOverWhenConnected: false } }));
+        const mine = transferTry.current;
+        live((cur) => ({ ...cur, transfer: { ...cur.transfer, handOverWhenConnected: false, failed: null, busy: true } }));
+        void transferStep('/control', { action: 'merge' }).then(({ reason }) => {
+          if (mine !== transferTry.current) return;
+          live((cur) => {
+            if (cur.transfer.stage === 'none' || cur.transfer.stage === 'merged') return { ...cur, transfer: { ...cur.transfer, busy: false } };
+            return { ...cur, transfer: { ...cur.transfer, busy: false, ...(reason ? { failed: reason } : { stage: 'merged' as const, failed: null }) } };
+          });
+        });
       },
       cancelTransfer: () => {
         if (stateRef.current.kind !== 'live') return;
-        engine.current?.cancel();
-        live((cur) => ({ ...cur, transfer: NO_TRANSFER }));
+        const mine = (transferTry.current += 1);
+        live((cur) => ({ ...cur, transfer: { ...cur.transfer, failed: null, busy: true } }));
+        void transferStep('/control', { action: 'cancel' }).then(({ reason }) => {
+          if (mine !== transferTry.current) return;
+          // "No active transfer": the second person is already gone, so he is back with the first.
+          const gone = !reason || /no active transfer/i.test(reason);
+          live((cur) => (cur.transfer.stage === 'none' ? cur : { ...cur, transfer: gone ? NO_TRANSFER : { ...cur.transfer, busy: false, failed: reason } }));
+        });
       },
       handOverNow: () => engine.current?.terminate(),
       retry: () => setAttempt((n) => n + 1),

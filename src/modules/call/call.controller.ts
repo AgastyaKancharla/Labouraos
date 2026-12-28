@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Headers,
   Param,
   Patch,
@@ -60,6 +61,24 @@ export class CallController {
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   browserPhoneStatus(@Req() req: AuthenticatedRequest, @Body() body: { status?: unknown }) {
     return this.calls.browserPhoneStatus({ id: req.user.sub, role: req.user.role }, body?.status);
+  }
+
+  /** 28 Dec 2026: from his own live call, call a second person (the first waits on hold). */
+  @Post('telephony/browser-phone/transfer')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  transferCall(@Req() req: AuthenticatedRequest, @Body() body: { callId?: unknown; to?: unknown }) {
+    return this.calls.transferCall({ id: req.user.sub, role: req.user.role }, body);
+  }
+
+  /** Join all three (`merge`), or go back to the first person (`cancel`). */
+  @Post('telephony/browser-phone/transfer/control')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  transferControl(@Req() req: AuthenticatedRequest, @Body() body: { callId?: unknown; action?: unknown }) {
+    return this.calls.transferControl({ id: req.user.sub, role: req.user.role }, body);
   }
 
   @Get('calls/:id/recording')

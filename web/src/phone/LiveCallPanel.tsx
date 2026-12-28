@@ -107,22 +107,31 @@ export function LiveCallPanel() {
         {state.held && <span className="lb-live__chip lb-live__chip--warn">{t('phone.onHold')}</span>}
       </div>
 
+      {state.transfer.failed && (
+        <p className="lb-live__notice" role="alert">{t('phone.transfer.failed', { name: who, reason: state.transfer.failed })}</p>
+      )}
+
       {stage !== 'none' && (
         <div className="lb-live__transfer" role="status">
           <div>
             {stage === 'calling' && t('phone.transfer.calling', { name: who })}
             {stage === 'talking' && t('phone.transfer.talking', { name: who })}
             {stage === 'merged' && t('phone.transfer.merged', { name: who })}
+            {stage === 'calling' && <p className="lb-live__help">{t('phone.transfer.whenAnswered')}</p>}
           </div>
           <div className="lb-live__row">
-            {stage === 'talking' && (
+            {(stage === 'calling' || stage === 'talking') && (
               <>
-                <button type="button" className="btn bg" onClick={actions.merge}>{t('phone.transfer.merge')}</button>
-                <button type="button" className="btn bs" onClick={actions.handOverNow}>{t('phone.transfer.handOver')}</button>
+                <button type="button" className="btn bg" onClick={actions.merge} disabled={state.transfer.busy}>{t('phone.transfer.merge')}</button>
+                {(stage === 'talking' || state.transfer.mobile) && (
+                  <button type="button" className="btn bs" onClick={actions.handOverNow} disabled={state.transfer.busy}>
+                    {t(stage === 'talking' ? 'phone.transfer.handOver' : 'phone.transfer.handOverAnswered')}
+                  </button>
+                )}
               </>
             )}
             {(stage === 'calling' || stage === 'talking') && (
-              <button type="button" className="btn bs" onClick={actions.cancelTransfer}>{t('phone.transfer.cancel')}</button>
+              <button type="button" className="btn bs" onClick={actions.cancelTransfer} disabled={state.transfer.busy}>{t('phone.transfer.cancel')}</button>
             )}
           </div>
         </div>
