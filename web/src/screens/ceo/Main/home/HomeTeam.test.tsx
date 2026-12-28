@@ -53,6 +53,16 @@ describe('CEO Home sections 2, 3, 7, 8', () => {
     expect(document.body.textContent).not.toContain('₹');
   });
 
+  it('agents: recorded rings show as numbers and the "not recorded" note goes', async () => {
+    const live = { live: { rang: 9, picked: 7, missed: 2 } };
+    mockApi({ 'GET /ceo/home/agents': { loggedIn: 1, worked: 1, rows: [{ staffId: 'a', code: 'CA-00002', name: 'Sahana', loggedIn: true, worked: true, ...numbers(live) }], total: numbers(live) } });
+    render(<Section2Agents period={period} />);
+    const row = await screen.findByTestId('agent-CA-00002');
+    expect(within(row).getByRole('button', { name: 'Sahana · Rang her 9' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Sahana · She missed 2' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('not recorded');
+  });
+
   it('staff day: 12-hour times, the line of times, the parts of the short time and the team strip', async () => {
     const row = (i: number) => ({
       staffId: `s${i}`,

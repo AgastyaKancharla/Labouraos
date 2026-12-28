@@ -6,7 +6,7 @@ import { RequireRoles } from '../../../common/rbac/roles.decorator';
 import { CeoScoreboardClock } from '../../ceo-scoreboard/ceo-scoreboard.clock';
 import { scoreboardRange } from '../../ceo-scoreboard/ceo-scoreboard.service';
 import { istDayKey } from '../ist-day';
-import { agentFacts } from './agents.read';
+import { agentFacts, ringsSince } from './agents.read';
 import { AGENT_CELLS, agentRow, agentsToShow, agentsTotal, type AgentCell } from './agents.rules';
 
 /** CEO Home section 2 "Agents": one row per call agent. CEO only. Counts of people, calls and chats; no rupees. */
@@ -22,20 +22,23 @@ export class CeoHomeAgentsController {
   private async agents(from?: string, to?: string) {
     const range = scoreboardRange(from, to, this.clock.now());
     const days = { from: istDayKey(range.from), to: istDayKey(range.lastDay) };
-    const facts = agentsToShow(await agentFacts(this.prisma, { from: range.from, to: range.to, fromDay: days.from, lastDay: days.to }));
-    return { days, facts };
+    const since = await ringsSince(this.prisma);
+    const facts = agentsToShow(await agentFacts(this.prisma, { from: range.from, to: range.to, fromDay: days.from, lastDay: days.to }, since));
+    // Set only when rings began part-way through these days (or after them), so the screen can say so.
+    const liveRingsSince = since && since > range.from ? since.toISOString() : null;
+    return { days, facts, liveRingsSince };
   }
 
   @Get()
   @RequireRoles('ceo')
   async get(@Query('from') from?: string, @Query('to') to?: string) {
-    const { days, facts } = await this.agents(from, to);
+    const { days, facts, liveRingsSince } = await this.agents(from, to);
     const rows = facts.map(agentRow);
     return {
       ...days,
       loggedIn: rows.filter((r) => r.loggedIn).length,
       worked: rows.filter((r) => r.worked).length,
-      liveRingsSince: null,
+      liveRingsSince,
       rows,
       total: agentsTotal(rows),
     };

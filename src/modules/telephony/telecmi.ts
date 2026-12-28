@@ -274,9 +274,11 @@ export function teleCmiKeyMatches(key: string | undefined, expected: string | un
 }
 
 export type TeleCmiReport =
-  | { kind: 'missed_inbound'; callId: string; callerPhone: string; at: Date }
+  | { kind: 'missed_inbound'; callId: string; callerPhone: string; at: Date; conversationId?: string }
   | {
       kind: 'status';
+      /** TeleCMI's id linking the live ring events of this call, when the report carries it. */
+      conversationId?: string;
       event: CallStatusEvent;
       callRecordId: string | null;
       agentId: string | null;
@@ -384,6 +386,8 @@ export function mapTeleCmiReport(
   if (app !== appId) return { kind: 'ignored', reason: 'another app' };
   const callId = str(payload.cmiuuid);
   if (!callId) return { kind: 'ignored', reason: 'no call id' };
+  const conversationId = str(payload.conversation_uuid) ?? str(payload.conversationid);
+  const conversation = conversationId ? { conversationId } : {};
   const direction = str(payload.direction);
   const status = str(payload.status);
   // Epoch milliseconds in TeleCMI's samples; epoch seconds accepted too (a value below 10^11 is seconds).
@@ -405,7 +409,7 @@ export function mapTeleCmiReport(
   if (direction === 'inbound' && status === 'missed') {
     const from = str(payload.from);
     if (!from || !plausiblePhone(from)) return { kind: 'ignored', reason: 'missed call with no valid number' };
-    return { kind: 'missed_inbound', callId: `telecmi:${callId}`, callerPhone: from, at };
+    return { kind: 'missed_inbound', callId: `telecmi:${callId}`, callerPhone: from, at, ...conversation };
   }
   if (direction !== 'inbound' && direction !== 'outbound') return { kind: 'ignored', reason: 'unknown direction' };
   if (status !== 'answered' && status !== 'missed') return { kind: 'ignored', reason: `status ${status ?? 'missing'}` };
@@ -417,6 +421,7 @@ export function mapTeleCmiReport(
   const file = answered && recordOn ? safeTeleCmiFilename(payload.filename) : null;
   return {
     kind: 'status',
+    ...conversation,
     callRecordId: direction === 'outbound' ? custom : null,
     agentId: str(payload.user),
     otherPhone: other && plausiblePhone(other) ? other : null,

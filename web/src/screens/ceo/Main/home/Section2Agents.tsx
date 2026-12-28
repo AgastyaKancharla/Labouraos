@@ -21,6 +21,7 @@ interface Numbers {
 export interface AgentsAnswer {
   loggedIn: number;
   worked: number;
+  liveRingsSince?: string | null;
   rows: (Numbers & { staffId: string; code: string; name: string; loggedIn: boolean; worked: boolean })[];
   total: Numbers;
 }
@@ -57,9 +58,9 @@ const GROUPS: { label: string; tint: string; columns: Column[] }[] = [
     label: w.groups.live,
     tint: '#fff1e0',
     columns: [
-      { label: w.cols.rang, value: (n) => n.live.rang, gap: true },
+      { label: w.cols.rang, cell: 'rang', value: (n) => n.live.rang, gap: true },
       { label: w.cols.picked, cell: 'picked', value: (n) => n.live.picked },
-      { label: w.cols.missed, value: (n) => n.live.missed, red: (n) => (n.live.missed ?? 0) > 0 },
+      { label: w.cols.missed, cell: 'ring_missed', value: (n) => n.live.missed, red: (n) => (n.live.missed ?? 0) > 0 },
     ],
   },
   {
@@ -210,7 +211,11 @@ export function Section2Agents({ period }: HomeSectionProps) {
                   Given {sumLine([data.total.missed.called, data.total.missed.notCalledYet], data.total.missed.given)} (called + not called yet) · She called{' '}
                   {sumLine([data.total.missed.pickedUp, data.total.missed.notPickedUp], data.total.missed.called)} (picked up + not picked up)
                 </CheckLine>
-                <span className="h-sub">{w.ringsNote}</span>
+                {data.total.live.rang === null ? (
+                  <span className="h-sub">{w.ringsNote}</span>
+                ) : (
+                  data.liveRingsSince && <span className="h-sub">{w.ringsFrom(formatDateTimeIST(data.liveRingsSince))}</span>
+                )}
               </>
             )}
             {open && <List open={open} period={period} onClose={() => setOpen(null)} />}
