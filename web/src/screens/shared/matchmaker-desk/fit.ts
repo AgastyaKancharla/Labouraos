@@ -13,12 +13,17 @@ export const FIT_TAG: Record<FitLabel, { text: string; tone: Tone }> = {
 
 export interface Line { text: string; tone: Tone }
 
-export function distanceLine(f: Pick<PersonFit, 'distanceKm' | 'withinTravel' | 'kmOverLimit'>, travelKm: number | null): Line {
+export function distanceLine(f: Pick<PersonFit, 'distanceKm' | 'withinTravel' | 'kmOverLimit' | 'fromArea'>, travelKm: number | null): Line {
   if (f.distanceKm === null) return { text: 'distance not known', tone: 'gy' };
-  if (f.withinTravel !== false || travelKm === null) return { text: `✓ ${f.distanceKm} km`, tone: f.withinTravel ? 'g' : 'gy' };
+  // A work place is an area centre: "about", and the place is named (the same words as the Matches tab).
+  const km = f.fromArea ? `${f.distanceKm < 0.5 ? 'under 1' : `about ${Math.round(f.distanceKm)}`} km from ${f.fromArea} (work place)` : `${f.distanceKm} km`;
+  if (f.withinTravel !== false) return { text: `✓ ${km}`, tone: f.withinTravel ? 'g' : 'gy' };
+  // Each place has its own limit, so it is worked out from the server's figures; the home km is only the fallback.
+  const limit = f.kmOverLimit > 0 ? Math.round((f.distanceKm - f.kmOverLimit) * 10) / 10 : travelKm;
+  if (limit === null) return { text: `✓ ${km}`, tone: 'gy' };
   return f.kmOverLimit <= 5
-    ? { text: `${f.distanceKm} km · ${f.kmOverLimit} km more than the ${travelKm} km limit`, tone: 'a' }
-    : { text: `✗ ${f.distanceKm} km · goes ${travelKm} km`, tone: 'r' };
+    ? { text: `${km} · ${f.kmOverLimit} km more than the ${limit} km limit`, tone: 'a' }
+    : { text: `✗ ${km} · goes ${limit} km`, tone: 'r' };
 }
 
 const range = (min: number | null, max: number | null) =>

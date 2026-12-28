@@ -71,6 +71,8 @@ export interface PersonFit {
   label: FitLabel;
   related: boolean;
   distanceKm: number | null;
+  /** The work place the distance is measured from; absent or null = home. */
+  fromArea?: string | null;
   withinTravel: boolean | null;
   kmOverLimit: number;
   payGapPaise: number;
