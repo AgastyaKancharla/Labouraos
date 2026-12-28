@@ -3,13 +3,13 @@
  * ranks the people it most likely came from, by fixed rules (no AI), and says why in plain words. It only suggests: a person
  * (CEO or Finance) presses "Link to". Nothing here writes.
  */
-import { firstPaymentPrices } from '../pricing/first-payment-price';
 import { Prisma, PricingPolicy } from '@prisma/client';
 import * as firstPaymentModule from '../consent/first-payment';
 import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
 import { seekerPayState } from '../../common/money/pay-gates';
 import { FIRST_HIRE_PAYMENT_TYPE, agreementAsksFirstHirePayment, firstHireRequestAmount } from '../first-hire/first-hire.rules';
 import { creditHasDateOnly, matchWindowEnd } from './money-dates';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
 import { istDay } from './finance-rules';
 import { hideBanned } from '../../common/banned/not-banned';
 
