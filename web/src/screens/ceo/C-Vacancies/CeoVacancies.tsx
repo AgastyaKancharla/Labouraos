@@ -410,7 +410,7 @@ function SendModal({ row, onClose }: { row: VacancyRow; onClose: () => void }) {
   const biz = encodeURIComponent(row.business.id);
   const vac = encodeURIComponent(row.id);
   const kind = row.step === 'not_signed'
-    ? { title: 'Send agreement link', run: `/businesses/${biz}/journey/resend`, copy: <CopyLinkButton businessId={row.business.id} testId="vx-copy" /> }
+    ? { title: 'Send agreement link', run: `/businesses/${biz}/journey/resend`, copy: <CopyLinkButton copyPath={`/businesses/${biz}/journey/copy`} testId="vx-copy" /> }
     : row.step === 'fee_needed'
       ? { title: 'Send ₹499 link', run: `/businesses/${biz}/first-hire/payment-request`, copy: <CopyLinkButton copyPath={`/businesses/${biz}/first-hire/payment-request/copy`} testId="vx-copy" /> }
       : { title: 'Send confirm link', run: `/vacancies/${vac}/confirmation-link`, copy: <CopyLinkButton copyPath={`/vacancies/${vac}/confirmation-link/copy`} testId="vx-copy" /> };
