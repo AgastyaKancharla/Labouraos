@@ -78,7 +78,7 @@ export const callTabEn = {
   'call.recent.ringing': 'In progress',
   'call.recent.failed': 'Not connected',
   'call.recent.callAgain': 'Call again',
-  'call.group.list': 'Every call with {name} this day',
+  'call.group.list': 'Every call with {name}',
   'call.people.call': 'Call',
   'call.today.title': 'Also today',
   'call.today.followUps': 'Follow-ups due',
