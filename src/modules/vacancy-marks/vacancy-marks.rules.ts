@@ -17,7 +17,7 @@ export type MarkResult = (typeof MARK_RESULTS)[number];
 export const STORED_MARK_KINDS = ['interested', 'no_answer', 'call_back', 'not_for_job', 'not_looking'] as const;
 export type StoredMarkKind = (typeof STORED_MARK_KINDS)[number];
 
-export const NOT_FOR_JOB_REASONS = ['too_far', 'pay_too_low', 'shift', 'kind_of_work', 'other'] as const;
+export const NOT_FOR_JOB_REASONS = ['too_far', 'pay_too_low', 'shift', 'kind_of_work', 'wants_another_job', 'other'] as const;
 export type NotForJobReason = (typeof NOT_FOR_JOB_REASONS)[number];
 export const NOT_LOOKING_REASONS = ['got_job', 'left_city', 'later'] as const;
 export type NotLookingReason = (typeof NOT_LOOKING_REASONS)[number];
