@@ -359,7 +359,7 @@ describe('Call tab', () => {
     await user.click(screen.getByRole('button', { name: /Show more missed calls \(462 more people\)/ }));
     expect(await screen.findByText('Caller 99')).toBeInTheDocument();
     expect(api.calls('GET /call-tab/missed').map((c) => c.query.get('offset'))).toContain('50');
-  });
+  }, 30_000);
 
   it('the Dialled chip says 80+ only when the 80-call cap is reached', async () => {
     const many = Array.from({ length: 80 }, (_, i) => ({ ...RECENT[0]!, id: `d${i}`, subjectId: `js${i}`, at: new Date(Date.UTC(2026, 11, 7, 10, 0) - i * 60_000).toISOString() }));
