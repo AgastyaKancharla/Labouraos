@@ -7,6 +7,7 @@ import { usePhone } from './PhoneProvider';
 import { QuickActions } from './QuickActions';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
+import { outcomeGateStore } from '../phone/outcomeOwed';
 import { reloadForNewVersion, resetStaleBuildForTests } from '../lib/staleBuild';
 import { PortalContext } from '../portals/PortalContext';
 import { portalByKey, type PortalKey } from '../portals';
@@ -41,6 +42,12 @@ class FakePhone implements PhoneEngine {
 
 const CALL_ID = 'call-abc-1';
 const recent = [{ id: CALL_ID, direction: 'outbound', name: 'Asha Rao', personCode: 'JS-00012' }];
+const RESULT_URL = `/call-work/calls/${CALL_ID}`;
+/** What the calling system says became of the call (read only after it ends, on the call agent console). */
+let callResult: Record<string, unknown> = { final: true, answered: true };
+beforeEach(() => {
+  callResult = { final: true, answered: true };
+});
 
 let latestPhone: ReturnType<typeof usePhone> = null;
 
@@ -60,6 +67,7 @@ async function setup(portal: PortalKey = 'call-agent', path = '/call-agent') {
   const phone = new FakePhone();
   (api.get as ReturnType<typeof vi.fn>).mockImplementation(async (url: string) => {
     if (url === '/call-tab/recent') return recent;
+    if (url === RESULT_URL) return callResult;
     return { enabled: true, userId: 'u1', password: 'pw', sbc: 'sbc.example' };
   });
   render(
@@ -423,13 +431,13 @@ describe('Call ended · Save outcome', () => {
     await waitFor(() => expect(hrefs().length).toBe(8));
     phone.fire('ended');
     expect(screen.queryByTestId('quick-actions')).toBeNull();
-    const ended = await screen.findByTestId('call-ended');
-    expect(ended.textContent).toContain('Call ended · 0:0');
-    const save = within(ended).getByRole('link', { name: 'Save outcome' });
-    expect(save.getAttribute('href')).toBe('/call-agent/calls/call-abc-1');
+    // 28 Dec: the box opens where the agent is; no link, no navigation.
+    const save = await screen.findByRole('button', { name: 'Save outcome' });
+    expect(screen.getByTestId('call-ended').textContent).toContain('Call ended · 0:0');
     await userEvent.click(save);
-    expect(screen.getByTestId('where').textContent).toBe('/call-agent/calls/call-abc-1');
-    // Still there on that screen until the outcome is saved.
+    expect(screen.getByTestId('where').textContent).toBe('/call-agent');
+    expect(outcomeGateStore.get().box).toBe(CALL_ID);
+    // Still there until the outcome is saved.
     expect(screen.getByTestId('call-ended')).toBeTruthy();
   });
 
@@ -486,11 +494,52 @@ describe('Call ended · Save outcome', () => {
   it('a number with no record asks for the details first', async () => {
     const phone = await setup();
     (api.get as ReturnType<typeof vi.fn>).mockImplementation(async (url: string) =>
-      url === '/call-tab/recent' ? [{ id: CALL_ID, direction: 'outbound', name: null, personCode: null }] : { enabled: true, userId: 'u1', password: 'pw', sbc: 's' },
+      url === RESULT_URL ? callResult : url === '/call-tab/recent' ? [{ id: CALL_ID, direction: 'outbound', name: null, personCode: null }] : { enabled: true, userId: 'u1', password: 'pw', sbc: 's' },
     );
     await placeCall(phone);
     phone.fire('ended');
-    const ended = await screen.findByTestId('call-ended');
-    expect(within(ended).getByRole('link', { name: 'Add details' }).getAttribute('href')).toBe('/call-agent/register/job-seeker');
+    const add = await screen.findByRole('link', { name: 'Add details' });
+    expect(add.getAttribute('href')).toBe('/call-agent/register/job-seeker');
+  });
+
+  it('28 Dec: says it is waiting until the calling system has the result', async () => {
+    callResult = { final: false };
+    const phone = await setup();
+    await placeCall(phone);
+    phone.fire('ended');
+    expect(await screen.findByText('Call ended — waiting for the result…')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save outcome' })).toBeNull();
+  });
+
+  it('28 Dec: an unanswered call is logged by itself, then the bar goes back to Phone ready', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    callResult = {
+      final: true,
+      answered: false,
+      subjectType: 'job_seeker',
+      subjectId: 'js-1',
+      startedAt: '2026-12-28T08:27:00Z',
+      noAnswer: { endedAt: '2026-12-28T08:28:00Z', whatsapp: { status: 'sent', at: '2026-12-28T08:28:01Z' } },
+    };
+    const phone = await setup();
+    await placeCall(phone);
+    phone.fire('ended');
+    expect(await screen.findByText('No answer — logged. WhatsApp sent.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save outcome' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Save outcome' })).toBeNull();
+    expect(screen.getByTestId('where').textContent).toBe('/call-agent');
+    act(() => {
+      vi.advanceTimersByTime(6100);
+    });
+    expect(screen.queryByTestId('call-ended')).toBeNull();
+    expect(screen.getByText('Phone ready')).toBeTruthy();
+  });
+
+  it('does not claim a WhatsApp that did not go out', async () => {
+    callResult = { final: true, answered: false, subjectType: 'business', subjectId: 'b1', noAnswer: { endedAt: '2026-12-28T08:28:00Z', whatsapp: null } };
+    const phone = await setup();
+    await placeCall(phone);
+    phone.fire('ended');
+    expect(await screen.findByText('No answer — logged.')).toBeTruthy();
   });
 });

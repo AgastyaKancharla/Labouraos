@@ -8,6 +8,7 @@ import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { StartWhatsAppButton } from '../../call-agent/_lib/StartWhatsApp';
 import { useCallActions } from '../../call-agent/_lib/useCallActions';
+import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { useNumberChoice } from '../NumberPicker';
 import { MATCH_PURPOSE, MATCH_RELATED, writePlace } from './match-call';
 import type { Badge } from './fit';
@@ -88,6 +89,7 @@ export function MatchCallButton({ subjectType, subjectId, relatedId, label, prim
       >
         ☎ {label}
       </button>
+      <NoAnswerNote subjectId={subjectId} />
     </>
   );
 }

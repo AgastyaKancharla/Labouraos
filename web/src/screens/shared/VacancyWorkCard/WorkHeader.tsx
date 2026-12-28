@@ -1,3 +1,4 @@
+import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { useBusinessCheckRequired } from '../../../lib/api/serverFeatures';
 import { useQueryClient } from '@tanstack/react-query';
 import { useT } from '../../../i18n/I18nProvider';
@@ -91,6 +92,7 @@ function OwnerButtons({ v }: { v: WorkVacancy }) {
       >
         ☎ Call owner
       </button>
+      <NoAnswerNote subjectId={v.business.id} />
       <StartWhatsAppButton kind="business" id={v.business.id} label="💬 WhatsApp owner" />
     </>
   );

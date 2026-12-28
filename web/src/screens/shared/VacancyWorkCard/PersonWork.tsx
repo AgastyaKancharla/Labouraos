@@ -1,3 +1,4 @@
+import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { useCallActions } from '../../call-agent/_lib/useCallActions';
 import { StartWhatsAppButton } from '../../call-agent/_lib/StartWhatsApp';
 import { type Distance } from '../../call-agent/CA-Matches/fitBits';
@@ -55,6 +56,7 @@ export function PersonContactButtons({ p, job, callAgent }: { p: { id: string; c
           >
             ☎ Call
           </button>
+          <NoAnswerNote subjectId={p.id} />
           <StartWhatsAppButton kind="job_seeker" id={p.id} label="💬 WhatsApp" />
         </>
       )}

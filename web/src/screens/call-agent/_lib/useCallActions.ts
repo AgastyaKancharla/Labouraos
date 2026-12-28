@@ -2,9 +2,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../../components/Toast';
 import { useT } from '../../../i18n/I18nProvider';
+import { followCallResult } from '../../../phone/callResult';
 import { outcomeGateStore } from '../../../phone/outcomeOwed';
 import { ApiError } from '../../../lib/api/errors';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { outcomeKeys } from '../../shared/ContactOutcome/api';
 import { readSkipped, useCallNext, usePlaceCall, type CallNextResult, type PlaceCallInput } from './api';
 
@@ -18,13 +19,17 @@ export function outcomeOwedBy(err: unknown): string | null {
 /**
  * Starting calls from any console screen. Every call goes through the
  * calling system (POST /calls rings the agent's phone first, then the
- * person); the on-call screen then follows what the calling system reports.
+ * person). Owner, 28 Dec 2026: on the call agent console the agent stays on
+ * the page they called from; the phone bar and the outcome box do the rest.
+ * Follow-up and offer-reply calls have their own answer forms, so they (and
+ * "Call next") still open the call's page.
  */
 export function useCallActions() {
   const t = useT();
   const toast = useToast();
   const navigate = useNavigate();
   const to = useScreenPath();
+  const callAgent = usePortal().key === 'call-agent';
   const qc = useQueryClient();
   const place = usePlaceCall();
   const next = useCallNext();
@@ -36,12 +41,17 @@ export function useCallActions() {
     place.mutate(input, {
       onSuccess: (res) => {
         outcomeGateStore.rememberIntent(null);
+        if (callAgent) {
+          followCallResult(res.callRecordId);
+          const ownForm = back || input.relatedType === 'follow_up_task' || (input.purpose === 'offer' && input.relatedType === 'interview');
+          if (!ownForm) return;
+        }
         openCall(res.callRecordId, back);
       },
       onError: (err) => {
         // 21 Dec 2026: the last answered call has no outcome yet. With the outcome gate on, remember whom the agent tried to call
         // (the gate offers "Now call <name>" after the save, a button the agent presses) and let the gate open on this page.
-        // With the gate off, show the old call's outcome box as before.
+        // With the gate off, the old call's outcome box opens on this page.
         const owed = outcomeOwedBy(err);
         if (owed) {
           toast.error(err instanceof ApiError ? err.message : '');
@@ -57,7 +67,8 @@ export function useCallActions() {
             void qc.invalidateQueries({ queryKey: outcomeKeys.pending });
             return;
           }
-          openCall(owed);
+          if (callAgent) outcomeGateStore.openBox(owed);
+          else openCall(owed);
           return;
         }
         toast.error(err instanceof ApiError ? err.message : t('ca.call.failed'));
@@ -79,12 +90,14 @@ export function useCallActions() {
     next.mutate(readSkipped(), {
       onSuccess: (res) => {
         if (res.placed && res.callRecordId) {
+          if (callAgent) followCallResult(res.callRecordId);
           openCall(res.callRecordId);
           return;
         }
         if (res.outcomeRequiredCallId) {
           toast.error(res.message ?? '');
           if (outcomeGateStore.get().active) void qc.invalidateQueries({ queryKey: outcomeKeys.pending });
+          else if (callAgent) outcomeGateStore.openBox(res.outcomeRequiredCallId);
           else openCall(res.outcomeRequiredCallId);
           return;
         }

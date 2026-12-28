@@ -127,11 +127,12 @@ export function placesCall(path: string): boolean {
   return CALL_PLACING_PATHS.includes(clean) || CALL_PLACING_PATTERNS.some((re) => re.test(clean));
 }
 function announceCallCreated(method: string, path: string, body: unknown): void {
-  // Only the original three open the Call tab (CallTabRedirect): a WhatsApp, partner-lead or missed-call call keeps its own
-  // screen, where the agent registers the person.
-  if (method !== 'POST' || typeof window === 'undefined' || !CALL_PLACING_PATHS.includes(path.split('?')[0] ?? '')) return;
+  // Every call placed tells the phone its record id. Only the original three may open the Call tab (CallTabRedirect): a
+  // WhatsApp, partner-lead or missed-call call keeps its own screen, where the agent registers the person.
+  if (method !== 'POST' || typeof window === 'undefined' || !placesCall(path)) return;
+  const keepScreen = !CALL_PLACING_PATHS.includes(path.split('?')[0] ?? '');
   const id = (body as { callRecordId?: unknown } | null)?.callRecordId;
-  if (typeof id === 'string') window.dispatchEvent(new CustomEvent(CALL_CREATED_EVENT, { detail: { callRecordId: id } }));
+  if (typeof id === 'string') window.dispatchEvent(new CustomEvent(CALL_CREATED_EVENT, { detail: { callRecordId: id, ...(keepScreen ? { keepScreen } : {}) } }));
 }
 /** Sent when an agent's outcome for a call is saved (the call's note screen, or the reply to an offer made on the call): the call's id. The phone bar's "Call ended · Save outcome" ends with it. */
 export const CALL_OUTCOME_SAVED_EVENT = 'laboura:call-outcome-saved';

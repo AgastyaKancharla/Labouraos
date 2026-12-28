@@ -16,6 +16,7 @@ import { usePhone } from '../../../phone/PhoneProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { OTHER_TRADE } from '../_registration/options';
 import { CallBackDialog } from './CallBackDialog';
+import { outcomeGateStore } from '../../../phone/outcomeOwed';
 import { outcomeOwedBy } from '../_lib/useCallActions';
 import { callbackLeadsApi, prepareCallbackResume, tenDigits, useCallbackLeads, useInvalidateCallbackLeads, workLine, type CallbackLead } from './api';
 
@@ -43,7 +44,7 @@ export function CallbackLeadsSection() {
     toast.error(isApiError(e) ? e.message : fallback);
     // 21 Dec 2026: blocked because the last answered call has no outcome: open that call's outcome box.
     const owed = outcomeOwedBy(e);
-    if (owed) navigate(to('CA05-OnCall', { id: owed }));
+    if (owed) outcomeGateStore.openBox(owed);
   };
 
   /** The Call tab's dial: a number on a record is called through that record, any other as a new number. */
