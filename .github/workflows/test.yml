@@ -105,8 +105,8 @@ jobs:
 
       # The backend suite is one long process (jest --runInBand) and runs out of
       # memory on CI ("heap out of memory", exit 134), even with a bigger heap.
-      # So run it in shards, one after another, each in a fresh process (6 since
-      # 21 Dec 2026: with 4, a shard again reached the 4 GB heap). Tests
+      # So run it in shards, one after another, each in a fresh process (8 since
+      # 28 Dec 2026: with 4, and later with 6, a shard reached the 4 GB heap). Tests
       # still run one at a time (they share one database, which is reset between
       # shards), the full suite still runs, and memory is given back between shards.
       - name: Run tests
