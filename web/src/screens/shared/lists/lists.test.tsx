@@ -81,6 +81,13 @@ function show(el: React.ReactElement, portal: 'ceo' | 'call-agent', path: string
 const parts = (id: string) => [...screen.getByTestId(id).querySelectorAll('[data-part="total"] b')].reduce((sum, b) => sum + Number(b.textContent), 0);
 
 describe('Job Seekers and Businesses lists (28 Dec)', () => {
+  it('the number cards do not use the global "tile" class (design.css makes it a 34px icon box)', async () => {
+    mock(false);
+    show(<MyBusinesses />, 'call-agent', '/call-agent/my/businesses');
+    expect(await screen.findByTestId('tile-steps')).not.toHaveClass('tile');
+    expect(screen.getByTestId('tile-money')).not.toHaveClass('tile');
+  });
+
   it('job seeker tiles: the parts of every tile add up to its total', async () => {
     mock(true);
     show(<CeoJobSeekers />, 'ceo', '/ceo/job-seekers');

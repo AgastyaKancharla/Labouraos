@@ -126,7 +126,7 @@ export function SortSelect({ value, onChange, options }: { value: string; onChan
 
 export function Tile({ title, big, sub, children, check, testId }: { title: string; big: ReactNode; sub: string; children: ReactNode; check: string; testId: string }) {
   return (
-    <section className="c tile" aria-label={title} data-testid={testId}>
+    <section className="c" aria-label={title} data-testid={testId}>
       <h2 className="t">{title}</h2>
       <div className="big" data-testid={`${testId}-big`}>{big}</div>
       <div className="s">{sub}</div>
