@@ -102,6 +102,7 @@ import { CustomerAppModule } from './modules/customer-app/customer-app.module';
 import { CustomerNotificationModule } from './modules/customer-notification/customer-notification.module';
 import { SignupTrackerModule } from './modules/signup-tracker/signup-tracker.module';
 import { APP_GUARD } from '@nestjs/core';
+import { JobSeekerListModule } from './modules/job-seeker-list/job-seeker-list.module';
 import { PlainQueryGuard } from './common/http/plain-query';
 import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
 
@@ -212,6 +213,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     SignupTrackerModule,
     // After StaffModule on purpose (see HrJoinersModule).
     HrJoinersModule,
+    JobSeekerListModule,
     // Last on purpose: its imports must be scanned where they already were, so route order (staff/sessions before staff/:id) is unchanged.
     ListGraphsModule,
     // After everything else: its sections import other modules, which must be scanned where they already were (route order).
