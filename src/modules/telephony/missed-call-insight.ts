@@ -1,6 +1,7 @@
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
 import { isOfficeOpen, OFFICE_HOURS_TEXT } from '../../common/office-hours';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
 import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { NO_ANSWER_OUTCOMES } from '../call/call-outcomes';
@@ -352,7 +353,7 @@ export class MissedCallInsight {
     const jobSeekerIds = seekers.map((s) => s.id);
     const first99 = jobSeekerIds.length
       ? await this.prisma.payment.findMany({
-          where: { jobSeekerId: { in: jobSeekerIds }, type: 'activation', expectedAmountPaise: 9900, status: { in: ['succeeded', 'completed'] } },
+          where: { jobSeekerId: { in: jobSeekerIds }, type: 'activation', expectedAmountPaise: { in: await firstPaymentPrices(this.prisma) }, status: { in: ['succeeded', 'completed'] } },
           select: { jobSeekerId: true },
         })
       : [];

@@ -1,9 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '../../components/Card';
 import { StatusPill } from '../../components/Badge';
-import { SendLinkButtons } from '../../components/SendLinkButtons';
 import { api } from '../../lib/api/client';
-import { CopyLinkButton } from '../call-agent/_lib/CopyLinkButton';
+import { BusinessPayLinks } from './PayLinks/BusinessPayLinks';
 import { formatDateIST } from '../../lib/format/date';
 
 /** GET /businesses/:id/journey (src/modules/business-journey): where the owner is on his one link. */
@@ -68,16 +67,7 @@ export function BusinessJourneyCard({ businessId }: { businessId: string }) {
         <span>{v.done ? 'Nothing left to send' : linkText}</span>
       </div>
       {v.canResend ? (
-        <div className="reg-links">
-        <SendLinkButtons
-          label={v.linkState === 'not_sent' ? 'Send link' : 'Resend link'}
-          testId="journey-resend"
-          memoryKey={`business-journey:${businessId}`}
-          run={(channel) => api.post(`/businesses/${encodeURIComponent(businessId)}/journey/resend`, { channel })}
-          onSent={() => void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) })}
-        />
-        <CopyLinkButton businessId={businessId} testId="journey-copy-link" />
-        </div>
+        <BusinessPayLinks businessId={businessId} only={['agreement']} onSent={() => void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) })} />
       ) : null}
     </Card>
   );

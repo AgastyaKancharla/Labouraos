@@ -221,6 +221,26 @@ describe('Phase 12 Task 4 — Consent capture page and OTP', () => {
     }));
   });
 
+  it('the newer registration message (with the first name) goes only once it is listed as approved', async () => {
+    const candidateId = await createLeadCandidate();
+    const saved = process.env.WHATSAPP_APPROVED_TEMPLATES;
+    process.env.WHATSAPP_APPROVED_TEMPLATES = 'js_consent_link';
+    try {
+      const { token } = await withIssuedLinkToken(app, () => request(app.getHttpServer())
+        .post('/consent/links')
+        .set('Authorization', `Bearer ${agentToken}`)
+        .send({ jobSeekerId: candidateId })
+        .expect(201));
+      expect(messagingSend).toHaveBeenLastCalledWith(expect.objectContaining({
+        template: 'js_consent_link',
+        variables: { firstName: expect.any(String), token, link: `https://app.laboura.in/p/register/${token}` },
+      }));
+    } finally {
+      if (saved === undefined) delete process.env.WHATSAPP_APPROVED_TEMPLATES;
+      else process.env.WHATSAPP_APPROVED_TEMPLATES = saved;
+    }
+  });
+
   it('full tick-and-submit with OTP verification moves status from lead to consented', async () => {
     const candidateId = await createLeadCandidate();
 

@@ -5,6 +5,7 @@ import { isNewVersionWaiting, subscribeNewVersionWaiting } from '../lib/staleBui
 import { clockText, shownNumberText, type CallContext } from './phone';
 import { EndedCallNotice } from './QuickActions';
 import { PhoneProvider, usePhone, type PhoneEngineFactory } from './PhoneProvider';
+import { testRingtone } from './ringtone';
 
 export type { PhoneEngine, PhoneEngineFactory } from './PhoneProvider';
 
@@ -63,7 +64,14 @@ function PhoneBar() {
       </span>
       <span className="lb-phone__dot" aria-hidden="true" />
       {state.kind === 'connecting' && <span>{t('phone.connecting')}</span>}
-      {state.kind === 'ready' && <span>{t('phone.ready')}</span>}
+      {state.kind === 'ready' && (
+        <>
+          <span>{t('phone.ready')}</span>
+          <button type="button" className="btn bs lb-btn" onClick={testRingtone}>
+            {t('phone.testRing')}
+          </button>
+        </>
+      )}
       {inCall && who && (
         <span className="lb-phone__who" data-testid="phone-who">
           <span aria-label={callContext?.direction === 'inbound' ? t('phone.caller.in') : t('phone.caller.out')}>{callContext?.direction === 'inbound' ? '↙' : '↗'}</span> {who}

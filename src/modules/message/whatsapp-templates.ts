@@ -394,6 +394,39 @@ export const WHATSAPP_TEMPLATES = {
     samples: { month: 'February' },
     notes: 'NEEDS META APPROVAL before it can send. Until it is approved the send is skipped and logged; nothing fails.',
   },
+  // ---- 28 Dec 2026: each money link says what it is for. Sent once listed in WHATSAPP_APPROVED_TEMPLATES (template-approval.ts) ----
+  js_pay_first: {
+    name: 'js_pay_first',
+    label: 'First payment link',
+    text: 'Hi {{firstName}}, here is your own Laboura registration link with the first payment of Rs {{amount}}: {{link}} It is only for you and continues from the step you stopped at.',
+    variables: ['firstName', 'amount', 'link'],
+  },
+  js_pay_full: {
+    name: 'js_pay_full',
+    label: 'Full registration fee link',
+    text: 'Hi {{firstName}}, your Laboura registration is waiting for the payment of Rs {{amount}}. Complete it here: {{link}} This link is only for you.',
+    notes: 'Reworded on 28 Dec 2026: Meta wanted to class the first wording as Marketing.',
+    variables: ['firstName', 'amount', 'link'],
+  },
+  js_pay_balance: {
+    name: 'js_pay_balance',
+    label: 'Registration balance link',
+    text: 'Hi {{firstName}}, your job is final. Please pay the remaining Rs {{amount}} of your Laboura registration fee here: {{link}} This link is only for you.',
+    variables: ['firstName', 'amount', 'link'],
+  },
+  biz_pay_link: {
+    name: 'biz_pay_link',
+    label: 'Business payment link',
+    text: 'Laboura payment request for {{businessName}}: Rs {{amount}} for {{whatFor}}. Pay safely by UPI here: {{link}} Pay only through this link.',
+    variables: ['businessName', 'amount', 'whatFor', 'link'],
+    samples: { whatFor: 'your first hire' },
+  },
+  js_consent_link: {
+    name: 'js_consent_link',
+    label: 'Registration link with name (optional)',
+    text: 'Hi {{firstName}}, here is your own Laboura registration link: {{link}} It is only for you and continues from the step you stopped at.',
+    variables: ['firstName', 'link'],
+  },
   // ==== Builder A (25 Nov, Master Guide rev 211): job seeker order Consent → Selfie → Payment → ID check ====
   // Sent by src/modules/job-seeker/job-seeker-flow.service.ts with sendPreferWhatsApp (WhatsApp first, SMS
   // backup). None starts or ends with a variable. registration_done is no longer sent to job seekers

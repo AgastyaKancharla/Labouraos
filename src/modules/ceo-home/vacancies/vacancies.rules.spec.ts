@@ -1,11 +1,12 @@
 import { RECEIVED_PAYMENT_STATUSES } from '../../growth/growth.constants';
+import { SEEDED_PRICING_POLICY } from '../../../test-support/seeded-pricing';
 import { homeFees } from './home-fees';
 import { BusinessIn, coverPeople, firstHireOf, Fit, homeVacancies, PaymentIn, Rules, VacancyIn } from './vacancies.rules';
 
 const NOW = new Date('2026-12-28T06:30:00.000Z'); // 12:00 noon IST, 28 Dec
 const at = (day: string) => new Date(`${day}T10:00:00+05:30`);
 const rules: Rules = { refundDays: 15, turnDownLimit: 2, firstHirePaise: 1000, receivedStatuses: RECEIVED_PAYMENT_STATUSES };
-const fees = homeFees({ activationFeePaise: 1000, firstHireFeePaise: 1000, placementFeePercent: 15 });
+const fees = homeFees({ activationFeePaise: 1000, firstPaymentPaise: SEEDED_PRICING_POLICY.firstPaymentPaise, firstHireFeePaise: 1000, placementFeePercent: 15 });
 
 const pay = (over: Partial<PaymentIn> = {}): PaymentIn => ({
   status: 'succeeded', amount: 1000, method: 'upi_direct', confirmedBy: 'finance_manual', createdAt: at('2026-12-22'), paidAt: at('2026-12-22'), confirmedAt: at('2026-12-22'), ...over,

@@ -36,6 +36,7 @@ import {
 } from './bank-feed-provider.interface';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
+import { closeOtherActivationRequests, CLOSED_OTHER_PAID_REASON } from './close-other-requests';
 import { assertIdReadyForPayment, PAYMENT_STOPPED_MESSAGE, stopActivationIfIdGateFails } from '../job-seeker/id-payment-gate';
 import { assertNoOpenBanReview, openBanReview } from '../conduct/permanent-ban.check';
 import { announceUpgradeCancelled, cancelUpgradeInTx, UPGRADE_TO_CANCEL_SELECT, UpgradeToCancel } from '../placement/cancel-upgrade';
@@ -57,6 +58,10 @@ import { markJobSeekerRefunded } from '../job-seeker/job-seeker-refunded';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
 import { loadStandingWithdrawals } from '../consent/consent-withdrawal-state';
 import { PAID_WAITING_ID_REASON, statusAfterPayment } from '../job-seeker/guarantee-start';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { payPageTokenFor, payPageTokenHash } from './pay-page-token';
+import { allowedSeekerKinds, firstHireDuePaise, linkAmounts } from '../finance/credit-suggest';
+import { FIRST_HIRE_PAYMENT_TYPE } from '../first-hire/first-hire.rules';
 import { UPI_UTR_12 } from '../payment-proof/payment-proof.rules';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { JobSeekerFlowEvents } from '../job-seeker/job-seeker-flow-events';
@@ -501,6 +506,10 @@ export class PaymentService {
         subjectType: 'payment', subjectId: paymentId, fromStatus: payment.status, toStatus: 'succeeded',
         changedByStaffId: confirmedByStaffId ?? null, reason: `payment_confirmed_${confirmedBy}`, changedAt: confirmedAt,
       });
+      // Owner, 28 Dec 2026: his Rs 99 and Rs 499 requests can both be open; the one he paid closes the other.
+      const closedRequestIds = payment.type === 'activation' && payment.jobSeekerId
+        ? await closeOtherActivationRequests(tx, { id: paymentId, jobSeekerId: payment.jobSeekerId }, confirmedAt, confirmedByStaffId ?? null)
+        : [];
 
       let updatedSeeker: Awaited<ReturnType<typeof tx.jobSeeker.update>> | null = null;
       // D11 (rev 176): money for a ₹499 that arrives after a permanent ban never reactivates him; the
@@ -609,7 +618,7 @@ export class PaymentService {
       const balanceSeeker = payment.type === BALANCE_PAYMENT_TYPE && payment.jobSeekerId && payment.jobSeeker
         ? { id: payment.jobSeekerId, code: payment.jobSeeker.code, city: payment.jobSeeker.city, status: payment.jobSeeker.status }
         : null;
-      return { alreadyProcessed: false as const, payment, updatedSeeker, placementTransition, bannedActivation, placementNotWaiting, reviewFlagId: reviewActivation?.id ?? null, balanceSeeker };
+      return { alreadyProcessed: false as const, payment, updatedSeeker, placementTransition, bannedActivation, placementNotWaiting, reviewFlagId: reviewActivation?.id ?? null, balanceSeeker, closedRequestIds };
     });
 
     if ('alreadyProcessed' in transition && transition.alreadyProcessed) {
@@ -641,6 +650,13 @@ export class PaymentService {
         },
       });
       return { received: true, confirmed: false, amountMismatch: true, paymentId };
+    }
+    if (transition.closedRequestIds?.length && transition.payment.jobSeeker) {
+      const actorId = await this.fallbackActorId();
+      if (actorId) await this.auditService.log({
+        actorId, action: `payment.${CLOSED_OTHER_PAID_REASON}`, entityType: 'job_seeker', entityCode: transition.payment.jobSeeker.code,
+        before: null, after: { paidPaymentId: paymentId, closedPaymentIds: transition.closedRequestIds }, city: transition.payment.jobSeeker.city,
+      });
     }
     if (transition.placementNotWaiting) {
       await this.flagPaidAfterClosed(paymentId, { confirmedBy, bankUtr: bankUtr ?? null, placementStatus: 'not_awaiting_payment' });
@@ -1502,6 +1518,129 @@ export class PaymentService {
       bankCreditId: credit.id,
       ...(tdsReceivable ? { tdsDeductedPaise: tdsReceivable.amountPaise, tdsReceivableId: tdsReceivable.id } : {}),
     };
+  }
+
+  /**
+   * 28 Dec 2026 (owner): CEO or Finance says a bank credit is this person's payment although no waiting request has its
+   * amount (a ₹99 paid while the open request asks ₹499, or the other way round). Under a lock on the person, the waiting
+   * request of the other amount is closed, one for the credit's own amount is made and confirmed with the credit. The
+   * amount always comes from the credit and must be one the person may still pay (Pricing). Never automatic.
+   */
+  async linkCreditAsOtherAmount(
+    creditId: string,
+    person: { jobSeekerId?: string; businessId?: string },
+    kind: 'first' | 'full' | 'balance' | 'first_hire',
+    actorId: string,
+    reason: string | null,
+    now = new Date(),
+  ) {
+    const credit = await this.prisma.bankCredit.findUnique({ where: { id: creditId } });
+    if (!credit) throw new NotFoundException(`Bank credit '${creditId}' not found`);
+    if (credit.status !== 'unmatched') throw new ConflictException(`This credit is ${credit.status}; only an unmatched credit is linked`);
+    await assertUtrUnused(this.prisma, credit.bankUtr, { bankCreditId: credit.id });
+    const policy = await this.pricingService.current();
+    const code = await this.idService.generateCode('payment');
+    const refuse = () => new ConflictException({ message: 'They cannot pay this now: already paid, or their record takes no payment. Reload and check.', reason: 'not_allowed' });
+
+    const made = await this.prisma.$transaction(async (tx) => {
+      if (person.jobSeekerId) await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "JobSeeker" WHERE "id" = ${person.jobSeekerId} FOR UPDATE`);
+      else await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Business" WHERE "id" = ${person.businessId} FOR UPDATE`);
+      const fresh = await tx.bankCredit.findUnique({ where: { id: credit.id }, select: { status: true } });
+      if (fresh?.status !== 'unmatched') throw new ConflictException('This credit changed meanwhile; reload');
+
+      let type: string;
+      let amountPaise: number | null;
+      let city: string;
+      let personCode: string;
+      let scope: Prisma.PaymentWhereInput;
+      if (person.jobSeekerId) {
+        const seeker = await tx.jobSeeker.findUnique({ where: { id: person.jobSeekerId } });
+        if (!seeker) throw new NotFoundException(`Job seeker '${person.jobSeekerId}' not found`);
+        const payments = await tx.payment.findMany({ where: { jobSeekerId: seeker.id } });
+        const amounts = linkAmounts(policy);
+        if (kind === 'first_hire' || !allowedSeekerKinds(seeker, payments, amounts).includes(kind)) throw refuse();
+        if (kind !== 'balance') await assertIdReadyForPayment(tx, seeker, policy.adultMinimumAge, now);
+        type = kind === 'balance' ? BALANCE_PAYMENT_TYPE : 'activation';
+        amountPaise = amounts[kind];
+        city = seeker.city;
+        personCode = seeker.code;
+        scope = { jobSeekerId: seeker.id, type: { in: ['activation', BALANCE_PAYMENT_TYPE] } };
+      } else {
+        const business = await tx.business.findUnique({ where: { id: person.businessId } });
+        if (!business) throw new NotFoundException(`Business '${person.businessId}' not found`);
+        amountPaise = kind === 'first_hire' ? await firstHireDuePaise(tx, business, policy) : null;
+        if (amountPaise === null) throw refuse();
+        type = FIRST_HIRE_PAYMENT_TYPE;
+        city = business.city;
+        personCode = business.code;
+        scope = { businessId: business.id, type: FIRST_HIRE_PAYMENT_TYPE };
+      }
+      if (credit.amountPaise !== amountPaise) throw new BadRequestException('The bank credit is not this amount');
+
+      const pending = await tx.payment.findMany({ where: { AND: [scope, { status: 'pending' }] }, orderBy: { createdAt: 'desc' } });
+      const reuse = pending.find((p) => p.type === type && p.method === 'upi_direct' && (p.expectedAmountPaise ?? p.amount) === amountPaise);
+      const closed = pending.filter((p) => p.id !== reuse?.id);
+      for (const old of closed) {
+        await tx.payment.update({ where: { id: old.id }, data: { status: 'failed' } });
+        await recordStatusChange(tx, { subjectType: 'payment', subjectId: old.id, fromStatus: 'pending', toStatus: 'failed', changedByStaffId: actorId, reason: 'replaced_on_bank_match' });
+      }
+      let payment = reuse;
+      if (!payment) {
+        const id = randomUUID();
+        payment = await tx.payment.create({
+          data: {
+            id,
+            pageTokenHash: payPageTokenHash(payPageTokenFor(id)),
+            code,
+            city,
+            type,
+            amount: amountPaise,
+            expectedAmountPaise: amountPaise,
+            status: 'pending',
+            method: 'upi_direct',
+            upiReference: `${code}-${randomBytes(4).toString('hex')}`,
+            subjectType: person.jobSeekerId ? 'job_seeker' : 'business',
+            subjectId: (person.jobSeekerId ?? person.businessId)!,
+            jobSeekerId: person.jobSeekerId ?? null,
+            businessId: person.businessId ?? null,
+          },
+        });
+        await recordStatusChange(tx, { subjectType: 'payment', subjectId: id, fromStatus: null, toStatus: 'pending', changedByStaffId: actorId, reason: 'request_made_for_bank_credit' });
+      }
+      return { payment, created: !reuse, closed, amountPaise, personCode, city };
+    });
+
+    try {
+      await this.confirmPaymentWithBankCredit(made.payment.id, credit.id, actorId, undefined, now);
+    } catch (error) {
+      // Nothing was paid with this credit: the requests go back to how they were.
+      await this.prisma.$transaction(async (tx) => {
+        const current = await tx.payment.findUnique({ where: { id: made.payment.id }, select: { status: true } });
+        if (current?.status !== 'pending') return;
+        if (made.created) {
+          await tx.payment.update({ where: { id: made.payment.id }, data: { status: 'failed' } });
+          await recordStatusChange(tx, { subjectType: 'payment', subjectId: made.payment.id, fromStatus: 'pending', toStatus: 'failed', changedByStaffId: actorId, reason: 'bank_match_undone' });
+        }
+        for (const old of made.closed) {
+          await tx.payment.update({ where: { id: old.id }, data: { status: 'pending' } });
+          await recordStatusChange(tx, { subjectType: 'payment', subjectId: old.id, fromStatus: 'failed', toStatus: 'pending', changedByStaffId: actorId, reason: 'bank_match_undone' });
+        }
+      });
+      throw error;
+    }
+
+    await this.auditService.log({
+      actorId,
+      action: 'bank_credit.linked_other_amount',
+      entityType: 'BankCredit',
+      entityCode: credit.bankUtr,
+      city: made.city,
+      before: { status: 'unmatched', closedRequests: made.closed.map((p) => ({ code: p.code, amountPaise: p.expectedAmountPaise ?? p.amount })) },
+      after: { status: 'matched', paymentCode: made.payment.code, personCode: made.personCode, kind, amountPaise: made.amountPaise },
+      changedFields: ['status', 'matchedPaymentId'],
+      reason,
+    });
+    return { success: true, paymentId: made.payment.id, paymentCode: made.payment.code };
   }
 
   /**

@@ -77,14 +77,14 @@ describe('Job seekers, Businesses, Vacancies and Interviews show the standard ro
     expect(within(await screen.findByTestId('record-panel')).getByRole('link', { name: 'Open full page →' })).toHaveAttribute('href', '/manager/business-page/b1');
   });
 
-  it('Vacancies: the business last call and chat on the card, and a link to the business page', async () => {
+  it('Vacancies (Manager register): the business last call and chat on the card, and a link to the business page', async () => {
     const v = { id: 'v1', code: 'VC-00087', trade: 'Cook', role: 'Cook', headcount: 2, filled: 0, business: { id: 'b1', name: 'Sri Sai Tea Stall', locality: 'JP Nagar' }, area: 'JP Nagar', salaryMinPaise: 1400000, salaryMaxPaise: 1600000, belowLegalMinimum: false, replacement: false, openDays: 3, matches: 4, shown: 1, interviews: 0, status: 'open', lastContact: contact };
-    mockApi({ ...common, 'GET /ceo/vacancies': { rows: [v], total: 1, page: 1, pageSize: 25, summary: {}, whyOpen: { shortTrades: [], slowOwners: [], slowOwnerCount: 0 }, timeToFillByTrade: [], facets: { trades: [], areas: [] } } });
-    signInAs('ceo');
-    renderScreen(<VacanciesList />, { portal: 'ceo', path: '/ceo/vacancies', now: NOW });
+    mockApi({ ...common, 'GET /manager/vacancies': { rows: [v], total: 1, page: 1, pageSize: 25, summary: {}, whyOpen: { shortTrades: [], slowOwners: [], slowOwnerCount: 0 }, timeToFillByTrade: [], facets: { trades: [], areas: [] } } });
+    signInAs('manager');
+    renderScreen(<VacanciesList />, { portal: 'manager', path: '/manager/vacancies', now: NOW });
     const [card] = await screen.findAllByTestId('record-card');
     expect(card).toHaveTextContent('Last call: Today 11:10 AM');
-    expect(within(card!).getByTestId('vacancy-business-link')).toHaveAttribute('href', '/ceo/business-page/b1');
+    expect(within(card!).getByTestId('vacancy-business-link')).toHaveAttribute('href', '/manager/business-page/b1');
   });
 
   it('Interviews: the candidate cell carries the last call and chat, and still links to the person page', async () => {

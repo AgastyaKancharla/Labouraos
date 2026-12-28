@@ -37,15 +37,30 @@ const board = (over: Partial<VacancyBoard> = {}): VacancyBoard => ({
   ...over,
 });
 
-describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
+const teamLead = { portal: 'team-lead' as const, path: '/team-lead/vacancies/open' };
+
+/** The call agent's page lists the jobs of the board; its "Open" shows the same panel. */
+const row = (id: string, code: string, trade: string) => ({
+  id, code, trade, status: 'open', business: { id: `b-${id}`, code: 'BZ-00021', name: 'Sri Sai Hotel' }, area: 'Jayanagar',
+  salaryMinPaise: 1500000, salaryMaxPaise: 1800000, salaryPeriod: 'monthly', headcount: 3, filled: 0, plan: 'starter', signed: true,
+  canBook: 'can_book_now', step: 'call_people', money: { kind: 'covered', words: 'Covered', refundDate: null }, ourPeople: 1,
+  ourPeoplePaid: 0, addedAt: '2026-12-17T06:00:00Z', addedBy: null, daysOpen: 1, distanceKm: null, distanceApprox: false,
+});
+const lists = {
+  'GET /areas': { areas: [] },
+  'GET /lists/vacancies': {
+    items: [row('v1', 'VC-00011', 'Cook'), row('v2', 'VC-00012', 'Helper')], count: 2, total: 2, peopleWanted: 6,
+    facets: { trades: [], areas: [] }, applied: { near: null, nearKnown: true, payAtLeast: null, forJobSeeker: null },
+  },
+};
+
+describe('Vacancy board (Team Lead, unchanged on 28 Dec 2026) and the job panel the call agent opens', () => {
   it('shows each open vacancy as a card: trade, area, salary, places left, shift, business and whether profiles can be sent', async () => {
     mockApi({ 'GET /call-work/vacancies': board() });
-    signInAs('call_agent');
-    renderScreen(<Vacancies />, path);
+    signInAs('team_lead');
+    renderScreen(<Vacancies />, teamLead);
     const cards = await screen.findAllByTestId('vb-card');
     expect(cards).toHaveLength(2);
-    // Call agents get the board only: no "Every vacancy (register)" register tab (20 Dec 2026).
-    expect(screen.queryByRole('navigation', { name: 'Vacancies' })).toBeNull();
     const first = within(cards[0]!);
     expect(first.getByText('Cook')).toBeInTheDocument();
     expect(first.getByText('Jayanagar · PIN 560041')).toBeInTheDocument();
@@ -65,15 +80,15 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
 
   it('owner, 19 Dec 2026: a vacancy saved on a call (before quick onboarding) shows as "Saved on a call"', async () => {
     mockApi({ 'GET /call-work/vacancies': board({ total: 1, rows: [vacancy({ savedOnCall: true, profiles: { canSend: false, blockedReason: 'not_verified', agreementSigned: false, firstHire: 'not_needed' } })] }) });
-    signInAs('call_agent');
-    renderScreen(<Vacancies />, path);
+    signInAs('team_lead');
+    renderScreen(<Vacancies />, teamLead);
     expect(await screen.findByTestId('vb-saved-on-call')).toHaveTextContent('Saved on a call — not open for matching yet');
   });
 
   it('sends the trade, area, search text and "ready" filters to the server', async () => {
     const api = mockApi({ 'GET /call-work/vacancies': board() });
-    signInAs('call_agent');
-    renderScreen(<Vacancies />, path);
+    signInAs('team_lead');
+    renderScreen(<Vacancies />, teamLead);
     await screen.findAllByTestId('vb-card');
     const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText('Trade'), 'Cook');
@@ -88,17 +103,17 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
 
   it('says so when nothing matches the filters', async () => {
     mockApi({ 'GET /call-work/vacancies': board({ total: 0, rows: [] }) });
-    signInAs('call_agent');
-    renderScreen(<Vacancies />, path);
+    signInAs('team_lead');
+    renderScreen(<Vacancies />, teamLead);
     expect(await screen.findByText('No open vacancy right now.')).toBeInTheDocument();
   });
 
   it('opens a vacancy in a panel and books it for the job seeker named in the link', async () => {
-    mockApi({ 'GET /call-work/vacancies': board() });
+    mockApi({ ...lists, 'GET /call-work/vacancies': board() });
     signInAs('call_agent');
     renderScreen(<Vacancies />, { ...path, path: '/call-agent/vacancies?person=JS-00007' });
     const user = userEvent.setup();
-    await user.click((await screen.findAllByTestId('vb-card'))[0]!);
+    await user.click((await screen.findAllByRole('button', { name: 'Open' }))[0]!);
     const panel = await screen.findByTestId('vb-panel');
     expect(within(panel).getByText('Sri Sai Hotel')).toBeInTheDocument();
     expect(within(panel).getByText('2 of 3 left')).toBeInTheDocument();
@@ -112,26 +127,26 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
   });
 
   it('does not offer booking where profiles cannot be sent yet, nor to a matchmaker', async () => {
-    mockApi({ 'GET /call-work/vacancies': board() });
+    mockApi({ ...lists, 'GET /call-work/vacancies': board() });
     signInAs('call_agent');
     const { unmount } = renderScreen(<Vacancies />, path);
     const user = userEvent.setup();
-    await user.click((await screen.findAllByTestId('vb-card'))[1]!);
+    await user.click((await screen.findAllByRole('button', { name: 'Open' }))[1]!);
     const panel = await screen.findByTestId('vb-panel');
     expect(within(panel).getByText(/no interview can be booked/)).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Book interview' })).toBeDisabled();
     unmount();
 
-    mockApi({ 'GET /call-work/vacancies': board({ lane: 'matchmaker' }) });
+    mockApi({ ...lists, 'GET /call-work/vacancies': board({ lane: 'matchmaker' }) });
     renderScreen(<Vacancies />, path);
-    await user.click((await screen.findAllByTestId('vb-card'))[0]!);
+    await user.click((await screen.findAllByRole('button', { name: 'Open' }))[0]!);
     const mmPanel = await screen.findByTestId('vb-panel');
     expect(within(mmPanel).queryByRole('button', { name: 'Book interview' })).toBeNull();
     expect(within(mmPanel).getByText('Booking is done by the job seeker team.')).toBeInTheDocument();
   });
 
-  it('is the "To fill now" tab of Vacancies in the Team Lead, Manager and CEO portals (20 Dec 2026): links to their vacancy and business pages, no booking', async () => {
-    for (const [role, portal, root] of [['team_lead', 'team-lead', '/team-lead'], ['manager', 'manager', '/manager'], ['ceo', 'ceo', '/ceo']] as const) {
+  it('is the "To fill now" tab of Vacancies in the Team Lead and Manager portals (20 Dec 2026): links to their vacancy and business pages, no booking', async () => {
+    for (const [role, portal, root] of [['team_lead', 'team-lead', '/team-lead'], ['manager', 'manager', '/manager']] as const) {
       mockApi({ 'GET /call-work/vacancies': board() });
       signInAs(role);
       const { unmount } = renderScreen(<Vacancies />, { portal, path: `${root}/vacancies/open` });
@@ -148,9 +163,9 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
   });
 
   it('owner, 20 Dec 2026: each card shows what has happened on it (fit · shown · interviews · filled)', async () => {
-    signInAs('call_agent');
+    signInAs('team_lead');
     mockApi({ 'GET /call-work/vacancies': board({ rows: [vacancy({ progress: { fit: 5, shown: 2, interviews: 1, filled: 0 } }), vacancy({ id: 'v2', code: 'VC-00012' })] }) });
-    renderScreen(<Vacancies />, path);
+    renderScreen(<Vacancies />, teamLead);
     const lines = await screen.findAllByTestId('vb-progress');
     expect(lines).toHaveLength(1);
     expect(lines[0]).toHaveTextContent('5 fit · 2 shown · 1 interview · 0 of 3 filled');
@@ -159,11 +174,11 @@ describe('Vacancies tab (call agent console, 18 Dec 2026)', () => {
   it('owner, 20 Dec 2026: a call agent changes a vacancy on the call; the owner must confirm again', async () => {
     signInAs('call_agent');
     const api = mockApi({
-      'GET /call-work/vacancies': board(),
+      ...lists, 'GET /call-work/vacancies': board(),
       'PATCH /vacancies/v1': { id: 'v1', headcount: 4, ownerMustConfirmAgain: true },
     });
     renderScreen(<Vacancies />, path);
-    await userEvent.click((await screen.findAllByTestId('vb-card'))[0]!);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Open' }))[0]!);
     await userEvent.click(await screen.findByRole('button', { name: 'Change this vacancy' }));
     const form = screen.getByTestId('vb-edit');
     const openings = within(form).getByLabelText('Openings');
