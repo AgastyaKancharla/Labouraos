@@ -63,6 +63,12 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/vacancy-marks/vacancy-marks.e2e.spec.ts',
     proof: '// vacancy mark undo: a Team Lead of another team is 404, another agent is 403',
   },
+  // ---------------------------------------------------------------- Vacancies pages (28 Dec 2026)
+  'VacancyListController.interest': {
+    reason: "Only the CEO and call agents are admitted, and both work city-wide (AGENTS.md §7: call agents read all vacancies). The record is written by VacancyMarksService.record, which checks the actor's scope; Team Lead, Manager, field agent and Finance are refused.",
+    test: 'modules/vacancy-list/vacancy-list.e2e.spec.ts',
+    proof: '// vacancy interest route: every other role is 403',
+  },
   // ---------------------------------------------------------------- Karnataka PIN codes (19 Dec 2026)
   'ScreensCallRegistrationController.pincode': {
     reason: 'The parameter is a PIN code, not a record: the answer is the India Post directory (district and centre), the same for every caller, with no personal data.',
