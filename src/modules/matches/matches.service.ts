@@ -458,7 +458,7 @@ export class MatchesService {
         where: { AND: seekerWhere },
         select: {
           id: true, code: true, name: true, status: true, minSalary: true, maxSalary: true, salaryPeriod: true, guaranteeFloorPaise: true,
-          latitude: true, longitude: true, travelDistanceKm: true, preferredLocalities: true, pincode: true, locality: true, dateOfBirth: true, gender: true,
+          latitude: true, longitude: true, travelDistanceKm: true, preferredLocalities: true, preferredAreaKm: true, anywhereInCity: true, city: true, pincode: true, locality: true, dateOfBirth: true, gender: true,
           shiftPreference: true, drivingLicenceType: true, certificates: true, createdAt: true, willingToRelocate: true, needsAccommodation: true,
           trades: { select: { trade: true, isPrimary: true, yearsExperience: true } },
           languages: { select: { language: true, speaks: true } },
@@ -475,7 +475,7 @@ export class MatchesService {
           salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, latitude: true, longitude: true, locality: true,
           ageMin: true, ageMax: true, genderRequirement: true, languagesRequired: true, licencesRequired: true,
           shift: true, shiftStartTime: true, shiftEndTime: true, extras: true,
-          weeklyOff: true, workingHours: true, experienceRequiredYears: true, interviewType: true, confirmedAt: true,
+          weeklyOff: true, workingHours: true, experienceRequiredYears: true, interviewType: true, confirmedAt: true, city: true,
           business: {
             select: {
               id: true, code: true, name: true, pincode: true, locality: true, accountAgentId: true, leadCreatedByStaffId: true,
@@ -507,9 +507,9 @@ export class MatchesService {
     );
     const seekers: Seeker[] = seekerRows
       .filter((s) => !blocked.has(s.id))
-      .map(({ interviews, placements, identityVerifications, preferredLocalities, ...s }) => ({
+      .map(({ interviews, placements, identityVerifications, preferredLocalities, preferredAreaKm, ...s }) => ({
         ...s,
-        preferredAreas: preferredCentresOf(preferredLocalities, areaCentres),
+        preferredAreas: preferredCentresOf(preferredLocalities, areaCentres, preferredAreaKm),
         idVerified: identityVerifications.length > 0,
         liveOffers: interviews.filter((i) => i.status === 'offered' || i.status === 'confirmed').length,
         rejectedByBusinessIds: [...interviews.filter((i) => i.result === 'not_selected').map((i) => i.businessId), ...placements.map((p) => p.businessId)],

@@ -117,6 +117,8 @@ import {
 } from '../../common/phone/indian-mobile';
 import { loadStandingWithdrawals } from '../consent/consent-withdrawal-state';
 import { normalisePreferredAreas } from './preferred-areas';
+import { cleanPreferredAreaKm } from '../vacancy/travel-distance';
+import { normaliseJobNeeds } from './job-needs';
 
 const ALLOWED_JOB_SEEKER_UPDATE_FIELDS = new Set([
   'name',
@@ -135,6 +137,9 @@ const ALLOWED_JOB_SEEKER_UPDATE_FIELDS = new Set([
   'longitude',
   'travelDistanceKm',
   'preferredLocalities',
+  'preferredAreaKm',
+  'anywhereInCity',
+  'jobNeeds',
   'willingToRelocate',
   'needsAccommodation',
   'salaryPeriod',
@@ -1867,6 +1872,17 @@ export class JobSeekerService {
     // Owner, 21 Dec 2026: up to 3 preferred work areas, saved under their names in our Area list.
     if ('preferredLocalities' in filteredDto) {
       filteredDto.preferredLocalities = await normalisePreferredAreas(this.prisma, filteredDto.preferredLocalities);
+    }
+    // Owner, 28 Dec 2026: per-place km, "anywhere in the city" and what he needs from the job.
+    if ('anywhereInCity' in filteredDto && typeof filteredDto.anywhereInCity !== 'boolean') {
+      throw new BadRequestException('anywhereInCity must be true or false');
+    }
+    if ('jobNeeds' in filteredDto) filteredDto.jobNeeds = normaliseJobNeeds(filteredDto.jobNeeds);
+    if ('preferredAreaKm' in filteredDto) {
+      const places = (filteredDto.preferredLocalities as string[] | undefined)
+        ?? (await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId }, select: { preferredLocalities: true } }))?.preferredLocalities
+        ?? [];
+      filteredDto.preferredAreaKm = cleanPreferredAreaKm(filteredDto.preferredAreaKm, places);
     }
     // Numbers are compared and saved as +91 and 10 digits, so "9876543210" for a
     // saved "+919876543210" is no change (and needs no OTP).

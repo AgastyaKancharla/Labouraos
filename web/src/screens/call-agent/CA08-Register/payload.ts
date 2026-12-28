@@ -27,6 +27,10 @@ export interface JobSeekerForm {
   place: PlaceState;
   travelKm: string;
   preferredAreas: string[];
+  /** Owner, 28 Dec 2026: each work place's own km (none = the home km), "anywhere in the city", and what he needs. */
+  preferredAreaKm: Record<string, number>;
+  anywhere: boolean;
+  jobNeeds: string[];
   relocate: boolean;
   accommodation: boolean;
   trades: TradeRow[];
@@ -61,6 +65,9 @@ export const EMPTY_FORM: JobSeekerForm = {
   place: { area: '', pincode: '', latitude: null, longitude: null },
   travelKm: '',
   preferredAreas: [],
+  preferredAreaKm: {},
+  anywhere: false,
+  jobNeeds: [],
   relocate: false,
   accommodation: false,
   trades: [{ trade: '', other: '', years: '' }],
@@ -165,6 +172,15 @@ export function profileBody(form: JobSeekerForm): Record<string, unknown> | null
   if (!form.whatsappSame && form.whatsapp) body.whatsappPhone = form.whatsapp;
   else if (form.whatsappSame) body.whatsappPhone = form.mobile;
   if (form.preferredAreas.length) body.preferredLocalities = form.preferredAreas.slice(0, MAX_PREFERRED_AREAS);
+  const places = form.preferredAreas.slice(0, MAX_PREFERRED_AREAS);
+  const areaKm = Object.fromEntries(Object.entries(form.preferredAreaKm ?? {}).filter(([name]) => places.includes(name)));
+  if (Object.keys(areaKm).length) body.preferredAreaKm = areaKm;
+  if (form.anywhere) body.anywhereInCity = true;
+  // "Stay / bed" is the existing needsAccommodation tick; it is listed with the other needs too.
+  const needs = [...(form.accommodation ? ['accommodation'] : []), ...(form.jobNeeds ?? [])];
+  if (needs.length) body.jobNeeds = needs;
+  if (form.ownVehicle) body.ownVehicle = true;
+  if (form.smartphone) body.hasSmartphone = true;
   if (form.relocate) body.willingToRelocate = true;
   if (form.accommodation) body.needsAccommodation = true;
   if (form.workingNow) body.currentlyWorking = form.workingNow === 'yes';
@@ -172,9 +188,8 @@ export function profileBody(form: JobSeekerForm): Record<string, unknown> | null
   if (form.lastRole) body.lastRole = form.lastRole;
   if (form.lastSalaryPaise) body[form.workingNow === 'yes' ? 'currentSalaryPaise' : 'lastSalaryPaise'] = form.lastSalaryPaise;
   // 29 Nov (owner): the highest qualification is no longer asked.
-  // 22 Nov: the licence only for a driver; the "Has" ticks (own vehicle, police verification,
-  // smartphone) are no longer asked, so nothing is sent for them (the columns stay, nullable).
-  if (form.licence && hasDriverTrade(form)) body.drivingLicenceType = form.licence;
-  if (Object.keys(body).length === 0) return null;
+  // 28 Dec 2026 (owner): "He has" asks the licence of anyone, not only drivers.
+  if (form.licence) body.drivingLicenceType = form.licence;
+if (Object.keys(body).length === 0) return null;
   return { ...body, reason: 'Filled on the registration form' };
 }
