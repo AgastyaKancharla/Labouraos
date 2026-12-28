@@ -20,7 +20,7 @@ declare module 'piopiyjs' {
     transfer(target: string): void;
     merge(): void;
     cancel(): void;
-    getCallId?(): string;
+    getCallId?(): string | false;
     on(event: string, handler: (data: { code?: number; status?: string; state?: string }) => void): void;
     removeAllListeners?(event?: string): void;
   }
