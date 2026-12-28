@@ -1,6 +1,4 @@
-import { istDateKey } from '../../../lib/format/date';
-
-/** The fields the grouping needs from a row of GET /call-tab/recent. */
+/** The fields the grouping needs from a row of the call log. */
 export interface GroupableCall {
   id: string;
   at: string;
@@ -12,9 +10,7 @@ export interface GroupableCall {
 
 export interface CallGroup<T extends GroupableCall> {
   key: string;
-  /** IST day of the calls in the group (one group never spans two days). */
-  day: string;
-  /** Newest first; calls[0] is the one the row shows. */
+  /** Every call with this person in the log, newest first. */
   calls: T[];
 }
 
@@ -30,24 +26,16 @@ export function callerKey(r: GroupableCall): string {
 }
 
 /**
- * Owner, 20 Dec 2026: like a phone's call log, every call with the same person on the same day is ONE row with a count
- * ("Ravi (4)"); pressing it lists each call (missed, received, dialled), its time, length and recording. The row sits
- * where the person's newest call is. `rows` must be newest first (as the server sends them).
+ * Owner, 28 Dec 2026: one line per person (their record, else their number), like a phone book; the line's dropdown is the
+ * whole history with them. Lines come in the order of each person's newest call.
  */
 export function groupCalls<T extends GroupableCall>(rows: T[]): CallGroup<T>[] {
-  const groups: CallGroup<T>[] = [];
-  const byKey = new Map<string, CallGroup<T>>();
-  for (const r of rows) {
-    const day = istDateKey(r.at);
-    const key = `${day}|${callerKey(r)}`;
-    const found = byKey.get(key);
-    if (found) {
-      found.calls.push(r);
-      continue;
-    }
-    const group: CallGroup<T> = { key, day, calls: [r] };
-    byKey.set(key, group);
-    groups.push(group);
+  const groups = new Map<string, CallGroup<T>>();
+  for (const r of [...rows].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
+    const key = callerKey(r);
+    const found = groups.get(key);
+    if (found) found.calls.push(r);
+    else groups.set(key, { key, calls: [r] });
   }
-  return groups;
+  return [...groups.values()];
 }
