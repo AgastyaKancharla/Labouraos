@@ -132,14 +132,14 @@ jobs:
           TELEPHONY_WEBHOOK_SECRET: "ci_telephony_webhook_secret_32_characters"
           MESSAGE_WEBHOOK_SECRET: "ci_message_webhook_secret_32_characters"
         run: |
-          for shard in 1 2 3 4 5 6; do
-            echo "::group::backend tests, shard $shard of 6"
+          for shard in 1 2 3 4 5 6 7 8; do
+            echo "::group::backend tests, shard $shard of 8"
             if [ "$shard" != "1" ]; then
               # The tests expect an empty database (the full run starts on one),
               # so give each later shard a fresh one.
               npx prisma migrate reset --force --skip-seed --skip-generate || exit 1
             fi
-            npx jest --runInBand --shard=$shard/6 || exit 1
+            npx jest --runInBand --shard=$shard/8 || exit 1
             echo "::endgroup::"
           done
 
