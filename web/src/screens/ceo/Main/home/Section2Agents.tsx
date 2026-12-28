@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { agentsWords as w } from '../../../../i18n/homeTeam';
 import { api } from '../../../../lib/api/client';
 import { formatDateTimeIST } from '../../../../lib/format/date';
+import { LIVE_REFRESH } from '../../../../lib/liveRefresh';
 import type { Period } from '../../../../lib/period';
 import { count, sumLine } from './format';
 import { CheckLine, HomeSection, periodDaysLabel, ScrollBox } from './HomeShell';
+import { SwitchedOff } from './SwitchedOff';
 import { Loaded } from './Loaded';
 import type { HomeSectionProps } from './types';
 import { HOME_QUERY_KEY, useHomeQuery } from './useHomeQuery';
@@ -24,6 +26,8 @@ export interface AgentsAnswer {
   liveRingsSince?: string | null;
   rows: (Numbers & { staffId: string; code: string; name: string; loggedIn: boolean; worked: boolean })[];
   total: Numbers;
+  /** Switched-off logins with work in these days: no row, counted in the Total. */
+  switchedOff?: string[];
 }
 interface Open {
   staffId?: string;
@@ -123,6 +127,7 @@ function List({ open, period, onClose }: { open: Open; period: Period; onClose: 
   const query = useQuery({
     queryKey: [HOME_QUERY_KEY, 'agents-list', open.cell, open.staffId ?? '', period.from, period.to],
     queryFn: () => api.get<{ count: number; rows: { code: string | null; name: string | null; last4: string | null; at: string }[] }>('/ceo/home/agents/list', { query: { cell: open.cell, staffId: open.staffId, from: period.from, to: period.to } }),
+    ...LIVE_REFRESH,
   });
   return (
     <div className="h-panel" data-testid="agents-list">
@@ -152,7 +157,7 @@ function List({ open, period, onClose }: { open: Open; period: Period; onClose: 
 }
 
 export function Section2Agents({ period }: HomeSectionProps) {
-  const query = useHomeQuery<AgentsAnswer>('agents', period);
+  const query = useHomeQuery<AgentsAnswer>('agents', period, true);
   const [open, setOpen] = useState<Open | null>(null);
   return (
     <HomeSection n={2} title={w.title} description={`${periodDaysLabel(period)} · ${w.perAgent}`}>
@@ -160,7 +165,7 @@ export function Section2Agents({ period }: HomeSectionProps) {
         {(data) => (
           <div className="h-card">
             <b style={{ fontSize: 16 }}>{w.header(data.loggedIn, data.worked)}</b>
-            {data.rows.length === 0 ? (
+            {data.rows.length === 0 && !data.switchedOff?.length ? (
               <span className="h-sub">{w.none}</span>
             ) : (
               <ScrollBox height={420} label={w.title} testId="agents-scroll">
@@ -205,6 +210,7 @@ export function Section2Agents({ period }: HomeSectionProps) {
                 </table>
               </ScrollBox>
             )}
+            <SwitchedOff names={data.switchedOff} period={period} testId="agents-off" />
             {data.rows.length > 0 && (
               <>
                 <CheckLine testId="agents-check">

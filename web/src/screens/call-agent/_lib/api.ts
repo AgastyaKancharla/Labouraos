@@ -2,6 +2,7 @@ import type { PartlyVerified } from '../../shared/PartlyVerifiedBox';
 import './console.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
+import { LIVE_REFRESH } from '../../../lib/liveRefresh';
 
 /**
  * Data for the call agent console's daily-work screens. Everything comes
@@ -410,7 +411,7 @@ export const callWorkKeys = {
 };
 
 export function useHome() {
-  return useQuery({ queryKey: callWorkKeys.home, queryFn: () => api.get<HomeData>('/call-work/home'), refetchInterval: 60_000 });
+  return useQuery({ queryKey: callWorkKeys.home, queryFn: () => api.get<HomeData>('/call-work/home'), ...LIVE_REFRESH });
 }
 
 export function useProfile(ref: string) {
