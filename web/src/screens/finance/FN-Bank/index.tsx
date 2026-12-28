@@ -16,6 +16,7 @@ import { FilterPanel, SearchField, SelectFilter, useDebounced } from '../../ceo/
 import { FormAction, maxChars, Note } from '../_kit/kit';
 import { AddFromStatement, UploadStatement, SetAside } from '../_kit/statement';
 import { CorrectCredit, VoidCredit } from '../_kit/creditFix';
+import { ProbablyCountedLink, type ProbablyCounted } from '../_kit/probablyCounted';
 import '../_kit/fin.css';
 
 /**
@@ -34,6 +35,8 @@ interface Line {
   status: string;
   reference: string | null;
   source: string;
+  /** 28 Dec 2026: an unknown line that is probably money already counted (paid outside the app). */
+  probablyCounted?: ProbablyCounted;
 }
 interface Day {
   day: string;
@@ -267,6 +270,7 @@ export default function Bank() {
         return (
           <>
             <StatusPill tone={st.tone}>{st.text}</StatusPill>
+            {l.status === 'unknown' && l.probablyCounted && <ProbablyCountedLink creditId={l.id.replace(/^bc-/, '')} amountPaise={l.amountPaise} p={l.probablyCounted} />}
             {l.status === 'unknown' && (
               <span className="fin-row-actions">
                 <ButtonLink size="compact" to={`${to('FN-Match')}?credit=${encodeURIComponent(l.id.replace(/^bc-/, ''))}`}>
