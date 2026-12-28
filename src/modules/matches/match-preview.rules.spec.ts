@@ -45,7 +45,7 @@ describe('match preview rules', () => {
     expect(previewFit(seeker(far), vacancy(near), policy, NOW, trades)).toBeNull();
     const fit = previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy(near), policy, NOW, trades)!;
     expect(fit.distanceFromArea).toBe('Banashankari');
-    expect(fit.why.find((w) => w.includes('km'))).toMatch(/km from Banashankari \(preferred\)$/);
+    expect(fit.why.find((w) => w.includes('km'))).toMatch(/km from Banashankari \(work place\)$/);
     expect(fit.distanceKm).toBeLessThan(1);
     expect(previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy({ latitude: 13.3, longitude: 77.2 }), policy, NOW, trades)).toBeNull();
     // An area with no centre never counts; no preferred areas is the old result (home, no area named).
