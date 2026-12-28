@@ -140,6 +140,8 @@ type CandidateMatch = {
   daysLeft?: number | null;
   matchReasons: string[];
   salaryWarning?: 'below_minimum_ask_him';
+  /** Set only for a booking where both said yes despite distance or pay. */
+  gap?: { kmOverLimit: number; payGapPaise: number };
   photoStoragePath: string | null;
   card: {
     firstName: string;
@@ -395,7 +397,7 @@ export class MatchingService {
    * registered (owner decision, 14 Nov; OwnTeam). Everyone else, and the
    * internal callers that pass no viewer, see the city-wide pool.
    */
-  async match(vacancyId: string, options: { page: number; viewer?: { id: string; role: string }; allowPaidNotFieldChecked?: boolean; allowConsentedId?: string }) {
+  async match(vacancyId: string, options: { page: number; viewer?: { id: string; role: string }; allowPaidNotFieldChecked?: boolean; allowConsentedId?: string; bothSaidYesId?: string }) {
     if (!Number.isInteger(options.page) || options.page < 1) {
       throw new BadRequestException('page must be a positive integer');
     }
@@ -451,7 +453,7 @@ export class MatchingService {
     // Owner, 26 Dec 2026: a person taken off THIS vacancy ("not for this job") or "not looking now" is not shown for it.
     const offList = await this.offListFor([vacancy.id], now);
     const pool = (await this.loadCandidatePool(poolWhere)).filter((seeker) => (seeker.status === 'active' || (['consented', 'pending_activation'].includes(seeker.status) && consentOnly.has(seeker.id))) && !offList(vacancy.id, seeker.id));
-    const { matches, nearMisses, leftOut } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now, options.allowPaidNotFieldChecked);
+    const { matches, nearMisses, leftOut } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, pool, policy, weights, now, options.allowPaidNotFieldChecked, options.bothSaidYesId);
 
     // Close to a refund: a priority candidate goes before others with an equal match.
     const byId = new Map(pool.map((seeker) => [seeker.id, seeker]));
@@ -1092,6 +1094,8 @@ export class MatchingService {
     weights: Record<FactorName, number>,
     now: Date,
     allowPaidNotFieldChecked = false,
+    /** Owner, 28 Dec 2026: both said yes for this one person, so distance and pay only warn (booking only). */
+    bothSaidYesId?: string,
   ): { matches: CandidateMatch[]; nearMisses: CandidateMatch[]; leftOut: { no_location: number; no_travel_distance: number; consent_missing: number } } {
     const leftOut = { no_location: 0, no_travel_distance: 0, consent_missing: 0 };
     const matches: CandidateMatch[] = [];
@@ -1108,7 +1112,8 @@ export class MatchingService {
         continue;
       }
       const salarySuitability = this.salarySuitability(seeker, vacancy, policy.salaryDaysPerMonth);
-      if (!salarySuitability || !this.passesBeforeDistanceRules(seeker, vacancy)) continue;
+      const bothYes = seeker.id === bothSaidYesId;
+      if ((!salarySuitability && !bothYes) || !this.passesBeforeDistanceRules(seeker, vacancy)) continue;
       const nearest = reachOf(seeker, vacancy);
       if (nearest === null) {
         leftOut.no_location += 1;
@@ -1119,7 +1124,7 @@ export class MatchingService {
         continue;
       }
       const distanceKm = nearest.distanceKm;
-      if (!nearest.within) continue;
+      if (!nearest.within && !bothYes) continue;
       if (!this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now, allowPaidNotFieldChecked)) continue;
       const match = this.score(
         seeker,
@@ -1131,7 +1136,13 @@ export class MatchingService {
         policy.maxHits,
         now,
       );
-      if (salarySuitability === 'near_miss') {
+      if (bothYes && (!nearest.within || salarySuitability !== 'suitable')) {
+        // passesBeforeDistanceRules has already refused a vacancy with no pay set.
+        const topPaise = monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise!, vacancy.salaryPeriod, policy.salaryDaysPerMonth);
+        const floorPaise = seeker.guaranteeFloorPaise ?? monthlyAmount(seeker.minSalary, seeker.salaryPeriod, policy.salaryDaysPerMonth);
+        const kmOverLimit = nearest.within ? 0 : Math.round((distanceKm - nearest.limitKm!) * 10) / 10;
+        matches.push({ ...match, gap: { kmOverLimit, payGapPaise: Math.max(0, floorPaise - topPaise) } });
+      } else if (salarySuitability === 'near_miss') {
         nearMisses.push({ ...match, salaryWarning: 'below_minimum_ask_him' });
       } else {
         matches.push(match);
