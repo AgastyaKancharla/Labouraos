@@ -326,7 +326,7 @@ describe('MatchingService: the Laboura app lists', () => {
       expect(all.filter((p) => !p.fits).map((p) => p.jobSeekerId)).toEqual(['js-near-miss']);
       expect(page.total).toBe(staff.total + 1);
       expect(page.waiting).toBeNull();
-      expect(Object.keys(page.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'jobSeekerId', 'languages', 'notes', 'shift', 'trade', 'yearsExperience']);
+      expect(Object.keys(page.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'jobSeekerId', 'languages', 'notes', 'shift', 'trade', 'wants', 'yearsExperience']);
       expect(page.people.find((p) => p.jobSeekerId === 'js-1')).toMatchObject({ firstName: 'Ravi', age: 32, trade: 'Electrician', yearsExperience: 4, languages: ['Kannada'], shift: 'day' });
       expect(JSON.stringify(page)).not.toMatch(/Kumar|Devi|00001234|Home Area|photo|score|priority|JS-/);
       expect(photos.signedUrl).not.toHaveBeenCalled();

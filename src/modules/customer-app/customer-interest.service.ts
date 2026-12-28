@@ -170,6 +170,7 @@ export class CustomerInterestService {
         fits: person.fits,
         notes: person.notes,
         availableFrom: person.availableFrom,
+        wants: person.wants,
         interest: interestFor('business', row),
       });
     }
@@ -268,7 +269,7 @@ export class CustomerInterestService {
     const { id } = await this.ensureRow(vacancy, jobSeekerId);
     const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({
       where: { id: jobSeekerId },
-      select: { code: true, assignedStaffId: true, registeredByStaffId: true, phoneVerified: true },
+      select: { code: true, assignedStaffId: true, registeredByStaffId: true, phoneVerified: true, customerProfiles: { where: { status: 'active' }, select: { id: true }, take: 1 } },
     });
     const saved = await this.prisma.$transaction(async (tx) => {
       // The row is locked, so two taps at the same moment (his and theirs) are taken one after the other.
@@ -282,7 +283,18 @@ export class CustomerInterestService {
       } else {
         await tx.matchInterest.update({ where: { id }, data: { businessSaidAt: now, businessAccountId: accountId } });
       }
-      if (state === 'none') return { interest: 'you' as const, isNew: true, taskCode: null };
+      if (state === 'none') {
+        // He gave his permission on our link and has no app: nobody would ever answer. An agent calls him.
+        if (side === 'business' && seeker.customerProfiles?.length === 0) {
+          const task = await openMutualInterestTask(tx, this.ids, {
+            vacancyId: vacancy.id, vacancyCode: vacancy.code, trade: vacancy.tradeSkill, jobSeekerId,
+            assignedStaffId: agentForJobSeeker(seeker, agentForBusiness(vacancy.business, null)), onlyBusiness: true, now,
+          });
+          await tx.matchInterest.update({ where: { id }, data: { followUpTaskId: task.id } });
+          return { interest: 'you' as const, isNew: true, taskCode: task.code };
+        }
+        return { interest: 'you' as const, isNew: true, taskCode: null };
+      }
       if (paidInterviews) {
         await tx.matchInterest.update({ where: { id }, data: { status: 'both_yes' } });
         return { interest: 'both' as const, isNew: true, taskCode: null };

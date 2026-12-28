@@ -38,7 +38,7 @@ const SIGNUP_SOURCES = ['store', 'referral_link', 'ad', 'organic', 'agent_link']
 const JOB_SEEKER_FIELDS = [
   'name', 'messageLanguage', 'bestTimeToCall', 'dateOfBirth', 'gender', 'locality', 'pincode', 'latitude',
   'longitude', 'travelDistanceKm', 'trades', 'availableFrom', 'lookingSince', 'minSalary', 'maxSalary',
-  'salaryPeriod', 'shiftPreference', 'jobType', 'spokenLanguages',
+  'salaryPeriod', 'shiftPreference', 'jobType', 'spokenLanguages', 'wantedExtras',
 ] as const;
 
 /** Fields of the agent's business form a business may send about itself (no visit, selfie or branches). */

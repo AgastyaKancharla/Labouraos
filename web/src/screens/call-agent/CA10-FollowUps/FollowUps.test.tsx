@@ -170,7 +170,7 @@ describe('Both said Interested in the Laboura app', () => {
     mockApi({ 'GET /call-work/follow-ups': { now: NOW.toISOString(), rows: [task] } });
     signInAs('call_agent');
     renderScreen(<FollowUps />, { portal: 'call-agent', path: '/call-agent/follow-ups', now: NOW });
-    expect(await screen.findByText('Green Leaf Café · Both said Interested: call both and fix the interview')).toBeInTheDocument();
+    expect(await screen.findByText('Green Leaf Café · Interested in the app: call and fix the interview')).toBeInTheDocument();
   });
 
   it('the answer screen shows the vacancy and offers only "Interview booked" and "Not going ahead"', async () => {

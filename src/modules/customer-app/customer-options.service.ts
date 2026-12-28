@@ -159,6 +159,8 @@ export class CustomerOptionsService {
         jobTypes: JOB_TYPES,
         salaryPeriods: ['monthly', 'daily'],
         maxTrades: 3,
+        /** What he may ask for besides the pay (`wantedExtras`), the same list as a vacancy's `extras`. */
+        wantedExtras: VACANCY_EXTRAS,
       },
       business: {
         // Households stay hidden in the app until the guide decides (C24).

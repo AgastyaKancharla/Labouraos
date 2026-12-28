@@ -160,7 +160,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       const { service, rows } = setup();
       const answer = await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', '1');
       expect(Object.keys(answer).sort()).toEqual(['page', 'pageSize', 'people', 'total', 'waiting']);
-      expect(Object.keys(answer.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'notes', 'ref', 'shift', 'trade', 'yearsExperience']);
+      expect(Object.keys(answer.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'notes', 'ref', 'shift', 'trade', 'wants', 'yearsExperience']);
       expect(JSON.stringify({ ...answer.people[0], ref: '' })).not.toMatch(/Kumar|js-1|JS-|score/);
       expect(answer.people[0]!.ref).not.toContain('js-1');
       const again = await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', '1');
@@ -245,6 +245,15 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       const { businessSays, notifications } = setup();
       expect(await businessSays()).toEqual({ interest: 'you' });
       expect(notifications.notifySafely).toHaveBeenCalledWith({ jobSeekerId: 'js-1' }, 'interest_from_business', {}, { dedupeKey: 'interest-one:mi-1:job_seeker', data: { vacancyId: 'vac-1' } });
+    });
+
+    it('the business taps a person who has no app: one task for his agent to call him', async () => {
+      const { businessSays, rows, tasks } = setup({ seeker: { customerProfiles: [] } });
+      expect(await businessSays()).toEqual({ interest: 'you' });
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0]).toMatchObject({ kind: 'mutual_interest', assignedStaffId: 'ca-1' });
+      expect(tasks[0]!.notes).toMatch(/does not use the app: call and ask/);
+      expect(rows[0]).toMatchObject({ status: 'open', followUpTaskId: 'task-1' });
     });
 
     it('both: one task for his agent, both told, and saying it again changes nothing', async () => {

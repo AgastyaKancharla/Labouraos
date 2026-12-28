@@ -204,7 +204,7 @@ export function OwnerPhotos({ businessId, businessName }: { businessId: string; 
   const { api: base } = useRecordsPortal();
   const query = useQuery({
     queryKey: [base, 'business', businessId, 'owner-photos'],
-    queryFn: () => api.get<{ selfie: OwnerPhoto; shop: OwnerPhoto; idCard?: { url: string } | null; addressProof?: { url: string } | null }>(`${base}/businesses/${businessId}/owner-photos`),
+    queryFn: () => api.get<{ selfie: OwnerPhoto; shop: OwnerPhoto; proof?: OwnerPhoto | null; idCard?: { url: string } | null; addressProof?: { url: string } | null }>(`${base}/businesses/${businessId}/owner-photos`),
     staleTime: LINK_FRESH_MS,
     refetchInterval: LINK_FRESH_MS,
     refetchIntervalInBackground: false,
@@ -216,6 +216,7 @@ export function OwnerPhotos({ businessId, businessName }: { businessId: string; 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Thumb photo={query.isError ? NO_PHOTO : d?.selfie} alt={`Owner's live selfie, ${businessName}`} size={84} />
         <Thumb photo={query.isError ? NO_PHOTO : d?.shop} alt={`${SHOP_WORD[d?.shop?.kind ?? ''] ?? 'Shop photo'}, ${businessName}`} size={84} />
+        {d?.proof && <Thumb photo={d.proof} alt={`Business proof (${(d.proof.kind ?? '').replace('proof_', '').replace(/_/g, ' ')}), ${businessName}`} size={84} />}
         {d?.idCard && <Thumb photo={asPhoto(d.idCard)} alt={`Owner's ID card (deleted after the check), ${businessName}`} size={84} />}
         {d?.addressProof && <Thumb photo={asPhoto(d.addressProof)} alt={`Address proof (deleted after the check), ${businessName}`} size={84} />}
       </div>

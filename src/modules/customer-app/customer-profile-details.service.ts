@@ -16,6 +16,7 @@ import { ZONE_ADDRESS_FIELDS, zoneForBusiness } from '../trade/minimum-wage';
 import { INDIVIDUAL_ROLES } from '../referral/referral.service';
 import { CustomerDetailChangeService, IdentityField, matchesIdCheck } from './customer-detail-change.service';
 import { normalisePreferredAreas } from '../job-seeker/preferred-areas';
+import { wantedExtrasFrom } from '../vacancy/vacancy.constants';
 import { shopAddressFrom } from '../business/shop-address';
 
 /**
@@ -47,7 +48,7 @@ type Trade = { trade: string; yearsExperience: number };
 
 export const JOB_SEEKER_DETAIL_FIELDS = [
   'name', 'dateOfBirth', 'gender', 'messageLanguage', 'locality', 'pincode', 'latitude', 'longitude', 'travelDistanceKm',
-  'preferredLocalities', 'trades', 'availableFrom', 'minSalary', 'maxSalary', 'salaryPeriod', 'shiftPreference', 'jobType', 'spokenLanguages',
+  'preferredLocalities', 'trades', 'availableFrom', 'minSalary', 'maxSalary', 'salaryPeriod', 'shiftPreference', 'jobType', 'spokenLanguages', 'wantedExtras',
 ] as const;
 const JOB_SEEKER_IDENTITY_FIELDS: IdentityField[] = ['name', 'dateOfBirth', 'gender'];
 const REFERRAL_IDENTITY_FIELDS: IdentityField[] = ['name'];
@@ -244,7 +245,7 @@ export class CustomerProfileDetailsService {
       select: {
         code: true, name: true, dateOfBirth: true, gender: true, messageLanguage: true, locality: true, pincode: true,
         latitude: true, longitude: true, travelDistanceKm: true, preferredLocalities: true, availableFrom: true, minSalary: true, maxSalary: true,
-        salaryPeriod: true, shiftPreference: true, jobType: true, paymentReceivedAt: true,
+        salaryPeriod: true, shiftPreference: true, jobType: true, wantedExtras: true, paymentReceivedAt: true,
         trades: { select: { trade: true, yearsExperience: true, isPrimary: true, createdAt: true } },
         languages: { where: { speaks: true }, select: { language: true, createdAt: true } },
         identityVerifications: { select: { status: true } },
@@ -278,6 +279,7 @@ export class CustomerProfileDetailsService {
         salaryPeriod: row.salaryPeriod,
         shiftPreference: row.shiftPreference,
         jobType: row.jobType,
+        wantedExtras: row.wantedExtras ?? [],
         spokenLanguages: [...row.languages].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((l) => l.language),
       },
       locked,
@@ -494,6 +496,11 @@ export class CustomerProfileDetailsService {
     if (has('salaryPeriod')) v.salaryPeriod = oneOf('salaryPeriod', body.salaryPeriod, ['monthly', 'daily'], true);
     if (has('shiftPreference')) v.shiftPreference = oneOf('shiftPreference', body.shiftPreference, SHIFT_PREFERENCES, true);
     if (has('jobType')) v.jobType = oneOf('jobType', body.jobType, JOB_TYPES, true);
+    if (has('wantedExtras')) {
+      const wants = wantedExtrasFrom(body.wantedExtras);
+      if (!wants) throw invalid('wantedExtras', 'wantedExtras has something that is not one of the choices');
+      v.wantedExtras = wants;
+    }
     if (has('spokenLanguages')) v.spokenLanguages = textList('spokenLanguages', body.spokenLanguages, { min: 1, max: 10 });
     // English only (rev 193): the language is stored as English, so asking for another is no change.
     const wanted = changed.filter((key) => key !== 'messageLanguage' || v.messageLanguage !== current.values.messageLanguage);
@@ -533,6 +540,7 @@ export class CustomerProfileDetailsService {
           salaryPeriod: pick('salaryPeriod', cur.salaryPeriod as string | null),
           shiftPreference: pick('shiftPreference', cur.shiftPreference as string | null),
           jobType: pick('jobType', cur.jobType as string | null),
+          ...(real.includes('wantedExtras') ? { wantedExtras: v.wantedExtras as string[], needsAccommodation: (v.wantedExtras as string[]).includes('accommodation') } : {}),
         },
       });
       if (updated.count !== 1) throw new LockedMeanwhile();

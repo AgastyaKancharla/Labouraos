@@ -73,6 +73,7 @@ type MatchCandidate = {
   preferredAreaCentres?: PreferredAreaCentre[];
   willingToRelocate: boolean | null;
   needsAccommodation: boolean | null;
+  wantedExtras?: string[];
   whatsappPhone: string | null;
   locality: string | null;
   pincode: string | null;
@@ -249,6 +250,8 @@ export interface AppPerson {
   notes: AppNote[];
   /** The day he says he can join (YYYY-MM-DD), or null when he gave none. */
   availableFrom: string | null;
+  /** What he wants besides the pay (VACANCY_EXTRAS). */
+  wants: string[];
 }
 export interface AppPeoplePage {
   page: number;
@@ -262,8 +265,12 @@ export interface AppPeoplePage {
 const FREE_MATCHING_POOL: Prisma.JobSeekerWhereInput = {
   OR: [
     { status: 'active' },
-    { status: { in: [...APP_PREVIEW_SEEKER_STATUSES] }, customerProfiles: { some: { status: 'active' } } },
+    // Everyone who gave the permission to be shown, in the app or on our link (owner, 28 Dec 2026: "we have a lot of
+    // kitchen helpers, why does it not show them?"). appLook() still asks for both permissions of each person.
+    { status: { in: [...APP_PREVIEW_SEEKER_STATUSES] } },
   ],
+  // Someone who asked us to delete the account is shown to nobody while it waits.
+  NOT: { customerProfiles: { some: { status: 'active', account: { status: 'deletion_requested' } } } },
 };
 
 /** The same person without the interviews and offers still running (free matching: they block nothing). Results stay. */
@@ -883,6 +890,7 @@ export class MatchingService {
           fits: look.fits,
           notes: look.notes,
           availableFrom: byId.get(match.jobSeekerId)?.availableFrom?.toISOString().slice(0, 10) ?? null,
+          wants: byId.get(match.jobSeekerId)?.wantedExtras ?? [],
         };
       }),
     };
