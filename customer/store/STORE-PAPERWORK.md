@@ -1,170 +1,175 @@
-# Laboura app: store paperwork (3 December 2026)
+# Laboura app: what to type into Google Play and the App Store (28 December 2026, version 1.3.5)
 
-What to type into Google Play Console and App Store Connect for the Laboura app (`com.laboura.app`). Every answer below was checked against the code on 3 Dec 2026 and updated on 11 Dec 2026 (PIN sign-in, company details, wording). If the app changes (a new permission, an analytics tool, ads), these answers must change too.
+The two reviewer numbers and their PINs are never written here: this repository is public.
 
-Publish only after everything works end to end (Agastya, 3 Dec).
+# D. Text to paste
 
----
-
-## 1. Links to give both stores
+## D1. Links
 
 | Field | Value |
 | --- | --- |
 | Privacy policy | https://www.laboura.in/privacy |
-| Account deletion (Google Play asks for this) | https://www.laboura.in/delete-account |
-| Website | https://www.laboura.in |
-| Support email | hello@laboura.com |
+| Account deletion | https://www.laboura.in/delete-account |
+| Website / support | https://www.laboura.in · hello@laboura.com · 080 4831 8000 |
 
-Both pages go live when the website PR (AgastyaKancharla/Laboura-websute #1) is merged.
+## D2. Google Play: Data safety
 
----
+- Collects or shares required user data types: **Yes**
+- All data encrypted in transit: **Yes** (the live address is https; no plain http address was found in the app code)
+- Account creation: **phone number + one-time code + PIN** (choose "Username and other authentication")
+- Users can ask for deletion: **Yes**, in the app and at the link above
+- Independent security review: **No**
 
-## 2. Sign-in for the reviewers (App access / Sign-in information)
+| Type | Collected | Shared | Needed? | Purpose |
+| --- | --- | --- | --- | --- |
+| Name | Yes | Yes: a job seeker's first name, then full name once an interview is fixed; the shop's contact name | Required | App functionality, Account management |
+| Email | Yes (business billing email) | No | Optional | App functionality |
+| User IDs (Laboura ID) | Yes | No | Required | Account management |
+| Address | Yes (area, PIN code, shop address) | Yes: shop address, to a job seeker with a fixed interview | Required | App functionality |
+| Phone number | Yes (also a number typed before sign-up is finished; also a person a partner refers) | No | Required | Account management, App functionality, Fraud prevention, Analytics |
+| Other personal info (date of birth, gender, work, experience, languages, pay wanted, result and last 4 digits of the ID check, business numbers) | Yes | Yes: age, work, experience, languages, distance, pay wanted | Required | App functionality, Fraud prevention |
+| User payment info (UPI ID or bank account for refunds and rewards; UPI reference number) | Yes | No | Optional | App functionality, Fraud prevention |
+| Purchase history | Yes | No | Optional | App functionality, Fraud prevention |
+| Approximate location | Yes | No | Optional | App functionality |
+| Precise location | Yes | Yes: the shop's map pin, to a job seeker with a fixed interview | Optional | App functionality, Fraud prevention |
+| Photos (selfie, ID card photo, shop photo, business paper) | Yes | Yes: the selfie may be shown to a matched business | Required | App functionality, Fraud prevention |
+| Other in-app messages (chat with our team) | Yes | No | Optional | App functionality |
+| App interactions (first open, last open, sign-up step reached) | **Yes** | No | Required | **Analytics**, App functionality |
+| Device or other IDs (app installation ID, notification address) | Yes | No | Required | App functionality, Fraud prevention, Analytics |
 
-The app signs in with a mobile number and a 4-digit PIN the person sets on first sign-in (owner decision, 10 Dec 2026: no WhatsApp code until Meta approves the code template; the server setting `CUSTOMER_SIGNIN_MODE` switches between `pin` and `otp`). Give the reviewers a number that already has a PIN, so they sign in exactly like a returning user:
+Not collected by the app: contacts, calendar, SMS, call log, audio, videos, files, web browsing, health, race, religion, political views, sexual orientation, advertising ID, crash logs (no crash or analytics SDK is in `package.json`).
 
-1. Keep one spare SIM number only for this (not a customer's, not staff's, not one of the numbers used for real testing).
-2. Before submitting, sign in once on the live app with that number and set a 4-digit PIN that is not an easy pattern (not 1234, 0000, 1111). If the app is ever switched back to codes (`CUSTOMER_SIGNIN_MODE=otp`), set `STORE_REVIEW_PHONE` and `STORE_REVIEW_CODE` (6 digits, not an easy pattern) on the live server instead.
-3. In **Google Play → App content → App access**: "All or some functionality is restricted", then add instructions:
-   > Sign in with mobile number `<number>`. When asked for the PIN, type `<PIN>`. Then pick "Find a job", "Hire staff" or "Refer and earn" to see each part of the app.
-4. In **App Store Connect → App Review Information → Sign-in required**: user name = the number, password = the PIN, and the same note.
-5. After the review is approved, change that number's PIN (or ask a CEO, Manager or Team Lead to reset it).
+"Shared" is answered on the cautious side. Hosting, WhatsApp, calling, maps and notification companies act for us as service providers.
+If the assistant switch is ever turned **on**: Anthropic receives the question, first name and progress, after the person says yes. Update the policy first (Part E, P9).
 
-Records the reviewers create are real records on the live server. Tell the team to leave anything under that number alone (no calls, no visits).
+## D3. Google Play: other App content answers
 
----
+| Item | Answer |
+| --- | --- |
+| Ads | No |
+| App access | Restricted. Use D5 |
+| Target audience | 18 and over only |
+| Content rating | Category "All other app types". Violence, sex, bad language, drugs, gambling: No. Users interact or exchange content: **Yes** (businesses post jobs that job seekers read; people write to our team). Shares users' location with other users: **Yes** if the form counts a shop's pin shown to a job seeker with a fixed interview; no live location is ever shared. Digital purchases: No |
+| Financial features | None of the listed features (no loans, wallet, banking, insurance, trading) |
+| Health / News / Government | No. The app reads the QR code on an Aadhaar card but is **not** a government app and not linked to UIDAI |
+| AI-generated content | Assistant is off in this release. If turned on: text only, asked for first, labelled "Assistant (computer)", with "Report this answer" |
+| Category | Business |
 
-## 3. Google Play: Data safety form
+## D4. Google Play: precise location declaration
 
-**Does your app collect or share any of the required user data types?** Yes
-**Is all of the user data collected by your app encrypted in transit?** Yes (HTTPS only)
-**Do you provide a way for users to request that their data is deleted?** Yes: in the app (Profile → Privacy → Delete my account) and at https://www.laboura.in/delete-account
-**Account creation method:** username and other authentication (mobile number + a PIN the person sets). No Google or Apple sign-in.
+Google's page says the declaration is available from December 2026 and compliance is mandatory from 27 January 2027 for all apps asking for precise location. The app targets API 36, so the new Android location button is not available to it yet; that rule applies from API 37. Fill the form anyway.
 
-### Data types
+**Features:** location tagging (shop photo); one-time address picker.
 
-| Category | Data type | Collected | Shared | Required? | Why |
-| --- | --- | --- | --- | --- | --- |
-| Personal info | Name | Yes | Yes (a job seeker's first name is shown to matched businesses) | Required | App functionality, Account management |
-| Personal info | Email address | Yes (a business's billing email) | No | Optional | App functionality (invoices) |
-| Personal info | User IDs | Yes (Laboura ID such as JS-00012) | No | Required | Account management |
-| Personal info | Address | Yes (area, pincode; a business's shop address) | No | Required | App functionality |
-| Personal info | Phone number | Yes | No (businesses never get it) | Required | Account management, App functionality, Fraud prevention |
-| Personal info | Other info | Yes (date of birth, gender, skills, experience, salary wanted) | Yes (age and experience shown to matched businesses) | Required | App functionality |
-| Financial info | User payment info | Yes (UPI ID or bank account for refunds and rewards, kept encrypted) | No | Optional | App functionality (refunds, payouts) |
-| Financial info | Purchase history | Yes (the ₹499 and fee payments) | No | Required | App functionality, Fraud prevention, Compliance |
-| Location | Precise location | Yes, only when the person taps to place home or shop on the map, and with the shop photo | No | Optional | App functionality, Fraud prevention (checking the shop is real) |
-| Photos and videos | Photos | Yes (live selfie, live photo of an ID card, shop photo) | Yes (a job seeker's photo is shown to matched businesses) | Required | App functionality, Fraud prevention (ID check) |
-| Device or other IDs | Device or other IDs | Yes (an installation ID and the notification address) | No | Required | App functionality (notifications), Fraud prevention (sign-in limits) |
+**Why precise location:**
+> A business owner takes a photo of the shop inside the app. When the owner sends it, the app reads the phone's position once and our server compares it with the shop the owner picked on the map, to see that the photo was taken there (within about 200 metres). Approximate location can be off by more than a kilometre, so it cannot show this. The app also reads the position once when a person taps "Use my location" to fill in their area or place their shop on the map; they can type the area or move the pin instead.
 
-**Not collected:** email for job seekers and partners, race and ethnicity, political or religious beliefs, sexual orientation, health, messages, audio, files and documents (the e-Aadhaar PDF is read on the phone; only the QR text is sent), calendar, contacts, app activity, web browsing, crash logs, diagnostics, approximate location.
+**Why coarse location or the location button is not enough:**
+> Approximate location is enough for a person's home area and the app works with it. It is not enough to confirm the shop photo. This version targets Android 16 (API 36), where the location button is not available to us. We will move the one-time uses to it when we target Android 17. Location is read only while the app is open and only after a tap. It is never read in the background, and never used for advertising or analytics.
 
-**Processed ephemerally?** No.
 
-Notes:
-- The Aadhaar check reads the Secure QR; the server keeps only the result, name, date of birth, gender, area, pincode and a reference (last 4 digits + time). This is covered by "Other info" and "Name" above.
-- WhatsApp and notification companies (Meta, Google, Apple, Expo) and our hosting act for us. Google treats these as service providers, so they are not "Shared".
-- There are **no ads** and **no analytics or tracking tools** in the app (the "Ad space" box shows only in the test app).
+## D5. Review notes (both stores)
 
----
+Google: App content → App access. Apple: App Review Information; user name = the number, password = the PIN.
 
-## 4. Google Play: other App content answers
+> **What Laboura is.** Laboura is a staffing service in India run by LABOURA PRIVATE LIMITED (CIN U78100KA2026PTC232414). Local businesses post jobs. Job seekers say which ones interest them. When both say yes, the business offers times and an interview takes place in person at the shop. Our own team supports both sides by phone and chat.
+>
+> **Sign in.** The app needs an Indian mobile number. Please use these:
+> Job seeker: number `<NUMBER 1>`, PIN `<PIN 1>`
+> Business: number `<NUMBER 2>`, PIN `<PIN 2>`
+> Choose a language → "I already have an account · Log in" → number → PIN. If a code is asked, type `<CODE>`; no message is sent to these numbers.
+> These two accounts are test accounts. They see only each other, never a real person or shop.
+>
+> **Business (number 2).** See the vacancy, tap Interested on the person shown, open Interviews, offer a time and choose a plan. On the payment page do not pay: type any 12 digits as the UPI reference number and send. For these accounts only, that opens the next page. No money moves.
+> **Job seeker (number 1).** See the job, tap Interested, pick the offered time, and confirm the interview in the same way.
+> **Referral partner.** With number 1, open Me and sign up as a partner too. A partner gets a link to share, and a reward when a person they referred joins a job.
+>
+> **Payment.** The fees pay for a real-world service: our team arranges an in-person interview at a real business. Nothing digital is sold and no app feature is opened by paying. Joining, looking at jobs or people and tapping Interested are free. A job seeker pays ₹499 once, when an interview is waiting; it covers up to 3 interviews. A business pays ₹499 for one interview, or 15% of one month's salary with replacement. Payment goes from the person's own UPI app to our company's bank account. Apple: guideline 3.1.3(e). Google: physical services under the Payments policy.
+>
+> **ID check.** Real job seekers show an Indian government ID before an interview is fixed: the app reads the QR code on their Aadhaar card, or takes a photo of a PAN card, driving licence or voter ID. Aadhaar is optional. Because you do not have an Indian ID, this step is skipped for the test accounts. A screen recording of it is here: `<VIDEO LINK>`.
+>
+> **Permissions.** Camera: selfie, reading the ID, photo of another ID, photo of the shop or a business paper. Location: once, to fill in an area, place a shop on the map, or confirm a shop photo; typing the area also works. Notifications: interviews, payments and replies from our team; optional. The gallery, microphone and background location are never used.
+>
+> **Delete account.** Me (or Account) → Delete my account. It asks for the PIN and deletes at once when nothing is pending. If a payment, interview or vacancy is open, the app names it and offers to send the request to our team. Please leave this test until last.
+>
+> **Chat.** Contact → Start a chat reaches our own staff only. Users cannot message each other. The computer assistant is off in this version.
+>
+> Contact for the review: `<NAME>`, `<PHONE>`, hello@laboura.com.
+
+## D6. Apple: App Privacy labels
+
+Tracking: **No**. All types below: linked to the user.
+
+| Apple type | What | Purpose |
+| --- | --- | --- |
+| Name, Phone Number, Email Address, Physical Address | As in D2 | App Functionality (phone number: also Analytics) |
+| Payment Info | UPI ID or bank account for refunds and rewards | App Functionality |
+| Purchase History | Fees paid | App Functionality |
+| Precise Location, Coarse Location | Shop pin and photo, home area | App Functionality |
+| Photos or Videos | Selfie, ID card, shop, business paper | App Functionality |
+| Customer Support | Chat and call-back requests | App Functionality |
+| Other User Content | Vacancy text | App Functionality |
+| User ID, Device ID | Laboura ID, installation ID, notification address | App Functionality |
+| **Product Interaction** | First open, last open, sign-up step | **Analytics** |
+| Other Data Types | Date of birth, gender, work, experience, languages, pay wanted, ID check result and last 4 digits | App Functionality |
+
+## D7. Apple: age rating
 
 | Question | Answer |
 | --- | --- |
-| Ads | No, the app does not contain ads |
-| Target audience | 18 and over only (Laboura registers no one under 18) |
-| Content rating questionnaire | Category "All other app types". No violence, sexual content, bad language, drugs, gambling or user-to-user chat. Shares the user's location with others: No. Digital purchases: No (the ₹499 and fees pay for a real-world staffing service, through the person's own UPI app, so Google Play billing does not apply) |
-| News app | No |
-| Government app | No |
-| Financial features | None (no loans, banking, crypto or trading) |
-| Health | No |
-| COVID-19 | No |
-| Data safety | Section 3 |
-| Sensitive permissions | None. The app asks only for camera, location while in use, and notifications. It blocks gallery, microphone and background location |
+| Violence, sexual content, language, drugs, gambling, horror, contests, medical | None / No |
+| Unrestricted web access | No |
+| Advertising | No |
+| User-generated content | **Yes** (vacancies written by businesses) |
+| Messaging and chat | **Yes** if the form counts chat with company staff; users cannot message each other |
+| Shared Location (new, due 12 Jan 2027) | **No**, a judgement: only a shop's fixed address is shown, never a person's live position |
+| Dating and Relationships (new, due 12 Jan 2027) | **No** |
+| Age override | Choose **18+**, because Laboura registers adults only |
 
----
+Exact question wording in App Store Connect: UNVERIFIED.
 
-## 5. App Store: App Privacy labels
+## D8. Store listing
 
-"Data linked to the user", none of it used for tracking:
-
-| Apple category | Types | Purposes |
-| --- | --- | --- |
-| Contact info | Name, Phone number, Email address (businesses only), Physical address (area, pincode, shop address) | App functionality |
-| Financial info | Payment info (UPI ID or bank account) | App functionality |
-| Location | Precise location | App functionality |
-| User content | Photos | App functionality |
-| Identifiers | User ID, Device ID | App functionality |
-| Purchases | Purchase history | App functionality |
-| Other data | Date of birth, gender, skills, experience, salary wanted | App functionality |
-
-**Tracking:** No. **Data used to track you:** none.
-
-Other App Store points:
-- Account deletion is inside the app (guideline 5.1.1(v)): Profile → Privacy → Delete my account.
-- Payments are for a real-world service and go through the person's UPI app, so in-app purchase does not apply (guideline 3.1.3(e)).
-- No third-party sign-in, so Sign in with Apple is not required.
-- Encryption: `ITSAppUsesNonExemptEncryption` is already `false` in the app.
-
----
-
-## 6. Store listing text
-
-**App name (30):** Laboura: Jobs & Verified Staff
-
-**Short description (Play, 80):** Verified jobs near home, and ID-checked staff for your business. In 8 states.
-
-**App Store subtitle (30):** Verified jobs and staff
-
-**Category:** Business. **Tags / keywords:** jobs, staff, hiring, India, verified, cook, helper, delivery, security guard, housekeeping
+**Name (Google and Apple, 30 max):** `Laboura: Jobs and Staff`
+**Google short description (80 max):** `Find work near home, or find staff for your shop. Interviews arranged for you.`
+**Apple subtitle (30 max):** `Local work and local hiring`
+**Category:** Business
+**Apple keywords:** `jobs,staff,hiring,cook,helper,delivery,driver,security,housekeeping,interview,work,shop`
 
 **Full description:**
 
-> Laboura connects people looking for work with businesses that need staff, now in 8 states across India. Everyone is checked, and the result is guaranteed on both sides.
+> Laboura connects people who want work with local businesses that need staff, and arranges the interview between them.
 >
-> FIND A JOB
-> • Register in minutes: your work, your area, the shift and salary you want.
-> • Check your ID from your Aadhaar QR code. We never keep your Aadhaar number.
-> • Pay ₹499 and get a suitable job offer within 30 days, or your ₹499 back.
-> • Offers are interviews at real, checked businesses near you, matching your trade, salary, shift and travel distance.
-> • Your phone number is never shown to businesses.
+> LOOKING FOR WORK
+> • Join free. Say what work you do, where you live, and the shift and pay you want.
+> • Look at jobs that suit you and tap Interested. This is free.
+> • When a business is interested too, it offers interview times and you pick one.
+> • You pay ₹499 once, GST included, only when an interview is waiting for you. It covers up to 3 interviews.
+> • If you go to your interviews and no business selects you within 30 days of paying, you can ask for your ₹499 back.
+> • The business decides whom to hire. Laboura does not promise a job.
 >
-> HIRE STAFF
-> • Tell us who you need: cook, helper, sales staff, delivery, housekeeping, security and more.
-> • Every candidate is ID-checked, with a photo and experience.
-> • As per company policy, your first hire is ₹499. If nobody is selected within 15 days, you get it back.
-> • Or choose 15% of the first month's salary with the guarantee: free replacements, up to 2 times, if they leave within 60 days.
-> • See shortlisted candidates and interview times, and give the result in the app.
+> LOOKING FOR STAFF
+> • Post what you need: cook, helper, sales, delivery, housekeeping, security and more.
+> • See people who suit your vacancy and tap Interested. This is free.
+> • A job seeker's government ID is checked before an interview is fixed.
+> • Pay for a position only after you and a person both say yes: ₹499 for one interview, or 15% of one month's salary with replacement. You see the full amount before you pay.
 >
-> REFER AND EARN
-> • Send people looking for work to Laboura with your own link or QR code.
-> • Earn ₹150 when someone you send joins a job, paid to your UPI.
+> REFER SOMEONE
+> • Share your link. When a person you referred joins a job, you can earn a reward. The terms are in the app.
 >
-> SAFE BY DESIGN
-> • Sign in with your mobile number and your own PIN.
-> • Your UPI or bank details are kept encrypted and shown only masked.
-> • No ads. We never sell your data.
-> • Delete your account any time from the app.
+> YOUR PRIVACY
+> • The app does not show your phone number to the other side.
+> • Aadhaar is your choice. You can use a PAN card, driving licence or voter ID. We never keep your full Aadhaar number.
+> • No ads. We do not sell your data.
+> • You can delete your account in the app.
 >
-> Laboura is for adults (18+). Questions? hello@laboura.com
+> Payments pay for our staffing service and are made from your own UPI app. Laboura is a private company. It is not a government service and is not linked to UIDAI.
+>
+> For adults aged 18 and over. The app works in English, Hindi, Kannada, Telugu, Tamil and Malayalam.
+> LABOURA PRIVATE LIMITED, Bengaluru · hello@laboura.com
 
-Check before publishing: the amounts (₹499, 15%, 60 days, 2 replacements, 15 days, ₹150, 30 days) must match CEO → Pricing on the live server.
+Before publishing check that ₹499, 15%, 30 days and 3 interviews match CEO → Pricing on the live server (UNVERIFIED here). LAWYER: the refund line.
 
----
+**What's new (first version):** `First release.`
 
-## Company details (11 Dec 2026)
-
-The store listings and the app show the registered company: **LABOURA PRIVATE LIMITED**, CIN **U78100KA2026PTC232414**. The app reads them from the server (CEO → Settings → Company first, then the settings `COMPANY_LEGAL_NAME`, `COMPANY_CIN`, `COMPANY_ADDRESS`, `COMPANY_GSTIN`). Still to fill: the registered office address and the Grievance Officer (`GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, optional `GRIEVANCE_OFFICER_PHONE`), shown on Privacy and Help. Google Play's developer contact and address should match.
-
----
-
-## 7. Images (in `customer/store/`)
-
-| File | Use |
-| --- | --- |
-| `phone-1.jpg` … `phone-6.jpg` | Phone screenshots, 1080 × 1920 (Play: 2–8; App Store: use these for the 6.7" set after resizing to 1290 × 2796 if asked) |
-| `feature-graphic.png` | Play feature graphic, 1024 × 500 |
-| `icon-512.png` | Play app icon, 512 × 512 (just the logo, no tagline) |
-
-**Outdated (11 Dec 2026):** all six phone screenshots and the feature graphic show the app before the 7 Dec redesign, and the feature graphic says "in Bengaluru". `make-store-images.py` rebuilds them only from frames recorded in an earlier session (`/tmp/demo/...`, no longer available), so new frames must be captured from the current app first (one per caption: welcome, job seeker Home, ID check, business first hire, hiring, refer and earn), then the script run again. Its feature-graphic line now says "now in 8 states across India". The screenshots show test data (Ravi Kumar, Ravi Tiffins, Manju), which is fine for a listing.
+**Pictures (new, 28 Dec 2026):** `phone-1.jpg` to `phone-6.jpg` and `feature-graphic.png` for Google, `iphone/` for Apple; made with `make-store-images.py`, all names made up.

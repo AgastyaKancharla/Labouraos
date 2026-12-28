@@ -1,59 +1,57 @@
-import sys
-sys.path.insert(0,'/tmp/demo/js')
+"""make-store-images.py PAGES OUT : store pictures from page pictures of the example-data build (390 px wide pages at 3x)."""
+import os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-import engine
-SORA800, PLEX500 = engine.SORA800, engine.PLEX500
-W,H=1080,1920
-NAVY=(8,30,84); BLUE=(0,85,192)
-def bg():
-    im=Image.new('RGB',(W,H)); d=ImageDraw.Draw(im)
-    for y in range(H):
-        t=y/H; d.line([(0,y),(W,y)],fill=tuple(int(NAVY[i]*(1-t)+BLUE[i]*t) for i in range(3)))
-    return im
-def rounded(im,r):
-    m=Image.new('L',im.size,0); ImageDraw.Draw(m).rounded_rectangle([0,0,im.size[0]-1,im.size[1]-1],r,fill=255); return m
-def shot(src,title,sub,out):
-    im=bg(); d=ImageDraw.Draw(im)
-    f1=ImageFont.truetype(SORA800,70); f2=ImageFont.truetype(PLEX500,38)
-    y=110
-    fr=ImageFont.truetype(engine.PLEX700,70)
-    for line in title.split('\n'):
-        runs=[(ch, fr if ch=='₹' else f1) for ch in line]
-        w=sum(d.textlength(c,font=f) for c,f in runs); x0=(W-w)/2
-        for c,f in runs:
-            d.text((x0,y+72),c,font=f,fill='white',anchor='ls'); x0+=d.textlength(c,font=f)
-        y+=86
-    y+=8
-    w=d.textlength(sub,font=f2); d.text(((W-w)/2,y),sub,font=f2,fill=(252,206,0))
-    top=y+80
-    ph=Image.open(src).convert('RGB')
-    h=H-top-70; w=int(ph.width*h/ph.height)
-    ph=ph.resize((w,h),Image.LANCZOS)
-    x=(W-w)//2
-    sh=Image.new('RGBA',(w+80,h+80),(0,0,0,0)); ImageDraw.Draw(sh).rounded_rectangle([40,50,w+40,h+40],46,fill=(0,0,0,120)); sh=sh.filter(ImageFilter.GaussianBlur(22))
-    im.paste(sh,(x-40,top-40),sh)
-    frame=Image.new('RGB',(w+24,h+24),(255,255,255)); im.paste(frame,(x-12,top-12),rounded(frame,52))
-    im.paste(ph,(x,top),rounded(ph,42))
-    im.save(out,quality=92)
-shots=[
- ('/tmp/demo/frames/f002.jpg','Jobs and staff,\nchecked and near you','Find a job · Hire staff · Refer and earn'),
- ('/tmp/demo/frames/f018.jpg','A suitable job offer\nin 30 days','Or your ₹499 back'),
- ('/tmp/demo/frames/f022.jpg','Your ID checked\nin seconds','From your Aadhaar QR. We never keep the number'),
- ('/tmp/demo/biz/f021.jpg','Your first hire\nis ₹499','Or 15% with free replacements'),
- ('/tmp/demo/biz/f026.jpg','Checked candidates,\ninterviews booked','Give the result in the app'),
- ('/tmp/demo/ref/f022.jpg','Refer and earn\n₹150','When the person you send joins a job'),
+SRC, OUT = sys.argv[1], sys.argv[2]
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+FONTS = os.path.join(ROOT, 'node_modules/@expo-google-fonts')
+SORA = os.path.join(FONTS, 'sora/800ExtraBold/Sora_800ExtraBold.ttf')
+PLEX = os.path.join(FONTS, 'ibm-plex-sans/500Medium/IBMPlexSans_500Medium.ttf')
+NAVY, BLUE = (8, 30, 84), (0, 85, 192)
+SIZES = {'google': (1080, 1920), 'iphone': (1320, 2868)}
+SHOTS = [
+    ('job_d1home', 'Jobs near\nyour home', 'Free to join and look around'),
+    ('job_d3job', 'See the pay\nand timing first', 'Tap Interested. It is free'),
+    ('job_e5interview', 'Your interview,\nplace and time', 'When both sides say yes'),
+    ('biz_c1people', 'People who suit\nyour vacancy', 'Looking is free'),
+    ('biz_d3person', 'Both say yes,\nthen you meet', 'Phone numbers are not shown'),
+    ('job_a1welcome', 'In your\nlanguage', 'English, Hindi, Kannada, Telugu, Tamil, Malayalam'),
 ]
-for i,(s,t,u) in enumerate(shots,1): shot(s,t,u,f'/tmp/store/phone-{i}.jpg')
-# feature graphic 1024x500
-fg=Image.new('RGB',(1024,500)); d=ImageDraw.Draw(fg)
-for x in range(1024):
-    t=x/1024; d.line([(x,0),(x,500)],fill=tuple(int(NAVY[i]*(1-t)+BLUE[i]*t) for i in range(3)))
-icon=Image.open('/home/claude/labouraos/customer/assets/icon.png').convert('RGB').resize((300,300),Image.LANCZOS)
-fg.paste(icon,(70,100),rounded(icon,66))
-wm=Image.open('/home/claude/labouraos/customer/assets/wordmark.png').convert('RGBA')
-ww=520; wm=wm.resize((ww,int(wm.height*ww/wm.width)),Image.LANCZOS)
-fg.paste(wm,(430,150),wm)
-f=ImageFont.truetype(PLEX500,34)
-d.text((434,150+wm.height+30),'Verified jobs and staff, now in 8 states across India',font=f,fill='white')
-fg.save('/tmp/store/feature-graphic.png')
-print('ok', Image.open('/tmp/store/phone-1.jpg').size, wm.size)
+
+def fade(w, h, across=False):
+    im = Image.new('RGB', (w, h)); d = ImageDraw.Draw(im); n = w if across else h
+    for i in range(n):
+        c = tuple(int(NAVY[k] + (BLUE[k] - NAVY[k]) * i / n) for k in range(3))
+        d.line([(i, 0), (i, h)] if across else [(0, i), (w, i)], fill=c)
+    return im
+
+def mask(size, r):
+    m = Image.new('L', size, 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, size[0] - 1, size[1] - 1], r, fill=255); return m
+
+def page(name, W, H, title, sub, path):
+    im = fade(W, H); d = ImageDraw.Draw(im); k = W / 1080
+    y = int(96 * k * (1 if H / W < 2 else 1.7))
+    big, small = ImageFont.truetype(SORA, int(74 * k)), ImageFont.truetype(PLEX, int(40 * k))
+    for line in title.split('\n'):
+        d.text((W / 2, y), line, font=big, fill='white', anchor='mt'); y += int(92 * k)
+    d.text((W / 2, y + int(14 * k)), sub, font=small, fill=(252, 206, 0), anchor='mt'); top = y + int(104 * k)
+    ph = Image.open(os.path.join(SRC, name + '.png')).convert('RGB')
+    w = int(W * .80); ph = ph.resize((w, int(ph.height * w / ph.width)), Image.LANCZOS)
+    h = H - top
+    screen = Image.new('RGB', (w, h), (238, 243, 252)); screen.paste(ph, (0, 0))
+    x, r, b = (W - w) // 2, int(46 * k), int(12 * k)
+    shade = Image.new('RGBA', im.size, (0, 0, 0, 0)); ImageDraw.Draw(shade).rounded_rectangle([x - b, top, x + w + b, H + 200], r, fill=(0, 0, 0, 120))
+    im.paste((0, 0, 0), (0, 0), shade.filter(ImageFilter.GaussianBlur(int(22 * k))).split()[3])
+    frame = Image.new('RGB', (w + 2 * b, h + 200), 'white'); im.paste(frame, (x - b, top - b), mask(frame.size, r + b))
+    tall = Image.new('RGB', (w, h + 200)); tall.paste(screen, (0, 0)); im.paste(tall, (x, top), mask(tall.size, r))
+    im.save(path, quality=93)
+
+for store, (W, H) in SIZES.items():
+    os.makedirs(os.path.join(OUT, store), exist_ok=True)
+    for i, (name, title, sub) in enumerate(SHOTS, 1):
+        page(name, W, H, title, sub, os.path.join(OUT, store, f'phone-{i}.jpg'))
+
+fg = fade(1024, 500, True); d = ImageDraw.Draw(fg)
+icon = Image.open(os.path.join(ROOT, 'assets/icon.png')).convert('RGB').resize((300, 300), Image.LANCZOS); fg.paste(icon, (70, 100), mask(icon.size, 66))
+wm = Image.open(os.path.join(ROOT, 'assets/wordmark.png')).convert('RGBA'); wm = wm.resize((520, int(wm.height * 520 / wm.width)), Image.LANCZOS); fg.paste(wm, (430, 158), wm)
+d.text((434, 158 + wm.height + 30), 'Find work. Find staff.', font=ImageFont.truetype(PLEX, 38), fill='white')
+fg.save(os.path.join(OUT, 'feature-graphic.png'))
