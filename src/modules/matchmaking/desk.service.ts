@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { TWO_PART_FEE_SWITCH } from '../../common/money/two-part-fee';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { normaliseFirstHirePlan } from '../first-hire/first-hire.rules';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
@@ -40,6 +42,7 @@ export class MatchDeskService {
     private readonly pricing: PricingService,
     private readonly clock: ConsentClock,
     private readonly boards: DeskBoardService,
+    private readonly switches: RuntimeSwitchService,
   ) {}
 
   async summary(actor: JwtPayload, from?: string, to?: string) {
@@ -215,6 +218,8 @@ export class MatchDeskService {
         fullMatches: (board.byVacancy.get(v.id) ?? []).filter((p) => p.fit.label === 'full').length,
       })),
       people: await this.boards.people(board, ids, tradeKey),
+      // The balance link shows on the desk only while the CEO's two-part fee switch is on.
+      twoPartFee: await this.switches.isOn(TWO_PART_FEE_SWITCH),
     };
   }
 

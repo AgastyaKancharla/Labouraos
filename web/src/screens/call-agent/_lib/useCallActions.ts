@@ -15,6 +15,14 @@ export function outcomeOwedBy(err: unknown): string | null {
   return d?.code === 'OUTCOME_REQUIRED' && typeof d.callRecordId === 'string' ? d.callRecordId : null;
 }
 
+/** The consent refusals in plain words: the server's own sentence names a database field. */
+export function consentRefusal(err: unknown): string | null {
+  if (!(err instanceof ApiError) || err.status !== 403) return null;
+  if (/call_recording/.test(err.message)) return 'This person has not agreed to call recording, so this call cannot be placed. Finish their consent first.';
+  if (/job_matching/.test(err.message)) return 'This person has not agreed to job matching yet, so we cannot call about jobs. Finish their consent first.';
+  return null;
+}
+
 /**
  * Starting calls from any console screen. Every call goes through the
  * calling system (POST /calls rings the agent's phone first, then the
@@ -60,7 +68,7 @@ export function useCallActions() {
           openCall(owed);
           return;
         }
-        toast.error(err instanceof ApiError ? err.message : t('ca.call.failed'));
+        toast.error(consentRefusal(err) ?? (err instanceof ApiError ? err.message : t('ca.call.failed')));
       },
     });
 

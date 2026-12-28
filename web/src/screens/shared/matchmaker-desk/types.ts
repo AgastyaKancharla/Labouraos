@@ -117,6 +117,8 @@ export interface DeskPerson {
   registeredAt: string;
   status: string;
   paid99: boolean;
+  /** Absent = done. 'not_done': a general call only (it becomes the consent call). 'withdrawn': no calls. */
+  consent?: 'done' | 'not_done' | 'withdrawn';
   hits: HitMark | null;
   call: CallInfo;
   interview: { id: string; vacancyId: string; status: string; startsAt: string; business: string } | null;
@@ -131,6 +133,8 @@ export interface WorkPeople {
   trade: string;
   vacancies: WorkVacancyInfo[];
   people: DeskPerson[];
+  /** The CEO switch for the two-part fee: the balance link shows only when it is on. */
+  twoPartFee?: boolean;
 }
 
 export interface BusinessRow {

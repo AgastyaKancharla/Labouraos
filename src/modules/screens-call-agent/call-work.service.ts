@@ -1297,6 +1297,8 @@ export class CallWorkService {
         consentsGiven: consentCount,
         consentsRequired: REQUIRED_CONSENTS.length,
         callRecordingConsent: given.has('call_recording'),
+        // Any row for the recording question, given or not: the rule CallService.place uses.
+        callRecordingAnswered: (await this.prisma.consent.count({ where: { subjectType: 'job_seeker', subjectId: s.id, purpose: 'call_recording' } })) > 0,
         paid: Boolean(s.paymentReceivedAt),
         /** Rev 211: paid, waiting for the ID check — not active, the 30 days have not started. */
         paidWaitingForId: s.status === PAID_WAITING_ID,
