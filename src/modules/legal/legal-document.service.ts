@@ -49,6 +49,7 @@ export interface RecordAcceptanceInput {
 export function legalNumbersFrom(policy: PricingPolicy): LegalNumbers {
   return {
     activationFeePaise: policy.activationFeePaise,
+    firstPartPaise: policy.firstPaymentPaise,
     jobSeekerGuaranteeDays: policy.jobSeekerGuaranteeDays,
     offerReplyHours: policy.offerReplyHours,
     maxHits: policy.maxHits,

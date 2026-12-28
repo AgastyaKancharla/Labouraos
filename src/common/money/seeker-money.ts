@@ -1,5 +1,5 @@
 import { seekerPayState, type PayGatePayment, type SeekerPayState } from './pay-gates';
-import { BALANCE_PAYMENT_PAISE, BALANCE_PAYMENT_TYPE, paidInTotalPaise } from './two-part-fee';
+import { BALANCE_PAYMENT_TYPE, paidInTotalPaise } from './two-part-fee';
 import { FIRST_PAYMENT_PAISE } from '../../modules/consent/first-payment';
 
 /**
@@ -26,8 +26,10 @@ export function seekerMoneyView(
   seeker: { status?: string | null; paymentReceivedAt?: Date | null },
   payments: readonly SeekerMoneyPayment[],
   feePaise: number,
+  /** PricingPolicy: today's first payment and every price it has had. The default is the Rs 99 it starts from. */
+  first: { paise: number; prices: readonly number[] } = { paise: FIRST_PAYMENT_PAISE, prices: [FIRST_PAYMENT_PAISE] },
 ): SeekerMoneyView {
-  const state = seekerPayState(seeker, payments, FIRST_PAYMENT_PAISE);
+  const state = seekerPayState(seeker, payments, first.prices);
   if (state === 'unpaid') return { state, feePaise, paidPaise: 0, leftPaise: 0, paidAt: null, balanceRequest: null };
   const activation = payments
     .filter((p) => (p.type === 'activation' || p.type === 'reactivation') && (p.status === 'succeeded' || p.status === 'completed'))
@@ -44,7 +46,7 @@ export function seekerMoneyView(
     state,
     feePaise,
     paidPaise: paidInTotalPaise(activation, payments),
-    leftPaise: state === 'first' ? BALANCE_PAYMENT_PAISE : 0,
+    leftPaise: state === 'first' ? feePaise - first.paise : 0,
     paidAt: activation.confirmedAt ?? null,
     balanceRequest: open ? { paymentId: open.id, amountPaise: open.expectedAmountPaise ?? open.amount } : null,
   };

@@ -197,7 +197,7 @@ export async function feeUnpaid(prisma: PrismaService, now: Date, scope: PersonS
   const paymentIds = rows.flatMap((r) => r.payments.map((p) => p.id));
   const sent = paymentIds.length
     ? await prisma.messageLog.findMany({
-      where: { template: 'payment_request', relatedType: 'payment', relatedId: { in: paymentIds }, status: { not: 'failed' } },
+      where: { template: { in: ['payment_request', 'biz_pay_link'] }, relatedType: 'payment', relatedId: { in: paymentIds }, status: { not: 'failed' } },
       orderBy: { createdAt: 'desc' },
       select: { relatedId: true, createdAt: true, sentAt: true },
     })
