@@ -13,6 +13,8 @@ export const CALL_PURPOSES = [
   'general',
   /** A phone interview: Laboura rings the owner and the candidate and joins them (3-way). */
   'phone_interview',
+  /** A call placed from the Matches desk (owner, 28 Dec 2026): the outcome box adds the job questions. */
+  'match_call',
 ] as const;
 
 export const AGENT_OUTCOMES = [

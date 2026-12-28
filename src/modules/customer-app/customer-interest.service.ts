@@ -277,9 +277,9 @@ export class CustomerInterestService {
       const state = interestFor(side, row);
       if (state === 'you' || state === 'both') return { interest: state, isNew: false, taskCode: null };
       if (side === 'job_seeker') {
-        await tx.matchInterest.update({ where: { id }, data: { seekerSaidAt: now, seekerAccountId: accountId } });
+        await tx.matchInterest.update({ where: { id }, data: { seekerSaidAt: now, seekerAccountId: accountId, seekerSaidBy: 'app' } });
       } else {
-        await tx.matchInterest.update({ where: { id }, data: { businessSaidAt: now, businessAccountId: accountId } });
+        await tx.matchInterest.update({ where: { id }, data: { businessSaidAt: now, businessAccountId: accountId, businessSaidBy: 'app' } });
       }
       if (state === 'none') return { interest: 'you' as const, isNew: true, taskCode: null };
       if (paidInterviews) {
@@ -339,9 +339,9 @@ export class CustomerInterestService {
       }
       if (state !== 'you') return { interest: state, changed: false };
       if (side === 'job_seeker') {
-        await tx.matchInterest.update({ where: { id: found.id }, data: { seekerSaidAt: null, seekerAccountId: null } });
+        await tx.matchInterest.update({ where: { id: found.id }, data: { seekerSaidAt: null, seekerAccountId: null, seekerSaidBy: null } });
       } else {
-        await tx.matchInterest.update({ where: { id: found.id }, data: { businessSaidAt: null, businessAccountId: null } });
+        await tx.matchInterest.update({ where: { id: found.id }, data: { businessSaidAt: null, businessAccountId: null, businessSaidBy: null } });
       }
       return { interest: 'none' as const, changed: true };
     });

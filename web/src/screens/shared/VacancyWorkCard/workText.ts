@@ -39,6 +39,7 @@ const NOT_FOR_JOB: Record<string, string> = {
   pay_too_low: 'Pay too low',
   shift: 'Shift does not suit',
   kind_of_work: 'Not this kind of work',
+  wants_another_job: 'Wants another job',
   other: 'Other',
 };
 const NOT_LOOKING: Record<string, string> = { got_job: 'Got a job', left_city: 'Left the city', later: 'Not looking now' };
