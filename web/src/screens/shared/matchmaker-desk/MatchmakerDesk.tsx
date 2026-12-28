@@ -187,7 +187,7 @@ export function MatchmakerDesk() {
             Also found in: {elsewhere.map((w) => <button key={w.tradeKey} type="button" className="linkbtn" onClick={() => toWork(w.tradeKey)}>{w.trade}</button>)}
           </p>
         )}
-        {tab === 'work' && <ByWork filters={f} refundBusinessIds={refundBusinessIds} refundDays={refundDays} tradeKey={selectedKey} onTradeKey={setTradeKey} />}
+        {tab === 'work' && <ByWork filters={f} refundBusinessIds={refundBusinessIds} refundDays={refundDays} tradeKey={selectedKey} onTradeKey={setTradeKey} onSearch={(v) => set('search', v)} />}
         {tab === 'owners' && <ByBusiness filters={f} refundBusinessIds={refundBusinessIds} businessId={businessId} onBusiness={setBusinessId} onWork={toWork} tradeKey={ownerKey} trade={ownerTrade} />}
         {tab === 'refund' && <CloseToRefundTab filters={f} onBusiness={toBusiness} />}
         {tab === 'needs' && <NeedsAction portalKey={portal.key} />}

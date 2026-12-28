@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
+import { outcomeGateStore } from '../../../phone/outcomeOwed';
 import CAMatches from '../../call-agent/CA-Matches';
 import { MatchmakerDesk } from './MatchmakerDesk';
 import { outcomeOptionsFixture } from '../ContactOutcome/fixtures';
@@ -295,5 +296,43 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
       renderScreen(<MatchmakerDesk />, at('call-agent'));
       expect(await screen.findByText('No business needs Waiter right now.')).toBeInTheDocument();
     });
+  });
+
+  it('small search boxes filter the lists and the people, and Esc or × clears them (owner, 28 Dec 2026)', async () => {
+    // An earlier test pressed Call: its owed outcome box would swallow Esc.
+    outcomeGateStore.reset();
+    mockApi({
+      ...deskRoutes,
+      'GET /matches/desk/by-work': { rows: [...workRows, { ...workRows[0]!, tradeKey: 'waiter', trade: 'Waiter' }] },
+      'GET /matches/desk/by-work/cook/people': { ...cooks, people: [person(), person({ id: 'p2', code: 'JS-00002', name: 'Ravi' })] },
+    });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    await card();
+    const works = screen.getByRole('list', { name: 'Kinds of work' });
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find a kind of work' }), 'wait');
+    expect(works).toHaveTextContent('Waiter');
+    expect(within(works).queryByRole('button', { name: /^Cook/ })).not.toBeInTheDocument();
+    // The people box is the desk's own search.
+    const find = screen.getByRole('searchbox', { name: 'Find a person' });
+    await userEvent.type(find, 'js-00002');
+    expect(screen.queryByRole('article', { name: 'NASEEMA' })).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Ravi' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('js-00002');
+    await userEvent.type(find, '{Escape}');
+    expect(await card()).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: '2 · Call owners · by business' }));
+    await screen.findByRole('article', { name: 'Ravi' });
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find a person' }), 'rav');
+    expect(screen.queryByRole('article', { name: 'NASEEMA' })).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Ravi' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'The Food Cart' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear: Find a person' }));
+    expect(screen.getByRole('article', { name: 'NASEEMA' })).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Businesses with open work' });
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find a business' }), 'zzz');
+    expect(within(list).queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'The Food Cart' })).toBeInTheDocument();
   });
 });

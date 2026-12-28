@@ -89,6 +89,14 @@
 .md .md-vsteps { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .md .md-vsteps dd { font-size: 14px; }
 .md-full { flex-basis: 100%; }
+.md-findhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; flex: none; }
+.md-find { display: inline-flex; align-items: center; gap: 4px; flex: none; width: 220px; max-width: 100%; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--text-soft); }
+.md.md .md-find input[type='search'] { flex: 1; min-width: 0; width: 100%; border: 0; background: none; padding: 5px 0; font-size: 12px; outline: none; }
+.md-find:focus-within { border-color: var(--royal); box-shadow: 0 0 0 2px var(--sky-bg); }
+.md.md .md-find input[type='search']:focus-visible { outline: none; box-shadow: none; }
+.md-find input::-webkit-search-cancel-button { display: none; }
+.md-find button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; color: inherit; }
+.md-list > .md-find { width: auto; }
 .md-facts { display: flex; flex-direction: column; gap: 2px; }
 .md-bizhead { border-color: var(--royal); background: var(--sky-bg); }
 .md-vtable { width: 100%; border-collapse: collapse; background: var(--panel); font-size: 11.5px; }

@@ -15,6 +15,7 @@ import { FitLines, PersonDetails, Trades, useWorkWords } from './details';
 import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { matchesText, type Filters } from './filters';
+import { FindBox } from './FindBox';
 import { writePlace } from './match-call';
 import { Badges, Chat, Hints, MatchCallButton, ProfileLink, SeekerActions, SendBusiness, SendFee, useDeskRole, useRecordLinks } from './parts';
 import { VACANCY_COUNT_KEYS, type BusinessDesk, type BusinessRow, type BusinessVacancy, type DeskPerson, type PersonFit, type WaitingPerson, type WorkPeople } from './types';
@@ -44,6 +45,7 @@ export function ByBusiness({ filters, refundBusinessIds, businessId, onBusiness,
 }) {
   const list = useByBusiness();
   const { showPay } = useDeskRole();
+  const [find, setFind] = useState('');
   const needing = (list.data?.rows ?? []).filter((r) => !tradeKey || r.vacancies.some((v) => v.tradeKey === tradeKey));
   const rows = filterBusinesses(needing, filters, refundBusinessIds);
   const selected = businessId && rows.some((r) => r.id === businessId) ? businessId : rows[0]?.id ?? null;
@@ -55,7 +57,8 @@ export function ByBusiness({ filters, refundBusinessIds, businessId, onBusiness,
   return (
     <div className="md-split">
       <div className="md-box md-list" role="list" aria-label="Businesses with open work">
-        {rows.map((b) => (
+        <FindBox label="Find a business" placeholder="Business, BZ code or area" value={find} onChange={setFind} />
+        {rows.filter((b) => matchesText(find, b.name, b.code, b.area)).map((b) => (
           <div role="listitem" key={b.id}>
             <button type="button" className={`md-wrow${selected === b.id ? ' on' : ''}`} aria-pressed={selected === b.id} onClick={() => { writePlace({ businessId: b.id }); onBusiness(b.id); }}>
               <span><b>{b.name}</b> · needs {b.peopleNeeded}</span>
@@ -69,7 +72,7 @@ export function ByBusiness({ filters, refundBusinessIds, businessId, onBusiness,
       <div className="md-box">
         {desk.error && <ErrorState error={desk.error} onRetry={() => void desk.refetch()} />}
         {!desk.data && !desk.error && <SkeletonCard height={400} />}
-        {desk.data && <OwnerPanel desk={desk.data} onWork={onWork} tradeKey={tradeKey} />}
+        {desk.data && <OwnerPanel key={desk.data.business.id} desk={desk.data} onWork={onWork} tradeKey={tradeKey} />}
       </div>
     </div>
   );
@@ -78,6 +81,7 @@ export function ByBusiness({ filters, refundBusinessIds, businessId, onBusiness,
 function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (tradeKey: string) => void; tradeKey: string | null }) {
   const { showPay } = useDeskRole();
   const links = useRecordLinks();
+  const [find, setFind] = useState('');
   const b = desk.business;
   const badges = businessBadges({ ...b, confirmed: desk.vacancies.every((v) => v.confirmed) }, showPay);
   // The picked work's vacancy comes first; the rest keep their order.
@@ -87,6 +91,7 @@ function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (t
       <section className="md-card md-bizhead" aria-label="Business details">
         <div className="md-head">
           <h3 className="md-h3">{b.name}</h3>
+          <FindBox label="Find a person" placeholder="Find a person — name or JS code" value={find} onChange={setFind} />
           <span className="sub">{b.code}</span>
         </div>
         <div className="md-facts sub">
@@ -104,7 +109,7 @@ function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (t
         <ProfileLink to={links.business(b.code)} label="Open business →" />
       </div>
       {vacancies.map((v) => (
-        <VacancySection key={v.id} v={v} businessId={b.id} signed={b.signed} onWork={onWork} />
+        <VacancySection key={v.id} v={v} find={matchesText(find, b.name, v.code) ? '' : find} businessId={b.id} signed={b.signed} onWork={onWork} />
       ))}
     </>
   );
@@ -138,7 +143,7 @@ function VacancyTable({ vacancies }: { vacancies: BusinessVacancy[] }) {
   );
 }
 
-function VacancySection({ v, businessId, signed, onWork }: { v: BusinessVacancy; businessId: string; signed: boolean; onWork: (tradeKey: string) => void }) {
+function VacancySection({ v, find, businessId, signed, onWork }: { find: string; v: BusinessVacancy; businessId: string; signed: boolean; onWork: (tradeKey: string) => void }) {
   return (
     <section className="md-card" aria-label={v.roleTitle || v.trade}>
       <b>{v.roleTitle || v.trade} ×{v.openings} · {v.code}</b>
@@ -159,16 +164,16 @@ function VacancySection({ v, businessId, signed, onWork }: { v: BusinessVacancy;
         <>
           <h4 className="md-h4">Said yes — ask the owner ({v.waitingForOwner.length})</h4>
           <div className="md-people md-scrollbox" role="group" aria-label="Said yes — ask the owner">
-            {v.waitingForOwner.map((p) => (
+            {v.waitingForOwner.filter((p) => matchesText(find, p.jobSeeker.name, p.jobSeeker.code)).map((p) => (
               <Waiting key={p.matchInterestId} p={p} />
             ))}
           </div>
         </>
       )}
-      {v.bothSaidYes.map((p) => (
+      {v.bothSaidYes.filter((p) => matchesText(find, p.jobSeeker.name, p.jobSeeker.code)).map((p) => (
         <BothYes key={p.matchInterestId} p={p} vacancyId={v.id} signed={signed} />
       ))}
-      <FitNotAsked v={v} businessId={businessId} />
+      <FitNotAsked v={v} find={find} businessId={businessId} />
     </section>
   );
 }
@@ -184,7 +189,7 @@ export function notAsked(data: WorkPeople, v: Pick<BusinessVacancy, 'id' | 'wait
     .sort((a, b) => byFit(a.fit, b.fit) || a.p.name.localeCompare(b.p.name));
 }
 
-function FitNotAsked({ v, businessId }: { v: BusinessVacancy; businessId: string }) {
+function FitNotAsked({ v, find, businessId }: { find: string; v: BusinessVacancy; businessId: string }) {
   const people = useWorkPeople(v.counts.fit > 0 ? v.tradeKey : null);
   if (v.counts.fit === 0) return null;
   if (people.error) return <ErrorState error={people.error} onRetry={() => void people.refetch()} />;
@@ -195,7 +200,7 @@ function FitNotAsked({ v, businessId }: { v: BusinessVacancy; businessId: string
     <>
       <h4 className="md-h4">Fit, not asked yet ({rows.length})</h4>
       <div className="md-people md-scrollbox" role="group" aria-label="Fit, not asked yet">
-        {rows.map(({ p, fit }) => (
+        {rows.filter(({ p }) => matchesText(find, p.name, p.code)).map(({ p, fit }) => (
           <FitCard key={p.id} p={p} vacancyId={fit.vacancyId} tradeKey={v.tradeKey} businessId={businessId} twoPartFee={people.data.twoPartFee} />
         ))}
       </div>
