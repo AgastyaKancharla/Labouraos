@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { homeText as t, type HomeMatchingKey } from '../../../../i18n/homeMatching';
 import type { BusinessRow, Footer, VacancyRow } from './matchingTypes';
+import { FindList } from '../../../../components/fields/FindList';
 
 export const DIMS = ['status', 'payment', 'openFor', 'seekers', 'area', 'trade', 'need', 'stage', 'agent', 'addedBy'] as const;
 export type Dim = (typeof DIMS)[number];
@@ -186,8 +187,9 @@ export function VacancyFilters({ rows, filters, onChange }: { rows: BusinessRow[
     const now = filters.picked[dim];
     onChange({ ...filters, picked: { ...filters.picked, [dim]: now.includes(value) ? now.filter((x) => x !== value) : [...now, value] } });
   };
-  const list = (dim: Dim, options: Option[]) =>
-    options.map((o) => {
+  const list = (dim: Dim, options: Option[]) => (
+    <FindList items={options} text={(o) => o.label} name={t(`f.${dim}` as HomeMatchingKey)}>
+      {(shown) => shown.map((o) => {
       const checked = filters.picked[dim].includes(o.value);
       return (
         <label key={o.value} className={`hm-opt ${o.className ?? ''} ${o.count === 0 ? 'hm-opt--zero' : ''}`}>
@@ -199,7 +201,9 @@ export function VacancyFilters({ rows, filters, onChange }: { rows: BusinessRow[
           <b>{o.count}</b>
         </label>
       );
-    });
+    })}
+    </FindList>
+  );
   const simple = (dim: Dim) => {
     const options = optionsFor(rows, filters, dim);
     const picked = filters.picked[dim].length;

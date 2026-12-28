@@ -473,6 +473,7 @@ export const en = {
   "form.date.underage": "Must be 18 or older.",
   "form.select.placeholder": "Choose…",
   "form.select.search": "Type to search…",
+  "form.select.searchIn": "Search {name}",
   "form.select.noMatch": "Nothing matches. Try other letters, or pick from the list below.",
   "form.select.noMatchFor": "Nothing found for “{text}”",
   "form.select.matches": "Matches",

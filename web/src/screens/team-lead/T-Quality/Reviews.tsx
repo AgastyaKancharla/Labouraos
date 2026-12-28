@@ -9,6 +9,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { formatDateIST, formatTimeIST } from '../../../lib/format/date';
 import { AuditThread } from '../../call-agent/_quality/AuditThread';
 import type { Thread } from '../../call-agent/_quality/api';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Reviews of audits (audit feedback to agents, 9 Dec 2026), shared by the Team Lead, the Manager and the Quality
@@ -87,12 +88,12 @@ export function ReviewsPanel({ initialId }: { initialId?: string | null }) {
       <Card title="Reviews of audits" aside={<span className="sub">{list.data ? `${list.data.counts.open + list.data.counts.with_manager} waiting` : ''}</span>}>
         <label>
           Show{' '}
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Show reviews">
+          <SearchSelect value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Show reviews">
             <option value="open">Waiting</option>
             <option value="decided">Decided (Team Lead may still ask the Manager)</option>
             <option value="closed">Closed</option>
             <option value="all">All</option>
-          </select>
+          </SearchSelect>
         </label>
         <DataTable columns={columns} rows={list.data?.rows} rowKey={(r) => r.id} caption="Reviews" loading={list.isPending} error={list.error} onRetry={() => void list.refetch()} emptyTitle="No reviews here." />
       </Card>
@@ -184,13 +185,13 @@ function DecideForm({ d, route, label }: { d: ReviewDetail; route: string; label
           {d.form.questions.map((q) => (
             <label key={q.key} style={{ display: 'block' }}>
               {q.key} · {q.label} ({q.points}){' '}
-              <select value={answers[q.key] ?? ''} aria-label={`${q.key} ${q.label}`} onChange={(e) => setAnswers({ ...answers, [q.key]: e.target.value as Answer })}>
+              <SearchSelect value={answers[q.key] ?? ''} aria-label={`${q.key} ${q.label}`} onChange={(e) => setAnswers({ ...answers, [q.key]: e.target.value as Answer })}>
                 <option value="">Choose</option>
                 <option value="yes">Yes</option>
                 {q.partlyAllowed && <option value="partly">Partly</option>}
                 <option value="no">No</option>
                 <option value="na">Not applicable</option>
-              </select>
+              </SearchSelect>
             </label>
           ))}
           <div className="lbl">Critical items that failed</div>

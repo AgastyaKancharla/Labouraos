@@ -19,6 +19,7 @@ import { CAN_BOOK, STEPS, jobsText, payShort, peopleLeft, peopleText, stepInfo }
 import type { VacancyListResponse, VacancyRow, VacancyStep, VacancySummary } from '../../shared/vacancies/types';
 import { VacancyJobsList } from '../../shared/vacancies/VacancyJobsList';
 import '../../shared/vacancies/vacancies-list.css';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 type DateChip = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
 const DATE_CHIPS: ReadonlyArray<[DateChip, string]> = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom']];
@@ -207,9 +208,9 @@ export default function CeoVacancies() {
               })}
               <label className="field">
                 <span>Sort</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                <SearchSelect value={sort} onChange={(e) => setSort(e.target.value)}>
                   {Object.entries(SORTS).map(([key, s]) => <option key={key} value={key}>{s.label}</option>)}
-                </select>
+                </SearchSelect>
               </label>
               {filtered && <button type="button" className="lb-ca-link" onClick={clear}>Clear all</button>}
             </div>

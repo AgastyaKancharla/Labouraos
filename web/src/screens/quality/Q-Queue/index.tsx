@@ -11,6 +11,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ms } from '../../ceo/_kit/format';
 import { humanize } from '../../ceo/_kit/kit';
 import { CallPanel, FILTERS } from '../../team-lead/T-Quality';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 interface QueueRow {
   id: string;
@@ -96,11 +97,11 @@ export default function QualityQueue() {
           {QUEUE_FILTERS.map((f) => (
             <label key={f.key}>
               {f.label}
-              <select value={filters[f.key] ?? ''} onChange={(e) => { setFilters({ ...filters, [f.key]: e.target.value }); setPage(1); }} aria-label={f.label}>
+              <SearchSelect value={filters[f.key] ?? ''} onChange={(e) => { setFilters({ ...filters, [f.key]: e.target.value }); setPage(1); }} aria-label={f.label}>
                 {/* The queue always means "not audited by me" unless another audit choice is made; there is no "All". */}
                 {f.key !== 'audited' && <option value="">All</option>}
                 {f.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              </SearchSelect>
             </label>
           ))}
         </div>

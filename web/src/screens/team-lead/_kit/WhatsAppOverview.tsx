@@ -9,6 +9,7 @@ import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { formatDateTimeIST } from '../../../lib/format/date';
 import { isApiError } from '../../../lib/api/errors';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** GET /whatsapp/overview: the Team Lead's team and the unassigned ones (a Manager: their teams; the CEO: all). */
 export interface WhatsAppOverviewData {
@@ -125,14 +126,14 @@ export function WhatsAppOverview() {
                       <td className="tl-sub">{`${w.owner.code} ${w.owner.name}`.trim()}{w.owner.onShift ? '' : ' (off shift)'}</td>
                       <td>
                         <div className="lb-ca-actions">
-                          <select aria-label={`Hand ${w.name} to`} value={pick[w.id] ?? ''} onChange={(e) => setPick((p) => ({ ...p, [w.id]: e.target.value }))}>
+                          <SearchSelect aria-label={`Hand ${w.name} to`} value={pick[w.id] ?? ''} onChange={(e) => setPick((p) => ({ ...p, [w.id]: e.target.value }))}>
                             <option value="">Choose agent</option>
                             {d.agents.map((a) => (
                               <option key={a.id} value={a.id} disabled={a.id === w.owner.id}>
                                 {a.name}{a.id === w.owner.id ? ' (has it now)' : a.onShift ? '' : ' (off shift)'} · {a.open} open
                               </option>
                             ))}
-                          </select>
+                          </SearchSelect>
                           <Button
                             size="compact"
                             disabled={!pick[w.id]}
@@ -173,7 +174,7 @@ export function WhatsAppOverview() {
                       <td className="tl-sub">{w.assignedTo ? `${w.assignedTo.code} ${w.assignedTo.name}`.trim() : 'Not assigned'}</td>
                       <td>
                         <div className="lb-ca-actions">
-                          <select aria-label={`Hand ${w.name} to`} value={pick[w.id] ?? ''} onChange={(e) => setPick((p) => ({ ...p, [w.id]: e.target.value }))}>
+                          <SearchSelect aria-label={`Hand ${w.name} to`} value={pick[w.id] ?? ''} onChange={(e) => setPick((p) => ({ ...p, [w.id]: e.target.value }))}>
                             <option value="">{d.agents.length ? 'Choose agent' : 'No call agents in your team'}</option>
                             {/* Every team call agent is listed (B6, 5 Dec); the one who has the chat now can't be picked again. */}
                             {d.agents.map((a) => (
@@ -181,7 +182,7 @@ export function WhatsAppOverview() {
                                 {a.name}{a.id === w.assignedTo?.id ? ' (has it now)' : a.onShift ? '' : ' (off shift)'} · {a.open} open
                               </option>
                             ))}
-                          </select>
+                          </SearchSelect>
                           <Button size="compact" disabled={!pick[w.id]} loading={assign.isPending} onClick={() => assign.mutate({ id: w.id, staffId: pick[w.id] })}>Assign</Button>
                         </div>
                       </td>

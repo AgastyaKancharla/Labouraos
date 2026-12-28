@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from './Button';
 import { Modal } from './Modal';
+import { SearchSelect } from './fields/SearchSelect';
 
 /**
  * The automatic target split (17 Nov), shared by MG-Targets and T-Targets:
@@ -65,14 +66,14 @@ export function TransferDialog({
       {candidates.length ? (
         <label className="lb-split-pick">
           <span>Give it to</span>
-          <select value={to} onChange={(e) => setTo(e.target.value)} aria-label="Agent who receives the target">
+          <SearchSelect value={to} onChange={(e) => setTo(e.target.value)} aria-label="Agent who receives the target">
             <option value="">Pick an agent</option>
             {candidates.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
       ) : (
         <p className="lb-split-help">No other agent of the same kind in your team to give it to.</p>

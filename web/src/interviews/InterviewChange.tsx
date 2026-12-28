@@ -8,6 +8,7 @@ import type { MessageKey } from '../i18n/en';
 import { api } from '../lib/api/client';
 import { ApiError } from '../lib/api/errors';
 import { formatDateTimeIST } from '../lib/format/date';
+import { SearchSelect } from '../components/fields/SearchSelect';
 
 /**
  * 4 Dec 2026 (owner): "Change time" and "Cancel interview" on a staff screen (the call agent's
@@ -142,11 +143,11 @@ export function ChangeTimeDialog({ interviewId, onClose, onDone }: { interviewId
         <div className="lb-form" style={{ display: 'grid', gap: 10 }}>
           <label>
             {t('iv.change.type')}
-            <select value={chosenType} onChange={(e) => setType(e.target.value)} data-testid="iv-change-type">
+            <SearchSelect value={chosenType} onChange={(e) => setType(e.target.value)} data-testid="iv-change-type">
               {o.types.map((value) => (
                 <option key={value} value={value}>{t(`iv.type.${value}` as MessageKey)}</option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label>
             {t('iv.change.date')}

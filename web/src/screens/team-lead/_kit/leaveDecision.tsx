@@ -7,6 +7,7 @@ import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { firstName, leaveWorkCount, leaveWorkLine, type RequestDetail, type RequestView } from './api';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * 5 Dec 2026 (Team Lead and Manager test plans, S-5 / S11): approving a leave
@@ -83,7 +84,7 @@ export function HandoverSelect({ fu, value, onChange, who, days }: { fu: Request
   return (
     <label className="field" style={{ marginTop: 12 }}>
       Their work {days === 1 ? 'that day' : 'on those days'} goes to
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <SearchSelect value={value} onChange={(e) => onChange(e.target.value)}>
         {mates.length > 1 && <option value="share">{`Share between ${mates.map((m) => firstName(m.name)).join(' and ')}`}</option>}
         {mates.map((m) => (
           <option key={m.id} value={m.id}>
@@ -91,7 +92,7 @@ export function HandoverSelect({ fu, value, onChange, who, days }: { fu: Request
           </option>
         ))}
         <option value="keep">Keep for their return</option>
-      </select>
+      </SearchSelect>
       <span className="tl-sub">
         {leaveWorkLine(fu)}. It moves on the morning the leave starts; shared means each item goes to whoever has the fewest open items. People and app sign-ups (and follow-ups not done) move back to {who} after the leave.
       </span>

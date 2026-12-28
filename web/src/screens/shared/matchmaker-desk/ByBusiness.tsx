@@ -16,6 +16,7 @@ import { matchesText, type Filters } from './filters';
 import { writePlace } from './match-call';
 import { Badges, Chat, Hints, MatchCallButton, ProfileLink, SeekerActions, SendBusiness, SendFee, useDeskRole, useRecordLinks } from './parts';
 import { VACANCY_COUNT_KEYS, type BusinessDesk, type BusinessRow, type BusinessVacancy, type DeskPerson, type PersonFit, type WaitingPerson, type WorkPeople } from './types';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 const COUNT_LABEL: Record<(typeof VACANCY_COUNT_KEYS)[number], string> = { saidYes: 'Said yes', ownerYes: 'Owner yes', booked: 'Booked', went: 'Went', result: 'Result', paid: 'Paid', joined: 'Joined' };
 
@@ -279,10 +280,10 @@ function Book({ p, vacancyId, signed }: { p: WaitingPerson; vacancyId: string; s
       </div>
       {senior && (
         <label>Agent who follows up{' '}
-          <select value={agent} onChange={(e) => setAgent(e.target.value)}>
+          <SearchSelect value={agent} onChange={(e) => setAgent(e.target.value)}>
             <option value="">Pick an agent…</option>
             {(agents.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
+          </SearchSelect>
         </label>
       )}
       {unpaid && (

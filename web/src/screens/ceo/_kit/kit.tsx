@@ -17,6 +17,7 @@ import './ceo.css';
 import { RecordCardGrid, ViewToggle, useListView, type RecordCardSpec } from '../../../components/RecordCards';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { ErrorState } from '../../../components/ErrorState';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** Shared building blocks for the CEO portal screens (part 1). */
 
@@ -48,7 +49,7 @@ export function DateFilter({ value, onChange, label = 'Date' }: { value: ListPer
     <label className="field">
       {label}
       <span className="ceo-dates">
-        <select
+        <SearchSelect
           aria-label={label}
           value={preset}
           onChange={(e) => {
@@ -64,7 +65,7 @@ export function DateFilter({ value, onChange, label = 'Date' }: { value: ListPer
           <option value="week">This week</option>
           <option value="month">This month</option>
           <option value="custom">Custom</option>
-        </select>
+        </SearchSelect>
         {value?.preset === 'custom' && (
           <>
             <input type="date" aria-label="From" value={value.from} onChange={(e) => e.target.value && onChange(customPeriod(e.target.value, value.to))} />
@@ -99,13 +100,13 @@ export function SelectFilter({
   return (
     <label className="field">
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <SearchSelect value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}
-      </select>
+      </SearchSelect>
     </label>
   );
 }

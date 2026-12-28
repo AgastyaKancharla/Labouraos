@@ -19,6 +19,7 @@ import { roleLabel } from '../../ceo/_kit/format';
 import { firstName, useTeam, waitedFor, type RequestDetail } from '../_kit/api';
 import { defaultHandover, handoverBody, HandoverSelect, leaveDayLabel, leaveDaysBetween, offersHandover, partDays, unpaidLine } from '../_kit/leaveDecision';
 import { CANCELLED_CAME_TO_WORK, decidedStatusLabel, decidedStatusTone } from '../../../attendance/requestStatus';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** One request with everything needed to decide — design T-Req-Sneha.dc.html (any kind of request). */
 interface Balance {
@@ -181,17 +182,17 @@ export default function RequestDetailScreen() {
                 <div className="tl-actions">
                   <label className="field">
                     From
-                    <select value={chosen.from} onChange={(e) => setPartFrom(e.target.value)}>
+                    <SearchSelect value={chosen.from} onChange={(e) => setPartFrom(e.target.value)}>
                       {range.map((k) => (
                         <option key={k} value={k}>
                           {leaveDayLabel(k)}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </label>
                   <label className="field">
                     To
-                    <select value={chosen.to} onChange={(e) => setPartTo(e.target.value)}>
+                    <SearchSelect value={chosen.to} onChange={(e) => setPartTo(e.target.value)}>
                       {range
                         .filter((k) => k >= chosen.from)
                         .map((k) => (
@@ -199,7 +200,7 @@ export default function RequestDetailScreen() {
                             {leaveDayLabel(k)}
                           </option>
                         ))}
-                    </select>
+                    </SearchSelect>
                   </label>
                 </div>
               )}

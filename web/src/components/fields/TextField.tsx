@@ -1,4 +1,4 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type CSSProperties, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { useT } from '../../i18n/I18nProvider';
 import { FieldShell } from './Field';
 
@@ -67,6 +67,8 @@ export interface SelectFieldProps<V extends string> extends Omit<SelectHTMLAttri
  * search bar"). Shorter lists stay a plain dropdown.
  */
 export const SEARCHABLE_FROM = 5;
+/** Filters and pickers in bars and tables (owner, 28 Dec 2026): anything over four options can be searched. */
+export const FILTER_SEARCHABLE_FROM = 4;
 
 /** Options whose label contains every typed word (any order, any case); the chosen one always stays. */
 export function filterOptions<V extends string>(options: readonly SelectOption<V>[], query: string, keep: string): SelectOption<V>[] {
@@ -170,7 +172,21 @@ export function SearchPopup<V extends string>({
   placeholder,
   invalid,
   ariaLabel,
+  disabled,
+  value,
+  inputClassName,
+  size,
+  inline,
+  style,
 }: {
+  /** Sits in a filter bar or table row, in place of a plain dropdown. */
+  inline?: boolean;
+  style?: CSSProperties;
+  disabled?: boolean;
+  /** The chosen value: the list opens with it highlighted, so Enter alone changes nothing. */
+  value?: string;
+  inputClassName?: string;
+  size?: number;
   options: readonly SelectOption<V>[];
   onPick: (value: V) => void;
   /** The field's own name for screen readers (Area, Trade…); else "Type to search…". */
@@ -208,6 +224,45 @@ export function SearchPopup<V extends string>({
     ...matches.map((m) => ({ key: m.value, label: shown(m), pick: () => onPick(m.value) })),
     ...(onOther && text && !exact ? [{ key: '__other__', label: otherLabel ? otherLabel(text) : t('form.select.useTyped', { text }), pick: () => onOther(text), add: true }] : []),
   ];
+  const listRef = useRef<HTMLUListElement>(null);
+  const boxRef = useRef<HTMLInputElement>(null);
+  const show = () => {
+    if (!open) setActive(Math.max(0, items.findIndex((i) => i.key === value)));
+    setOpen(true);
+  };
+  const listShown = open && (items.length > 0 || (text.length > 0 && matches.length === 0));
+  // The list goes in the browser's top layer, so a table or dialog that scrolls cannot cut it off.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const box = boxRef.current;
+    if (!listShown || !list || !box || typeof list.showPopover !== 'function') return;
+    list.setAttribute('popover', 'manual');
+    if (!list.matches(':popover-open')) list.showPopover();
+    const place = () => {
+      const r = box.getBoundingClientRect();
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      const below = height - r.bottom - 8;
+      const up = below < 220 && r.top > below;
+      const width = Math.min(Math.max(r.width, 220), window.innerWidth - 16);
+      list.style.position = 'fixed';
+      list.style.width = `${width}px`;
+      list.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8))}px`;
+      list.style.right = 'auto';
+      list.style.top = up ? 'auto' : `${r.bottom + 2}px`;
+      list.style.bottom = up ? `${window.innerHeight - r.top + 2}px` : 'auto';
+      list.style.maxHeight = `${Math.max(120, Math.min(360, up ? r.top - 8 : below))}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [listShown]);
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, active, listId]);
   const close = () => {
     setOpen(false);
     setQuery('');
@@ -221,11 +276,14 @@ export function SearchPopup<V extends string>({
   };
   const nothing = open && text.length > 0 && matches.length === 0;
   return (
-    <div className="lb-combo">
+    <div className={inline ? 'lb-combo lb-combo--inline' : 'lb-combo'} style={style}>
       <input
+        ref={boxRef}
         type="text"
         role="combobox"
-        className="lb-select-search"
+        className={inputClassName ? `lb-select-search ${inputClassName}` : 'lb-select-search'}
+        disabled={disabled}
+        size={size}
         // Not typing: the box shows the chosen one. Typing: what was typed.
         value={open ? query : selectedLabel}
         onChange={(e) => {
@@ -233,13 +291,13 @@ export function SearchPopup<V extends string>({
           setOpen(true);
           setActive(0);
         }}
-        onFocus={() => setOpen(true)}
-        onClick={() => setOpen(true)}
+        onFocus={show}
+        onClick={show}
         onBlur={close}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault();
-            setOpen(true);
+            if (!open) return show();
             setActive((a) => Math.min(a + 1, Math.max(items.length - 1, 0)));
           } else if (e.key === 'ArrowUp') {
             e.preventDefault();
@@ -250,6 +308,8 @@ export function SearchPopup<V extends string>({
               choose(active);
             }
           } else if (e.key === 'Escape') {
+            // Only the list closes; a dialog round it stays open.
+            if (open) e.stopPropagation();
             close();
           }
         }}
@@ -262,9 +322,8 @@ export function SearchPopup<V extends string>({
         aria-invalid={invalid || undefined}
         autoComplete="off"
       />
-      <span className="lb-combo__chevron" aria-hidden="true">▾</span>
       {open && (items.length > 0 || nothing) && (
-        <ul id={listId} role="listbox" aria-label={t('form.select.matches')} className="lb-combo__list">
+        <ul ref={listRef} id={listId} role="listbox" aria-label={t('form.select.matches')} className="lb-combo__list" onMouseDown={(e) => e.preventDefault()}>
           {nothing && (
             <li className="lb-combo__none" role="presentation" data-testid="combo-no-match">
               {t('form.select.noMatchFor', { text })}

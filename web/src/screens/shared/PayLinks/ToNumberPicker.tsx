@@ -1,5 +1,6 @@
 import { useT } from '../../../i18n/I18nProvider';
 import { useExtraNumbers, AddNumberButton, type ExtraNumberSubject } from '../ExtraNumbers';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 export interface NumberOption {
   key: string;
@@ -23,9 +24,9 @@ export function ToNumberPicker({ options, value, onChange, subjectType, subjectI
       {only ? (
         <span>{only.label}</span>
       ) : (
-        <select className="input" style={{ width: 'auto' }} aria-label={t('pl.goesTo')} value={value} onChange={(e) => onChange(e.target.value)}>
+        <SearchSelect className="input" style={{ width: 'auto' }} aria-label={t('pl.goesTo')} value={value} onChange={(e) => onChange(e.target.value)}>
           {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-        </select>
+        </SearchSelect>
       )}
       <AddNumberButton subjectType={subjectType} subjectId={subjectId} label={t('pl.addNumber')} onSaved={onSaved} />
     </div>
@@ -46,10 +47,10 @@ export function PayerNumberPicker({ subjectId, value, onChange }: { subjectId: s
       {numbers.length > 0 && (
         <label className="reg-label" style={{ display: 'grid', gap: 4 }}>
           {t('pl.payer.pick')}
-          <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+          <SearchSelect className="input" value={value} onChange={(e) => onChange(e.target.value)}>
             <option value="">—</option>
             {numbers.map((n) => <option key={n.id} value={n.digits.slice(-10)}>{n.name} …{n.phoneLast4}</option>)}
-          </select>
+          </SearchSelect>
         </label>
       )}
       <AddNumberButton subjectType="job_seeker" subjectId={subjectId} label={t('pl.addNumber')} onSaved={() => undefined} />

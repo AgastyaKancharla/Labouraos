@@ -8,6 +8,7 @@ import { isApiError } from '../../../../lib/api/errors';
 import { Box } from '../kit/Box';
 import { useRefreshProfile, type JobSeekerProfile, type ProfileHit } from './api';
 import { humanize, when } from './words';
+import { SearchSelect } from '../../../../components/fields/SearchSelect';
 
 /** The four reasons a person can be given a hit by hand (owner, 28 Dec 2026). */
 export const HIT_REASONS: ReadonlyArray<{ value: string; label: string }> = [
@@ -67,21 +68,21 @@ function AddHit({ profile: p, draft, onClose }: { profile: JobSeekerProfile; dra
       <div className="two">
         <label className="f">
           <span>Which call</span>
-          <select className="in" value={callId} onChange={(e) => setCallId(e.target.value)}>
+          <SearchSelect className="in" value={callId} onChange={(e) => setCallId(e.target.value)}>
             <option value="">No call picked</option>
             {p.reach.recentCalls.map((c) => (
               <option key={c.id} value={c.id}>{[when(c.at), c.answered ? 'answered' : 'not answered', c.by].filter(Boolean).join(' · ')}</option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className="f">
           <span>Which job (if about a job)</span>
-          <select className="in" value={interviewId} onChange={(e) => setInterviewId(e.target.value)}>
+          <SearchSelect className="in" value={interviewId} onChange={(e) => setInterviewId(e.target.value)}>
             <option value="">Not about a job</option>
             {p.interviews.map((i) => (
               <option key={i.id} value={i.id}>{i.vacancy.code} · {i.vacancy.trade} · {i.business.name}</option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
       </div>
       <label className="f">
