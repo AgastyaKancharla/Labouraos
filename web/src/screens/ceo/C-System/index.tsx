@@ -10,6 +10,7 @@ import { formatDateTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../_kit/actions';
 import { SwitchesCard } from './Switches';
+import { PracticeChatCard } from './PracticeChat';
 import { humanize } from '../_kit/kit';
 
 /** System health — design C-System.dc.html. CEO only. */
@@ -160,6 +161,7 @@ export default function SystemScreen() {
         </Card>
       </div>
       <SwitchesCard />
+      <PracticeChatCard />
     </div>
   );
 }

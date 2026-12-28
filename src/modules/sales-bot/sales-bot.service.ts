@@ -1,0 +1,851 @@
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Prisma, SalesBotChat, WhatsAppConversation } from '@prisma/client';
+import { AuditService } from '../../common/audit/audit.service';
+import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
+import { isOfficeOpen } from '../../common/office-hours';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
+import { formatDateTime12IST } from '../../common/time/clock12';
+import { getCalendarPartsInTimezone, localCalendarToUtc } from '../../common/time/period-boundary';
+import { WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
+import { BusinessService } from '../business/business.service';
+import type { CreateBusinessDto } from '../business/dto/create-business.dto';
+import { findBan } from '../conduct/permanent-ban.check';
+import { ConsentLinkService } from '../consent/consent-link.service';
+import { FirstHireService } from '../first-hire/first-hire.service';
+import type { CreateJobSeekerDto } from '../job-seeker/dto/create-job-seeker.dto';
+import { JobSeekerService } from '../job-seeker/job-seeker.service';
+import { inQuietHours } from '../message/quiet-hours';
+import { NotificationService } from '../notification/notification.service';
+import { PricingService } from '../pricing/pricing.service';
+import { LeadCallService } from '../whatsapp-inbox/lead-call.service';
+import { SalesBotHandler, SalesBotHook } from '../whatsapp-inbox/sales-bot.hook';
+import { BOT_MESSAGE_KIND, BotInboundMessage } from '../whatsapp-inbox/whatsapp-bot.service';
+import { OFFICE_PHONE_TEXT } from '../whatsapp-inbox/whatsapp-bot-text';
+import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
+import { previewOf } from '../whatsapp-inbox/whatsapp-inbox-view';
+import { ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
+import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, fixedLanguage, linkMessage, personSheet, rupeesOf, salesPlaybook } from './sales-bot-prompt';
+import {
+  AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SalesDetails, SalesReply,
+  isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf,
+} from './sales-bot.rules';
+
+type LinkKind = 'registration' | 'payment' | 'agreement' | 'hire_payment';
+type EndStatus = 'handed_over' | 'stopped' | 'under_age' | 'finished';
+
+/** Quick messages in a row are read together. */
+const WAIT_FOR_MORE_MS = 6_000;
+const WORKING_MS = 3 * 60_000;
+const HOUR = 60 * 60_000;
+const DAY = 24 * HOUR;
+/** Follow-ups: after 3 quiet hours, and once more the next day while Meta's 24 hours are still open. Then never again. */
+const FIRST_FOLLOW_UP_MS = 3 * HOUR;
+const LAST_FOLLOW_UP_FROM_MS = 20 * HOUR;
+const WINDOW_MARGIN_MS = 10 * 60_000;
+const HISTORY = 24;
+const MAX_LINKS = 3;
+/** Office people who wrote in the chat this recently keep it: the bot does not start in the middle of their talk. */
+const STAFF_TALK_MS = DAY;
+
+const REASON_WORDS: Record<HandoverReason, string> = {
+  asked_for_person: 'wants to talk to a person',
+  says_paid: 'says they have paid',
+  refund: 'asks for money back',
+  angry_or_unsafe: 'is upset, or reports a cheat or an unsafe job',
+  big_order: `needs ${BIG_ORDER} or more people`,
+  unsure: 'needs an answer the bot is not sure of',
+};
+
+interface Subject {
+  type: 'job_seeker' | 'business';
+  id: string;
+  paid: boolean;
+  signed: boolean;
+  details: SalesDetails;
+}
+
+interface ThinkInput {
+  chatId: string | null;
+  turns: ChatTurn[];
+  /** What they wrote since our last message. */
+  newWords: string;
+  saved: SalesDetails;
+  side: BotSide;
+  group: AskGroup | null;
+  subject: Subject | null;
+  prices: SalesPrices;
+  followUp?: keyof typeof FOLLOW_UP_NOTES;
+  now: Date;
+  termsTold: boolean;
+  linkKind: LinkKind | null;
+  linksSent: number;
+  needsCare: boolean;
+  whatsappName: string | null;
+  adHeadline: string | null;
+}
+type Thought =
+  | { reply: SalesReply; details: SalesDetails; as: BotSide; underAge: boolean; termsTold: boolean; bigOrder: boolean }
+  | { reply: null; refused: boolean; why: 'limit' | 'no_key' | 'failed' };
+
+/**
+ * The WhatsApp sales bot (owner, 28 Dec 2026). It talks to people the way the owner's playbook says, registers them and
+ * sends the link. Off by default (switch sales_bot); "test" answers only the numbers in SALES_BOT_TEST_PHONES; "on" answers
+ * people who write to us, at most SALES_BOT_MAX_PEOPLE (50). It never starts a chat by itself.
+ *
+ * - The model writes words and proposes one action. Everything that matters is decided here: the prices, whether a link may go
+ *   (details complete, full cost and refund told in an earlier message), what may not be said (replyProblem), who is under age.
+ * - A person in the team always wins: one message from staff, and the bot is out of that chat for good.
+ * - Free messages only, inside Meta's 24 hours. Two follow-ups at most, never between 9 PM and 9 AM.
+ * - What people tell it is personal data: on SalesBotChat, never in a log or the audit log.
+ */
+@Injectable()
+export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(SalesBotService.name);
+  private readonly timers = new Set<NodeJS.Timeout>();
+  /** Tests turn this off and call runDue themselves. */
+  autoRun = true;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly switches: RuntimeSwitchService,
+    private readonly hook: SalesBotHook,
+    private readonly brain: SalesBotBrainService,
+    private readonly pricing: PricingService,
+    private readonly jobSeekers: JobSeekerService,
+    private readonly businesses: BusinessService,
+    private readonly consentLinks: ConsentLinkService,
+    private readonly firstHire: FirstHireService,
+    private readonly leadCalls: LeadCallService,
+    private readonly notifications: NotificationService,
+    private readonly clock: WhatsAppInboxClock,
+    @Inject(WHATSAPP_PROVIDER) private readonly provider: WhatsAppProvider,
+  ) {}
+
+  onModuleInit() {
+    this.hook.register(this);
+  }
+
+  onModuleDestroy() {
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+  }
+
+  // ------------------------------------------------------------------ a message comes in
+
+  async onInbound(conversation: WhatsAppConversation, _message: BotInboundMessage, now: Date): Promise<boolean> {
+    try {
+      const chat = await this.chatFor(conversation, now);
+      if (!chat) return false;
+      await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { dueAt: new Date(now.getTime() + WAIT_FOR_MORE_MS), followUps: 0 } });
+      this.runLater(chat.id, WAIT_FOR_MORE_MS);
+      return true;
+    } catch (error) {
+      this.logger.error(`Sales bot could not take conversation ${conversation.id}: ${(error as Error).message}`);
+      return false;
+    }
+  }
+
+  /** The bot's row for this chat when it may answer it, made on the first message; null when the chat is not the bot's. */
+  private async chatFor(conversation: WhatsAppConversation, now: Date): Promise<SalesBotChat | null> {
+    const mode = await this.switches.value(SALES_BOT_SWITCH);
+    if (mode !== 'on' && mode !== 'test') return null;
+    const test = isTestPhone(conversation.phone);
+    if (mode === 'test' && !test) return null;
+
+    const existing = await this.prisma.salesBotChat.findUnique({ where: { conversationId: conversation.id } });
+    if (existing) return existing.status === 'active' ? existing : null;
+
+    if (!(await this.brain.mayAnswer()) || (await this.blocked(conversation.phone))) return null;
+    if (!(await this.mayBeSoldTo(conversation))) return null;
+    if (!test) {
+      // The details bot is in the middle of its questions: it finishes them.
+      if (conversation.botStep && !conversation.botDoneAt) return null;
+      const talking = await this.prisma.whatsAppMessage.count({
+        where: { conversationId: conversation.id, direction: 'out', sentByStaffId: { not: null }, createdAt: { gte: new Date(now.getTime() - STAFF_TALK_MS) } },
+      });
+      if (talking > 0) return null;
+      const [people, today] = await Promise.all([
+        this.prisma.salesBotChat.count({ where: { test: false } }),
+        this.prisma.salesBotChat.count({ where: { test: false, createdAt: { gte: startOfIndiaDay(now) } } }),
+      ]);
+      if (people >= maxPeople() || today >= newPeoplePerDay()) return null;
+    }
+    try {
+      const chat = await this.prisma.salesBotChat.create({ data: { conversationId: conversation.id, test, createdAt: now } });
+      // The older details bot stays out of this chat from now on.
+      await this.prisma.whatsAppConversation.update({ where: { id: conversation.id }, data: { botStep: SALES_BOT_STEP, botDoneAt: now } });
+      return chat;
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
+      return this.prisma.salesBotChat.findUnique({ where: { conversationId: conversation.id } });
+    }
+  }
+
+  /** Asked not to be contacted, a wrong number, or banned: never a word from the bot. */
+  private async blocked(phone: string): Promise<boolean> {
+    return (await this.leadCalls.messagesBlockedOnNumber(phone)) || Boolean(await findBan(this.prisma, { phone }));
+  }
+
+  /** New people, and registered ones who have not paid. Anyone who paid, a referral partner or a banned person is the team's. */
+  private async mayBeSoldTo(conversation: WhatsAppConversation): Promise<boolean> {
+    if (!conversation.subjectId) return true;
+    if (conversation.subjectType === 'job_seeker') {
+      const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: conversation.subjectId }, select: { status: true, paymentReceivedAt: true, anonymisedAt: true } });
+      return Boolean(seeker) && !seeker!.paymentReceivedAt && !seeker!.anonymisedAt && ['lead', 'pending_activation'].includes(seeker!.status);
+    }
+    if (conversation.subjectType === 'business') {
+      const business = await this.prisma.business.findUnique({ where: { id: conversation.subjectId }, select: { firstHirePaidAt: true, anonymisedAt: true, _count: { select: { placements: true } } } });
+      return Boolean(business) && !business!.firstHirePaidAt && !business!.anonymisedAt && business!._count.placements === 0;
+    }
+    return false;
+  }
+
+  private runLater(chatId: string, ms: number) {
+    if (!this.autoRun) return;
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      void this.answer(chatId, this.clock.now()).catch((error) => this.logger.error(`Sales bot failed on chat ${chatId}: ${(error as Error).message}`));
+    }, ms + 50);
+    timer.unref();
+    this.timers.add(timer);
+  }
+
+  // ------------------------------------------------------------------ the 2-minute sweep
+
+  async sweep(now: Date): Promise<Record<string, number>> {
+    if (!(await this.switches.isOn(SALES_BOT_SWITCH))) return { answered: 0, followUps: 0, paid: 0 };
+    const paid = await this.finishPaid(now);
+    const answered = await this.runDue(now);
+    const followUps = await this.followUps(now);
+    return { answered, followUps, paid };
+  }
+
+  /** Every message whose answer is due (a restart lost the timer, or the first try failed). */
+  async runDue(now: Date): Promise<number> {
+    const due = await this.prisma.salesBotChat.findMany({ where: { status: 'active', dueAt: { lte: now } }, orderBy: { dueAt: 'asc' }, take: 50, select: { id: true } });
+    let answered = 0;
+    for (let i = 0; i < due.length; i += 10) {
+      const done = await Promise.all(due.slice(i, i + 10).map(({ id }) => this.answer(id, now).catch((error) => {
+        this.logger.error(`Sales bot failed on chat ${id}: ${(error as Error).message}`);
+        return false;
+      })));
+      answered += done.filter(Boolean).length;
+    }
+    return answered;
+  }
+
+  private async finishPaid(now: Date): Promise<number> {
+    const waiting = await this.prisma.salesBotChat.findMany({ where: { status: 'active', linkSentAt: { not: null } }, include: { conversation: true }, take: 500 });
+    let paid = 0;
+    for (const chat of waiting) {
+      const subject = await this.subjectOf(chat.conversation);
+      if (!subject?.paid) continue;
+      await this.end(chat.id, 'finished', now);
+      paid += 1;
+    }
+    return paid;
+  }
+
+  private async followUps(now: Date): Promise<number> {
+    if (inQuietHours(now) || !(await this.switches.isOn('auto_messages'))) return 0;
+    const ago = (ms: number) => new Date(now.getTime() - ms);
+    const windowOpen = { gte: ago(DAY - WINDOW_MARGIN_MS) };
+    const quiet = { status: 'active', dueAt: null } as const;
+    const rows = await this.prisma.salesBotChat.findMany({
+      where: {
+        ...quiet,
+        OR: [
+          { followUps: 0, lastBotAt: { lte: ago(FIRST_FOLLOW_UP_MS) }, conversation: { status: 'open', lastInboundAt: windowOpen } },
+          { followUps: 1, lastBotAt: { lte: ago(FIRST_FOLLOW_UP_MS) }, conversation: { status: 'open', lastInboundAt: { ...windowOpen, lte: ago(LAST_FOLLOW_UP_FROM_MS) } } },
+        ],
+      },
+      orderBy: { lastBotAt: 'asc' },
+      take: 60,
+      select: { id: true, followUps: true, conversation: { select: { lastInboundAt: true } } },
+    });
+    let sent = 0;
+    for (const row of rows) {
+      // Nothing for a day-old chat that missed its first one: only the last message goes.
+      const late = now.getTime() - (row.conversation.lastInboundAt?.getTime() ?? 0) >= LAST_FOLLOW_UP_FROM_MS;
+      // Counted first: a failed send is never tried again.
+      const took = await this.prisma.salesBotChat.updateMany({ where: { id: row.id, followUps: row.followUps, ...quiet }, data: { followUps: late ? 2 : 1 } });
+      if (!took.count) continue;
+      if (await this.answer(row.id, now, late ? 'last' : 'first').catch(() => false)) sent += 1;
+    }
+    return sent;
+  }
+
+  // ------------------------------------------------------------------ one answer
+
+  /** Writes and sends one answer. False when there was nothing to do (already answered, somebody else has it, not the bot's any more). */
+  async answer(chatId: string, now: Date, followUp?: keyof typeof FOLLOW_UP_NOTES): Promise<boolean> {
+    const free = { OR: [{ workingUntil: null }, { workingUntil: { lt: now } }] };
+    const claimed = await this.prisma.salesBotChat.updateMany({
+      where: { id: chatId, status: 'active', ...free, ...(followUp ? { dueAt: null } : { dueAt: { lte: now } }) },
+      data: { dueAt: null, workingUntil: new Date(now.getTime() + WORKING_MS) },
+    });
+    if (!claimed.count) return false;
+    try {
+      return await this.work(chatId, now, followUp);
+    } finally {
+      const after = await this.prisma.salesBotChat.update({ where: { id: chatId }, data: { workingUntil: null } });
+      // Somebody wrote while we were writing: their message gets its own turn.
+      if (after.status === 'active' && after.dueAt) this.runLater(chatId, WAIT_FOR_MORE_MS);
+    }
+  }
+
+  private async work(chatId: string, now: Date, followUp?: keyof typeof FOLLOW_UP_NOTES): Promise<boolean> {
+    const chat = await this.prisma.salesBotChat.findUniqueOrThrow({ where: { id: chatId }, include: { conversation: true } });
+    const { conversation } = chat;
+    if (!(await this.stillOurs(chat, conversation, now))) return false;
+
+    const rows = await this.prisma.whatsAppMessage.findMany({
+      where: { conversationId: conversation.id, OR: [{ direction: 'in' }, { status: { not: 'failed' } }] },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: HISTORY,
+      select: { direction: true, body: true, kind: true, mediaType: true, createdAt: true },
+    });
+    rows.reverse();
+    const turns: ChatTurn[] = rows.map((m) => ({ from: m.direction === 'in' ? 'person' : 'us', text: m.body?.trim() || mediaWords(m.mediaType) }));
+    const lastOurs = rows.map((r) => r.direction).lastIndexOf('out');
+    const newWords = turns.slice(lastOurs + 1).map((t) => t.text).join('\n');
+    const theirWords = turns.filter((t) => t.from === 'person').map((t) => t.text).join('\n');
+    const language = fixedLanguage(theirWords);
+
+    if (!followUp && saysStop(newWords)) {
+      await this.say(conversation, STOP_TEXT[language], now);
+      await this.end(chat.id, 'stopped', now);
+      return true;
+    }
+
+    const prices = await this.prices();
+    const subject = await this.subjectOf(conversation);
+    if (subject?.paid) {
+      // They have paid: from here it is the team's work.
+      await this.end(chat.id, 'finished', now);
+      await this.giveToTeam(conversation, null, 'Has paid and is writing in the chat', now);
+      return false;
+    }
+    const saved: SalesDetails = { ...(subject?.details ?? {}), ...readDetails(chat.details) };
+    const side: BotSide = subject?.type ?? (chat.side as BotSide);
+    const group = side === 'business' ? null : await this.groupOf(chat);
+
+    const thought = await this.think({
+      chatId: chat.id, turns, newWords, saved, side, group, subject, prices, followUp, now,
+      termsTold: Boolean(chat.termsToldAt), linkKind: (chat.linkKind as LinkKind | null) ?? null, linksSent: chat.linksSent, needsCare: chat.needsCare,
+      whatsappName: conversation.profileName, adHeadline: conversation.adHeadline,
+    });
+    if (!thought.reply) {
+      if (followUp) return false;
+      if (thought.refused) return this.handOver(chat, conversation, 'unsure', 'The bot could not write a safe answer.', HANDOVER_TEXT[language], now);
+      return this.noAnswer(chat, conversation, thought.why, language, now);
+    }
+    const { reply, details, as, underAge, bigOrder } = thought;
+
+    // A newer message came while this was written: answer everything together instead (the next turn reads it all).
+    const fresh = await this.prisma.salesBotChat.findUniqueOrThrow({ where: { id: chat.id }, select: { dueAt: true, status: true } });
+    if (fresh.dueAt || fresh.status !== 'active' || !(await this.stillOurs(chat, conversation, now))) return false;
+
+    await this.prisma.salesBotChat.update({
+      where: { id: chat.id },
+      data: {
+        side: as,
+        // The two halves of the ₹99 test are job seekers only.
+        askGroup: as === 'business' ? null : undefined,
+        details: details as Prisma.InputJsonValue,
+        needsCare: reply.needsCare,
+        failures: 0,
+        termsToldAt: chat.termsToldAt ?? (thought.termsTold ? now : null),
+      },
+    });
+    await this.showToAgents(conversation.id, as, details, underAge, reply.action === 'handover' && reply.handoverReason === 'asked_for_person');
+
+    if (underAge || reply.action === 'under_age') {
+      await this.say(conversation, underAgeWords(reply, prices.adultMinimumAge), now);
+      await this.end(chat.id, 'under_age', now);
+      return true;
+    }
+    if (reply.action === 'stop') {
+      await this.say(conversation, STOP_TEXT[language], now);
+      await this.end(chat.id, 'stopped', now);
+      return true;
+    }
+    if (reply.action === 'handover' || bigOrder) {
+      const words = bigOrder ? HANDOVER_TEXT[language] : reply.messages.join('\n');
+      return this.handOver(chat, conversation, bigOrder ? 'big_order' : reply.handoverReason, reply.summary, words, now);
+    }
+    if (reply.action === 'send_link') return this.sendLink(chat, conversation, as, group, details, reply, prices, language, now);
+
+    for (const message of reply.messages) if (!(await this.say(conversation, message, now))) return false;
+    await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { lastBotAt: now } });
+    return true;
+  }
+
+  // ------------------------------------------------------------------ thinking (nothing is saved or sent here)
+
+  /** One safe answer for this moment of the talk, or none. The real chats and the owner's practice chat use the same one. */
+  private async think(input: ThinkInput): Promise<Thought> {
+    const { turns, newWords, saved, side, group, subject, prices, followUp, now, termsTold, linksSent } = input;
+    const sheetFor = async (details: SalesDetails, as: BotSide, note?: string) => {
+      const vacancies = as === 'business' ? [] : await this.openVacancies(details.work);
+      const person: PersonNow = {
+        side: as,
+        group,
+        details,
+        whatsappName: input.whatsappName,
+        missing: subject ? [] : missingForLink(as, details),
+        vacancies,
+        peopleForWork: as === 'business' && details.work ? await this.peopleFor(details.work) : null,
+        moneyAsked: linksSent > 0 || termsTold,
+        linkSent: input.linkKind ?? 'none',
+        paid: false,
+        agreementSigned: subject?.signed ?? false,
+        officeOpen: isOfficeOpen(now),
+        today: formatDateTime12IST(now),
+        fromAd: input.adHeadline,
+      };
+      return { vacancies, text: note ? `${personSheet(prices, person)}\n\nNOTE FOR THIS TURN\n${note}` : personSheet(prices, person) };
+    };
+
+    const playbook = salesPlaybook(prices);
+    const ask = async (details: SalesDetails, as: BotSide, careful: boolean, note?: string) => {
+      const sheet = await sheetFor(details, as, note);
+      const answer = await this.brain.ask({ chatId: input.chatId, playbook, sheet: sheet.text, turns, careful });
+      return { answer, vacancies: sheet.vacancies };
+    };
+    const saidBefore = turns.filter((t) => t.from === 'us').map((t) => t.text).join('\n');
+    const problemOf = (reply: SalesReply, details: SalesDetails, as: BotSide, vacancies: OpenVacancy[]): string | null => {
+      const wrong = replyProblem(reply, {
+        prices: this.amountsWeMaySay(prices, details),
+        known: [...turns.map((t) => t.text), ...vacancies.map((v) => v.line), details.salaryRupees ?? ''].join('\n'),
+        vacancyCodes: vacancies.map((v) => v.code),
+        paid: false,
+        ownPhone: OFFICE_PHONE_TEXT,
+      });
+      if (wrong) return wrong;
+      if (followUp) return reply.action === 'none' ? null : 'action must be "none" for this message.';
+      if (reply.action !== 'send_link') return null;
+      const missing = subject ? [] : missingForLink(as, details);
+      if (missing.length) return `The link cannot go yet. Still needed: ${missing.join(', ')}. Ask for the first one and set action to "none".`;
+      if (as !== 'business' && linksSent === 0 && !termsTold && !termsWereTold(saidBefore, this.termsOf(prices))) {
+        return 'The link cannot go yet: the total, the first payment and the refund days were not told in an earlier message. Tell them now, ask if that is fine, and set action to "none".';
+      }
+      if (linksSent >= MAX_LINKS) return 'The link was sent several times already. Set action to "handover", reason "unsure".';
+      return null;
+    };
+
+    const careful = !followUp && (input.needsCare || needsCarefulModel(newWords));
+    const note = followUp ? FOLLOW_UP_NOTES[followUp] : undefined;
+    let tried = await ask(saved, side, careful, note);
+    let reply = tried.answer.reply;
+    let details = saved;
+    let as = side;
+    const take = (r: SalesReply) => {
+      details = subject ? { ...r.details, ...subject.details } : { ...saved, ...r.details };
+      as = subject?.type ?? (r.side === 'unknown' ? side : r.side);
+    };
+    if (reply) {
+      take(reply);
+      // They just said which work: look again with the real openings, so the answer speaks of them (and never of ones that are not there).
+      if (as !== 'business' && details.work && details.work !== saved.work && (await this.openVacancies(details.work)).length > 0 && reply.action === 'none' && !followUp) {
+        const again = await ask(details, as, careful, note);
+        if (again.answer.reply) { tried = again; reply = again.answer.reply; take(reply); }
+      }
+      const problem = problemOf(reply, details, as, tried.vacancies);
+      if (problem) {
+        const again = await ask(details, as, true, `${note ? `${note}\n` : ''}Your last draft could not be sent: ${problem} Write it again.`);
+        reply = again.answer.reply;
+        tried = again;
+        if (reply) {
+          take(reply);
+          const still = problemOf(reply, details, as, tried.vacancies);
+          if (still) {
+            this.logger.warn(`Sales bot draft refused twice${input.chatId ? ` on chat ${input.chatId}` : ''}`);
+            return { reply: null, refused: true, why: 'failed' };
+          }
+        }
+      }
+    }
+    if (!reply) return { reply: null, refused: false, why: tried.answer.reply ? 'failed' : tried.answer.why };
+    return {
+      reply, details, as,
+      underAge: as !== 'business' && isUnderAge(details, prices.adultMinimumAge, now),
+      termsTold: termsTold || (as !== 'business' && termsWereTold([saidBefore, ...reply.messages].join('\n'), this.termsOf(prices))),
+      bigOrder: as === 'business' && (details.headcount ?? 0) >= BIG_ORDER && reply.action !== 'handover',
+    };
+  }
+
+  /**
+   * The owner's practice chat (28 Dec 2026): he types as a customer and the real brain answers. Nothing goes to WhatsApp, nobody
+   * is registered, no link is made and no chat is kept: the page holds the talk and sends it along. Only the cost is written down.
+   */
+  async practice(body: unknown) {
+    const talk = readPractice(body);
+    if (!this.brain.hasKey) return { ...talk.state, messages: [], note: 'no_key' as const };
+    const now = this.clock.now();
+    const lastOurs = talk.turns.map((t) => t.from).lastIndexOf('us');
+    const newWords = talk.turns.slice(lastOurs + 1).map((t) => t.text).join('\n');
+    const language = fixedLanguage(talk.turns.filter((t) => t.from === 'person').map((t) => t.text).join('\n'));
+    if (saysStop(newWords)) return { ...talk.state, messages: [STOP_TEXT[language]], note: 'stopped' as const };
+    const prices = await this.prices();
+    const { state } = talk;
+    const thought = await this.think({
+      chatId: null, turns: talk.turns.slice(-HISTORY), newWords, saved: state.details, side: state.side, group: state.side === 'business' ? null : state.group, subject: null, prices, now,
+      termsTold: state.termsTold, linkKind: state.linkKind, linksSent: state.linksSent, needsCare: state.needsCare, whatsappName: null, adHeadline: null,
+    });
+    if (!thought.reply) {
+      const note = thought.refused ? 'refused' as const : thought.why;
+      return { ...state, messages: thought.refused ? [HANDOVER_TEXT[language]] : [], note };
+    }
+    const { reply, details, as, bigOrder } = thought;
+    const next = { ...state, details, side: as, termsTold: thought.termsTold, needsCare: reply.needsCare };
+    if (thought.underAge || reply.action === 'under_age') return { ...next, messages: [underAgeWords(reply, prices.adultMinimumAge)], note: 'under_age' as const };
+    if (reply.action === 'stop') return { ...next, messages: [STOP_TEXT[language]], note: 'stopped' as const };
+    if (bigOrder) return { ...next, messages: [HANDOVER_TEXT[language]], note: 'to_team' as const };
+    if (reply.action === 'handover') return { ...next, messages: reply.messages, note: 'to_team' as const };
+    if (reply.action === 'send_link') {
+      const kind: LinkKind = as === 'business' ? 'agreement' : state.group === 'at_interview' ? 'registration' : 'payment';
+      return { ...next, linkKind: kind, linksSent: state.linksSent + 1, messages: [...reply.messages, linkMessage(kind, '[the link comes here]', prices, language)], note: 'link' as const };
+    }
+    return { ...next, messages: reply.messages, note: null };
+  }
+
+  /** The chat stays the bot's: switch on, no message from staff since it began, not blocked, Meta's 24 hours open. */
+  private async stillOurs(chat: SalesBotChat, conversation: WhatsAppConversation, now: Date): Promise<boolean> {
+    const mode = await this.switches.value(SALES_BOT_SWITCH);
+    if (mode !== 'on' && !(mode === 'test' && isTestPhone(conversation.phone))) return false;
+    const staff = await this.prisma.whatsAppMessage.count({ where: { conversationId: conversation.id, direction: 'out', sentByStaffId: { not: null }, createdAt: { gte: chat.createdAt } } });
+    if (staff > 0) {
+      await this.end(chat.id, 'handed_over', now);
+      return false;
+    }
+    if (await this.blocked(conversation.phone)) {
+      await this.end(chat.id, 'stopped', now);
+      return false;
+    }
+    return conversation.lastInboundAt !== null && now.getTime() - conversation.lastInboundAt.getTime() < DAY - WINDOW_MARGIN_MS;
+  }
+
+  /** The AI company did not answer: once more in 2 minutes, then the team. At the money limit: the team at once. */
+  private async noAnswer(chat: SalesBotChat, conversation: WhatsAppConversation, why: 'limit' | 'no_key' | 'failed', language: 'kn' | 'hi' | 'en', now: Date): Promise<boolean> {
+    if (why === 'failed' && chat.failures < 1) {
+      await this.prisma.salesBotChat.updateMany({ where: { id: chat.id, dueAt: null }, data: { failures: { increment: 1 }, dueAt: new Date(now.getTime() + 2 * 60_000) } });
+      return false;
+    }
+    return this.handOver(chat, conversation, 'unsure', why === 'limit' ? 'The sales bot reached its money limit.' : 'The sales bot could not answer.', HANDOVER_TEXT[language], now);
+  }
+
+  // ------------------------------------------------------------------ the link
+
+  private async sendLink(chat: SalesBotChat, conversation: WhatsAppConversation, side: BotSide, group: AskGroup | null, details: SalesDetails, reply: SalesReply, prices: SalesPrices, language: 'kn' | 'hi' | 'en', now: Date): Promise<boolean> {
+    let made: { kind: LinkKind; link: string };
+    try {
+      made = await this.makeLink(conversation.id, side, group, details);
+    } catch (error) {
+      this.logger.warn(`Sales bot link not made on chat ${chat.id}: ${(error as Error).message}`);
+      return this.handOver(chat, conversation, 'unsure', 'Said yes to the link, but it could not be made. Please send it by hand.', HANDOVER_TEXT[language], now);
+    }
+    for (const message of reply.messages) if (!(await this.say(conversation, message, now))) return false;
+    // The link opens the person's own page: it is never kept in the chat we store.
+    if (!(await this.say(conversation, linkMessage(made.kind, made.link, prices, language), now, linkMessage(made.kind, '[link]', prices, language)))) return false;
+    await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { lastBotAt: now, linkKind: made.kind, linkSentAt: now, linksSent: { increment: 1 } } });
+    await this.audit.log({ actorId: 'system', action: 'sales_bot.link_sent', entityType: 'whatsapp_conversation', entityCode: conversation.id, after: { kind: made.kind, group } });
+    return true;
+  }
+
+  private async makeLink(conversationId: string, side: BotSide, group: AskGroup | null, details: SalesDetails): Promise<{ kind: LinkKind; link: string }> {
+    const conversation = await this.prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: conversationId } });
+    const agent = conversation.assignedStaffId
+      ? await this.prisma.staff.findFirst({ where: { id: conversation.assignedStaffId, status: 'active', role: 'call_agent' }, select: { id: true } })
+      : null;
+    if (!agent) throw new Error('no call agent has this chat yet');
+    const actor = { id: agent.id, role: 'call_agent' };
+    const subject = await this.subjectOf(conversation);
+    if (side === 'business') {
+      const id = subject?.id ?? (await this.registerBusiness(conversation, details, agent.id));
+      if (subject?.signed) return { kind: 'hire_payment', link: (await this.firstHire.copyPaymentLink(id, actor)).link };
+      return { kind: 'agreement', link: (await this.consentLinks.copyableAgreementLink(id, actor)).link };
+    }
+    const id = subject?.id ?? (await this.registerJobSeeker(conversation, details, agent.id));
+    const free = group === 'at_interview';
+    const { link } = await this.consentLinks.copyableLink(id, free ? 'registration' : 'first_payment', actor);
+    return { kind: free ? 'registration' : 'payment', link };
+  }
+
+  /** Saved like an agent's own registration, with only what the person said. Their WhatsApp message proves the number. */
+  private async registerJobSeeker(conversation: WhatsAppConversation, d: SalesDetails, agentId: string): Promise<string> {
+    const trades = await this.tradeNames();
+    const salary = (d.salaryRupees ?? 0) * 100;
+    const form: Partial<CreateJobSeekerDto> = {
+      name: d.name,
+      phone: conversation.phone,
+      proofMethod: 'whatsapp_inbound',
+      dateOfBirth: d.dateOfBirth,
+      heardFrom: conversation.adSourceId ? 'ad' : 'whatsapp',
+      locality: d.area,
+      trades: [{ trade: tradeOf(d.work ?? '', trades), yearsExperience: d.yearsExperience ?? 0 }],
+      minSalary: salary,
+      maxSalary: salary,
+      salaryPeriod: d.salaryPeriod ?? 'monthly',
+      ...(d.shift ? { shiftPreference: d.shift } : {}),
+    };
+    return (await this.jobSeekers.create(form as CreateJobSeekerDto, agentId)).id;
+  }
+
+  private async registerBusiness(conversation: WhatsAppConversation, d: SalesDetails, agentId: string): Promise<string> {
+    const form: CreateBusinessDto = {
+      name: d.businessName ?? '',
+      phone: conversation.phone,
+      proofMethod: 'whatsapp_inbound',
+      contactPersonName: d.name,
+      contactPersonRole: d.contactRole,
+      locality: d.area,
+      heardFrom: conversation.adSourceId ? 'ad' : 'whatsapp',
+      staffNeeded: [tradeOf(d.work ?? '', await this.tradeNames())],
+    };
+    return (await this.businesses.create(form, agentId)).id;
+  }
+
+  // ------------------------------------------------------------------ handing over and ending
+
+  private async handOver(chat: SalesBotChat, conversation: WhatsAppConversation, reason: HandoverReason, summary: string, words: string, now: Date): Promise<boolean> {
+    await this.say(conversation, words, now);
+    await this.end(chat.id, 'handed_over', now, reason);
+    await this.giveToTeam(conversation, reason, summary, now);
+    return true;
+  }
+
+  private async end(chatId: string, status: EndStatus, now: Date, reason: HandoverReason | null = null) {
+    await this.prisma.salesBotChat.update({ where: { id: chatId }, data: { status, endedAt: now, dueAt: null, handoverReason: reason } });
+  }
+
+  /** The chat stands as waiting for the agent again, with a bell; a big order also rings the CEO. */
+  private async giveToTeam(conversation: WhatsAppConversation, reason: HandoverReason | null, summary: string, now: Date) {
+    const latest = await this.prisma.whatsAppConversation.update({
+      where: { id: conversation.id },
+      data: {
+        waitingSince: now, waitCountedAt: now, waitingWorkSeconds: 0, ownerWaitSeconds: 0, ownerWaitCountedAt: null, teamLeadAlertedAt: null, managerAlertedAt: null,
+        urgentAt: reason === 'asked_for_person' || reason === 'angry_or_unsafe' ? now : undefined,
+      },
+    });
+    const owners = reason === 'big_order' ? await this.prisma.staff.findMany({ where: { role: 'ceo', status: 'active' }, select: { id: true } }) : [];
+    const to = new Set([...(latest.assignedStaffId ? [latest.assignedStaffId] : []), ...owners.map((o) => o.id)]);
+    for (const recipientStaffId of to) {
+      await this.notifications.open({
+        recipientStaffId,
+        kind: 'whatsapp_waiting',
+        title: `Sales bot: ${conversation.profileName ?? 'someone'} ${reason ? REASON_WORDS[reason] : 'has paid and is writing'}`,
+        body: summary.slice(0, 300) || null,
+        subjectType: 'whatsapp_conversation',
+        subjectId: conversation.id,
+      }, now);
+    }
+  }
+
+  /** What the bot learned, where agents already look ("Details from the bot"). */
+  private async showToAgents(conversationId: string, side: BotSide, d: SalesDetails, underAge: boolean, wantsCall: boolean) {
+    const answers = {
+      v: 2,
+      ...(side === 'unknown' ? {} : { kind: side === 'business' ? 'staff' : 'job' }),
+      ...(d.name ? { name: d.name } : {}),
+      ...(d.work && side !== 'business' ? { work: d.work } : {}),
+      ...(d.businessName ? { businessName: d.businessName } : {}),
+      ...(side === 'business' && d.work ? { staffNeeded: `${d.headcount ?? ''} ${d.work}`.trim() } : {}),
+      ...(d.area ? (side === 'business' ? { area: d.area } : { stayArea: d.area }) : {}),
+      ...(d.age ? { age: d.age } : {}),
+      ...(underAge ? { ended: 'under_age' } : wantsCall ? { ended: 'call_me' } : {}),
+    };
+    await this.prisma.whatsAppConversation.update({ where: { id: conversationId }, data: { botAnswers: answers as Prisma.InputJsonValue } });
+  }
+
+  // ------------------------------------------------------------------ sending
+
+  /** Sends one free message and saves it as the bot's. `kept` is what the chat shows when it differs (a link is never stored). */
+  private async say(conversation: Pick<WhatsAppConversation, 'id' | 'phone'>, body: string, now: Date, kept: string = body): Promise<boolean> {
+    const send = this.provider.sendTextMessage?.bind(this.provider);
+    if (!send || !body) return false;
+    const result = await runWithOutboxSubject({ subjectType: 'whatsapp_conversation', subjectId: conversation.id }, () => send(conversation.phone, body));
+    const sent = result.status === 'sent';
+    // Real time, so two messages of one answer keep their order.
+    const at = new Date(Math.max(now.getTime(), (await this.lastAt(conversation.id)) + 1));
+    await this.prisma.whatsAppMessage.create({
+      data: {
+        conversationId: conversation.id,
+        direction: 'out',
+        kind: BOT_MESSAGE_KIND,
+        body: kept,
+        templateName: BOT_MESSAGE_KIND,
+        providerMessageId: sent && result.messageId ? result.messageId : null,
+        status: result.status,
+        errorCode: result.status === 'failed' ? result.errorCode ?? null : null,
+        createdAt: at,
+      },
+    });
+    await this.prisma.whatsAppConversation.update({
+      where: { id: conversation.id },
+      data: {
+        lastMessageAt: at,
+        lastMessagePreview: previewOf(kept),
+        // Answered: the chat does not stand in the team's waiting list while the bot is talking.
+        lastOutboundAt: sent ? now : undefined,
+        waitingSince: sent ? null : undefined,
+        waitCountedAt: sent ? null : undefined,
+        waitingWorkSeconds: sent ? 0 : undefined,
+        teamLeadAlertedAt: sent ? null : undefined,
+        managerAlertedAt: sent ? null : undefined,
+        unreadCount: sent ? 0 : undefined,
+      },
+    });
+    return sent;
+  }
+
+  private async lastAt(conversationId: string): Promise<number> {
+    return (await this.prisma.whatsAppMessage.aggregate({ where: { conversationId }, _max: { createdAt: true } }))._max.createdAt?.getTime() ?? 0;
+  }
+
+  // ------------------------------------------------------------------ what is true
+
+  private async prices(): Promise<SalesPrices> {
+    return this.pricing.current();
+  }
+
+  private termsOf(p: SalesPrices) {
+    return { totalRupees: rupeesOf(p.activationFeePaise), firstRupees: rupeesOf(p.firstPaymentPaise), refundDays: p.jobSeekerGuaranteeDays };
+  }
+
+  /** Our prices, and for a business the percentage worked out on the salary it gives. */
+  private amountsWeMaySay(p: SalesPrices, d: SalesDetails): number[] {
+    const hire = rupeesOf(p.firstHireFeePaise);
+    const share = d.salaryRupees && d.salaryPeriod !== 'daily' ? Math.round((d.salaryRupees * p.placementFeePercent) / 100) : null;
+    return [
+      rupeesOf(p.activationFeePaise), rupeesOf(p.firstPaymentPaise), rupeesOf(p.activationFeePaise - p.firstPaymentPaise), hire,
+      ...(share ? [share, Math.max(0, share - hire)] : []),
+    ];
+  }
+
+  /** Half and half for the owner's test, one after the other; or one way for everybody. Kept for the whole chat. */
+  private async groupOf(chat: SalesBotChat): Promise<AskGroup> {
+    if (chat.askGroup === 'at_registration' || chat.askGroup === 'at_interview') return chat.askGroup;
+    const wanted = await this.switches.value(SALES_BOT_ASK_SWITCH);
+    let group: AskGroup = wanted === 'at_interview' ? 'at_interview' : 'at_registration';
+    if (wanted === 'both') {
+      const [a, b] = await Promise.all((['at_registration', 'at_interview'] as const).map((askGroup) => this.prisma.salesBotChat.count({ where: { askGroup, test: chat.test, side: { not: 'business' } } })));
+      group = a <= b ? 'at_registration' : 'at_interview';
+    }
+    await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { askGroup: group } });
+    return group;
+  }
+
+  private async subjectOf(conversation: WhatsAppConversation): Promise<Subject | null> {
+    if (!conversation.subjectId) return null;
+    if (conversation.subjectType === 'job_seeker') {
+      const s = await this.prisma.jobSeeker.findUnique({
+        where: { id: conversation.subjectId },
+        select: { id: true, name: true, locality: true, minSalary: true, salaryPeriod: true, dateOfBirth: true, paymentReceivedAt: true, trades: { where: { isPrimary: true }, take: 1, select: { trade: true, yearsExperience: true } } },
+      });
+      if (!s) return null;
+      const details = readDetails({
+        name: s.name, work: s.trades[0]?.trade, yearsExperience: s.trades[0]?.yearsExperience, area: s.locality, salaryPeriod: s.salaryPeriod,
+        salaryRupees: s.minSalary ? Math.round(s.minSalary / 100) : undefined, dateOfBirth: s.dateOfBirth?.toISOString().slice(0, 10),
+      });
+      return { type: 'job_seeker', id: s.id, paid: Boolean(s.paymentReceivedAt), signed: false, details };
+    }
+    if (conversation.subjectType === 'business') {
+      const b = await this.prisma.business.findUnique({ where: { id: conversation.subjectId }, select: { id: true, name: true, locality: true, firstHirePaidAt: true, _count: { select: { agreements: true } } } });
+      if (!b) return null;
+      return { type: 'business', id: b.id, paid: Boolean(b.firstHirePaidAt), signed: b._count.agreements > 0, details: readDetails({ businessName: b.name, area: b.locality }) };
+    }
+    return null;
+  }
+
+  private async tradeNames(): Promise<string[]> {
+    return (await this.prisma.trade.findMany({ where: { active: true }, select: { name: true } })).map((t) => t.name);
+  }
+
+  /** Real open vacancies for this work. Never the business's name, address or phone. */
+  private async openVacancies(work: string | undefined): Promise<OpenVacancy[]> {
+    if (!work) return [];
+    const trade = tradeOf(work, await this.tradeNames());
+    const rows = await this.prisma.vacancy.findMany({
+      where: { status: 'open', tradeSkill: { equals: trade, mode: 'insensitive' }, business: { anonymisedAt: null } },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+      select: { code: true, tradeSkill: true, locality: true, salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, shift: true, workingHours: true, weeklyOff: true, extras: true },
+    });
+    const rupees = (paise: number) => `₹${rupeesOf(paise).toLocaleString('en-IN')}`;
+    return rows.map((v) => ({
+      code: v.code,
+      line: [
+        v.tradeSkill,
+        v.locality ? `in ${v.locality}` : 'area not written',
+        v.salaryMinPaise ? `${rupees(v.salaryMinPaise)}${v.salaryMaxPaise && v.salaryMaxPaise !== v.salaryMinPaise ? ` to ${rupees(v.salaryMaxPaise)}` : ''} ${v.salaryPeriod === 'daily' ? 'a day' : 'a month'}` : 'salary not written',
+        v.shift ? `shift ${v.shift}` : null,
+        v.workingHours ? `hours ${v.workingHours}` : null,
+        v.weeklyOff ? `weekly off ${v.weeklyOff}` : null,
+        v.extras.length ? `with ${v.extras.join(', ')}` : null,
+      ].filter(Boolean).join(', '),
+    }));
+  }
+
+  private async peopleFor(work: string): Promise<number> {
+    const trade = tradeOf(work, await this.tradeNames());
+    return this.prisma.jobSeeker.count({ where: { ...NOT_BANNED_SEEKER, AND: [{ status: 'active' }], anonymisedAt: null, trades: { some: { trade: { equals: trade, mode: 'insensitive' } } } } });
+  }
+
+  // ------------------------------------------------------------------ the CEO's numbers
+
+  /** How far people came, for each half of the test, and what it cost. Counts only: no name, no number. */
+  async summary() {
+    const chats = await this.prisma.salesBotChat.findMany({
+      where: { test: false },
+      select: { side: true, askGroup: true, status: true, termsToldAt: true, linkSentAt: true, conversation: { select: { subjectType: true, subjectId: true } } },
+    });
+    const ids = (type: string) => chats.filter((c) => c.conversation.subjectType === type && c.conversation.subjectId).map((c) => c.conversation.subjectId as string);
+    const [paidSeekers, came, paidBusinesses, spent] = await Promise.all([
+      this.prisma.jobSeeker.findMany({ where: { ...NOT_BANNED_SEEKER, id: { in: ids('job_seeker') }, paymentReceivedAt: { not: null } }, select: { id: true } }),
+      this.prisma.interview.findMany({ where: { jobSeekerId: { in: ids('job_seeker') }, status: 'completed' }, select: { jobSeekerId: true }, distinct: ['jobSeekerId'] }),
+      this.prisma.business.findMany({ where: { id: { in: ids('business') }, firstHirePaidAt: { not: null } }, select: { id: true } }),
+      this.brain.spentMicros(),
+    ]);
+    const paid = new Set([...paidSeekers, ...paidBusinesses].map((r) => r.id));
+    const attended = new Set(came.map((r) => r.jobSeekerId));
+    const count = (rows: typeof chats) => ({
+      people: rows.length,
+      heardCharges: rows.filter((c) => c.termsToldAt).length,
+      linkSent: rows.filter((c) => c.linkSentAt).length,
+      paid: rows.filter((c) => c.conversation.subjectId && paid.has(c.conversation.subjectId)).length,
+      cameToInterview: rows.filter((c) => c.conversation.subjectId && attended.has(c.conversation.subjectId)).length,
+      withTeam: rows.filter((c) => c.status === 'handed_over').length,
+      saidStop: rows.filter((c) => c.status === 'stopped').length,
+    });
+    const limits = spendLimits();
+    const usd = (micros: number) => Math.round(micros / 10_000) / 100;
+    return {
+      payAtRegistration: count(chats.filter((c) => c.side !== 'business' && c.askGroup === 'at_registration')),
+      payAtInterview: count(chats.filter((c) => c.side !== 'business' && c.askGroup === 'at_interview')),
+      businesses: count(chats.filter((c) => c.side === 'business')),
+      spentUsd: usd(spent),
+      smallModelOnlyFromUsd: usd(limits.smallOnlyMicros),
+      stopsAtUsd: usd(limits.stopMicros),
+    };
+  }
+}
+
+function startOfIndiaDay(now: Date): Date {
+  const { year, month, day } = getCalendarPartsInTimezone(now, 'Asia/Kolkata');
+  return localCalendarToUtc(year, month, day, 0, 0, 0, 0, 'Asia/Kolkata');
+}
+
+function mediaWords(type: string | null): string {
+  if (type === 'audio') return '[sent a voice note: you cannot listen to it, ask them kindly to type a few words]';
+  if (type === 'image' || type === 'video') return '[sent a photo or video: you cannot see it here]';
+  return type ? '[sent a file: you cannot open it here]' : '[sent something without words]';
+}
+
+/** The model's own kind words when it saw the age itself; fixed ones when only the date showed it. */
+function underAgeWords(reply: SalesReply, minimumAge: number): string {
+  return reply.action === 'under_age' ? reply.messages.join('\n') : `Thank you for telling me. We can register only people who are ${minimumAge} or above, so I can't take this forward now.`;
+}
