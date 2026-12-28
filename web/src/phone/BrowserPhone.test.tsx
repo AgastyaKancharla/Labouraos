@@ -128,6 +128,33 @@ describe('the browser phone', () => {
   });
 });
 
+describe('the call card (owner, 28 Dec 2026)', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) },
+    });
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  it('can be made a pill and opened again, and a new ring opens it by itself', async () => {
+    const phone = setup();
+    await waitFor(() => expect(phone.login).toHaveBeenCalled());
+    phone.fire('login');
+    phone.fire('inComingCall');
+    await userEvent.click(await screen.findByRole('button', { name: 'Make small' }));
+    expect(screen.getByTestId('browser-phone').className).toContain('lb-phone--pill');
+    expect(screen.queryByRole('button', { name: 'Answer' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open the call card' }));
+    expect(screen.getByRole('button', { name: 'Answer' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Make small' }));
+    phone.fire('ended');
+    phone.fire('inComingCall');
+    expect(await screen.findByRole('button', { name: 'Answer' })).toBeTruthy();
+  });
+});
+
 describe('phone rules', () => {
   it('18 Dec 2026: the bar can be moved anywhere (arrow keys on the grip here) and the spot is remembered', async () => {
     const phone = setup();
@@ -141,7 +168,7 @@ describe('phone rules', () => {
     await userEvent.keyboard('{ArrowUp}{ArrowUp}');
     expect(bar.style.top).not.toBe('');
     expect(bar.style.bottom).toBe('auto');
-    expect(JSON.parse(localStorage.getItem('lb-phone-position') ?? 'null')).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
+    expect(JSON.parse(sessionStorage.getItem('lb-phone-position') ?? 'null')).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
   });
 
   it('auto-answer only within a minute of pressing Call', () => {
