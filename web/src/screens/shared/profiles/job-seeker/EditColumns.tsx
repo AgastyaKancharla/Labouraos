@@ -18,7 +18,7 @@ interface Form {
   name: string; dateOfBirth: string; gender: string; languages: string; bestFrom: string; bestTo: string;
   trades: Array<{ trade: string; years: string }>;
   minSalary: string; maxSalary: string; salaryPeriod: string; shift: string; jobType: string; locality: string; pincode: string; travel: string;
-  areas: string[]; availableFrom: string; lastEmployer: string; lastRole: string; lastSalary: string; working: string; education: string; skills: string; note: string;
+  areas: string[]; areaKm: string[]; anywhere: boolean; availableFrom: string; lastEmployer: string; lastRole: string; lastSalary: string; working: string; education: string; skills: string; note: string;
 }
 
 function formOf(p: JobSeekerProfile): Form {
@@ -30,7 +30,8 @@ function formOf(p: JobSeekerProfile): Form {
     trades: [0, 1, 2].map((i) => ({ trade: w.trades[i]?.trade ?? '', years: w.trades[i] ? String(w.trades[i].yearsExperience) : '' })),
     minSalary: rupees(w.minSalary), maxSalary: rupees(w.maxSalary), salaryPeriod: w.salaryPeriod ?? 'monthly', shift: w.shiftPreference ?? '', jobType: w.jobType ?? '',
     locality: w.locality ?? '', pincode: w.pincode ?? '', travel: w.travelDistanceKm === null ? '' : String(w.travelDistanceKm),
-    areas: [0, 1, 2].map((i) => w.preferredLocalities[i] ?? ''), availableFrom: w.availableFrom?.slice(0, 10) ?? '',
+    areas: [0, 1, 2].map((i) => w.preferredLocalities[i] ?? ''), anywhere: w.anywhereInCity ?? false,
+    areaKm: [0, 1, 2].map((i) => String(w.preferredAreaKm?.[w.preferredLocalities[i] ?? ''] ?? '')), availableFrom: w.availableFrom?.slice(0, 10) ?? '',
     lastEmployer: a.lastEmployer ?? '', lastRole: a.lastRole ?? '', lastSalary: rupees(a.lastSalaryPaise),
     working: a.currentlyWorking === null ? '' : a.currentlyWorking ? 'yes' : 'no', education: a.educationLevel ?? '', skills: a.keySkills.join(', '), note: '',
   };
@@ -61,6 +62,12 @@ export function patchOf(before: Form, f: Form): JobSeekerDetailsPatch {
   if (changed('pincode') && f.pincode) patch.pincode = f.pincode.trim();
   if (changed('travel') && f.travel) patch.travelDistanceKm = Number(f.travel);
   if (changed('areas')) patch.preferredLocalities = f.areas.filter(Boolean);
+  // Each work place's own km goes with its name; an empty box means the home km.
+  if (changed('areaKm') || changed('areas')) {
+    const km = Object.fromEntries(f.areas.flatMap((name, i) => (name && Number(f.areaKm[i]) > 0 ? [[name, Number(f.areaKm[i])]] : [])));
+    if (changed('areaKm') || Object.keys(km).length) patch.preferredAreaKm = km;
+  }
+  if (changed('anywhere')) patch.anywhereInCity = f.anywhere;
   if (changed('availableFrom')) patch.availableFrom = f.availableFrom || null;
   if (changed('lastEmployer')) patch.lastEmployer = f.lastEmployer.trim() || null;
   if (changed('lastRole')) patch.lastRole = f.lastRole.trim() || null;
@@ -175,6 +182,12 @@ export function EditColumns({ profile, onClose }: { profile: JobSeekerProfile; o
         <div className="two">
           <Field label="PIN code">{input('pincode', { inputMode: 'numeric', maxLength: 6 })}</Field>
           <Field label="Travels up to (km)">{input('travel', { inputMode: 'numeric' })}</Field>
+          {f.areas.map((area, i) => (area ? (
+            <Field key={`km-${i}`} label={`Km from ${area}`}>
+              <input inputMode="numeric" value={f.areaKm[i] ?? ''} placeholder="same as home" onChange={(e) => set('areaKm', f.areaKm.map((x, j) => (j === i ? e.target.value : x)))} />
+            </Field>
+          ) : null))}
+          <label><input type="checkbox" checked={f.anywhere} onChange={(e) => set('anywhere', e.target.checked)} /> Anywhere in Bengaluru</label>
         </div>
         <Field label="Available from"><input className="in" type="date" value={f.availableFrom} onChange={(e) => set('availableFrom', e.target.value)} /></Field>
       </div>

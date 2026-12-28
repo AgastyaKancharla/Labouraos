@@ -62,7 +62,10 @@ export function portalByKey(key: PortalKey): PortalDef {
 
 /** Absolute in-app path of a screen: screenPath(ceo, 'C-Reports') → '/ceo/reports'. */
 export function screenPath(portal: PortalDef, screenId: string, params: Record<string, string> = {}): string {
-  const screen = portal.screens.find((s) => s.id === screenId);
+  // Owner, 28 Dec 2026: in the call agent console a job seeker or business opens the one-page profile (CA04), wherever
+  // the link sits. The other consoles keep the person and business pages.
+  const id = portal.key === 'call-agent' && (screenId === 'PP-Person' || screenId === 'PP-Business') ? 'CA04-Profile' : screenId;
+  const screen = portal.screens.find((s) => s.id === id);
   if (!screen) throw new Error(`Screen ${screenId} is not in the ${portal.key} portal`);
   const filled = screen.path.replace(/:(\w+)/g, (_, name: string) => {
     const value = params[name];

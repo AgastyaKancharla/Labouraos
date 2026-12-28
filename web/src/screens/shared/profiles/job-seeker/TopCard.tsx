@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { whereLine } from '../../../../lib/format/whereLine';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Modal } from '../../../../components/Modal';
@@ -146,8 +147,7 @@ export function TopCard({ profile: p, editing, onEdit, actions, onAddHit, footer
             <F label="Work">{trades || '—'}</F>
             <F label="Salary">{`${pay(w.minSalary, manager)} – ${pay(w.maxSalary, manager).replace('₹', '')} ${period}`}</F>
             <F label="Shift · type">{[humanize(w.shiftPreference) || '—', humanize(w.jobType) || '—'].join(' · ')}</F>
-            <F label="Home">{[w.locality, w.pincode, w.travelDistanceKm ? `travels ${w.travelDistanceKm} km` : null].filter(Boolean).join(' · ') || '—'}</F>
-            <F label="Preferred areas" tone={w.preferredLocalities.length ? undefined : 'red'}>{w.preferredLocalities.join(', ') || 'none saved'}</F>
+            <F label="Where" tone={w.preferredLocalities.length || w.anywhereInCity ? undefined : 'red'}>{[whereLine(w), w.pincode].filter(Boolean).join(' · ')}</F>
             <F label="Available from">{dayMonth(w.availableFrom)}</F>
           </div>
           <div className="col" role="group" aria-label="About them">

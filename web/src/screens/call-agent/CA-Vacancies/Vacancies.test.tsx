@@ -120,7 +120,7 @@ describe('Vacancy board (Team Lead, unchanged on 28 Dec 2026) and the job panel 
     expect(within(panel).getByText('Signed')).toBeInTheDocument();
     expect(within(panel).getByText('Paid')).toBeInTheDocument();
     expect(within(panel).getByText(/business name only after they say yes/)).toBeInTheDocument();
-    expect(within(panel).getByRole('link', { name: 'Open business' })).toHaveAttribute('href', '/call-agent/business-page/BZ-00021');
+    expect(within(panel).getByRole('link', { name: 'Open business' })).toHaveAttribute('href', '/call-agent/people/BZ-00021');
     expect(within(panel).getByLabelText(/Job seeker ID/)).toHaveValue('JS-00007');
     await user.click(within(panel).getByRole('button', { name: 'Book interview' }));
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();

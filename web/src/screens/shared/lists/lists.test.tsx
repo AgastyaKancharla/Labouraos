@@ -165,8 +165,8 @@ describe('Job Seekers and Businesses lists (28 Dec)', () => {
   it.each([
     ['CEO job seeker', <CeoJobSeekers key="1" />, 'ceo', '/ceo/job-seekers', 'row-JS-00101', '/ceo/job-seekers/js-id'],
     ['CEO business', <CeoBusinesses key="2" />, 'ceo', '/ceo/businesses', 'row-BZ-00005', '/ceo/businesses/bz-id'],
-    ['agent job seeker', <MyJobSeekers key="3" />, 'call-agent', '/call-agent/my/job-seekers', 'row-JS-00101', '/call-agent/person/JS-00101'],
-    ['agent business', <MyBusinesses key="4" />, 'call-agent', '/call-agent/my/businesses', 'row-BZ-00005', '/call-agent/business-page/BZ-00005'],
+    ['agent job seeker', <MyJobSeekers key="3" />, 'call-agent', '/call-agent/my/job-seekers', 'row-JS-00101', '/call-agent/people/JS-00101'],
+    ['agent business', <MyBusinesses key="4" />, 'call-agent', '/call-agent/my/businesses', 'row-BZ-00005', '/call-agent/people/BZ-00005'],
   ] as const)('%s: a click on the row opens the profile', async (_n, el, portal, path, row, target) => {
     mock(portal === 'ceo');
     const user = userEvent.setup();

@@ -1,6 +1,6 @@
 import { TradeResolver } from '../trade/related-trades';
 import { PreviewSeeker, PreviewVacancy, assessFit } from '../matches/match-preview.rules';
-import { nearestTravelOrigin, travelOrigins } from '../vacancy/travel-distance';
+import { anywhereApplies, travelOrigins, travelReach } from '../vacancy/travel-distance';
 import { FitLabel } from './matchmaking.types';
 
 /**
@@ -18,6 +18,8 @@ export interface DeskFit {
   kmOverLimit: number;
   /** His minimum less the vacancy's top pay, a month; 0 when it fits. */
   payGapPaise: number;
+  /** Owner, 28 Dec 2026: the work place the distance is measured from ("3.2 km from Koramangala (work place)"); null = home. */
+  fromArea?: string | null;
 }
 
 /** Over the limit but still worth asking: 1.5 times it, or 3 km more (the Matches tab's "a bit far"). */
@@ -47,18 +49,22 @@ export function deskFit(seeker: PreviewSeeker, vacancy: PreviewVacancy, policy: 
   // Distance and pay are lifted for the engine's other rules, then worked out here.
   const assessed = assessFit({ ...seeker, travelDistanceKm: null, guaranteeFloorPaise: 0 }, vacancy, policy, now, resolver);
   if (!assessed || !('fit' in assessed)) return null;
-  const nearest = vacancy.latitude !== null && vacancy.longitude !== null
-    ? nearestTravelOrigin(travelOrigins(seeker, seeker.preferredAreas), vacancy.latitude, vacancy.longitude)
+  // Each place against its own km; "anywhere in the city" counts every job in his city as within.
+  const anywhere = anywhereApplies(seeker, vacancy.city);
+  const reach = vacancy.latitude !== null && vacancy.longitude !== null
+    ? travelReach(travelOrigins(seeker, seeker.preferredAreas), vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhere)
     : null;
+  const distanceKm = reach ? Math.round(reach.distanceKm * 10) / 10 : null;
   const days = policy.salaryDaysPerMonth;
   return {
     ...fitLabel({
-      distanceKm: nearest ? Math.round(nearest.distanceKm * 10) / 10 : null,
-      limitKm: seeker.travelDistanceKm,
+      distanceKm,
+      limitKm: anywhere && distanceKm !== null ? Math.max(distanceKm, reach?.limitKm ?? 0) : reach?.limitKm ?? seeker.travelDistanceKm,
       floorPaise: seeker.guaranteeFloorPaise ?? monthly(seeker.minSalary, seeker.salaryPeriod, days),
       topPaise: monthly(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, days),
     }),
     related: assessed.fit.tier === 'related',
+    fromArea: reach?.origin.area ?? null,
   };
 }
 

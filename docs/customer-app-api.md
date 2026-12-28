@@ -2008,7 +2008,7 @@ pick another shop and send a photo again also while `state` is `call`.
 photo (5-minute link) for his ID card. No proof and no shop photo is ever in an answer to a job seeker. `noPlace: true` with the shop photo: the shop is
 not on Google Maps; the photo is kept and staff call.
 
-**What a person wants besides the pay (owner, 28 Dec 2026).** `wantedExtras` (from `vacancy.extras` of form-options) at the job
+**What a person wants besides the pay (owner, 28 Dec 2026).** Stored as `JobSeeker.jobNeeds`, one list with the office form (whose weekly day off the app neither gets nor changes). `wantedExtras` (from `vacancy.extras` of form-options) at the job
 seeker sign-up and in the profile details; the people list gives it as `wants: string[]`. It is told, and never hides a job or a
 person. **Who a business sees:** everyone with both permissions (`job_matching`, `profile_sharing`), also people registered by our
 team who do not use the app; when a business says Interested in one of those, a follow-up task goes to the agent.

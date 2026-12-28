@@ -17,6 +17,7 @@ import { INDIVIDUAL_ROLES } from '../referral/referral.service';
 import { CustomerDetailChangeService, IdentityField, matchesIdCheck } from './customer-detail-change.service';
 import { normalisePreferredAreas } from '../job-seeker/preferred-areas';
 import { wantedExtrasFrom } from '../vacancy/vacancy.constants';
+import { jobNeedsWith, wantedExtrasOf } from '../job-seeker/job-needs';
 import { shopAddressFrom } from '../business/shop-address';
 
 /**
@@ -245,7 +246,7 @@ export class CustomerProfileDetailsService {
       select: {
         code: true, name: true, dateOfBirth: true, gender: true, messageLanguage: true, locality: true, pincode: true,
         latitude: true, longitude: true, travelDistanceKm: true, preferredLocalities: true, availableFrom: true, minSalary: true, maxSalary: true,
-        salaryPeriod: true, shiftPreference: true, jobType: true, wantedExtras: true, paymentReceivedAt: true,
+        salaryPeriod: true, shiftPreference: true, jobType: true, jobNeeds: true, paymentReceivedAt: true,
         trades: { select: { trade: true, yearsExperience: true, isPrimary: true, createdAt: true } },
         languages: { where: { speaks: true }, select: { language: true, createdAt: true } },
         identityVerifications: { select: { status: true } },
@@ -279,7 +280,7 @@ export class CustomerProfileDetailsService {
         salaryPeriod: row.salaryPeriod,
         shiftPreference: row.shiftPreference,
         jobType: row.jobType,
-        wantedExtras: row.wantedExtras ?? [],
+        wantedExtras: wantedExtrasOf(row.jobNeeds ?? []),
         spokenLanguages: [...row.languages].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((l) => l.language),
       },
       locked,
@@ -518,6 +519,8 @@ export class CustomerProfileDetailsService {
       // check landing meanwhile wins, and the update is decided again); after one, only matching values get here.
       const identityChange = real.some((key) => (JOB_SEEKER_IDENTITY_FIELDS as string[]).includes(key));
       const uncheckedIdentity = identityChange && !current.checkedAgainstId.length;
+      // The office's form also asks for a weekly day off, which the app does not show: it stays.
+      const needsBefore = real.includes('wantedExtras') ? (await tx.jobSeeker.findUnique({ where: { id }, select: { jobNeeds: true } }))?.jobNeeds ?? [] : [];
       const updated = await tx.jobSeeker.updateMany({
         where: {
           id,
@@ -540,7 +543,7 @@ export class CustomerProfileDetailsService {
           salaryPeriod: pick('salaryPeriod', cur.salaryPeriod as string | null),
           shiftPreference: pick('shiftPreference', cur.shiftPreference as string | null),
           jobType: pick('jobType', cur.jobType as string | null),
-          wantedExtras: real.includes('wantedExtras') ? (v.wantedExtras as string[]) : undefined,
+          jobNeeds: real.includes('wantedExtras') ? jobNeedsWith(v.wantedExtras as string[], needsBefore) : undefined,
           needsAccommodation: real.includes('wantedExtras') ? (v.wantedExtras as string[]).includes('accommodation') : undefined,
         },
       });

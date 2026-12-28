@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { cleanPreferredAreaKm } from '../vacancy/travel-distance';
 import { Prisma } from '@prisma/client';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { AuditService } from '../../common/audit/audit.service';
@@ -13,7 +14,7 @@ import type { JobSeekerDetailsPatch } from './profile.types';
 
 const FIELDS: ReadonlySet<string> = new Set<keyof JobSeekerDetailsPatch>([
   'name', 'dateOfBirth', 'gender', 'languages', 'trades', 'minSalary', 'maxSalary', 'salaryPeriod', 'shiftPreference', 'jobType',
-  'locality', 'pincode', 'latitude', 'longitude', 'travelDistanceKm', 'preferredLocalities', 'availableFrom', 'lastEmployer',
+  'locality', 'pincode', 'latitude', 'longitude', 'travelDistanceKm', 'preferredLocalities', 'preferredAreaKm', 'anywhereInCity', 'availableFrom', 'lastEmployer',
   'lastRole', 'lastSalaryPaise', 'currentlyWorking', 'educationLevel', 'keySkills', 'preferredCallWindowStart',
   'preferredCallWindowEnd', 'note',
 ]);
@@ -21,7 +22,7 @@ const FIELDS: ReadonlySet<string> = new Set<keyof JobSeekerDetailsPatch>([
 type Current = {
   id: string; code: string; city: string; name: string; dateOfBirth: Date | null; gender: string | null; minSalary: number; maxSalary: number;
   salaryPeriod: string | null; shiftPreference: string | null; jobType: string | null; locality: string | null; pincode: string | null;
-  latitude: number | null; longitude: number | null; travelDistanceKm: number | null; preferredLocalities: string[]; availableFrom: Date | null;
+  latitude: number | null; longitude: number | null; travelDistanceKm: number | null; preferredLocalities: string[]; preferredAreaKm: unknown; anywhereInCity: boolean; availableFrom: Date | null;
   lastEmployer: string | null; lastRole: string | null; lastSalaryPaise: number | null; currentlyWorking: boolean | null;
   educationLevel: string | null; keySkills: string[]; preferredCallWindowStart: string; preferredCallWindowEnd: string;
   trades: Array<{ trade: string; typedAs: string | null; yearsExperience: number }>;
@@ -152,6 +153,14 @@ export class JobSeekerDetailsService {
       set('longitude', centre?.longitude ?? null);
     }
     if (has('preferredLocalities')) set('preferredLocalities', await normalisePreferredAreas(this.prisma, input.preferredLocalities));
+    if (has('anywhereInCity')) {
+      const value = input.anywhereInCity;
+      set('anywhereInCity', typeof value === 'boolean' ? value : bad('anywhereInCity is yes or no'));
+    }
+    if (has('preferredAreaKm')) {
+      const places = (after.preferredLocalities as string[] | undefined) ?? current.preferredLocalities;
+      set('preferredAreaKm', cleanPreferredAreaKm(input.preferredAreaKm, places));
+    }
     if (has('availableFrom')) set('availableFrom', input.availableFrom === null || input.availableFrom === '' ? null : date('availableFrom', input.availableFrom));
     if (has('lastEmployer')) set('lastEmployer', text('lastEmployer', input.lastEmployer, 120));
     if (has('lastRole')) set('lastRole', text('lastRole', input.lastRole, 80));
@@ -203,6 +212,8 @@ export class JobSeekerDetailsService {
             latitude: changes.latitude,
             longitude: changes.longitude,
             preferredLocalities: changes.preferredLocalities,
+            preferredAreaKm: changes.preferredAreaKm,
+            anywhereInCity: changes.anywhereInCity,
             availableFrom: changes.availableFrom,
             lastEmployer: changes.lastEmployer,
             lastRole: changes.lastRole,

@@ -212,6 +212,7 @@ export function fitView(f: BoardFit) {
     label: f.label,
     related: f.related,
     distanceKm: f.distanceKm,
+    fromArea: f.fromArea ?? null,
     withinTravel: f.withinTravel,
     kmOverLimit: f.kmOverLimit,
     payGapPaise: f.payGapPaise,

@@ -117,6 +117,8 @@ import {
 } from '../../common/phone/indian-mobile';
 import { loadStandingWithdrawals } from '../consent/consent-withdrawal-state';
 import { normalisePreferredAreas } from './preferred-areas';
+import { cleanPreferredAreaKm } from '../vacancy/travel-distance';
+import { normaliseJobNeeds } from './job-needs';
 
 const ALLOWED_JOB_SEEKER_UPDATE_FIELDS = new Set([
   'name',
@@ -135,6 +137,9 @@ const ALLOWED_JOB_SEEKER_UPDATE_FIELDS = new Set([
   'longitude',
   'travelDistanceKm',
   'preferredLocalities',
+  'preferredAreaKm',
+  'anywhereInCity',
+  'jobNeeds',
   'willingToRelocate',
   'needsAccommodation',
   'salaryPeriod',
@@ -293,7 +298,7 @@ export class JobSeekerService {
       dto,
       policy.adultMinimumAge,
       now,
-      { otpRequired: !byPin && !byProof },
+      { otpRequired: !byPin && !byProof, staffForm: !options.selfRegisteredByAccountId },
     );
     const phone = form.phone;
     // The WhatsApp number the link goes to when it is not the main phone (kept only with number proof; as before otherwise).
@@ -369,9 +374,11 @@ export class JobSeekerService {
       minSalaryPaise: managedTrade.salaryMinPaise,
       maxSalaryPaise: managedTrade.salaryMaxPaise,
     } : null;
+    // Owner, 28 Dec 2026: until a new trade has a market salary, a staff registration's floor is the person's own
+    // minimum, so the payment links can go. A listed trade the CEO switched off still waits.
     const guaranteeFloorPaise = tradeSalaryRange
       ? Math.min(monthlyMinimum, tradeSalaryRange.maxSalaryPaise)
-      : null;
+      : options.selfRegisteredByAccountId || managedTrade ? null : monthlyMinimum;
     const warnings = tradeSalaryRange && monthlyMinimum > tradeSalaryRange.maxSalaryPaise
       ? ['salary_above_market'] as const
       : [] as const;
@@ -408,7 +415,7 @@ export class JobSeekerService {
           phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),
           whatsappPhone,
           minSalary: dto.minSalary,
-          maxSalary: dto.maxSalary,
+          maxSalary: dto.maxSalary ?? dto.minSalary,
           preferredCallWindowStart: form.preferredCallWindowStart,
           preferredCallWindowEnd: form.preferredCallWindowEnd,
           city: dto.city ?? cityOfPincode(dto.pincode) ?? 'Bengaluru',
@@ -416,20 +423,20 @@ export class JobSeekerService {
           dateOfBirth: form.dateOfBirth,
           // English only (rev 193): every message to him is in English.
           messageLanguage: PRODUCT_LANGUAGE,
-          heardFrom: dto.heardFrom,
-          gender: dto.gender.trim(),
+          heardFrom: dto.heardFrom || null,
+          gender: dto.gender?.trim() || null,
           locality: dto.locality.trim(),
-          pincode: dto.pincode.trim(),
+          pincode: dto.pincode?.trim() || null,
           latitude: dto.latitude ?? null,
           longitude: dto.longitude ?? null,
-          travelDistanceKm: dto.travelDistanceKm,
+          travelDistanceKm: dto.travelDistanceKm ?? null,
           preferredLocalities,
           availableFrom: form.availableFrom,
           lookingSince: form.lookingSince,
           salaryPeriod: dto.salaryPeriod,
-          shiftPreference: dto.shiftPreference,
-          jobType: dto.jobType,
-          wantedExtras: form.wantedExtras,
+          shiftPreference: dto.shiftPreference || null,
+          jobType: dto.jobType || null,
+          jobNeeds: form.wantedExtras,
           // The office's own "needs a place to stay", read by staff matching.
           needsAccommodation: form.wantedExtras.includes('accommodation') ? true : undefined,
           guaranteeFloorPaise,
@@ -1870,6 +1877,17 @@ export class JobSeekerService {
     // Owner, 21 Dec 2026: up to 3 preferred work areas, saved under their names in our Area list.
     if ('preferredLocalities' in filteredDto) {
       filteredDto.preferredLocalities = await normalisePreferredAreas(this.prisma, filteredDto.preferredLocalities);
+    }
+    // Owner, 28 Dec 2026: per-place km, "anywhere in the city" and what he needs from the job.
+    if ('anywhereInCity' in filteredDto && typeof filteredDto.anywhereInCity !== 'boolean') {
+      throw new BadRequestException('anywhereInCity must be true or false');
+    }
+    if ('jobNeeds' in filteredDto) filteredDto.jobNeeds = normaliseJobNeeds(filteredDto.jobNeeds);
+    if ('preferredAreaKm' in filteredDto) {
+      const places = (filteredDto.preferredLocalities as string[] | undefined)
+        ?? (await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId }, select: { preferredLocalities: true } }))?.preferredLocalities
+        ?? [];
+      filteredDto.preferredAreaKm = cleanPreferredAreaKm(filteredDto.preferredAreaKm, places);
     }
     // Numbers are compared and saved as +91 and 10 digits, so "9876543210" for a
     // saved "+919876543210" is no change (and needs no OTP).
