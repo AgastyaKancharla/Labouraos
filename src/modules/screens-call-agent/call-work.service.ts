@@ -300,10 +300,21 @@ export class CallWorkService {
     return map;
   }
 
+  /** Who has any row for the recording question, given or not: the rule CallService.place uses. */
+  private async recordingAnswered(seekerIds: string[]): Promise<Set<string>> {
+    if (seekerIds.length === 0) return new Set();
+    const rows = await this.prisma.consent.findMany({
+      where: { subjectType: 'job_seeker', subjectId: { in: [...new Set(seekerIds)] }, purpose: 'call_recording' },
+      select: { subjectId: true },
+    });
+    return new Set(rows.map((r) => r.subjectId));
+  }
+
   private lockedReason(
     subject: Subject,
     purpose: string,
     consents: Map<string, Set<string>>,
+    recordingAnswered: Set<string>,
     ctx: QueueContext,
     dueAt: Date,
   ): string | null {
@@ -311,7 +322,8 @@ export class CallWorkService {
     if (dueAt.getTime() > ctx.now.getTime()) return 'due_later';
     if (subject.type === 'job_seeker') {
       const given = consents.get(subject.id) ?? new Set<string>();
-      if (purpose !== 'consent_explain' && !given.has('call_recording')) return 'no_call_consent';
+      // Answered and not given (refused or taken back): no call. No answer at all does not lock.
+      if (purpose !== 'consent_explain' && !given.has('call_recording') && recordingAnswered.has(subject.id)) return 'no_call_consent';
       if (MATCHING_PURPOSES.includes(purpose) && !given.has('job_matching')) return 'no_matching_consent';
     }
     return null;
@@ -622,8 +634,9 @@ export class CallWorkService {
 
     const subjects = await this.loadSubjects(raw.map((r) => ({ type: r.type, id: r.id })));
     const seekers = [...subjects.values()].filter((s) => s.seeker).map((s) => s.seeker!);
-    const [consents, refunds, blocks] = await Promise.all([
+    const [consents, recordingAnswered, refunds, blocks] = await Promise.all([
       this.consentMap(seekers.map((s) => s.id)),
+      this.recordingAnswered(seekers.map((s) => s.id)),
       this.refundInfo(seekers, ctx),
       liveBlocks(this.prisma, [...subjects.values()].map((x) => ({ subjectType: x.type, subjectId: x.id }))),
     ]);
@@ -635,12 +648,16 @@ export class CallWorkService {
       const refund = r.type === 'job_seeker' ? refunds.get(r.id) : undefined;
       if (r.kind === 'close_to_refund' && !refund?.priority) continue;
       const blocked = blocks.get(`${r.type}:${r.id}`);
+      // Owner, 28 Dec 2026: not answered the recording question yet = still callable, as a general call (CallService.place
+      // makes it the call that explains consent). The job or follow-up it was about is not sent: that needs his consent.
+      const notAsked = r.type === 'job_seeker' && r.purpose !== 'consent_explain' && !consents.get(r.id)?.has('call_recording') && !recordingAnswered.has(r.id);
+      const call = notAsked ? { purpose: 'general', relatedType: null, relatedId: null } : { purpose: r.purpose, relatedType: r.relatedType, relatedId: r.relatedId };
       // Do not call / wrong number (21 Nov fixes): on the list for the record, never dialled.
       const lockedReason = blocked?.has('do_not_call')
         ? 'do_not_call'
         : blocked?.has('wrong_number')
           ? 'wrong_number'
-          : this.lockedReason(subject, r.purpose, consents, ctx, r.dueAt);
+          : this.lockedReason(subject, call.purpose, consents, recordingAnswered, ctx, r.dueAt);
       items.push({
         key: r.key,
         kind: r.kind,
@@ -657,7 +674,7 @@ export class CallWorkService {
         guaranteeDay: refund ? refund.day : null,
         guaranteeDays: refund ? ctx.guaranteeDays : null,
         detail: r.detail,
-        call: { purpose: r.purpose, relatedType: r.relatedType, relatedId: r.relatedId },
+        call,
         callable: lockedReason === null,
         lockedReason,
       });
