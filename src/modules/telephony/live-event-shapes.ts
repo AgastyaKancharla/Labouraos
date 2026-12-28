@@ -12,7 +12,22 @@ const logger = new Logger('LiveEventShapes');
 export async function keepLiveEventShape(prisma: PrismaService, payload: Record<string, unknown>, result: string): Promise<void> {
   try {
     // A reason can repeat a word TeleCMI sent: long digit runs are blanked.
-    await prisma.teleCmiLiveEventShape.create({ data: { ...teleCmiLiveShape(payload), result: result.replace(/\d{3,}/g, '#').slice(0, 80) } });
+    const shape = teleCmiLiveShape(payload);
+    await prisma.teleCmiLiveEventShape.create({
+      data: {
+        keys: shape.keys,
+        type: shape.type,
+        statusWord: shape.statusWord,
+        direction: shape.direction,
+        leg: shape.leg,
+        hasTeam: shape.hasTeam,
+        callerPresent: shape.callerPresent,
+        agentField: shape.agentField,
+        agentId: shape.agentId,
+        appIdMatch: shape.appIdMatch,
+        result: result.replace(/\d{3,}/g, '#').slice(0, 80),
+      },
+    });
     const old = await prisma.teleCmiLiveEventShape.findMany({ orderBy: { createdAt: 'desc' }, skip: LIVE_EVENT_SHAPES_KEPT, select: { id: true } });
     if (old.length) await prisma.teleCmiLiveEventShape.deleteMany({ where: { id: { in: old.map((r) => r.id) } } });
   } catch (error) {
