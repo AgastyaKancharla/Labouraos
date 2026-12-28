@@ -119,7 +119,7 @@ describe('Job Seekers and Businesses lists (28 Dec)', () => {
     await user.click(screen.getByRole('checkbox', { name: /Hebbal/ }));
     await user.click(screen.getByRole('button', { name: 'Today' }));
     await user.type(screen.getByRole('searchbox', { name: /Search name/ }), 'ravi');
-    await user.selectOptions(screen.getByRole('combobox', { name: /Sort/ }), 'newest');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'newest');
     await waitFor(() => {
       const last = api.calls('GET /lists/job-seekers').at(-1)!.query;
       expect(last.get('contact')).toBe('never_called,waiting_reply');

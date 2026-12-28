@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import './area-picker.css';
+import { FILTER_SEARCHABLE_FROM } from './fields/TextField';
 import { api } from '../lib/api/client';
 
 /**
@@ -96,7 +97,7 @@ export function AreaPicker({
       </button>
       {open && (
         <div className="area-picker-panel" role="group" aria-label={labels.label}>
-          {rows.length > 8 && <input type="search" value={find} placeholder={labels.find} aria-label={labels.find} onChange={(e) => setFind(e.target.value)} />}
+          {rows.length > FILTER_SEARCHABLE_FROM && <input type="search" value={find} placeholder={labels.find} aria-label={labels.find} onChange={(e) => setFind(e.target.value)} />}
           <ul>
             {shown.map((a) => (
               <li key={a.name}>

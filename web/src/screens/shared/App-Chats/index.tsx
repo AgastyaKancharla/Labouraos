@@ -15,6 +15,7 @@ import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { KIND_LABEL, REASON_LABEL, TOPIC_LABEL, useChat, useChatAction, useChatNumbers, useChats, waitWords, type Chat, type ChatKind, type ChatView } from './api';
 import './app-chats.css';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** Where a person's own page is, for whoever is looking (the first of these the portal has). */
 const RECORD: Record<ChatKind, readonly string[]> = {
@@ -125,10 +126,10 @@ function OpenChat({ id, onBack }: { id: string; onBack: () => void }) {
           />
           <div className="ac-actions">
             <Button variant="primary" loading={busy('reply')} disabled={!text.trim()} onClick={send}>Send</Button>
-            <select className="inp" aria-label="What it was about" value={topic || c.topic || ''} onChange={(e) => setTopic(e.target.value)}>
+            <SearchSelect className="inp" aria-label="What it was about" value={topic || c.topic || ''} onChange={(e) => setTopic(e.target.value)}>
               <option value="" disabled>What was it about?</option>
               {Object.entries(TOPIC_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
+            </SearchSelect>
             <Button variant="secondary" loading={busy('close')} disabled={!(topic || c.topic)} onClick={() => run('close', { topic: topic || c.topic })}>Solved, close</Button>
           </div>
         </>

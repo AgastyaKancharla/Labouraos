@@ -28,10 +28,10 @@ describe('The one outcome box, for a match call (owner, 28 Dec 2026)', () => {
     const api = mockApi(routes(call(), { 'POST /matchmaking/seeker-answers': { ok: true } }));
     const onSaved = show();
     const form = await screen.findByRole('form', { name: 'Job questions' });
-    const cart = within(form).getByRole('group', { name: 'The Food Cart' });
+    const cart = within(form).getByRole('group', { name: 'The Food Cart · Cook' });
     await userEvent.click(within(cart).getByLabelText('Yes'));
     await userEvent.click(within(cart).getByLabelText('Yes, OK'));
-    const rc = within(form).getByRole('group', { name: 'Royal classic' });
+    const rc = within(form).getByRole('group', { name: 'Royal classic · Cook' });
     await userEvent.click(within(rc).getByLabelText('No'));
     await userEvent.click(within(rc).getByLabelText('Too far'));
     expect(within(form).getByRole('button', { name: /send ₹99|on whatsapp/i })).toBeInTheDocument();
@@ -54,10 +54,10 @@ describe('The one outcome box, for a match call (owner, 28 Dec 2026)', () => {
   it('asks for the reason before it saves a "no"', async () => {
     const api = mockApi(routes(call()));
     show();
-    const cart = within(await screen.findByRole('form', { name: 'Job questions' })).getByRole('group', { name: 'The Food Cart' });
+    const cart = within(await screen.findByRole('form', { name: 'Job questions' })).getByRole('group', { name: 'The Food Cart · Cook' });
     await userEvent.click(within(cart).getByLabelText('No'));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Pick the reason for "no" (The Food Cart).');
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick the reason for "no" (The Food Cart · Cook).');
     expect(api.calls('POST /matchmaking/seeker-answers')).toHaveLength(0);
   });
 

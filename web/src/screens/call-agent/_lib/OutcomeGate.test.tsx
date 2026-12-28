@@ -166,7 +166,7 @@ describe('Outcome gate for a match call (owner, 28 Dec 2026)', () => {
     });
     signInAs('call_agent');
     renderScreen(<p>Some page</p>, opts);
-    const cart = await screen.findByRole('group', { name: 'The Food Cart' });
+    const cart = await screen.findByRole('group', { name: 'The Food Cart · Cook' });
     await userEvent.click(within(cart).getByLabelText('Yes'));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByTestId('outcome-gate')).not.toBeInTheDocument());

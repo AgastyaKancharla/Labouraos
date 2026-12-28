@@ -9,6 +9,7 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { QUEUE_HELP, QUEUE_LABELS, QueueChip, WORK_QUEUES, type WorkQueue } from '../../shared/QueueChip';
 import '../_kit/ceo.css';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Queues (owner decision 21 Dec 2026): who takes chats, who takes calls (live and missed together), who takes both and who
@@ -100,7 +101,7 @@ export default function Queues() {
       key: 'queue',
       header: 'Queue',
       cell: (r) => (
-        <select
+        <SearchSelect
           className="input"
           aria-label={`Queue for ${r.name}`}
           value={r.workQueue}
@@ -113,7 +114,7 @@ export default function Queues() {
               {QUEUE_LABELS[q]}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       ),
       filter: 'select',
       filterValue: (r) => QUEUE_LABELS[r.workQueue],

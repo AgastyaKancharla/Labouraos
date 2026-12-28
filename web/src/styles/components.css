@@ -2152,18 +2152,23 @@ img.lb-staffphoto {
 .lb-combo { position: relative; margin-bottom: 6px; }
 .lb-combo .lb-select-search { width: 100%; padding-right: 32px; cursor: pointer; }
 .lb-combo .lb-select-search:focus { cursor: text; }
-.lb-combo__chevron { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-soft); }
+.lb-combo::after { content: '▾'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-soft); }
+/* The box that stands in for a plain dropdown in a filter bar or a table row. */
+.lb-combo.lb-combo--inline { display: inline-block; vertical-align: middle; margin-bottom: 0; min-width: 130px; max-width: 100%; text-transform: none; letter-spacing: normal; }
 .lb-combo__none { padding: 10px 12px; color: var(--text-soft); font-style: italic; }
 .lb-combo__add { color: var(--navy); font-weight: 600; border-top: 1px solid var(--line); }
 /* The native dropdown kept under a typeable box: out of sight, still there for the form and screen readers. */
 .lb-native-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; border: 0 !important; }
 .lb-combo__list {
   position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 30;
-  margin: 0; padding: 4px 0; list-style: none;
-  max-height: 280px; overflow-y: auto;
+  margin: 0; padding: 4px 0; list-style: none; text-align: left; font-weight: 400;
+  max-height: 360px; overflow-y: auto; overscroll-behavior: contain;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-pop);
 }
-.lb-combo__opt { padding: 10px 12px; min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text); }
+.lb-combo__opt { padding: 6px 12px; min-height: 36px; display: flex; align-items: center; cursor: pointer; color: var(--text); }
+@media (pointer: coarse), (max-width: 700px) { .lb-combo__opt { min-height: 44px; } }
+.lb-find { position: sticky; top: 0; z-index: 1; width: 100%; box-sizing: border-box; flex: none; margin-bottom: 4px; padding: 8px 10px; font: inherit; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--text); }
+.lb-find__none { padding: 8px; color: var(--text-soft); font-style: italic; }
 .lb-combo__opt.on { background: var(--sky-bg); color: var(--navy); font-weight: 600; }
 
 /* "Show code": the code stays until it expires or × is tapped (owner, 17 Dec 2026). */

@@ -18,6 +18,7 @@ import { humanize } from '../../ceo/_kit/kit';
 import type { Brief } from '../_kit/api';
 import { ByAuditType } from './ByAuditType';
 import { ReviewsPanel, useOpenReviewCount } from './Reviews';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Call quality (T-Quality), rebuilt 9 Dec 2026 from the quality plan: the team's call counts per agent, then one
@@ -340,12 +341,12 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
         <div className="tq-filters">
           <label>
             Dates
-            <select value={preset} onChange={(e) => setPreset(e.target.value as typeof preset)} aria-label="Dates">
+            <SearchSelect value={preset} onChange={(e) => setPreset(e.target.value as typeof preset)} aria-label="Dates">
               <option value="week">This week</option>
               <option value="last_week">Last week</option>
               <option value="month">This month</option>
               <option value="custom">Pick dates</option>
-            </select>
+            </SearchSelect>
           </label>
           {preset === 'custom' && (
             <>
@@ -474,10 +475,10 @@ function AgentPage({ base, agentId, range, form, onOpen, onClose }: { base: stri
         {FILTERS.map((f) => (
           <label key={f.key}>
             {f.label}
-            <select value={filters[f.key] ?? ''} onChange={(e) => { setFilters({ ...filters, [f.key]: e.target.value }); setPage(1); }} aria-label={f.label}>
+            <SearchSelect value={filters[f.key] ?? ''} onChange={(e) => { setFilters({ ...filters, [f.key]: e.target.value }); setPage(1); }} aria-label={f.label}>
               <option value="">All</option>
               {f.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            </SearchSelect>
           </label>
         ))}
       </div>
@@ -637,9 +638,9 @@ function CallAudit({ d, base, flagGoesTo, toast, onSaved, onClose }: { d: Detail
             <div className="tl-actions">
               <label className="field">
                 Coaching action
-                <select value={coaching} onChange={(e) => setCoaching(e.target.value)} aria-label="Coaching action">
+                <SearchSelect value={coaching} onChange={(e) => setCoaching(e.target.value)} aria-label="Coaching action">
                   {form.coachingActions.map((a) => <option key={a} value={a}>{COACHING[a] ?? humanize(a)}</option>)}
-                </select>
+                </SearchSelect>
               </label>
               <label className="field">
                 Check again on

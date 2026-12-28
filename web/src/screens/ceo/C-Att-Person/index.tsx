@@ -19,6 +19,7 @@ import { hm, roleLabel, timeOrDash } from '../_kit/format';
 import { AttendanceTabs } from '../_kit/tabs';
 import { formatLateMinutes } from '../../../lib/format/late';
 import { leaveKindWord } from '../../../attendance/leaveKind';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** Attendance · one person — design C-Att-Person.dc.html. Any person, any dates (up to 92 days). */
 interface Day {
@@ -163,14 +164,14 @@ export default function AttendancePerson() {
         </label>
         <label className="field">
           Pick another person →
-          <select aria-label="Pick another person" value={staffId} onChange={(e) => navigate(to('C-Att-Person', { staffId: e.target.value }))}>
+          <SearchSelect aria-label="Pick another person" value={staffId} onChange={(e) => navigate(to('C-Att-Person', { staffId: e.target.value }))}>
             {!people.some((p) => p.id === staffId) && <option value={staffId}>{r?.staff.name ?? '…'}</option>}
             {people.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} · {roleLabel(p.role)}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
       </div>
       {report.error ? (

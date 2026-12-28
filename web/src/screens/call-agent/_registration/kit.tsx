@@ -19,6 +19,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { lookupRecord, useAddArea, useFormOptions, type ExistingRecord, type StepState } from './api';
 import type { Choice } from './options';
 import './registration.css';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 type OtpPurpose = Parameters<typeof useStaffOtp>[0] | 'branch_contact';
 
@@ -624,7 +625,7 @@ export function ChipPicker({
         )}
         {!withSearch && remaining.length > 0 && (max === undefined || values.length < max) && (
           <span className="reg-chip-add">
-            <select
+            <SearchSelect
               aria-label={addLabel}
               value=""
               onChange={(e) => {
@@ -637,7 +638,7 @@ export function ChipPicker({
                   {o.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </span>
         )}
       </div>

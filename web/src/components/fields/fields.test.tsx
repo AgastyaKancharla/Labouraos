@@ -9,6 +9,7 @@ import { MoneyField, formatMoneyTyping } from './MoneyField';
 import { OtpInput } from './OtpInput';
 import { OtpVerification } from './OtpVerification';
 import { PincodeField } from './PincodeField';
+import { SearchSelect } from './SearchSelect';
 import { SelectField } from './TextField';
 
 function Controlled<T>({ initial, render }: { initial: T; render: (v: T, set: (v: T) => void) => React.ReactNode }) {
@@ -503,5 +504,51 @@ describe('SelectField as one box (owner, 18 Dec 2026)', () => {
   it('a short list (5 or fewer) stays a plain dropdown', () => {
     renderScreen(<SelectField label="Shift" value="" onChange={() => undefined} options={AREAS.slice(0, 5)} />);
     expect(screen.queryByRole('combobox', { name: 'Type to search…' })).toBeNull();
+  });
+});
+
+describe('SearchSelect: a dropdown in a filter bar (owner, 28 Dec 2026)', () => {
+  const trades = ['Cook', 'Driver', 'Electrician', 'Helper', 'Waiter'];
+  const draw = (onChange: (v: string) => void, list = trades) =>
+    renderScreen(
+      <label>
+        Trade
+        <SearchSelect defaultValue="" onChange={(e) => onChange(e.target.value)}>
+          <option value="">All trades</option>
+          {list.map((x) => (
+            <option key={x} value={x}>
+              {x}
+            </option>
+          ))}
+        </SearchSelect>
+      </label>,
+    );
+
+  it('narrows as you type and Enter picks; the caller gets the same change as from a plain dropdown', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    draw(onChange);
+    const box = screen.getByRole('combobox', { name: 'Search Trade' });
+    await user.type(box, 'coo');
+    expect(screen.getAllByRole('option', { name: 'Cook' }).length).toBeGreaterThan(0);
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenLastCalledWith('Cook');
+    expect(box).toHaveValue('Cook');
+  });
+
+  it('Enter on an untouched list changes nothing, Esc closes it, and four options or fewer stay plain', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { unmount } = draw(onChange);
+    const box = screen.getByRole('combobox', { name: 'Search Trade' });
+    await user.click(box);
+    await user.keyboard('{Enter}');
+    await user.click(box);
+    await user.keyboard('{Escape}');
+    expect(box).toHaveAttribute('aria-expanded', 'false');
+    expect(onChange).not.toHaveBeenCalled();
+    unmount();
+    draw(onChange, ['Cook', 'Driver', 'Helper']);
+    expect(screen.queryByRole('combobox', { name: 'Search Trade' })).toBeNull();
   });
 });

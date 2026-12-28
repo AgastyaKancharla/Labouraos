@@ -45,7 +45,7 @@ describe('On a call (CA05)', () => {
     });
     signInAs('call_agent');
     renderScreen(<OnCall />, opts);
-    const cart = await screen.findByRole('group', { name: 'The Food Cart' });
+    const cart = await screen.findByRole('group', { name: 'The Food Cart · Cook' });
     expect(screen.queryByRole('button', { name: /call next/i })).not.toBeInTheDocument();
     await userEvent.click(within(cart).getByLabelText('Yes'));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));

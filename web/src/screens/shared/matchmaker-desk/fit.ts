@@ -105,16 +105,10 @@ export function personBadges(p: DeskPerson, showPay: boolean, now: Date, refundD
 
 const RANK: Record<FitLabel, number> = { full: 0, close: 1, weak: 2 };
 
-/** A weak fit further than the person will travel: not worth reading out. */
-export const farAndWeak = (f: Pick<PersonFit, 'label' | 'withinTravel'>) => f.label === 'weak' && f.withinTravel === false;
+/** What the job is: the vacancy's own title, else its kind of work. */
+export const jobName = (v: { roleTitle?: string | null; trade?: string }) => v.roleTitle || v.trade || '';
 export const byFit = (a: Pick<PersonFit, 'label' | 'distanceKm'>, b: Pick<PersonFit, 'label' | 'distanceKm'>) =>
   RANK[a.label] - RANK[b.label] || (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999);
-/** The jobs a card shows first: at most 3, best first; far weak ones only when there is nothing else. */
-export function topFits(fits: PersonFit[]): PersonFit[] {
-  const sorted = [...fits].sort(byFit);
-  const near = sorted.filter((f) => !farAndWeak(f));
-  return (near.length ? near : sorted).slice(0, 3);
-}
 /** Call-backs due, then never called, then paid, then best fit, then nearest. */
 export function bestMatchOrder(a: DeskPerson, b: DeskPerson): number {
   return (

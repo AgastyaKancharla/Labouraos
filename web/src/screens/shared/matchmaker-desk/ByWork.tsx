@@ -7,21 +7,26 @@ import { ManualHitButton } from '../../../hits/ManualHitButton';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useByWork, useWorkPeople } from './api';
-import { FIT_TAG, bestMatchOrder, byFit, businessBadges, distanceLine, payLine, personBadges, personPay, resultLine, topFits, vacancyPay } from './fit';
+import { bestMatchOrder, businessBadges, jobName, personBadges, resultLine, vacancyPay } from './fit';
+import { FitLines, PersonDetails, Trades, useWorkWords } from './details';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
-import { filterPeople, type Filters } from './filters';
+import { filterPeople, matchesText, type Filters } from './filters';
+import { FindBox } from './FindBox';
 import { readPlace, writePlace } from './match-call';
 import { Badges, Hints, ProfileLink, SeekerActions, Toggle, useDeskRole, useRecordLinks } from './parts';
 import type { DeskPerson, WorkPeople, WorkVacancyInfo } from './types';
 
 /** Tab 1: job seekers are called by WORK, so each person is called once and hears every job that fits. */
-export function ByWork({ filters, refundBusinessIds, refundDays, tradeKey, onTradeKey }: {
+export function ByWork({ filters, refundBusinessIds, refundDays, tradeKey, onTradeKey, onSearch }: {
   filters: Filters;
   refundBusinessIds: ReadonlySet<string>;
   refundDays: ReadonlyMap<string, number>;
   tradeKey: string | null;
   onTradeKey: (key: string) => void;
+  /** The desk's own search, typed beside the people. */
+  onSearch: (v: string) => void;
 }) {
+  const [find, setFind] = useState('');
   const work = useByWork();
   const selected = tradeKey && work.data?.rows.some((r) => r.tradeKey === tradeKey) ? tradeKey : work.data?.rows[0]?.tradeKey ?? null;
   const people = useWorkPeople(selected);
@@ -31,7 +36,8 @@ export function ByWork({ filters, refundBusinessIds, refundDays, tradeKey, onTra
   return (
     <div className="md-split">
       <div className="md-box md-list" role="list" aria-label="Kinds of work">
-        {work.data.rows.map((r) => (
+        <FindBox label="Find a kind of work" value={find} onChange={setFind} />
+        {work.data.rows.filter((r) => matchesText(find, r.trade)).map((r) => (
           <div role="listitem" key={r.tradeKey}>
             <button type="button" className={`md-wrow${selected === r.tradeKey ? ' on' : ''}${r.peopleWhoFit === 0 ? ' none' : ''}`} aria-pressed={selected === r.tradeKey} onClick={() => { writePlace({ tradeKey: r.tradeKey, calledId: null }); onTradeKey(r.tradeKey); }}>
               <span><b>{r.trade}</b> · needs {r.peopleNeeded}</span>
@@ -45,13 +51,13 @@ export function ByWork({ filters, refundBusinessIds, refundDays, tradeKey, onTra
       <div className="md-box">
         {people.error && <ErrorState error={people.error} onRetry={() => void people.refetch()} />}
         {!people.data && !people.error && <SkeletonCard height={400} />}
-        {people.data && <Work data={people.data} filters={filters} refundBusinessIds={refundBusinessIds} refundDays={refundDays} />}
+        {people.data && <Work data={people.data} onSearch={onSearch} filters={filters} refundBusinessIds={refundBusinessIds} refundDays={refundDays} />}
       </div>
     </div>
   );
 }
 
-function Work({ data, filters, refundBusinessIds, refundDays }: { data: WorkPeople; filters: Filters; refundBusinessIds: ReadonlySet<string>; refundDays: ReadonlyMap<string, number> }) {
+function Work({ data, filters, refundBusinessIds, refundDays, onSearch }: { onSearch: (v: string) => void; data: WorkPeople; filters: Filters; refundBusinessIds: ReadonlySet<string>; refundDays: ReadonlyMap<string, number> }) {
   const me = useAuth().session?.staff.name ?? '';
   const shown = filterPeople(data.people, data.vacancies, filters, refundBusinessIds, me);
   const ordered = [...shown].sort(
@@ -67,19 +73,22 @@ function Work({ data, filters, refundBusinessIds, refundDays }: { data: WorkPeop
   }, [nextId]);
   return (
     <>
-      <h3 className="md-h3">{data.trade} · {data.people.length} of ours · best match first</h3>
+      <div className="md-findhead">
+        <h3 className="md-h3">{data.trade} · {data.people.length} of ours · best match first</h3>
+        <FindBox label="Find a person" placeholder="Find a person — name or JS code" value={filters.search} onChange={onSearch} />
+      </div>
+      <h4 className="md-h4">Businesses hiring for this work · {data.vacancies.length}</h4>
+      <div className="md-vstrip md-hiring" role="group" aria-label="Businesses hiring for this work">
+        {data.vacancies.map((v) => (
+          <VacancyBox key={v.id} v={v} />
+        ))}
+      </div>
       {ordered.length === 0 && <p className="sub">{data.people.length === 0 ? 'Nobody of ours has this work yet. Tell the field team.' : 'Nobody matches these filters.'}</p>}
       <div className="md-people">
         {ordered.map((p) => (
           <div key={p.id} ref={(el) => { if (el) cards.current.set(p.id, el); else cards.current.delete(p.id); }}>
             <PersonCard p={p} vacancies={data.vacancies} tradeKey={data.tradeKey} twoPartFee={data.twoPartFee} refundDaysLeft={refundDays.get(p.id)} next={p.id === nextId} />
           </div>
-        ))}
-      </div>
-      <h4 className="md-h4">Businesses hiring · {data.vacancies.length}</h4>
-      <div className="md-vstrip">
-        {data.vacancies.map((v) => (
-          <VacancyBox key={v.id} v={v} />
         ))}
       </div>
     </>
@@ -92,10 +101,13 @@ export function VacancyBox({ v }: { v: WorkVacancyInfo }) {
   const links = useRecordLinks();
   const badges = businessBadges(v, showPay);
   const pay = vacancyPay(v);
+  const work = useWorkWords()(v);
+  const facts = [work.hours, work.weeklyOff && `Weekly off ${work.weeklyOff}`, work.foodStay].filter(Boolean).join(' · ');
   return (
     <article className="md-card md-vac" aria-label={v.business.name}>
       <b>{v.business.name}</b>
-      <span className="sub">📍 {v.area ?? 'area not set'} · needs {v.openings}{showPay && pay ? ` · ${pay}` : ''}</span>
+      {jobName(v) && <b>· {jobName(v)}</b>}
+      <span className="sub">📍 {v.area ?? 'area not set'} · needs {v.openings}{showPay && pay ? ` · ${pay}` : ''}{facts ? ` · ${facts}` : ''}</span>
       <Badges list={badges} />
       <ProfileLink to={links.business(v.business.code)} label="Business →" />
     </article>
@@ -108,33 +120,17 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
   const links = useRecordLinks();
   const badges = personBadges(p, showPay, now, refundDaysLeft);
   const line = resultLine(p, vacancies);
-  const [allFits, setAllFits] = useState(false);
-  const top = topFits(p.fits);
-  const more = p.fits.length - top.length;
   return (
     <article className={`md-card md-seeker${p.call.calledToday ? ' md-card--done' : ''}${next ? ' md-card--next' : ''}`} aria-label={p.name}>
       <div className="md-head"><b>{p.name}</b><span className="sub">{p.code} · <Link to={links.seeker(p.code)}>Profile →</Link></span></div>
       <div className="md-body">
-      <p className="sub">
-        🏠 {p.area ?? 'area not set'}{p.travelKm !== null ? ` · goes up to ${p.travelKm} km` : ''}
-        {showPay && p.minSalaryPaise ? <><br />💰 wants {personPay(p.minSalaryPaise, p.maxSalaryPaise)}</> : null}
-        <br />👤 {p.registeredBy ? `Registered by ${p.registeredBy}` : 'Registered'} on {formatDayMonthIST(p.registeredAt)}
-      </p>
+      <Trades list={p.trades} />
+      <PersonDetails p={{ ...p, lastCallAt: p.call.lastAt, lastCallBy: p.call.by }}>
+        <span>👤 {p.registeredBy ? `Registered by ${p.registeredBy}` : 'Registered'} on {formatDayMonthIST(p.registeredAt)}</span>
+      </PersonDetails>
       <Badges list={badges} />
       {line && <p className="md-result" data-testid="result-line">{line}</p>}
-      <ul className="md-fits" aria-label="Jobs that fit">
-        {(allFits ? [...p.fits].sort(byFit) : top).map((f) => {
-          const d = distanceLine(f, p.travelKm);
-          const pay = payLine(f, showPay);
-          return (
-            <li key={f.vacancyId}>
-              <span><b>{f.business.name}</b>{f.area ? ` · ${f.area}` : ''} <span className={`md-pill md-${FIT_TAG[f.label].tone}`}>{FIT_TAG[f.label].text}</span></span>
-              <span><span className={`md-t-${d.tone}`}>{d.text}</span> · <span className={`md-t-${pay.tone}`}>{pay.text}</span></span>
-            </li>
-          );
-        })}
-      </ul>
-      {more > 0 && <button type="button" className="linkbtn md-more" aria-expanded={allFits} onClick={() => setAllFits((v) => !v)}>{allFits ? 'Show fewer' : `+${more} more`}</button>}
+      <FitLines fits={p.fits} travelKm={p.travelKm} />
       <Hints list={badges} />
       <div className="md-actions">
         <Toggle label="Add hit"><ManualHitButton jobSeekerId={p.id} code={p.code} /></Toggle>
