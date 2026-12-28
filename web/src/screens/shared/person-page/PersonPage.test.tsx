@@ -9,6 +9,8 @@ import PPPhone from '../PP-Phone/index';
 import type { TimelineEvent, TimelineHeader, TimelinePage } from './api';
 import { lineOf } from './Timeline';
 import { businessLinks, off } from '../PayLinks/testData';
+import type { JobSeekerProfile } from '../profiles/job-seeker/api';
+import { personFixture, timelineFixture } from '../profiles/job-seeker/fixture';
 
 const header = (over: Partial<TimelineHeader> = {}): TimelineHeader => ({
   kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', phone: '98765 43210', trade: 'cook', area: 'JP Nagar', status: 'consented',
@@ -28,104 +30,90 @@ const events: TimelineEvent[] = [
 const page = (over: Partial<TimelinePage> = {}): TimelinePage => ({ header: header(), filter: 'all', events, hasMore: false, nextCursor: null, ...over });
 
 describe('Person page', () => {
-  it('shows the top block in words, one row of buttons and the timeline, with no rupee amount', async () => {
-    mockApi({ 'GET /person-timeline/job-seekers/js1': page(), 'GET /profile-stuck': { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'payment', state: 'not_started', reason: null, waitingForTeamLead: false, actions: [] } });
-    signInAs('call_agent');
-    renderScreen(<PPPerson />, { portal: 'call-agent', path: '/call-agent/person/js1', route: '/call-agent/person/:id' });
-    const top = await screen.findByTestId('person-top');
-    expect(within(top).getByText('Ravi Kumar')).toBeInTheDocument();
-    expect(within(top).getByText('JS-00012')).toBeInTheDocument();
-    expect(within(top).getByText('Consented')).toBeInTheDocument();
-    expect(within(top).getByText('₹99 paid')).toBeInTheDocument();
-    expect(within(top).getByText('₹499 not paid')).toBeInTheDocument();
-    expect(within(top).getByTestId('fact-phone')).toHaveTextContent('98765 43210');
-    expect(within(top).getByText('cook')).toBeInTheDocument();
-    expect(within(top).getByText('JP Nagar')).toBeInTheDocument();
-    expect(within(top).getByText('Asha Rao', { selector: 'dd' })).toBeInTheDocument();
-    const row = screen.getByTestId('person-buttons');
-    expect(within(row).getByTestId('person-call')).toBeInTheDocument();
-    expect(within(row).getByTestId('person-whatsapp')).toHaveAttribute('href', expect.stringContaining('c=w1'));
-    expect(within(row).getByTestId('person-ask-call-team')).toBeInTheDocument();
-    expect(await screen.findByTestId('manual-hit')).toBeInTheDocument(); // 26 Dec 2026: "Add hit" on a job seeker's page
-    const list = await screen.findByTestId('timeline');
-    expect(within(list).getAllByTestId(/^event-/).map((e) => e.getAttribute('data-testid'))).toEqual(['event-call_request', 'event-link', 'event-payment', 'event-message', 'event-call', 'event-missed']);
-    expect(within(list).getByText('Consent link sent by Asha Rao')).toBeInTheDocument();
-    expect(within(list).getByText(/finished, /)).toBeInTheDocument();
-    expect(within(list).getByText('Missed call, rang 3 times')).toBeInTheDocument();
-    expect(within(list).getByText(/4 min 10 s · recording: yes · outcome: Registered/)).toBeInTheDocument();
-    // The payment says received; there is no amount line for this login.
-    expect(within(within(list).getByTestId('event-payment')).queryByText(/^₹[\d,]+$/)).toBeNull();
-    expect(within(list).getByTestId('event-payment')).toHaveTextContent('₹99 payment: received');
-    expect(screen.getByTestId('person-details')).toHaveTextContent('cook (3 y)');
-    expect(screen.getByTestId('open-full-profile')).toHaveAttribute('href', expect.stringContaining('/call-agent/people/js1'));
-  });
+  // A job seeker's Person page is the one-page profile (owner, 28 Dec 2026).
+  const open = (role: 'ceo' | 'manager' | 'team_lead' | 'call_agent', over: Partial<JobSeekerProfile> = {}, routes: Record<string, unknown> = {}) => {
+    const api = mockApi({
+      'GET /profiles/job-seekers/js1': personFixture(role, 'js1', 'JS-00012', 'Ravi Kumar', over),
+      'GET /person-timeline/job-seekers/js1': timelineFixture,
+      'GET /matches/job-seekers/js1/vacancies': { jobs: [] },
+      ...routes,
+    });
+    signInAs(role);
+    const portal = role === 'team_lead' ? 'team-lead' : role === 'call_agent' ? 'call-agent' : role;
+    const view = renderScreen(<PPPerson />, { portal, path: `/${portal}/person/js1`, route: `/${portal}/person/:id` });
+    return { api, view, portal };
+  };
+
+  it('a job seeker shows the one-page profile, its buttons and the timeline, with no "Open full profile"', async () => {
+    open('call_agent');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Ravi Kumar' })).toBeInTheDocument();
+    expect(screen.getByTestId('person-call')).toBeInTheDocument();
+    expect(screen.getByTestId('person-whatsapp')).toHaveAttribute('href', expect.stringContaining('c=c1'));
+    expect(screen.getByTestId('hits')).toBeInTheDocument();
+    expect(await screen.findByText(/Did you find any job vacancy\?$/, { selector: '[data-testid^="event-"] *' })).toBeInTheDocument();
+    expect(screen.queryByTestId('open-full-profile')).toBeNull();
+  }, 20_000);
 
   it('asks the call team to ring from the page', async () => {
-    const api = mockApi({
-      'GET /person-timeline/job-seekers/js1': page(),
-      'GET /profile-stuck': { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] },
-      'POST /call-requests': { id: 'cr1', alreadyAsked: false, requestedAt: '2026-12-22T09:00:00Z' },
-    });
-    signInAs('call_agent');
-    renderScreen(<PPPerson />, { portal: 'call-agent', path: '/call-agent/person/js1', route: '/call-agent/person/:id' });
-    await userEvent.click(await screen.findByTestId('person-ask-call-team'));
-    await waitFor(() => expect(api.calls('POST /call-requests')[0]!.body).toEqual({ conversationId: 'w1' }));
+    const { api } = open('call_agent', {}, { 'POST /call-requests': { id: 'cr1', alreadyAsked: false, requestedAt: '2026-12-22T09:00:00Z' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask call team to ring' }));
+    await waitFor(() => expect(api.calls('POST /call-requests')[0]!.body).toEqual({ conversationId: 'c1' }));
   });
 
-  it('the filters ask the server for Calls, Chats, Links and Payments', async () => {
-    const api = mockApi({
-      'GET /person-timeline/job-seekers/js1': ({ url }: { url: URL }) => page({ filter: url.searchParams.get('filter') as 'all', events: url.searchParams.get('filter') === 'links' ? [events[1]!] : events }),
-      'GET /profile-stuck': { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] },
-    });
-    signInAs('call_agent');
-    renderScreen(<PPPerson />, { portal: 'call-agent', path: '/call-agent/person/js1', route: '/call-agent/person/:id' });
+  it('the timeline filters ask the server', async () => {
+    const { api } = open('call_agent');
     await screen.findByTestId('timeline');
-    for (const id of ['calls', 'chats', 'links', 'payments']) expect(screen.getByTestId(`filter-${id}`)).toBeInTheDocument();
-    await userEvent.click(screen.getByTestId('filter-links'));
-    await waitFor(() => expect(screen.getAllByTestId(/^event-/)).toHaveLength(1));
-    expect(api.calls('GET /person-timeline/job-seekers/js1').some((c) => c.query.get('filter') === 'links')).toBe(true);
+    await userEvent.click(screen.getByTestId('filter-money'));
+    await waitFor(() => expect(api.calls('GET /person-timeline/job-seekers/js1').some((c) => c.query.get('filter') === 'money')).toBe(true));
   });
 
   it('pages older rows with Show older', async () => {
-    const api = mockApi({
+    const { api } = open('call_agent', {}, {
       'GET /person-timeline/job-seekers/js1': ({ url }: { url: URL }) => (url.searchParams.get('cursor') ? page({ events: [events[5]!], hasMore: false }) : page({ events: [events[0]!], hasMore: true, nextCursor: '1_x' })),
-      'GET /profile-stuck': { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] },
     });
-    signInAs('call_agent');
-    renderScreen(<PPPerson />, { portal: 'call-agent', path: '/call-agent/person/js1', route: '/call-agent/person/:id' });
     await userEvent.click(await screen.findByTestId('timeline-more'));
     await waitFor(() => expect(screen.getAllByTestId(/^event-/)).toHaveLength(2));
     expect(api.calls('GET /person-timeline/job-seekers/js1').some((c) => c.query.get('cursor') === '1_x')).toBe(true);
   });
 
-  it('a chat with another agent has no WhatsApp button, only who has it; the CEO sees amounts', async () => {
-    mockApi({
-      'GET /person-timeline/job-seekers/js1': page({ header: header({ chat: { id: null, with: 'Sathya', readable: false }, seesMoney: true }), events: [{ kind: 'payment', id: 'p2', at: '2026-12-22T07:00:00Z', type: 'activation', label: '₹499 payment', state: 'received', amountPaise: 49900 }] }),
-      'GET /profile-stuck': { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] },
-    });
-    signInAs('ceo');
-    renderScreen(<PPPerson />, { portal: 'ceo', path: '/ceo/person/js1', route: '/ceo/person/:id' });
+  it('a chat with another agent has no WhatsApp button, only who has it', async () => {
+    open('ceo', { contact: { ...personFixture('ceo', 'js1', 'JS-00012', 'Ravi Kumar').contact, chat: { id: null, with: 'Sathya', readable: false } } });
     expect(await screen.findByTestId('chat-with')).toHaveTextContent('Chat is with Sathya');
     expect(screen.queryByTestId('person-whatsapp')).toBeNull();
-    expect(screen.queryByTestId('person-ask-call-team')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ask call team to ring' })).toBeNull();
     expect(screen.queryByTestId('person-call')).toBeNull();
-    expect(screen.getByTestId('event-payment')).toHaveTextContent('₹499');
-    expect(screen.getByTestId('open-full-profile')).toHaveAttribute('href', expect.stringContaining('/ceo/job-seekers/js1'));
   });
 
-  it('App sign-in help is a button for the CEO, Manager and Team Lead, with no number in its address; a call agent has none', async () => {
-    const stuck = { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
-    const cases = [['ceo', 'ceo'], ['manager', 'manager'], ['team_lead', 'team-lead'], ['call_agent', 'call-agent']] as const;
-    for (const [role, portal] of cases) {
+  it('App sign-in help is in the menu for the CEO, with no number in its address; a call agent has none', async () => {
+    for (const role of ['ceo', 'call_agent'] as const) {
+      const { view, portal } = open(role);
+      await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+      // Inside the profile: the sidebar has a link of the same name.
+      const profile = within(screen.getByTestId('job-seeker-profile'));
+      if (role === 'call_agent') expect(profile.queryByRole('link', { name: 'App sign-in help' })).toBeNull();
+      else expect(profile.getByRole('link', { name: 'App sign-in help' })).toHaveAttribute('href', `/${portal}/app-sign-in-help`);
+      view.unmount();
+    }
+  }, 30_000);
+});
+
+// The Manager and Team Lead consoles keep the timeline page until their turn (owner, 28 Dec 2026).
+describe('Person page, Manager and Team Lead', () => {
+  const stuck = { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
+
+  it('keeps the top block, the timeline, App sign-in help and its delete button', async () => {
+    for (const [role, portal, label] of [['manager', 'manager', 'Delete profile'], ['team_lead', 'team-lead', 'Ask to delete']] as const) {
       mockApi({ 'GET /person-timeline/job-seekers/js1': page(), 'GET /profile-stuck': stuck });
       signInAs(role);
       const view = renderScreen(<PPPerson />, { portal, path: `/${portal}/person/js1`, route: `/${portal}/person/:id` });
-      await screen.findByTestId('person-buttons');
-      if (role === 'call_agent') expect(screen.queryByTestId('person-app-sign-in')).toBeNull();
-      else expect(screen.getByTestId('person-app-sign-in')).toHaveAttribute('href', `/${portal}/app-sign-in-help`);
+      const row = await screen.findByTestId('person-buttons');
+      expect(within(row).getByRole('button', { name: label })).toBeInTheDocument();
+      expect(screen.getByTestId('person-app-sign-in')).toHaveAttribute('href', `/${portal}/app-sign-in-help`);
+      expect(screen.getByTestId('person-top')).toHaveTextContent('Ravi Kumar');
+      expect(await screen.findByTestId('timeline')).toBeInTheDocument();
       view.unmount();
     }
-  });
+  }, 30_000);
 });
 
 describe('Business page', () => {
@@ -174,16 +162,16 @@ describe('Timeline wording', () => {
 describe('Delete profile on the person and business pages', () => {
   const stuck = { kind: 'job_seeker', id: 'js1', code: 'JS-00012', name: 'Ravi Kumar', owner: null, step: 'complete', state: 'done', reason: null, waitingForTeamLead: false, actions: [] };
 
-  it('the CEO and Manager get "Delete profile", a call agent and Team Lead get "Ask to delete", in the row of buttons', async () => {
-    for (const [role, portal, label] of [['ceo', 'ceo', 'Delete profile'], ['manager', 'manager', 'Delete profile'], ['call_agent', 'call-agent', 'Ask to delete'], ['team_lead', 'team-lead', 'Ask to delete']] as const) {
-      mockApi({ 'GET /person-timeline/job-seekers/js1': page(), 'GET /profile-stuck': stuck });
+  it('the CEO gets "Delete profile" and a call agent "Ask to delete", in the menu', async () => {
+    for (const [role, portal, label] of [['ceo', 'ceo', 'Delete profile'], ['call_agent', 'call-agent', 'Ask to delete']] as const) {
+      mockApi({ 'GET /profiles/job-seekers/js1': personFixture(role, 'js1', 'JS-00012', 'Ravi Kumar'), 'GET /person-timeline/job-seekers/js1': timelineFixture });
       signInAs(role);
       const view = renderScreen(<PPPerson />, { portal, path: `/${portal}/person/js1`, route: `/${portal}/person/:id` });
-      const row = await screen.findByTestId('person-buttons');
-      expect(within(row).getByRole('button', { name: label })).toBeInTheDocument();
+      await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
       view.unmount();
     }
-  });
+  }, 30_000);
 
   it('a business page has it too, with the business code', async () => {
     mockApi({
