@@ -10,7 +10,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useBusinessDesk, useByBusiness, useWorkPeople } from './api';
-import { FIT_TAG, byFit, farAndWeak, businessBadges, distanceLine, payLine, personBadges, personPay } from './fit';
+import { FIT_TAG, byFit, farAndWeak, businessBadges, distanceLine, gapWarnings, payLine, personBadges, personPay } from './fit';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { matchesText, type Filters } from './filters';
 import { writePlace } from './match-call';
@@ -293,6 +293,7 @@ function Book({ p, vacancyId, signed }: { p: WaitingPerson; vacancyId: string; s
       )}
       <p className="sub">{mode === 'in_person' ? 'In person: the job seeker gets the shop, address, map, owner’s name and number; the owner gets name, photo and number.' : 'Phone: no numbers are shared. Laboura joins both.'}</p>
       {notChecked && <label><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Not field-checked yet. I understand, book anyway</label>}
+      {gapWarnings(p.gap, showPay).map((text) => <p key={text} className="md-gap" role="note">⚠ {text}. Both said yes, so you can still book.</p>)}
       {error && <p className="vno" role="alert">{error}</p>}
       <Button disabled={!ready} loading={book.isPending} onClick={() => { setError(null); book.mutate(); }}>Book and send to both</Button>
     </div>
