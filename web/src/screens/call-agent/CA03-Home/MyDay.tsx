@@ -42,6 +42,7 @@ export function MyDayTiles() {
       ) : (
         <div className="lb-h-tiles">
           <Tile label="Calls received" value={n(d && d.received.picked + d.received.missed)} sub={d ? `picked ${d.received.picked} · missed ${d.received.missed}` : ''} />
+          {d?.rings && <Tile label="Rang your phone" value={String(d.rings.rang)} sub={`picked ${d.received.picked} · missed ${d.rings.missed}`} />}
           <Tile label="Calls dialled" value={n(d && d.dialled.connected + d.dialled.noAnswer)} sub={d ? `connected ${d.dialled.connected} · no answer ${d.dialled.noAnswer}` : ''} />
           <Tile label="Talk time" value={d ? durationHM(d.talkSeconds) : '—'} sub={d && d.answered > 0 ? `average call ${Math.max(1, Math.round(d.talkSeconds / d.answered / 60))} min` : 'average call —'} />
           <Tile label="Hours worked" value={d ? durationHM(d.workedSeconds) : '—'} sub="from attendance" />

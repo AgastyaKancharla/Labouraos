@@ -29,6 +29,8 @@ export type MyDayRange = 'today' | 'yesterday' | 'week';
 export interface MyDay {
   range: MyDayRange;
   received: { picked: number; missed: number };
+  /** Rings of his own phone; null until rings are recorded. */
+  rings?: { rang: number; missed: number } | null;
   dialled: { connected: number; noAnswer: number };
   talkSeconds: number;
   answered: number;

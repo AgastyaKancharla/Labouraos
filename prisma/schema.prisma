@@ -1296,6 +1296,7 @@ model Staff {
   loginCodesRevealed            LoginCodeRequest[]      @relation("LoginCodeRevealedBy")
   loginCodesRefused             LoginCodeRequest[]      @relation("LoginCodeRefusedBy")
   callRecords                   CallRecord[]
+  agentRings                    AgentRing[]
   bankCreditsEntered            BankCredit[]            @relation("BankCreditEnteredBy")
   reversedHits                  JobSeekerHit[]          @relation("JobSeekerHitReversedBy")
   claimsDecided                 ReplacementClaim[]      @relation("ClaimDecidedBy")
@@ -6000,4 +6001,27 @@ model OtherNumberSend {
   createdAt     DateTime @default(now())
 
   @@index([subjectType, subjectId, createdAt])
+}
+
+/// One incoming call ringing one staff member's phone (owner, 28 Dec 2026: CEO Home "Rang her" / "She missed").
+/// Written by src/modules/telephony/agent-ring.ts only. Never holds a phone number.
+model AgentRing {
+  id                String    @id @default(uuid())
+  staffId           String
+  staff             Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  /// The phone system's id of the call (TeleCMI: the conversation id, else the call id).
+  providerCallId    String
+  /// Keyed hash of the caller's number (phoneProofHash), used to match a report that carries another call id.
+  customerPhoneHash String?
+  rangAt            DateTime
+  answeredAt        DateTime?
+  /// answered, missed, rejected, unknown (still ringing, or no report came)
+  outcome           String    @default("unknown")
+  createdAt         DateTime  @default(now())
+
+  @@unique([providerCallId, staffId])
+  @@index([staffId, rangAt])
+  @@index([providerCallId])
+  @@index([customerPhoneHash, rangAt])
+  @@index([rangAt])
 }

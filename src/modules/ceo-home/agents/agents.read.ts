@@ -17,18 +17,24 @@ export interface AgentsRange {
   lastDay: string;
 }
 
+/** When the first ring was recorded: days that end before it have no ring numbers. */
+export async function ringsSince(prisma: PrismaService): Promise<Date | null> {
+  const first = await prisma.agentRing.findFirst({ orderBy: { rangAt: 'asc' }, select: { rangAt: true } });
+  return first?.rangAt ?? null;
+}
+
 const CONFIRMED = ['succeeded', 'completed'];
 const tail = (phone: string | null | undefined) => (phone ?? '').replace(/\D/g, '').slice(-10);
 const last4 = (phone: string | null | undefined) => tail(phone).slice(-4) || null;
 /** A reply typed by a person: free text, never a link or template message. */
 const TYPED_REPLY = { direction: 'out', kind: 'text', status: { not: 'failed' }, OR: [{ templateName: null }, { templateName: FREE_TEXT_TEMPLATE }] };
 
-export async function agentFacts(prisma: PrismaService, range: AgentsRange): Promise<AgentFacts[]> {
+export async function agentFacts(prisma: PrismaService, range: AgentsRange, since: Date | null): Promise<AgentFacts[]> {
   const inRange = { gte: range.from, lt: range.to };
   const staff = await prisma.staff.findMany({ where: { role: 'call_agent', ...NOT_OWNER_ACCOUNT }, select: { id: true, code: true, name: true, status: true } });
   const ids = staff.map((s) => s.id);
   const facts = new Map<string, AgentFacts>(
-    staff.map((s) => [s.id, { staffId: s.id, code: s.code, name: s.name, active: s.status === 'active', loggedIn: false, callsMade: 0, typedReplies: 0, replyMinutes: [], lists: emptyLists() }]),
+    staff.map((s) => [s.id, { staffId: s.id, code: s.code, name: s.name, active: s.status === 'active', loggedIn: false, callsMade: 0, typedReplies: 0, replyMinutes: [], ringsRecorded: since !== null && since < range.to, lists: emptyLists() }]),
   );
   if (!ids.length) return [];
   const add = (staffId: string | null | undefined, cell: AgentCell, item: AgentItem) => facts.get(staffId ?? '')?.lists[cell].push(item);
@@ -94,6 +100,13 @@ export async function agentFacts(prisma: PrismaService, range: AgentsRange): Pro
       select: { assignedStaffId: true, waitingSince: true, phone: true, profileName: true },
     }),
   ]);
+
+  const rings = await prisma.agentRing.findMany({ where: { staffId: { in: ids }, rangAt: inRange }, orderBy: { rangAt: 'asc' }, select: { staffId: true, rangAt: true, outcome: true } });
+  for (const r of rings) {
+    const item = { code: null, name: null, last4: null, at: r.rangAt.toISOString() };
+    add(r.staffId, 'rang', item);
+    if (r.outcome === 'missed' || r.outcome === 'rejected') add(r.staffId, 'ring_missed', item);
+  }
 
   for (const d of days) {
     const f = facts.get(d.staffId);

@@ -54,6 +54,7 @@ import {
   TeleCmiReport,
   TELECMI_VENDOR,
 } from '../telephony/telecmi';
+import { recordRing, settleRings } from '../telephony/agent-ring';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
 import { statusForQueue } from './work-queue-presence';
 import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
@@ -232,6 +233,7 @@ export class CallService {
     }
     if (report.kind === 'ringing') return this.onTeleCmiRinging(report);
     if (report.kind === 'missed_inbound') {
+      await settleRings(this.prisma, { callIds: [report.conversationId, report.callId.replace(/^telecmi:/, '')], phone: report.callerPhone, at: report.at, answered: false });
       const result = await this.telephony.handleInboundCall({ callId: report.callId, callerPhone: report.callerPhone, timestamp: report.at });
       // Only the first report made the callback task: a repeated report sends nothing (it never throws either).
       if (!result.isDuplicate) await this.missedCallMessage?.onMissedCall(result.callbackTaskId);
@@ -279,6 +281,9 @@ export class CallService {
       if (!phone && report.conversationId) phone = this.ringingCallers.get(report.conversationId)?.phone ?? null;
       if (!phone) return { ignored: 'ring of a call we have no caller for' };
       const staffId = report.agentId ? await this.staffForTeleCmiAgent(report.agentId) : null;
+      // Her phone rang: counted once per call and agent (the table refuses a second row).
+      const ringId = report.conversationId ?? report.callId;
+      if (staffId && ringId) await recordRing(this.prisma, { staffId, callId: ringId, phone, at: new Date(nowMs) });
       const shownKey = `${report.callId ?? report.conversationId ?? tenDigits(phone)}|${staffId ?? '*'}`;
       if (this.ringsShown.has(shownKey)) return { ignored: 'ring already shown' };
       this.ringsShown.set(shownKey, nowMs);
@@ -395,6 +400,14 @@ export class CallService {
    */
   private async recordTeleCmiInbound(report: Extract<TeleCmiReport, { kind: 'status' }>) {
     const { event } = report;
+    await settleRings(this.prisma, {
+      callIds: [report.conversationId, event.providerCallId.replace(/^telecmi:/, '')],
+      phone: report.otherPhone,
+      at: event.startedAt ?? this.clock.now(),
+      durationSec: event.durationSec,
+      answered: event.answered,
+      answeredBy: await this.staffForTeleCmiAgent(report.agentId),
+    });
     const existing = await this.prisma.callRecord.findUnique({
       where: { provider_providerCallId: { provider: event.provider, providerCallId: event.providerCallId } },
       select: { id: true, code: true, recordingStoragePath: true },
