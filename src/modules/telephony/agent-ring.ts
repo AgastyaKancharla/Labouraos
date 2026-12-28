@@ -13,10 +13,10 @@ const MATCH_MARGIN_MS = 10 * 60_000;
 
 const failed = (what: string, error: unknown) => logger.warn(`${what}: ${error instanceof Error ? error.message : 'unknown error'}`);
 
-export async function recordRing(prisma: PrismaService, ring: { staffId: string; callId: string; phone: string; at: Date }): Promise<void> {
+export async function recordRing(prisma: PrismaService, ring: { staffId: string; callId: string; phone: string | null; at: Date }): Promise<void> {
   try {
     await prisma.agentRing.createMany({
-      data: [{ staffId: ring.staffId, providerCallId: ring.callId, customerPhoneHash: phoneProofHash(ring.phone), rangAt: ring.at }],
+      data: [{ staffId: ring.staffId, providerCallId: ring.callId, customerPhoneHash: ring.phone ? phoneProofHash(ring.phone) : null, rangAt: ring.at }],
       skipDuplicates: true,
     });
   } catch (error) {

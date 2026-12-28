@@ -6025,3 +6025,24 @@ model AgentRing {
   @@index([customerPhoneHash, rangAt])
   @@index([rangAt])
 }
+
+/// The last 200 live events TeleCMI sent, as shapes only (never a phone number or a payload). Written by
+/// src/modules/telephony/live-event-shapes.ts only.
+model TeleCmiLiveEventShape {
+  id            String   @id @default(uuid())
+  createdAt     DateTime @default(now())
+  keys          String[]
+  type          String?
+  statusWord    String?
+  direction     String?
+  leg           String?
+  hasTeam       Boolean
+  callerPresent Boolean
+  agentField    String?
+  agentId       String?
+  appIdMatch    Boolean
+  /// The ignore reason, or what was done with the ring.
+  result        String
+
+  @@index([createdAt])
+}
