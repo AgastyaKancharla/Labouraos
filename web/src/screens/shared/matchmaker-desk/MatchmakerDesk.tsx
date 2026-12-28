@@ -37,10 +37,10 @@ export function periodDays(period: Period, now: Date, custom: { from: string; to
   return { from: today, to: today };
 }
 
-function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: ReadonlyArray<readonly [string, string]> }) {
+function Select({ label, value, onChange, options, empty = label }: { label: string; value: string; onChange: (v: string) => void; options: ReadonlyArray<readonly [string, string]>; empty?: string }) {
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{label}</option>
+      <option value="">{empty}</option>
       {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
     </select>
   );
@@ -55,6 +55,7 @@ export function MatchmakerDesk() {
   const [tab, setTab] = useState<NonNullable<DeskPlace['tab']>>(place.tab ?? 'work');
   const [tradeKey, setTradeKey] = useState<string | null>(place.tradeKey ?? null);
   const [businessId, setBusinessId] = useState<string | null>(place.businessId ?? null);
+  const [ownerAll, setOwnerAll] = useState(place.ownerAll ?? false);
   const [period, setPeriod] = useState<Period>('today');
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [f, setF] = useState<Filters>(NO_FILTERS);
@@ -68,6 +69,9 @@ export function MatchmakerDesk() {
   const needs = useNeedsActionCount();
   const selectedKey = tradeKey && work.data?.rows.some((r) => r.tradeKey === tradeKey) ? tradeKey : work.data?.rows[0]?.tradeKey ?? null;
   const people = useWorkPeople(selectedKey);
+  // Tab 2 filters only by a work that was picked; with none picked it shows every business.
+  const ownerKey = !ownerAll && tradeKey && (!work.data || work.data.rows.some((r) => r.tradeKey === tradeKey)) ? tradeKey : null;
+  const ownerTrade = work.data?.rows.find((r) => r.tradeKey === ownerKey)?.trade ?? null;
 
   // A search looks across every kind of work, not only the one on screen.
   const searching = f.search.trim().length >= 2;
@@ -90,7 +94,13 @@ export function MatchmakerDesk() {
   const handlers = [...new Set((people.data?.people ?? []).flatMap((p) => p.registeredBy ?? []))].sort();
   const closeCount = (refund.data?.businesses.length ?? 0) + (refund.data?.jobSeekers.length ?? 0);
 
+  const showAllOwners = (all: boolean) => {
+    writePlace({ ownerAll: all });
+    setOwnerAll(all);
+  };
   const go = (next: NonNullable<DeskPlace['tab']>) => {
+    // Coming from tab 1, tab 2 keeps the work picked there.
+    if (tab === 'work' && next === 'owners') showAllOwners(false);
     writePlace({ tab: next });
     setTab(next);
   };
@@ -99,7 +109,15 @@ export function MatchmakerDesk() {
     setTradeKey(key);
     go('work');
   };
+  const pickOwnerWork = (key: string) => {
+    showAllOwners(!key);
+    if (!key) return;
+    writePlace({ tradeKey: key, calledId: null });
+    setTradeKey(key);
+  };
   const toBusiness = (id: string) => {
+    // The business asked for must be on the list, whatever work it needs.
+    showAllOwners(true);
     writePlace({ businessId: id });
     setBusinessId(id);
     go('owners');
@@ -132,7 +150,13 @@ export function MatchmakerDesk() {
       {summary.data && <DeskTiles s={summary.data} onRefund={() => go('refund')} />}
 
       <div className="card md-bar md-filters" role="group" aria-label="Filters">
-        <Select label="Kind of work" value={selectedKey ?? ''} onChange={(v) => v && toWork(v)} options={(work.data?.rows ?? []).map((r) => [r.tradeKey, r.trade])} />
+        <Select
+          label="Kind of work"
+          empty={tab === 'owners' ? 'All kinds of work' : undefined}
+          value={(tab === 'owners' ? ownerKey : selectedKey) ?? ''}
+          onChange={(v) => (tab === 'owners' ? pickOwnerWork(v) : v && toWork(v))}
+          options={(work.data?.rows ?? []).map((r) => [r.tradeKey, r.trade])}
+        />
         <AreaPicker areas={areas} value={f.areas} onChange={(v) => set('areas', v)} />
         <Select label="Business" value={f.business} onChange={(v) => set('business', v)} options={(businesses.data?.rows ?? []).map((b) => [b.id, b.name])} />
         <label><input type="checkbox" checked={f.closeToRefund} onChange={(e) => set('closeToRefund', e.target.checked)} /> Close to refund</label>
@@ -148,7 +172,7 @@ export function MatchmakerDesk() {
           <option value="nearest">Sort: Nearest first</option>
           <option value="newest">Sort: Newest first</option>
         </select>
-        <button type="button" className="linkbtn" onClick={() => setF(NO_FILTERS)}>Clear all</button>
+        <button type="button" className="linkbtn" onClick={() => { setF(NO_FILTERS); if (tab === 'owners') showAllOwners(true); }}>Clear all</button>
       </div>
 
       <section className="card md-section" aria-label="Calling">
@@ -164,7 +188,7 @@ export function MatchmakerDesk() {
           </p>
         )}
         {tab === 'work' && <ByWork filters={f} refundBusinessIds={refundBusinessIds} refundDays={refundDays} tradeKey={selectedKey} onTradeKey={setTradeKey} />}
-        {tab === 'owners' && <ByBusiness filters={f} refundBusinessIds={refundBusinessIds} businessId={businessId} onBusiness={setBusinessId} onWork={toWork} />}
+        {tab === 'owners' && <ByBusiness filters={f} refundBusinessIds={refundBusinessIds} businessId={businessId} onBusiness={setBusinessId} onWork={toWork} tradeKey={ownerKey} trade={ownerTrade} />}
         {tab === 'refund' && <CloseToRefundTab filters={f} onBusiness={toBusiness} />}
         {tab === 'needs' && <NeedsAction portalKey={portal.key} />}
       </section>

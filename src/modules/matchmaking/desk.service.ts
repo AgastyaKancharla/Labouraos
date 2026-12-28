@@ -239,7 +239,7 @@ export class MatchDeskService {
         code: b.code,
         name: b.name,
         area: b.locality,
-        vacancies: vacancies.map((v) => ({ id: v.id, trade: v.tradeSkill, openings: Math.max(1, v.headcount) - v.taken })),
+        vacancies: vacancies.map((v) => ({ id: v.id, trade: v.tradeSkill, tradeKey: board.tradeKey(v.tradeSkill), openings: Math.max(1, v.headcount) - v.taken })),
         peopleNeeded: vacancies.reduce((n, v) => n + Math.max(1, v.headcount) - v.taken, 0),
         waitingForOwner: distinct(waiting.filter((w) => w.businessId === id).map((w) => w.jobSeekerId)),
         signed: signed.has(id),

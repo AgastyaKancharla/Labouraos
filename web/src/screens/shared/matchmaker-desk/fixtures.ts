@@ -33,7 +33,7 @@ export const cooks: WorkPeople = { tradeKey: 'cook', trade: 'Cook', vacancies: [
 export const workRows: WorkRow[] = [{ tradeKey: 'cook', trade: 'Cook', businesses: 2, vacancies: 2, peopleNeeded: 3, filled: 0, peopleWhoFit: 1, paid99: 0, saidYes: 0, toCall: 1, withHit: 0 }];
 
 export const businessRows: BusinessRow[] = [
-  { id: 'b32', code: 'BZ-00032', name: 'The Food Cart', area: 'BTM Layout', vacancies: [{ id: 'v26', trade: 'Cook', openings: 2 }], peopleNeeded: 2, waitingForOwner: 0, signed: false, paid499: false, planKey: null, notConfirmed: 1 },
+  { id: 'b32', code: 'BZ-00032', name: 'The Food Cart', area: 'BTM Layout', vacancies: [{ id: 'v26', trade: 'Cook', tradeKey: 'cook', openings: 2 }], peopleNeeded: 2, waitingForOwner: 0, signed: false, paid499: false, planKey: null, notConfirmed: 1 },
 ];
 export const foodCartDesk: BusinessDesk = {
   business: { id: 'b32', code: 'BZ-00032', name: 'The Food Cart', area: 'BTM Layout', ownerName: null, signed: false, paid499: false, planKey: null },
