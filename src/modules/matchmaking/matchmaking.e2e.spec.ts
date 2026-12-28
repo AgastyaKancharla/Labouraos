@@ -378,4 +378,33 @@ describe('Matchmaker desk', () => {
     expect(refused.body.message).toBe('The job seeker does not pass current matching rules for this vacancy');
     expect(await prisma.interview.count({ where: { jobSeekerId: ids.oneSide } })).toBe(0);
   });
+
+  it.each([
+    ['noPin', 'place'],
+    ['noTravel', 'limit'],
+    ['noPay', null],
+  ] as const)('both said yes: %s does not block the booking and is warned about', async (key, distanceUnknown) => {
+    await seeker(key, 'active', who.agent.id);
+    if (key === 'noPin') await prisma.jobSeeker.update({ where: { id: ids[key] }, data: { latitude: null, longitude: null } });
+    if (key === 'noTravel') await prisma.jobSeeker.update({ where: { id: ids[key] }, data: { travelDistanceKm: null, latitude: 13.0049 } });
+    const payNotSet = key === 'noPay';
+    if (payNotSet) await prisma.vacancy.update({ where: { id: ids.v2 }, data: { salaryMinPaise: null, salaryMaxPaise: null } });
+    try {
+      await ownerYes(key);
+      const refused = await bookV2(key).expect(400);
+      expect(refused.body.message).toBe('The job seeker does not pass current matching rules for this vacancy');
+      await seekerYes(key);
+      const desk = (await get('tl', `/matches/desk/by-business/${ids.royal}`).expect(200)).body;
+      const waiting = desk.vacancies.find((v: { id: string }) => v.id === ids.v2).bothSaidYes.find((p: { jobSeeker: { id: string } }) => p.jobSeeker.id === ids[key]);
+      expect(waiting.gap).toMatchObject({ distanceUnknown, payNotSet, kmOverLimit: 0, payGapPaise: 0 });
+
+      const booked = (await bookV2(key).expect(201)).body;
+      const row = await prisma.interview.findUniqueOrThrow({ where: { id: booked.id } });
+      expect(row.suitabilitySnapshot).toMatchObject({ distance: { passed: distanceUnknown === null }, salary: { passed: !payNotSet } });
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'interview.booked_with_gap', entityCode: booked.code } });
+      expect(audit.after).toMatchObject({ distanceUnknown, payNotSet });
+    } finally {
+      if (payNotSet) await prisma.vacancy.update({ where: { id: ids.v2 }, data: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 } });
+    }
+  });
 });
