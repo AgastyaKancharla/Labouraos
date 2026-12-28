@@ -5,6 +5,7 @@ import { isNewVersionWaiting, subscribeNewVersionWaiting } from '../lib/staleBui
 import { clockText, shownNumberText, type CallContext } from './phone';
 import { EndedCallNotice } from './QuickActions';
 import { PhoneProvider, usePhone, type PhoneEngineFactory } from './PhoneProvider';
+import { usePresenceWarning } from './presenceStore';
 import { testRingtone } from './ringtone';
 import { useDraggable } from './useDraggable';
 
@@ -36,6 +37,7 @@ function PhoneBar() {
   const phone = usePhone();
   const newVersion = useSyncExternalStore(subscribeNewVersionWaiting, isNewVersionWaiting, () => false);
   const drag = useDraggable('lb-phone-position');
+  const presence = usePresenceWarning();
   // Owner, 28 Dec 2026: the card of a ringing or live call can be made small. A new ring always opens it again.
   const [minimised, setMinimised] = useState(false);
   const kind = phone?.state.kind;
@@ -50,12 +52,14 @@ function PhoneBar() {
   const who = callContext ? callerText(callContext, t) : null;
 
   const small = inCall && minimised;
+  // Signed in here, but TeleCMI does not hold this person as online: never say "Phone ready".
+  const unreachable = state.kind === 'ready' ? presence : null;
 
   return (
     <div
       ref={drag.ref}
       onPointerDown={drag.onPointerDown}
-      className={`lb-phone lb-phone--${state.kind}${inCall ? ' lb-phone--call' : ''}${small ? ' lb-phone--pill' : ''}`}
+      className={`lb-phone lb-phone--${unreachable ? 'problem' : state.kind}${inCall ? ' lb-phone--call' : ''}${small ? ' lb-phone--pill' : ''}`}
       style={drag.style}
       role="status"
       aria-live="polite"
@@ -85,7 +89,15 @@ function PhoneBar() {
       ) : (
         <>
           {state.kind === 'connecting' && <span>{t('phone.connecting')}</span>}
-          {state.kind === 'ready' && (
+          {unreachable && (
+            <>
+              <span>{t('phone.unreachable')}</span>
+              <button type="button" className="btn bs lb-btn" onClick={unreachable.retryNow}>
+                {t('phone.retryNow')}
+              </button>
+            </>
+          )}
+          {state.kind === 'ready' && !unreachable && (
             <>
               <span>{t('phone.ready')}</span>
               <button type="button" className="btn bs lb-btn" onClick={testRingtone}>
