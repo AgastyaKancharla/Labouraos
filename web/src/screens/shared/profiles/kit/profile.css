@@ -1,0 +1,126 @@
+/* The one-page profiles (owner, 28 Dec 2026): the look of the approved design. Everything is under .pf1. */
+.pf1 { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pf1 *, .pf1 *::before { box-sizing: border-box; }
+.pf1 .c { background: #fff; border: 1px solid #e3e9f3; border-radius: 18px; box-shadow: 0 1px 2px rgba(15, 29, 58, .04), 0 8px 24px rgba(15, 29, 58, .05); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pf1 .c.flush { padding: 0; gap: 0; }
+.pf1 .hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pf1 .t { margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #3b4a68; }
+.pf1 .l { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #5b6884; }
+.pf1 .v { font-size: 13.5px; font-weight: 700; }
+.pf1 .s { font-size: 12px; color: #5b6884; margin: 0; }
+.pf1 .tm { font-size: 12px; color: #5b6884; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pf1 .sc { overflow-y: auto; min-height: 0; flex: 1; padding-right: 4px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }
+.pf1 .sc > * { flex: none; }
+.pf1 .p { border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 800; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.pf1 .g { background: #dcfce7; color: #15803d; }
+.pf1 .a { background: #fef3c7; color: #b45309; }
+.pf1 .r { background: #fee2e2; color: #b91c1c; }
+.pf1 .bl { background: #dbeafe; color: #1d4ed8; }
+.pf1 .gy { background: #eef2f8; color: #5b6884; }
+.pf1 .b { border-radius: 10px; padding: 7px 12px; font-size: 12.5px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; background: #fff; color: #0f1d3a; border: 1px solid #c5d4ef; cursor: pointer; text-decoration: none; font-family: inherit; }
+.pf1 .b.pr { background: #0b4fbf; color: #fff; border-color: #0b4fbf; }
+.pf1 .b.sm { padding: 4px 10px; font-size: 11.5px; }
+.pf1 .b:disabled { background: #f6f8fc; color: #9aa6bd; border-color: #e3e9f3; cursor: default; }
+.pf1 .lnk { background: none; border: 0; padding: 0; color: #0b4fbf; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+.pf1 .row-btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+/* top card */
+.pf1 .top { padding: 16px 18px; display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; }
+.pf1 .who { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.pf1 .avatar { width: 58px; height: 58px; border-radius: 16px; background: linear-gradient(135deg, #0b4fbf, #3b82f6); color: #fff; font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; border: 0; padding: 0; }
+.pf1 .avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pf1 .who h2 { margin: 0; font-size: 24px; font-weight: 800; }
+.pf1 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.pf1 .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #eef2f8; }
+.pf1 .col { padding: 12px 16px; border-right: 1px solid #eef2f8; display: flex; flex-direction: column; gap: 7px; min-width: 0; height: 410px; overflow-y: auto; scrollbar-width: thin; overflow-wrap: anywhere; }
+.pf1 .col > * { flex: none; }
+.pf1 .col:last-child { border-right: 0; background: #fbfcff; }
+.pf1 .col h3 { margin: 0; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #0b4fbf; }
+.pf1 .f { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pf1 .f > span, .pf1 .f > label { font-size: 11px; color: #5b6884; font-weight: 600; }
+.pf1 .f > b { font-size: 13.5px; line-height: 1.3; }
+.pf1 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pf1 .in { border: 1px solid #c5d4ef; border-radius: 8px; padding: 6px 9px; font-size: 13px; font-weight: 600; background: #fff; width: 100%; font-family: inherit; color: #0f1d3a; }
+.pf1 .pbar { height: 7px; border-radius: 99px; background: #eef2f8; margin-top: 4px; overflow: hidden; }
+.pf1 .pbar > i { display: block; height: 100%; background: #16a34a; }
+.pf1 .red { color: #b91c1c; }
+.pf1 .green { color: #15803d; }
+.pf1 .note { display: flex; gap: 8px; align-items: center; padding: 8px 16px; border-top: 1px solid #eef2f8; background: #fffdf0; max-height: 66px; overflow-y: auto; }
+.pf1 .note b { font-size: 12px; color: #92400e; text-transform: uppercase; letter-spacing: .05em; }
+.pf1 .donow { display: flex; gap: 8px; align-items: center; padding: 10px 16px; border-top: 1px solid #eef2f8; background: #fff7f7; border-radius: 0 0 18px 18px; flex-wrap: wrap; }
+.pf1 .donow > b { font-size: 12px; color: #991b1b; text-transform: uppercase; letter-spacing: .05em; }
+.pf1 .todo { display: inline-flex; gap: 6px; align-items: center; background: #fff; border: 1px solid #f1d5d5; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; color: #0f1d3a; text-decoration: none; cursor: pointer; font-family: inherit; }
+.pf1 .todo::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #d97706; }
+.pf1 .todo.urgent::before { background: #dc2626; }
+.pf1 .menu { position: relative; }
+.pf1 .menu-list { position: absolute; right: 0; top: 40px; z-index: 9; background: #fff; border: 1px solid #e3e9f3; border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 29, 58, .15); display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; min-width: 230px; }
+
+/* links and payments */
+.pf1 .sc.money-body { flex: none; height: 620px; }
+.pf1 .trk { display: grid; grid-template-columns: 140px repeat(3, minmax(0, 1fr)) 250px; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f3f9; }
+.pf1 .trk.head { padding: 4px 0; border-bottom: 2px solid #e3e9f3; }
+.pf1 .trk .now { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; min-width: 0; text-align: right; }
+.pf1 .trk .now .row-btns { justify-content: flex-end; }
+.pf1 .st { border-radius: 10px; padding: 7px 10px; font-size: 12px; line-height: 1.3; min-width: 0; overflow-wrap: anywhere; }
+.pf1 .st b { display: block; font-size: 12.5px; }
+.pf1 .st.ok { background: #f0faf4; color: #166534; }
+.pf1 .st.wt { background: #fffbeb; color: #92400e; border: 1px dashed #f59e0b; }
+.pf1 .st.no { background: #f6f8fc; color: #9aa6bd; }
+.pf1 .st.bad { background: #fef2f2; color: #991b1b; }
+.pf1 .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.pf1 .kvr { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid #f0f3f9; font-size: 13px; }
+.pf1 .panel { margin-top: 8px; border: 1px solid #c5d4ef; background: #f7faff; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.pf1 .rad { display: flex; gap: 6px; flex-wrap: wrap; }
+.pf1 .rad button, .pf1 .rad > span { border: 1px solid #c5d4ef; border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600; background: #fff; color: #0f1d3a; font-family: inherit; cursor: pointer; }
+.pf1 .rad > span { cursor: default; }
+.pf1 .rad button[aria-pressed='true'], .pf1 .rad > span.sel { background: #0b4fbf; color: #fff; border-color: #0b4fbf; }
+.pf1 .url { display: block; word-break: break-all; font-size: 12px; }
+
+/* side by side boxes */
+.pf1 .h-reach { height: 440px; }
+.pf1 .h-jobs { height: 340px; }
+.pf1 .h-hits { height: 400px; }
+.pf1 .h-time { height: 560px; }
+.pf1 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+/* interviews */
+.pf1 .itk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+.pf1 .itk .st { font-size: 11.5px; padding: 7px 8px; }
+.pf1 .itk .st b { font-size: 12px; }
+
+/* hits */
+.pf1 .slots { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pf1 .slot { width: 34px; height: 34px; flex: none; border-radius: 10px; border: 2px dashed #c5d4ef; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #9aa6bd; }
+.pf1 .slot.on { border: 2px solid #dc2626; background: #fee2e2; color: #b91c1c; }
+.pf1 .slot.last { border-color: #dc2626; color: #dc2626; }
+.pf1 .hit { display: flex; gap: 10px; align-items: flex-start; }
+.pf1 .hit > div { flex: 1; min-width: 0; }
+.pf1 .hit.dead { opacity: .6; text-decoration: line-through; }
+
+/* timeline */
+.pf1 .ev { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; border-left: 3px solid transparent; }
+.pf1 .ev .ic { width: 28px; height: 28px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; background: #eef2f8; }
+.pf1 .ev .tx { flex: 1; font-size: 13px; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.pf1 .ev.ms { border-left-color: #0b4fbf; background: #f7faff; }
+.pf1 .ev.wait { border-left-color: #dc2626; background: #fff7f7; }
+.pf1 .day { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #5b6884; padding: 8px 2px 2px; }
+
+@media (max-width: 1100px) {
+  .pf1 .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf1 .trk { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pf1 .trk > :first-child, .pf1 .trk > :last-child { grid-column: 1 / -1; }
+  .pf1 .trk.head { display: none; }
+  .pf1 .trk .now { align-items: flex-start; text-align: left; }
+  .pf1 .trk .now .row-btns { justify-content: flex-start; }
+  .pf1 .itk { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .pf1 .grid4, .pf1 .halves { grid-template-columns: 1fr; }
+  .pf1 .col { height: auto; max-height: 420px; border-right: 0; border-bottom: 1px solid #eef2f8; }
+  .pf1 .itk { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.pf1 .consent-items { list-style: none; margin: 0; padding: 0; }
+
+/* The existing ID check card sits flat inside the consent column. */
+.pf1 .money-body .lb-card { border: 0; box-shadow: none; background: none; padding: 0; margin: 0; }
+.pf1 .money-body .lb-card h2 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #5b6884; margin: 0 0 4px; }

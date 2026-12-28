@@ -17,11 +17,15 @@ describe('Send payment link to another number (CA08e)', () => {
     const api = mockApi({
       'GET /screens/call-registration/job-seekers/js-uuid': status(true),
       'POST /job-seekers/js-uuid/payment-only-link': { success: true, expiresAt: '2026-11-11T05:45:00Z' },
+      'GET /job-seekers/js-uuid/extra-numbers': { max: 3, relations: ['family', 'friend', 'other'], numbers: [{ id: 'x1', name: 'Suresh', relation: 'family', phone: '98860 41207', phoneLast4: '1207' }] },
     });
     signInAs('call_agent');
     renderScreen(<OtherPayer />, { portal: 'call-agent', path: '/call-agent/register/job-seeker/js-uuid/other-payer', route: '/call-agent/register/job-seeker/:id/other-payer' });
     expect(await screen.findByText(/someone else pays for Kavya/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/Their mobile number/), '9886041207');
+    // Owner, 28 Dec 2026: only a number already saved on the record; nothing is typed.
+    await user.selectOptions(await screen.findByLabelText(/Payer’s saved number/), '9886041207');
+    expect(screen.queryByLabelText(/Their mobile number/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('payer-copy-link')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Who is it?'), 'brother');
     expect(screen.getByText('Send ₹99 payment link')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));

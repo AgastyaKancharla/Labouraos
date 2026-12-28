@@ -1,6 +1,6 @@
-import { notSent, SendLinkButtons } from '../../../components/SendLinkButtons';
+import { notSent } from '../../../components/SendLinkButtons';
 import { useState } from 'react';
-import { CopyLinkButton } from '../_lib/CopyLinkButton';
+import { JobSeekerPayLinks } from '../../shared/PayLinks/JobSeekerPayLinks';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink } from '../../../components/Button';
@@ -10,15 +10,12 @@ import { Modal } from '../../../components/Modal';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
-import type { MessageKey } from '../../../i18n/en';
-import { api } from '../../../lib/api/client';
 import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { usePortalHome, useScreenPath } from '../../../portals/PortalContext';
-import { qk, useJobSeekerStatus, type JobSeekerStatus } from '../_registration/api';
+import { qk, useJobSeekerStatus } from '../_registration/api';
 import { AgentScriptBox } from '../_registration/AgentScriptBox';
 import { useIsSeniorPortal } from '../../shared/HandledByPicker';
-import { SendToOtherNumberButton } from '../../shared/ExtraNumbers';
 import { JobSeekerSteps } from '../_registration/JobSeekerSteps';
 import { GENDERS, SHIFT_PREFERENCES } from '../_registration/options';
 import '../_registration/registration.css';
@@ -34,14 +31,6 @@ import '../_registration/registration.css';
  * first, then the ₹499. Paid with the ID check open still shows "Paid, waiting
  * for ID". Polls every 5 s until the registration is complete.
  */
-const NEXT_STEP_LABEL: Record<JobSeekerStatus['nextStep'], MessageKey> = {
-  consent: 'reg.status.step.consent',
-  selfie: 'reg.status.step.selfie',
-  id_check: 'reg.status.step.idCheck',
-  payment: 'reg.status.step.payment',
-  complete: 'reg.status.step.idCheck',
-};
-
 export default function RegistrationProgress() {
   const t = useT();
   const { id = '' } = useParams();
@@ -57,10 +46,6 @@ export default function RegistrationProgress() {
   const [lastSentKind, setLastSentKind] = useState<'registration' | 'payment' | null>(null);
   const [preview, setPreview] = useState(false);
 
-  // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS"; the line under the buttons says which carried it.
-  const sendLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'registration' });
-  // Owner, 22 Dec 2026: the Rs 99 payment link, the first payment of a job seeker on the call-centre link.
-  const sendFirstPaymentLink = (channel: 'whatsapp' | 'sms') => api.post<{ expiresAt: string }>('/consent/links', { jobSeekerId: status.data!.id, channel, kind: 'first_payment' });
   // 28 Dec 2026: "✓ … link sent" only after a send from this page really went; a link row alone proves nothing.
   const afterSend = (res: unknown) => {
     if (notSent(res)) return void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) });
@@ -96,7 +81,6 @@ export default function RegistrationProgress() {
   const s = status.data;
   const { steps } = s;
   const pronoun = s.gender === 'male' ? 'he' : s.gender === 'female' ? 'she' : 'they';
-  const possessive = s.gender === 'male' ? 'his' : s.gender === 'female' ? 'her' : 'their';
   const genderLabel = GENDERS.find((g) => g.value === s.gender);
   const shiftLabel = SHIFT_PREFERENCES.find((g) => g.value === s.shiftPreference);
   const tradeText = s.trades
@@ -120,8 +104,6 @@ export default function RegistrationProgress() {
   const consentAndSelfieDone = [steps.consent, ...(selfieId ? [steps.selfie] : [])].every((step) => step.state === 'done');
   const paid = steps.payment.state === 'done';
   const registered = consentAndSelfieDone && (selfieId ? steps.idCheck.state === 'done' : true);
-  // The free registration link carries on at the first of consent, selfie and ID check not done (consent only: just consent).
-  const registrationNext: JobSeekerStatus['nextStep'] = steps.consent.state !== 'done' ? 'consent' : !selfieId ? 'complete' : steps.selfie.state !== 'done' ? 'selfie' : steps.idCheck.state !== 'done' ? 'id_check' : 'complete';
   const paidWaitingForId = s.stage === 'paid_waiting_id';
   const linkLiveUntil = sent?.expiresAt ?? s.registrationLinkExpiresAt;
   const anySent = Boolean(linkLiveUntil) || s.stage !== 'registered';
@@ -190,6 +172,8 @@ export default function RegistrationProgress() {
           <span className="lbl">{t('reg.status.panel', { name: s.name, code: s.code })}</span>
         </div>
         <JobSeekerSteps s={s} />
+        {/* Owner, 28 Dec 2026: one button per link, to his own saved numbers only. */}
+        <JobSeekerPayLinks jobSeekerId={s.id} onSent={(res, link) => (link === 'consent' ? afterSend(res) : afterPaySend(res))} />
 
         <div className="reg-actions" style={{ marginTop: 14 }}>
           {s.stage === 'active' ? (
@@ -198,35 +182,8 @@ export default function RegistrationProgress() {
             </ButtonLink>
           ) : (
             <>
-              {/* Owner, 21 Dec 2026: "two links will be shown at the same time" — registration and payment side by side. */}
-              {(!registered || !paid) && (
-                <div className="reg-links" data-testid="reg-links">
-                  {!registered && (
-                    <div className="reg-links__one">
-                      <SendLinkButtons
-                        testId="send-registration-link"
-                        label={anySent ? t('reg.status.resendFrom', { step: t(NEXT_STEP_LABEL[registrationNext]) }) : t('reg.status.sendLink')}
-                        run={sendLink}
-                        onSent={afterSend}
-                        memoryKey={`registration:${s.id}`}
-                      />
-                      <CopyLinkButton jobSeekerId={s.id} kind="registration" testId="copy-registration-link" />
-                      {/* Owner, 21 Dec 2026: "his WhatsApp is not on that number" — this one link, once, to another number of his. */}
-                      <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="registration" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
-                    </div>
-                  )}
-                  {/* Owner, 22 Dec 2026: one payment button, the ₹99 one ("make it easier so they will not get confused"). */}
-                  {!paid && (
-                    <div className="reg-links__one">
-                      <SendLinkButtons testId="send-first-payment-link" label={t('reg.status.sendFirstPaymentLink')} run={sendFirstPaymentLink} onSent={afterPaySend} memoryKey={`first-payment:${s.id}`} />
-                      <CopyLinkButton jobSeekerId={s.id} kind="first_payment" testId="copy-first-payment-link" />
-                      <SendToOtherNumberButton subjectType="job_seeker" subjectId={s.id} purpose="payment" pronoun={possessive} onSent={() => void queryClient.invalidateQueries({ queryKey: qk.jobSeeker(id) })} />
-                      {/* Not the same thing: someone ELSE pays (CA08e), with his own code on his own number. */}
-                      <ButtonLink to={to('CA08e-OtherPayer', { id: s.id })}>{t('reg.status.otherNumber')}</ButtonLink>
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* Not the same thing: someone ELSE pays (CA08e), on a number saved on his record. */}
+              {!paid && <ButtonLink to={to('CA08e-OtherPayer', { id: s.id })}>{t('reg.status.otherNumber')}</ButtonLink>}
               <Button onClick={() => setPreview(true)}>{t(`reg.status.preview.${pronoun}`)}</Button>
             </>
           )}

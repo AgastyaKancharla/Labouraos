@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { business, listPage } from '../_lists/fixtures';
 import MyBusinesses from './index';
+import { businessLinks, off } from '../../shared/PayLinks/testData';
 
 const path = { portal: 'call-agent' as const, path: '/call-agent/my/businesses' };
 
@@ -58,13 +59,16 @@ describe('My businesses (call agent console lists, 23 Nov)', () => {
   it('Send agreement link and Resend vacancy link work in place', async () => {
     const api = mockApi({
       'GET /call-work/my/businesses': listPage(rows()),
-      'POST /businesses/b1/agreement-links': { smsSent: true },
+      'GET /businesses/b1/pay-links': businessLinks({ firstHire: off, atSelection: [], guaranteeUpgrade: null }),
+      'POST /businesses/b1/journey/resend': { sentBy: 'whatsapp' },
       'POST /vacancies/v2/confirmation-link': { ok: true },
     });
     signInAs('call_agent');
     renderScreen(<MyBusinesses />, path);
-    await userEvent.click(within(await screen.findByTestId('business-row-BZ-00201')).getByRole('button', { name: 'Send agreement link' }));
-    await waitFor(() => expect(api.calls('POST /businesses/b1/agreement-links')).toHaveLength(1));
+    const first = await screen.findByTestId('business-row-BZ-00201');
+    await userEvent.click(within(first).getByRole('button', { name: 'Send agreement link' }));
+    await userEvent.click(within(await within(first).findByTestId('pay-link-agreement')).getByRole('button', { name: 'Send on WhatsApp' }));
+    await waitFor(() => expect(api.calls('POST /businesses/b1/journey/resend')).toHaveLength(1));
     await userEvent.click(within(screen.getByTestId('business-row-BZ-00202')).getByRole('button', { name: 'Resend vacancy link' }));
     await waitFor(() => expect(api.calls('POST /vacancies/v2/confirmation-link')).toHaveLength(1));
   });
