@@ -71,7 +71,9 @@ export async function moveOpenWork(tx: Prisma.TransactionClient, input: { fromSt
   const signups = await tx.signupTracker.findMany({ where: open.signups, select: { id: true } });
   if (signups.length) {
     await tx.signupTracker.updateMany({ where: open.signups, data: { assignedStaffId: toStaffId, assignedAt: now, assignmentReason: 'handover' } });
-    await tx.signupTrackerEvent.createMany({ data: signups.map((s) => ({ trackerId: s.id, kind: 'reassigned', staffId: toStaffId, byStaffId: actorId, note: 'handover: account switched off' })) });
+    for (const s of signups) {
+      await tx.signupTrackerEvent.create({ data: { trackerId: s.id, kind: 'reassigned', staffId: toStaffId, byStaffId: actorId, note: 'handover: account switched off' } });
+    }
   }
   // A sign-up help task is counted with the other call tasks; it moves with them.
   const callTasks = await tx.callTask.updateMany({ where: open.callTasks, data: { staffId: toStaffId } });
