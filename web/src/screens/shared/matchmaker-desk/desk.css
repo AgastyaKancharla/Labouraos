@@ -50,9 +50,11 @@
 .md .md-seeker, .md .md-fit { padding: 8px 9px; gap: 4px; }
 .md-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .md .md-body > * { flex: none; }
-.md .md-foot { flex-wrap: nowrap; gap: 3px; align-items: flex-start; }
+/* Job seeker cards are wide enough for Call, Chat, Send, SMS and Copy in one row; in any narrower space the row wraps, never clips. */
+.md .md-people:has(> div > .md-seeker, > .md-fit) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.md .md-foot { flex-wrap: wrap; gap: 3px; align-items: flex-start; }
 .md .md-foot .btn, .md .md-foot .btn2 { padding: 5px 5px; font-size: 11px; height: 28px; line-height: 16px; }
-.md .md-foot .md-send { border: 0; padding: 0; gap: 3px; flex: none; max-width: none; }
+.md .md-foot .md-send { border: 0; padding: 0; gap: 3px; flex: 0 0 auto; max-width: 100%; }
 .md .md-foot .lb-send__row { gap: 0; }
 .md .md-foot .md-send > div:last-child { margin-top: 0; }
 .md-card--done { opacity: 0.65; }
