@@ -30,10 +30,9 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     const c = await card();
     expect(within(c).getByTestId('result-line')).toHaveTextContent('✓ Said YES to The Food Cart · 28 Dec 11:42 AM · Sathya C');
     expect(c).toHaveTextContent('wants ₹17,000–₹18,000');
-    // The far, weak job waits behind "+1 more".
-    expect(within(c).getByRole('list', { name: 'Jobs that fit' })).not.toHaveTextContent('Royal classic');
-    await userEvent.click(within(c).getByRole('button', { name: '+1 more' }));
+    // Every job that fits is on the card, the far, weak one too (owner, 28 Dec 2026): no "+N more".
     expect(within(c).getByRole('list', { name: 'Jobs that fit' })).toHaveTextContent('Royal classic');
+    expect(within(c).queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
     expect(within(c).getByRole('button', { name: '☎ Call' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Handled by: everyone' })).not.toBeInTheDocument();
   });
@@ -61,7 +60,7 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     await waitFor(() => expect(check()).toBe(3));
   });
 
-  it('tab 2 lists who fits and was not asked yet, 12 first, and calls them from there', async () => {
+  it('tab 2 lists who fits and was not asked yet, all at once, and calls them from there', async () => {
     const many = Array.from({ length: 14 }, (_, n) => person({ id: `p${n}`, code: `JS-${n}`, name: `Person ${String(n).padStart(2, '0')}` }));
     const said = person({ id: 'yes', code: 'JS-Y', name: 'Said Already' });
     const no = person({ id: 'no', code: 'JS-N', name: 'Said No', answers: [{ matchInterestId: 'm2', vacancyId: 'v26', answer: 'no', at: '2026-12-28T06:00:00Z', by: null, ownerSaidYes: false, ownerAnswer: null, closedReason: null }] });
@@ -78,11 +77,10 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     await userEvent.click(await screen.findByRole('tab', { name: '2 · Call owners · by business' }));
     expect(await screen.findByRole('heading', { name: 'Said yes — ask the owner (1)' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Fit, not asked yet (14)' })).toBeInTheDocument();
-    expect(screen.getAllByRole('article', { name: /^Person/ })).toHaveLength(12);
+    expect(screen.getAllByRole('article', { name: /^Person/ })).toHaveLength(14);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Said No' })).not.toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Said Already' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Show all 14' }));
-    expect(screen.getAllByRole('article', { name: /^Person/ })).toHaveLength(14);
     await userEvent.click(within(screen.getByRole('article', { name: 'Person 00' })).getByRole('button', { name: '☎ Call' }));
     await waitFor(() => expect(api.calls('POST /calls').length).toBe(1));
     expect(api.calls('POST /calls')[0]!.body).toMatchObject({ subjectType: 'job_seeker', subjectId: 'p0', purpose: 'match_call' });

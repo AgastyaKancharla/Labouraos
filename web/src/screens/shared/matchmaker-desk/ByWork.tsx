@@ -7,7 +7,7 @@ import { ManualHitButton } from '../../../hits/ManualHitButton';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useByWork, useWorkPeople } from './api';
-import { FIT_TAG, bestMatchOrder, byFit, businessBadges, distanceLine, payLine, personBadges, personPay, resultLine, topFits, vacancyPay } from './fit';
+import { FIT_TAG, bestMatchOrder, byFit, businessBadges, distanceLine, payLine, personBadges, personPay, resultLine, vacancyPay } from './fit';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { filterPeople, type Filters } from './filters';
 import { readPlace, writePlace } from './match-call';
@@ -108,9 +108,8 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
   const links = useRecordLinks();
   const badges = personBadges(p, showPay, now, refundDaysLeft);
   const line = resultLine(p, vacancies);
-  const [allFits, setAllFits] = useState(false);
-  const top = topFits(p.fits);
-  const more = p.fits.length - top.length;
+  // Every job that fits, best first (owner, 28 Dec 2026): nothing waits behind a click.
+  const fits = [...p.fits].sort(byFit);
   return (
     <article className={`md-card md-seeker${p.call.calledToday ? ' md-card--done' : ''}${next ? ' md-card--next' : ''}`} aria-label={p.name}>
       <div className="md-head"><b>{p.name}</b><span className="sub">{p.code} · <Link to={links.seeker(p.code)}>Profile →</Link></span></div>
@@ -123,7 +122,7 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
       <Badges list={badges} />
       {line && <p className="md-result" data-testid="result-line">{line}</p>}
       <ul className="md-fits" aria-label="Jobs that fit">
-        {(allFits ? [...p.fits].sort(byFit) : top).map((f) => {
+        {fits.map((f) => {
           const d = distanceLine(f, p.travelKm);
           const pay = payLine(f, showPay);
           return (
@@ -134,7 +133,6 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
           );
         })}
       </ul>
-      {more > 0 && <button type="button" className="linkbtn md-more" aria-expanded={allFits} onClick={() => setAllFits((v) => !v)}>{allFits ? 'Show fewer' : `+${more} more`}</button>}
       <Hints list={badges} />
       <div className="md-actions">
         <Toggle label="Add hit"><ManualHitButton jobSeekerId={p.id} code={p.code} /></Toggle>

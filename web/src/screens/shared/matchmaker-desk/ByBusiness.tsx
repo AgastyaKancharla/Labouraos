@@ -10,7 +10,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useBusinessDesk, useByBusiness, useWorkPeople } from './api';
-import { FIT_TAG, byFit, farAndWeak, businessBadges, distanceLine, payLine, personBadges, personPay } from './fit';
+import { FIT_TAG, byFit, businessBadges, distanceLine, payLine, personBadges, personPay } from './fit';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { matchesText, type Filters } from './filters';
 import { writePlace } from './match-call';
@@ -121,7 +121,7 @@ function VacancySection({ v, businessId, signed, onWork }: { v: BusinessVacancy;
       {v.waitingForOwner.length > 0 && (
         <>
           <h4 className="md-h4">Said yes — ask the owner ({v.waitingForOwner.length})</h4>
-          <div className="md-people">
+          <div className="md-people md-scrollbox" role="group" aria-label="Said yes — ask the owner">
             {v.waitingForOwner.map((p) => (
               <Waiting key={p.matchInterestId} p={p} />
             ))}
@@ -136,8 +136,6 @@ function VacancySection({ v, businessId, signed, onWork }: { v: BusinessVacancy;
   );
 }
 
-const FIRST_SHOWN = 12;
-
 /** People who fit this job and have not answered for it yet, best match first. The same rows tab 1 calls from. */
 export function notAsked(data: WorkPeople, v: Pick<BusinessVacancy, 'id' | 'waitingForOwner' | 'bothSaidYes'>): Array<{ p: DeskPerson; fit: PersonFit }> {
   const saidYes = new Set([...v.waitingForOwner, ...v.bothSaidYes].map((w) => w.jobSeeker.id));
@@ -151,24 +149,19 @@ export function notAsked(data: WorkPeople, v: Pick<BusinessVacancy, 'id' | 'wait
 
 function FitNotAsked({ v, businessId }: { v: BusinessVacancy; businessId: string }) {
   const people = useWorkPeople(v.counts.fit > 0 ? v.tradeKey : null);
-  const [all, setAll] = useState(false);
   if (v.counts.fit === 0) return null;
   if (people.error) return <ErrorState error={people.error} onRetry={() => void people.refetch()} />;
   if (!people.data) return <SkeletonCard height={120} />;
   const rows = notAsked(people.data, v);
   if (rows.length === 0) return null;
-  // Far weak fits wait behind "Show all", unless there is nobody else.
-  const near = rows.filter((r) => !farAndWeak(r.fit));
-  const first = (near.length ? near : rows).slice(0, FIRST_SHOWN);
   return (
     <>
       <h4 className="md-h4">Fit, not asked yet ({rows.length})</h4>
-      <div className="md-people">
-        {(all ? rows : first).map(({ p, fit }) => (
+      <div className="md-people md-scrollbox" role="group" aria-label="Fit, not asked yet">
+        {rows.map(({ p, fit }) => (
           <FitCard key={p.id} p={p} fit={fit} tradeKey={v.tradeKey} businessId={businessId} twoPartFee={people.data.twoPartFee} />
         ))}
       </div>
-      {!all && rows.length > first.length && <button type="button" className="linkbtn" onClick={() => setAll(true)}>Show all {rows.length}</button>}
     </>
   );
 }
