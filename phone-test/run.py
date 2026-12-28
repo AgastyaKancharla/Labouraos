@@ -25,7 +25,7 @@ def seek(sel,tries=9,up=False):
             l,t,r,b=sel.bounds()
             if b-t>8 and t>H*.08 and b<H*.93: return True
             if t<=H*.08: d.swipe(W*.5,H*.4,W*.5,H*.6,.2); continue
-        d.swipe(W*.5,H*(.34 if up else .58),W*.5,H*(.58 if up else .34),.25); time.sleep(.35)
+        d.swipe(W*.5,H*(.46 if up else .66),W*.5,H*(.72 if up else .42),.25); time.sleep(.35)
     return sel.exists(timeout=.3)
 def hide():
     if 'mInputShown=true' in sh('shell','dumpsys','input_method'): d.press('back'); time.sleep(.5)
@@ -102,6 +102,8 @@ def live():
         if not ID('s1-continue').exists(timeout=2): d.press('back')
         tap('s1-continue'); time.sleep(1.5); shot('live-login'); d.press('back'); time.sleep(1); shot('live-back')
     part('live first pages',pages)
+def no_internet():
+    start('live')
     def offline():
         sh('shell','svc','wifi','disable'); sh('shell','svc','data','disable'); d.app_stop(PKG); time.sleep(1); d.app_start(PKG); time.sleep(8); shot('live-no-internet')
         sh('shell','svc','wifi','enable'); sh('shell','svc','data','enable'); time.sleep(8)
@@ -206,7 +208,10 @@ def seeker():
 
 sh('logcat','-c')
 only=os.environ.get('ONLY','')
-for f in (live,business,seeker):
+def save():
+    open('out/crash.txt','w').write(sh('logcat','-b','crash','-d'))
+for f in (live,business,seeker,no_internet):
+    save()
     if not only or f.__name__ in only: 
         try: f()
         except Exception: say('STOPPED',f.__name__,traceback.format_exc()[-600:]); shot('STOPPED')
