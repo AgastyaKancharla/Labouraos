@@ -100,3 +100,5 @@
   .md-tiles, .md-split, .md-two, .md-irow { grid-template-columns: 1fr; }
   .md-list { height: 260px; }
 }
+/* Four buttons (Call, Chat, Send ₹99, Copy) fit inside the card at 1366: Copy ran 9px past the edge. */
+.md.md .md-foot button { padding-left: 5px; padding-right: 5px; }
