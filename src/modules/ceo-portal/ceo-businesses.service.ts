@@ -1,4 +1,5 @@
 import { attachLastContact, contactKey, loadLastContact, type LastContact } from '../../common/last-contact/last-contact';
+import { businessCheckRequired } from '../business/business-check-switch';
 import { SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { loadTradeResolver, TradeResolver } from '../trade/related-trades';
@@ -8,7 +9,7 @@ import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { inPool } from './ceo-job-seekers.service';
 import { AuditHistoryRow, BUSINESS_HISTORY_ACTIONS, businessAuditHistoryRow } from './audit-history';
 import { averageDaysToFill, averageDaysToFillBy } from './days-to-fill';
-import { isBusinessSuspended } from '../business/business-candidate-access';
+import { isBusinessSuspended, heldForPermanentBan, noCheckLeft, waitsForBusinessCheck } from '../business/business-candidate-access';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -193,7 +194,7 @@ export class CeoBusinessesService {
       : [];
     const names = await this.staffNames(businesses.map((b) => b.accountAgentId));
     // Owner decision 5 Dec 2026: a business in "Team Lead check" says whose check it waits for.
-    const checkRoutes = await businessCheckRoutes(this.prisma, businesses.filter((b) => b.verificationStatus === 'pending_tl_check'));
+    const checkRoutes = await businessCheckRoutes(this.prisma, businesses.filter(waitsForBusinessCheck));
     const rows = businesses.map((b) => {
       const open = b.vacancies.filter((v) => v.status === 'open');
       return {
@@ -216,6 +217,7 @@ export class CeoBusinessesService {
           visited: b.visits.length > 0,
           visitAssigned: b.visitAssignments.length > 0,
           checkWaitingFor: checkRoutes.get(b.id)?.label ?? null,
+          heldForBan: heldForPermanentBan(b),
         }),
         noDocuments: b.documentsStatus === 'no_documents',
         accountAgent: b.accountAgentId ? (names.get(b.accountAgentId) ?? null) : null,
@@ -285,7 +287,7 @@ export class CeoBusinessesService {
 
   /** Owner decision 5 Dec 2026: whose check a business in "Team Lead check" waits for, and who onboarded it. */
   private async checkOf(b: Parameters<typeof businessCheckRoutes>[1][number] & { verificationStatus: string | null }) {
-    if (b.verificationStatus !== 'pending_tl_check') return null;
+    if (!waitsForBusinessCheck(b)) return null;
     const route = (await businessCheckRoutes(this.prisma, [b])).get(b.id)!;
     return { to: route.to, name: route.name, label: route.label, onboardedBy: route.onboardedBy ? { name: route.onboardedBy.name, role: route.onboardedBy.role, ownerAccount: route.onboardedBy.ownerAccount } : null };
   }
@@ -313,7 +315,7 @@ export class CeoBusinessesService {
     const suspended = isBusinessSuspended(b, now);
     // Which owner photos exist is left out: the pictures open only for those who check them.
     const view = verificationView(b);
-    const verification = { household: view.household, runsFromHome: view.runsFromHome, autoCheck: view.autoCheck, proofs: view.proofs, mapsPlaceName: view.mapsPlaceName, otherLicences: view.otherLicences };
+    const verification = { household: view.household, runsFromHome: view.runsFromHome, autoCheck: view.autoCheck, proofs: view.proofs, mapsPlaceName: view.mapsPlaceName, googleListing: view.googleListing, otherLicences: view.otherLicences };
     const agreement = b.agreements[0];
     return {
       id: b.id,
@@ -383,7 +385,7 @@ export class CeoBusinessesService {
       if (!prev || prev.slotStartsAt < i.slotStartsAt) latestBySeeker.set(i.jobSeekerId, i);
     }
     const placedSeekers = new Map(b.placements.map((p) => [p.jobSeeker.id, p]));
-    const checkRoute = b.verificationStatus === 'pending_tl_check' ? ((await businessCheckRoutes(this.prisma, [b])).get(b.id) ?? null) : null;
+    const checkRoute = waitsForBusinessCheck(b) ? ((await businessCheckRoutes(this.prisma, [b])).get(b.id) ?? null) : null;
     const liveVacancies = liveVacancyCount(b.vacancies);
     return {
       id: b.id,
@@ -420,6 +422,7 @@ export class CeoBusinessesService {
         visited: b.visits.length > 0,
         visitAssigned: b.visitAssignments.length > 0,
         checkWaitingFor: checkRoute?.label ?? null,
+        heldForBan: heldForPermanentBan(b),
       }),
       pausedAt: b.pausedAt?.toISOString() ?? null,
       pauseReason: b.pauseReason,
@@ -519,6 +522,7 @@ export class CeoBusinessesService {
         autoCheckStatus: true,
         autoCheckReasons: true,
         autoCheckDistanceMeters: true,
+        appCheckStatus: true,
         agreements: { select: { id: true }, take: 1 },
         visitAssignments: {
           where: { status: { in: ['pending', 'assigned'] } },
@@ -532,8 +536,9 @@ export class CeoBusinessesService {
     const names = await this.staffNames(
       businesses.flatMap((b) => [b.leadCreatedByStaffId, b.accountAgentId, b.visitAssignments[0]?.suggestedStaffId, b.visitAssignments[0]?.assignedStaffId]),
     );
-    const checkRoutes = await businessCheckRoutes(this.prisma, businesses.filter((b) => b.verificationStatus === 'pending_tl_check'));
-    const rows = businesses.map((b) => {
+    const checkRoutes = await businessCheckRoutes(this.prisma, businesses.filter(waitsForBusinessCheck));
+    // 27 Dec 2026: with the business check off a signed business waits for nothing, so it is not in this list.
+    const rows = businesses.filter((b) => !noCheckLeft(b, b.agreements.length > 0)).map((b) => {
       const assignment = b.visitAssignments[0] ?? null;
       let waitingFor: string;
       // 25 Nov (rev 211, B5): only households wait for a verification visit; every other business
@@ -541,7 +546,9 @@ export class CeoBusinessesService {
       // 18 Dec 2026 (owner: no Team Lead check): a signed business whose check failed and that no field
       // agent has proven yet waits in pending_visit for the verification visit.
       const household = isHouseholdBusiness(b.businessType);
-      if (b.verificationStatus === 'pending_tl_check') waitingFor = 'tl_review';
+      if (waitsForBusinessCheck(b)) waitingFor = 'tl_review';
+      // Check off: what is left is an owner who has not signed (or one staff turned down on the app's shop call).
+      else if (!businessCheckRequired()) waitingFor = b.agreements.length ? 'auto_check' : 'agreement';
       else if (!household && !b.agreements.length) waitingFor = 'agreement';
       else if (!household && b.verificationStatus === 'pending_visit') waitingFor = 'visit';
       else if (!household) waitingFor = 'auto_check';

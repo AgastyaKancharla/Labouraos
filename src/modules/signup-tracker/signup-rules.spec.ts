@@ -4,6 +4,10 @@ import { ASSISTED_CALL_MIN_SECONDS, assistedBy, firstCallAt, planNext, PlanInput
 import { AssignmentCandidate, languageCode, pickAgent } from './signup-assignment';
 import { businessStage, noRecordStage, referralStage, seekerStage } from './signup-stage';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /** IST wall clock → UTC instant. */
 const ist = (s: string) => new Date(`${s}:00+05:30`);
 

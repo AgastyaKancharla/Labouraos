@@ -6,6 +6,10 @@ import { AppModule } from '../../app.module';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 jest.setTimeout(240000);
 
 const DAY = 24 * 3600 * 1000;

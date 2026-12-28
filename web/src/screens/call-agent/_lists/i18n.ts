@@ -80,6 +80,7 @@ export const consoleListsEn = {
   'cl.biz.status.waiting_tl': 'Waiting for the Team Lead’s check',
   'cl.biz.status.visit_outside_area': 'Needs a visit at the shop',
   'cl.biz.status.not_verified': 'Waiting for the verification visit',
+  'cl.biz.status.not_shown': 'No candidates shown',
   'cl.biz.status.no_shifts': 'No shifts yet',
   'cl.biz.status.no_vacancy': 'No vacancy yet',
   'cl.biz.status.ready': 'Ready to show candidates',

@@ -1,5 +1,7 @@
+import { googleListingState } from '../business/google-listing';
 import { agentSeesFullBusiness, agentViewerFor, businessForViewer } from '../business/business-agent-view';
 import { areaKmByName } from '../vacancy/travel-distance';
+import { SIGNED_AGREEMENT, noCheckLeft } from '../business/business-candidate-access';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -404,6 +406,7 @@ export class ScreensCallRegistrationService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, inPersonOnboardedAt: true,
         pausedAt: true, additionalContactName: true, contactRole: true, pincode: true, latitude: true, longitude: true,
+        autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
         branches: { select: { id: true, name: true, locality: true } },
       },
     });
@@ -413,7 +416,7 @@ export class ScreensCallRegistrationService {
       name: row.name,
       locality: row.locality,
       verificationStatus: row.verificationStatus,
-      canShowCandidates: (row.verificationStatus === 'verified' || Boolean(row.inPersonOnboardedAt)) && !row.pausedAt,
+      canShowCandidates: (row.verificationStatus === 'verified' || Boolean(row.inPersonOnboardedAt) || noCheckLeft(row, row.agreements.length > 0)) && !row.pausedAt,
       contactName: row.additionalContactName,
       contactRole: row.contactRole,
       branches: row.branches,
@@ -514,6 +517,8 @@ export class ScreensCallRegistrationService {
             : step(agreement ? 'in_progress' : 'not_started'),
       },
       household: isHouseholdBusiness(found.businessType),
+      // 27 Dec 2026: a warning for staff only (google-listing.ts).
+      googleListing: googleListingState(found),
       draftVacancies: business.vacancies.map((vacancy) => ({
         id: vacancy.id,
         code: vacancy.code,

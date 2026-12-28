@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { businessCheckRequired } from '../business/business-check-switch';
 import { TIME_CHANGE_TASK_KIND } from '../vacancy/interview-change';
 import { customerMayAskTimeChange } from './customer-interview-change.service';
 import { customerInterviewType } from './customer-interview-type';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
-import { isBusinessSuspended } from '../business/business-candidate-access';
+import { isBusinessSuspended, noCheckLeft } from '../business/business-candidate-access';
 import { Optional } from '@nestjs/common';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -242,7 +243,7 @@ export class CustomerHomeService {
     const [business, branch, agreement, visit, doneVisit, vacancies, drafts, workersPlaced, interviewRows] = await Promise.all([
       this.prisma.business.findUniqueOrThrow({
         where: { id: businessId },
-        select: { code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true, suspendedAt: true, suspendedUntil: true, suspensionReason: true, businessType: true, pausedAt: true },
+        select: { code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true, suspendedAt: true, suspendedUntil: true, suspensionReason: true, businessType: true, pausedAt: true, autoCheckReasons: true, appCheckStatus: true },
       }),
       branchId ? this.prisma.businessBranch.findUnique({ where: { id: branchId }, select: { name: true } }) : null,
       this.prisma.businessAgreement.findFirst({ where: { businessId }, select: { signedAt: true } }),
@@ -301,7 +302,8 @@ export class CustomerHomeService {
         },
       }),
     ]);
-    const verified = business.verificationStatus === 'verified' || Boolean(business.verifiedAt);
+    // 27 Dec 2026: with the business check off a signed business is approved: no visit, no wait.
+    const verified = business.verificationStatus === 'verified' || Boolean(business.verifiedAt) || noCheckLeft(business, Boolean(agreement));
     const visitDone = visit?.status === 'done' || Boolean(doneVisit) || Boolean(business.inPersonOnboardedAt);
     const vacancyRows = vacancies.map((v) => ({
       code: v.code,
@@ -357,7 +359,7 @@ export class CustomerHomeService {
       };
     }));
     // 25 Nov (rev 211, B5): only households wait for a visit; others are checked automatically after signing.
-    const needsVisit = isHouseholdBusiness(business.businessType);
+    const needsVisit = businessCheckRequired() && isHouseholdBusiness(business.businessType);
     const nextAction = !agreement
       ? (profile.role === 'owner' && !branchId ? 'sign_agreement' : 'wait_for_approval')
       : needsVisit && !visitDone

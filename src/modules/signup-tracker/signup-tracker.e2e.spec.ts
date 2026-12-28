@@ -16,6 +16,10 @@ import { SignupTrackerService } from './signup-tracker.service';
 import { assistedActivations } from './signup-credit';
 import { CallFollowThroughService } from '../call/call-follow-through.service';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /** Wednesday 2 Dec 2026, 11:00 IST: a working day, inside calling hours and the shift. */
 const WED_11 = new Date('2026-12-02T05:30:00.000Z');
 const ist = (s: string) => new Date(`${s}:00+05:30`);

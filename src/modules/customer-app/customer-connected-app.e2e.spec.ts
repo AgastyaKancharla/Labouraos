@@ -13,6 +13,10 @@ import { SignupTrackerService } from '../signup-tracker/signup-tracker.service';
 import { tradeKey } from '../vacancy/matching.service';
 import { ASK_SIGNED_UP } from '../vacancy/mutual-interest-task';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 jest.setTimeout(240000);
 
 const API = '/customer-api/v1';

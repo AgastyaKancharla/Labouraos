@@ -4,6 +4,10 @@ import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 jest.setTimeout(120000);
 const API = '/customer-api/v1';
 const SWITCHES = ['app_jobs_and_people', 'app_interviews'];

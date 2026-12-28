@@ -1,6 +1,10 @@
 import { makeTradeResolver } from '../trade/related-trades';
 import { assessFit, bookable, matchGroup, PreviewSeeker, PreviewVacancy, previewFit, seekerReadiness, vacancyNotFieldChecked, vacancyReadiness } from './match-preview.rules';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /** Matches tab (owner, 19 Dec 2026): preview fit and readiness labels. */
 describe('match preview rules', () => {
   const NOW = new Date('2026-12-19T08:00:00Z');
@@ -16,7 +20,7 @@ describe('match preview rules', () => {
   const vacancy = (over: Partial<PreviewVacancy> = {}): PreviewVacancy => ({
     id: 'v', status: 'open', businessId: 'b', tradeSkill: ' cook ', salaryMinPaise: 14_000_00, salaryMaxPaise: 18_000_00, salaryPeriod: 'monthly',
     latitude: 12.91, longitude: 77.59, locality: null, ageMin: null, ageMax: null, genderRequirement: null, languagesRequired: [], licencesRequired: [],
-    shift: 'day', business: { verificationStatus: 'verified', firstHireRequired: true, firstHirePaidAt: NOW, firstHirePlan: 'starter', pincode: '560078', locality: 'JP Nagar' }, ...over,
+    shift: 'day', business: { agreements: [], verificationStatus: 'verified', firstHireRequired: true, firstHirePaidAt: NOW, firstHirePlan: 'starter', pincode: '560078', locality: 'JP Nagar' }, ...over,
   });
 
   it('fits on trade, salary, distance and shift, and says why', () => {

@@ -1,7 +1,12 @@
 import { upfrontFirstHireDue } from '../first-hire/first-hire.rules';
+import { businessCheckRequired } from './business-check-switch';
 
 /**
  * Whether a business may be shown candidates and have interviews booked.
+ *
+ * Owner, 27 Dec 2026 (BUSINESS_CHECK_REQUIRED off, the default): the only gate is that the owner signed the business agreement;
+ * a suspended (or paused) business, a turned-down one and a possible match with a permanent ban stay blocked. No visit, approval
+ * or ₹499 is needed first. Everything below is the earlier rule, which BUSINESS_CHECK_REQUIRED=on brings back.
  *
  * Master Guide, "A new business that calls in" (decided 9 Nov):
  * - No candidate is shown until the verification visit is done and a Team Lead
@@ -34,11 +39,36 @@ export interface BusinessCandidateAccessInput {
    * before candidates (see upfrontFirstHireDue).
    */
   firstHirePlan: string | null | undefined;
+  /**
+   * 27 Dec 2026: the signed agreements (any one is enough; load them with SIGNED_AGREEMENT). A REQUIRED key so TypeScript finds
+   * every caller; a list that was not loaded counts as not signed.
+   */
+  agreements: ReadonlyArray<unknown> | undefined;
+  /** The automatic check's reasons: how a possible match with a permanent ban is recorded (heldForPermanentBan). */
+  autoCheckReasons?: unknown;
+  /** The Laboura app's shop check: `failed` is staff saying no on the call. */
+  appCheckStatus?: string | null;
 }
 
+/** Add to a business include or select so businessCandidateAccess can see whether the owner signed. */
+export const SIGNED_AGREEMENT = { agreements: { take: 1, select: { id: true } } } as const;
+
 export type BusinessCandidateAccess =
-  | { allowed: true; basis: 'verified' | 'in_person_onboarding' | 'field_verified' | 'paid_not_field_checked' }
-  | { allowed: false; reason: 'paused' | 'not_verified' | 'suspended' | 'first_hire_unpaid' };
+  | { allowed: true; basis: 'verified' | 'in_person_onboarding' | 'field_verified' | 'paid_not_field_checked' | 'agreement_signed' }
+  | { allowed: false; reason: 'paused' | 'not_verified' | 'suspended' | 'first_hire_unpaid'; unsigned?: true };
+
+export const AGREEMENT_NOT_SIGNED_MESSAGE = 'The owner must sign the Laboura business agreement first';
+
+/** The auto check's words for a ban match (business-auto-check.ts `not_blocked`; app-shop-check stores the same). */
+export const BAN_MATCH_WORDS = 'permanent ban';
+
+/** Held for a person because the business matches a permanent ban: it waits in pending_tl_check with that reason recorded. */
+export function heldForPermanentBan(business: Pick<BusinessCandidateAccessInput, 'verificationStatus' | 'autoCheckReasons'>): boolean {
+  if (business.verificationStatus !== 'pending_tl_check' || !Array.isArray(business.autoCheckReasons)) return false;
+  return (business.autoCheckReasons as Array<{ code?: unknown; ok?: unknown; detail?: unknown } | null>).some(
+    (r) => r?.code === 'not_blocked' && r.ok === false && String(r.detail ?? '').includes(BAN_MATCH_WORDS),
+  );
+}
 
 export const BUSINESS_PAUSED_MESSAGE =
   'This business is paused by the Team Lead: no candidates or interviews until it is unpaused';
@@ -61,6 +91,7 @@ export function businessAccessMessage(access: BusinessCandidateAccess, notVerifi
   if (access.reason === 'suspended') return BUSINESS_SUSPENDED_MESSAGE;
   if (access.reason === 'paused') return BUSINESS_PAUSED_MESSAGE;
   if (access.reason === 'first_hire_unpaid') return FIRST_HIRE_UNPAID_MESSAGE;
+  if (access.unsigned) return AGREEMENT_NOT_SIGNED_MESSAGE;
   return notVerified;
 }
 
@@ -83,6 +114,7 @@ export function businessCandidateAccess(
 ): BusinessCandidateAccess {
   if (isBusinessSuspended(business, now)) return { allowed: false, reason: 'suspended' };
   if (business.pausedAt) return { allowed: false, reason: 'paused' };
+  if (!businessCheckRequired()) return accessOnSignature(business);
   if (upfrontFirstHireDue(business)) return { allowed: false, reason: 'first_hire_unpaid' };
   if (business.verificationStatus === 'verified') return { allowed: true, basis: 'verified' };
   if (business.verificationStatus === 'pending_tl_check' && business.inPersonOnboardedAt) {
@@ -96,4 +128,31 @@ export function businessCandidateAccess(
     return { allowed: true, basis: 'paid_not_field_checked' };
   }
   return { allowed: false, reason: 'not_verified' };
+}
+
+/** The 27 Dec 2026 rule, after suspension and pause: turned down or possibly banned is blocked; else the signature decides. */
+function accessOnSignature(business: BusinessCandidateAccessInput): BusinessCandidateAccess {
+  // Verified already (every way of verifying needs the signature): as before.
+  if (business.verificationStatus === 'verified') return { allowed: true, basis: 'verified' };
+  if (business.verificationStatus === 'rejected' || business.appCheckStatus === 'failed' || heldForPermanentBan(business)) {
+    return { allowed: false, reason: 'not_verified' };
+  }
+  if (business.agreements?.length) return { allowed: true, basis: 'agreement_signed' };
+  // What the earlier rule already allowed stays allowed (a shop visit that carried the signature).
+  if (business.verificationStatus === 'pending_tl_check' && business.inPersonOnboardedAt) return { allowed: true, basis: 'in_person_onboarding' };
+  if (business.verificationStatus === 'pending_tl_check' && business.fieldVerifiedAt) return { allowed: true, basis: 'field_verified' };
+  return { allowed: false, reason: 'not_verified', unsigned: true };
+}
+
+/**
+ * 27 Dec 2026: true when the business check is off and this business's owner has signed, so nothing about checking it is left to
+ * do. For status words, trackers and check lists; the access itself is businessCandidateAccess.
+ */
+export function noCheckLeft(business: Pick<BusinessCandidateAccessInput, 'verificationStatus' | 'autoCheckReasons' | 'appCheckStatus'>, signed: boolean): boolean {
+  return !businessCheckRequired() && signed && business.verificationStatus !== 'rejected' && business.appCheckStatus !== 'failed' && !heldForPermanentBan(business);
+}
+
+/** Whether a person still has to check this business: in pending_tl_check, and (with the check off) only for a ban match. */
+export function waitsForBusinessCheck(business: Pick<BusinessCandidateAccessInput, 'verificationStatus' | 'autoCheckReasons'>): boolean {
+  return business.verificationStatus === 'pending_tl_check' && (businessCheckRequired() || heldForPermanentBan(business));
 }

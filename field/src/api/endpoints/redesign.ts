@@ -391,6 +391,8 @@ export type HistoryEntry =
 
 /** GET /field-work/businesses/:ref/page (the one business page). */
 export interface BusinessPage {
+  /** 27 Dec 2026: a warning only; absent on an older server. */
+  googleListing?: 'matched' | 'not_picked' | 'name_differs' | null;
   id: string;
   code: string;
   name: string;

@@ -8,7 +8,7 @@ import { seekerScope, vacancyScope } from '../ceo-portal/record-scope';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { PricingService } from '../pricing/pricing.service';
 import { ConsentClock } from '../consent/consent-clock';
-import { NOT_FIELD_CHECKED_WARNING, businessCandidateAccess } from '../business/business-candidate-access';
+import { NOT_FIELD_CHECKED_WARNING, businessCandidateAccess, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { FollowUpAgent, SENIOR_BOOKING_ROLES, followUpAgentsFor } from '../vacancy/interview-follow-up-agent';
 import { INTERVIEW_NOT_HAPPENING } from '../vacancy/interview-change';
 import { MATCHES_ROLES } from './matches.service';
@@ -61,6 +61,7 @@ export class MatchesBookingService {
             select: {
               id: true, code: true, name: true, locality: true, runsFromHome: true, verificationStatus: true, inPersonOnboardedAt: true,
               fieldVerifiedAt: true, pausedAt: true, suspendedAt: true, suspendedUntil: true, firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true,
+              autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
             },
           },
         },

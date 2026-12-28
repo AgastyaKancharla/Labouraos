@@ -538,6 +538,7 @@ export const registrationEn = {
   "reg.biz.resendAgreement": "Resend agreement link",
   "reg.biz.agreementResent": "Agreement link sent",
   "reg.biz.noCandidates": "No candidate is shown until the business is verified.",
+  "reg.biz.noCandidatesSigned": "Candidates are shown once the owner signs the agreement.",
   "reg.biz.paused": "This business is paused by a Team Lead — no matching and no new interviews until it is unpaused.",
   "reg.biz.drafts": "Draft vacancies created from “Staff needed”",
   "reg.biz.noDrafts": "No draft vacancies. Add one now if the owner told you what they need.",

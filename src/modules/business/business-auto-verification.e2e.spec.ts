@@ -20,6 +20,9 @@ import { confirmVacancyForTest } from '../../test-support/confirm-vacancy';
  * check, B5 no visit request after a pass, B6 the shop check after the first interview, B9 the
  * small-business path, and the Team Lead's queue showing every item.
  */
+// These tests are for the earlier rules (the business is checked). The rule with no check: no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 describe('Business automatic verification (rev 211–212)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -169,8 +172,8 @@ describe('Business automatic verification (rev 211–212)', () => {
     expect(after.autoVerifiedAt).not.toBeNull();
     expect(after.autoCheckDistanceMeters).toBeLessThan(200);
     // 1 Dec 2026: verified, but agreement 1.3 asks the ₹499 first hire before any candidate is shown.
-    expect(businessCandidateAccess(after)).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
-    expect(businessCandidateAccess({ ...after, firstHirePaidAt: new Date() }).allowed).toBe(true);
+    expect(businessCandidateAccess({ agreements: [], ...after })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
+    expect(businessCandidateAccess({ agreements: [], ...after, firstHirePaidAt: new Date() }).allowed).toBe(true);
     // No field visit is needed: the open request was cancelled and none was made.
     expect(await prisma.visitAssignment.count({ where: { businessId: business.id, status: { in: ['pending', 'assigned'] } } })).toBe(0);
     const history = await prisma.statusHistory.findFirst({ where: { subjectType: 'business', subjectId: business.id, toStatus: 'verified' } });
@@ -289,7 +292,7 @@ describe('Business automatic verification (rev 211–212)', () => {
     expect(JSON.stringify(after.autoCheckReasons)).toMatch(/more than 200 m/);
     expect(await prisma.reviewFlag.count({ where: { kind: 'business_auto_check_failed', subjectId: business.id, status: 'open' } })).toBe(0);
     expect(await prisma.visitAssignment.count({ where: { businessId: business.id, purpose: 'verification', status: 'pending' } })).toBe(1);
-    expect(businessCandidateAccess(after).allowed).toBe(false);
+    expect(businessCandidateAccess({ agreements: [], ...after }).allowed).toBe(false);
     // Nothing waits for a Team Lead.
     const queue = await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200);
     expect(queue.body.businesses.some((b: { id: string }) => b.id === business.id)).toBe(false);
@@ -417,7 +420,7 @@ describe('Business automatic verification (rev 211–212)', () => {
     const after = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
     expect(after.pausedAt).not.toBeNull();
     expect(after.pausedByStaffId).toBeNull();
-    expect(businessCandidateAccess(after)).toEqual({ allowed: false, reason: 'paused' });
+    expect(businessCandidateAccess({ agreements: [], ...after })).toEqual({ allowed: false, reason: 'paused' });
     expect(await prisma.reviewFlag.count({ where: { kind: 'candidate_shop_report', subjectId: business.id } })).toBe(1);
     expect(await prisma.visitAssignment.count({ where: { businessId: business.id, purpose: 'candidate_report', status: 'pending' } })).toBe(1);
     expect((await prisma.interview.findUniqueOrThrow({ where: { id: interview.id } }))).toMatchObject({ shopCheckAnswer: 'no', shopCheckChannel: 'link' });

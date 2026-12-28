@@ -13,6 +13,9 @@ import { feePlanAtSelectionOn } from './fee-plan-switch';
 import { businessAccessMessage, businessCandidateAccess, FIRST_HIRE_UNPAID_MESSAGE } from '../business/business-candidate-access';
 
 /** A business's first hire (owner, 1 Dec 2026): ₹499 by default, or 15% with the guarantee. Money in paise. */
+// These tests are for the earlier rules (the business is checked). The rule with no check: no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 describe('First hire rules', () => {
   it('₹499 plan: the fee is the ₹499 already paid, no GST, nothing more to pay', () => {
     expect(firstHireFee({ plan: 'starter', salaryPaise: 2_000_000, feePercent: 15, gstPercent: 0, creditPaise: 49_900 }))
@@ -65,23 +68,23 @@ describe('First hire rules', () => {
 
   it('no candidates or interviews until the ₹499 is paid (agreement 1.3); earlier businesses are not asked', () => {
     const verified = { verificationStatus: 'verified', firstHirePlan: 'starter' };
-    expect(businessCandidateAccess({ ...verified, firstHireRequired: true, firstHirePaidAt: null })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
+    expect(businessCandidateAccess({ agreements: [], ...verified, firstHireRequired: true, firstHirePaidAt: null })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
     expect(businessAccessMessage({ allowed: false, reason: 'first_hire_unpaid' }, 'x')).toBe(FIRST_HIRE_UNPAID_MESSAGE);
-    expect(businessCandidateAccess({ ...verified, firstHireRequired: true, firstHirePaidAt: new Date() })).toEqual({ allowed: true, basis: 'verified' });
-    expect(businessCandidateAccess({ ...verified, firstHireRequired: false, firstHirePaidAt: null })).toEqual({ allowed: true, basis: 'verified' });
-    expect(businessCandidateAccess(verified)).toEqual({ allowed: true, basis: 'verified' });
+    expect(businessCandidateAccess({ agreements: [], ...verified, firstHireRequired: true, firstHirePaidAt: new Date() })).toEqual({ allowed: true, basis: 'verified' });
+    expect(businessCandidateAccess({ agreements: [], ...verified, firstHireRequired: false, firstHirePaidAt: null })).toEqual({ allowed: true, basis: 'verified' });
+    expect(businessCandidateAccess({ agreements: [], ...verified })).toEqual({ allowed: true, basis: 'verified' });
     // Owner, 20 Dec 2026: the "15% at selection" plan is shown candidates with nothing paid; the ₹499 plans still wait.
     const unpaid = { ...verified, firstHireRequired: true, firstHirePaidAt: null };
-    expect(businessCandidateAccess({ ...unpaid, firstHirePlan: 'full_at_selection' })).toEqual({ allowed: true, basis: 'verified' });
-    expect(businessCandidateAccess({ ...unpaid, firstHirePlan: 'starter' })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
-    expect(businessCandidateAccess({ ...unpaid, firstHirePlan: 'guarantee' })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
-    expect(businessCandidateAccess({ ...unpaid, firstHirePlan: null })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
+    expect(businessCandidateAccess({ agreements: [], ...unpaid, firstHirePlan: 'full_at_selection' })).toEqual({ allowed: true, basis: 'verified' });
+    expect(businessCandidateAccess({ agreements: [], ...unpaid, firstHirePlan: 'starter' })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
+    expect(businessCandidateAccess({ agreements: [], ...unpaid, firstHirePlan: 'guarantee' })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
+    expect(businessCandidateAccess({ agreements: [], ...unpaid, firstHirePlan: null })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
     // ...but it is still not shown until verified, paused or suspended.
-    expect(businessCandidateAccess({ ...unpaid, firstHirePlan: 'full_at_selection', verificationStatus: 'lead' })).toEqual({ allowed: false, reason: 'not_verified' });
-    expect(businessCandidateAccess({ ...unpaid, firstHirePlan: 'full_at_selection', pausedAt: new Date() })).toEqual({ allowed: false, reason: 'paused' });
-    expect(businessCandidateAccess({ ...unpaid, firstHirePlan: 'full_at_selection', suspendedAt: new Date('2026-12-01T00:00:00Z') })).toEqual({ allowed: false, reason: 'suspended' });
+    expect(businessCandidateAccess({ agreements: [], ...unpaid, firstHirePlan: 'full_at_selection', verificationStatus: 'lead' })).toEqual({ allowed: false, reason: 'not_verified' });
+    expect(businessCandidateAccess({ agreements: [], ...unpaid, firstHirePlan: 'full_at_selection', pausedAt: new Date() })).toEqual({ allowed: false, reason: 'paused' });
+    expect(businessCandidateAccess({ agreements: [], ...unpaid, firstHirePlan: 'full_at_selection', suspendedAt: new Date('2026-12-01T00:00:00Z') })).toEqual({ allowed: false, reason: 'suspended' });
     // Paused or suspended still wins over the payment.
-    expect(businessCandidateAccess({ ...verified, pausedAt: new Date(), firstHireRequired: true, firstHirePaidAt: null })).toEqual({ allowed: false, reason: 'paused' });
+    expect(businessCandidateAccess({ agreements: [], ...verified, pausedAt: new Date(), firstHireRequired: true, firstHirePaidAt: null })).toEqual({ allowed: false, reason: 'paused' });
   });
 });
 

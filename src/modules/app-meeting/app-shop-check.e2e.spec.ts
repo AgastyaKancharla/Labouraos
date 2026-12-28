@@ -9,6 +9,10 @@ import { FollowUpService } from '../follow-up/follow-up.service';
 import { MapsLinkService } from '../maps-link/maps-link.service';
 import { AppShopCheckService } from './app-shop-check.service';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 jest.setTimeout(120000);
 
 const API = '/customer-api/v1';

@@ -27,7 +27,7 @@ import { EditPolicyService, EditActor, pickEditableFields } from '../../common/e
 import { normalizeTradeName, TradeService } from '../trade/trade.service';
 import { AGENT_FORM_CONFIRMATION, MAX_VACANCY_BATCH, staffVacanciesOpenAtOnce, VacancyConfirmationService } from './vacancy-confirmation.service';
 import { shiftLabel } from '../business/business-shift';
-import { BUSINESS_SUSPENDED_MESSAGE, businessAccessMessage, businessCandidateAccess, isBusinessSuspended } from '../business/business-candidate-access';
+import { BUSINESS_SUSPENDED_MESSAGE, businessAccessMessage, businessCandidateAccess, isBusinessSuspended, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 
 const IST_OFFSET_MINUTES = 330;
 
@@ -938,7 +938,7 @@ export class VacancyService {
   async getCandidates(vacancyId: string, actorId: string) {
     const vacancy = await this.prisma.vacancy.findFirst({
       where: vacancyId.startsWith('VC-') ? { code: vacancyId } : { id: vacancyId },
-      include: { business: true },
+      include: { business: { include: SIGNED_AGREEMENT } },
     });
     if (!vacancy) {
       throw new NotFoundException(`Vacancy '${vacancyId}' not found`);

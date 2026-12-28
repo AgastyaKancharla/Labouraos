@@ -5,6 +5,10 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { BusinessVerificationService, FIELD_VISIT_VERIFIED_REASON } from './business-verification.service';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /**
  * Owner decision, 18 Dec 2026: no Team Lead check for businesses. A field agent's visit proof at the
  * shop (live photo or selfie, GPS not flagged away from the pin) and the signed agreement verify a

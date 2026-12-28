@@ -19,6 +19,9 @@ import { seedOwnerPhotos } from '../../test-support/owner-photos';
  * onboards in person can be shown candidates and have interviews booked in the same visit;
  * the Team Lead reviews it the same day and can pause it. Also: who may edit a business.
  */
+// These tests are for the earlier rules (the business is checked). The rule with no check: no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 describe('Same-visit selling, Team Lead pause and business edit rights', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -182,16 +185,16 @@ describe('Same-visit selling, Team Lead pause and business edit rights', () => {
 
   describe('businessCandidateAccess', () => {
     it('allows verified businesses and in-person onboarded ones waiting for the Team Lead, never paused ones', () => {
-      expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'verified' })).toEqual({ allowed: true, basis: 'verified' });
-      expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_tl_check', inPersonOnboardedAt: new Date() }))
+      expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'verified' })).toEqual({ allowed: true, basis: 'verified' });
+      expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'pending_tl_check', inPersonOnboardedAt: new Date() }))
         .toEqual({ allowed: true, basis: 'in_person_onboarding' });
-      expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_tl_check', inPersonOnboardedAt: null }))
+      expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'pending_tl_check', inPersonOnboardedAt: null }))
         .toEqual({ allowed: false, reason: 'not_verified' });
-      expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'lead', inPersonOnboardedAt: new Date() }))
+      expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'lead', inPersonOnboardedAt: new Date() }))
         .toEqual({ allowed: false, reason: 'not_verified' });
-      expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'verified', pausedAt: new Date() }))
+      expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'verified', pausedAt: new Date() }))
         .toEqual({ allowed: false, reason: 'paused' });
-      expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'rejected', inPersonOnboardedAt: new Date() }))
+      expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'rejected', inPersonOnboardedAt: new Date() }))
         .toEqual({ allowed: false, reason: 'not_verified' });
     });
   });
