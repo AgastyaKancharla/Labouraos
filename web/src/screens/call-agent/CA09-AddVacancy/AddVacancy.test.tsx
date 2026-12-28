@@ -95,6 +95,10 @@ describe('Add a vacancy (CA09)', () => {
     await user.click(screen.getByRole('button', { name: 'Save vacancy' }));
     await user.click(await screen.findByRole('button', { name: 'Send code to the owner' }));
     await screen.findByText(/sent to Shankar Rao/);
+    // 28 Dec: ticked once on the form, so it comes ticked; unticked, the code does not confirm.
+    const accept = screen.getByLabelText(/The owner said on this call that he understands/);
+    expect(accept).toBeChecked();
+    await user.click(accept);
     await user.click(screen.getByLabelText('Digit 1 of 6'));
     await user.paste('123456');
     expect(await screen.findByText(/Tick the box first: the owner must agree/)).toBeInTheDocument();
@@ -227,14 +231,14 @@ describe('Add a vacancy (CA09)', () => {
     const user = userEvent.setup();
     const api = mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning], 'POST /vacancies': { id: 'v1', code: 'VC-00071' } });
     signInAs('call_agent');
-    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...EMPTY_VACANCY, business: hotel, trade: 'Cook', salaryMinPaise: 2500000 }));
+    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...EMPTY_VACANCY, business: hotel, trade: 'Cook', salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     expect(await screen.findByLabelText(/Openings/)).toBeInTheDocument();
     for (const label of [/^Starts/, /Weekly off/, /Job title/, /Job description/]) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save vacancy' }));
     await waitFor(() => expect(api.calls('POST /vacancies')).toHaveLength(1));
     const body = api.calls('POST /vacancies')[0].body as Record<string, unknown>;
-    expect(body).toMatchObject({ weeklyOff: 'sunday', interviewType: 'walk_in', headcount: 1, startDate: '2026-11-11' });
+    expect(body).toMatchObject({ weeklyOff: 'rotational', interviewType: 'walk_in', headcount: 1, startDate: '2026-11-11' });
     expect(body).not.toHaveProperty('businessShiftId');
     expect(body).not.toHaveProperty('workingHours');
     expect(api.calls('POST /businesses/b1/shifts')).toHaveLength(0);
@@ -271,16 +275,19 @@ describe('Add a vacancy (CA09)', () => {
     expect(body).not.toHaveProperty('walkInDate');
   });
 
-  it('a fixed-time interview still needs its day and slot, and says so', async () => {
+  it('nothing extra blocks: a half-filled fixed time saves as walk-in, a start alone is kept in words', async () => {
     const user = userEvent.setup();
-    const api = mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning] });
+    const api = mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning], 'POST /vacancies': { id: 'v1', code: 'VC-00071' } });
     signInAs('call_agent');
-    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, interviewType: 'scheduled', interviewDate: '', salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
+    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, interviewType: 'scheduled', interviewDate: '', endsAt: '', weeklyOff: '', salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
-    expect(await screen.findByText(/Still needed: Interview day, Slot from/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Interview day/)).toBeInTheDocument();
-    expect(api.calls('POST /vacancies')).toHaveLength(0);
+    await waitFor(() => expect(api.calls('POST /vacancies')).toHaveLength(1));
+    const body = api.calls('POST /vacancies')[0].body as Record<string, unknown>;
+    expect(body).toMatchObject({ interviewType: 'walk_in', workingHours: 'From 7:00 AM', weeklyOff: 'rotational' });
+    expect(body).not.toHaveProperty('interviewSlots');
+    expect(body).not.toHaveProperty('businessShiftId');
+    expect(api.calls('POST /businesses/b1/shifts')).toHaveLength(0);
   });
 
   it('the legal minimum warning names the business\'s zone, not Bengaluru, outside Zone 1', async () => {
@@ -316,12 +323,12 @@ describe('Add a vacancy (CA09)', () => {
     signInAs('call_agent');
     sessionStorage.setItem(
       'laboura.draft.vacancy.staff-ca',
-      JSON.stringify({ ...form, salaryMinPaise: 2500000, salaryMaxPaise: 2000000, endsAt: '' }),
+      JSON.stringify({ ...form, salaryMinPaise: 2500000, salaryMaxPaise: 2000000, trade: '' }),
     );
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
     const summary = await screen.findByText(/^Still needed:/);
-    expect(summary.textContent).toBe('Still needed: The maximum can’t be lower than the minimum, Ends');
+    expect(summary.textContent).toBe('Still needed: Trade (from the CEO’s list), The maximum can’t be lower than the minimum');
     expect(summary.textContent).not.toMatch(/\.\s*,/);
   });
 

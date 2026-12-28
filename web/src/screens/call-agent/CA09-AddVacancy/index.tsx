@@ -2,7 +2,7 @@ import { SendLinkButtons, type SendChannel } from '../../../components/SendLinkB
 import { CopyLinkButton } from '../_lib/CopyLinkButton';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
@@ -20,13 +20,13 @@ import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
 import { usePortalHome } from '../../../portals/PortalContext';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
-import { errorDetail, findTrade, tradePickerOptions, useTrades, type BusinessHit } from '../_registration/api';
+import { errorDetail, findTrade, qk, tradePickerOptions, useTrades, type BusinessHit } from '../_registration/api';
 import { hasPayTip, PayTip } from '../_registration/PayTip';
 import { choiceOptions, DraftNote, SectionHead } from '../_registration/kit';
 import { EXPERIENCE_NEEDED, HEADCOUNTS, OTHER_TRADE, VACANCY_EXTRAS, WEEKLY_OFF } from '../_registration/options';
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
 import { useDraft } from '../_registration/useDraft';
-import { DEFAULT_WEEKLY_OFF, draftPatchBody, needsOwnerConfirmation, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
+import { DEFAULT_WEEKLY_OFF, draftPatchBody, hasShift, needsOwnerConfirmation, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
 import { useBusinessJourney } from '../../shared/BusinessJourneyCard';
 import '../_registration/registration.css';
 import './vacancy.css';
@@ -73,16 +73,9 @@ const VACANCY_FIELD_NAMES: Record<string, MessageKey> = {
   salaryMin: 'reg.vac.salaryFromMonth',
   // BUG-CA-01: named like the job seeker form's own "Still needed" list, which
   // names this same problem with the clear sentence, not just the field label.
+  salaryMax: 'reg.vac.salaryTo',
   salaryOrder: 'reg.err.salaryOrder',
   ownerTold: 'reg.legal.tick',
-  shift: 'reg.vac.shiftPick',
-  startsAt: 'reg.vac.starts',
-  endsAt: 'reg.vac.ends',
-  weeklyOff: 'reg.vac.weeklyOff',
-  experience: 'reg.vac.experience',
-  startDate: 'reg.vac.startDate',
-  interviewDate: 'reg.vac.interviewDay',
-  slot: 'reg.vac.slotFrom',
   genderReason: 'reg.vac.genderReason',
 };
 
@@ -120,6 +113,7 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
   const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) || embedded });
   // Rev 193: the legal minimum shown is the one for the chosen business's zone.
   const trades = useTrades(form.business?.id ?? null);
+  const queryClient = useQueryClient();
   // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who follows this vacancy.
   const senior = useIsSeniorPortal();
   const [forStaffId, setForStaffId] = useState('');
@@ -182,11 +176,11 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
   const belowLegal = isBelowLegalMinimum(trade, form.salaryMinPaise, form.period) || legalFromApi !== null;
   const legalMinimum = trade?.legalMinimumPaise ?? legalFromApi;
   const aboveMarket = isAboveMarket(trade, form.salaryMinPaise, form.period);
-  const errors = vacancyErrors(form, tradeName, belowLegal, Boolean(draftId));
+  const errors = vacancyErrors(form, tradeName, belowLegal);
   const err = (k: string) => (showErrors && errors.includes(k) ? t(VACANCY_ERROR_TEXT[k] ?? 'reg.err.required') : undefined);
   // Owner, 28 Dec 2026: business, trade, how many and pay are all that is asked; the rest waits under "More details".
   const [moreOpen, setMoreOpen] = useState(false);
-  const moreErrors = ['startsAt', 'endsAt', 'interviewDate', 'slot', 'genderReason'];
+  const moreErrors = ['genderReason'];
   const showMore = moreOpen || (showErrors && errors.some((k) => moreErrors.includes(k)));
 
   // 20 Dec (owner): the shift is the typed Start / End. On Save it is matched to one of the business's shifts or added, so the
@@ -200,10 +194,10 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
   const save = useMutation({
     mutationFn: async (): Promise<Saved> => {
       let shiftId = '';
-      const hasTimes = Boolean(form.startsAt && form.endsAt);
+      const withShift = hasShift(form);
       const same = (shifts.data ?? []).find((x) => x.startTime === form.startsAt && x.endTime === form.endsAt);
       if (same) shiftId = same.id;
-      else if (hasTimes) {
+      else if (withShift) {
         try {
           const added = await api.post<BusinessShift>(`/businesses/${encodeURIComponent(form.business!.id)}/shifts`, { startTime: form.startsAt, endTime: form.endsAt });
           shiftId = added.id;
@@ -221,6 +215,8 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
     },
     onSuccess: (v) => {
       draft.clear();
+      // A typed trade is added to the list by this save: read the list again.
+      void queryClient.invalidateQueries({ queryKey: qk.trades });
       setSaved({ id: v.id, code: v.code, belowLegalMinimum: v.belowLegalMinimum === true, status: v.status });
     },
     onError: (e) => {
@@ -274,7 +270,7 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
     ]
       .filter(Boolean)
       .join(', ');
-    return <ConfirmVacancy vacancy={saved} businessId={form.business?.id} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} details={details} />;
+    return <ConfirmVacancy preAccepted={form.ownerTold} vacancy={saved} businessId={form.business?.id} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} details={details} />;
   }
   if (draftId && draftVacancy.isLoading) return <div className="reg"><TopBar icon="vacancies" iconTone="gold" title={t('screen.CA09-AddVacancy')} /><SkeletonCard height={400} /></div>;
   if (draftId && draftVacancy.error) {
@@ -349,7 +345,7 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
               onChange={(v) => setForm((f) => ({ ...f, salaryMinPaise: v }))}
               error={err('salaryMin') ?? err('salaryOrder')}
             />
-            <MoneyField label={t('reg.vac.salaryTo')} value={form.salaryMaxPaise} onChange={(v) => set('salaryMaxPaise', v)} />
+            <MoneyField label={t('reg.vac.salaryTo')} required value={form.salaryMaxPaise} onChange={(v) => set('salaryMaxPaise', v)} error={err('salaryMax')} />
             {hasPayTip(trade) ? (
               <PayTip
                 trade={trade}
@@ -393,10 +389,10 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
               oldShift={!form.startsAt && !form.endsAt ? form.shift : ''}
               onPick={(shift) => setForm((f) => ({ ...f, businessShiftId: shift.id, startsAt: shift.startTime, endsAt: shift.endTime }))}
             />
-            <TimeField label={t('reg.vac.starts')} value={form.startsAt} onChange={(v) => set('startsAt', v)} error={err('startsAt')} />
-            <TimeField label={t('reg.vac.ends')} value={form.endsAt} onChange={(v) => set('endsAt', v)} error={err('endsAt')} />
+            <TimeField label={t('reg.vac.starts')} value={form.startsAt} onChange={(v) => set('startsAt', v)} />
+            <TimeField label={t('reg.vac.ends')} value={form.endsAt} onChange={(v) => set('endsAt', v)} />
             <DateField label={t('vac.form.neededFrom')} value={form.startDate || (draftId ? '' : todayKey)} min={todayKey} onChange={(v) => set('startDate', v)} />
-                <SelectField label={t('reg.vac.weeklyOff')} value={form.weeklyOff || DEFAULT_WEEKLY_OFF} onChange={(v) => set('weeklyOff', v)} options={choiceOptions(t, WEEKLY_OFF)} placeholder={null} />
+                <SelectField label={t('reg.vac.weeklyOff')} value={form.weeklyOff || DEFAULT_WEEKLY_OFF} onChange={(v) => set('weeklyOff', v)} options={choiceOptions(t, WEEKLY_OFF).map((o) => (o.value === DEFAULT_WEEKLY_OFF ? { ...o, label: t('vac.form.anyDay') } : o))} placeholder={null} />
               </div>
           {!draftId && (
             <>
@@ -412,19 +408,19 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
               <div className="fg">
                 <DateField
                   label={form.interviewType === 'scheduled' ? t('reg.vac.interviewDay') : t('vac.form.interviewDayLater')}
-                  required={form.interviewType === 'scheduled'}
                   value={form.interviewDate}
                   min={todayKey}
                   onChange={(v) => set('interviewDate', v)}
-                  error={err('interviewDate')}
+                  
                 />
                 {form.interviewType === 'scheduled' && (
                   <>
-                    <TimeField label={t('reg.vac.slotFrom')} value={form.slotStart} onChange={(v) => set('slotStart', v)} required error={err('slot')} />
-                    <TimeField label={t('reg.vac.slotTo')} value={form.slotEnd} onChange={(v) => set('slotEnd', v)} required error={err('slot')} />
+                    <TimeField label={t('reg.vac.slotFrom')} value={form.slotStart} onChange={(v) => set('slotStart', v)} />
+                    <TimeField label={t('reg.vac.slotTo')} value={form.slotEnd} onChange={(v) => set('slotEnd', v)} />
                   </>
                 )}
               </div>
+              {form.interviewType === 'scheduled' && <span className="sub">{t('vac.form.slotOrWalkIn')}</span>}
             </>
           )}
           <div className="fld" role="group" aria-label={t('vac.form.gives')}>
@@ -611,7 +607,7 @@ function BusinessPicker({ value, onChange, error, locked }: { value: BusinessHit
  * contact person and types what they read out (method code_on_call), or
  * sends a 48-hour link instead (vacancy confirmation endpoints).
  */
-function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, details }: { vacancy: Saved; businessId?: string; businessName: string; canShowCandidates: boolean; details: string }) {
+function ConfirmVacancy({ preAccepted, vacancy, businessId, businessName, canShowCandidates, details }: { preAccepted: boolean; vacancy: Saved; businessId?: string; businessName: string; canShowCandidates: boolean; details: string }) {
   const t = useT();
   const home = usePortalHome();
   const toast = useToast();
@@ -627,7 +623,8 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
   const [linkSent, setLinkSent] = useState<{ expiresAt: string; sentToLast4: string; sentToPhone?: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // 1 Dec (owner): below the legal minimum, the owner agrees on the call before the code confirms.
-  const [acceptBelow, setAcceptBelow] = useState(false);
+  // 28 Dec: already ticked once on the form, so it comes ticked and never holds the confirmation up.
+  const [acceptBelow, setAcceptBelow] = useState(preAccepted);
   const needsAccept = vacancy.belowLegalMinimum === true;
   const [nowMs, setNowMs] = useState(() => clock().getTime());
   useEffect(() => {
