@@ -17,6 +17,7 @@ import { Kv, Timeline, humanize } from '../_kit/kit';
 import { VACANCY_STATUS } from '../_kit/labels';
 
 import { BestMatchesCard } from './BestMatches';
+import { ChangeVacancy } from './ChangeVacancy';
 import { VacancyWorkCard } from '../../shared/VacancyWorkCard/VacancyWorkCard';
 import { usePortal } from '../../../portals/PortalContext';
 
@@ -137,6 +138,8 @@ export default function VacancyDetail() {
               ...(d.description ? ([['Description', d.description]] as [string, string][]) : []),
             ]}
           />
+          {/* The CEO only: the Manager and Team Lead share this page and do not get the form. */}
+          {portal.key === 'ceo' && <ChangeVacancy key={d.id} vacancy={d} />}
         </Card>
         <Card title="Candidates shown and met" flush>
           <div className="scrollx">

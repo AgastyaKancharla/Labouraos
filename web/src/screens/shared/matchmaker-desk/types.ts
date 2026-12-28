@@ -142,7 +142,7 @@ export interface BusinessRow {
   code: string;
   name: string;
   area: string | null;
-  vacancies: Array<{ id: string; trade: string; openings: number }>;
+  vacancies: Array<{ id: string; trade: string; tradeKey: string; openings: number }>;
   peopleNeeded: number;
   waitingForOwner: number;
   signed: boolean;
