@@ -21,10 +21,10 @@ export async function profileWorld(tag: string) {
   const businessIds: string[] = [];
   const phone = (n: number) => `+919${n}${`0${tail}`.slice(-8)}`;
 
-  async function make(role: string, prefix: string, reportsToId?: string, extra: Record<string, unknown> = {}): Promise<Person> {
+  async function make(role: string, prefix: string, reportsToId?: string, extra: { callLane?: string } = {}): Promise<Person> {
     const agent = role === 'call_agent' || role === 'field_agent';
     const row = await prisma.staff.create({
-      data: { code: `${prefix}-${stamp}`, name: `${prefix} Person`, email: `${prefix.toLowerCase()}.${stamp}@laboura.local`, passwordHash: 'hash', role, status: 'active', teamLeadId: agent ? (reportsToId ?? null) : null, reportsToId: reportsToId ?? null, ...extra },
+      data: { code: `${prefix}-${stamp}`, name: `${prefix} Person`, email: `${prefix.toLowerCase()}.${stamp}@laboura.local`, passwordHash: 'hash', role, status: 'active', teamLeadId: agent ? (reportsToId ?? null) : null, reportsToId: reportsToId ?? null, callLane: extra.callLane },
     });
     staffIds.push(row.id);
     return row;
@@ -48,16 +48,16 @@ export async function profileWorld(tag: string) {
     };
   };
 
-  async function seeker(n: number, by: string, extra: Record<string, unknown> = {}) {
+  async function seeker(n: number, by: string, extra: { status?: string; paymentReceivedAt?: Date; guaranteeStartsAt?: Date; guaranteeFloorPaise?: number } = {}) {
     const row = await prisma.jobSeeker.create({
-      data: { code: `JS-${n}-${stamp}`, name: `Seeker ${n}`, phone: phone(n), minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead', registeredByStaffId: by, trades: { create: { trade: 'Cook', isPrimary: true } }, ...extra },
+      data: { code: `JS-${n}-${stamp}`, name: `Seeker ${n}`, phone: phone(n), minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: extra.status ?? 'lead', registeredByStaffId: by, trades: { create: { trade: 'Cook', isPrimary: true } }, paymentReceivedAt: extra.paymentReceivedAt, guaranteeStartsAt: extra.guaranteeStartsAt, guaranteeFloorPaise: extra.guaranteeFloorPaise },
     });
     seekerIds.push(row.id);
     return row;
   }
 
   /** A business with one open vacancy and one offer to the seeker. */
-  async function offer(seekerId: string, n: number, data: Record<string, unknown> = {}) {
+  async function offer(seekerId: string, n: number, data: { status?: string; candidateRespondedAt?: Date; offerSentAt?: Date } = {}) {
     const business = await prisma.business.create({ data: { code: `BZ-${n}-${stamp}`, name: `Shop ${n}`, phone: phone(n), ownerName: 'Owner', verificationStatus: 'lead', locality: 'JP Nagar' } });
     businessIds.push(business.id);
     const vacancy = await prisma.vacancy.create({ data: { code: `VC-${n}-${stamp}`, businessId: business.id, tradeSkill: 'Cook', status: 'open' } });
@@ -66,8 +66,8 @@ export async function profileWorld(tag: string) {
     const interview = await prisma.interview.create({
       data: {
         code: `INT-${n}-${stamp}`, vacancyId: vacancy.id, businessId: business.id, jobSeekerId: seekerId, vacancyInterviewSlotId: slot.id,
-        slotStartsAt: slot.startsAt, slotEndsAt: slot.endsAt, proposedByStaffId: agent.id, suitabilitySnapshot: {}, status: 'offered',
-        offerSentAt: new Date(), replyDueAt: starts, resultDueAt: starts, ...data,
+        slotStartsAt: slot.startsAt, slotEndsAt: slot.endsAt, proposedByStaffId: agent.id, suitabilitySnapshot: {}, status: data.status ?? 'offered', candidateRespondedAt: data.candidateRespondedAt,
+        offerSentAt: data.offerSentAt ?? new Date(), replyDueAt: starts, resultDueAt: starts,
       },
     });
     return { business, vacancy, interview };
@@ -75,15 +75,14 @@ export async function profileWorld(tag: string) {
 
   async function cleanUp() {
     const people = { in: [...seekerIds, ...businessIds] };
-    const hits = { jobSeekerId: { in: seekerIds } };
-    await prisma.jobSeekerHit.deleteMany({ where: hits });
-    await prisma.interview.deleteMany({ where: hits });
+    await prisma.jobSeekerHit.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
+    await prisma.interview.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
     await prisma.vacancy.deleteMany({ where: { businessId: { in: businessIds } } });
     await prisma.statusHistory.deleteMany({ where: { subjectId: people } });
     await prisma.consent.deleteMany({ where: { subjectId: people } });
     await prisma.payment.deleteMany({ where: { subjectId: people } });
     await prisma.publicLink.deleteMany({ where: { subjectId: people } });
-    await prisma.contactAttempt.deleteMany({ where: hits });
+    await prisma.contactAttempt.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
     await prisma.jobSeeker.deleteMany({ where: { id: people } });
     await prisma.business.deleteMany({ where: { id: people } });
     await prisma.staff.updateMany({ where: { id: { in: staffIds } }, data: { reportsToId: null, teamLeadId: null } });

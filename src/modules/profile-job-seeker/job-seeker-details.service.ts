@@ -184,7 +184,37 @@ export class JobSeekerDetailsService {
     if (!changedFields.length) return;
 
     await this.prisma.$transaction(async (tx) => {
-      if (Object.keys(changes).length) await tx.jobSeeker.update({ where: { id: current.id }, data: changes });
+      if (Object.keys(changes).length) {
+        // Every field is named in place; one left undefined is not written.
+        await tx.jobSeeker.update({
+          where: { id: current.id },
+          data: {
+            name: changes.name,
+            dateOfBirth: changes.dateOfBirth,
+            gender: changes.gender,
+            minSalary: changes.minSalary,
+            maxSalary: changes.maxSalary,
+            salaryPeriod: changes.salaryPeriod,
+            shiftPreference: changes.shiftPreference,
+            jobType: changes.jobType,
+            locality: changes.locality,
+            pincode: changes.pincode,
+            travelDistanceKm: changes.travelDistanceKm,
+            latitude: changes.latitude,
+            longitude: changes.longitude,
+            preferredLocalities: changes.preferredLocalities,
+            availableFrom: changes.availableFrom,
+            lastEmployer: changes.lastEmployer,
+            lastRole: changes.lastRole,
+            lastSalaryPaise: changes.lastSalaryPaise,
+            currentlyWorking: changes.currentlyWorking,
+            educationLevel: changes.educationLevel,
+            keySkills: changes.keySkills,
+            preferredCallWindowStart: changes.preferredCallWindowStart,
+            preferredCallWindowEnd: changes.preferredCallWindowEnd,
+          },
+        });
+      }
       if (tradesChanged) {
         await tx.jobSeekerTrade.deleteMany({ where: { jobSeekerId: current.id } });
         for (const [index, row] of trades.entries()) {
