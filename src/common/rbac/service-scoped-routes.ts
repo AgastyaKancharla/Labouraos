@@ -14,6 +14,42 @@ export interface ServiceScopedRoute {
 }
 
 export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
+  // ---------------------------------------------------------------- Matchmaker desk (28 Dec 2026)
+  'DeskController.peopleOfWork': {
+    reason: "Team Lead: DeskBoardService loads only the team's own vacancies and people (the Matches pool), so another team's work has no vacancy here: 404. Agents city-wide as on the Matches tab. Read-only, no phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope peopleOfWork: another team is 404',
+  },
+  'DeskController.business': {
+    reason: "MatchDeskService.business looks the business up inside the viewer's desk scope (deskScope): another team's business is 404. Read-only, no phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope business: another team is 404',
+  },
+  'MatchmakingController.callQuestions': {
+    reason: "MatchCallService.questions answers only for the viewer's own call (or the CEO): anyone else's is 404. No phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope callQuestions: another team is 404',
+  },
+  'MatchmakingController.arrived': {
+    reason: "MatchActionsService.scoped looks the interview up inside the viewer's desk scope: another team's is 404.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope arrived: another team is 404',
+  },
+  'MatchmakingController.noShow': {
+    reason: "MatchActionsService.scoped looks the interview up inside the viewer's desk scope: another team's is 404. The result itself keeps the staff-result rules.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope noShow: another team is 404',
+  },
+  'MatchmakingController.opinion': {
+    reason: "MatchActionsService.scoped looks the interview up inside the viewer's desk scope: another team's is 404.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope opinion: another team is 404',
+  },
+  'MatchmakingController.followUpMessage': {
+    reason: "MatchActionsService looks the hit up only among job seekers in the viewer's desk scope: another team's is 404.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope followUpMessage: another team is 404',
+  },
   // ---------------------------------------------------------------- App chats (27 Dec 2026)
   'AppChatDeskController.one': {
     reason: "AppChatDeskService.visible: a chat nobody has taken, the viewer's own, and for a Team Lead or Manager their people's; the CEO all. Anything else is 404. No phone number is shown.",

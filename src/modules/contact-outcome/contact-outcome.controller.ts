@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -9,6 +10,7 @@ import { ContactOutcomeClock } from './contact-outcome.clock';
 import { ContactOutcomeReportService } from './contact-outcome-report.service';
 import { ContactOutcomeService } from './contact-outcome.service';
 import { outcomeOptions } from './contact-outcomes';
+import { MatchCallService } from '../matchmaking/match-call.service';
 
 type Authed = Request & { user: JwtPayload };
 
@@ -24,6 +26,7 @@ export class ContactOutcomeController {
     private readonly reports: ContactOutcomeReportService,
     private readonly clock: ContactOutcomeClock,
     private readonly switches: RuntimeSwitchService,
+    private readonly modules: ModuleRef,
   ) {}
 
   @Get('contact-outcomes/options')
@@ -40,7 +43,12 @@ export class ContactOutcomeController {
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   async pending(@Req() req: Authed) {
     const agent = req.user.role === 'call_agent';
-    return { pending: agent ? await this.outcomes.pendingFor(req.user.sub) : null, gate: agent && (await this.switches.isOn('outcome_gate')) };
+    const pending = agent ? await this.outcomes.pendingFor(req.user.sub) : null;
+    const gate = agent && (await this.switches.isOn('outcome_gate'));
+    if (!pending?.matchCall) return { pending, gate };
+    // 28 Dec 2026: a Matches call asks the same job questions here. If they cannot be read, the normal list still works.
+    const matchQuestions = await this.modules.get(MatchCallService, { strict: false }).questions(req.user, pending.callRecordId).catch(() => null);
+    return { pending: { ...pending, matchQuestions }, gate };
   }
 
   /** Chats he replied to today that have no outcome (the sweep before Log out). */
