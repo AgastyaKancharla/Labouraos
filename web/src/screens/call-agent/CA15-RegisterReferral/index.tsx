@@ -32,8 +32,10 @@ import { BUSINESS_TYPE_GROUPS } from '../_registration/businessTypes';
 /** 22 Nov (rev 207): a partner's business type uses the same grouped list as the business form. */
 const PARTNER_TYPE_OPTIONS = BUSINESS_TYPE_GROUPS.flatMap((g) => g.types.map((ty) => ({ value: ty.value, label: `${g.label} · ${ty.label}` })));
 import { referralScript } from '../_registration/scripts';
+import { DraftsChip } from '../_registration/DraftsChip';
+import { useResumeKey } from '../_registration/useResumeKey';
 import { useDraft } from '../_registration/useDraft';
-import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
+import { initialMobileState, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { EMPTY_REFERRAL, placeFromBusiness, referralBody, referralErrors, type ReferralForm } from './payload';
@@ -45,6 +47,10 @@ import { EMPTY_REFERRAL, placeFromBusiness, referralBody, referralErrors, type R
  * (terms → selfie → ID → UPI); then CA15b shows the steps.
  */
 export default function RegisterReferral() {
+  return <RegisterReferralForm key={useResumeKey()} />;
+}
+
+function RegisterReferralForm() {
   const t = useT();
   const scriptTerms = useScriptTerms();
   // Referral Partner Terms v1.0 "In short" (rev 176), read aloud before the partner's OTP.
@@ -52,9 +58,8 @@ export default function RegisterReferral() {
   const to = useScreenPath();
   const navigate = useNavigate();
   const toast = useToast();
-  // Owner, 17 Dec 2026: New registration opens an empty form; a waiting draft opens only with Resume.
-  const otherDraftExists = useOtherServerDraft('referral');
-  const [form, setForm, draft] = useDraft<ReferralForm>('referral', EMPTY_REFERRAL, { newUnlessResumed: true, otherDraftExists });
+  // Every form is its own draft (owner, 28 Dec 2026); an old one opens only with Resume.
+  const [form, setForm, draft] = useDraft<ReferralForm>('referral', EMPTY_REFERRAL);
   // 21 Nov (rev 204): in the call agent console the form is also saved on the server (Resume / Discard
   // banner); a resumed draft whose number was checked by OTP opens with it still checked.
   const { session: authSession } = useAuth();
@@ -62,12 +67,7 @@ export default function RegisterReferral() {
   const senior = useIsSeniorPortal();
   const [forStaffId, setForStaffId] = useState('');
   const [mobile, setMobile] = useState<MobileState>(() => initialMobileState('referral', authSession?.staff.id, form.mobile));
-  const serverDraft = useServerDraftSync('referral', form, mobile, form.name, {
-    disabled: draft.beside || draft.undecided,
-    createFirst: draft.createFirst,
-    onCreated: draft.markOwned,
-    onExists: draft.moveBeside,
-  });
+  const serverDraft = useServerDraftSync('referral', draft, mobile);
   const [duplicate, setDuplicate] = useState<{ type?: string; code?: string } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -87,8 +87,7 @@ export default function RegisterReferral() {
   const save = useMutation({
     mutationFn: () => api.post<{ id: string; code: string; registrationLinkSent?: boolean }>('/referrals', { ...proofBody(referralBody({ ...form, mobile: mobile.mobile }, mobile.requestId!), mobile), ...(senior ? { forStaffId } : {}) }),
     onSuccess: (r) => {
-      draft.clear();
-      if (!draft.beside) serverDraft.forget();
+      serverDraft.forget(draft.clear());
       toast.success(t('reg.ref.savedToast', { code: r.code }));
       navigate(`${to('CA15b-ReferralSaved')}?id=${encodeURIComponent(r.id)}&new=1`);
     },
@@ -133,10 +132,9 @@ export default function RegisterReferral() {
 
   return (
     <div className="reg reg--wide">
-      <TopBar icon="referrals" iconTone="orange" title={t('screen.CA15-RegisterReferral')} subtitle={t('reg.ref.subtitle')} />
+      <TopBar icon="referrals" iconTone="orange" title={t('screen.CA15-RegisterReferral')} actions={<DraftsChip current={draft.id} />} subtitle={t('reg.ref.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
-        draft.discard();
-        if (!draft.beside) serverDraft.forget(EMPTY_REFERRAL);
+        serverDraft.forget(draft.discard());
         setMobile({ mobile: '', requestId: null, verifiedAt: null });
       }} />
       <Card className="reg-form">
