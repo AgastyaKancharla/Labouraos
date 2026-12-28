@@ -111,7 +111,7 @@ export function SendFee({ jobSeekerId, paid99 = false }: { jobSeekerId: string; 
         run={(channel) =>
           balance ? api.post('/two-part-fee/balance-link', { jobSeekerId, channel }) : api.post('/consent/links', { jobSeekerId, channel, kind: 'first_payment' })}
       />
-      <CopyLinkButton quiet jobSeekerId={jobSeekerId} kind={balance ? 'balance' : 'first_payment'} />
+      <CopyLinkButton quiet {...(balance ? { copyPath: '/two-part-fee/balance-link/copy', copyBody: { jobSeekerId } } : { copyPath: '/consent/links/copy', copyBody: { jobSeekerId, kind: 'first_payment' } })} />
     </span>
   );
 }
@@ -127,7 +127,7 @@ export function SendBusiness({ businessId, signed, paid499, planKey }: { busines
       {!signed && (
         <span className="md-send" data-testid="send-group">
           <SendLinkButtons label="Send agreement link" memoryKey={`md-agreement:${businessId}`} run={(channel) => api.post(`${base}/agreement-links`, { channel })} onSent={refresh} />
-          <CopyLinkButton quiet businessId={businessId} />
+          <CopyLinkButton quiet copyPath={`/businesses/${encodeURIComponent(businessId)}/journey/copy`} />
         </span>
       )}
       {ask499 && (

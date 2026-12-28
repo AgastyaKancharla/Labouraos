@@ -240,7 +240,7 @@ export function SeekerAnswersForm({ callId, ask, onSaved, footer }: { callId: st
         <div className="mo-hint">
           <span>Say: “₹99 starts your job search and holds your interview place. ₹400 only after you get the job.”</span>
           <SendLinkButtons label="Send ₹99 link" testId="mo-send-99" memoryKey={`first_payment:${ask.jobSeekerId}`} run={(channel) => api.post('/consent/links', { jobSeekerId: ask.jobSeekerId, channel, kind: 'first_payment' })} />
-          <CopyLinkButton jobSeekerId={ask.jobSeekerId} kind="first_payment" testId="mo-copy-99" />
+          <CopyLinkButton copyPath="/consent/links/copy" copyBody={{ jobSeekerId: ask.jobSeekerId, kind: 'first_payment' }} testId="mo-copy-99" />
         </div>
       )}
       {error && <p className="vno" role="alert">{error}</p>}
