@@ -23,7 +23,7 @@ export interface VacancyListQuery {
   payAtLeast?: string;
   canBookOnly?: string;
   q?: string;
-  /** draft, awaiting_confirmation, pending_tl_check, open (the default is all four), filled. */
+  /** draft, awaiting_confirmation, pending_tl_check, open (the default is all four). Jobs with every place taken are left out. */
   status?: string;
   stuck?: string;
   /** Jobs located in these areas. */

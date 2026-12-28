@@ -37,6 +37,7 @@ import { StaffModule } from './modules/staff/staff.module';
 import { TargetModule } from './modules/target/target.module';
 import { MatchesModule } from './modules/matches/matches.module';
 import { VacancyMarksModule } from './modules/vacancy-marks/vacancy-marks.module';
+import { VacancyListModule } from './modules/vacancy-list/vacancy-list.module';
 import { StatusHistoryModule } from './modules/status-history/status-history.module';
 import { ReviewFlagModule } from './modules/review-flag/review-flag.module';
 import { LoginCodeModule } from './modules/login-code/login-code.module';
@@ -172,6 +173,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     TargetModule,
     MatchesModule,
     VacancyMarksModule,
+    VacancyListModule,
     ConsentModule,
     LegalModule,
     ConductModule,
