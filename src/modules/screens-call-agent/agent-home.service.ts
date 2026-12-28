@@ -173,8 +173,16 @@ export class AgentHomeService {
     ]);
     const mine = raw.get(staffId);
     const answered = talk._count._all;
+    // His own phone's rings; null until any ring is recorded, so the tile stays away instead of showing a false zero.
+    const rung = { staffId, rangAt: at };
+    const [recorded, rang, rangMissed] = await Promise.all([
+      this.prisma.agentRing.findFirst({ where: { rangAt: { lt: window.end } }, select: { id: true } }),
+      this.prisma.agentRing.count({ where: rung }),
+      this.prisma.agentRing.count({ where: { ...rung, outcome: { in: ['missed', 'rejected'] } } }),
+    ]);
     return {
       range,
+      rings: recorded ? { rang, missed: rangMissed } : null,
       received: { picked, missed },
       dialled: { connected, noAnswer: dialled - connected },
       talkSeconds: talk._sum.durationSec ?? 0,

@@ -69,3 +69,13 @@ export function deskFit(seeker: PreviewSeeker, vacancy: PreviewVacancy, policy: 
 }
 
 export const LABEL_ORDER: readonly FitLabel[] = ['full', 'close', 'weak'];
+
+/**
+ * The name of a kind of work on tab 1. Tab 2 shows each vacancy's own words ("Salesman"), tab 1 groups them under the
+ * listed trade ("Retail staff"), so the owner could not find Salesman there: both names are shown.
+ */
+export function workLabel(listed: string, typed: readonly string[]): string {
+  const seen = new Set([listed.trim().toLowerCase()]);
+  const others = typed.map((t) => t.trim()).filter((t) => !seen.has(t.toLowerCase()) && Boolean(seen.add(t.toLowerCase())));
+  return others.length ? `${listed} (${others.join(', ')})` : listed;
+}

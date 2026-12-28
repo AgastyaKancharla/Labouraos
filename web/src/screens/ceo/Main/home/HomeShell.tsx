@@ -32,8 +32,8 @@ export function HomeSection({ n, title, description, children }: { n: number; ti
   );
 }
 
-/** A box that never grows past `height` pixels: the rest scrolls inside it. */
-export function ScrollBox({ height, label, testId, children }: { height: number; label: string; testId?: string; children: ReactNode }) {
+/** A box that never grows past `height` pixels: the rest scrolls inside it. No height: only wide content scrolls. */
+export function ScrollBox({ height, label, testId, children }: { height?: number; label: string; testId?: string; children: ReactNode }) {
   return (
     <div className="h-scroll" style={{ maxHeight: height }} role="region" aria-label={label} tabIndex={0} data-testid={testId}>
       {children}

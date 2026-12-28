@@ -64,8 +64,13 @@ export function businessBadges(v: Pick<WorkVacancyInfo, 'signed' | 'paid499' | '
 
 export function personBadges(p: DeskPerson, showPay: boolean, now: Date, refundDaysLeft?: number): Badge[] {
   const out: Badge[] = [];
+  if (p.consent === 'not_done') {
+    out.push({ key: 'consent', text: 'Consent not done — call to finish it', tone: 'r', hint: '“Please open the link we sent and tick the permissions — it takes one minute.”' });
+  } else if (p.consent === 'withdrawn') {
+    out.push({ key: 'consent_withdrawn', text: 'Call recording not allowed by them — no calls', tone: 'r' });
+  }
   if (!p.paid99) {
-    out.push({ key: 'unpaid99', text: showPay ? '₹99 not paid' : 'Fee not paid', tone: 'a', hint: showPay ? '“₹99 starts your job search and holds your interview place. ₹400 only after you get the job.”' : undefined });
+    out.push({ key: 'unpaid99', text: showPay ? '₹99 not paid' : 'Fee not paid', tone: 'a', hint: showPay && (p.consent ?? 'done') === 'done' ? '“₹99 starts your job search and holds your interview place. ₹400 only after you get the job.”' : undefined });
   } else {
     out.push({ key: 'paid99', text: `${showPay ? 'Paid ₹99' : 'Fee paid'}${refundDaysLeft !== undefined ? ` · ${refundDaysLeft} days left` : ''}`, tone: 'g' });
   }
@@ -87,6 +92,17 @@ export function personBadges(p: DeskPerson, showPay: boolean, now: Date, refundD
 }
 
 const RANK: Record<FitLabel, number> = { full: 0, close: 1, weak: 2 };
+
+/** A weak fit further than the person will travel: not worth reading out. */
+export const farAndWeak = (f: Pick<PersonFit, 'label' | 'withinTravel'>) => f.label === 'weak' && f.withinTravel === false;
+export const byFit = (a: Pick<PersonFit, 'label' | 'distanceKm'>, b: Pick<PersonFit, 'label' | 'distanceKm'>) =>
+  RANK[a.label] - RANK[b.label] || (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999);
+/** The jobs a card shows first: at most 3, best first; far weak ones only when there is nothing else. */
+export function topFits(fits: PersonFit[]): PersonFit[] {
+  const sorted = [...fits].sort(byFit);
+  const near = sorted.filter((f) => !farAndWeak(f));
+  return (near.length ? near : sorted).slice(0, 3);
+}
 /** Call-backs due, then never called, then paid, then best fit, then nearest. */
 export function bestMatchOrder(a: DeskPerson, b: DeskPerson): number {
   return (

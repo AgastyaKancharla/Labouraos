@@ -50,6 +50,9 @@ export interface StaffDayAnswer {
   team: { productionSeconds: number; targetSeconds: number; breakSeconds: number; breakAllowanceSeconds: number; overBreak: number; withBreaks: number; late: number; loggedIn: number; lateMinutes: number; shortSeconds: number };
 }
 
+/** One day for up to this many people is shown whole: a fixed box hid the last person's day bar below its edge. */
+const SHOWN_IN_FULL = 15;
+
 /** "12", "3 h 41". */
 const mins = (n: number) => (n < 60 ? String(n) : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')}`);
 
@@ -195,7 +198,7 @@ export function Section3StaffDay({ period }: HomeSectionProps) {
       <Loaded query={query}>
         {(data) => {
           const many = data.days.length > 1;
-          const axis = axisFor(data.rows);
+          const axis = axisFor(data.rows, now);
           const t = data.team;
           return (
             <div className="h-card">
@@ -212,7 +215,7 @@ export function Section3StaffDay({ period }: HomeSectionProps) {
               {data.rows.length === 0 ? (
                 <span className="h-sub">{w.none}</span>
               ) : (
-                <ScrollBox height={520} label={w.title} testId="staff-scroll">
+                <ScrollBox height={!many && data.rows.length <= SHOWN_IN_FULL ? undefined : 520} label={w.title} testId="staff-scroll">
                   <table className="h-t" style={{ fontSize: 13 }}>
                     <thead>
                       <tr>

@@ -132,6 +132,10 @@ describe('CEO Home sections 2, 3, 7 and 8', () => {
     await call(a.id, { answered: false, customerPhoneHash: phoneProofHash(byNumber) });
     // Block 2: one call to her picked up.
     await call(a.id, { direction: 'inbound', answered: true });
+    // Rings to her phone that day: one answered, one missed, one with no report yet.
+    for (const [i, outcome] of ['answered', 'missed', 'unknown'].entries()) {
+      await prisma.agentRing.create({ data: { staffId: a.id, providerCallId: `h_${tag}_ring_${i}`, rangAt: at('11:00'), outcome } });
+    }
     // Block 3 and 4: the seeker above, one business; the Rs 99 and Rs 400 of one person count once.
     const shop = await business({ leadCreatedByStaffId: a.id });
     for (const [type, amount, subject] of [['activation', 9900, { jobSeekerId: reached.id }], ['activation_balance', 40000, { jobSeekerId: reached.id }], ['first_hire_fee', 49900, { businessId: shop.id }]] as const) {
@@ -201,7 +205,7 @@ describe('CEO Home sections 2, 3, 7 and 8', () => {
       loggedIn: true,
       worked: true,
       missed: { given: 4, called: 2, pickedUp: 1, notPickedUp: 1, notCalledYet: 2, connectPercent: 50 },
-      live: { rang: null, picked: 1, missed: null },
+      live: { rang: 3, picked: 1, missed: 1 },
       registered: { jobSeekers: 1, businesses: 1 },
       paymentsTaken: { jobSeekers: 1, businesses: 1 },
       chats: { given: 2, replied: 1, replyMedianMinutes: 10, needReply: 1 },
@@ -218,6 +222,9 @@ describe('CEO Home sections 2, 3, 7 and 8', () => {
       expect([cell, list.count, list.rows.length]).toEqual([cell, value, value]);
     }
     expect((await get(`/ceo/home/agents/list?${RANGE}&cell=given`).expect(200)).body.count).toBe(body.total.missed.given);
+    expect(body.total.live).toEqual({ rang: expect.any(Number), picked: expect.any(Number), missed: expect.any(Number) });
+    expect((await get(`/ceo/home/agents/list?${RANGE}&staffId=${ids.A}&cell=rang`).expect(200)).body.count).toBe(3);
+    expect((await get(`/ceo/home/agents/list?${RANGE}&staffId=${ids.A}&cell=ring_missed`).expect(200)).body.count).toBe(1);
     expect(body.loggedIn).toBe(body.rows.filter((r: { loggedIn: boolean }) => r.loggedIn).length);
     expect(body.total.missed.given).toBe(body.total.missed.called + body.total.missed.notCalledYet);
     await get('/ceo/home/agents/list?cell=everything').expect(400);

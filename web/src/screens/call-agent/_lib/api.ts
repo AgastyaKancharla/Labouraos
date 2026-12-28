@@ -246,6 +246,7 @@ export interface SeekerProfile extends ProfileBase {
     consentsGiven: number;
     consentsRequired: number;
     callRecordingConsent: boolean;
+    callRecordingAnswered?: boolean;
     paid: boolean;
     guaranteeDay: number | null;
     guaranteeDays: number;

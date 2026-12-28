@@ -67,16 +67,20 @@ export function CallLog({
   const [day, setDay] = useState<DayFilter>('today');
   const [needs, setNeeds] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [showReturned, setShowReturned] = useState(false);
 
   // One line per person; the tabs and dates choose which people are listed, never what their history holds.
   const people = groupCalls(rows).map((g) => ({ g, s: standingOf(g.calls) }));
-  const listed = (f: LogFilter, d: DayFilter): Person[] =>
+  const matching = (f: LogFilter, d: DayFilter): Person[] =>
     people
       .flatMap(({ g, s }) => {
         const shown = g.calls.find((c) => (f === 'all' || kindOf(c) === f) && onDay(c.at, d));
         return shown ? [{ g, s, shown }] : [];
       })
       .sort((a, b) => Date.parse(b.shown.at) - Date.parse(a.shown.at));
+  // Owner, 28 Dec 2026: Missed holds only people still waiting (the same rule as the red (n)); a new ring brings them back.
+  const listed = (f: LogFilter, d: DayFilter): Person[] => (f === 'missed' ? matching(f, d).filter((p) => p.s.waiting > 0) : matching(f, d));
+  const returned = filter === 'missed' && !needs ? matching('missed', day).filter((p) => p.s.waiting === 0) : [];
   const ours = rows.filter((r) => kindOf(r) !== 'missed');
   const capped = ours.length >= RECENT_CALLS_CAP && ours.every((r) => onDay(r.at, day));
   const countText = (f: LogFilter): string => {
@@ -87,7 +91,25 @@ export function CallLog({
   const needsCount = people.filter((p) => p.s.needsAction).length + notLoaded;
   const lines = needs ? listed(filter, 'fortnight').filter((p) => p.s.needsAction) : listed(filter, day);
   const today = istDateKey(new Date());
-  let lastDay = today;
+
+  const renderList = (list: Person[], greyed = false) => {
+    let lastDay = today;
+    return (
+      <ul className={`ct-list${greyed ? ' ct-list--returned' : ''}`} data-testid={greyed ? 'returned-list' : undefined}>
+        {list.map((p) => {
+          const d = istDateKey(p.shown.at);
+          const header = d !== lastDay ? formatDayMonthIST(p.shown.at) : null;
+          lastDay = d;
+          return (
+            <li key={p.g.key}>
+              {header && <div className="ct-day">{header}</div>}
+              <Line {...p} open={openKey === p.g.key} onToggle={() => setOpenKey(openKey === p.g.key ? null : p.g.key)} {...actions} />
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
 
   return (
     <section className="card ct-log">
@@ -124,23 +146,19 @@ export function CallLog({
       </div>
       <div className="ct-scroll">
         {lines.length === 0 && <p className="ct-help">{t(rows.length === 0 ? 'call.recent.empty' : needs ? 'call.recent.nothingDue' : 'call.recent.emptyFilter')}</p>}
-        <ul className="ct-list">
-          {lines.map((p) => {
-            const d = istDateKey(p.shown.at);
-            const header = d !== lastDay ? formatDayMonthIST(p.shown.at) : null;
-            lastDay = d;
-            return (
-              <li key={p.g.key}>
-                {header && <div className="ct-day">{header}</div>}
-                <Line {...p} open={openKey === p.g.key} onToggle={() => setOpenKey(openKey === p.g.key ? null : p.g.key)} {...actions} />
-              </li>
-            );
-          })}
-        </ul>
+        {renderList(lines)}
         {hasMoreMissed && (filter === 'all' || filter === 'missed') && (
           <button type="button" className="btn bs" disabled={loadingMore} onClick={onMore}>
             {loadingMore ? t('call.recent.loadingMore') : t('call.recent.showMore', { left: notLoaded })}
           </button>
+        )}
+        {returned.length > 0 && (
+          <>
+            <button type="button" className="ct-chip ct-returned" aria-expanded={showReturned} onClick={() => setShowReturned(!showReturned)}>
+              {t(showReturned ? 'call.missed.hideReturned' : 'call.missed.showReturned', { count: returned.length })}
+            </button>
+            {showReturned && renderList(returned, true)}
+          </>
         )}
       </div>
     </section>

@@ -39,13 +39,16 @@ export interface Axis {
 /** Minutes since midnight of the row's day; a time on a later day counts as the end of the day. */
 const minuteOn = (iso: string, ymd: string) => (istDateKey(iso) > ymd ? 24 * 60 : istMinutesOfDay(iso));
 
-/** 9 AM to 7 PM, widened to the earliest sign-in and the latest end shown. */
-export function axisFor(rows: readonly { ymd: string; loginAt: string | null; logoutAt: string | null; segments: Segment[] }[]): Axis {
+/** One scale for every row: 9 AM to 7 PM, widened to the earliest sign-in and to the latest end shown, or now for someone still in. */
+export function axisFor(rows: readonly { ymd: string; loginAt: string | null; logoutAt: string | null; segments: Segment[] }[], now: Date): Axis {
   let from = 9 * 60;
   let to = 19 * 60;
   for (const r of rows) {
     if (r.loginAt) from = Math.min(from, minuteOn(r.loginAt, r.ymd));
-    for (const s of r.segments) if (s.endedAt) to = Math.max(to, minuteOn(s.endedAt, r.ymd));
+    for (const s of r.segments) {
+      from = Math.min(from, minuteOn(s.startedAt, r.ymd));
+      to = Math.max(to, minuteOn(s.endedAt ?? now.toISOString(), r.ymd));
+    }
     if (r.logoutAt) to = Math.max(to, minuteOn(r.logoutAt, r.ymd));
   }
   return { from: Math.floor(from / 60) * 60, to: Math.min(24 * 60, Math.ceil(to / 60) * 60) };

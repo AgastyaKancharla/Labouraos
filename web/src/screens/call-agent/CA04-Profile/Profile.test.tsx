@@ -110,6 +110,24 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' });
   }, 20_000);
 
+  it.each([
+    ['not asked yet', false, null],
+    ['taken back', true, /cannot call them/],
+  ])('consent %s: Call is off only when it was answered and not given', async (_label, answered, reason) => {
+    const glance = { ...seekerProfile().glance, callRecordingConsent: false, callRecordingAnswered: answered };
+    const api = seeker({}, { glance }, { 'POST /calls': { callRecordId: 'c9' } });
+    open();
+    const button = await screen.findByRole('button', { name: '☎ Call' });
+    if (reason) {
+      expect(button).toBeDisabled();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      return;
+    }
+    await userEvent.click(button);
+    await waitFor(() => expect(api.calls('POST /calls')).toHaveLength(1));
+    expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' });
+  }, 20_000);
+
   it('Message on WhatsApp starts a chat with him (owner, 19 Dec 2026)', async () => {
     const api = seeker({ contact: { ...ramesh().contact, chat: null } }, {}, { 'POST /whatsapp/start': { conversationId: 'conv1', sent: true, windowOpen: false } });
     open();

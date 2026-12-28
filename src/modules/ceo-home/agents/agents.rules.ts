@@ -9,7 +9,9 @@ export const AGENT_CELLS = [
   'picked_up',
   'not_picked_up',
   'not_called_yet',
+  'rang',
   'picked',
+  'ring_missed',
   'job_seekers',
   'businesses',
   'pay_job_seekers',
@@ -38,12 +40,14 @@ export interface AgentFacts {
   callsMade: number;
   typedReplies: number;
   replyMinutes: number[];
+  /** Rings were being recorded in these days; without it "Rang her" and "She missed" are unknown, not zero. */
+  ringsRecorded?: boolean;
   lists: Record<AgentCell, AgentItem[]>;
 }
 
 export interface AgentNumbers {
   missed: { given: number; called: number; pickedUp: number; notPickedUp: number; notCalledYet: number; connectPercent: number | null };
-  /** `rang` and `missed` are null until rings are recorded per agent. */
+  /** `rang` and `missed` are null for days before rings were recorded per agent. */
   live: { rang: number | null; picked: number; missed: number | null };
   registered: { jobSeekers: number; businesses: number };
   paymentsTaken: { jobSeekers: number; businesses: number };
@@ -86,7 +90,7 @@ export function agentRow(f: AgentFacts): AgentRow {
       notCalledYet: n('not_called_yet'),
       connectPercent: connectPercent(n('picked_up'), n('called')),
     },
-    live: { rang: null, picked: n('picked'), missed: null },
+    live: { rang: f.ringsRecorded ? n('rang') : null, picked: n('picked'), missed: f.ringsRecorded ? n('ring_missed') : null },
     registered: { jobSeekers: n('job_seekers'), businesses: n('businesses') },
     paymentsTaken: { jobSeekers: n('pay_job_seekers'), businesses: n('pay_businesses') },
     chats: { given: n('chats_given'), replied: n('replied'), replyMedianMinutes: median(f.replyMinutes), needReply: n('need_reply') },
@@ -97,7 +101,7 @@ export function agentRow(f: AgentFacts): AgentRow {
 export function agentsToShow(facts: readonly AgentFacts[]): AgentFacts[] {
   const busy = (f: AgentFacts) => {
     const row = agentRow(f);
-    return f.loggedIn || f.callsMade + f.typedReplies + row.live.picked + row.registered.jobSeekers + row.registered.businesses + row.paymentsTaken.jobSeekers + row.paymentsTaken.businesses + row.chats.given > 0;
+    return f.loggedIn || f.callsMade + f.typedReplies + (row.live.rang ?? 0) + row.live.picked + row.registered.jobSeekers + row.registered.businesses + row.paymentsTaken.jobSeekers + row.paymentsTaken.businesses + row.chats.given > 0;
   };
   return facts.filter((f) => f.active || busy(f)).sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
 }
@@ -108,7 +112,11 @@ export function agentsTotal(rows: readonly AgentRow[]): AgentNumbers {
   const called = sum((r) => r.missed.called);
   return {
     missed: { given: sum((r) => r.missed.given), called, pickedUp, notPickedUp: sum((r) => r.missed.notPickedUp), notCalledYet: sum((r) => r.missed.notCalledYet), connectPercent: connectPercent(pickedUp, called) },
-    live: { rang: null, picked: sum((r) => r.live.picked), missed: null },
+    live: {
+      rang: rows.some((r) => r.live.rang !== null) ? sum((r) => r.live.rang ?? 0) : null,
+      picked: sum((r) => r.live.picked),
+      missed: rows.some((r) => r.live.missed !== null) ? sum((r) => r.live.missed ?? 0) : null,
+    },
     registered: { jobSeekers: sum((r) => r.registered.jobSeekers), businesses: sum((r) => r.registered.businesses) },
     paymentsTaken: { jobSeekers: sum((r) => r.paymentsTaken.jobSeekers), businesses: sum((r) => r.paymentsTaken.businesses) },
     chats: { given: sum((r) => r.chats.given), replied: sum((r) => r.chats.replied), replyMedianMinutes: null, needReply: sum((r) => r.chats.needReply) },

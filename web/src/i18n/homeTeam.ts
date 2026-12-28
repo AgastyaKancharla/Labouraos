@@ -30,7 +30,8 @@ export const agentsWords = {
     speed: 'Reply speed',
     needReply: 'Still need a reply',
   },
-  ringsNote: '“Rang her” and “She missed” are not recorded for each agent yet, so they show –.',
+  ringsNote: '“Rang her” and “She missed” are not recorded for these days, so they show –.',
+  ringsFrom: (when: string) => `“Rang her” and “She missed” are counted from ${when}.`,
   none: 'No call agents for these days.',
   close: 'Close',
 };

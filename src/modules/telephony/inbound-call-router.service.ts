@@ -13,6 +13,7 @@ import { fewestOpen, openItemCounts } from './call-agent-load';
 import { shownNumber } from '../../common/phone/shown-number';
 import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
 import { phoneMatchWhere } from './phone-match';
+import { recordRing } from './agent-ring';
 
 export type CallerType = 'job_seeker' | 'business' | 'referral';
 
@@ -269,6 +270,7 @@ export class InboundCallRouter {
       this.logger.warn(`Inbound call ${callId}: no Available call agent; left on the callback list`);
       return { staffId: null, caller };
     }
+    await recordRing(this.prisma, { staffId, callId, phone: callerPhone, at: new Date() });
     this.live.publish(staffId, 'incoming_call', {
       callbackTaskId,
       known: Boolean(caller),

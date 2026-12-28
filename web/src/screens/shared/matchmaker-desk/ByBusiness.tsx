@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
@@ -8,12 +9,13 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
-import { useBusinessDesk, useByBusiness } from './api';
-import { businessBadges, personPay } from './fit';
+import { useBusinessDesk, useByBusiness, useWorkPeople } from './api';
+import { FIT_TAG, byFit, farAndWeak, businessBadges, distanceLine, payLine, personBadges, personPay } from './fit';
+import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { matchesText, type Filters } from './filters';
 import { writePlace } from './match-call';
-import { Badges, Chat, Hints, MatchCallButton, ProfileLink, SendBusiness, SendFee, useDeskRole, useRecordLinks } from './parts';
-import { VACANCY_COUNT_KEYS, type BusinessDesk, type BusinessRow, type BusinessVacancy, type WaitingPerson } from './types';
+import { Badges, Chat, Hints, MatchCallButton, ProfileLink, SeekerActions, SendBusiness, SendFee, useDeskRole, useRecordLinks } from './parts';
+import { VACANCY_COUNT_KEYS, type BusinessDesk, type BusinessRow, type BusinessVacancy, type DeskPerson, type PersonFit, type WaitingPerson, type WorkPeople } from './types';
 
 const COUNT_LABEL: Record<(typeof VACANCY_COUNT_KEYS)[number], string> = { saidYes: 'Said yes', ownerYes: 'Owner yes', booked: 'Booked', went: 'Went', result: 'Result', paid: 'Paid', joined: 'Joined' };
 
@@ -79,24 +81,24 @@ function OwnerPanel({ desk, onWork }: { desk: BusinessDesk; onWork: (tradeKey: s
       </div>
       <Badges list={badges} />
       <Hints list={badges} />
-      <div className="md-actions">
+      <div className="md-actions md-ownerbar">
         <MatchCallButton subjectType="business" subjectId={b.id} relatedId={b.id} label="Call owner" place={{ tab: 'owners', businessId: b.id }} />
         <Chat kind="business" id={b.id} />
         <SendBusiness businessId={b.id} signed={b.signed} paid499={b.paid499} planKey={b.planKey} />
         <ProfileLink to={links.business(b.code)} label="Open business →" />
       </div>
       {desk.vacancies.map((v) => (
-        <VacancySection key={v.id} v={v} signed={b.signed} onWork={onWork} />
+        <VacancySection key={v.id} v={v} businessId={b.id} signed={b.signed} onWork={onWork} />
       ))}
     </>
   );
 }
 
-function VacancySection({ v, signed, onWork }: { v: BusinessVacancy; signed: boolean; onWork: (tradeKey: string) => void }) {
+function VacancySection({ v, businessId, signed, onWork }: { v: BusinessVacancy; businessId: string; signed: boolean; onWork: (tradeKey: string) => void }) {
   return (
     <section className="md-card" aria-label={v.roleTitle || v.trade}>
       <b>{v.roleTitle || v.trade} ×{v.openings} · {v.code}</b>
-      <dl className="md-steps">
+      <dl className="md-steps md-vsteps">
         {VACANCY_COUNT_KEYS.map((k) => (
           <div key={k}>
             <dd>{v.counts[k]}</dd>
@@ -109,13 +111,84 @@ function VacancySection({ v, signed, onWork }: { v: BusinessVacancy; signed: boo
           {v.counts.fit === 0 ? 'Nobody of ours has this work → tell the field team' : <>Nobody said yes yet → <button type="button" className="linkbtn" onClick={() => onWork(v.tradeKey)}>{v.counts.toCall} to call in {v.trade}</button></>}
         </p>
       )}
-      {v.waitingForOwner.map((p) => (
-        <Waiting key={p.matchInterestId} p={p} />
-      ))}
+      {v.waitingForOwner.length > 0 && (
+        <>
+          <h4 className="md-h4">Said yes — ask the owner ({v.waitingForOwner.length})</h4>
+          <div className="md-people">
+            {v.waitingForOwner.map((p) => (
+              <Waiting key={p.matchInterestId} p={p} />
+            ))}
+          </div>
+        </>
+      )}
       {v.bothSaidYes.map((p) => (
         <BothYes key={p.matchInterestId} p={p} vacancyId={v.id} signed={signed} />
       ))}
+      <FitNotAsked v={v} businessId={businessId} />
     </section>
+  );
+}
+
+const FIRST_SHOWN = 12;
+
+/** People who fit this job and have not answered for it yet, best match first. The same rows tab 1 calls from. */
+export function notAsked(data: WorkPeople, v: Pick<BusinessVacancy, 'id' | 'waitingForOwner' | 'bothSaidYes'>): Array<{ p: DeskPerson; fit: PersonFit }> {
+  const saidYes = new Set([...v.waitingForOwner, ...v.bothSaidYes].map((w) => w.jobSeeker.id));
+  return data.people
+    .flatMap((p) => {
+      const fit = p.fits.find((f) => f.vacancyId === v.id);
+      return fit && !saidYes.has(p.id) && !p.answers.some((a) => a.vacancyId === v.id && a.answer) ? [{ p, fit }] : [];
+    })
+    .sort((a, b) => byFit(a.fit, b.fit) || a.p.name.localeCompare(b.p.name));
+}
+
+function FitNotAsked({ v, businessId }: { v: BusinessVacancy; businessId: string }) {
+  const people = useWorkPeople(v.counts.fit > 0 ? v.tradeKey : null);
+  const [all, setAll] = useState(false);
+  if (v.counts.fit === 0) return null;
+  if (people.error) return <ErrorState error={people.error} onRetry={() => void people.refetch()} />;
+  if (!people.data) return <SkeletonCard height={120} />;
+  const rows = notAsked(people.data, v);
+  if (rows.length === 0) return null;
+  // Far weak fits wait behind "Show all", unless there is nobody else.
+  const near = rows.filter((r) => !farAndWeak(r.fit));
+  const first = (near.length ? near : rows).slice(0, FIRST_SHOWN);
+  return (
+    <>
+      <h4 className="md-h4">Fit, not asked yet ({rows.length})</h4>
+      <div className="md-people">
+        {(all ? rows : first).map(({ p, fit }) => (
+          <FitCard key={p.id} p={p} fit={fit} tradeKey={v.tradeKey} businessId={businessId} twoPartFee={people.data.twoPartFee} />
+        ))}
+      </div>
+      {!all && rows.length > first.length && <button type="button" className="linkbtn" onClick={() => setAll(true)}>Show all {rows.length}</button>}
+    </>
+  );
+}
+
+function FitCard({ p, fit, tradeKey, businessId, twoPartFee }: { p: DeskPerson; fit: PersonFit; tradeKey: string; businessId: string; twoPartFee?: boolean }) {
+  const { showPay } = useDeskRole();
+  const now = useNow();
+  const links = useRecordLinks();
+  const distance = distanceLine(fit, p.travelKm);
+  const pay = payLine(fit, showPay);
+  return (
+    <article className={`md-card md-fit${p.call.calledToday ? ' md-card--done' : ''}`} aria-label={p.name}>
+      <div className="md-head"><b>{p.name}</b><span className="sub">{p.code} · <Link to={links.seeker(p.code)}>Profile →</Link></span></div>
+      <div className="md-body">
+        <p className="sub">🏠 {p.area ?? 'area not set'}{showPay && p.minSalaryPaise ? ` · wants ${personPay(p.minSalaryPaise, p.maxSalaryPaise)}` : ''}</p>
+        <div className="md-badges">
+          <span className={`md-pill md-${FIT_TAG[fit.label].tone}`}>{FIT_TAG[fit.label].text}</span>
+        </div>
+        <Badges list={personBadges(p, showPay, now)} />
+        <p><span className={`md-t-${distance.tone}`}>{distance.text}</span> · <span className={`md-t-${pay.tone}`}>{pay.text}</span></p>
+        <Hints list={personBadges(p, showPay, now).filter((b) => b.key === 'consent')} />
+      </div>
+      <NoAnswerNote subjectId={p.id} />
+      <div className="md-actions md-foot">
+        <SeekerActions p={p} tradeKey={tradeKey} twoPartFee={twoPartFee} place={{ tab: 'owners', businessId }} />
+      </div>
+    </article>
   );
 }
 
