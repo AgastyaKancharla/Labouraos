@@ -9,7 +9,6 @@ import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
 import { seekerPayState } from '../../common/money/pay-gates';
 import { FIRST_HIRE_PAYMENT_TYPE, agreementAsksFirstHirePayment, firstHireRequestAmount } from '../first-hire/first-hire.rules';
 import { creditHasDateOnly, matchWindowEnd } from './money-dates';
-import { firstPaymentPrices } from '../pricing/first-payment-price';
 import { istDay } from './finance-rules';
 import { hideBanned } from '../../common/banned/not-banned';
 
@@ -46,11 +45,9 @@ export function allowedSeekerKinds(
   seeker: SeekerForLink,
   payments: { type: string; status: string; amount: number; createdAt: Date; id?: string; refundsPaymentId?: string | null }[],
   amounts: Record<SeekerKind, number>,
-  /** Every price the first payment has had (pricing/first-payment-price). */
-  firstPrices: readonly number[],
 ): SeekerKind[] {
   if (['banned', 'deactivated', 'closed', 'refunded'].includes(seeker.status)) return [];
-  const state = seekerPayState(seeker, payments, firstPrices);
+  const state = seekerPayState(seeker, payments, [amounts.first]);
   if (state === 'unpaid') return ['first', 'full'];
   return state === 'first' ? ['balance'] : [];
 }
@@ -143,7 +140,6 @@ function linkAskedPaise(metadata: unknown, amounts: Record<SeekerKind, number>):
 /** Every person who could have sent this credit, best first. The caller shows the first three. */
 export async function suggestForCredit(prisma: Prisma.TransactionClient, credit: CreditForSuggestion, policy: PricingPolicy): Promise<Suggestion[]> {
   const amounts = linkAmounts(policy);
-  const firstPrices = await firstPaymentPrices(prisma);
   const since = new Date(credit.receivedAt.getTime() - WINDOW_DAYS * 86_400_000);
   const until = matchWindowEnd(credit);
   const requests = await prisma.payment.findMany({
@@ -231,7 +227,7 @@ export async function suggestForCredit(prisma: Prisma.TransactionClient, credit:
 
   const out: Suggestion[] = [];
   for (const seeker of seekers) {
-    const kinds = allowedSeekerKinds(seeker, seekerPayments.filter((p) => p.jobSeekerId === seeker.id), amounts, firstPrices);
+    const kinds = allowedSeekerKinds(seeker, seekerPayments.filter((p) => p.jobSeekerId === seeker.id), amounts);
     const kind = kinds.find((k) => amounts[k] === amount);
     if (!kind) continue;
     const mine = open.filter((r) => SEEKER_REQUEST_TYPES.includes(r.type) && r.jobSeekerId === seeker.id);
