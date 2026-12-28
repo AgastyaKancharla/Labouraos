@@ -848,11 +848,12 @@ export class MatchingService {
     const names = (await this.prisma.jobSeekerTrade.groupBy({ by: ['trade'] })).map((row) => row.trade).filter((name) => trades.key(name) === wanted);
     if (names.length === 0) return empty(null);
     const sameWork: Prisma.JobSeekerWhereInput = { trades: { some: { trade: { in: names } } } };
+    const stopped = await this.stoppedSeekerIds();
     const pool = (options.freeMatching
       // The two store review accounts meet only each other.
       ? await this.loadCandidatePool({ AND: [FREE_MATCHING_POOL, sameWork, { storeReview: loaded.business.storeReview === true }] })
       : (await this.loadCandidatePool({ AND: [await this.matchablePoolWhere(), sameWork] })).filter((seeker) => seeker.status === 'active'))
-      .filter((seeker) => !(seeker as MatchCandidate & { anonymisedAt?: Date | null }).anonymisedAt)
+      .filter((seeker) => !(seeker as MatchCandidate & { anonymisedAt?: Date | null }).anonymisedAt && !stopped.has(seeker.id))
       .map((seeker) => forApp(seeker, options));
     const stored = { ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) };
     const weights = this.readWeights(policy.matchingWeights);
@@ -906,6 +907,17 @@ export class MatchingService {
         };
       }),
     };
+  }
+
+  /** Never shown to a business: a standing under-18 stop, an open ban review, or a request to be erased (appSeekerWaiting's rules, for a whole list). */
+  private async stoppedSeekerIds(): Promise<Set<string>> {
+    // `?.`: unit tests hand in a partial Prisma double.
+    const [minors, reviews, erasures] = await Promise.all([
+      this.prisma.identityVerification?.findMany?.({ where: { method: 'aadhaar_qr', vendor: 'uidai_secure_qr', isAdult: false, under18LiftedAt: null }, select: { jobSeekerId: true } }) ?? [],
+      this.prisma.reviewFlag?.findMany?.({ where: { kind: 'possible_banned_person', subjectType: 'job_seeker', status: 'open' }, select: { subjectId: true } }) ?? [],
+      this.prisma.dataRequest?.findMany?.({ where: { kind: 'erasure', subjectType: 'job_seeker', status: { not: 'closed' } }, select: { subjectId: true } }) ?? [],
+    ]);
+    return new Set([...minors.map((r) => r.jobSeekerId), ...reviews.map((r) => r.subjectId), ...erasures.map((r) => r.subjectId)]);
   }
 
   /** "Is this pair still suitable?", asked right before an interest is saved: the same rules as the two lists above. */

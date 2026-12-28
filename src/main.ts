@@ -44,6 +44,7 @@ export async function bootstrap() {
   const logger = new StructuredLogger('Bootstrap');
   app.useLogger(logger);
   applyTrustProxy(app);
+  (app.getHttpAdapter().getInstance() as { disable(setting: string): void }).disable('x-powered-by');
   app.use(securityHeaders());
   const alertService = app.get(AlertService);
   app.useGlobalFilters(new GlobalExceptionFilter(alertService));

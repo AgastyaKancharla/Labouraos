@@ -1529,7 +1529,7 @@ export class ConsentLinkService {
       // 1 Dec 2026: from agreement v1.3 the ₹499 first-hire payment comes before any candidate.
       if (agreementAsksFirstHirePayment(record.agreement.version)) {
         // The ₹499 is the amount the signed text shows (frozen with the link), not a later setting.
-        const policyNow = record.agreement.firstHireFeePaise === undefined ? await this.pricingService.current() : null;
+        const policyNow = record.agreement.firstHireFeePaise === undefined ? await this.pricingService.current(tx) : null;
         await tx.business.update({
           where: { id: business.id },
           data: { firstHireRequired: true, firstHireFeePaise: record.agreement.firstHireFeePaise ?? policyNow!.firstHireFeePaise },

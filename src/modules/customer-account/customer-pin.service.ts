@@ -234,9 +234,9 @@ export class CustomerPinService {
     else if (view.state === 'locked') throw this.lockedError(existing!.pinLockedUntil!);
     else throw this.codeNeeded();
 
-    const pinHash = await bcrypt.hash(pin, BCRYPT_ROUNDS);
-    // Used up here, so one code sets one PIN.
+    // Used up here, so one code sets one PIN; before the slow hash, so junk requests cost nothing.
     if (proof === 'code') await this.signIn.usePinSetupOtp(phone, body.otpRequestId, ctx);
+    const pinHash = await bcrypt.hash(pin, BCRYPT_ROUNDS);
     const reset = Boolean(existing?.pinHash);
     const accountId = existing ? existing.id : await this.newAccount(phone, pinHash, proof, now, ctx);
     if (existing) {

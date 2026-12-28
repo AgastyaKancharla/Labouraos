@@ -53,9 +53,10 @@ export class PricingService {
     private readonly auditService: AuditService,
   ) {}
 
-  async current(): Promise<PricingPolicy> {
+  /** Inside a transaction pass its `client` (see IdService.generateCode). */
+  async current(client: Pick<PrismaService, 'pricingPolicy'> = this.prisma): Promise<PricingPolicy> {
     const now = new Date();
-    const policy = await this.prisma.pricingPolicy.findFirst({
+    const policy = await client.pricingPolicy.findFirst({
       where: {
         effectiveFrom: { lte: now },
       },

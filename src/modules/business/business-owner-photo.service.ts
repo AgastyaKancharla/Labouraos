@@ -1,5 +1,5 @@
 import { findFieldVisitProof } from './business-field-proof';
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -28,6 +28,8 @@ export type OwnerPhotoKind = (typeof OWNER_PHOTO_KINDS)[number];
 export type OwnerPhotoSlot = 'selfie' | 'shop' | 'proof';
 /** A photo of a licence or certificate from the Laboura app is kept as "proof_<kind>" (app-business-proof.ts). */
 export const PROOF_PHOTO = 'proof_';
+/** Photos one business may send from the app in 24 hours (each is up to 5 MB of storage). */
+const APP_PHOTOS_PER_DAY = 20;
 
 export interface OwnerPhotoLocation {
   latitude?: number | null;
@@ -195,6 +197,10 @@ export class BusinessOwnerPhotoService {
     const reused = await this.prisma.businessOwnerPhoto.findFirst({ where: { photoHash, businessId: { not: businessId } }, select: { id: true } });
     const reusedVisit = reused ? null : await this.prisma.businessVisit.findFirst({ where: { OR: [{ selfieHash: photoHash }, { boardPhotoHash: photoHash }] }, select: { id: true } });
     if (reused || reusedVisit) throw new BadRequestException('This photo was already used: take a new live photo');
+    if (input.takenVia === 'laboura_app') {
+      const today = await this.prisma.businessOwnerPhoto.count({ where: { businessId, takenVia: 'laboura_app', createdAt: { gte: new Date(this.clock.now().getTime() - 24 * 60 * 60 * 1000) } } });
+      if (today >= APP_PHOTOS_PER_DAY) throw new HttpException('Too many photos today. Try again tomorrow, or talk to Laboura in Help.', HttpStatus.TOO_MANY_REQUESTS);
+    }
     const extension = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg';
     const storagePath = `businesses/${business.id}/owner/${kind}/${photoHash}.${extension}`;
     await this.storage.put(storagePath, input.photo, contentType);

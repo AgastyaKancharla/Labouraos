@@ -519,7 +519,7 @@ export class InterviewService {
         throw new BadRequestException('The interview slot has no remaining capacity');
       }
 
-      const code = await this.idService.generateCode('interview');
+      const code = await this.idService.generateCode('interview', tx);
       const interview = await tx.interview.create({
         data: {
           code,
@@ -1350,7 +1350,7 @@ export class InterviewService {
                 result: 'not_selected',
               },
             });
-            const policy = await this.pricingService.current();
+            const policy = await this.pricingService.current(tx);
             if (notSelectedCount >= policy.maxReplacementRejections) {
               const root = await tx.placement.findUnique({ where: { id: rootId } });
               await tx.placement.update({

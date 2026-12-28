@@ -35,6 +35,8 @@ function requestFault(exception: unknown): number | null {
   const e = exception as { type?: unknown; statusCode?: unknown } | null;
   // Text with a zero byte in it, which the database refuses to keep: no keyboard types that.
   if (exception instanceof Error && /invalid byte sequence for encoding .{1,8}UTF8.{1,8} 0x00/.test(exception.message)) return HttpStatus.BAD_REQUEST;
+  // Half of an emoji (a lone surrogate): Prisma cannot read it.
+  if (exception instanceof Error && /unexpected end of hex escape|lone leading surrogate/.test(exception.message)) return HttpStatus.BAD_REQUEST;
   const ours = typeof e?.type === 'string' && /^(entity|request|encoding|charset|parameters|stream)\./.test(e.type);
   return ours && typeof e?.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500 ? e.statusCode : null;
 }

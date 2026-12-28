@@ -29,7 +29,7 @@ export async function openMutualInterestTask(
     select: { id: true, code: true },
   });
   if (existing) return { ...existing, created: false };
-  const code = await ids.generateCode('follow_up_task');
+  const code = await ids.generateCode('follow_up_task', prisma);
   const task = await prisma.followUpTask.create({
     data: {
       code,

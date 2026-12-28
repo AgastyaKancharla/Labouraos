@@ -38,7 +38,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
     const copy = (r: Row | null) => (r ? { ...r } : null);
     const prisma = {
       customerAccount: { findUniqueOrThrow: jest.fn().mockResolvedValue({ status: opts.accountStatus ?? 'active' }) },
-      customerOtpAttempt: { count: jest.fn().mockResolvedValue(opts.views ?? 0), create: jest.fn().mockResolvedValue({}) },
+      customerOtpAttempt: { count: jest.fn().mockResolvedValue(opts.views ?? 0), create: jest.fn().mockResolvedValue({ id: 'view-1' }), deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       vacancy: {
         findUnique: jest.fn(async ({ where }: { where: { id: string } }) => (where.id === vacancy.id ? vacancy : null)),
         findFirst: jest.fn(async ({ where }: { where: { AND: [{ OR: Array<{ id?: string; code?: string }> }, { businessId: string; branchId?: string }] } }) => {
@@ -180,7 +180,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
     });
 
     it('the list of people is limited per account and hour', async () => {
-      const { service, prisma, matching } = setup({ views: PEOPLE_VIEWS_PER_HOUR });
+      const { service, prisma, matching } = setup({ views: PEOPLE_VIEWS_PER_HOUR + 1 });
       await expect(service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', undefined)).rejects.toMatchObject(refused('LIMIT_REACHED', 429));
       expect(prisma.customerOtpAttempt.count.mock.calls[0][0]).toMatchObject({ where: { kind: 'suitable_people_view', accountId: 'acc-biz' } });
       expect(matching.appPeopleForVacancy).not.toHaveBeenCalled();
