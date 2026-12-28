@@ -12,7 +12,7 @@ import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { istDayStartUtc } from '../telephony/call-agent-load';
 import { loadTradeResolver } from '../trade/related-trades';
 import { Board, CALL_BACK_DUE_STATES, DeskBoardService } from './desk-board.service';
-import { workLabel } from './desk-fit';
+import { workLabel, bothYesGap } from './desk-fit';
 import { deskScope, DeskScope } from './desk-scope';
 import { NOT_BANNED_SEEKER, SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
 
@@ -312,7 +312,12 @@ export class MatchDeskService {
             joined: people(held.filter((x) => x.placement?.joinedDate)),
           },
           waitingForOwner: pairs.filter((i) => i.seekerSaidAt && !i.businessSaidAt).map(person),
-          bothSaidYes: pairs.filter((i) => i.seekerSaidAt && i.businessSaidAt).map(person),
+          // Distance and pay only warn here: the booking is allowed (owner, 28 Dec 2026).
+          bothSaidYes: pairs.filter((i) => i.seekerSaidAt && i.businessSaidAt).map((i) => {
+            const seeker = board.seekers.find((x) => x.id === i.jobSeekerId);
+            const gap = seeker ? bothYesGap(seeker, v, board.policy) : null;
+            return { ...person(i), gap };
+          }),
         };
       }),
     };

@@ -16,6 +16,7 @@ export interface BoardFit extends DeskFit {
 }
 export interface Board {
   now: Date;
+  policy: { salaryDaysPerMonth: number; adultMinimumAge: number };
   vacancies: Vacancy[];
   seekers: Seeker[];
   /** Every open vacancy each person fits, across all his trades. People with none are absent. */
@@ -58,7 +59,7 @@ export class DeskBoardService {
       }
       if (mine.length) fits.set(seeker.id, mine.sort(byBest));
     }
-    return { now, vacancies, seekers, fits, byVacancy, tradeKey: (n) => resolver.key(n), tradeName: (n) => resolver.resolve(n) };
+    return { now, policy, vacancies, seekers, fits, byVacancy, tradeKey: (n) => resolver.key(n), tradeName: (n) => resolver.resolve(n) };
   }
 
   /** Call state of each person: a call-back due first, else how many tries, else when we last spoke. One batch. */

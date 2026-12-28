@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestMatchOrder, businessBadges, distanceLine, payLine, personBadges, resultLine } from './fit';
+import { bestMatchOrder, businessBadges, distanceLine, gapWarnings, payLine, personBadges, resultLine } from './fit';
 import { foodCart, fits, NOW, person, royal } from './fixtures';
 import type { CallInfo } from './types';
 
@@ -74,5 +74,17 @@ describe('distance to a work place (owner, 28 Dec 2026)', () => {
     const base = { distanceKm: 3.2, withinTravel: true, kmOverLimit: 0, fromArea: 'Koramangala' };
     expect(distanceLine(base, 10)).toEqual({ text: '✓ about 3 km from Koramangala (work place)', tone: 'g' });
     expect(distanceLine({ ...base, distanceKm: 7, withinTravel: false, kmOverLimit: 2 }, 10).text).toBe('about 7 km from Koramangala (work place) · 2 km more than the 5 km limit');
+  });
+});
+
+describe('gapWarnings', () => {
+  it('says how far over and how much less, without rupees for a Manager', () => {
+    const gap = { kmOverLimit: 0.7, limitKm: 3, payGapPaise: 200_000 };
+    expect(gapWarnings(gap, true)).toEqual(['0.7 km more than the 3 km limit', 'pays ₹2,000 less than asked']);
+    expect(gapWarnings(gap, false)).toEqual(['0.7 km more than the 3 km limit', 'pays less than asked']);
+    expect(gapWarnings(null, true)).toEqual([]);
+    const unknown = { kmOverLimit: 0, limitKm: null, payGapPaise: 0, distanceUnknown: 'place' as const, payNotSet: true };
+    expect(gapWarnings(unknown, false)).toEqual(['distance not known — check the address on the call', 'pay not set']);
+    expect(gapWarnings({ ...unknown, distanceUnknown: 'limit', payNotSet: false }, true)).toEqual(['how far they travel is not known — ask on the call']);
   });
 });

@@ -258,10 +258,24 @@ describe('OtpInput', () => {
 });
 
 describe('OtpVerification', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * The 30 s countdown starts in an effect, which can run after "Code sent" is already on screen (seen on a busy CI
+   * machine). Time moved before then is never counted, so wait for the countdown itself before moving the clock.
+   * Call after vi.useFakeTimers().
+   */
+  const watchCountdown = () => {
+    const spy = vi.spyOn(globalThis, 'setInterval');
+    return (count: number) => waitFor(() => expect(spy.mock.calls.filter(([, ms]) => ms === 1000)).toHaveLength(count));
+  };
 
   it('sends, waits 30 s before resend, allows at most 3 resends and verifies', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    const countdownStarted = watchCountdown();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     let n = 0;
     const onSend = vi.fn(async () => ({ requestId: `req-${++n}` }));
@@ -275,6 +289,7 @@ describe('OtpVerification', () => {
     expect(screen.queryByRole('button', { name: 'Resend OTP' })).not.toBeInTheDocument();
 
     for (let i = 0; i < 3; i++) {
+      await countdownStarted(i + 1);
       await act(async () => {
         vi.advanceTimersByTime(31_000);
       });
@@ -283,6 +298,7 @@ describe('OtpVerification', () => {
     }
     expect(onSend).toHaveBeenCalledTimes(4);
     expect(onSend).toHaveBeenLastCalledWith('9876543210', 'req-3');
+    await countdownStarted(4);
     await act(async () => {
       vi.advanceTimersByTime(31_000);
     });
@@ -302,11 +318,13 @@ describe('OtpVerification', () => {
     [true, 'offers "Send by SMS" after 30 s when the server has SMS (the test server)'],
   ])('smsCodes %s: %s', async (smsCodes) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    const countdownStarted = watchCountdown();
     const api = mockApi({ 'GET /health': { status: 'ok', smsCodes, cardPayments: false } });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderScreen(<OtpVerification mobile="9876543210" onSend={async () => ({ requestId: 'req-1' })} onVerify={vi.fn()} onVerified={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Send OTP' }));
     await screen.findByText('Code sent to ******3210');
+    await countdownStarted(1);
     await act(async () => {
       vi.advanceTimersByTime(31_000);
     });
