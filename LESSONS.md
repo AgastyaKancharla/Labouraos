@@ -746,3 +746,18 @@ Format:
 **Symptom:** 40 PIN guesses sent at the same moment were all compared; the account was meant to lock after 5 (found by a test, 26 Dec 2026).
 **Cause:** The code read `pinFailedAttempts`, compared the PIN (slow, bcrypt), then wrote the count back. Every guess read "no wrong tries yet".
 **Fix:** Take the try first, in one conditional database update (`updateManyAndReturn` with `pinFailedAttempts < 5`), and compare only if it was given. Do the same for any limit on guesses.
+
+## `prisma migrate diff` from a live database also writes changes nobody asked for (28 Dec 2026)
+**Symptom:** a migration generated with `migrate diff --from-url <local db>` for two new tables also dropped three existing indexes, renamed two and added a foreign key on `AuditLog`.
+**Cause:** some indexes and constraints exist only in hand-written migrations, not in `schema.prisma`, so the diff sees them as extra and removes them.
+**Fix:** keep only the statements about the new tables; read every generated migration before applying it.
+
+## "No active PricingPolicy found" in every test on a local PostgreSQL (28 Dec 2026)
+**Symptom:** on a fresh local database every route that reads prices answers 500, although the `PricingPolicy` row is there.
+**Cause:** the server's `timezone` was Asia/Kolkata: `CURRENT_TIMESTAMP` defaults in the migrations were stored 5.5 hours ahead, so the policy was "not in force yet".
+**Fix:** `ALTER SYSTEM SET timezone='UTC'`, then create the database again.
+
+## A runtime switch with a third value had only "Turn on" on the CEO's page (28 Dec 2026)
+**Symptom:** (caught before release) `sales_bot` allows `off`, `test`, `on`; the Switches card offered only "Turn on", which would have skipped the test step and answered real people.
+**Cause:** the card knew on, off, watching only and staff codes; any other value was invisible.
+**Fix:** a switch with values of its own shows one button per value (`hasChoices` in `Switches.tsx`).

@@ -56,6 +56,33 @@ describe('Switches card (owner, 21 Dec 2026)', () => {
     expect(api.calls('PUT /runtime-switches/flood_mode')[0].body).toEqual({ value: 'on', reason: 'Many leads today' });
   });
 
+  it('the sales bot goes to test numbers first: "test" and "real people" are two buttons, and there is no plain Turn on', async () => {
+    const user = userEvent.setup();
+    signInAs('ceo');
+    const api = mockApi({
+      'GET /runtime-switches': {
+        switches: [
+          row({ key: 'sales_bot', label: 'WhatsApp sales bot', allowed: ['off', 'test', 'on'] }),
+          row({ key: 'sales_bot_ask', label: 'When they pay', allowed: ['both', 'at_registration', 'at_interview'], default: 'both', value: 'both' }),
+        ],
+      },
+      'PUT /runtime-switches/sales_bot': { key: 'sales_bot', value: 'test' },
+    });
+    renderScreen(<SwitchesCard />);
+    const line = await screen.findByTestId('switch-sales_bot');
+    expect(within(line).queryByRole('button', { name: 'Turn on' })).toBeNull();
+    expect(within(line).getByRole('button', { name: 'Change to: On for real people' })).toBeInTheDocument();
+    await user.click(within(line).getByRole('button', { name: 'Change to: Test numbers only' }));
+    await user.type(await screen.findByLabelText(/Why are you changing this/), 'My own test');
+    await user.click(screen.getByRole('button', { name: 'Change to: Test numbers only: WhatsApp sales bot' }));
+    await waitFor(() => expect(api.calls('PUT /runtime-switches/sales_bot')).toHaveLength(1));
+    expect(api.calls('PUT /runtime-switches/sales_bot')[0].body).toEqual({ value: 'test', reason: 'My own test' });
+    const ask = screen.getByTestId('switch-sales_bot_ask');
+    expect(ask).toHaveTextContent('Half and half');
+    expect(within(ask).queryByRole('button', { name: 'Turn off' })).toBeNull();
+    expect(within(ask).getAllByRole('button')).toHaveLength(2);
+  });
+
   it('a switch that is only watching shows "Watching only" and offers Turn off', async () => {
     signInAs('ceo');
     mockApi({

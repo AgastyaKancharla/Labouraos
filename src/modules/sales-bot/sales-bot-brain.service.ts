@@ -1,0 +1,135 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { BusyGate } from '../../common/busy-gate';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
+import { REPLY_SCHEMA } from './sales-bot-prompt';
+import { SalesReply, costMicros, pickModel, readReply, spellOutDates, spendLimits } from './sales-bot.rules';
+
+const API_URL = 'https://api.anthropic.com/v1/messages';
+const API_VERSION = '2026-10-21';
+const TIMEOUT_MS = 45_000;
+/** Room for the model's own thinking as well as the short answer. */
+const MAX_TOKENS = 3000;
+
+export interface ChatTurn {
+  from: 'person' | 'us';
+  text: string;
+}
+
+export interface BrainRequest {
+  /** Null for the owner's practice chat. */
+  chatId: string | null;
+  playbook: string;
+  /** What is true for this one person now, and any note for this turn. */
+  sheet: string;
+  turns: ChatTurn[];
+  careful: boolean;
+}
+
+export type BrainAnswer = { reply: SalesReply; model: string } | { reply: null; why: 'limit' | 'no_key' | 'failed' };
+
+interface ApiAnswer {
+  stop_reason?: string;
+  content?: { type: string; text?: string }[];
+  usage?: { input_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number };
+}
+
+/**
+ * The only place the sales bot talks to the AI company (Anthropic). It sends the playbook, what is known about this one person
+ * and the last messages (long numbers and codes removed), and gets back one answer in a fixed shape. Every call is written
+ * down with its cost, and the spending limit is read from those rows before each call.
+ */
+@Injectable()
+export class SalesBotBrainService {
+  private readonly logger = new Logger(SalesBotBrainService.name);
+  private readonly gate = new BusyGate(10, 200);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  private key(): string | null {
+    return process.env.ANTHROPIC_API_KEY?.trim() || null;
+  }
+
+  get hasKey(): boolean {
+    return this.key() !== null;
+  }
+
+  async spentMicros(): Promise<number> {
+    return (await this.prisma.salesBotCall.aggregate({ _sum: { costMicros: true } }))._sum.costMicros ?? 0;
+  }
+
+  /** False once the money limit is reached: no new chat starts and running ones go to the team. */
+  async mayAnswer(): Promise<boolean> {
+    return this.hasKey && (await this.spentMicros()) < spendLimits().stopMicros;
+  }
+
+  async ask(request: BrainRequest): Promise<BrainAnswer> {
+    const key = this.key();
+    if (!key) return { reply: null, why: 'no_key' };
+    const model = pickModel({ careful: request.careful, spentMicros: await this.spentMicros(), limits: spendLimits() });
+    if (!model) return { reply: null, why: 'limit' };
+
+    const messages: { role: 'user' | 'assistant'; content: string }[] = [];
+    for (const turn of request.turns) {
+      const role = turn.from === 'person' ? 'user' : 'assistant';
+      const content = withoutPrivateNumbers(spellOutDates(turn.text));
+      const last = messages[messages.length - 1];
+      if (last?.role === role) last.content += `\n${content}`;
+      else if (messages.length || role === 'user') messages.push({ role, content });
+    }
+    if (messages[messages.length - 1]?.role !== 'user') messages.push({ role: 'user', content: '(no new message)' });
+
+    try {
+      const response = await this.gate.run(() => fetch(API_URL, {
+        method: 'POST',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': API_VERSION },
+        body: JSON.stringify({
+          model,
+          max_tokens: MAX_TOKENS,
+          output_config: { effort: 'low', format: { type: 'json_schema', schema: REPLY_SCHEMA } },
+          system: [
+            { type: 'text', text: request.playbook, cache_control: { type: 'ephemeral' } },
+            { type: 'text', text: `THIS PERSON\n${request.sheet}` },
+          ],
+          messages,
+        }),
+      }));
+      if (!response.ok) {
+        this.logger.warn(`Sales bot not answering: HTTP ${response.status}`);
+        return { reply: null, why: 'failed' };
+      }
+      const body = (await response.json()) as ApiAnswer;
+      await this.writeDown(request.chatId, model, body.usage);
+      if (body.stop_reason !== 'end_turn') {
+        this.logger.warn(`Sales bot answer not usable: ${body.stop_reason ?? 'no reason given'}`);
+        return { reply: null, why: 'failed' };
+      }
+      const reply = readReply(JSON.parse((body.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('')));
+      return reply ? { reply, model } : { reply: null, why: 'failed' };
+    } catch (error) {
+      this.logger.warn(`Sales bot not answering: ${(error as Error).name}`);
+      return { reply: null, why: 'failed' };
+    }
+  }
+
+  private async writeDown(chatId: string | null, model: string, usage: ApiAnswer['usage']) {
+    const used = {
+      input: usage?.input_tokens ?? 0,
+      cacheWrite: usage?.cache_creation_input_tokens ?? 0,
+      cacheRead: usage?.cache_read_input_tokens ?? 0,
+      output: usage?.output_tokens ?? 0,
+    };
+    await this.prisma.salesBotCall.create({
+      data: {
+        chatId,
+        model,
+        inputTokens: used.input,
+        cacheWriteTokens: used.cacheWrite,
+        cacheReadTokens: used.cacheRead,
+        outputTokens: used.output,
+        costMicros: costMicros(model, used),
+      },
+    });
+  }
+}

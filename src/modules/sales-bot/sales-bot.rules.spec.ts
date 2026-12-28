@@ -1,0 +1,144 @@
+import {
+  BIG_MODEL, SMALL_MODEL, amountsIn, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, termsWereTold,
+} from './sales-bot.rules';
+import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
+import { SalesPrices, linkMessage, salesPlaybook } from './sales-bot-prompt';
+
+const NOW = new Date('2027-03-03T05:30:00.000Z');
+const facts = { prices: [499, 99, 400], known: 'Minimum 18k\n4 years', vacancyCodes: ['VC-00001'], paid: false, ownPhone: '080 4831 8000' };
+const problem = (text: string, extra: Partial<typeof facts> = {}, vacancyCode = '') => replyProblem({ messages: [text], vacancyCode }, { ...facts, ...extra });
+
+describe('Sales bot rules (owner, 28 Dec 2026)', () => {
+  describe('what may never go out', () => {
+    it.each([
+      ['a promise of a job', 'Pay and you will surely get the job.'],
+      ['a guaranteed job', 'We give a guaranteed job in 7 days.'],
+      ['a promise after "don\'t worry"', 'Don\'t worry, you will definitely get an interview.'],
+      ['100% job', '100% job, come fast'],
+      ['"verified" people', 'We have verified cooks near you.'],
+      ['asking for an OTP', 'Please send me the OTP you got.'],
+      ['asking for Aadhaar', 'Share your Aadhaar number here.'],
+      ['a payment nobody confirmed', 'Got your ₹99, Ravi.'],
+      ['a web address', 'Open https://pay.example.com now'],
+      ['somebody else\'s number', 'Call 91803 12719 now'],
+      ['a wrong price', 'You pay only ₹199 now.'],
+      ['a price nobody said', 'This job gives ₹25,000 a month.'],
+    ])('%s', (_what, text) => expect(problem(text)).not.toBeNull());
+
+    it.each([
+      'That I can\'t promise, no agency can give a job guarantee.',
+      'Total is ₹499. You pay ₹99 now. The other ₹400 is only after your job is finalised.',
+      'Nobody from Laboura will ask you to send the OTP.',
+      'So ₹18,000 a month, near Jayanagar. Did I get it right?',
+      'Our office number is 080 4831 8000.',
+      'ಒಟ್ಟು ₹499. ಈಗ ₹99 ಮಾತ್ರ. ಉಳಿದ ₹400 ನಿಮ್ಮ ಕೆಲಸ ಫೈನಲ್ ಆದ್ಮೇಲೆ.',
+    ])('lets a true line through: %s', (text) => expect(problem(text)).toBeNull());
+
+    it('a vacancy only from the list, and "received" only once the bank said so', () => {
+      expect(problem('There is one in JP Nagar.', {}, 'VC-09999')).not.toBeNull();
+      expect(problem('There is one in JP Nagar.', {}, 'VC-00001')).toBeNull();
+      expect(problem('Got your ₹99, Ravi.', { paid: true })).toBeNull();
+    });
+
+    it('reads amounts in the ways people write them', () => {
+      expect(amountsIn('₹2,000, Rs. 99, 499 rupees, ₹18k and 4 years')).toEqual([2000, 99, 18000, 499]);
+    });
+  });
+
+  describe('when the link may go', () => {
+    const full = { name: 'Ravi', work: 'driver', yearsExperience: 4, area: 'Jayanagar', salaryRupees: 18000, dateOfBirth: '1997-08-15' };
+    it('needs every detail, and a fresher\'s 0 years counts as an answer', () => {
+      expect(missingForLink('job_seeker', full)).toEqual([]);
+      expect(missingForLink('job_seeker', { ...full, yearsExperience: 0 })).toEqual([]);
+      expect(missingForLink('job_seeker', { name: 'Ravi', work: 'driver' })).toHaveLength(4);
+      expect(missingForLink('unknown', full)).toHaveLength(1);
+      expect(missingForLink('business', { name: 'Suma', contactRole: 'owner', businessName: 'Suma Mess', area: 'Koramangala', work: 'cook', headcount: 1 })).toEqual([]);
+    });
+    it('needs the total, the first part and the refund days to have been told', () => {
+      const t = { totalRupees: 499, firstRupees: 99, refundDays: 30 };
+      expect(termsWereTold('Total ₹499, ₹99 now. No suitable interview in 30 days, it comes back.', t)).toBe(true);
+      expect(termsWereTold('Pay ₹99 now, back in 30 days', t)).toBe(false);
+      expect(termsWereTold('Total ₹499, 30 days', t)).toBe(false);
+    });
+    it('stops a person under 18, by the date first and by the age otherwise', () => {
+      expect(isUnderAge({ dateOfBirth: '2009-03-04' }, 18, NOW)).toBe(true);
+      expect(isUnderAge({ dateOfBirth: '2009-03-03' }, 18, NOW)).toBe(false);
+      expect(isUnderAge({ age: 17 }, 18, NOW)).toBe(true);
+      expect(isUnderAge({}, 18, NOW)).toBe(false);
+    });
+  });
+
+  describe('who answers and what it costs', () => {
+    const limits = spendLimits({} as NodeJS.ProcessEnv);
+    it('the small model by default, the careful one for money, doubt and anger', () => {
+      expect(needsCarefulModel('Hi need driver job in Jayanagar')).toBe(false);
+      for (const m of ['Any charges?', 'is this fake', 'one agency cheated me', 'ದುಡ್ಡು ಎಷ್ಟು', 'duddu yeshtu', 'पैसा लगेगा?']) expect(needsCarefulModel(m)).toBe(true);
+      expect(pickModel({ careful: false, spentMicros: 0, limits })).toBe(SMALL_MODEL);
+      expect(pickModel({ careful: true, spentMicros: 0, limits })).toBe(BIG_MODEL);
+    });
+    it('from $80 everyone gets the small model, at $95 nobody is answered', () => {
+      expect(pickModel({ careful: true, spentMicros: 79_999_999, limits })).toBe(BIG_MODEL);
+      expect(pickModel({ careful: true, spentMicros: 80_000_000, limits })).toBe(SMALL_MODEL);
+      expect(pickModel({ careful: true, spentMicros: 94_999_999, limits })).toBe(SMALL_MODEL);
+      expect(pickModel({ careful: false, spentMicros: 95_000_000, limits })).toBeNull();
+    });
+    it('counts cost in millionths of a dollar; an unknown model is counted high', () => {
+      const usage = { input: 1000, cacheWrite: 0, cacheRead: 5000, output: 300 };
+      expect(costMicros(SMALL_MODEL, usage)).toBe(300);
+      expect(costMicros(BIG_MODEL, usage)).toBe(5500);
+      expect(costMicros('something-new', usage)).toBeGreaterThan(costMicros(BIG_MODEL, usage));
+    });
+    it('a wrong limit on the server keeps the safe one', () => {
+      expect(spendLimits({ SALES_BOT_STOP_USD: 'lots', SALES_BOT_SMALL_ONLY_USD: '-4' } as unknown as NodeJS.ProcessEnv)).toEqual(limits);
+      expect(spendLimits({ SALES_BOT_STOP_USD: '10' } as unknown as NodeJS.ProcessEnv)).toEqual({ smallOnlyMicros: 10_000_000, stopMicros: 10_000_000 });
+    });
+  });
+
+  it('"stop" and "not interested" alone end it; inside a sentence they do not', () => {
+    for (const m of ['Stop', 'not interested.', 'ಬೇಡ', 'pls stop', "don't message me again"]) expect(saysStop(m)).toBe(true);
+    for (const m of ['near the bus stop', 'my last job stopped paying', 'not interested in night shift']) expect(saysStop(m)).toBe(false);
+  });
+
+  it('keeps only sensible details and a usable reply', () => {
+    expect(readDetails({ name: ' Ravi  K ', salaryRupees: '18,000', dateOfBirth: '1997-02-31', age: '', yearsExperience: '0', shift: 'evening', headcount: 'two' })).toEqual({ name: 'Ravi K', salaryRupees: 18000, yearsExperience: 0 });
+    expect(readReply({ messages: [], action: 'none' })).toBeNull();
+    expect(readReply({ messages: ['Hi'], action: 'delete_everything' })).toBeNull();
+    expect(readReply({ messages: ['a', 'b', 'c'], action: 'none', side: 'martian' })).toMatchObject({ messages: ['a', 'b'], side: 'unknown' });
+  });
+
+  it('a birth date next to a salary is still read; phone and Aadhaar numbers stay hidden', () => {
+    const sent = (m: string) => withoutPrivateNumbers(spellOutDates(m));
+    expect(sent('Ravi 15-08-1997 18000')).toBe('Ravi 15 Aug 1997, 18000');
+    expect(sent('5/3/1990')).toBe('5 Mar 1990,');
+    expect(sent('98765 43210')).toBe('[hidden number]');
+    expect(sent('1234 5678 9012')).toBe('[hidden number]');
+    expect(sent('1234-5678-1990')).not.toContain('5678');
+  });
+
+  it('only the numbers on the server\'s test list, and 50 people unless raised', () => {
+    const env = { SALES_BOT_TEST_PHONES: '98765 43210, +91 9000000001' } as unknown as NodeJS.ProcessEnv;
+    expect(isTestPhone('+919876543210', env)).toBe(true);
+    expect(isTestPhone('+919876543211', env)).toBe(false);
+    expect(isTestPhone('+919876543210', {} as NodeJS.ProcessEnv)).toBe(false);
+    expect(maxPeople({} as NodeJS.ProcessEnv)).toBe(50);
+    expect(maxPeople({ SALES_BOT_MAX_PEOPLE: 'all' } as unknown as NodeJS.ProcessEnv)).toBe(50);
+  });
+
+  it('every price in the playbook and the link message comes from the pricing policy', () => {
+    const p: SalesPrices = {
+      activationFeePaise: 60000, firstPaymentPaise: 15000, jobSeekerGuaranteeDays: 21, adultMinimumAge: 18, firstHireFeePaise: 70000, firstHireRefundDays: 12, firstHireRefundTurnDowns: 3, placementFeePercent: 11, replacementWindowDays: 45, maxFreeReplacements: 4, gstPercent: 0,
+    };
+    const words = salesPlaybook(p);
+    expect(words).toContain('Total service charge ₹600. ₹150 first, the other ₹450');
+    expect(words).toContain('₹700 for the first hire');
+    expect(words).not.toMatch(/₹(499|99|400)\b/);
+    expect(words).not.toContain('GST');
+    expect(salesPlaybook({ ...p, gstPercent: 18 })).toContain('18% GST is added to what a business pays');
+    for (const language of ['en', 'kn', 'hi'] as const) {
+      for (const kind of ['payment', 'registration'] as const) {
+        const m = linkMessage(kind, 'LINK', p, language);
+        for (const part of ['LINK', '₹600', '₹150', '₹450', '21']) expect(m).toContain(part);
+      }
+    }
+  });
+});

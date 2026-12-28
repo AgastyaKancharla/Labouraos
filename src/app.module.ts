@@ -102,6 +102,7 @@ import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { CustomerAuthModule } from './common/customer-auth/customer-auth.module';
 import { CustomerAccountModule } from './modules/customer-account/customer-account.module';
 import { AppChatModule } from './modules/app-chat/app-chat.module';
+import { SalesBotModule } from './modules/sales-bot/sales-bot.module';
 import { CustomerAppModule } from './modules/customer-app/customer-app.module';
 import { CustomerNotificationModule } from './modules/customer-notification/customer-notification.module';
 import { SignupTrackerModule } from './modules/signup-tracker/signup-tracker.module';
@@ -230,6 +231,7 @@ import { ProfileBusinessModule } from './modules/profile-business/profile-busine
     ListGraphsModule,
     // After everything else: its sections import other modules, which must be scanned where they already were (route order).
     CeoHomeModule,
+    SalesBotModule,
   ],
   providers: [
     // M4: one per-address limit across every @Public() route.

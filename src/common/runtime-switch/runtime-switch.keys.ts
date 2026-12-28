@@ -238,6 +238,22 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     default: 'off',
     changeableBy: ['ceo'],
   },
+  {
+    key: 'sales_bot',
+    label: 'WhatsApp sales bot',
+    description: 'A computer (Anthropic\'s Claude) talks to people on WhatsApp like a person in the office: finds out what they need, answers doubts, tells the full charge and refund, and sends the registration or agreement link. Test: only the numbers written on the server (SALES_BOT_TEST_PHONES) get it. On: new and old chats get it when the person writes, at most 50 people until the number is raised on the server. It hands the chat to your team when someone asks for a person, has paid, is angry, or needs 5 or more staff. Off: it says nothing. It needs the key ANTHROPIC_API_KEY on the server, uses only the cheap model from $80 and stops at $95.',
+    allowed: ['off', 'test', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_ask',
+    label: 'Sales bot: when a job seeker pays the first ₹99',
+    description: 'Both: half the people pay at registration and half when an interview is fixed, so you can see which half comes to interviews. Or pick one for everybody. People already talking to the bot keep the way they were told.',
+    allowed: ['both', 'at_registration', 'at_interview'],
+    default: 'both',
+    changeableBy: ['ceo'],
+  },
 ];
 
 export const SWITCH_BY_KEY: ReadonlyMap<string, SwitchDefinition> = new Map(RUNTIME_SWITCHES.map((s) => [s.key, s]));

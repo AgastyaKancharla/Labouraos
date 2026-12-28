@@ -41,6 +41,7 @@ import { OWNER_ACCOUNT_HAS_PAY, OWNER_ACCOUNT_ROLES } from './owner-account';
 import { CALL_LANE_ROLE, isCallLane } from './call-lane';
 import { WORK_QUEUE_ROLE, WORK_QUEUES, isWorkQueue, queueOf, takesChats, takesInboundCalls } from './work-queue';
 import { releaseUntouchedForQueue } from './work-queue-release';
+import { assertMoveTarget, moveOpenWork, openWorkCounts, openWorkTakers, totalOpenWork, type OpenWorkCounts } from './open-work';
 import { applyQueueToTeleCmi } from '../call/work-queue-presence';
 import { istDateValue } from '../telephony/call-agent-load';
 import { AUTHENTICATOR_ROLES } from '../../common/auth/sign-in-roles';
@@ -695,7 +696,8 @@ export class StaffService {
     actor: JwtPayload,
     now: Date = new Date(),
     reasonText?: string,
-  ): Promise<{ staff: StaffView; sessionsRevoked: number }> {
+    moveToStaffId?: string,
+  ): Promise<{ staff: StaffView; sessionsRevoked: number; moved?: OpenWorkCounts }> {
     const reason = String(reasonText ?? '').trim().slice(0, 500);
     const target = await this.prisma.staff.findUnique({
       where: { id: staffId },
@@ -730,6 +732,10 @@ export class StaffService {
         reports,
       });
     }
+
+    // "Move their open work to" (owner, 28 Dec 2026): checked first, moved in the same transaction as the switch-off.
+    const taker = moveToStaffId ? await this.openWorkTaker(target, moveToStaffId, actor) : null;
+    let moved: OpenWorkCounts | undefined;
 
     // The record is kept (data retention): only access is removed. A
     // temporary password or set-up in progress is voided so it cannot bring
@@ -768,8 +774,9 @@ export class StaffService {
         changedByStaffId: actor.sub,
         reason: 'staff_deactivated',
       });
+      if (taker) moved = await moveOpenWork(tx, { fromStaffId: staffId, toStaffId: taker.id, actorId: actor.sub, now });
       return s;
-    });
+    }, { timeout: 30_000 });
     const sessionsRevoked =
       await this.authService.revokeAllSessionsForStaff(staffId);
     this.live?.recheckSessions(staffId);
@@ -787,13 +794,61 @@ export class StaffService {
       },
       ...(reason ? { reason } : {}),
     });
+    if (taker && moved) await this.openWorkWasMoved(target.code, taker, moved, actor);
     if (TEAM_MEMBER_ROLES.includes(target.role)) {
       await this.splitHooks?.staffChanged({ kind: 'left', staffId, actorId: actor.sub });
     } else if (target.role === 'team_lead') {
       await this.splitHooks?.staffChanged({ kind: 'team_closed', staffId, actorId: actor.sub });
     }
 
-    return { staff, sessionsRevoked };
+    return { staff, sessionsRevoked, ...(moved ? { moved } : {}) };
+  }
+
+  /** What a call agent still holds, and who it can go to: the deactivate and "Move open work" dialogs. */
+  async openWork(staffId: string, actor: JwtPayload) {
+    const person = await this.openWorkPerson(staffId, actor);
+    const [counts, takers] = await Promise.all([openWorkCounts(this.prisma, person.id), openWorkTakers(this.prisma, person.id)]);
+    const under = actor.role === 'manager' ? await this.reportingScope.peopleUnder(actor.sub) : null;
+    return { counts, total: totalOpenWork(counts), takers: takers.filter((t) => !under || t.parked || under.includes(t.id)) };
+  }
+
+  /** CEO only: move what an already switched-off call agent still holds. Nothing does this by itself. */
+  async moveOpenWorkOf(staffId: string, toStaffId: string, actor: JwtPayload, now: Date = new Date()): Promise<{ moved: OpenWorkCounts }> {
+    if (actor.role !== 'ceo') throw new ForbiddenException('Only the CEO can move the open work of a switched-off account');
+    const person = await this.openWorkPerson(staffId, actor);
+    if (person.status !== STAFF_STATUS.DEACTIVATED) throw new BadRequestException('This account is still on. Move their work when you deactivate them.');
+    const taker = await this.openWorkTaker(person, toStaffId, actor);
+    const moved = await this.prisma.$transaction((tx) => moveOpenWork(tx, { fromStaffId: person.id, toStaffId: taker.id, actorId: actor.sub, now }), { timeout: 30_000 });
+    await this.openWorkWasMoved(person.code, taker, moved, actor);
+    return { moved };
+  }
+
+  private async openWorkPerson(staffId: string, actor: JwtPayload) {
+    const person = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { id: true, code: true, role: true, status: true } });
+    if (!person) throw new NotFoundException('Staff account not found');
+    await this.assertInManagerTree(actor, person.id);
+    if (person.role !== WORK_QUEUE_ROLE) throw new BadRequestException('Only a call agent holds calls and chats that can be moved');
+    return person;
+  }
+
+  private async openWorkTaker(from: { id: string; role: string }, toStaffId: string, actor: JwtPayload) {
+    if (from.role !== WORK_QUEUE_ROLE) throw new BadRequestException('Only a call agent holds calls and chats that can be moved');
+    const taker = await assertMoveTarget(this.prisma, from.id, toStaffId);
+    // The parked list (an owner account) sits in no Manager's tree.
+    if (actor.role === 'manager' && !taker.parked) await this.assertInManagerTree(actor, taker.id);
+    return taker;
+  }
+
+  /** Counts only in the audit log: no names of callers and no phone numbers. */
+  private async openWorkWasMoved(fromCode: string, taker: { id: string; code: string }, moved: OpenWorkCounts, actor: JwtPayload): Promise<void> {
+    await this.auditService.log({
+      actorId: actor.sub,
+      action: 'staff.open_work_moved',
+      entityType: 'staff',
+      entityCode: fromCode,
+      after: { movedTo: taker.code, ...moved },
+    });
+    if (totalOpenWork(moved) > 0) this.live?.publish(taker.id, 'work_assigned', { kind: 'handover' });
   }
 
   /**

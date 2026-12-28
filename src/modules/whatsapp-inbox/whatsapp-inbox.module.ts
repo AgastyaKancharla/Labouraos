@@ -19,6 +19,7 @@ import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
 import { WhatsAppEventsService } from './whatsapp-events.service';
 import { WhatsAppBotService } from './whatsapp-bot.service';
+import { SalesBotHook } from './sales-bot.hook';
 import { WhatsAppInboxController } from './whatsapp-inbox.controller';
 import { InboxBoardController } from './inbox-board.controller';
 import { InboxBoardService } from './inbox-board.service';
@@ -39,7 +40,7 @@ import { WHATSAPP_MEDIA_STORAGE, whatsappMediaStorageFactory } from './whatsapp-
 @Module({
   imports: [PrismaModule, AuditModule, WhatsAppModule, MessageModule, NotificationModule, ReportingScopeModule, ConsentModule, TelephonyModule, PricingModule, AttendanceModule, ContactOutcomeModule, PaymentModule, FirstHireModule],
   controllers: [WhatsAppWebhookController, WhatsAppInboxController, InboxBoardController, CallTabController, WhatsAppQuickRepliesController, WhatsAppLabelsController, WhatsAppMediaController],
-  providers: [WhatsAppInboxClock, InboxBoardService, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService, CallTabService, WhatsAppQuickRepliesService, WhatsAppMediaSendService, { provide: WHATSAPP_MEDIA_STORAGE, useFactory: whatsappMediaStorageFactory }],
-  exports: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService],
+  providers: [WhatsAppInboxClock, InboxBoardService, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, SalesBotHook, LeadCallService, CallTabService, WhatsAppQuickRepliesService, WhatsAppMediaSendService, { provide: WHATSAPP_MEDIA_STORAGE, useFactory: whatsappMediaStorageFactory }],
+  exports: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, SalesBotHook, LeadCallService],
 })
 export class WhatsAppInboxModule {}
