@@ -8,6 +8,7 @@ import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { minutesText, useRefreshTodayBoard, type ActRow, type TodayBoard } from './todayBoard';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * "Act now" on the Team Lead's Today page (Team Lead redesign, owner 21 Dec 2026): one list, the latest red first,
@@ -36,7 +37,7 @@ function GiveTo({ row, agents, url, done }: { row: ActRow; agents: TodayBoard['g
   if (others.length === 0) return null;
   return (
     <span className="tl-give">
-      <select aria-label={`Give to (${row.title})`} value={staffId} onChange={(e) => setStaffId(e.target.value)}>
+      <SearchSelect aria-label={`Give to (${row.title})`} value={staffId} onChange={(e) => setStaffId(e.target.value)}>
         <option value="">Give to…</option>
         {others.map((a) => (
           <option key={a.id} value={a.id}>
@@ -44,7 +45,7 @@ function GiveTo({ row, agents, url, done }: { row: ActRow; agents: TodayBoard['g
             {a.loggedIn ? '' : ' (not logged in)'}
           </option>
         ))}
-      </select>
+      </SearchSelect>
       {staffId && (
         <Button size="compact" variant="primary" loading={give.isPending} onClick={() => give.mutate()}>
           Give

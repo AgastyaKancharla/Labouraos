@@ -10,6 +10,8 @@ import { usePortal } from '../../../portals/PortalContext';
 import { useAuth } from '../../../auth/AuthProvider';
 import { escapeHtml, htmlTable, printDocument } from '../../ceo/_kit/kit';
 import './lists.css';
+import { FindList } from '../../../components/fields/FindList';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** Who is looking. Rupee figures are drawn for the CEO only; downloads for the CEO (and a Manager, without money). */
 export function useViewer() {
@@ -92,17 +94,21 @@ export function MultiFilter({ label, any = 'All', options, value, onChange }: { 
         {label}: <em>{value.length === 0 ? any : value.length === 1 ? (picked[0] ?? value[0]) : `${value.length} chosen`}</em> ▾
       </summary>
       <div className="dd" role="group" aria-label={label}>
-        {options.map((o, i) => (
-          <div key={o.value}>
-            {o.group && o.group !== options[i - 1]?.group && <div className="h">{o.group}</div>}
-            <label>
-              <span>
-                <input type="checkbox" checked={value.includes(o.value)} onChange={() => onChange(value.includes(o.value) ? value.filter((v) => v !== o.value) : [...value, o.value])} /> {o.label}
-              </span>
-              {o.count !== undefined && <span className="s">{o.count}</span>}
-            </label>
-          </div>
-        ))}
+        <FindList items={options} text={(o) => o.label} name={label}>
+          {(shown) =>
+            shown.map((o, i) => (
+              <div key={o.value}>
+                {o.group && o.group !== shown[i - 1]?.group && <div className="h">{o.group}</div>}
+                <label>
+                  <span>
+                    <input type="checkbox" checked={value.includes(o.value)} onChange={() => onChange(value.includes(o.value) ? value.filter((v) => v !== o.value) : [...value, o.value])} /> {o.label}
+                  </span>
+                  {o.count !== undefined && <span className="s">{o.count}</span>}
+                </label>
+              </div>
+            ))
+          }
+        </FindList>
         {options.length === 0 && <span className="s">Nothing to choose yet</span>}
       </div>
     </details>
@@ -113,13 +119,13 @@ export function SortSelect({ value, onChange, options }: { value: string; onChan
   return (
     <label className="sort">
       Sort
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <SearchSelect value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(([v, l]) => (
           <option key={v} value={v}>
             {l}
           </option>
         ))}
-      </select>
+      </SearchSelect>
     </label>
   );
 }

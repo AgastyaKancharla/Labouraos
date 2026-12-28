@@ -22,6 +22,7 @@ import {
   StageCell,
   minutesText,
 } from '../../shared/appSignups';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 interface CeoSignups extends SignupCounts {
   byArea: Array<{ area: string; started: number; finished: number }>;
@@ -125,30 +126,30 @@ export function TeamFollowUp() {
         flush
         aside={
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <SearchSelect aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="">Every kind</option>
               {SIGNUP_KINDS.map((k) => (
                 <option key={k} value={k}>
                   {KIND_LABEL[k]}
                 </option>
               ))}
-            </select>
-            <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
+            </SearchSelect>
+            <SearchSelect aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
               <option value="">Every stage</option>
               {STAGES.map((st) => (
                 <option key={st} value={st}>
                   {st === 'done' ? 'Done' : `Stage ${st}`}
                 </option>
               ))}
-            </select>
-            <select aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+            </SearchSelect>
+            <SearchSelect aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
               <option value="">Every outcome</option>
               {Object.entries(OUTCOME_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </div>
         }
       >

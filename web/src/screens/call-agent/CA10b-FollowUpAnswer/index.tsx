@@ -19,6 +19,7 @@ import { useCallActions } from '../_lib/useCallActions';
 import { useLiveCall } from '../_lib/useLiveCall';
 import { CallTestButtons } from '../_lib/CallTestButtons';
 import { InterviewChangeButtons } from '../../../interviews/InterviewChange';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Follow-up answer — design CA10b-FollowUpAnswer. The live call is the
@@ -206,7 +207,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
             <>
               <div className="fld">
                 <label htmlFor="ca-fua-business">{t('ca.fua.which')}</label>
-                <select id="ca-fua-business" value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
+                <SearchSelect id="ca-fua-business" value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
                   {task.introducedBusinesses.map((b) => (
                     <option key={b.businessId} value={b.businessId}>
                       {b.result === 'not_selected' && b.resultAt
@@ -214,7 +215,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
                         : b.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </div>
               {chosen && !chosen.feePaid && <div className="warn">{t('ca.fua.bypass', { business: chosen.name, name: task.name.split(/\s+/)[0] ?? task.name })}</div>}
             </>

@@ -15,6 +15,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { mayMakeJoinerRole } from '../_kit/joiners';
 import { CALL_TRACK_NAME, HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGES_NEEDING_REASON, STAGE_NAME, mobileDigits, pickableMoves, type HrCandidateRow, type HrOpeningRow, type HrPhoneMatch } from '../_kit/hiring';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * HR-Candidates (HR wave 4) on GET /hr/hiring/candidates: the pipeline list with the next move of each person.
@@ -124,14 +125,14 @@ export default function HrCandidates() {
       cell: (r) =>
         r.stage === 'offer_accepted' || pickableMoves(r.stage).length ? (
           <>
-          <select aria-label={`Move ${r.name}`} value="" disabled={move.isPending} onChange={(e) => e.target.value && askMove(r, e.target.value)}>
+          <SearchSelect aria-label={`Move ${r.name}`} value="" disabled={move.isPending} onChange={(e) => e.target.value && askMove(r, e.target.value)}>
             <option value="">Change…</option>
             {pickableMoves(r.stage).map((s) => (
               <option key={s} value={s}>
                 {STAGE_NAME[s]}
               </option>
             ))}
-          </select>
+          </SearchSelect>
           {r.stage === 'offer_accepted' ? <div>{loginHint(r)}</div> : null}
           </>
         ) : null,

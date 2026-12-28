@@ -5,6 +5,7 @@ import { api } from '../../../../lib/api/client';
 import { isApiError } from '../../../../lib/api/errors';
 import { parseRupeesToPaise } from '../../../../lib/format/money';
 import { useSaveDetails, type JobSeekerDetailsPatch, type JobSeekerProfile } from './api';
+import { SearchSelect } from '../../../../components/fields/SearchSelect';
 
 const SHIFTS = ['day', 'night', 'rotational', 'any'];
 const JOB_TYPES = ['full_time', 'part_time', 'live_in'];
@@ -103,12 +104,12 @@ export function EditColumns({ profile, onClose }: { profile: JobSeekerProfile; o
     <input className="in" value={f[key]} onChange={(e) => set(key, e.target.value)} {...extra} />
   );
   const select = (value: string, onChange: (v: string) => void, choices: string[], label: (v: string) => string = words, extra: Record<string, unknown> = {}) => (
-    <select className="in" value={value} onChange={(e) => onChange(e.target.value)} {...extra}>
+    <SearchSelect className="in" value={value} onChange={(e) => onChange(e.target.value)} {...extra}>
       <option value="">—</option>
       {choices.map((c) => (
         <option key={c} value={c}>{label(c)}</option>
       ))}
-    </select>
+    </SearchSelect>
   );
   const submit = () => {
     setError(null);

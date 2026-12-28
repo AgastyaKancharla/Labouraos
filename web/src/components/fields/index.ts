@@ -1,5 +1,7 @@
 export { FieldShell } from './Field';
 export { TextField, SelectField, type SelectOption } from './TextField';
+export { SearchSelect } from './SearchSelect';
+export { FindList } from './FindList';
 export { DateField } from './DateField';
 export { MobileField } from './MobileField';
 export { PincodeField } from './PincodeField';

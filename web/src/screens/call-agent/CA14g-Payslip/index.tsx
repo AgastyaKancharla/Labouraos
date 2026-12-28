@@ -9,6 +9,7 @@ import { usePortal } from '../../../portals/PortalContext';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { PayslipCard, type Payslip } from './PayslipCard';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 interface MonthList {
   months: { month: string; label: string; paidOn: string | null }[];
@@ -42,13 +43,13 @@ export default function MyPayslips() {
   });
   const actions = months.length ? (
     <span className="lb-payslip-bar">
-      <select aria-label={t('payslip.month')} value={month} onChange={(e) => setMonth(e.target.value)}>
+      <SearchSelect aria-label={t('payslip.month')} value={month} onChange={(e) => setMonth(e.target.value)}>
         {months.map((m) => (
           <option key={m.month} value={m.month}>
             {m.label}
           </option>
         ))}
-      </select>
+      </SearchSelect>
       <Button variant="primary" onClick={() => window.print()} disabled={!slip.data}>
         {t('payslip.download')}
       </Button>

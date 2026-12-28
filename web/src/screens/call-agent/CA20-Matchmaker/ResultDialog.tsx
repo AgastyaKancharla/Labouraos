@@ -5,6 +5,7 @@ import { useToast } from '../../../components/Toast';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { useRecordResult, useSendResultCode, type StaffResultInput, type WaitingResultRow } from './api';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** The fixed reasons (same list the owner page offers). */
 export const NOT_SELECTED_REASONS = ['skills', 'experience', 'communication', 'salary_expectation', 'not_suitable', 'other'] as const;
@@ -110,12 +111,12 @@ function Form({ row, onClose }: { row: WaitingResultRow; onClose: () => void }) 
         {decision === 'not_selected' && (
           <label className="lbl">
             {t('mm.result.reason')}
-            <select className="inp" value={reason} onChange={(e) => changed(setReason)(e.target.value)}>
+            <SearchSelect className="inp" value={reason} onChange={(e) => changed(setReason)(e.target.value)}>
               <option value="" />
               {NOT_SELECTED_REASONS.map((r) => (
                 <option key={r} value={r}>{t(`mm.result.reason.${r}` as MessageKey)}</option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
         )}
         {decision !== '' && (

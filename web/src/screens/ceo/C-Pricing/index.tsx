@@ -16,6 +16,7 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../_kit/actions';
 import { PricingTabs } from '../_kit/tabs';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Pricing & policy — design C-Pricing.dc.html. Every number the software runs
@@ -296,11 +297,11 @@ function ChangeRule({ rule, policy, onPick, onClose }: { rule: Rule; policy: Pol
     >
       <label className="field">
         Rule
-        <select value={rule.name} onChange={(e) => onPick(RULES.find((r) => r.name === e.target.value) ?? rule)}>
+        <SearchSelect value={rule.name} onChange={(e) => onPick(RULES.find((r) => r.name === e.target.value) ?? rule)}>
           {RULES.map((r) => (
             <option key={r.name}>{r.name}</option>
           ))}
-        </select>
+        </SearchSelect>
       </label>
       <p className="ceo-sub">Now: {rule.show(policy)}</p>
       {rule.fields.map((f) =>

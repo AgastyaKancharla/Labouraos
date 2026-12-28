@@ -18,6 +18,7 @@ import type { WorkMark, WorkTries, WorkVacancy } from '../../shared/VacancyWorkC
 import { CLOSERS } from '../../shared/VacancyWorkCard/VacancyWorkCard';
 import { useAuth } from '../../../auth/AuthProvider';
 import { cleanFit, FitLine, Grouped, NobodyYet, type Distance, type Fit, type MatchGroup } from './fitBits';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Today's matches (owner, 20 Dec 2026): for every Ready job in the viewer's scope, the people who fit it, paid or not,
@@ -100,11 +101,11 @@ export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; t
         <span className="mt-today__tools">
           <label className="mt-check">
             Show
-            <select aria-label="People per job" value={perJob} onChange={(e) => setPerJob(Number(e.target.value))}>
+            <SearchSelect aria-label="People per job" value={perJob} onChange={(e) => setPerJob(Number(e.target.value))}>
               {[3, 5, 10].map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
-            </select>
+            </SearchSelect>
             per job
           </label>
           <button type="button" className="btn bs" onClick={() => void q.refetch()} disabled={q.isFetching} aria-label="Refresh Today's matches">⟳</button>

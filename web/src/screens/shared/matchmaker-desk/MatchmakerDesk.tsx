@@ -19,6 +19,7 @@ import { InterviewsBox } from './InterviewsBox';
 import { readPlace, writePlace, type DeskPlace } from './match-call';
 import { useDeskRole } from './parts';
 import './desk.css';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 type Period = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
 const PERIODS: ReadonlyArray<[Period, string]> = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom']];
@@ -39,10 +40,10 @@ export function periodDays(period: Period, now: Date, custom: { from: string; to
 
 function Select({ label, value, onChange, options, empty = label }: { label: string; value: string; onChange: (v: string) => void; options: ReadonlyArray<readonly [string, string]>; empty?: string }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+    <SearchSelect aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{empty}</option>
       {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-    </select>
+    </SearchSelect>
   );
 }
 
@@ -167,11 +168,11 @@ export function MatchmakerDesk() {
         <Select label="First-hire fee" value={f.paid499} onChange={(v) => set('paid499', v as Filters['paid499'])} options={[['yes', 'Paid'], ['no', 'Not paid']]} />
         <Select label="Called?" value={f.called} onChange={(v) => set('called', v as Filters['called'])} options={[['call_back_due', 'Call back due'], ['never_called', 'Never called'], ['tried', 'No answer'], ['called', 'Spoken to']]} />
         <Select label="Hits" value={f.hits} onChange={(v) => set('hits', v as Filters['hits'])} options={[['yes', 'With a hit'], ['no', 'No hit']]} />
-        <select aria-label="Sort" value={f.sort} onChange={(e) => set('sort', e.target.value as Filters['sort'])}>
+        <SearchSelect aria-label="Sort" value={f.sort} onChange={(e) => set('sort', e.target.value as Filters['sort'])}>
           <option value="best">Sort: Best match first</option>
           <option value="nearest">Sort: Nearest first</option>
           <option value="newest">Sort: Newest first</option>
-        </select>
+        </SearchSelect>
         <button type="button" className="linkbtn" onClick={() => { setF(NO_FILTERS); if (tab === 'owners') showAllOwners(true); }}>Clear all</button>
       </div>
 
