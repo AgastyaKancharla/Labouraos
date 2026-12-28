@@ -712,7 +712,7 @@ export class CallService {
 
     if (
       subjectType === 'job_seeker' &&
-      ['offer', 'follow_up', 'interview_result', 'joining_confirmation'].includes(purpose)
+      ['offer', 'follow_up', 'interview_result', 'joining_confirmation', 'match_call'].includes(purpose)
     ) {
       const hasJobMatchingConsent = await this.consentService.hasConsent(
         'job_seeker',
@@ -858,7 +858,7 @@ export class CallService {
   async recordOutcome(
     actor: CallActor,
     id: string,
-    input: { agentOutcome?: string; reason?: string; callbackAt?: string; outcome?: string; reasons?: string[]; note?: string; followUpAt?: string; month?: string },
+    input: { agentOutcome?: string; reason?: string; callbackAt?: string; outcome?: string; reasons?: string[]; note?: string; followUpAt?: string; month?: string; days?: number },
   ) {
     const now = this.clock.now();
     let valid: ValidOutcome | null = null;
