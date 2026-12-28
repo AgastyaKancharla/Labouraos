@@ -33,14 +33,17 @@ export class CeoHomeAgentsController {
   @RequireRoles('ceo')
   async get(@Query('from') from?: string, @Query('to') to?: string) {
     const { days, facts, liveRingsSince } = await this.agents(from, to);
-    const rows = facts.map(agentRow);
+    // A switched-off login has no row, but the Total (and the list behind it) keeps what they did in these days.
+    const everyone = facts.map(agentRow);
+    const rows = everyone.filter((_, i) => !facts[i].off);
     return {
       ...days,
       loggedIn: rows.filter((r) => r.loggedIn).length,
       worked: rows.filter((r) => r.worked).length,
       liveRingsSince,
       rows,
-      total: agentsTotal(rows),
+      total: agentsTotal(everyone),
+      switchedOff: facts.filter((f) => f.off).map((f) => f.name),
     };
   }
 

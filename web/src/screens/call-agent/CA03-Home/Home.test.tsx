@@ -1,3 +1,5 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LIVE_REFRESH } from '../../../lib/liveRefresh';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -164,5 +166,24 @@ describe('Call agent Home (CA03)', () => {
     fail = false;
     await userEvent.click(retry);
     await waitFor(() => expect(screen.queryByRole('button', { name: /try again/i })).toBeNull());
+  });
+});
+
+describe('Call agent Home work list', () => {
+  it('is built to ask again every 30 seconds and on coming back to the tab', () => {
+    expect(LIVE_REFRESH).toEqual({ refetchInterval: 30_000, refetchOnWindowFocus: 'always' });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    signInAs('call_agent');
+    mockApi(all());
+    renderScreen(
+      <QueryClientProvider client={client}>
+        <Home />
+      </QueryClientProvider>,
+      path,
+    );
+    for (const queryKey of [['call-work', 'home'], ['call-work', 'home-extra'], ['app-chats', 'waiting'], ['profile-stuck']]) {
+      const query = client.getQueryCache().find({ queryKey, exact: false });
+      expect(query?.observers[0].options, queryKey.join('/')).toMatchObject(LIVE_REFRESH);
+    }
   });
 });

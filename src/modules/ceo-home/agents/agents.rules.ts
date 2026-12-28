@@ -35,6 +35,10 @@ export interface AgentFacts {
   code: string;
   name: string;
   active: boolean;
+  /** Login not set up yet (pending_invite): listed like an active agent. */
+  pending?: boolean;
+  /** Login switched off: no row of their own; what they did in the days stays in the Total. */
+  off?: boolean;
   loggedIn: boolean;
   /** Calls made, calls to her picked up and replies typed in the days (registrations are counted from the lists). */
   callsMade: number;
@@ -97,13 +101,13 @@ export function agentRow(f: AgentFacts): AgentRow {
   };
 }
 
-/** Active agents, and anyone else with something in these days; by name. */
+/** Who counts: active and not-yet-signed-in agents, and anyone else with something in these days (their work is in the Total); by name. */
 export function agentsToShow(facts: readonly AgentFacts[]): AgentFacts[] {
   const busy = (f: AgentFacts) => {
     const row = agentRow(f);
     return f.loggedIn || f.callsMade + f.typedReplies + (row.live.rang ?? 0) + row.live.picked + row.registered.jobSeekers + row.registered.businesses + row.paymentsTaken.jobSeekers + row.paymentsTaken.businesses + row.chats.given > 0;
   };
-  return facts.filter((f) => f.active || busy(f)).sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
+  return facts.filter((f) => f.active || f.pending || busy(f)).sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
 }
 
 export function agentsTotal(rows: readonly AgentRow[]): AgentNumbers {
