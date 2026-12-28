@@ -5,6 +5,7 @@ import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { NOW } from '../_lib/fixtures';
 import type { MatchmakerLists } from './api';
 import Matchmaker from './index';
+import { businessLinks, off } from '../../shared/PayLinks/testData';
 
 const path = { portal: 'call-agent' as const, path: '/call-agent/matchmaker', now: NOW };
 
@@ -64,11 +65,16 @@ describe('Matchmaker console (CA20, 12 Dec 2026)', () => {
   });
 
   it('resends the payment link on an unpaid row', async () => {
-    const api = mockApi({ 'GET /call-work/matchmaker': lists(), 'POST /placements/p1/resend-payment': { paymentId: 'x', sentBy: 'whatsapp' } });
+    const api = mockApi({
+      'GET /call-work/matchmaker': lists(),
+      'GET /businesses/BZ-2/pay-links': businessLinks({ agreement: off, firstHire: off, guaranteeUpgrade: null }),
+      'POST /placements/p1/resend-payment': { paymentId: 'x', sentBy: 'whatsapp' },
+    });
     signInAs('call_agent');
     renderScreen(<Matchmaker />, path);
     const fee = await screen.findByTestId('mm-fee');
-    await userEvent.click(within(fee).getByRole('button', { name: /WhatsApp/i }));
+    await userEvent.click(within(fee).getByTestId('mm-open-PL-1'));
+    await userEvent.click(within(await within(fee).findByTestId('pay-link-atSelection-PL-1')).getByRole('button', { name: /WhatsApp/i }));
     await waitFor(() => expect(api.calls('POST /placements/p1/resend-payment')).toHaveLength(1));
     expect(api.calls('POST /placements/p1/resend-payment')[0]!.body).toEqual({ channel: 'whatsapp' });
   });

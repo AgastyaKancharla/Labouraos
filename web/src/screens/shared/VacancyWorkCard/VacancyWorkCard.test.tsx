@@ -1,7 +1,9 @@
+import userEvent from '@testing-library/user-event';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { VacancyWorkCard } from './VacancyWorkCard';
+import { businessLinks, off } from '../PayLinks/testData';
 
 const pay = (words: string, over: Record<string, unknown> = {}) => ({
   paid: true, paidCount: 1, vacancyCount: 1, paidVacancies: 1, notPaidVacancies: 0,
@@ -66,17 +68,21 @@ describe('Vacancy work card (owner, 26 Dec 2026)', () => {
   });
 
   it('the payment link buttons only show to a call agent when the business has not paid', async () => {
-    mockApi({ 'GET /matches/vacancies/v1/job-seekers': answer({ vacancy: vacancy({ businessPayment: pay('Not paid yet', { paid: false, paidCount: 0, paidVacancies: 0, notPaidVacancies: 1 }) }) }) });
+    const unpaid = answer({ vacancy: vacancy({ businessPayment: pay('Not paid yet', { paid: false, paidCount: 0, paidVacancies: 0, notPaidVacancies: 1 }) }) });
+    const bizId = (unpaid as { vacancy: { business: { id: string } } }).vacancy.business.id;
+    mockApi({ 'GET /matches/vacancies/v1/job-seekers': unpaid, [`GET /businesses/${bizId}/pay-links`]: businessLinks({ agreement: off, atSelection: [], guaranteeUpgrade: null }) });
     mount();
-    expect(await screen.findByTestId('wc-payment-copy')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send by SMS' })).toBeInTheDocument();
+    await userEvent.setup().click(await screen.findByTestId('wc-payment-open'));
+    const row = await screen.findByTestId('pay-link-firstHire');
+    expect(await within(row).findByRole('button', { name: 'Send by SMS' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
   });
 
   it('no payment link for a business that paid, and none for a Team Lead', async () => {
     mockApi(route);
     mount();
     await screen.findByTestId('work-header');
-    expect(screen.queryByTestId('wc-payment-copy')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wc-payment-open')).not.toBeInTheDocument();
   });
 
   it('a Team Lead or the CEO can close the vacancy with a reason; no Call and no payment link', async () => {
@@ -84,7 +90,7 @@ describe('Vacancy work card (owner, 26 Dec 2026)', () => {
     mount('ceo', 'ceo');
     expect(await screen.findByRole('button', { name: 'Close vacancy' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '☎ Call owner' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('wc-payment-copy')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wc-payment-open')).not.toBeInTheDocument();
   });
 
   it('each person has the distance big, what he wants beside the job pay, languages, tries and another live interview', async () => {

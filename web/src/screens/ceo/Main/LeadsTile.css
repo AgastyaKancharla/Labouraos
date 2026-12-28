@@ -1,4 +1,4 @@
-/* "Needs us now" strip and the "Leads" tile on the CEO's Home (27 Dec 2026). Phone first: one column, big text. */
+/* "Needs us now" strip on the CEO's Home (27 Dec 2026). */
 .ceo-needs { display: grid; gap: 6px; padding: 14px; border: 2px solid var(--bad, #b42318); border-radius: 14px; background: var(--bad-soft, #fdecec); color: var(--bad-ink, #5c1510); }
 .ceo-needs__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .ceo-needs__title { font-size: 0.9rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--bad-ink, #8a1c14); }
@@ -7,23 +7,3 @@
 .ceo-needs__sum a { color: inherit; }
 .ceo-needs__note { margin: 0; font-size: 0.82rem; }
 
-.ceo-leads { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line, #dde3ea); border-radius: 14px; background: var(--surface, #fff); }
-.ceo-leads__label { font-size: 0.9rem; font-weight: 700; color: var(--muted, #5b6675); }
-.ceo-leads__big { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.ceo-leads__big .num-l { color: var(--text); text-decoration: none; font-variant-numeric: tabular-nums; }
-.ceo-leads__answered { font-size: 0.9rem; color: var(--muted, #5b6675); }
-.ceo-leads__answered a, .ceo-leads__before a { color: inherit; }
-.ceo-leads__before { margin: 0; font-size: 0.85rem; color: var(--muted, #5b6675); }
-.ceo-leads__lines { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line, #dde3ea); }
-.ceo-leads__row a { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line, #dde3ea); color: var(--text); text-decoration: none; font-size: 1.05rem; }
-.ceo-leads__row a:hover { color: var(--royal); }
-.ceo-leads__row strong { font-variant-numeric: tabular-nums; }
-.ceo-leads__row--sub a { padding-left: 16px; font-size: 0.92rem; }
-.ceo-leads__row--warn a { color: var(--bad-ink, #8a1c14); }
-.ceo-leads__check { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--royal-soft, #eaf1ff); font-size: 0.92rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ceo-leads__funnel { display: grid; gap: 6px; }
-.ceo-leads__funnel-title { font-size: 0.85rem; font-weight: 700; color: var(--muted, #5b6675); }
-.ceo-leads__funnel ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ceo-leads__funnel li + li::before { content: '→'; margin-right: 6px; color: var(--muted, #5b6675); }
-.ceo-leads__funnel a { display: inline-block; padding: 6px 10px; border-radius: 999px; background: var(--line, #eef2f9); color: var(--text); font-size: 0.82rem; text-decoration: none; }
-.ceo-leads__detail { justify-self: start; }

@@ -1,13 +1,27 @@
 /**
- * Owner, 22 Dec 2026: a job seeker on the call-centre link first pays Rs 99 (the Rs 499 is Rs 99 now and the rest later).
- * The "Rs 99 payment link" is the payment link with this amount on it; the Rs 499 payment link is unchanged.
+ * Owner, 22 Dec 2026: a job seeker on the call-centre link first pays the first part of the registration fee (₹99) and the
+ * rest later. A registration link that asks for money carries what it asks: `payKind` and `amountPaise`, frozen when it was
+ * sent (PricingPolicy.firstPaymentPaise / activationFeePaise). Links sent before 28 Dec 2026 carry `firstPaymentPaise` only.
  */
-export const FIRST_PAYMENT_PAISE = 9900;
+export type LinkPayKind = 'first' | 'full';
 
-/** The Rs 99 amount a link carries, or null for every other link. */
+type LinkMoney = { payKind?: unknown; amountPaise?: unknown; firstPaymentPaise?: unknown; registrationOnly?: unknown };
+
+const fields = (metadata: unknown): LinkMoney => (metadata && typeof metadata === 'object' ? (metadata as LinkMoney) : {});
+const paise = (value: unknown): number | null => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null);
+
+/** The first-payment amount a link carries, or null for every other link. */
 export function firstPaymentPaiseOf(metadata: unknown): number | null {
-  const value = metadata && typeof metadata === 'object' ? (metadata as { firstPaymentPaise?: unknown }).firstPaymentPaise : undefined;
-  return value === FIRST_PAYMENT_PAISE ? FIRST_PAYMENT_PAISE : null;
+  const m = fields(metadata);
+  if (m.payKind === 'first') return paise(m.amountPaise);
+  if (m.payKind === 'full') return null;
+  return paise(m.firstPaymentPaise);
+}
+
+/** What this link asks to be paid, or undefined for a link with no frozen amount (the current fee is asked). */
+export function linkAmountPaiseOf(metadata: unknown): number | undefined {
+  const m = fields(metadata);
+  return (m.payKind === 'full' ? paise(m.amountPaise) : firstPaymentPaiseOf(metadata)) ?? undefined;
 }
 
 /**

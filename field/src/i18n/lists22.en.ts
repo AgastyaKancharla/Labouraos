@@ -75,7 +75,7 @@ export const lists22En = {
   // Job seekers: the one button
   'lists.js.action.registration_link': 'Resend link',
   'lists.js.action.sendLink': 'Send link',
-  'lists.js.action.payment_link': 'Send payment link',
+  'lists.js.action.payment_link': 'Send ₹499 full payment',
   'lists.js.action.terms_link': 'Send terms link',
   'lists.js.action.scan_aadhaar': 'Scan Aadhaar QR',
   'lists.js.action.book_interview': 'Book interview',

@@ -1,0 +1,55 @@
+/* CEO Home sections 4 and 5 (design: Main.dc.html). The shared pieces (tiles, rows, scroll box, check line) are in home.css. */
+.hm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.hm-chip { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: #3b4a68; background: #fff; border: 1px solid #e3e9f3; border-radius: 999px; padding: 5px 11px; }
+.hm-chip i { width: 10px; height: 10px; border-radius: 3px; }
+.hm-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hm-search { border: 1px solid #d5dfef; border-radius: 10px; padding: 8px 11px; font-size: 12.5px; min-width: 210px; }
+.hm-drop { position: relative; }
+.hm-btn { border: 1px solid #d5dfef; background: #fff; color: #0f1d3a; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.hm-btn--on { background: #eaf1ff; border-color: #0b4fbf; color: #0b4fbf; }
+.hm-btn--sort { background: #0f7a3f; border-color: #0f7a3f; color: #fff; }
+.hm-panel { position: absolute; top: 40px; left: 0; z-index: 20; width: 300px; max-height: 320px; overflow: auto; background: #fff; border: 1px solid #d5dfef; border-radius: 12px; box-shadow: 0 14px 34px rgba(15, 29, 58, 0.16); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.hm-panel--right { left: auto; right: 0; width: 230px; }
+.hm-opt { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; padding: 6px; border-radius: 8px; cursor: pointer; text-align: left; background: none; border: 0; color: #0f1d3a; }
+.hm-opt b { margin-left: auto; font-weight: 800; }
+.hm-opt small { display: block; color: #5b6884; font-size: 11px; }
+.hm-opt--zero { color: #9aa6bd; }
+.hm-opt--pin { background: #fef2f2; color: #991b1b; font-weight: 800; }
+.hm-opt--city { padding-left: 24px; }
+.hm-grp { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #5b6884; margin-top: 8px; }
+.hm-count { font-size: 12.5px; font-weight: 700; color: #0f1d3a; }
+.hm-count span { font-weight: 500; color: #5b6884; }
+.hm-x { border: 1px solid #0b4fbf; background: #eaf1ff; color: #0b4fbf; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.hm-table { width: 100%; min-width: 1300px; border-collapse: collapse; font-size: 12.5px; }
+.hm-table--seekers { min-width: 1200px; }
+.hm-table th { position: sticky; top: 0; z-index: 1; background: #f6f8fc; color: #5b6884; font-size: 11px; font-weight: 800; text-transform: uppercase; text-align: left; padding: 9px 8px; }
+.hm-table td { padding: 9px 8px; vertical-align: top; border-top: 1px solid #eef2f8; }
+.hm-table td.hm-stripe { width: 6px; padding: 0; }
+.hm-biz { background: #f8fafd; }
+.hm-biz td { border-top: 2px solid #dfe6f1; }
+.hm-paidrow { background: #f0faf4; }
+.hm-vname { padding-left: 22px; }
+.hm-arrow { color: #9aa6bd; }
+.hm-name { font-weight: 800; font-size: 14px; }
+.hm-table .h-sub { font-size: 11.5px; }
+.hm-pill { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 800; margin-right: 4px; white-space: nowrap; }
+.hm-pill--g { background: #dcfce7; color: #15803d; }
+.hm-pill--r { background: #fee2e2; color: #b91c1c; }
+.hm-pill--n { background: #eef2f8; color: #5b6884; }
+.hm-meter { width: 120px; height: 7px; border-radius: 4px; background: #eef2f8; overflow: hidden; margin-top: 4px; }
+.hm-meter i { display: block; height: 100%; }
+.hm-green { color: #16a34a; }
+.hm-amber { color: #b45309; }
+.hm-red { color: #b91c1c; }
+.hm-blue { color: #1d4ed8; }
+.hm-b { font-weight: 800; }
+.hm-foot td { font-weight: 800; background: #f6f8fc; }
+.hm-note { font-size: 12px; color: #5b6884; }
+.hm-inner { max-height: 120px; overflow: auto; }
+.hm-ico { width: 28px; height: 28px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; margin-right: 8px; vertical-align: middle; }
+.hm-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 900px) { .hm-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hm-step { border: 1px solid; border-radius: 12px; padding: 10px; }
+.hm-step span { font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.hm-step strong { display: block; font-size: 28px; }
+.hm-stop { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; font-weight: 700; }

@@ -17,6 +17,10 @@ export const HOME_COUNTS = {
   leadsBefore: 'Leads of these days who had written or rung before these days. Shown only when it is not 0.',
   leadsFunnel: 'Of these leads, how many have a saved record (Registered), paid their first payment in these days (Paid: job seekers and businesses, counts only), have a meeting saved, were selected, or came to work. A person is counted at each step they reached.',
   needsNow: 'People waiting on us right now, all days, not only these days: a chat waiting for a team member\'s reply, or a missed call not called back. A person in both is counted once.',
+  s1JobSeekers: 'Job seeker records saved in these days, as they stand now. Paid: the first payment is received; the three lines under it count bank-confirmed payments of each kind. Consent link not done: they have not agreed yet. Payment link not paid: they agreed and have not paid, whether they stopped at the terms tick or at the payment. Banned people are on their own line.',
+  s1Businesses: 'Businesses saved in these days, as they stand now. Fee paid: the ₹499 first-hire fee is bank-confirmed. Vacancy confirmed: the owner has confirmed at least one. The fee and the vacancy are two separate splits. Worker joined: a worker came to work. Open vacancies and people needed are for all businesses right now, not only these days.',
+  s1Chats: 'People who wrote to us on WhatsApp in these days. Waiting for our reply: they wrote last and no team member has replied. The list behind the last line shows the waiting chats of all days.',
+  s1Calls: 'Incoming: people who rang us in these days. Answered: we picked up, or we called back. They rang: every missed call, plus the calls our call agents picked up. Outgoing: calls our call agents made, counted in calls, not people.',
   paidJobSeekers: 'Job seekers whose first ₹99 was received in these days.',
   notPaid: 'Leads of these days who have not paid.',
   businessesWithVacancy: 'Different businesses whose owner confirmed at least one vacancy in these days.',
@@ -144,7 +148,7 @@ export const TEAM_COUNTS = {
 export const MONEY_COUNTS = {
   received: 'Every payment received, GST included, in the period.',
   matched: 'Payments that are tied to a job seeker or business record.',
-  bankNotLinked: 'Bank credits Finance has typed in that are not tied to a job seeker or business yet.',
+  bankNotLinked: 'Bank credits Finance has typed in that are not tied to a job seeker or business yet. Money that is probably in Received already (paid outside the app) is told apart.',
   amountMismatch: 'Payments whose amount is not what the record expected.',
   duplicate: 'Payments that came in twice and have to be refunded.',
   refWaiting: 'Refunds waiting for you to approve, and their total.',
@@ -254,4 +258,10 @@ export const OTHER_COUNTS = {
   pdRecordings: 'Call recordings deleted in the last clean-up run.',
   pdLogs: 'Login records deleted in the last clean-up run.',
   pdSkipped: 'Things kept on purpose because of an open claim or dispute.',
+} as const;
+
+/** 28 Dec 2026, each rupee once: the words that split the money in the bank (CEO and Finance only). The rupees come formatted. */
+export const BANK_WORDS = {
+  probably: (amount: string) => `${amount} more is probably already in Money received (paid outside the app): link it.`,
+  split: (total: string, linked: string, outside: string, rest: string) => `In the bank ${total} = linked ${linked} + paid outside, bank line not linked ${outside} + not linked ${rest}.`,
 } as const;

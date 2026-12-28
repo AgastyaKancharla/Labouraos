@@ -95,4 +95,24 @@ describe('Leads (the list behind a number)', () => {
     expect(rows[1]).toHaveTextContent('A call back');
     expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', '/ceo/person/js1');
   });
+
+  it('a section 1 number opens its own list: named by the tile line, one row each, a record opens its page', async () => {
+    const records = [
+      { id: 'js1', name: 'Ravi', phone: '+919000000001', at: '2026-12-22T05:00:00.000Z', what: 'consent', record: { type: 'job_seeker', id: 'js1', code: 'JS-1' } },
+      { id: 'js2', name: null, phone: '+919000000002', at: '2026-12-22T06:00:00.000Z', what: 'consent', record: { type: 'job_seeker', id: 'js2', code: 'JS-2' } },
+    ];
+    const api = mockApi({ 'GET /ceo/scoreboard/contacts': { scope: 'records', box: 'job_seekers', from: '2026-12-01', to: '2026-12-23', count: 2, people: records } });
+    signInAs('ceo');
+    renderScreen(<CeoContacted />, { portal: 'ceo', path: '/ceo/contacted?from=2026-12-01&to=2026-12-23&box=job_seekers&line=consent', route: '/ceo/contacted', now: NOW });
+    const rows = await screen.findAllByTestId('contacted-row');
+    expect(rows).toHaveLength(2);
+    expect(api.calls('GET /ceo/scoreboard/contacts')[0].query.get('box')).toBe('job_seekers');
+    expect(api.calls('GET /ceo/scoreboard/contacts')[0].query.get('line')).toBe('consent');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Job seekers');
+    // the heading's sub line and the table's caption for screen readers
+    expect(screen.getAllByText('Job seekers · Consent link not done').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('contacted-count')).toHaveTextContent('2 in this list');
+    expect(rows[0]).toHaveTextContent('JS-1');
+    expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', '/ceo/person/js1');
+  });
 });

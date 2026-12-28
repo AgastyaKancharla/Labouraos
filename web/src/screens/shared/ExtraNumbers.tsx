@@ -145,6 +145,31 @@ function RelationPicker({ subject, relations, value, onChange }: { subject: Extr
   );
 }
 
+/** "+ save another number" under a link button: the same form as the profile block. */
+export function AddNumberButton({ subjectType, subjectId, label, onSaved }: { subjectType: ExtraNumberSubject; subjectId: string; label: string; onSaved: () => void }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const saved = useExtraNumbers(subjectType, subjectId, open);
+  return (
+    <>
+      <button type="button" className="lb-send__sms" onClick={() => setOpen(true)}>{label}</button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Add an extra number">
+        <NumberForm
+          subject={subjectType}
+          relations={saved.data?.relations ?? (subjectType === 'business' ? ['manager', 'partner', 'staff', 'other'] : ['family', 'friend', 'other'])}
+          submitLabel="Save number"
+          run={(body) => api.post(`${base(subjectType, subjectId)}/extra-numbers`, body)}
+          onDone={() => {
+            setOpen(false);
+            void queryClient.invalidateQueries({ queryKey: extraNumbersKey(subjectType, subjectId) });
+            onSaved();
+          }}
+        />
+      </Modal>
+    </>
+  );
+}
+
 /**
  * The "Extra numbers" block on a business or job seeker profile: each number with who it is, a Call button (a normal
  * recorded call through the calling system to THAT saved number, against the same record), Edit and Remove, and
@@ -269,8 +294,8 @@ interface SendAnswer {
 }
 
 /**
- * "Send to another number": the same link as the button beside it, ONCE, to one of the saved extra numbers or a typed
- * number ("also save as an extra number" tick). The record's own number and WhatsApp number do not change, and the link
+ * "Send to another number": the same link as the button beside it, ONCE, to one of the SAVED extra numbers (owner, 28 Dec
+ * 2026: never a typed one). The record's own number and WhatsApp number do not change, and the link
  * he already has keeps working; later links and messages still go to the usual number.
  */
 export function SendToOtherNumberButton({
@@ -301,8 +326,6 @@ export function SendToOtherNumberButton({
   );
 }
 
-const NEW = '__new__';
-
 /** his / her / their, and the words that go with it. */
 export type Possessive = 'his' | 'her' | 'their';
 const WHO: Record<Possessive, { cap: string; subject: string; has: string }> = {
@@ -326,37 +349,25 @@ export function SendToOtherNumberDialog({
   onSent?: () => void;
   pronoun?: Possessive;
 }) {
-  const queryClient = useQueryClient();
   const saved = useExtraNumbers(subjectType, subjectId);
   const numbers = saved.data?.numbers ?? [];
-  const relations = saved.data?.relations ?? (subjectType === 'business' ? ['manager', 'partner', 'staff', 'other'] : ['family', 'friend', 'other']);
-  const full = numbers.length >= (saved.data?.max ?? 3);
   const [choice, setChoice] = useState<string>('');
-  const pick = choice || (numbers[0]?.id ?? NEW);
-  const [phone, setPhone] = useState('');
-  const [save, setSave] = useState(false);
-  const [name, setName] = useState('');
-  const [relation, setRelation] = useState('');
+  const pick = choice || (numbers[0]?.id ?? '');
   const [channel, setChannel] = useState<'whatsapp' | 'sms'>('whatsapp');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<SendAnswer | null>(null);
   const what = PURPOSE_LABEL[purpose];
   const chosen = numbers.find((n) => n.id === pick);
-  const target = chosen ? chosen.phone : isValidMobile(phone) ? `${phone.slice(0, 5)} ${phone.slice(5)}` : null;
-  const saveReady = !save || (name.trim().length > 0 && relation !== '');
-  const ready = Boolean(target) && saveReady;
+  const target = chosen?.phone ?? null;
+  const ready = Boolean(chosen);
 
   const send = async () => {
     setBusy(true);
     setError(null);
     try {
-      const body = chosen
-        ? { purpose, extraNumberId: chosen.id, channel }
-        : { purpose, phone, channel, ...(save ? { save: { name: name.trim(), relation } } : {}) };
-      const res = await api.post<SendAnswer>(`${base(subjectType, subjectId)}/send-to-other-number`, body);
+      const res = await api.post<SendAnswer>(`${base(subjectType, subjectId)}/send-to-other-number`, { purpose, extraNumberId: pick, channel });
       setDone(res);
-      if (res.savedAsExtraNumber) void queryClient.invalidateQueries({ queryKey: extraNumbersKey(subjectType, subjectId) });
       onSent?.();
     } catch (e) {
       setError(errorText(e));
@@ -374,7 +385,6 @@ export function SendToOtherNumberDialog({
               {done.sentBy
                 ? `✓ Sent once to ${done.sentToPhone} by ${done.sentBy === 'sms' ? 'SMS' : 'WhatsApp'}.`
                 : 'Nothing went: neither WhatsApp nor SMS took it. Try again or call.'}
-              {done.savedAsExtraNumber ? ' The number is saved as an extra number.' : ''}
             </p>
             {done.codeGoesToMainPhone && <p className="sub">When the link is opened, the code still goes to the usual number.</p>}
             <div><Button variant="primary" onClick={onClose}>Done</Button></div>
@@ -390,26 +400,9 @@ export function SendToOtherNumberDialog({
                   <span>{n.name} · {relationLabel(n.relation)} · {n.phone}</span>
                 </label>
               ))}
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input type="radio" name="other-number" checked={pick === NEW} onChange={() => setChoice(NEW)} />
-                <span>Type a new number</span>
-              </label>
             </fieldset>
-            {pick === NEW && (
-              <>
-                <MobileField label="New number" value={phone} onChange={setPhone} />
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <input type="checkbox" checked={save} disabled={full} onChange={(e) => setSave(e.target.checked)} />
-                  <span>Also save as an extra number{full ? ' (3 saved already)' : ''}</span>
-                </label>
-                {save && (
-                  <>
-                    <TextField label="Whose number (name)" value={name} onChange={setName} maxLength={60} />
-                    <RelationPicker subject={subjectType} relations={relations} value={relation} onChange={setRelation} />
-                  </>
-                )}
-              </>
-            )}
+            {saved.data && numbers.length === 0 && <p className="sub">A link goes only to a number saved on this record. Save the number first.</p>}
+            <AddNumberButton subjectType={subjectType} subjectId={subjectId} label="+ save another number" onSaved={() => undefined} />
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="reg-label">Send by</legend>
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
@@ -427,14 +420,13 @@ export function SendToOtherNumberDialog({
               <Button onClick={onClose}>Cancel</Button>
               <Button variant="primary" onClick={() => void send()} loading={busy} disabled={!ready || busy}>Send {what}</Button>
             </div>
-            {/* 23 Dec 2026: the same link to copy and paste in that person's chat (nothing is sent). */}
-            {subjectType === 'job_seeker' ? (
-              <CopyLinkButton jobSeekerId={subjectId} kind={purpose === 'payment' ? 'first_payment' : 'registration'} testId="send-other-copy" />
-            ) : purpose === 'payment' ? (
-              <CopyLinkButton copyPath={`/businesses/${encodeURIComponent(subjectId)}/first-hire/payment-request/copy`} testId="send-other-copy" />
-            ) : (
-              <CopyLinkButton businessId={subjectId} testId="send-other-copy" />
-            )}
+            {/* The same link to copy (nothing is sent). */}
+            <CopyLinkButton
+              {...(subjectType === 'job_seeker'
+                ? { copyPath: '/consent/links/copy', copyBody: { jobSeekerId: subjectId, kind: purpose === 'payment' ? 'first_payment' : 'registration' } }
+                : { copyPath: `${base(subjectType, subjectId)}/${purpose === 'payment' ? 'first-hire/payment-request' : 'agreement-links'}/copy` })}
+              testId="send-other-copy"
+            />
           </>
         )}
       </div>

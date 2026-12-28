@@ -104,6 +104,7 @@ export class PaymentController {
         paymentCode: payment.code, amountPaise: payment.amount, status: payment.status,
         confirmedAt: payment.confirmedAt, type: payment.type,
         forInterviews: await this.paymentService.paidForInterviews(payment),
+        firstPaymentPrices: await this.pricing.firstPaymentPrices(),
         payerName: payer && 'name' in payer ? payer.name : null,
         payerCode: payer && 'code' in payer ? payer.code : null,
         payerPhoneMasked: payerPhone ? maskPublicPhone(payerPhone) : null,

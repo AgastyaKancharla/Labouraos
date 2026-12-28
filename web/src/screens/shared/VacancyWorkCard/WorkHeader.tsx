@@ -1,9 +1,9 @@
 import { useBusinessCheckRequired } from '../../../lib/api/serverFeatures';
 import { useQueryClient } from '@tanstack/react-query';
-import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
-import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
+import { BusinessPayLinks } from '../PayLinks/BusinessPayLinks';
+import { PayLinksToggle } from '../PayLinks/PayLinkRow';
 import { StartWhatsAppButton } from '../../call-agent/_lib/StartWhatsApp';
 import { useCallActions } from '../../call-agent/_lib/useCallActions';
 import { ContactLines } from '../../call-agent/CA-Matches/ContactLines';
@@ -99,16 +99,10 @@ function OwnerButtons({ v }: { v: WorkVacancy }) {
 /** The existing business payment link: send it, or copy it to paste in the chat. Agents only. */
 function PaymentLinkButtons({ businessId }: { businessId: string }) {
   const qc = useQueryClient();
+  const t = useT();
   return (
-    <>
-      <SendLinkButtons
-        label="Send payment link"
-        testId="wc-payment-send"
-        memoryKey={`business-payment:${businessId}`}
-        run={(channel) => api.post(`/businesses/${encodeURIComponent(businessId)}/first-hire/payment-request`, { channel })}
-        onSent={() => void qc.invalidateQueries({ queryKey: ['matches'] })}
-      />
-      <CopyLinkButton copyPath={`/businesses/${encodeURIComponent(businessId)}/first-hire/payment-request/copy`} testId="wc-payment-copy" />
-    </>
+    <PayLinksToggle label={t('pl.open.payment')} testId="wc-payment-open">
+      <BusinessPayLinks businessId={businessId} only={['firstHire', 'atSelection']} onSent={() => void qc.invalidateQueries({ queryKey: ['matches'] })} />
+    </PayLinksToggle>
   );
 }

@@ -389,6 +389,49 @@ describe('Money in (FN-MoneyIn) and Match a payment (FN-Match)', () => {
   });
 });
 
+describe('Whose money this is (28 Dec)', () => {
+  const credit = { id: 'c7', utr: '431212008811', amountPaise: 9900, at: '2026-11-09T04:28:00Z', payerName: null, payerVpaMasked: null, remark: null, status: 'unmatched', returnedUtr: null };
+
+  it('offers the most likely people with why, and links one only after a reason when it is needed', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /finance/bank-credits/c7/matches': {
+        credit,
+        candidates: [],
+        suggestions: [{ subjectType: 'job_seeker', subjectId: 's1', code: 'JS-00099', name: 'Ravi Kumar', kind: 'first', amountPaise: 9900, askedPaise: [49900], differsFromRequest: true, score: 45, reasons: ['Their link asked ₹99', 'Used their link the same day'], needsReason: true }],
+      },
+      'POST /finance/bank-credits/c7/link-person': { success: true },
+    });
+    signInAs('finance');
+    renderScreen(<MatchPayment />, { portal: 'finance', path: '/finance/money-in/match?credit=c7', now: NOW });
+    expect(await screen.findByText('Their link asked ₹99 · Used their link the same day')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Link to Ravi Kumar' }));
+    expect(screen.getByText(/that waiting request is closed/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Link the money' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Why this is their money/), 'They sent the screenshot');
+    await userEvent.click(screen.getByRole('button', { name: 'Link the money' }));
+    await waitFor(() => expect(api.calls('POST /finance/bank-credits/c7/link-person')[0].body).toEqual({ jobSeekerId: 's1', kind: 'first', reason: 'They sent the screenshot' }));
+  });
+
+  it('a line that is probably counted already links to that payment', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /finance/bank': {
+        lines: [{ id: 'bc-9', at: '2026-11-08T06:12:00Z', direction: 'credit', amountPaise: 49900, what: 'Unknown payer', status: 'unknown', reference: 'U9', source: 'bank_credit', probablyCounted: { paymentId: 'p30', paymentCode: 'PAY-00030', businessCode: 'BZ-00019' } }],
+        days: [],
+        summary: { booksBalancePaise: 0, lastClosedDay: null, lastBankClosingPaise: null, linesToSort: 1 },
+      },
+      'POST /finance/bank-credits/9/link-paid-outside': { status: 'matched' },
+    });
+    signInAs('finance');
+    renderScreen(<Bank />, { portal: 'finance', path: '/finance/bank', now: NOW });
+    expect(await screen.findByText('Probably already counted: PAY-00030 (BZ-00019)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Link it' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Link the credit' }));
+    await waitFor(() => expect(api.calls('POST /finance/bank-credits/9/link-paid-outside')[0].body).toEqual({ paymentId: 'p30' }));
+  });
+});
+
 describe('Bank (FN-Bank)', () => {
   it('shows the lines and the days, and closes a day with the statement balance', async () => {
     const api = mockApi({

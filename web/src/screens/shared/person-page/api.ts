@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
 
 /** GET /person-timeline/...: one person's timeline, newest first. Amounts only ever come for the CEO. */
-export type TimelineFilter = 'all' | 'calls' | 'chats' | 'links' | 'payments';
+export type TimelineFilter = 'all' | 'talk' | 'money' | 'jobs' | 'changes' | 'milestones' | 'calls' | 'chats' | 'links' | 'payments';
 export const FILTERS: ReadonlyArray<{ id: TimelineFilter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'calls', label: 'Calls' },
@@ -23,7 +23,8 @@ export type TimelineEvent =
   | { kind: 'status'; id: string; at: string; from: string | null; to: string; reason: string | null; staffName: string | null }
   | { kind: 'interview'; id: string; at: string; with: string; status: string; slotAt: string; staffName: string | null }
   | { kind: 'match'; id: string; at: string; with: string; staffName: string | null }
-  | { kind: 'registered'; id: string; at: string; staffName: string | null; code: string | null };
+  | { kind: 'registered'; id: string; at: string; staffName: string | null; code: string | null }
+  | { kind: 'change'; id: string; at: string; staffName: string | null; changes: Array<{ field: string; label: string; from: string | null; to: string | null }> };
 
 export interface TimelineHeader {
   kind: 'job_seeker' | 'business' | 'phone';
