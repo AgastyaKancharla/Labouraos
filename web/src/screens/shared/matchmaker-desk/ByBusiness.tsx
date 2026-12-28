@@ -14,6 +14,7 @@ import { byFit, businessBadges, gapWarnings, jobName, personBadges, vacancyPay }
 import { FitLines, PersonDetails, Trades, useWorkWords } from './details';
 import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
+import { ManualLinkButton } from '../manual-link/ManualLink';
 import { matchesText, type Filters } from './filters';
 import { FindBox } from './FindBox';
 import { writePlace } from './match-call';
@@ -100,7 +101,7 @@ function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (t
           <span>👤 {b.ownerName ? `Owner ${b.ownerName}` : 'Owner name not set'}{b.businessType ? ` · ${businessTypeWords(b.businessType, b.businessTypeOther)}` : ''}</span>
         </div>
         <Badges list={badges} />
-        <VacancyTable vacancies={vacancies} />
+        <VacancyTable vacancies={vacancies} business={b.name} />
       </section>
       <Hints list={badges} />
       <div className="md-actions md-ownerbar">
@@ -110,14 +111,14 @@ function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (t
         <ProfileLink to={links.business(b.code)} label="Open business →" />
       </div>
       {vacancies.map((v) => (
-        <VacancySection key={v.id} v={v} find={matchesText(find, b.name, v.code) ? '' : find} businessId={b.id} signed={b.signed} onWork={onWork} />
+        <VacancySection key={v.id} v={v} business={b.name} find={matchesText(find, b.name, v.code) ? '' : find} businessId={b.id} signed={b.signed} onWork={onWork} />
       ))}
     </>
   );
 }
 
 /** Every open vacancy of the business in one look. */
-function VacancyTable({ vacancies }: { vacancies: BusinessVacancy[] }) {
+function VacancyTable({ vacancies, business }: { vacancies: BusinessVacancy[]; business: string }) {
   const { showPay } = useDeskRole();
   const words = useWorkWords();
   return (
@@ -130,7 +131,7 @@ function VacancyTable({ vacancies }: { vacancies: BusinessVacancy[] }) {
           const w = words(v);
           return (
             <tr key={v.id}>
-              <td><b>{jobName(v)} ×{v.openings}</b><br /><span className="sub">{v.code}</span></td>
+              <td><b>{jobName(v)} ×{v.openings}</b><br /><span className="sub">{v.code}</span> <ManualLinkButton vacancy={{ id: v.id, label: `${business} · ${jobName(v)}` }} className="linkbtn" /></td>
               {showPay && <td>{vacancyPay(v) ?? '—'}</td>}
               <td>{w.hours ?? '—'}</td>
               <td>{w.weeklyOff ?? '—'}</td>
@@ -144,10 +145,13 @@ function VacancyTable({ vacancies }: { vacancies: BusinessVacancy[] }) {
   );
 }
 
-function VacancySection({ v, find, businessId, signed, onWork }: { find: string; v: BusinessVacancy; businessId: string; signed: boolean; onWork: (tradeKey: string) => void }) {
+function VacancySection({ v, business, find, businessId, signed, onWork }: { find: string; v: BusinessVacancy; business: string; businessId: string; signed: boolean; onWork: (tradeKey: string) => void }) {
   return (
     <section className="md-card" aria-label={v.roleTitle || v.trade}>
-      <b>{v.roleTitle || v.trade} ×{v.openings} · {v.code}</b>
+      <div className="ml-vsec">
+        <b>{v.roleTitle || v.trade} ×{v.openings} · {v.code}</b>
+        <ManualLinkButton vacancy={{ id: v.id, label: `${business} · ${v.roleTitle || v.trade}` }} />
+      </div>
       <dl className="md-steps md-vsteps">
         {VACANCY_COUNT_KEYS.map((k) => (
           <div key={k}>
@@ -174,7 +178,7 @@ function VacancySection({ v, find, businessId, signed, onWork }: { find: string;
       {v.bothSaidYes.filter((p) => matchesText(find, p.jobSeeker.name, p.jobSeeker.code)).map((p) => (
         <BothYes key={p.matchInterestId} p={p} vacancyId={v.id} signed={signed} />
       ))}
-      <FitNotAsked v={v} find={find} businessId={businessId} />
+      <FitNotAsked v={v} business={business} find={find} businessId={businessId} />
     </section>
   );
 }
@@ -190,7 +194,7 @@ export function notAsked(data: WorkPeople, v: Pick<BusinessVacancy, 'id' | 'wait
     .sort((a, b) => byFit(a.fit, b.fit) || a.p.name.localeCompare(b.p.name));
 }
 
-function FitNotAsked({ v, find, businessId }: { find: string; v: BusinessVacancy; businessId: string }) {
+function FitNotAsked({ v, business, find, businessId }: { find: string; v: BusinessVacancy; business: string; businessId: string }) {
   const people = useWorkPeople(v.counts.fit > 0 ? v.tradeKey : null);
   if (v.counts.fit === 0) return null;
   if (people.error) return <ErrorState error={people.error} onRetry={() => void people.refetch()} />;
@@ -202,14 +206,14 @@ function FitNotAsked({ v, find, businessId }: { find: string; v: BusinessVacancy
       <h4 className="md-h4">Fit, not asked yet ({rows.length})</h4>
       <div className="md-people md-scrollbox" role="group" aria-label="Fit, not asked yet">
         {rows.filter(({ p }) => matchesText(find, p.name, p.code)).map(({ p, fit }) => (
-          <FitCard key={p.id} p={p} vacancyId={fit.vacancyId} tradeKey={v.tradeKey} businessId={businessId} twoPartFee={people.data.twoPartFee} />
+          <FitCard key={p.id} p={p} vacancyLabel={`${business} · ${v.roleTitle || v.trade}`} vacancyId={fit.vacancyId} tradeKey={v.tradeKey} businessId={businessId} twoPartFee={people.data.twoPartFee} />
         ))}
       </div>
     </>
   );
 }
 
-function FitCard({ p, vacancyId, tradeKey, businessId, twoPartFee }: { p: DeskPerson; vacancyId: string; tradeKey: string; businessId: string; twoPartFee?: boolean }) {
+function FitCard({ p, vacancyId, vacancyLabel, tradeKey, businessId, twoPartFee }: { p: DeskPerson; vacancyId: string; vacancyLabel: string; tradeKey: string; businessId: string; twoPartFee?: boolean }) {
   const { showPay } = useDeskRole();
   const now = useNow();
   const links = useRecordLinks();
@@ -223,6 +227,9 @@ function FitCard({ p, vacancyId, tradeKey, businessId, twoPartFee }: { p: DeskPe
         <Badges list={badges} />
         <FitLines fits={p.fits} travelKm={p.travelKm} first={vacancyId} />
         <Hints list={badges.filter((b) => b.key === 'consent')} />
+        <div className="md-actions">
+          <ManualLinkButton jobSeeker={{ id: p.id, label: p.name }} vacancy={{ id: vacancyId, label: vacancyLabel }} />
+        </div>
       </div>
       <NoAnswerNote subjectId={p.id} />
       <div className="md-actions md-foot">
@@ -272,7 +279,12 @@ function BothYes({ p, vacancyId, signed }: { p: WaitingPerson; vacancyId: string
 }
 
 /** Inline booking once both said yes: in person or by phone, a date and a time. ₹99 is asked, never required. */
-function Book({ p, vacancyId, signed }: { p: WaitingPerson; vacancyId: string; signed: boolean }) {
+export function Book({ p, vacancyId, signed, onBooked }: {
+  p: { matchInterestId: string; gap?: WaitingPerson['gap']; jobSeeker: Pick<WaitingPerson['jobSeeker'], 'id' | 'name' | 'paid99'> };
+  vacancyId: string;
+  signed: boolean;
+  onBooked?: () => void;
+}) {
   const { showPay, senior } = useDeskRole();
   const now = useNow();
   const toast = useToast();
@@ -301,6 +313,7 @@ function Book({ p, vacancyId, signed }: { p: WaitingPerson; vacancyId: string; s
     onSuccess: () => {
       toast.success('Interview booked. Both are told.');
       void qc.invalidateQueries({ queryKey: ['matches'] });
+      onBooked?.();
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : String(e)),
   });

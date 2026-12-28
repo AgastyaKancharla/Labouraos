@@ -4462,6 +4462,10 @@ model MatchInterest {
   maybeUntil           DateTime? @db.Date
   /// "seeker:<reason>" or "business:<reason>"
   closedReason         String?
+  /// "manual_link": the CEO or a call agent joined the two by hand (owner, 28 Dec 2026). Null: the normal answers.
+  source               String?
+  linkedByStaffId      String?
+  linkedAt             DateTime?
 
   @@unique([vacancyId, jobSeekerId])
   @@index([jobSeekerId])

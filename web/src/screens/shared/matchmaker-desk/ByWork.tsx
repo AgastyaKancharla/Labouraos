@@ -10,6 +10,7 @@ import { useByWork, useWorkPeople } from './api';
 import { bestMatchOrder, businessBadges, jobName, personBadges, resultLine, vacancyPay } from './fit';
 import { FitLines, PersonDetails, Trades, useWorkWords } from './details';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
+import { ManualLinkButton } from '../manual-link/ManualLink';
 import { filterPeople, matchesText, type Filters } from './filters';
 import { FindBox } from './FindBox';
 import { readPlace, writePlace } from './match-call';
@@ -133,6 +134,7 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
       <FitLines fits={p.fits} travelKm={p.travelKm} />
       <Hints list={badges} />
       <div className="md-actions">
+        <ManualLinkButton jobSeeker={{ id: p.id, label: p.name }} />
         <Toggle label="Add hit"><ManualHitButton jobSeekerId={p.id} code={p.code} /></Toggle>
       </div>
       {canCall || <span className="sub">Calls are made from the call agent console.</span>}

@@ -1157,6 +1157,50 @@ export class MatchingService {
     return { matches, nearMisses, leftOut };
   }
 
+  /**
+   * Owner, 28 Dec 2026: the booking of a pair linked by hand ("manual_link"). Fit (trade, distance, pay, shift, language,
+   * licence, gender, age range) is NOT checked. What is not about fit still is: registered and active, his consent, no other
+   * live interview or selection, an adult, an opening left and a shop that may be booked.
+   */
+  async manualLinkCandidate(vacancyId: string, jobSeekerId: string, allowConsented: boolean) {
+    const vacancy = (await this.prisma.vacancy.findUniqueOrThrow({
+      where: { id: vacancyId },
+      include: { business: { include: SIGNED_AGREEMENT } },
+    })) as unknown as VacancyForMatching;
+    const [seeker] = await this.loadCandidatePool({ id: jobSeekerId });
+    const policy = await this.pricingService.current();
+    const now = this.clock.now();
+    const refuse = (message: string): never => { throw new BadRequestException(message); };
+    if (!seeker) return refuse('Job seeker not found');
+    if (seeker.status !== 'active' && !(allowConsented && ['consented', 'pending_activation'].includes(seeker.status))) {
+      refuse('His registration is not complete, so the interview cannot be booked yet. Send the form first.');
+    }
+    const consents = new Set(seeker.consents.map((c) => c.purpose));
+    if (!consents.has('job_matching') || !consents.has('profile_sharing')) refuse('He has not agreed to share his profile yet. Send the form first.');
+    if (this.hasLiveOffer(seeker.id, seeker)) refuse('He already has an interview or selection going on. Finish or cancel that first.');
+    if (!seeker.dateOfBirth || ageOn(seeker.dateOfBirth, now) < policy.adultMinimumAge) refuse('His date of birth must show he is an adult before an interview is booked');
+    if ((await this.fullVacancyIds([vacancy])).has(vacancy.id)) refuse('This vacancy is already filled');
+    const nearest = reachOf(seeker, vacancy);
+    const distanceKm = nearest ? Math.round(nearest.distanceKm * 10) / 10 : null;
+    return {
+      jobSeekerId: seeker.id,
+      // Not ranked and not scored: a person made this match.
+      rank: 0,
+      score: 0,
+      matchReasons: ['Linked by hand'],
+      gap: bookingGap(seeker, vacancy, nearest, policy.salaryDaysPerMonth) ?? undefined,
+      card: {
+        trade: seeker.trades[0]?.trade ?? '',
+        distanceKm,
+        matchReasons: ['Linked by hand'],
+        expectedSalary: {
+          minPaise: monthlyAmount(seeker.minSalary, seeker.salaryPeriod, policy.salaryDaysPerMonth),
+          maxPaise: monthlyAmount(seeker.maxSalary, seeker.salaryPeriod, policy.salaryDaysPerMonth),
+        },
+      },
+    };
+  }
+
   private salarySuitability(
     seeker: MatchCandidate,
     vacancy: VacancyForMatching,

@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
 import { usePortal, useScreenPath } from '../../../../portals/PortalContext';
+import { ManualLinkButton } from '../../manual-link/ManualLink';
 import { Box } from '../kit/Box';
 import { StepRow, type Step, type StepTone } from '../kit/StepRow';
 import type { BusinessProfile, ProfileVacancy, VacancyStep } from './api';
 import { BLOCKER_WORDS, VACANCY_STATE, dayMonth, humanize, salary, when } from './words';
 
 const enc = encodeURIComponent;
+/** Saved and not closed or filled: the server's rule for a manual link. */
+const LINKABLE = ['open', 'draft', 'awaiting_confirmation', 'pending_tl_check'];
 const TITLES: Record<VacancyStep['key'], string> = { confirmed: 'Confirmed', fits: 'People who fit', offered: 'Offered', interview: 'Interview', selected: 'Selected', fee_paid: 'Fee paid', joined: 'Joined' };
 const TONES: Record<VacancyStep['state'], StepTone> = { done: 'ok', waiting: 'wt', blocked: 'bad', none: 'no' };
 
@@ -58,6 +61,9 @@ export function Vacancies({ profile: p }: { profile: BusinessProfile }) {
               </div>
             ))}
             <div className="row-btns">
+              {v.state !== 'filled' && LINKABLE.includes(v.status) && (
+                <ManualLinkButton vacancy={{ id: v.id, label: `${p.header.name} · ${v.roleTitle ?? v.trade}` }} label="🔗 Link a job seeker" className="b" />
+              )}
               {has('CA-Matches') && v.state !== 'filled' && (
                 <Link className="b pr" to={to('CA-Matches')}>{v.jobSeekers.total ? 'Show people who fit' : 'Find people'}</Link>
               )}

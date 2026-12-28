@@ -18,6 +18,7 @@ import { VACANCY_STATUS } from '../_kit/labels';
 
 import { BestMatchesCard } from './BestMatches';
 import { ChangeVacancy } from './ChangeVacancy';
+import { ManualLinkButton } from '../../shared/manual-link/ManualLink';
 import { VacancyWorkCard } from '../../shared/VacancyWorkCard/VacancyWorkCard';
 import { usePortal } from '../../../portals/PortalContext';
 
@@ -103,17 +104,23 @@ export default function VacancyDetail() {
         title={`${d.role}${d.headcount > 1 ? ` × ${d.headcount}` : ''} · ${d.code}`}
         subtitle={`${d.business.name} · ${VACANCY_STATUS[d.status]?.label.toLowerCase() ?? d.status} · ${filledText} · open ${plural(d.openDays, 'day')} · ${plural(d.tiles.matching, 'candidate')} in the trade.`}
         actions={
-          d.status === 'open' ? (
-            <ActionButton
-              label="Close vacancy"
-              variant="danger"
-              title="Close this vacancy"
-              description="No more matching or meetings for it. The reason is kept in the history."
-              reason
-              run={({ reason }) => api.post(`/vacancies/${d.id}/close`, { reason })}
-              success="Vacancy closed"
-            />
-          ) : undefined
+          <>
+            {/* The CEO here (call agents have it on the business page): the button hides itself for every other role. */}
+            {['open', 'draft', 'awaiting_confirmation', 'pending_tl_check'].includes(d.status) && (
+              <ManualLinkButton vacancy={{ id: d.id, label: `${d.business.name} · ${d.role}` }} label="🔗 Link a job seeker" />
+            )}
+            {d.status === 'open' && (
+              <ActionButton
+                label="Close vacancy"
+                variant="danger"
+                title="Close this vacancy"
+                description="No more matching or meetings for it. The reason is kept in the history."
+                reason
+                run={({ reason }) => api.post(`/vacancies/${d.id}/close`, { reason })}
+                success="Vacancy closed"
+              />
+            )}
+          </>
         }
       />
       <StatGrid>

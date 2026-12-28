@@ -1031,6 +1031,16 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
  * Keyed 'Controller.handler query:name' (or 'body:name'); same fields as above.
  */
 export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
+  'MatchmakingController.linkPreview query:vacancyId': {
+    reason: "Owner, 28 Dec 2026: the manual link is for the CEO and call agents only, and both work city-wide (AGENTS.md §7). Team Lead, Manager, HR and Finance are 403. Read-only warnings, no phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// manual link preview: only the CEO and call agents',
+  },
+  'MatchmakingController.linkPreview query:jobSeekerId': {
+    reason: "Owner, 28 Dec 2026: the manual link is for the CEO and call agents only, and both work city-wide (AGENTS.md §7). Team Lead, Manager, HR and Finance are 403. Read-only warnings, no phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// manual link preview: only the CEO and call agents',
+  },
   // 22 Dec 2026: "Ask call team to ring". The chat id is opened with the same sight as opening the chat.
   'CallRequestController.ask body:conversationId': {
     reason: "CallRequestService opens the chat through WhatsAppInboxService.visibleConversation: a call agent only his own or an unassigned chat, a Team Lead his team's, a Manager his tree's, the CEO any; another agent's chat is 404 before anything is written. Nothing is sent to the person.",
