@@ -212,6 +212,12 @@ model JobSeeker {
   longitude           Float?
   travelDistanceKm    Int?
   preferredLocalities String[]  @default([])
+  /// Owner, 28 Dec 2026: each preferred work place's own km, keyed by area name key; a missing one uses travelDistanceKm.
+  preferredAreaKm     Json?
+  /// Owner, 28 Dec 2026: any job in his own city is within distance.
+  anywhereInCity      Boolean   @default(false)
+  /// Owner, 28 Dec 2026: what he needs from the job, same words as Vacancy.extras. Shown only; matching does not use it.
+  jobNeeds            String[]  @default([])
   willingToRelocate   Boolean?
   needsAccommodation  Boolean?
   salaryPeriod        String? // monthly, daily
@@ -285,6 +291,9 @@ model Trade {
   payTip               String?
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
+  /// Owner, 28 Dec 2026: a trade an agent added from a form is live at once; the CEO sets its market pay later.
+  addedByStaffId       String?
+  payFloorSet          Boolean           @default(true)
   mappedSuggestions    TradeSuggestion[] @relation("TradeSuggestionMapped")
 
   @@index([active, sortOrder])

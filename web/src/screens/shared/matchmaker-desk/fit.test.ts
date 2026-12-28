@@ -68,3 +68,11 @@ describe('Matches desk words (owner, 28 Dec 2026)', () => {
     expect(resultLine(person(), [])).toBeNull();
   });
 });
+
+describe('distance to a work place (owner, 28 Dec 2026)', () => {
+  it('names the place, and judges against that place’s own limit, not the home km', () => {
+    const base = { distanceKm: 3.2, withinTravel: true, kmOverLimit: 0, fromArea: 'Koramangala' };
+    expect(distanceLine(base, 10)).toEqual({ text: '✓ about 3 km from Koramangala (work place)', tone: 'g' });
+    expect(distanceLine({ ...base, distanceKm: 7, withinTravel: false, kmOverLimit: 2 }, 10).text).toBe('about 7 km from Koramangala (work place) · 2 km more than the 5 km limit');
+  });
+});

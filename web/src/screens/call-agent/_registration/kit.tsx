@@ -459,7 +459,7 @@ export function PlaceFields({
   value: PlaceState;
   onChange: (next: PlaceState) => void;
   errors?: { area?: string; pincode?: string };
-  /** 28 Dec 2026: the business form does not ask for a PIN code before saving. */
+  /** 28 Dec 2026: the business and job seeker forms do not ask for a PIN code before saving. */
   pinOptional?: boolean;
 }) {
   const t = useT();

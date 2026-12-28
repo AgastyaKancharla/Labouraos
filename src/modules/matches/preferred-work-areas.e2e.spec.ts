@@ -152,7 +152,7 @@ describe('Preferred work areas: matching and the Matches tab', () => {
     const res = await request(app.getHttpServer()).get(`/matches/job-seekers/${ids.withArea}/vacancies`).set('Authorization', bearer()).expect(200);
     const byId = Object.fromEntries(res.body.jobs.map((j: { id: string }) => [j.id, j]));
     expect(byId[ids.nearPreferred]).toBeDefined();
-    expect(byId[ids.nearPreferred].fit.why.join(' | ')).toContain(`km from ${areaName} (preferred)`);
+    expect(byId[ids.nearPreferred].fit.why.join(' | ')).toContain(`km from ${areaName} (work place)`);
     expect(byId[ids.farFromBoth]).toBeUndefined();
     const home = await request(app.getHttpServer()).get(`/matches/job-seekers/${ids.homeOnly}/vacancies`).set('Authorization', bearer()).expect(200);
     expect(home.body.jobs.map((j: { id: string }) => j.id)).toEqual([ids.nearHome]);

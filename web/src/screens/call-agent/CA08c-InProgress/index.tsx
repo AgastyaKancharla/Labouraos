@@ -1,4 +1,5 @@
 import { notSent } from '../../../components/SendLinkButtons';
+import { whereLine } from '../../../lib/format/whereLine';
 import { useState } from 'react';
 import { JobSeekerPayLinks } from '../../shared/PayLinks/JobSeekerPayLinks';
 import { useParams } from 'react-router-dom';
@@ -92,7 +93,7 @@ export default function RegistrationProgress() {
       : null;
   const summary = [
     tradeText,
-    s.locality ? t('reg.status.travel', { area: s.locality, km: s.travelDistanceKm ?? 0 }) : null,
+    s.locality ? whereLine(s) : null,
     salaryText,
     shiftLabel ? t('reg.status.shift', { shift: t(shiftLabel.label) }) : null,
   ]

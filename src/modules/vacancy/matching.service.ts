@@ -17,7 +17,7 @@ import { compareMatches, refundPriorityOf } from '../refund-priority/refund-prio
 import { loadHiddenSeekerIds, loadRemovedPeople } from '../vacancy-marks/vacancy-marks.read';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import {
-  loadPreferredAreaCentres, nearestTravelOrigin, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
+  anywhereApplies, loadPreferredAreaCentres, travelReach, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
 } from './travel-distance';
 import { BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE, businessAccessMessage, businessCandidateAccess, BusinessCandidateAccessInput, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import {
@@ -31,7 +31,7 @@ const WEIGHT_KEYS = ['clock', 'distance', 'experience', 'salary', 'reliability',
 
 const OPTIONAL_PROFILE_FIELDS = [
   'gender', 'whatsappPhone', 'photoStoragePath', 'photoTakenAt', 'locality', 'pincode', 'latitude', 'longitude',
-  'travelDistanceKm', 'preferredLocalities', 'willingToRelocate', 'needsAccommodation',
+  'travelDistanceKm', 'preferredLocalities', 'preferredAreaKm', 'anywhereInCity', 'willingToRelocate', 'needsAccommodation',
   'salaryPeriod', 'availableFrom', 'lookingSince', 'shiftPreference', 'jobType',
   'currentlyWorking', 'lastEmployer', 'lastRole', 'lastSalaryPaise', 'educationLevel',
   'certificates', 'drivingLicenceType', 'ownVehicle', 'policeVerified', 'hasSmartphone',
@@ -65,6 +65,10 @@ type MatchCandidate = {
   drivingLicenceType: string | null;
   certificates: string[];
   preferredLocalities: string[];
+  /** Owner, 28 Dec 2026: each work place's own km, his city, and "anywhere in the city". */
+  preferredAreaKm?: unknown;
+  anywhereInCity?: boolean;
+  city?: string;
   /** Owner, 21 Dec 2026: centres of his preferred work areas (set when the pool is loaded); an area without a centre is absent. */
   preferredAreaCentres?: PreferredAreaCentre[];
   willingToRelocate: boolean | null;
@@ -583,10 +587,10 @@ export class MatchingService {
       const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
       if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) continue;
       if (vacancy.latitude === null || vacancy.longitude === null) continue;
-      const nearestOrigin = nearestTravelOrigin(originsOf(seeker), vacancy.latitude, vacancy.longitude);
-      if (nearestOrigin === null) continue;
+      const reach = reachOf(seeker, vacancy);
+      if (reach === null) continue;
       if (seeker.travelDistanceKm === null) continue;
-      if (nearestOrigin.distanceKm > seeker.travelDistanceKm) continue;
+      if (!reach.within) continue;
       withinDistance += 1;
       if (vacancy.salaryMinPaise !== null && this.salarySuitability(seeker, vacancy, policy.salaryDaysPerMonth) === false) {
         salaryAbove += 1;
@@ -663,7 +667,6 @@ export class MatchingService {
       },
     });
     const suitable: Array<{ vacancy: (typeof vacancies)[number]; distanceKm: number; monthlyMax: number; origin: TravelOrigin | null }> = [];
-    const seekerOrigins = originsOf(seeker);
     const full = await this.fullVacancyIds(vacancies);
     // Owner, 26 Dec 2026: a vacancy he was taken off ("not for this job") is not listed for him.
     const offList = await this.offListFor(vacancies.map((x) => x.id), now);
@@ -675,7 +678,7 @@ export class MatchingService {
       const { matches } = this.evaluate({ ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) }, [seeker], policy, weights, now);
       if (matches.length === 0) continue;
       // Owner, 21 Dec 2026: the smallest distance from his home or any preferred work area.
-      const nearest = nearestTravelOrigin(seekerOrigins, vacancy.latitude!, vacancy.longitude!);
+      const nearest = reachOf(seeker, vacancy);
       if (nearest === null) continue;
       const distanceKm = nearest.distanceKm;
       const monthlyMax = monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth);
@@ -980,9 +983,9 @@ export class MatchingService {
 
     const notes: AppNote[] = [];
     let fits = true;
-    const nearest = vacancy.latitude === null || vacancy.longitude === null ? null : nearestTravelOrigin(originsOf(seeker), vacancy.latitude, vacancy.longitude);
-    const limit = seeker.travelDistanceKm;
-    const tooFar = nearest !== null && limit !== null && nearest.distanceKm > limit;
+    const nearest = reachOf(seeker, vacancy);
+    const limit = nearest?.limitKm ?? seeker.travelDistanceKm;
+    const tooFar = nearest !== null && limit !== null && !nearest.within;
     // Rounded up when too far, so the card never reads as within the limit.
     const distanceKm = nearest === null ? null : tooFar ? Math.ceil(nearest.distanceKm) : Math.round(nearest.distanceKm);
     if (distanceKm === null) fits = false;
@@ -1057,7 +1060,7 @@ export class MatchingService {
       ...seeker,
       trades: (seeker.trades ?? []).map((row) => ({ ...row, trade: trades.resolve(row.trade) })),
       consents: consentsBySeeker.get(seeker.id) ?? [],
-      preferredAreaCentres: preferredCentresOf(seeker.preferredLocalities, centres),
+      preferredAreaCentres: preferredCentresOf(seeker.preferredLocalities, centres, seeker.preferredAreaKm),
     }));
   }
 
@@ -1085,9 +1088,7 @@ export class MatchingService {
       }
       const salarySuitability = this.salarySuitability(seeker, vacancy, policy.salaryDaysPerMonth);
       if (!salarySuitability || !this.passesBeforeDistanceRules(seeker, vacancy)) continue;
-      const nearest = vacancy.latitude === null || vacancy.longitude === null
-        ? null
-        : nearestTravelOrigin(originsOf(seeker), vacancy.latitude, vacancy.longitude);
+      const nearest = reachOf(seeker, vacancy);
       if (nearest === null) {
         leftOut.no_location += 1;
         continue;
@@ -1097,7 +1098,7 @@ export class MatchingService {
         continue;
       }
       const distanceKm = nearest.distanceKm;
-      if (distanceKm > seeker.travelDistanceKm) continue;
+      if (!nearest.within) continue;
       if (!this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now, allowPaidNotFieldChecked)) continue;
       const match = this.score(
         seeker,
@@ -1324,6 +1325,12 @@ export class MatchingService {
 /** His home pin and his preferred work areas' centres (owner, 21 Dec 2026): where a job's distance is measured from. */
 function originsOf(seeker: MatchCandidate): TravelOrigin[] {
   return travelOrigins(seeker, seeker.preferredAreaCentres);
+}
+
+/** The vacancy measured from each of his places against that place's own km; null without a pin on either side. */
+function reachOf(seeker: MatchCandidate, vacancy: { latitude: number | null; longitude: number | null; city?: string }) {
+  if (vacancy.latitude === null || vacancy.longitude === null) return null;
+  return travelReach(originsOf(seeker), vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhereApplies(seeker, vacancy.city));
 }
 
 /** The Trade.nameKey form of a trade name (the same normalisation as the trade list). */

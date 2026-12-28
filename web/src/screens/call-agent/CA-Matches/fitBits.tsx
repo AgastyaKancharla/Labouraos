@@ -66,7 +66,7 @@ export function DistanceBig({ distance }: { distance: Distance }) {
   );
 }
 
-/** The engine's own km fact ("3.2 km", "3.2 km from X (preferred)"): the big distance line replaces it. */
+/** The engine's own km fact ("3.2 km", "3.2 km from X (work place)"): the big distance line replaces it. */
 const KM_FACT = /^\d+(\.\d+)? km\b/;
 
 /** Chips, the facts that fit, and each question on its own line. */

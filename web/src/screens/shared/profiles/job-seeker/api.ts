@@ -95,6 +95,9 @@ export interface ProfileWants {
   pincode: string | null;
   travelDistanceKm: number | null;
   preferredLocalities: string[];
+  preferredAreaKm?: Record<string, number>;
+  anywhereInCity?: boolean;
+  jobNeeds?: string[];
   availableFrom: string | null;
 }
 
@@ -274,6 +277,8 @@ export interface JobSeekerDetailsPatch {
   travelDistanceKm?: number;
   /** Up to 3, names from the Area list. */
   preferredLocalities?: string[];
+  preferredAreaKm?: Record<string, number>;
+  anywhereInCity?: boolean;
   availableFrom?: string | null;
   lastEmployer?: string | null;
   lastRole?: string | null;

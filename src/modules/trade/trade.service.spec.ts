@@ -43,7 +43,7 @@ describe('TradeService', () => {
     const audit = { log: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
     const service = new TradeService({} as PrismaService, audit, { current: jest.fn().mockResolvedValue({ salaryDaysPerMonth: 26 }) } as unknown as PricingService);
     await service.recordSuggestion(tx as never, 'special  cook', 'staff-1', 'job_seeker', 'seeker-1');
-    expect(createTrade).toHaveBeenCalledWith({ data: { name: 'Special Cook', nameKey: 'special cook', salaryMinPaise: 26 * 80000, salaryMaxPaise: 26 * 100000, minimumWageLevel: 'unskilled' } });
+    expect(createTrade).toHaveBeenCalledWith({ data: { name: 'Special Cook', nameKey: 'special cook', salaryMinPaise: 26 * 80000, salaryMaxPaise: 26 * 100000, minimumWageLevel: 'unskilled', addedByStaffId: 'staff-1', payFloorSet: false } });
     expect(upsertSuggestion).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ status: 'added', mappedToTradeId: 'trade-9' }) }));
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'trade.added_from_form' }));
   });
