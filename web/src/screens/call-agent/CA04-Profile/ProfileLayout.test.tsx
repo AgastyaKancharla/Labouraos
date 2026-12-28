@@ -5,7 +5,7 @@ import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { homeData, NOW, seekerProfile } from '../_lib/fixtures';
 import Profile from './index';
 import { personFixture, timelineFixture } from '../../shared/profiles/job-seeker/fixture';
-import { businessLinks, off } from '../../shared/PayLinks/testData';
+import { businessFixture, vacancy } from '../../shared/profiles/business/fixture';
 
 /**
  * Profile layout (owner, 20 Dec 2026): the facts at the top, one step tracker (no second registration card),
@@ -18,6 +18,14 @@ const business = {
   id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall', maskedPhone: '******0002',
   businessType: 'tea_coffee_stall', locality: 'JP Nagar', contactName: 'Murugan S', contactRole: 'owner', verificationStatus: 'lead',
   accountAgent: 'Kavya', openVacancies: [{ id: 'v1', code: 'VC-00031', tradeSkill: 'Tea master', headcount: 2, roleTitle: null, status: 'open' }],
+};
+const fixture = businessFixture('call_agent', { plan: { plan: 'full_at_selection', vacancies: 1, people: 2, noBypassMonths: 12 }, vacancies: [vacancy({ trade: 'Tea master', headcount: 2 })] });
+const onePage = { ...fixture, header: { ...fixture.header, id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall' }, contact: { ...fixture.contact, personName: 'Murugan S', personRole: 'owner' } };
+const bizRoutes = {
+  'GET /call-work/people/BZ-00013': business,
+  'GET /call-work/home': undefined as unknown,
+  'GET /profiles/businesses/b13': onePage,
+  'GET /person-timeline/businesses/b13': timelineFixture,
 };
 const journey = {
   businessId: 'b13', active: true, done: false, current: 'sign', index: 1, total: 3, ownerIsOn: 'Read and sign', stepLabel: 'Sign', canResend: true, linkState: 'live',
@@ -46,12 +54,11 @@ describe('Profile layout (CA04)', () => {
     expect(screen.getByRole('button', { name: '☎ Call' })).toBeInTheDocument();
   });
 
-  it('a business: the business tracker with Resend link replaces the "Owner\'s one link" card, and the facts show fee plan and hiring', async () => {
+  it('a business: the one-page profile with the owner’s steps once, one Resend link, the fee plan and hiring', async () => {
     mockApi({
-      'GET /call-work/people/BZ-00013': business,
+      ...bizRoutes,
       'GET /call-work/home': homeData(),
       'GET /businesses/b13/journey': journey,
-      'GET /businesses/b13/pay-links': businessLinks({ firstHire: off, atSelection: [], guaranteeUpgrade: null }),
       'GET /businesses/b13/first-hire': { required: true, agreementSigned: false, agreementVersion: null, plan: 'full_at_selection', planLocked: false, paid: false, paidAt: null, paidOutside: false, payment: null, refund: { days: 30, turnDowns: 0, after: null }, firstPlacement: null },
     });
     signInAs('call_agent');
@@ -59,13 +66,12 @@ describe('Profile layout (CA04)', () => {
     expect(await screen.findByTestId('business-steps')).toBeInTheDocument();
     expect(screen.getAllByTestId('business-steps')).toHaveLength(1);
     expect(screen.queryByText("Owner's one link")).toBeNull();
-    expect(await screen.findByTestId('pay-link-agreement')).toBeInTheDocument();
-    const facts = screen.getByTestId('profile-facts');
-    expect(await within(facts).findByText('15% at selection')).toBeInTheDocument();
-    expect(within(facts).getByText('Tea master × 2')).toBeInTheDocument();
-    expect(within(facts).getByText('Murugan S · owner')).toBeInTheDocument();
+    expect(within(screen.getByTestId('link-agreement')).getByRole('button', { name: 'Resend link' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('profile-columns')).getByText('Percentage at selection')).toBeInTheDocument();
+    expect(screen.getByTestId('vacancies')).toHaveTextContent(/Tea master.*needs 2/);
+    expect(screen.getByTestId('profile-columns')).toHaveTextContent('Murugan S · Owner');
     expect(screen.getByRole('button', { name: '☎ Call Murugan' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '+ Add a vacancy' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '+ Add vacancy' })).toBeInTheDocument();
   });
 
   it('"My work today" opens from the top bar in a side drawer and lists the same items', async () => {
@@ -90,14 +96,9 @@ describe('Profile layout (CA04)', () => {
     expect(screen.queryByRole('button', { name: 'Delete profile' })).toBeNull();
     seeker.unmount();
 
-    mockApi({
-      'GET /call-work/people/BZ-00013': business,
-      'GET /call-work/home': homeData(),
-      'GET /businesses/b13/journey': journey,
-      'GET /businesses/b13/pay-links': businessLinks({ firstHire: off, atSelection: [], guaranteeUpgrade: null }),
-      'GET /businesses/b13/first-hire': { required: true, agreementSigned: false, agreementVersion: null, plan: 'full_at_selection', planLocked: false, paid: false, paidAt: null, paidOutside: false, payment: null, refund: { days: 30, turnDowns: 0, after: null }, firstPlacement: null },
-    });
+    mockApi({ ...bizRoutes, 'GET /call-work/home': homeData() });
     renderScreen(<Profile />, bizOpts);
-    expect(await screen.findByRole('button', { name: 'Ask to delete' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('button', { name: 'Ask to delete' })).toBeInTheDocument();
   });
 });

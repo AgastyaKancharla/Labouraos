@@ -6,7 +6,7 @@ import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
 import NearRefund from '../C-NearRefund';
 import RefundApprovals from '../C-Refunds';
 import JobSeekerDetail from '../C-JobSeeker';
-import BusinessDetail from '../C-Business';
+import BusinessDetail from '../C-Business/LegacyBusiness';
 import PlacementDetail from '../C-Placement';
 import VacancyDetail from '../C-Vacancy';
 import PaymentsIn from '../C-Payments';
