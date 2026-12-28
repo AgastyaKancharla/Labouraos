@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import Matches from './index';
+import Matches from './LegacyMatches';
 import { jobSeekerLinks, off } from '../../shared/PayLinks/testData';
 
 const vacancy = {

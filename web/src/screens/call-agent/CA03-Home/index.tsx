@@ -7,6 +7,7 @@ import { formatLongDateIST } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { LeadsHomeCard } from '../../shared/LeadsToday/LeadsHomeCard';
+import { DraftsChip } from '../_registration/DraftsChip';
 import { QUEUE_HELP, QueueChip, type WorkQueue } from '../../shared/QueueChip';
 import { CallRoutingPhoneCard } from '../_lib/CallRoutingPhoneCard';
 import { useHome } from '../_lib/api';
@@ -64,6 +65,8 @@ export default function CallAgentHome() {
       )}
       {data?.callRoutingPhoneSet === false && <CallRoutingPhoneCard isSet={false} onSaved={() => void home.refetch()} />}
       {home.error && <ErrorState error={home.error} onRetry={() => void home.refetch()} />}
+
+      <DraftsChip />
 
       <nav className="lb-h-actions" aria-label="Register and add">
         {CARDS.map((c) => (
