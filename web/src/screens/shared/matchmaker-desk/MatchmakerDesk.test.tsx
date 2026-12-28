@@ -151,6 +151,24 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     await waitFor(() => expect(api.calls('GET /matches/desk/by-work').length).toBeGreaterThan(1));
   });
 
+  it('pressing Call shows "Say first: this call is recorded" on Matches by itself, until the call ends', async () => {
+    let final = false;
+    mockApi({
+      ...deskRoutes,
+      'POST /calls': { callRecordId: 'c1' },
+      'GET /call-work/calls/c1': () => ({ final, answered: false, subjectType: 'job_seeker', subjectId: 'js79', noAnswer: { endedAt: '2026-12-28T08:28:00Z', whatsapp: null } }),
+    });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    const c = await card();
+    expect(screen.queryByTestId('say-first')).not.toBeInTheDocument();
+    await userEvent.click(within(c).getByRole('button', { name: '☎ Call' }));
+    expect(await screen.findByTestId('say-first')).toHaveTextContent('Say first: This call is recorded for quality and service.');
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
+    final = true;
+    await waitFor(() => expect(screen.queryByTestId('say-first')).not.toBeInTheDocument(), { timeout: 4000 });
+  });
+
   it('28 Dec: 409 OUTCOME_REQUIRED opens the old call’s box on the page', async () => {
     mockApi({
       ...deskRoutes,

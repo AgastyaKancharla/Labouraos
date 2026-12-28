@@ -7,6 +7,7 @@ import { EndedCallNotice } from './QuickActions';
 import { PhoneProvider, usePhone, type PhoneEngineFactory } from './PhoneProvider';
 import { usePresenceWarning } from './presenceStore';
 import { testRingtone } from './ringtone';
+import { SayFirstReminder } from './SayFirstReminder';
 import { useDraggable } from './useDraggable';
 
 export type { PhoneEngine, PhoneEngineFactory } from './PhoneProvider';
@@ -28,6 +29,7 @@ export function BrowserPhone({
     <PhoneProvider engineFactory={engineFactory} displayName={displayName}>
       {children}
       <PhoneBar />
+      <SayFirstReminder />
     </PhoneProvider>
   );
 }
