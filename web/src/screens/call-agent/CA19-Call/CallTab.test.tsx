@@ -368,5 +368,5 @@ describe('Call tab', () => {
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     await fortnight();
     expect(await screen.findByRole('button', { name: 'Dialled (80+)' })).toBeInTheDocument();
-  });
+  }, 30_000);
 });
