@@ -303,17 +303,21 @@ export const BIG_ORDER = 5;
 
 // ------------------------------------------------------------------ who may be answered
 
+const TEST_PHONES_ENV = 'SALES_BOT_TEST_PHONES';
+const MAX_PEOPLE_ENV = 'SALES_BOT_MAX_PEOPLE';
+const NEW_PER_DAY_ENV = 'SALES_BOT_NEW_PER_DAY';
+
 /** 10 digits of each number in SALES_BOT_TEST_PHONES (comma list): the only people answered while the switch is on "test". */
 export function testPhones(env: NodeJS.ProcessEnv = process.env): string[] {
-  return (env.SALES_BOT_TEST_PHONES ?? '').split(',').map((p) => p.replace(/\D/g, '').slice(-10)).filter((p) => p.length === 10);
+  return (env[TEST_PHONES_ENV] ?? '').split(',').map((p) => p.replace(/\D/g, '').slice(-10)).filter((p) => p.length === 10);
 }
 export const isTestPhone = (phone: string, env: NodeJS.ProcessEnv = process.env) => testPhones(env).includes(phone.replace(/\D/g, '').slice(-10));
 
 const countFrom = (raw: string | undefined, fallback: number) => (/^\d{1,6}$/.test(raw?.trim() ?? '') ? Number(raw) : fallback);
 /** Switch "on": at most this many people in all. 50 is the owner's first test; raised by hand on the server after he approves. */
-export const maxPeople = (env: NodeJS.ProcessEnv = process.env) => countFrom(env.SALES_BOT_MAX_PEOPLE, 50);
+export const maxPeople = (env: NodeJS.ProcessEnv = process.env) => countFrom(env[MAX_PEOPLE_ENV], 50);
 /** And at most this many new people on one India day (Meta's limit for a new number). */
-export const newPeoplePerDay = (env: NodeJS.ProcessEnv = process.env) => countFrom(env.SALES_BOT_NEW_PER_DAY, 250);
+export const newPeoplePerDay = (env: NodeJS.ProcessEnv = process.env) => countFrom(env[NEW_PER_DAY_ENV], 250);
 
 /** The trade of our list this work means, else the person's own words. */
 export const tradeOf = (work: string, trades: readonly string[]) => matchTrade(work, trades)?.trade ?? work;
