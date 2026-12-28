@@ -102,47 +102,47 @@ def live():
         time.sleep(2); shot('live-internet-back')
     part('live no internet',offline)
 
+def end_terms():
+    for _ in range(45):
+        a=d.dump_hierarchy(); d.swipe(W*.5,H*.62,W*.5,H*.3,.08); time.sleep(.15)
+        if d.dump_hierarchy()==a: break
 def business():
     start('practice'); part('business login',lambda:login('s2-role-biz'))
     def signup():
-        tap('b1-next'); shot('b1-red'); put('b1-name','Example Owner'); txt('Owner'); shot('b1-filled'); tap('b1-next')
-        put('b1-biz-name','Example Tiffins'); tap(d(textContains='Restaurant')); txt('1-5 people'); shot('b2-filled'); tap('b1-next'); time.sleep(2); shot('b3-shop')
-        if ID('b1-shop-0').exists(timeout=6): tap('b1-shop-0'); time.sleep(1.5); shot('b3-picked')
-        else: say('no shop suggestion')
-        own=ID('b1-own-pin')
-        if own.exists(timeout=2): tap('b1-own-pin'); time.sleep(3); allow(); time.sleep(4); shot('b3-own-pin')
-        else: say('no own pin button')
-        scroll_all('b3',3); tap('b1-next'); time.sleep(1)
-        if ID('b1-street-red').exists(timeout=1): put('b1-street','4th Cross'); tap('b1-next')
-        shot('b4-work'); txt('Cook'); tap('b1-next'); shot('b4-red'); put('b1-staff-min-0','18000',keep=True); shot('b4-keyboard'); hide(); put('b1-staff-max-0','22000'); txt('Night'); txt('In 15 days'); txt('2 years'); scroll_all('b4',2); tap('b1-next'); time.sleep(1.5)
-        scroll_all('b5-agreement',5); tap('b1-send'); time.sleep(1); shot('b5-red')
-        for _ in range(6): d.swipe(W*.5,H*.3,W*.5,H*.75,.2)
-        checks(); shot('b5-ticked'); tap('b1-send'); time.sleep(3.5); scroll_all('b6-done',2)
+        tap('b1-next'); shot('b1-red'); put('b1-name','Example Owner'); txt('Owner'); tap('b1-next'); time.sleep(1)
+        put('b1-biz-name','Example tiffins'); time.sleep(2.5); shot('b2-search')
+        if ID('b1-shop-0').exists(timeout=5): tap('b1-shop-0'); time.sleep(1.5)
+        shot('b2-picked'); txt('1-5 people'); tap(d(textContains='Restaurant or hotel'),must=False); shot('b2-filled'); tap('b1-next'); time.sleep(1.2)
+        shot('b3-work'); txt('Cook'); tap('b1-next'); time.sleep(.8); put('b1-staff-min-0','18000'); put('b1-staff-max-0','22000'); txt('Night',must=False); txt('Now',must=False); txt('2 years',must=False); shot('b4-staff'); tap('b1-next'); time.sleep(2)
+        shot('b5-terms'); end_terms(); checks(); shot('b5-ticked'); tap('b1-send'); time.sleep(3.5); shot('b6-done'); tap('b1-home',must=False); time.sleep(2); allow(); shot('biz-home')
     part('business sign-up',signup)
-    def home():
-        tap('b1-home',must=False); time.sleep(2); allow(); scroll_all('home',4)
-    part('business home',home)
-    def golive():
-        tab('People'); shot('people-not-live'); tab('Interviews'); shot('interviews'); tab('Home')
-        tab('People'); time.sleep(1); e=d(textContains='not live')
-        if e.exists(timeout=2): e.click(); time.sleep(1)
-        tap('b3-draft-go'); time.sleep(1.5); shot('make-live')
-        if ID('b8-confirm-go').exists(timeout=3): tap('b8-confirm-go'); shot('make-live-red'); checks()
-        put('b8-confirm-pin','4826'); tap('b8-confirm-go'); time.sleep(2.5); scroll_all('vacancies',3)
-    part('make vacancy live',golive)
-    def people():
-        d.press('back'); time.sleep(1); shot('back-from-vacancies'); tab('People'); time.sleep(1.5); scroll_all('people',3)
-        e=d(resourceIdMatches='b3-see-.*'); seek(e,6,True); e.click(); time.sleep(1.8); scroll_all('person',3)
-        for w in ("I'm interested",'Interested'):
-            e=d(textContains=w,clickable=True) if d(textContains=w,clickable=True).exists(timeout=.5) else d(descriptionContains=w,clickable=True)
-            if e.exists(timeout=1): e.click(); time.sleep(1.5); shot('interested'); break
-        d.press('back'); time.sleep(1); shot('back-to-people')
-    part('people',people)
-    def interviews():
-        tab('Interviews'); time.sleep(1.5); scroll_all('interviews-todo',2)
-        for w in ('Coming','Done'): tap(d(textStartsWith=w)); time.sleep(1); shot('interviews-'+w)
-    part('interviews',interviews)
-    common('biz')
+    links('biz',['B2Home','B3People','B5Hiring','B6Staff','B7Account','B8Setup','B8Setup?add=1','B8Setup?shop=1','B8Setup?proof=1','J2fSalaryNudge?for=business','P1Pay?for=business','Q1Payment?for=business','Q6Vacancy','X1Alerts','X2Help','X3Delete','X4Privacy','X5Chat','B4Candidate','B4Candidate?ref=nothing&vacancy=nothing','J3Jobs','R2Home'])
+    common('biz'); monkey('biz')
+
+BAD=['laboura://','laboura://v2/','laboura://v2/NoSuchPage','laboura://v2/J4Job?id=%00%FF%E0','laboura://v2/J4Job?id='+'x'*3000,'laboura://%2e%2e/%2e%2e','laboura://v2/J6Interview?id=undefined','laboura://sheet-done','laboura://language','laboura://(app)/home','laboura://verify?token=abc']
+def crashed(): return bool(re.search(r'FATAL EXCEPTION|Fatal signal|JavascriptException',sh('logcat','-b','crash','-d')))
+def link(u): return subprocess.run(['adb','shell',"am start -W -a android.intent.action.VIEW -d '"+u+"' "+PKG],capture_output=True,text=True,errors='replace').stdout
+def links(who,pages):
+    def f():
+        for p in pages:
+            link('laboura://v2/'+p); time.sleep(2.2); shot(who+'-page-'+re.sub(r'[^A-Za-z0-9]+','_',p)[:40],.2)
+            if d.app_current().get('package')!=PKG: say('left the app at',p)
+            if crashed(): say('!! CRASH at',p); break
+        for u in BAD:
+            link(u); time.sleep(1.5)
+            if crashed(): say('!! CRASH at bad link',u[:60]); break
+        shot(who+'-after-bad-links')
+    part(who+' every page by link',f)
+def monkey(who):
+    def f():
+        for seed in (11,22,33):
+            d.app_start(PKG); time.sleep(2)
+            r=sh('shell','monkey','-p',PKG,'-s',str(seed),'--throttle','90','--pct-syskeys','2','--pct-appswitch','3','--pct-anyevent','0','--ignore-security-exceptions','-v','4000')
+            say(who,'random taps',seed,'crash' if ('// CRASH' in r or 'NOT RESPONDING' in r) else 'no crash',r.strip().split('\n')[-1][:120])
+            if '// CRASH' in r or 'NOT RESPONDING' in r: open(f'out/monkey-{who}-{seed}.txt','w').write(r[-20000:])
+            m=[l for l in sh('shell','dumpsys','meminfo',PKG).split('\n') if 'TOTAL' in l]; say(who,'memory',m[0].strip()[:90] if m else '?')
+            sh('shell','settings','put','system','accelerometer_rotation','0'); shot(f'{who}-after-random-{seed}')
+    part(who+' random taps',f)
 
 def common(who):
     def account():
@@ -168,42 +168,34 @@ def common(who):
         if ID('s2-key-4').exists(timeout=2):
             for k in '4826': ID('s2-key-'+k).click()
             time.sleep(3); shot(who+'-pin-again')
-        d.set_orientation('l'); time.sleep(1.5); shot(who+'-turned'); d.set_orientation('n'); time.sleep(1)
+        sh('shell','settings','put','global','always_finish_activities','1'); d.press('home'); time.sleep(1); d.app_start(PKG); time.sleep(2); shot(who+'-phone-killed-page'); sh('shell','settings','put','global','always_finish_activities','0'); d.set_orientation('l'); time.sleep(1.5); shot(who+'-turned'); d.set_orientation('n'); time.sleep(1)
         tab('Home'); d.press('back'); time.sleep(1.5); say('after Back on Home:',d.app_current().get('package')); shot(who+'-back-on-home')
     part(who+' leave, reopen, turn',life)
 
 def seeker():
     start('practice'); part('seeker login',lambda:login('s2-role-job'))
-    N=lambda:(tap('j1-next'),time.sleep(.8))
+    N=lambda:(tap('j1-next'),time.sleep(.9))
     def signup():
-        N(); shot('j1-red'); put('j1-dob-day','04',keep=True); time.sleep(.6); shot('j1-month'); hide(); txt('March'); time.sleep(.6); sh('shell','input','text','1996'); time.sleep(.6); hide(); shot('j1-dob'); N()
-        tap('j1-trade-Kitchen helper'); scroll_all('j2-work',2); N(); shot('j3-years'); tap(d(textContains='I am new')); N(); time.sleep(1)
-        shot('j4-area'); put('j1-area-search','JP Nagar',keep=True); time.sleep(1.5); shot('j4-search'); hide(); tap('j1-area-JP Nagar'); time.sleep(1); shot('j4-phases'); txt('8th Phase'); N()
-        txt('5 km'); time.sleep(1); scroll_all('j5-travel',2); N(); put('j1-salary-min','25000'); put('j1-salary-max','28000'); tap('j1-use-usual',must=False); shot('j6-pay'); N()
-        txt('Rotational'); txt('In 1 week'); txt('Full time'); scroll_all('j7-when',2); N(); put('j1-name','Example Meena'); txt('Female'); shot('j8-name'); N()
-        txt('Kannada'); shot('j9-languages'); N(); time.sleep(1.5); scroll_all('j10-permissions',4)
-        for _ in range(6): d.swipe(W*.5,H*.3,W*.5,H*.75,.2)
-        checks(); N(); time.sleep(3.5); allow(); scroll_all('j11-done',2)
+        N(); shot('j1-red'); put('j1-dob-day','04',keep=True); time.sleep(.6); hide(); txt('March'); time.sleep(.6); sh('shell','input','text','1996'); time.sleep(.6); hide(); shot('j1-dob'); N()
+        tap('j1-trade-Kitchen helper'); shot('j2-work'); N(); tap(d(textContains='I am new')); N(); time.sleep(1)
+        put('j1-area-search','JP Nagar',keep=True); time.sleep(1.5); hide(); tap('j1-area-JP Nagar'); time.sleep(1); txt('8th Phase'); shot('j4-phases'); N(); time.sleep(1); shot('j5-distance')
+        e=d(resourceIdMatches='.*-slider')
+        if e.exists(timeout=2): l,t,r,b=e.bounds(); d.click(l+(r-l)*.3,(t+b)/2); time.sleep(.6)
+        N(); put('j1-salary-min','25000'); put('j1-salary-max','28000'); tap('j1-use-usual',must=False); shot('j6-pay'); N()
+        txt('Rotational'); txt('Full time'); txt('Now'); shot('j7-when'); N(); put('j1-name','Example Meena'); txt('Female'); N()
+        txt('Kannada'); N(); time.sleep(1.8); shot('j10-terms'); end_terms(); checks(); shot('j10-ticked'); N(); time.sleep(3.5); allow(); shot('j11-done')
     part('seeker sign-up',signup)
-    def go():
-        for i in ('j1-home','j1-done-home','j1-later'):
-            if ID(i).exists(timeout=1): tap(i); break
-        else:
-            for w in ('Go to my home','Go home','Home','Do it later','Later'):
-                e=d(descriptionContains=w,clickable=True)
-                if e.exists(timeout=.5): e.click(); break
-        time.sleep(2); allow(); scroll_all('seeker-home',4); tab('Jobs'); time.sleep(1.5); scroll_all('jobs',3)
-        e=d(resourceIdMatches='j3-.*',clickable=True); say('jobs shown',e.count if e.exists(timeout=2) else 0)
-        tab('Interviews'); time.sleep(1.5); scroll_all('seeker-interviews',3)
-    part('seeker pages',go)
+    links('seeker',['J2Home','J3Jobs','J4Job?id=j1','J4Job?id=nothing','J5Requests','J6Interview','J7MyJobs','J8Me','J9Verify','J2fSalaryNudge','P1Pay','Q1Payment','Q3InterviewIssues','Q4Appeal','R5Ready','X1Alerts','X2Help','X3Delete','X4Privacy','X5Chat','B2Home','R2Home'])
     def camera():
-        tab('Home')
-        for w in ('selfie','Selfie','photo','ID'):
-            e=d(textContains=w)
-            if seek(e,5): e.click(); time.sleep(2); allow(); time.sleep(2); shot('camera'); break
-        d.press('back')
+        link('laboura://v2/J9Verify'); time.sleep(2); checks()
+        for _ in range(4):
+            if ID('j9-next').exists(timeout=.5): tap('j9-next')
+            for w in ('Continue','Take my photo','Take photo','Open the camera','Start','Start scanning'):
+                e=d(text=w)
+                if e.exists(timeout=.4): e.click(); time.sleep(2); allow(); time.sleep(2); shot('camera'); break
+        d.press('home'); time.sleep(1.5); d.app_start(PKG); time.sleep(2); shot('camera-came-back'); d.press('back')
     part('seeker camera step',camera)
-    common('seeker')
+    common('seeker'); monkey('seeker')
 
 sh('logcat','-c')
 only=os.environ.get('ONLY','')

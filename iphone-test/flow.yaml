@@ -1,0 +1,32 @@
+appId: com.laboura.app
+---
+- launchApp:
+    clearState: true
+    permissions: { notifications: allow, location: allow, camera: allow }
+- extendedWaitUntil: { visible: { id: s1-continue }, timeout: 60000 }
+- takeScreenshot: out/01-first
+- tapOn: { id: s1-continue }
+- takeScreenshot: out/02-start
+- tapOn: { id: s1-login }
+- extendedWaitUntil: { visible: { id: s2-phone }, timeout: 15000 }
+- tapOn: { id: s2-phone }
+- inputText: "9876543210"
+- takeScreenshot: out/03-number-keyboard
+- tapOn: { id: s2-next }
+- extendedWaitUntil: { visible: { id: s2-code }, timeout: 15000 }
+- tapOn: { id: s2-code }
+- inputText: "123456"
+- extendedWaitUntil: { visible: { id: s2-role-job }, timeout: 15000 }
+- takeScreenshot: out/04-who
+- tapOn: { id: "s2-role-${ROLE}" }
+- repeat:
+    times: 2
+    commands:
+      - tapOn: { id: s2-key-4 }
+      - tapOn: { id: s2-key-8 }
+      - tapOn: { id: s2-key-2 }
+      - tapOn: { id: s2-key-6 }
+      - takeScreenshot: out/05-pin
+- tapOn: { id: s2-pin-save, optional: true }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: out/06-sign-up

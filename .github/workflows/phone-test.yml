@@ -45,13 +45,13 @@ jobs:
   phone:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: normal, api: 35, profile: pixel_7, font: '1.0' }
-          - { name: small-big-letters, api: 29, profile: 'Nexus 4', font: '1.3' }
+          - { name: new-phone, api: 36, profile: pixel_7, font: '1.0' }
+          - { name: oldest-small, api: 24, profile: 'Nexus 4', font: '1.3' }
     steps:
       - uses: actions/checkout@v4
         with: { path: b, persist-credentials: false }

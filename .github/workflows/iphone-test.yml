@@ -1,0 +1,47 @@
+# Builds the app for an iPhone simulator (no signing, nothing goes to Apple) and opens every page with example data. Nothing reaches the live server.
+name: iPhone test
+on:
+  push:
+    branches: [build/app-with-fixes-26dec]
+    paths: ['iphone-test/**', '.github/workflows/iphone-test.yml']
+permissions: { contents: read }
+jobs:
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env: { CI: '1', NODE_ENV: production, EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_V2: '1', EXPO_PUBLIC_API_URL: 'https://app.laboura.in', EXPO_PUBLIC_API_MODE: mock, MAESTRO_CLI_NO_ANALYTICS: '1' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: b, persist-credentials: false }
+      - run: grep -E '^APP_REF=[0-9a-f]{40}$' b/refs.env >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: '${{ env.APP_REF }}', path: repo, persist-credentials: false }
+      - run: git -C repo apply ../b/phone-test/practice.patch
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | grep -v -i beta | tail -1); sudo xcode-select -s "$X"; xcodebuild -version; xcrun simctl list runtimes | tail -5
+      - name: Make the iPhone project
+        working-directory: repo/customer
+        run: |
+          npm ci --include=dev --no-audit --no-fund && npx expo prebuild --platform ios --no-install && cd ios && pod install && /usr/libexec/PlistBuddy -c Print Laboura/Info.plist && find . -name PrivacyInfo.xcprivacy -not -path './Pods/*' -exec cat {} \;
+      - name: Build
+        working-directory: repo/customer/ios
+        run: |
+          set -o pipefail; xcodebuild -workspace Laboura.xcworkspace -scheme Laboura -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 | grep -E "error:|warning: .*deprecated in iOS|BUILD|\*\*" | tail -60
+      - name: Run
+        run: |
+          mkdir -p out; APP=$(find repo/customer/ios/dd/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1); du -sh "$APP"
+          curl -fsSL https://get.maestro.mobile.dev | bash; export PATH="$PATH:$HOME/.maestro/bin"
+          ID=$(xcrun simctl list devices available | grep -E "iPhone (17|16)" | grep -v -i "duo" | head -1 | grep -oE '[0-9A-F-]{36}'); echo "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" "$APP"
+          for R in job biz; do ROLE=$R maestro test -e ROLE=$R b/iphone-test/flow.yaml || echo "FLOW FAILED $R"; mkdir -p out/$R; mv out/*.png out/$R/ 2>/dev/null; ls *.png 2>/dev/null
+            for P in J1Register J2Home J3Jobs 'J4Job?id=j1' J5Requests J8Me J9Verify P1Pay Q1Payment B1Register B2Home B3People B5Hiring B7Account B8Setup X1Alerts X2Help X3Delete X4Privacy X5Chat NoSuchPage; do xcrun simctl openurl "$ID" "laboura://v2/$P"; sleep 3; xcrun simctl io "$ID" screenshot "out/$R/page-$(echo $P | tr -c 'A-Za-z0-9\n' _).png" 2>/dev/null; xcrun simctl spawn "$ID" launchctl list | grep -q com.laboura.app || { echo "NOT RUNNING after $P"; xcrun simctl launch "$ID" com.laboura.app; sleep 5; }; done
+          done
+          cp ~/Library/Logs/DiagnosticReports/*aboura* out/ 2>/dev/null; ls out; ls ~/Library/Logs/DiagnosticReports | head; sips -Z 900 out/*/*.png >/dev/null
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: iphone-pictures, path: out, retention-days: 3 }
