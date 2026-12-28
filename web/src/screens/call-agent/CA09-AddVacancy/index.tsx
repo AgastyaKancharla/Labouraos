@@ -25,6 +25,9 @@ import { hasPayTip, PayTip } from '../_registration/PayTip';
 import { choiceOptions, DraftNote, SectionHead } from '../_registration/kit';
 import { EXPERIENCE_NEEDED, HEADCOUNTS, OTHER_TRADE, VACANCY_EXTRAS, WEEKLY_OFF } from '../_registration/options';
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
+import { DraftsChip } from '../_registration/DraftsChip';
+import { useResumeKey } from '../_registration/useResumeKey';
+import { useServerDraftSync } from '../_registration/serverDraft';
 import { useDraft } from '../_registration/useDraft';
 import { draftPatchBody, needsOwnerConfirmation, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
 import { useBusinessJourney } from '../../shared/BusinessJourneyCard';
@@ -107,15 +110,23 @@ function joinMissing(items: string[]): string {
     .join(', ');
 }
 
+/** A vacancy has no number to check. */
+const NO_MOBILE = { mobile: '', requestId: null, verifiedAt: null };
+
 /** `businessCode`: the form sits beside a WhatsApp chat, for that chat's business only (22 Dec 2026). */
-export default function AddVacancy({ businessCode, onClose }: { businessCode?: string; onClose?: () => void } = {}) {
+export default function AddVacancy(props: { businessCode?: string; onClose?: () => void } = {}) {
+  return <AddVacancyForm key={useResumeKey()} {...props} />;
+}
+
+function AddVacancyForm({ businessCode, onClose }: { businessCode?: string; onClose?: () => void }) {
   const embedded = Boolean(businessCode);
   const t = useT();
   const [params] = useSearchParams();
   const draftId = embedded ? null : params.get('draft');
   const now = useNow();
   const todayKey = istDateKey(now);
-  const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) || embedded });
+  const [form, setForm, draft] = useDraft<VacancyForm>('vacancy', EMPTY_VACANCY, { disabled: Boolean(draftId) || embedded, ignore: ['business'] });
+  const serverDraft = useServerDraftSync('vacancy', draft, NO_MOBILE);
   // Rev 193: the legal minimum shown is the one for the chosen business's zone.
   const trades = useTrades(form.business?.id ?? null);
   // Owner, 21 Dec 2026: the CEO, a Manager or a Team Lead must pick the agent who follows this vacancy.
@@ -217,7 +228,7 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
       return api.post<Saved>('/vacancies', { ...vacancyBody(timed, tradeName, todayKey), ...(senior ? { forStaffId } : {}) });
     },
     onSuccess: (v) => {
-      draft.clear();
+      serverDraft.forget(draft.clear());
       setSaved({ id: v.id, code: v.code, belowLegalMinimum: v.belowLegalMinimum === true, status: v.status });
     },
     onError: (e) => {
@@ -290,8 +301,8 @@ export default function AddVacancy({ businessCode, onClose }: { businessCode?: s
 
   return (
     <div className="reg reg--wide">
-      <TopBar icon="vacancies" iconTone="gold" title={draftId ? t('reg.vac.finishTitle') : t('screen.CA09-AddVacancy')} subtitle={t('reg.vac.subtitle')} />
-      <DraftNote restored={draft.restored} onDiscard={draft.discard} />
+      <TopBar icon="vacancies" iconTone="gold" title={draftId ? t('reg.vac.finishTitle') : t('screen.CA09-AddVacancy')} actions={embedded ? undefined : <DraftsChip current={draft.id} />} subtitle={t('reg.vac.subtitle')} />
+      <DraftNote restored={draft.restored} onDiscard={() => serverDraft.forget(draft.discard())} />
       <Card className="reg-form">
         {!draftId && <HandledByPicker value={forStaffId} onChange={setForStaffId} error={showErrors && !forStaffId ? t('handled.required') : undefined} />}
         <fieldset className="sec">
