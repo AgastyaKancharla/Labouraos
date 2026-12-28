@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
-import { Card } from '../../../components/Card';
+import { PinMap } from '../../../components/PinMap';
 import { TopBar } from '../../../components/TopBar';
 import { DateField, MoneyField, SelectField, TextField } from '../../../components/fields';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
-import { useFeePlanAtSelection, useNoCodeProof, useQuickOnboarding } from '../../../lib/api/serverFeatures';
+import { useFeePlanAtSelection, useGooglePlaces, useNoCodeProof, useQuickOnboarding } from '../../../lib/api/serverFeatures';
 import { istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
@@ -50,6 +50,7 @@ import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker
 import {
   businessBody,
   businessErrors,
+  businessWarnings,
   EMPTY_BRANCH,
   EMPTY_BUSINESS,
   EMPTY_STAFF_ROW,
@@ -59,6 +60,7 @@ import {
   type StaffRow,
   proofCount,
 } from './payload';
+import { ChipChoice, stepDomId, StepsList, type FormStep } from './layout';
 
 /**
  * Register a new business — design CA13-BusinessLead. A business that calls
@@ -102,6 +104,9 @@ export default function RegisterBusiness() {
   // The third fee plan is hidden only while the server says it is switched off.
   const planAtSelection = useFeePlanAtSelection();
   const formOptions = useFormOptions();
+  const googleOn = useGooglePlaces();
+  // Owner, 28 Dec 2026: one button for a shop that is not on Google; Google never stops a registration.
+  const [notOnGoogle, setNotOnGoogle] = useState(false);
 
   const set = <K extends keyof BusinessForm>(key: K, value: BusinessForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const setStaff = (i: number, patch: Partial<StaffRow>) => setForm((f) => ({ ...f, staff: f.staff.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
@@ -109,6 +114,8 @@ export default function RegisterBusiness() {
   const rowTrade = (row: StaffRow) => findTrade(trades.data, staffTrade(row));
   const belowLegal = (row: StaffRow) => isBelowLegalMinimum(rowTrade(row), row.salaryMinPaise, row.period);
   const errors = businessErrors(form, branchMobiles.map((m) => Boolean(m.requestId)), belowLegal);
+  const warnings = businessWarnings(form);
+  const missing = warnings.filter((w) => w !== 'gstin' && w !== 'pan');
   const err = (k: string, text = 'reg.err.required' as const) => (showErrors && errors.includes(k) ? t(text) : undefined);
   const household = form.businessType === 'household';
   const tradeOptions = [...tradePickerOptions(trades.data), { value: OTHER_TRADE, label: t('reg.trade.other') }];
@@ -217,7 +224,30 @@ export default function RegisterBusiness() {
       otherError={showErrors && errors.includes('businessTypeOther') ? t('reg.btype.otherRequired') : undefined}
     />
   );
-  const employeesField = <SelectField label={t('reg.biz.employees')} required value={form.employees} onChange={(v) => set('employees', v)} options={choiceOptions(t, EMPLOYEE_BANDS)} error={err('employees')} />;
+  const employeesField = <ChipChoice label={t('reg.biz.employees')} value={form.employees} onChange={(v) => set('employees', v)} options={choiceOptions(t, EMPLOYEE_BANDS)} error={err('employees')} />;
+
+  // The steps list: which sections are complete, and (after Save) which still miss something.
+  const has = (...keys: string[]) => errors.some((k) => keys.includes(k));
+  const starts = (prefix: string) => errors.some((k) => k.startsWith(prefix));
+  const step = (id: string, label: Parameters<typeof t>[0], wrong: boolean, filled = !wrong): FormStep => ({ id, label: t(label), done: filled && !wrong, bad: showErrors && wrong });
+  const contactWrong = !mobile.requestId || has('contactName', 'contactRole', 'heardFrom', 'whatsapp', 'billingEmail');
+  const businessWrong = has('businessType', 'businessTypeOther', ...(household ? ['boardName', 'familyName'] : []));
+  const addressWrong = has('area', 'pincode') || starts('branch');
+  const addressFilled = !missing.some((w) => w !== 'employees');
+  const staffWrong = starts('staff');
+  const steps: FormStep[] = [
+    ...(household ? [] : [step('google', 'bizForm.step.google', has('boardName'))]),
+    step('contact', 'bizForm.step.contact', contactWrong),
+    step('business', 'bizForm.step.business', businessWrong, Boolean(form.employees)),
+    step('address', 'bizForm.step.address', addressWrong, addressFilled),
+    // Documents and staff are optional: ticked only once something is there.
+    ...(household ? [] : [step('documents', 'bizForm.step.documents', false, form.noDocuments || proofCount(form) > 0 || Boolean(form.pan.trim()))]),
+    step('staff', 'bizForm.step.staff', staffWrong, form.staff.length > 0),
+    // A plan is always picked (₹499 to start with). The read-out has nothing to fill in, so it is never ticked.
+    ...(household ? [] : [step('plan', 'bizForm.step.plan', false)]),
+    step('readout', 'bizForm.step.readout', false, false),
+  ];
+  const stepNo = (id: string) => steps.findIndex((x) => x.id === id) + 1;
 
   return (
     <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'}>
@@ -228,15 +258,45 @@ export default function RegisterBusiness() {
         setMobile({ mobile: '', requestId: null, verifiedAt: null });
         setBranchMobiles([]);
       }} />
-      <Card className="reg-form">
+      <div className="bizform">
+      <div className="bizform__main">
         <RequiredNote />
         <HandledByPicker business value={forStaffId} onChange={setForStaffId} fieldAgentId={fieldAgentId} onFieldAgentChange={setFieldAgentId} error={showErrors && !forStaffId ? t('handled.required') : undefined} />
 
-        <fieldset className="sec">
-          <SectionHead n={1} title={t('reg.biz.contact')} aside={t('reg.biz.contactAside')} />
+        {!household && (
+          <fieldset className="sec" id={stepDomId('google')} data-testid="google-section">
+            <SectionHead n={stepNo('google')} title={t(googleOn ? 'google.label' : 'bizForm.shopName')} aside={googleOn ? t('bizForm.filledFrom') : undefined} />
+            {!notOnGoogle && <GoogleBusinessSearch onPick={onGooglePick} />}
+            {googleOn && (
+              <label className={`reg-check${notOnGoogle ? ' on' : ''}`} style={{ alignSelf: 'flex-start' }}>
+                <input type="checkbox" checked={notOnGoogle} onChange={(e) => setNotOnGoogle(e.target.checked)} /> {t('bizForm.notOnGoogle')}
+              </label>
+            )}
+            {notOnGoogle && <span className="sub">{t('bizForm.typeByHand')}</span>}
+            <div className={`bizform__google${form.googlePinned && form.googlePin ? '' : ' no-map'}`}>
+              {form.googlePinned && form.googlePin && (
+                <PinMap latitude={form.googlePin.latitude} longitude={form.googlePin.longitude} height={210} label={t('bizForm.mapLabel')} />
+              )}
+              <div>
+                {/* Owner, 20 Dec 2026: "Same as the shop name" sits directly under the board name. */}
+                <div className="fld" data-testid="board-name-cell">
+                  <TextField label={t('reg.biz.boardName')} required value={form.boardName} onChange={(v) => set('boardName', v)} error={err('boardName')} />
+                  <label className="reg-check">
+                    <input type="checkbox" checked={Boolean(form.legalSameAsShop)} onChange={(e) => set('legalSameAsShop', e.target.checked)} /> {t('reg.biz.legalSame')}
+                  </label>
+                </div>
+                {form.googlePinned && form.place.pincode && <span className="sub">{t('bizForm.areaPin', { area: form.place.area || '—', pincode: form.place.pincode })}</span>}
+                <TextField label={t('reg.biz.mapsLink')} value={form.mapsLink ?? ''} onChange={(v) => set('mapsLink', v)} placeholder="https://maps.app.goo.gl/…" hint={t('reg.biz.mapsLinkHint')} />
+              </div>
+            </div>
+          </fieldset>
+        )}
+
+        <fieldset className="sec" id={stepDomId('contact')}>
+          <SectionHead n={stepNo('contact')} title={t('reg.biz.contact')} aside={t('reg.biz.contactAside')} />
           <div className="fg">
             <TextField label={t('reg.biz.contactName')} required value={form.contactName} onChange={(v) => set('contactName', v)} error={err('contactName')} />
-            <SelectField label={t('reg.biz.role')} required value={form.contactRole} onChange={(v) => set('contactRole', v)} options={choiceOptions(t, CONTACT_ROLES)} error={err('contactRole')} />
+            <ChipChoice label={t('reg.biz.role')} required value={form.contactRole} onChange={(v) => set('contactRole', v)} options={choiceOptions(t, CONTACT_ROLES)} error={err('contactRole')} />
             <VerifiedMobile
               purpose="business_contact"
               value={mobile}
@@ -250,27 +310,22 @@ export default function RegisterBusiness() {
             />
             {mobile.requestId && !noCode && <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />}
             <TextField label={t('reg.biz.billingEmail')} type="email" value={form.billingEmail} onChange={(v) => set('billingEmail', v)} error={showErrors && errors.includes('billingEmail') ? t('reg.err.email') : undefined} />
-            <SelectField label={t('reg.heardFrom')} required value={form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} />
+            <ChipChoice label={t('reg.heardFrom')} required value={form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} />
           </div>
         </fieldset>
 
-        <fieldset className="sec">
-          <SectionHead n={2} title={t('reg.biz.business')} />
-          {!household && <GoogleBusinessSearch onPick={onGooglePick} />}
-          <div className="fg">
-            {/* Owner, 20 Dec 2026: "Same as the shop name" sits directly under the board name. */}
-            <div className="fld" data-testid="board-name-cell">
-              <TextField label={household ? t('reg.biz.householdName') : t('reg.biz.boardName')} required value={form.boardName} onChange={(v) => set('boardName', v)} error={err('boardName')} />
-              {!household && (
-                <label className="reg-check">
-                  <input type="checkbox" checked={Boolean(form.legalSameAsShop)} onChange={(e) => set('legalSameAsShop', e.target.checked)} /> {t('reg.biz.legalSame')}
-                </label>
-              )}
+        <fieldset className="sec" id={stepDomId('business')}>
+          <SectionHead n={stepNo('business')} title={t('reg.biz.business')} />
+          {household && (
+            <div className="fg">
+              <div className="fld" data-testid="board-name-cell">
+                <TextField label={t('reg.biz.householdName')} required value={form.boardName} onChange={(v) => set('boardName', v)} error={err('boardName')} />
+              </div>
+              <TextField label={t('reg.biz.familyName')} required value={form.familyName} onChange={(v) => set('familyName', v)} error={err('familyName')} />
+              {typeField}
+              {employeesField}
             </div>
-            {household && <TextField label={t('reg.biz.familyName')} required value={form.familyName} onChange={(v) => set('familyName', v)} error={err('familyName')} />}
-            {household && typeField}
-            {household && employeesField}
-          </div>
+          )}
           {!household && (
             <div className="fg fg--three" data-testid="biz-row">
               <TextField
@@ -297,17 +352,22 @@ export default function RegisterBusiness() {
               })}
             </div>
           </div>
+          {!household && (
+  <label className={`reg-check${form.runsFromHome ? ' on' : ''}`}>
+                <input type="checkbox" checked={Boolean(form.runsFromHome)} onChange={(e) => setForm((f) => ({ ...f, runsFromHome: e.target.checked }))} /> {t('reg.biz.runsFromHome')}
+              </label>
+          )}
           <span className="sub">{t('reg.biz.householdNote')}</span>
         </fieldset>
 
-        <fieldset className="sec">
-          <SectionHead n={3} title={t('reg.biz.address')} />
+        <fieldset className="sec" id={stepDomId('address')}>
+          <SectionHead n={stepNo('address')} title={t('reg.biz.address')} />
           {/* Owner, 19 Dec 2026: "remove that find address … I know it doesn't work", and no map pin. */}
           <div className="fg">
-            <TextField label={t('reg.biz.shopNumber')} required value={form.shopNumber} onChange={(v) => set('shopNumber', v)} error={err('shopNumber')} />
-            <TextField label={t('reg.biz.street')} required value={form.street} onChange={(v) => set('street', v)} error={err('street')} />
-            <TextField label={t('reg.biz.landmark')} required value={form.landmark} onChange={(v) => set('landmark', v)} error={err('landmark')} />
-            <PlaceFields value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
+            <TextField label={t('reg.biz.shopNumber')} value={form.shopNumber} onChange={(v) => set('shopNumber', v)} error={err('shopNumber')} />
+            <TextField label={t('reg.biz.street')} value={form.street} onChange={(v) => set('street', v)} error={err('street')} />
+            <TextField label={t('reg.biz.landmark')} value={form.landmark} onChange={(v) => set('landmark', v)} error={err('landmark')} />
+            <PlaceFields pinOptional value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
           </div>
           {form.branches.map((b, i) => (
             <div className="reg-box" key={i}>
@@ -361,14 +421,14 @@ export default function RegisterBusiness() {
         </fieldset>
 
         {!household && (
-          <fieldset className="sec">
-            <SectionHead n={4} title={t('reg.biz.documents')} aside={t('reg.biz.allOptional')} />
+          <fieldset className="sec" id={stepDomId('documents')}>
+            <SectionHead n={stepNo('documents')} title={t('reg.biz.documents')} aside={t('reg.biz.allOptional')} />
             <div className="fg">
-              <TextField label={t('reg.biz.gstin')} value={form.gstin} onChange={(v) => set('gstin', v.toUpperCase())} disabled={form.noDocuments} maxLength={15} error={showErrors && errors.includes('gstin') ? t('reg.err.gstin') : undefined} />
+              <TextField label={t('reg.biz.gstin')} value={form.gstin} onChange={(v) => set('gstin', v.toUpperCase())} disabled={form.noDocuments} maxLength={15} hint={warnings.includes('gstin') ? t('bizForm.warnFormat', { name: 'GSTIN' }) : undefined} />
               <TextField label={t('reg.biz.fssai')} value={form.fssai} onChange={(v) => set('fssai', v.replace(/\D/g, ''))} disabled={form.noDocuments} inputMode="numeric" maxLength={14} />
               <SelectField label={t('reg.biz.licenceKind')} value={form.licenceKind} onChange={(v) => set('licenceKind', (v || 'shopEstablishmentNumber') as BusinessForm['licenceKind'])} options={choiceOptions(t, LICENCE_KINDS)} placeholder={null} disabled={form.noDocuments} />
               <TextField label={t('reg.biz.licenceNumber')} value={form.licenceNumber} onChange={(v) => set('licenceNumber', v)} placeholder={t('reg.biz.ifTheyHave')} disabled={form.noDocuments} />
-              <TextField label={t('reg.biz.pan')} value={form.pan} onChange={(v) => set('pan', v.toUpperCase())} placeholder={t('reg.biz.ifTheyHave')} disabled={form.noDocuments} maxLength={10} error={showErrors && errors.includes('pan') ? t('reg.err.pan') : undefined} />
+              <TextField label={t('reg.biz.pan')} value={form.pan} onChange={(v) => set('pan', v.toUpperCase())} placeholder={t('reg.biz.ifTheyHave')} disabled={form.noDocuments} maxLength={10} hint={warnings.includes('pan') ? t('bizForm.warnFormat', { name: 'PAN' }) : undefined} />
             </div>
             <label className={`reg-check${form.noDocuments ? ' on' : ''}`}>
               <input
@@ -378,21 +438,14 @@ export default function RegisterBusiness() {
               />{' '}
               {t('reg.biz.noDocuments')}
             </label>
-            {/* 25 Nov (rev 211–212): proofs for the automatic check, and a business run from home. */}
-            <div className="fg">
-              <TextField label={t('reg.biz.mapsLink')} value={form.mapsLink ?? ''} onChange={(v) => set('mapsLink', v)} placeholder="https://maps.app.goo.gl/…" hint={t('reg.biz.mapsLinkHint')} />
-            </div>
-            <label className={`reg-check${form.runsFromHome ? ' on' : ''}`}>
-              <input type="checkbox" checked={Boolean(form.runsFromHome)} onChange={(e) => setForm((f) => ({ ...f, runsFromHome: e.target.checked }))} /> {t('reg.biz.runsFromHome')}
-            </label>
             <p className="sub" data-testid="proof-count">
               {quick ? t('reg.biz.proofsQuick') : proofCount(form) >= 2 ? t('reg.biz.proofsEnough', { count: proofCount(form) }) : t('reg.biz.proofsSmall', { count: proofCount(form) })}
             </p>
           </fieldset>
         )}
 
-        <fieldset className="sec">
-          <SectionHead n={household ? 4 : 5} title={t('reg.biz.staff')} aside={t(quick ? 'reg.biz.staffAsideOpen' : 'reg.biz.staffAside')} />
+        <fieldset className="sec" id={stepDomId('staff')}>
+          <SectionHead n={stepNo('staff')} title={t('reg.biz.staff')} aside={t(quick ? 'reg.biz.staffAsideOpen' : 'reg.biz.staffAside')} />
           {form.staff.map((row, i) => {
             const trade = rowTrade(row);
             const below = belowLegal(row);
@@ -417,7 +470,7 @@ export default function RegisterBusiness() {
                     onPeriodChange={(p) => setStaff(i, { period: p === 'day' ? 'daily' : 'monthly' })}
                   />
                   <MoneyField label={t('reg.vac.salaryTo')} value={row.salaryMaxPaise} onChange={(v) => setStaff(i, { salaryMaxPaise: v })} />
-                  <SelectField label={t('reg.js.shift')} required value={row.shift} onChange={(v) => setStaff(i, { shift: v })} options={choiceOptions(t, VACANCY_SHIFTS)} />
+                  <ChipChoice label={t('reg.js.shift')} required value={row.shift} onChange={(v) => setStaff(i, { shift: v })} options={choiceOptions(t, VACANCY_SHIFTS)} />
                   <DateField label={t('reg.biz.neededFrom')} required value={row.startDate} min={todayKey} onChange={(v) => setStaff(i, { startDate: v })} />
                   {hasPayTip(trade) ? (
                     <PayTip trade={trade} amountPaise={row.salaryMinPaise} period={row.period === 'daily' ? 'daily' : 'monthly'} mode="vacancy" />
@@ -429,7 +482,7 @@ export default function RegisterBusiness() {
                 </div>
                 {/* Owner, 21 Dec 2026: what the business gives with this job (food, stay…), the same list as Add vacancy. */}
                 <div className="fld" data-testid={`staff-extras-${i}`}>
-                  <span className="reg-label">{t('reg.vac.extras')}</span>
+                  <span className="reg-label">{t('bizForm.jobGives')}</span>
                   <div className="chk">
                     {VACANCY_EXTRAS.map((x) => {
                       const extras = row.extras ?? [];
@@ -468,8 +521,8 @@ export default function RegisterBusiness() {
 
         {/* Owner, 19 Dec 2026: "I don't want to give options to customers … let my agent only do it". */}
         {!household && (
-          <fieldset className="sec" data-testid="fee-plan">
-            <SectionHead n={6} title={t('reg.biz.plan')} aside={t('reg.biz.planAside')} />
+          <fieldset className="sec" id={stepDomId('plan')} data-testid="fee-plan">
+            <SectionHead n={stepNo('plan')} title={t('reg.biz.plan')} aside={t('reg.biz.planAside')} />
             <div className="reg-plan">
               {(planAtSelection ? (['starter', 'guarantee', 'full_at_selection'] as const) : (['starter', 'guarantee'] as const)).map((p) => {
                 const fee = scriptTerms?.firstHireFeePaise ? formatINR(scriptTerms.firstHireFeePaise) : '₹499';
@@ -494,8 +547,8 @@ export default function RegisterBusiness() {
         )}
 
         {/* Owner, 20 Dec 2026: what to tell the owner, with the plan picked above (nothing is saved yet). */}
-        <fieldset className="sec">
-          <SectionHead n={household ? 5 : 7} title={t('reg.biz.explain')} />
+        <fieldset className="sec" id={stepDomId('readout')}>
+          <SectionHead n={stepNo('readout')} title={t('reg.biz.explain')} />
           <AgentScriptBox kind="business" beforeSave plan={form.firstHirePlan ?? 'starter'} proofs={!household && !quick && proofCount(form) < 2} vacancies={form.staff.length > 0} />
           <span className="sub">{t('reg.biz.explainNote')}</span>
         </fieldset>
@@ -504,6 +557,11 @@ export default function RegisterBusiness() {
           <div className="warn" role="alert">
             {saveError}
           </div>
+        )}
+        {showErrors && missing.length > 0 && (
+          <span className="reg-hint" data-testid="biz-warnings">
+            {t('bizForm.warnings', { list: missing.map((w) => t(`bizForm.warn.${w}`)).join(', ') })}
+          </span>
         )}
         {showErrors && errors.length > 0 && (
           <div className="warn" role="alert">
@@ -516,7 +574,9 @@ export default function RegisterBusiness() {
           </Button>
           <span className="sub">{mobile.requestId ? t('reg.biz.saveNote') : t(noCode ? 'proof.saveLocked' : 'reg.js.saveLocked')}</span>
         </div>
-      </Card>
+      </div>
+      {!host?.embedded && <StepsList steps={steps} />}
+      </div>
     </div>
   );
 }
