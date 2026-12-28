@@ -23,6 +23,7 @@ describe('staff registration: optional fields', () => {
 
   it('the app sign-up asks what it asked before', () => {
     expect(() => validateJobSeekerRegistration(bare, 18, now)).toThrow(/gender is required/);
+    expect(() => validateJobSeekerRegistration({ ...bare, gender: 'female', pincode: '560078', heardFrom: 'walk_in', shiftPreference: 'day', jobType: 'full_time', travelDistanceKm: 5, availableFrom: '2026-12-28', maxSalary: 1500000 }, 18, now)).toThrow(/spoken language/);
   });
 
   it('job needs are a fixed list', () => {

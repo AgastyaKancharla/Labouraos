@@ -319,11 +319,22 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     })).toBe(1);
   });
 
+  it('owner, 28 Dec 2026: a staff registration with no gender and no spoken language is saved, as not given', async () => {
+    const phone = `8${timestamp.toString().slice(-8)}4`;
+    const otpRequestId = await getVerifiedOtp(phone);
+    const response = await request(app.getHttpServer())
+      .post('/job-seekers')
+      .set('Authorization', `Bearer ${callAgentToken}`)
+      .send(completeJobSeekerRegistration({ name: 'No Gender Candidate', phone, otpRequestId, gender: '', spokenLanguages: [] }))
+      .expect(201);
+    expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: response.body.id } })).gender).toBeNull();
+    expect(await prisma.jobSeekerLanguage.count({ where: { jobSeekerId: response.body.id } })).toBe(0);
+  });
+
   it.each([
     ['name', { name: '' }, 'name is required'],
     ['call window', { bestTimeToCall: '08-12' }, 'bestTimeToCall'],
     ['date of birth', { dateOfBirth: '2010-01-01' }, 'at least 18'],
-    ['gender', { gender: '' }, 'gender is required'],
     ['heard-from source', { heardFrom: 'unknown' }, 'heardFrom'],
     ['location pin', { longitude: 181 }, 'longitude'],
     ['travel distance', { travelDistanceKm: 0 }, 'travelDistanceKm'],
@@ -332,7 +343,6 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     ['salary range', { minSalary: 3000000, maxSalary: 2000000 }, 'minSalary'],
     ['shift preference', { shiftPreference: 'evening' }, 'shiftPreference'],
     ['job type', { jobType: 'contract' }, 'jobType'],
-    ['spoken languages', { spokenLanguages: [] }, 'spoken language'],
   ])('enforces required registration field group: %s', async (_group, changes, message) => {
     const response = await request(app.getHttpServer())
       .post('/job-seekers')

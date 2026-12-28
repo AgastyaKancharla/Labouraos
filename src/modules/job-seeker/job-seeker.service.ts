@@ -375,10 +375,10 @@ export class JobSeekerService {
       maxSalaryPaise: managedTrade.salaryMaxPaise,
     } : null;
     // Owner, 28 Dec 2026: until a new trade has a market salary, a staff registration's floor is the person's own
-    // minimum, so the payment links can go.
+    // minimum, so the payment links can go. A listed trade the CEO switched off still waits.
     const guaranteeFloorPaise = tradeSalaryRange
       ? Math.min(monthlyMinimum, tradeSalaryRange.maxSalaryPaise)
-      : options.selfRegisteredByAccountId ? null : monthlyMinimum;
+      : options.selfRegisteredByAccountId || managedTrade ? null : monthlyMinimum;
     const warnings = tradeSalaryRange && monthlyMinimum > tradeSalaryRange.maxSalaryPaise
       ? ['salary_above_market'] as const
       : [] as const;
