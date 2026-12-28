@@ -200,11 +200,16 @@ describe('On a call (CA05)', () => {
     expect(api.calls('POST /interviews/i1/call-reply')[0]!.body).toEqual({ callRecordId: 'c1', answer: 'rejected_offer', reason: 'Night shift' });
   });
 
-  it('moves to the No answer screen when the call ends unanswered', async () => {
-    mockApi({ ...base, 'GET /call-work/calls/c1': call({ status: 'no_answer', answered: false, answeredAt: null, final: true }) });
+  it('28 Dec: an unanswered call is said here, with Call next: nothing moves the agent on', async () => {
+    mockApi({
+      ...base,
+      'GET /call-work/calls/c1': call({ status: 'no_answer', answered: false, answeredAt: null, final: true, next: { name: 'Suresh Patil', subjectId: 'js2' } }),
+    });
     signInAs('call_agent');
     renderScreen(<OnCall />, opts);
-    await waitFor(() => expect(screen.getByTestId('navigated-away')).toBeInTheDocument());
+    expect(await screen.findByText('No answer — logged.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '☎ Call next · Suresh Patil' })).toBeInTheDocument();
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
   });
 });
 

@@ -6,7 +6,8 @@ import type { MessageKey } from '../i18n/en';
 import { screenPath } from '../portals';
 import { PortalContext } from '../portals/PortalContext';
 import { afterCallSecondsLeft, clockText, savedOutcomeLink, quickActions, type EndedCall, type QuickAction, type QuickActionKey } from './phone';
-import { useOutcomeOwed } from './outcomeOwed';
+import { followCallResult, useCallResult, type NoAnswerResult } from './callResult';
+import { outcomeGateStore, useOutcomeOwed } from './outcomeOwed';
 import { usePhone } from './PhoneProvider';
 
 const LABELS: Record<QuickActionKey, MessageKey> = {
@@ -107,19 +108,62 @@ export function EndedCallNotice({ ended, time, onDismiss }: { ended: EndedCall; 
   return portal ? <EndedWithLinks ended={ended} time={time} onDismiss={onDismiss} /> : <EndedText ended={ended} time={time} onDismiss={onDismiss} link={null} />;
 }
 
+/** How long "No answer — logged" stays on the bar before it goes back to Phone ready. */
+export const NO_ANSWER_SHOWN_MS = 6000;
+
 function EndedWithLinks(props: { ended: EndedCall; time: string; onDismiss: () => void }) {
   const t = useT();
   const portal = useContext(PortalContext)!;
+  const { ended, onDismiss } = props;
+  // Owner, 28 Dec 2026: on the call agent console, a call we placed is first checked with the calling system.
+  const callId = portal.key === 'call-agent' && ended.direction === 'outbound' ? ended.callRecordId : null;
+  useEffect(() => {
+    if (callId) followCallResult(callId);
+  }, [callId]);
+  const result = useCallResult(callId);
+  if (callId && result?.state === 'no_answer') return <NoAnswerLogged result={result} onDismiss={onDismiss} />;
+  if (callId && result?.state !== 'answered') return <Waiting onDismiss={onDismiss} />;
   const target = savedOutcomeLink({
-    ended: props.ended,
+    ended,
     can: (id) => portal.screens.some((s) => s.id === id),
     screenPath: (id, params) => screenPath(portal, id, params),
   });
   const label = target ? t(target.kind === 'addDetails' ? 'phone.ended.addDetails' : 'phone.ended.save') : null;
-  return <EndedText {...props} link={target && label ? { href: target.href, label } : null} />;
+  // The outcome box opens on the page the agent is on: no navigation.
+  const open = callId && target?.kind === 'outcome' ? () => outcomeGateStore.openBox(callId) : null;
+  return <EndedText {...props} link={target && label ? { href: target.href, label, open } : null} />;
 }
 
-function EndedText({ ended, time, onDismiss, link }: { ended: EndedCall; time: string; onDismiss: () => void; link: { href: string; label: string } | null }) {
+function NoAnswerLogged({ result, onDismiss }: { result: NoAnswerResult; onDismiss: () => void }) {
+  const t = useT();
+  useEffect(() => {
+    const timer = window.setTimeout(onDismiss, NO_ANSWER_SHOWN_MS);
+    return () => window.clearTimeout(timer);
+  }, [onDismiss]);
+  const key = result.whatsapp === 'now' ? 'phone.noAnswerSent' : result.whatsapp === 'earlier' ? 'phone.noAnswerSentEarlier' : 'phone.noAnswer';
+  return (
+    <span className="lb-phone__ended" data-testid="call-ended">
+      <span>{t(key)}</span>
+    </span>
+  );
+}
+
+function Waiting({ onDismiss }: { onDismiss: () => void }) {
+  const t = useT();
+  const owed = useOutcomeOwed();
+  return (
+    <span className="lb-phone__ended" data-testid="call-ended">
+      <span>{t('phone.ended.waiting')}</span>
+      {!owed && (
+        <button type="button" className="btn bs lb-btn" onClick={onDismiss}>
+          {t('phone.ended.dismiss')}
+        </button>
+      )}
+    </span>
+  );
+}
+
+function EndedText({ ended, time, onDismiss, link }: { ended: EndedCall; time: string; onDismiss: () => void; link: { href: string; label: string; open?: (() => void) | null } | null }) {
   const t = useT();
   const now = useNow(1000);
   const left = afterCallSecondsLeft(ended.endedAt, now.getTime());
@@ -134,7 +178,12 @@ function EndedText({ ended, time, onDismiss, link }: { ended: EndedCall; time: s
           {t('phone.afterCall', { time: clockText(left) })}
         </span>
       )}
-      {link && (
+      {link?.open && (
+        <button type="button" className="btn bg lb-btn" data-action="save-outcome" onClick={link.open}>
+          {link.label}
+        </button>
+      )}
+      {link && !link.open && (
         <Link to={link.href} className="btn bg lb-btn" data-action="save-outcome">
           {link.label}
         </Link>

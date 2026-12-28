@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import CAMatches from '../../call-agent/CA-Matches';
 import { MatchmakerDesk } from './MatchmakerDesk';
+import { outcomeOptionsFixture } from '../ContactOutcome/fixtures';
 import { cooks, deskRoutes, foodCartDesk, NOW, person } from './fixtures';
 import { readPlace } from './match-call';
 
@@ -126,6 +127,61 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     await waitFor(() => expect(api.calls('POST /calls').length).toBe(1));
     expect(api.calls('POST /calls')[0]!.body).toMatchObject({ subjectType: 'job_seeker', subjectId: 'js79', purpose: 'match_call', relatedType: 'vacancy-match' });
     expect(readPlace()).toMatchObject({ tab: 'work', tradeKey: 'cook', calledId: 'js79' });
+  });
+
+  it('28 Dec: an unanswered call from Matches stays on Matches and is noted on the card', async () => {
+    const api = mockApi({
+      ...deskRoutes,
+      'POST /calls': { callRecordId: 'c1' },
+      'GET /call-work/calls/c1': {
+        final: true,
+        answered: false,
+        subjectType: 'job_seeker',
+        subjectId: 'js79',
+        startedAt: '2026-12-28T08:27:00Z',
+        noAnswer: { endedAt: '2026-12-28T08:28:00Z', whatsapp: { status: 'delivered', at: '2026-12-28T08:28:01Z' } },
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    await userEvent.click(within(await card()).getByRole('button', { name: '☎ Call' }));
+    expect(await within(await card()).findByTestId('no-answer-note')).toHaveTextContent('No answer 1:58 PM · WhatsApp sent · try later');
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
+    // The desk is fetched again, where the agent is.
+    await waitFor(() => expect(api.calls('GET /matches/desk/by-work').length).toBeGreaterThan(1));
+  });
+
+  it('pressing Call shows "Say first: this call is recorded" on Matches by itself, until the call ends', async () => {
+    let final = false;
+    mockApi({
+      ...deskRoutes,
+      'POST /calls': { callRecordId: 'c1' },
+      'GET /call-work/calls/c1': () => ({ final, answered: false, subjectType: 'job_seeker', subjectId: 'js79', noAnswer: { endedAt: '2026-12-28T08:28:00Z', whatsapp: null } }),
+    });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    const c = await card();
+    expect(screen.queryByTestId('say-first')).not.toBeInTheDocument();
+    await userEvent.click(within(c).getByRole('button', { name: '☎ Call' }));
+    expect(await screen.findByTestId('say-first')).toHaveTextContent('Say first: This call is recorded for quality and service.');
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
+    final = true;
+    await waitFor(() => expect(screen.queryByTestId('say-first')).not.toBeInTheDocument(), { timeout: 4000 });
+  });
+
+  it('28 Dec: 409 OUTCOME_REQUIRED opens the old call’s box on the page', async () => {
+    mockApi({
+      ...deskRoutes,
+      'POST /calls': { status: 409, body: { statusCode: 409, message: 'Save the outcome first', details: { code: 'OUTCOME_REQUIRED', callRecordId: 'c0' } } },
+      'GET /contact-outcomes/pending': { pending: null, gate: false },
+      'GET /contact-outcomes/options': outcomeOptionsFixture,
+      'GET /call-work/calls/c0': { id: 'c0', subjectType: 'job_seeker', subjectId: 'js1', direction: 'outbound', purpose: 'general', relatedType: null, final: true, answered: true, agentOutcome: null },
+    });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    await userEvent.click(within(await card()).getByRole('button', { name: '☎ Call' }));
+    expect(await screen.findByTestId('outcome-gate')).toBeInTheDocument();
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
   });
 
   it('a Manager sees no rupee figure and no Call button', async () => {

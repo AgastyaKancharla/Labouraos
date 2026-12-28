@@ -1,3 +1,4 @@
+import { NoAnswerNote } from '../../../../phone/NoAnswerNote';
 import '../kit/profile.css';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -79,6 +80,7 @@ function Body({ profile: p, agent }: { profile: Profile; agent?: BusinessAgentCo
 
   const actions = (
     <>
+      <NoAnswerNote subjectId={h.id} />
       {browserCall ? (
         <button type="button" className="b pr" data-testid="person-call" disabled={Boolean(blocked) || placing} onClick={() => placeCall()}>{callWords}</button>
       ) : (

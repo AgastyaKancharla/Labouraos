@@ -11,6 +11,7 @@ import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/forma
 import { useNow } from '../../../lib/useNow';
 import { useBusinessDesk, useByBusiness, useWorkPeople } from './api';
 import { FIT_TAG, byFit, farAndWeak, businessBadges, distanceLine, payLine, personBadges, personPay } from './fit';
+import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { matchesText, type Filters } from './filters';
 import { writePlace } from './match-call';
 import { Badges, Chat, Hints, MatchCallButton, ProfileLink, SeekerActions, SendBusiness, SendFee, useDeskRole, useRecordLinks } from './parts';
@@ -183,6 +184,7 @@ function FitCard({ p, fit, tradeKey, businessId, twoPartFee }: { p: DeskPerson; 
         <p><span className={`md-t-${distance.tone}`}>{distance.text}</span> · <span className={`md-t-${pay.tone}`}>{pay.text}</span></p>
         <Hints list={personBadges(p, showPay, now).filter((b) => b.key === 'consent')} />
       </div>
+      <NoAnswerNote subjectId={p.id} />
       <div className="md-actions md-foot">
         <SeekerActions p={p} tradeKey={tradeKey} twoPartFee={twoPartFee} place={{ tab: 'owners', businessId }} />
       </div>

@@ -1,3 +1,4 @@
+import { NoAnswerNote } from '../../../../phone/NoAnswerNote';
 import '../kit/profile.css';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -91,6 +92,7 @@ function Body({ profile: p, agent }: { profile: Profile; agent?: AgentContext })
           ☎ Call
         </button>
       )}
+      <NoAnswerNote subjectId={p.id} />
       {chatPath && <Link className="b" to={chatPath} data-testid="person-whatsapp">WhatsApp</Link>}
       {p.contact.chat && !chatId && <span className="s" data-testid="chat-with">Chat is with {p.contact.chat.with ?? 'another agent'}</span>}
       {!p.contact.chat && canCall && <StartWhatsAppButton kind="job_seeker" id={p.id} />}

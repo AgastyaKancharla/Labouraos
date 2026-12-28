@@ -8,6 +8,7 @@ import { formatDayMonthIST } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useByWork, useWorkPeople } from './api';
 import { FIT_TAG, bestMatchOrder, byFit, businessBadges, distanceLine, payLine, personBadges, personPay, resultLine, topFits, vacancyPay } from './fit';
+import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { filterPeople, type Filters } from './filters';
 import { readPlace, writePlace } from './match-call';
 import { Badges, Hints, ProfileLink, SeekerActions, Toggle, useDeskRole, useRecordLinks } from './parts';
@@ -140,6 +141,7 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
       </div>
       {canCall || <span className="sub">Calls are made from the call agent console.</span>}
       </div>
+      <NoAnswerNote subjectId={p.id} />
       <div className="md-actions md-foot">
         <SeekerActions p={p} tradeKey={tradeKey} twoPartFee={twoPartFee} place={{ tab: 'work', tradeKey, calledId: p.id }} />
       </div>

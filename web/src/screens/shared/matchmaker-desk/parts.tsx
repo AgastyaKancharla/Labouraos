@@ -8,6 +8,7 @@ import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { StartWhatsAppButton } from '../../call-agent/_lib/StartWhatsApp';
 import { useCallActions } from '../../call-agent/_lib/useCallActions';
+import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { useNumberChoice } from '../NumberPicker';
 import { MATCH_PURPOSE, MATCH_RELATED, writePlace } from './match-call';
 import type { Badge } from './fit';
@@ -62,13 +63,15 @@ export function Hints({ list }: { list: Badge[] }) {
  * Call from the desk: the SAME call page as everywhere; `match_call` makes its outcome box ask the job questions.
  * Without a `relatedId` it is an ordinary call (interview day, no-show routine): no job questions.
  */
-export function MatchCallButton({ subjectType, subjectId, relatedId, label, primary = true, place }: {
+export function MatchCallButton({ subjectType, subjectId, relatedId, label, primary = true, place, note = true }: {
   subjectType: 'job_seeker' | 'business';
   subjectId: string;
   relatedId?: string;
   label: string;
   primary?: boolean;
   place?: Parameters<typeof writePlace>[0];
+  /** False where the card shows the "No answer" line itself (its button row does not wrap). */
+  note?: boolean;
 }) {
   const { canCall } = useDeskRole();
   const { call, placing } = useCallActions();
@@ -88,6 +91,7 @@ export function MatchCallButton({ subjectType, subjectId, relatedId, label, prim
       >
         ☎ {label}
       </button>
+      {note && <NoAnswerNote subjectId={subjectId} />}
     </>
   );
 }
@@ -152,7 +156,7 @@ export function SeekerActions({ p, tradeKey, twoPartFee, place }: {
   return (
     <>
       {/* Without consent it is a general call (the server makes it the consent call), so no job questions after it. */}
-      {consent !== 'withdrawn' && <MatchCallButton subjectType="job_seeker" subjectId={p.id} relatedId={consent === 'done' ? tradeKey : undefined} label="Call" primary={!p.call.calledToday} place={place} />}
+      {consent !== 'withdrawn' && <MatchCallButton subjectType="job_seeker" subjectId={p.id} relatedId={consent === 'done' ? tradeKey : undefined} label="Call" primary={!p.call.calledToday} place={place} note={false} />}
       <Chat kind="job_seeker" id={p.id} label="💬 Chat" />
       {consent === 'not_done' && <SendRegistration jobSeekerId={p.id} />}
       {consent === 'done' && !p.paid99 && <SendFee short jobSeekerId={p.id} />}

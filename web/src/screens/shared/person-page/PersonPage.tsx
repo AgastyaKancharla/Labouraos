@@ -1,3 +1,4 @@
+import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import './person-page.css';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -70,6 +71,7 @@ function ButtonRow({ header }: { header: TimelineHeader }) {
           ☎ Call
         </Button>
       )}
+      <NoAnswerNote subjectId={record?.id ?? ''} />
       {chat?.id && canChat && (
         <Link className="btn bs lb-btn" to={`${to('CA18-WhatsApp')}?c=${encodeURIComponent(chat.id)}`} data-testid="person-whatsapp">
           💬 WhatsApp

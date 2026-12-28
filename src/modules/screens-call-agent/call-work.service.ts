@@ -1516,7 +1516,7 @@ export class CallWorkService {
       const [whatsapp, retry, followUp, missedToday] = await Promise.all([
         call.subjectType === 'job_seeker'
           ? this.prisma.messageLog.findFirst({
-              where: { subjectType: 'job_seeker', subjectId: call.subjectId!, template: 'call_attempt_notice', createdAt: { gte: ctx.todayStart } },
+              where: { subjectType: 'job_seeker', subjectId: call.subjectId!, template: 'call_attempt_notice', channel: 'whatsapp', createdAt: { gte: ctx.todayStart } },
               orderBy: { createdAt: 'desc' },
               select: { status: true, sentAt: true, createdAt: true },
             })
