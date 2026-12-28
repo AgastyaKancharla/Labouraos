@@ -1,4 +1,5 @@
 import { agentSeesFullBusiness, agentViewerFor, businessForViewer } from '../business/business-agent-view';
+import { areaKmByName } from '../vacancy/travel-distance';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -179,6 +180,9 @@ export class ScreensCallRegistrationService {
       messageLanguage: seeker.messageLanguage,
       locality: seeker.locality,
       travelDistanceKm: seeker.travelDistanceKm,
+      preferredLocalities: seeker.preferredLocalities,
+      preferredAreaKm: areaKmByName(seeker.preferredAreaKm, seeker.preferredLocalities ?? []),
+      anywhereInCity: seeker.anywhereInCity ?? false,
       shiftPreference: seeker.shiftPreference,
       salaryPeriod: seeker.salaryPeriod,
       minSalary: seeker.minSalary,

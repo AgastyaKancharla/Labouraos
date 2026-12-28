@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { areaKmByName } from '../vacancy/travel-distance';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { BANNED_STATUS, NOT_BANNED_SEEKER, ONLY_BANNED_SEEKER } from '../../common/banned/not-banned';
@@ -220,7 +221,7 @@ export class JobSeekerListService {
           take: MAX_PEOPLE,
           select: {
             id: true, code: true, name: true, phone: true, whatsappPhone: true, status: true, createdAt: true, minSalary: true, maxSalary: true, salaryPeriod: true,
-            locality: true, preferredLocalities: true, pincode: true, travelDistanceKm: true, heardFrom: true, gender: true, dateOfBirth: true, cvStoragePath: true,
+            locality: true, preferredLocalities: true, preferredAreaKm: true, anywhereInCity: true, pincode: true, travelDistanceKm: true, heardFrom: true, gender: true, dateOfBirth: true, cvStoragePath: true,
             paymentReceivedAt: true, guaranteeStartsAt: true,
             assignedStaff: { select: { id: true, name: true } },
             registeredBy: { select: { id: true, name: true } },
@@ -393,6 +394,8 @@ export class JobSeekerListService {
         monthlyMinPaise: r.salaryPeriod === 'daily' ? r.minSalary * policy.salaryDaysPerMonth : r.minSalary,
         area: r.locality,
         preferredAreas: r.preferredLocalities,
+        preferredAreaKm: areaKmByName(r.preferredAreaKm, r.preferredLocalities),
+        anywhereInCity: r.anywhereInCity,
         pincode: r.pincode,
         travelKm: r.travelDistanceKm,
         heardFrom: r.heardFrom,

@@ -118,6 +118,12 @@ export function cleanPreferredAreaKm(value: unknown, preferredLocalities: readon
   return out;
 }
 
+/** The saved per-place km under the names on his list (what the screens show); a place with none is left out. */
+export function areaKmByName(stored: unknown, preferredLocalities: readonly string[]): Record<string, number> {
+  const km = cleanPreferredAreaKm(stored, preferredLocalities);
+  return Object.fromEntries(preferredLocalities.flatMap((name) => (km[areaNameKey(name)] ? [[name, km[areaNameKey(name)]]] : [])));
+}
+
 /** Wording on a card: "3.2 km from Banashankari (work place)"; home reads "3.2 km". */
 export function distanceLabel(distanceKm: number, origin: TravelOrigin | null): string {
   return origin?.kind === 'preferred' && origin.area ? `${distanceKm} km from ${origin.area} (work place)` : `${distanceKm} km`;
@@ -191,7 +197,7 @@ export function distanceWording(input: {
   if (preferred || input.homePinIsAreaCentre) {
     const rounded = Math.round(km);
     const about = km < 0.5 ? 'under 1 km' : `about ${rounded} km`;
-    return { kind: 'area', km, text: `${about} (${preferred ? `his work place ${preferred} to the shop` : 'his area to the shop'})` };
+    return { kind: 'area', km, text: preferred ? `${about} from ${preferred} (work place)` : `${about} (his area to the shop)` };
   }
   return { kind: 'exact', km, text: `${km.toFixed(1)} km straight line` };
 }

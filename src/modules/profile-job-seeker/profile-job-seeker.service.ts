@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { areaKmByName } from '../vacancy/travel-distance';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { BALANCE_PAYMENT_TYPE, paidInTotalFor } from '../../common/money/two-part-fee';
 import { currentGuaranteeRefundWhere } from '../../common/money/current-guarantee-refund';
@@ -285,6 +286,9 @@ export class ProfileJobSeekerService {
         pincode: s.pincode,
         travelDistanceKm: s.travelDistanceKm,
         preferredLocalities: s.preferredLocalities,
+        preferredAreaKm: areaKmByName(s.preferredAreaKm, s.preferredLocalities),
+        anywhereInCity: s.anywhereInCity,
+        jobNeeds: s.jobNeeds,
         availableFrom: day(s.availableFrom),
       },
       about: {

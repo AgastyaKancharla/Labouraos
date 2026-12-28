@@ -15,7 +15,7 @@ describe('distance wording', () => {
   });
 
   it('the nearest place is a preferred area: it is an area centre by nature, and it is named', () => {
-    expect(distanceWording({ km: 2.7, fromPreferredArea: 'Banashankari' }).text).toBe('about 3 km (his work place Banashankari to the shop)');
+    expect(distanceWording({ km: 2.7, fromPreferredArea: 'Banashankari' }).text).toBe('about 3 km from Banashankari (work place)');
   });
 
   it('no pin on either side: "Distance not known, ask his area", with no number', () => {

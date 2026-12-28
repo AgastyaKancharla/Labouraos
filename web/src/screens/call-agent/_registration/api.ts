@@ -69,6 +69,9 @@ export interface JobSeekerStatus {
   phoneVerifiedAt: string | null;
   locality: string | null;
   travelDistanceKm: number | null;
+  preferredLocalities?: string[];
+  preferredAreaKm?: Record<string, number>;
+  anywhereInCity?: boolean;
   shiftPreference: string | null;
   salaryPeriod: string | null;
   minSalary?: number;

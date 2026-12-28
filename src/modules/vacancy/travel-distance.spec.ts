@@ -1,5 +1,6 @@
 import {
   distanceInKm, distanceLabel, loadPreferredAreaCentres, nearestTravelOrigin, preferredCentresOf, travelOrigins,
+  anywhereApplies, cleanPreferredAreaKm, travelReach,
 } from './travel-distance';
 
 /** Owner, 21 Dec 2026: a job is within his travel distance of his HOME or any preferred work area; the smallest distance counts. */
@@ -59,5 +60,41 @@ describe('travel distance helper', () => {
     const none = jest.fn();
     expect((await loadPreferredAreaCentres({ area: { findMany: none } } as never, [{ preferredLocalities: [] }])).size).toBe(0);
     expect(none).not.toHaveBeenCalled();
+  });
+});
+
+/** Owner, 28 Dec 2026: each place has its own km; "anywhere in the city". */
+describe('travel distance helper: a km per place', () => {
+  const home = { latitude: 12.9716, longitude: 77.5946 };
+  const work = { name: 'Banashankari', latitude: 12.9255, longitude: 77.5468 };
+  const nearWork = [12.955, 77.5468] as const; // about 3.3 km from the work place, more from home
+
+  it('with no own km every place uses travelDistanceKm, as before', () => {
+    const origins = travelOrigins(home, [work]);
+    const reach = travelReach(origins, ...nearWork, 10)!;
+    expect(reach).toMatchObject({ within: true, limitKm: 10 });
+    expect(reach.distanceKm).toBe(nearestTravelOrigin(origins, ...nearWork)!.distanceKm);
+    expect(travelReach(origins, ...nearWork, 2)!.within).toBe(false);
+  });
+
+  it('a work place is measured against its own km', () => {
+    const tight = travelOrigins(home, preferredCentresOf(['Banashankari'], new Map([['banashankari', work]]), { Banashankari: 1 }));
+    expect(travelReach(tight, ...nearWork, 2)!.within).toBe(false);
+    const wide = travelOrigins(home, preferredCentresOf(['Banashankari'], new Map([['banashankari', work]]), { Banashankari: 5 }));
+    expect(travelReach(wide, ...nearWork, 2)).toMatchObject({ within: true, limitKm: 5, origin: { area: 'Banashankari' } });
+  });
+
+  it('anywhere in the city counts only in his own city', () => {
+    const me = { anywhereInCity: true, city: 'Bengaluru' };
+    expect(anywhereApplies(me, 'bengaluru')).toBe(true);
+    expect(anywhereApplies(me, 'Mysuru')).toBe(false);
+    expect(anywhereApplies({ anywhereInCity: false, city: 'Bengaluru' }, 'Bengaluru')).toBe(false);
+    expect(travelReach(travelOrigins(home, []), 13.2, 77.2, 3, true)!.within).toBe(true);
+  });
+
+  it('keeps only whole km for places on his list', () => {
+    expect(cleanPreferredAreaKm({ Banashankari: 5, Gone: 3 }, ['Banashankari'])).toEqual({ banashankari: 5 });
+    expect(cleanPreferredAreaKm({ Banashankari: 0 }, ['Banashankari'])).toEqual({});
+    expect(cleanPreferredAreaKm(null, ['Banashankari'])).toEqual({});
   });
 });
