@@ -1,4 +1,5 @@
 import type { BusinessHit } from '../_registration/api';
+import { hhmmTo12h } from '../../../lib/format/date';
 import { dateKeyToIso } from '../_registration/api';
 import { EXPERIENCE_NEEDED } from '../_registration/options';
 
@@ -64,27 +65,43 @@ export const EMPTY_VACANCY: VacancyForm = {
 };
 
 /** Fields still missing; `belowLegal` makes the owner-told tick required. */
-export function vacancyErrors(form: VacancyForm, tradeName: string, belowLegal: boolean, isDraft = false): string[] {
+export function vacancyErrors(form: VacancyForm, tradeName: string, belowLegal: boolean): string[] {
   const e: string[] = [];
   if (!form.business) e.push('business');
   if (!tradeName) e.push('trade');
   if (!form.salaryMinPaise) e.push('salaryMin');
+  // Owner, 28 Dec 2026: business, branch, trade, how many, pay from / to and per are all that is required.
+  if (!form.salaryMaxPaise) e.push('salaryMax');
   if (form.salaryMinPaise && form.salaryMaxPaise && form.salaryMaxPaise < form.salaryMinPaise) e.push('salaryOrder');
   if (belowLegal && !form.ownerTold) e.push('ownerTold');
-  // 20 Dec (owner): the shift is the typed Start / End (its business shift is found or added on Save), so only the times are asked.
-  if (!form.startsAt) e.push('startsAt');
-  if (!form.endsAt) e.push('endsAt');
-  if (form.startsAt && form.endsAt && form.startsAt === form.endsAt) e.push('endsAt');
-  if (!form.weeklyOff) e.push('weeklyOff');
-  // A new vacancy starts today unless the agent picks a day; the draft's own date is kept, and the server needs one to finish a draft.
-  if (isDraft && !form.startDate) e.push('startDate');
-  if (!isDraft) {
-    // A walk-in needs no day (it is picked when the interview is booked); a fixed-time interview needs its day and slot.
-    if (form.interviewType === 'scheduled' && !form.interviewDate) e.push('interviewDate');
-    if (form.interviewType === 'scheduled' && (!form.slotStart || !form.slotEnd || form.slotEnd <= form.slotStart)) e.push('slot');
-  }
   if (form.gender && !form.genderReason.trim()) e.push('genderReason');
   return e;
+}
+
+/** Owner, 28 Dec 2026: left alone, the weekly off is "1 day, any" (stored as rotational). */
+export const DEFAULT_WEEKLY_OFF = 'rotational';
+
+/** A business shift needs both times and they must differ. */
+export function hasShift(form: VacancyForm): boolean {
+  return Boolean(form.startsAt && form.endsAt && form.startsAt !== form.endsAt);
+}
+
+/** Times are optional: both make the shift; one alone is kept in words. */
+function shiftFields(form: VacancyForm) {
+  if (hasShift(form)) return { businessShiftId: form.businessShiftId, workingHours: `${form.startsAt}–${form.endsAt}` };
+  if (form.startsAt) return { workingHours: `From ${hhmmTo12h(form.startsAt)}` };
+  return form.endsAt ? { workingHours: `Till ${hhmmTo12h(form.endsAt)}` } : {};
+}
+
+/** A fixed time needs its day and both times; without them the job is saved as walk-in, never held back. */
+function interviewFields(form: VacancyForm) {
+  if (form.interviewType === 'scheduled') {
+    if (form.interviewDate && form.slotStart && form.slotEnd > form.slotStart) {
+      return { interviewType: 'scheduled' as const, interviewSlots: [{ startsAt: istInstant(form.interviewDate, form.slotStart), endsAt: istInstant(form.interviewDate, form.slotEnd) }] };
+    }
+    return { interviewType: 'walk_in' as const };
+  }
+  return { interviewType: 'walk_in' as const, ...(form.interviewDate ? { walkInDate: form.interviewDate } : {}) };
 }
 
 function istInstant(day: string, time: string): string {
@@ -103,16 +120,12 @@ export function vacancyBody(form: VacancyForm, tradeName: string, todayKey?: str
     ...(form.salaryMaxPaise ? { salaryMaxPaise: form.salaryMaxPaise } : {}),
     salaryPeriod: form.period,
     ownerToldMinimumWage: form.ownerTold,
-    businessShiftId: form.businessShiftId,
-    workingHours: `${form.startsAt}–${form.endsAt}`,
-    weeklyOff: form.weeklyOff,
+    ...shiftFields(form),
+    weeklyOff: form.weeklyOff || DEFAULT_WEEKLY_OFF,
     experienceRequiredYears: EXPERIENCE_NEEDED.find((x) => x.value === form.experience)?.years ?? 0,
     startDate: form.startDate || todayKey || undefined,
     extras: form.extras,
-    interviewType: form.interviewType,
-    ...(form.interviewType === 'walk_in'
-      ? form.interviewDate ? { walkInDate: form.interviewDate } : {}
-      : { interviewSlots: [{ startsAt: istInstant(form.interviewDate, form.slotStart), endsAt: istInstant(form.interviewDate, form.slotEnd) }] }),
+    ...interviewFields(form),
     ...(form.contactName.trim() ? { interviewContactName: form.contactName.trim() } : {}),
     ...(form.gender ? { genderRequirement: form.gender, genderReason: form.genderReason.trim() } : {}),
     ...(form.description.trim() ? { description: form.description.trim() } : {}),
@@ -120,7 +133,7 @@ export function vacancyBody(form: VacancyForm, tradeName: string, todayKey?: str
 }
 
 /** Columns PATCH /vacancies/:id writes when a staff-needed draft is finished. */
-export function draftPatchBody(form: VacancyForm, tradeName: string) {
+export function draftPatchBody(form: VacancyForm, tradeName: string, todayKey?: string) {
   return {
     tradeSkill: tradeName,
     ...(form.roleTitle.trim() ? { roleTitle: form.roleTitle.trim() } : {}),
@@ -128,11 +141,10 @@ export function draftPatchBody(form: VacancyForm, tradeName: string) {
     salaryMinPaise: form.salaryMinPaise!,
     salaryMaxPaise: form.salaryMaxPaise ?? form.salaryMinPaise!,
     salaryPeriod: form.period,
-    businessShiftId: form.businessShiftId,
-    workingHours: `${form.startsAt}–${form.endsAt}`,
-    weeklyOff: form.weeklyOff,
+    ...shiftFields(form),
+    weeklyOff: form.weeklyOff || DEFAULT_WEEKLY_OFF,
     experienceRequiredYears: EXPERIENCE_NEEDED.find((x) => x.value === form.experience)?.years ?? 0,
-    startDate: dateKeyToIso(form.startDate),
+    startDate: dateKeyToIso(form.startDate || todayKey || ''),
     extras: form.extras,
     ...(form.gender ? { genderRequirement: form.gender, genderReason: form.genderReason.trim() } : {}),
     ...(form.description.trim() ? { description: form.description.trim() } : {}),

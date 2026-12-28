@@ -452,12 +452,13 @@ export function PlaceFields({
   value,
   onChange,
   errors,
-  pincodeOptional,
+  pinOptional,
 }: {
-  pincodeOptional?: boolean;
   value: PlaceState;
   onChange: (next: PlaceState) => void;
   errors?: { area?: string; pincode?: string };
+  /** 28 Dec 2026: the business and job seeker forms do not ask for a PIN code before saving. */
+  pinOptional?: boolean;
 }) {
   const t = useT();
   const options = useFormOptions();
@@ -509,7 +510,7 @@ export function PlaceFields({
         error={errors?.area}
       />
       <PincodeField
-        required={!pincodeOptional}
+        required={!pinOptional}
         value={value.pincode}
         onChange={(pincode) => {
           // A position the area gave stays; one the PIN code gave follows the PIN code.

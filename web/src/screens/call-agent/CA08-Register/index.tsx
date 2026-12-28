@@ -366,7 +366,7 @@ function RegisterJobSeekerForm() {
                 <GoogleBusinessSearch kind="area" onPick={onHomeGooglePick} />
                 {homePickNote && <span className="sub" role="status">{t('google.area.noMatch')}</span>}
                 <div className="fg">
-                  <PlaceFields pincodeOptional value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
+                  <PlaceFields pinOptional value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
                 </div>
                 <OneOf label={t('reg.js.travel')} value={form.travelKm} onChange={(v) => set('travelKm', v)} options={kmOptions(form.travelKm)} error={err('travelKm')} />
               </div>
