@@ -59,6 +59,7 @@ import {
   TELECMI_VENDOR,
 } from '../telephony/telecmi';
 import { recordRing, settleRings } from '../telephony/agent-ring';
+import { keepLiveEventShape, listLiveEventShapes } from '../telephony/live-event-shapes';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
 import { controlTeleCmiTransfer, isTransferCallId, isTransferTarget, startTeleCmiTransfer, type TransferAnswer } from '../telephony/telecmi-transfer';
 import { statusForQueue } from './work-queue-presence';
@@ -213,6 +214,11 @@ export class CallService {
     return this.applyStatus(event);
   }
 
+  /** The last live events from TeleCMI, as shapes only (CEO diagnostic). */
+  liveEventShapes() {
+    return listLiveEventShapes(this.prisma);
+  }
+
   /**
    * TeleCMI call reports (21 Nov fixes, src/modules/telephony/telecmi.ts):
    * a missed inbound call goes on the missed-call list (handed out by the
@@ -228,7 +234,10 @@ export class CallService {
     // "No Answer"; 41 s vs 28 s). Until the real report shape is known, keep one line per report: the field NAMES and
     // the harmless status/length values only (never a number, call id, name or the key).
     this.logger.log(`TeleCMI report: ${teleCmiReportShape(payload ?? {})} -> ${report.kind}`);
+    // 28 Dec 2026: the shape of each live event (never a number) is kept with what was done with it.
+    const isLiveEvent = payload?.type !== 'cdr';
     if (report.kind === 'ignored') {
+      if (isLiveEvent) await keepLiveEventShape(this.prisma, payload ?? {}, report.reason);
       // The reason and the field NAMES only: never a value (number, call id) or the key. The names show
       // the shape of TeleCMI's real reports and live events during the trial (4 Dec).
       const fields = Object.keys(payload ?? {}).filter((k) => /^[A-Za-z0-9_]{1,40}$/.test(k)).slice(0, 30).join(',');
@@ -236,7 +245,13 @@ export class CallService {
       if (report.reason === 'another app') throw new UnauthorizedException('Report for another TeleCMI app');
       return { ignored: report.reason };
     }
-    if (report.kind === 'ringing') return this.onTeleCmiRinging(report);
+    if (report.kind === 'ringing') {
+      const { rang, ...answer } = await this.onTeleCmiRinging(report);
+      const done = 'ignored' in answer ? answer.ignored : 'shown on the call bar';
+      const ring = rang ? 'ring recorded; ' : report.agentId && rang === false ? 'no ring recorded; ' : '';
+      await keepLiveEventShape(this.prisma, payload ?? {}, `${ring}${done}`);
+      return answer;
+    }
     if (report.kind === 'missed_inbound') {
       await settleRings(this.prisma, { callIds: [report.conversationId, report.callId.replace(/^telecmi:/, '')], phone: report.callerPhone, at: report.at, answered: false });
       const result = await this.telephony.handleInboundCall({ callId: report.callId, callerPhone: report.callerPhone, timestamp: report.at });
@@ -276,7 +291,7 @@ export class CallService {
    * conversation id). Never throws: a failure here must not turn TeleCMI's delivery into an error.
    */
   private async onTeleCmiRinging(report: Extract<TeleCmiReport, { kind: 'ringing' }>) {
-    if (!this.inboundRouter) return { ignored: 'no live router' };
+    let rang = false;
     try {
       const nowMs = this.clock.now().getTime();
       for (const [key, entry] of this.ringingCallers) if (nowMs - entry.at > TELECMI_RING_MEMORY_MS) this.ringingCallers.delete(key);
@@ -284,18 +299,23 @@ export class CallService {
       let phone = report.callerPhone;
       if (phone && report.conversationId) this.ringingCallers.set(report.conversationId, { phone, at: nowMs });
       if (!phone && report.conversationId) phone = this.ringingCallers.get(report.conversationId)?.phone ?? null;
-      if (!phone) return { ignored: 'ring of a call we have no caller for' };
       const staffId = report.agentId ? await this.staffForTeleCmiAgent(report.agentId) : null;
       // Her phone rang: counted once per call and agent (the table refuses a second row).
       const ringId = report.conversationId ?? report.callId;
-      if (staffId && ringId) await recordRing(this.prisma, { staffId, callId: ringId, phone, at: new Date(nowMs) });
+      // Recorded even when the caller's own event never reached us: the call report finds it by the conversation id.
+      if (staffId && ringId) {
+        await recordRing(this.prisma, { staffId, callId: ringId, phone, at: new Date(nowMs) });
+        rang = true;
+      }
+      if (!phone) return { rang, ignored: 'ring of a call we have no caller for' };
+      if (!this.inboundRouter) return { rang, ignored: 'no live router' };
       const shownKey = `${report.callId ?? report.conversationId ?? tenDigits(phone)}|${staffId ?? '*'}`;
-      if (this.ringsShown.has(shownKey)) return { ignored: 'ring already shown' };
+      if (this.ringsShown.has(shownKey)) return { rang, ignored: 'ring already shown' };
       this.ringsShown.set(shownKey, nowMs);
-      return { announced: await this.inboundRouter.announceRinging(phone, staffId) };
+      return { rang, announced: await this.inboundRouter.announceRinging(phone, staffId) };
     } catch (error) {
       this.logger.warn(`TeleCMI ring not shown: ${error instanceof Error ? error.message : 'unknown error'}`);
-      return { ignored: 'ring not shown' };
+      return { rang, ignored: 'ring not shown' };
     }
   }
 

@@ -6,6 +6,7 @@ import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { recordRing, settleRings } from '../telephony/agent-ring';
 import { encryptCallRoutingPhone } from '../staff/call-routing-key';
 import { CallService } from './call.service';
+import { keepLiveEventShape } from '../telephony/live-event-shapes';
 import { mapTeleCmiReport } from '../telephony/telecmi';
 
 /** Each ring of an agent's phone, against the real table: ring, answer, miss, two agents in turn, repeats. */
@@ -69,6 +70,59 @@ describe('AgentRing', () => {
       expect(await outcomes(call)).toEqual({ [staffIds[0]]: 'missed', [staffIds[1]]: 'answered' });
     }
   });
+
+  it('documented events: both agents of a Ring All team get a ring, settled by the report; shapes keep no number', async () => {
+    const saved = { app: process.env.TELECMI_APP_ID, key: process.env.TELECMI_WEBHOOK_KEY, agents: process.env.TELECMI_AGENTS };
+    const key = 'k'.repeat(40);
+    const phones = [0, 1].map((i) => `92${tag.slice(-7)}${i}`);
+    const agents = [`5007_${tag.slice(-8)}`, `5006_${tag.slice(-8)}`];
+    Object.assign(process.env, {
+      TELECMI_APP_ID: '1111113',
+      TELECMI_WEBHOOK_KEY: key,
+      TELECMI_AGENTS: JSON.stringify({ [phones[0]]: agents[0], [phones[1]]: agents[1] }),
+    });
+    const convs = [`all1-${tag}`, `all2-${tag}`];
+    try {
+      await prisma.teleCmiLiveEventShape.deleteMany({});
+      for (const [i, id] of staffIds.entries()) await prisma.staff.update({ where: { id }, data: { callRoutingPhone: encryptCallRoutingPhone(phones[i]) } });
+      const calls = app.get(CallService);
+      const caller = `94${tag.slice(-8)}`;
+      const base = (conv: string) => ({ app_id: 1111113, time: Date.now(), conversation_uuid: conv });
+      const legB = (conv: string, user: string) => calls.applyTeleCmiReport(key, { ...base(conv), leg: 'b', type: 'event', status: 'started', direction: 'outbound', team: 'Support_1111113', user, cmiuuid: `${conv}-${user}`, from: caller });
+      for (const conv of convs) {
+        // The first call has no caller event (lost, or not sent): the rings are still recorded.
+        if (conv === convs[1]) await calls.applyTeleCmiReport(key, { ...base(conv), type: 'event', direction: 'inbound', status: 'waiting', cmiuuid: conv, from: caller });
+        for (const user of agents) await legB(conv, user);
+        expect(await outcomes(conv)).toEqual({ [staffIds[0]]: 'unknown', [staffIds[1]]: 'unknown' });
+      }
+      const cdr = (conv: string) => ({ appid: 1111113, type: 'cdr', direction: 'inbound', cmiuuid: conv, conversation_uuid: conv, from: caller, team: 'Support_1111113', time: Date.now() });
+      await calls.applyTeleCmiReport(key, { ...cdr(convs[0]), status: 'answered', user: agents[1], answeredsec: 11 });
+      await calls.applyTeleCmiReport(key, { ...cdr(convs[1]), status: 'missed', hangup_reason: 'recv_bye' });
+      expect(await outcomes(convs[0])).toEqual({ [staffIds[0]]: 'missed', [staffIds[1]]: 'answered' });
+      expect(await outcomes(convs[1])).toEqual({ [staffIds[0]]: 'missed', [staffIds[1]]: 'missed' });
+
+      const shapes = await calls.liveEventShapes();
+      expect(shapes).toHaveLength(5);
+      expect(shapes.filter((s) => s.result.startsWith('ring recorded'))).toHaveLength(4);
+      expect(JSON.stringify(shapes)).not.toContain(caller);
+      expect(JSON.stringify(shapes)).not.toContain(tag);
+    } finally {
+      for (const [name, value] of [['TELECMI_APP_ID', saved.app], ['TELECMI_WEBHOOK_KEY', saved.key], ['TELECMI_AGENTS', saved.agents]] as const) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      await prisma.callRecord.deleteMany({ where: { providerCallId: `telecmi:${convs[0]}` } });
+      await prisma.callbackTask.deleteMany({ where: { callId: `telecmi:${convs[1]}` } });
+      await prisma.teleCmiLiveEventShape.deleteMany({});
+    }
+  }, 60000);
+
+  it('only the last 200 live-event shapes are kept', async () => {
+    await prisma.teleCmiLiveEventShape.deleteMany({});
+    for (let i = 0; i < 203; i++) await keepLiveEventShape(prisma, { type: 'event', status: 'hangup' }, 'not a call report');
+    expect(await prisma.teleCmiLiveEventShape.count()).toBe(200);
+    await prisma.teleCmiLiveEventShape.deleteMany({});
+  }, 60000);
 
   it("TeleCMI's report carries the conversation id of the ring events through", () => {
     const report = mapTeleCmiReport(

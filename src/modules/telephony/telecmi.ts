@@ -335,10 +335,28 @@ function firstText(payload: Record<string, unknown>, fields: string[]): string |
 }
 
 /**
- * A live event (anything that is not an end-of-call report) → a `ringing` event when it says a call has arrived or is ringing
- * an agent, else `ignored: not a call report` (as before). Defensive on purpose: TeleCMI's documents give the field names of
- * `waiting` only (`from`, `to`, `cmiuuid`, `conversation_uuid`, `app_id`, `time`), so other likely names are accepted and
- * an unknown payload never throws.
+ * Marks of a call WE placed (doc.telecmi.com/chub/docs/live-outgoing-out-started: `request_id`, `callerid`,
+ * `extra_params.click2call`; its CDR also `click_to_call`). An incoming call's events carry none of them.
+ */
+function isOurOwnCall(payload: Record<string, unknown>): boolean {
+  const extra = payload.extra_params;
+  const clickToCall = payload.click_to_call ?? (typeof extra === 'string' ? extra.includes('click2call') : (extra as Record<string, unknown> | null | undefined)?.click2call);
+  return Boolean(str(payload.request_id) || str(payload.callerid) || (clickToCall && clickToCall !== 'false'));
+}
+
+/** The caller's number on a live event, or null. */
+function liveCallerPhone(payload: Record<string, unknown>): string | null {
+  return CALLER_FIELDS.map((f) => str(payload[f])).find((v): v is string => Boolean(v) && plausiblePhone(v as string)) ?? null;
+}
+
+/**
+ * A live event (the dashboard's "Call Notification" webhook; anything that is not an end-of-call report) → a `ringing` event
+ * when it says a call has arrived or is ringing an agent, else `ignored: not a call report`. TeleCMI's documents
+ * (doc.telecmi.com/chub/docs/live-incoming-waiting and live-outgoing-started, read 28 Dec 2026):
+ * - the caller, leg A: `type: event`, `direction: inbound`, `status: waiting`, `from`, `to`, no `leg`;
+ * - each agent rung on an incoming call, leg B: `leg: "b"`, `status: started`, `direction: "outbound"` (!), `team`, `user`
+ *   (`<extension>_<app id>`), the same `conversation_uuid`.
+ * Other likely field names are still accepted and an unknown payload never throws.
  */
 function mapLiveEvent(payload: Record<string, unknown>, appId: string | undefined, now: Date): TeleCmiReport {
   const notARing: TeleCmiReport = { kind: 'ignored', reason: 'not a call report' };
@@ -349,13 +367,17 @@ function mapLiveEvent(payload: Record<string, unknown>, appId: string | undefine
   const outbound = direction === 'outbound' || direction === 'outgoing' || direction === 'out';
   const agentId = firstText(payload, AGENT_FIELDS);
   const conversationId = str(payload.conversation_uuid) ?? str(payload.conversationid);
-  // A click-to-call event (it carries `leg`) or an outgoing event of no agent is a call placed by us, never a ring.
-  if (outbound && (str(payload.leg) || !agentId)) return notARing;
-  const leg: 'caller' | 'agent' = outbound ? 'agent' : 'caller';
+  const legLetter = str(payload.leg)?.toLowerCase() ?? null;
+  const ours = isOurOwnCall(payload);
+  // A team (ring group) ringing one of its agents for an incoming call.
+  const teamLeg = legLetter === 'b' && Boolean(agentId && str(payload.team)) && !ours;
+  // Any other outgoing event with a `leg`, of no agent, or of our own click to call is a call placed by us, never a ring.
+  if (outbound && !teamLeg && (legLetter || !agentId || ours)) return notARing;
+  const leg: 'caller' | 'agent' = outbound || teamLeg ? 'agent' : 'caller';
   if (leg === 'agent' && !conversationId) return { kind: 'ignored', reason: 'agent ring without a conversation id' };
   let callerPhone: string | null = null;
   if (leg === 'caller') {
-    callerPhone = CALLER_FIELDS.map((f) => str(payload[f])).find((v): v is string => Boolean(v) && plausiblePhone(v as string)) ?? null;
+    callerPhone = liveCallerPhone(payload);
     if (!callerPhone) return { kind: 'ignored', reason: 'ring with no valid number' };
   }
   const app = str(payload.appid) ?? str(payload.app_id);
@@ -471,4 +493,45 @@ export async function setTeleCmiUserStatus(
   } finally {
     clearTimeout(timer);
   }
+}
+
+// ------------------------------------------------------------------ live-event shapes (diagnostic)
+
+/** What one live event looked like, with no phone number, call id, name or payload value that could hold one. */
+export interface TeleCmiLiveShape {
+  keys: string[];
+  type: string | null;
+  statusWord: string | null;
+  direction: string | null;
+  leg: string | null;
+  hasTeam: boolean;
+  callerPresent: boolean;
+  agentField: string | null;
+  agentId: string | null;
+  appIdMatch: boolean;
+}
+
+/** Letters only, so a value with digits (a number, an id) is never kept. */
+function word(v: unknown): string | null {
+  return typeof v === 'string' && /^[A-Za-z][A-Za-z _-]{0,29}$/.test(v.trim()) ? v.trim().toLowerCase() : null;
+}
+
+export function teleCmiLiveShape(payload: Record<string, unknown>, appId: string | undefined = process.env.TELECMI_APP_ID): TeleCmiLiveShape {
+  const agentField = AGENT_FIELDS.find((f) => str(payload[f])) ?? null;
+  const agent = agentField ? str(payload[agentField]) : null;
+  return {
+    keys: Object.keys(payload)
+      .filter((k) => /^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(k) && !/\d{5}/.test(k))
+      .slice(0, 40),
+    type: word(payload.type),
+    statusWord: ['status', 'event', 'state', 'call_status', 'call_state'].map((f) => word(payload[f])).find(Boolean) ?? null,
+    direction: word(payload.direction),
+    leg: word(payload.leg),
+    hasTeam: Boolean(str(payload.team)),
+    callerPresent: Boolean(liveCallerPhone(payload)),
+    agentField,
+    // Only TeleCMI's agent id form (`5007_33339475`, or a short extension): too short either side to be a phone number.
+    agentId: agent && /^\d{1,6}(_\d{4,9})?$/.test(agent) ? agent : null,
+    appIdMatch: Boolean(appId) && (str(payload.appid) ?? str(payload.app_id)) === appId,
+  };
 }
