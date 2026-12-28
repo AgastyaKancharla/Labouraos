@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { BANK_WORDS, HOME_COUNTS } from '../../../i18n/tileWords';
+import { HOME_COUNTS } from '../../../i18n/tileWords';
 import { scoreboardText as sb } from '../../../i18n/scoreboard';
 import { api } from '../../../lib/api/client';
-import { formatINR } from '../../../lib/format/money';
 import { periodRangeLabel, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -53,16 +52,6 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
         ? sb('sb8.eyebrowCustom', { range })
         : sb('sb8.eyebrowRange', { when: sb(period.preset === 'week' ? 'sb8.when.week' : 'sb8.when.month'), range });
   const detail = d?.leadsDetail;
-  // Each rupee once: what is probably in Money received already (paid outside) is left out of "not linked" on the tile
-  // and explained here, in the box the Money tile opens.
-  const bank = money?.data?.bankNotLinked;
-  const counted = bank?.probablyCountedPaise ?? 0;
-  const bankLines = bank
-    ? [
-        counted > 0 ? BANK_WORDS.probably(formatINR(counted)) : null,
-        bank.totalPaise !== undefined ? BANK_WORDS.split(formatINR(bank.totalPaise), formatINR(bank.linkedPaise ?? 0), formatINR(counted), formatINR(bank.paise - counted)) : null,
-      ].filter((line): line is string => line !== null)
-    : [];
   const list = `${to('C-Contacted')}?from=${period.from}&to=${period.to}`;
   return (
     <section className="lb-section" aria-labelledby="cc-home-eight" data-testid="ceo-home-eight">
@@ -91,7 +80,6 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
           {COUNTS[open].map((line) => (
             <CountsLine key={line}>{line}</CountsLine>
           ))}
-          {open === 'money' && bankLines.map((line) => <p key={line}>{line}</p>)}
           {open === 'leads' && (d?.leadsBox?.contactedBefore ?? 0) > 0 && (
             <p data-testid="h8-leads-before">
               <Link to={`${list}&novelty=came_before`}>{sb('sb10.contactedBefore', { n: (d?.leadsBox?.contactedBefore ?? 0).toLocaleString('en-IN') })}</Link>

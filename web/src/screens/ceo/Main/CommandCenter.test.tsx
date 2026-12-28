@@ -595,21 +595,6 @@ describe('CEO Home: the numbers that were wrong (27 Dec 2026)', () => {
     expect(tile).toHaveAttribute('href', '/ceo/payments');
   });
 
-  it('counts each rupee once: money probably received already is told apart, with the bank total split', async () => {
-    const money = ccRoutes()['GET /ceo/command-center/money'] as Record<string, unknown>;
-    const bankNotLinked = { count: 29, paise: 527100, probablyCountedPaise: 99800, probablyCountedCount: 2, linkedPaise: 318400, totalPaise: 845500 };
-    mockApi(todayRoutes({ 'GET /ceo/scoreboard': board, 'GET /ceo/command-center/money': { ...money, bankNotLinked } }));
-    renderCC();
-    const box = await homeLoaded();
-    expect(await within(box).findByTestId('h8-bank-not-linked')).toHaveTextContent('₹4,273');
-    expect(within(box).getByTestId('h8-bank-credits')).toHaveTextContent('27 bank credits');
-    // The explanation is in the box the Money tile opens, never on the tile (owner, 27 Dec).
-    await userEvent.click(within(box).getByRole('button', { name: 'Money' }));
-    const opened = within(box).getByTestId('h8-tile-box');
-    expect(opened).toHaveTextContent('₹998 more is probably already in Money received');
-    expect(opened).toHaveTextContent('In the bank ₹8,455 = linked ₹3,184 + paid outside, bank line not linked ₹998 + not linked ₹4,273.');
-  });
-
   it('leaves the bank tile out when the server sends no figure (nothing is invented)', async () => {
     const money = ccRoutes()['GET /ceo/command-center/money'] as Record<string, unknown>;
     const { bankNotLinked: _gone, ...without } = money;

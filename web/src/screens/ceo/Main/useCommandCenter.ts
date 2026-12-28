@@ -25,8 +25,7 @@ export interface CcMoney {
   refundExposure: { owedNowPaise: number; owedNowCount: number; approvedToPayPaise?: number; approvedToPayCount?: number; atRiskPaise: number; totalPaise: number };
   payouts: { duePaise: number; dueCount: number; referralDueCount: number; failedCount: number };
   /** 27 Dec 2026: bank money Finance typed in that is not linked to a person or business yet (all days). Older APIs leave it out. */
-  /** 28 Dec 2026: probablyCountedPaise is the part of paise that is probably in Money received already (paid outside). */
-  bankNotLinked?: { count: number; paise: number; probablyCountedPaise?: number; probablyCountedCount?: number; linkedPaise?: number; totalPaise?: number };
+  bankNotLinked?: { count: number; paise: number };
 }
 export interface NearSide {
   count: number;

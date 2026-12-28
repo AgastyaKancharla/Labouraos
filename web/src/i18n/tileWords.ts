@@ -26,7 +26,7 @@ export const HOME_COUNTS = {
   businessesWithVacancy: 'Different businesses whose owner confirmed at least one vacancy in these days.',
   businessesGotWorker: 'Businesses where a worker joined, or a meeting was held, in these days.',
   moneyReceived: 'Payments received in these days that are linked to a job seeker or business, GST included. Bank money not linked yet is not in it.',
-  bankNotLinked: 'Bank credits Finance has typed in that are not tied to a job seeker or business yet. All days. Money that is probably in Money received already (paid outside the app) is told apart.',
+  bankNotLinked: 'Bank credits Finance has typed in that are not tied to a job seeker or business yet. All days.',
   callsMade: 'Calls our staff made to people in these days.',
   callsToUs: 'Calls a person made to our number that a staff member picked up, in these days.',
   missedWaiting: 'People who rang us, nobody picked up, and we have not called back yet. All days, not only these days.',

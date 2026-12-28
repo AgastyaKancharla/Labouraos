@@ -21,8 +21,7 @@ export interface Section1Data {
   leads?: LeadsBox;
   section1?: Section1;
   moneyPaise?: number;
-  /** probablyCounted*: the part of paise/count that is probably in Money received already (paid outside). */
-  bank?: { count: number; paise: number; probablyCountedPaise?: number; probablyCountedCount?: number };
+  bank?: { count: number; paise: number };
   calls?: { callsMade: number; madePickedUp: number; incomingPickedUp: number; missedRings: number };
   staffStarted?: { started: number; expected: number };
   /** Shown when the server sends no "of how many" figure. */
@@ -76,8 +75,6 @@ export function Section1Tiles({ data, period, open, onToggle }: { data: Section1
   const bz = section1?.businesses;
   const rings = calls ? calls.missedRings + calls.incomingPickedUp : undefined;
   const staff = data.staffStarted;
-  const bankPaise = bank ? bank.paise - (bank.probablyCountedPaise ?? 0) : 0;
-  const bankCount = bank ? bank.count - (bank.probablyCountedCount ?? 0) : 0;
   const shared = { open, onToggle };
 
   const check = (parts: Array<[number, string] | string>, id: string) => (
@@ -176,11 +173,11 @@ export function Section1Tiles({ data, period, open, onToggle }: { data: Section1
           <>
             <div className="s1-sub s1-row--top">{sb('s1.bankNotLinked')}</div>
             <Link to={to('C-Payments')} className="s1-mid" data-testid="h8-bank-not-linked">
-              {formatINR(bankPaise)}
+              {formatINR(bank.paise)}
             </Link>
             <div className="s1-sub">
               <Link to={to('C-Payments')} data-testid="h8-bank-credits">
-                {bankCount === 1 ? sb('s1.bankCredit') : sb('s1.bankCredits', { count: fmt(bankCount) })}
+                {bank.count === 1 ? sb('s1.bankCredit') : sb('s1.bankCredits', { count: fmt(bank.count) })}
               </Link>
             </div>
           </>
