@@ -43,7 +43,7 @@ import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, CandidatePho
 import { BusinessVerificationService } from '../business/business-verification.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { PlacementService } from '../placement/placement.service';
-import { BUSINESS_SUSPENDED_MESSAGE, NOT_FIELD_CHECKED_WARNING, businessAccessMessage, businessCandidateAccess, isBusinessSuspended } from '../business/business-candidate-access';
+import { BUSINESS_SUSPENDED_MESSAGE, NOT_FIELD_CHECKED_WARNING, businessAccessMessage, businessCandidateAccess, isBusinessSuspended, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { resolveFollowUpAgent } from './interview-follow-up-agent';
 import { sameIndianMobile } from '../../common/phone/indian-mobile';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
@@ -397,7 +397,7 @@ export class InterviewService {
 
     const vacancy = await this.prisma.vacancy.findFirst({
       where: dto.vacancyId.startsWith('VC-') ? { code: dto.vacancyId } : { id: dto.vacancyId },
-      include: { business: true },
+      include: { business: { include: SIGNED_AGREEMENT } },
     });
     if (!vacancy) throw new NotFoundException(`Vacancy '${dto.vacancyId}' not found`);
     if (isUnconfirmedVacancyStatus(vacancy.status)) {

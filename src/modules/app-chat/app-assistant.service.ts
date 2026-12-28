@@ -1,3 +1,5 @@
+import { SIGNED_AGREEMENT } from '../business/business-candidate-access';
+import { businessCheckRequired } from '../business/business-check-switch';
 import { Injectable, Logger } from '@nestjs/common';
 import { BusyGate } from '../../common/busy-gate';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -86,10 +88,14 @@ export class AppAssistantService {
     }
     if (profile?.businessId) {
       const [business, open] = await Promise.all([
-        this.prisma.business.findUnique({ where: { id: profile.businessId }, select: { verificationStatus: true } }),
+        this.prisma.business.findUnique({ where: { id: profile.businessId }, select: { verificationStatus: true, ...SIGNED_AGREEMENT } }),
         this.prisma.vacancy.count({ where: { businessId: profile.businessId, status: 'open' } }),
       ]);
-      return { firstName: null, facts: [`business check: ${business?.verificationStatus ?? 'not started'}`, `open vacancies: ${open}`] };
+      // 27 Dec 2026: with the business check off the assistant is told about the signature, never about a check.
+      const standing = businessCheckRequired()
+        ? `business check: ${business?.verificationStatus ?? 'not started'}`
+        : `business agreement: ${business?.agreements?.length ? 'signed' : 'not signed'}`;
+      return { firstName: null, facts: [standing, `open vacancies: ${open}`] };
     }
     if (profile?.referralId) {
       const partner = await this.prisma.referral.findUnique({ where: { id: profile.referralId }, select: { name: true } });

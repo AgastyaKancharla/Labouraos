@@ -1,4 +1,5 @@
 import { findFieldVisitProof } from '../business/business-field-proof';
+import { googleListingState } from '../business/google-listing';
 import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { hideBannedSubjects } from '../../common/banned/banned-ids';
 import { linkChannel } from '../message/link-channel';
@@ -13,7 +14,7 @@ import { phoneLast4 } from '../../common/phone/indian-mobile';
 import { shownNumber } from '../../common/phone/shown-number';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { AgentViewer, agentViewerFor, fieldAgentCanAct } from '../business/business-agent-view';
-import { businessCandidateAccess, isBusinessSuspended } from '../business/business-candidate-access';
+import { businessCandidateAccess, isBusinessSuspended, SIGNED_AGREEMENT, waitsForBusinessCheck } from '../business/business-candidate-access';
 import { isVerificationVisitPurpose } from '../business/business.constants';
 import { AttendanceService } from '../attendance/attendance.service';
 import {
@@ -121,6 +122,10 @@ type BusinessForStep = {
   firstHirePaidAt?: Date | null;
   /** 20 Dec 2026: on "full_at_selection" the ₹499 is not asked before candidates (upfrontFirstHireDue). */
   firstHirePlan: string | null | undefined;
+  /** 27 Dec 2026: whether the owner signed (businessCandidateAccess). */
+  agreements: ReadonlyArray<unknown> | undefined;
+  autoCheckReasons?: unknown;
+  appCheckStatus?: string | null;
   vacancies: Array<{ id: string; status: string }>;
 };
 
@@ -324,7 +329,7 @@ export class FieldRedesignService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, pausedAt: true,
         suspendedAt: true, suspendedUntil: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, accountAgentId: true, leadCreatedByStaffId: true,
-        firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true,
+        firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true, autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
         createdAt: true,
         vacancies: {
           where: { status: { in: ['draft', 'awaiting_confirmation', 'open'] } },
@@ -816,7 +821,7 @@ export class FieldRedesignService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, pausedAt: true, suspendedAt: true,
         suspendedUntil: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, leadChannel: true, accountAgentId: true,
-        firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true, journeyStartedAt: true, journeyDoneAt: true,
+        firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true, journeyStartedAt: true, journeyDoneAt: true, autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
         vacancies: {
           where: { status: { in: ['draft', 'awaiting_confirmation', 'open'] } },
           orderBy: { createdAt: 'asc' },
@@ -933,7 +938,7 @@ export class FieldRedesignService {
     const hidden = this.candidatesHiddenReason(business, agreement, outsideArea, now);
     if (hidden) {
       if (hidden === 'first_hire_unpaid') return { kind: 'first_hire_unpaid' };
-      if (business.verificationStatus === 'pending_tl_check') return { kind: 'waiting_tl_check' };
+      if (waitsForBusinessCheck(business)) return { kind: 'waiting_tl_check' };
       return { kind: 'candidates_hidden', reason: hidden };
     }
     const open = business.vacancies.filter((v) => v.status === 'open');
@@ -948,6 +953,7 @@ export class FieldRedesignService {
     const business = await this.prisma.business.findFirst({
       where: { OR: [{ id: ref }, { code: ref.toUpperCase() }], anonymisedAt: null },
       include: {
+        ...SIGNED_AGREEMENT,
         vacancies: {
           where: { status: { in: ['draft', 'awaiting_confirmation', 'open'] } },
           orderBy: { createdAt: 'asc' },
@@ -1071,10 +1077,10 @@ export class FieldRedesignService {
     }
 
     // Owner decision 5 Dec 2026: while waiting, whose check it is (team_lead / manager / ceo).
-    const checkRoute = business.verificationStatus === 'pending_tl_check' ? (await businessCheckRoutes(this.prisma, [business])).get(business.id) : undefined;
+    const checkRoute = waitsForBusinessCheck(business) ? (await businessCheckRoutes(this.prisma, [business])).get(business.id) : undefined;
     const teamLeadCheck = business.verificationStatus === 'verified'
       ? { state: 'done', at: business.verifiedAt?.toISOString() ?? null }
-      : business.verificationStatus === 'pending_tl_check'
+      : waitsForBusinessCheck(business)
         ? { state: 'waiting', at: null, waitingFor: checkRoute?.to ?? 'team_lead', label: checkRoute?.label ?? null }
         : { state: 'not_yet', at: null };
     const shownMap = shown;
@@ -1100,6 +1106,8 @@ export class FieldRedesignService {
       accountAgent: accountAgent ? { ...accountAgent, isMe: accountAgent.id === actor.sub } : null,
       isMine: business.accountAgentId === actor.sub || (!business.accountAgentId && business.leadCreatedByStaffId === actor.sub),
       canAct,
+      /** 27 Dec 2026: a warning only ("Not matched to a Google listing"). */
+      googleListing: googleListingState(business),
       status: {
         verificationStatus: business.verificationStatus,
         paused: Boolean(business.pausedAt),

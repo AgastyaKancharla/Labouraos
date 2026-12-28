@@ -1,3 +1,4 @@
+import { useBusinessCheckRequired } from '../../../lib/api/serverFeatures';
 import { useQuery } from '@tanstack/react-query';
 import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
@@ -106,6 +107,7 @@ function outcomeLabel(o: string): { label: string; tone: 'good' | 'info' | 'mute
 }
 
 export default function BusinessDetail() {
+  const checkRequired = useBusinessCheckRequired();
   const { id = '' } = useParams();
   const { api: base, ceo, teamLead, to } = useRecordsPortal();
   const toast = useToast();
@@ -322,7 +324,7 @@ export default function BusinessDetail() {
                 <h3 className="lbl">Verification</h3>
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) auto' }} data-testid="verification-card">
             <div>
-              <Kv rows={verificationRows(d.verification)} />
+              <Kv rows={verificationRows(d.verification, checkRequired)} />
             </div>
             <OwnerPhotos businessId={d.id} businessName={d.name} />
           </div>

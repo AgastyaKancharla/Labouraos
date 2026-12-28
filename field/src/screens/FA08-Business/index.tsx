@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBusinessCheckRequired } from '../../api/serverFeatures';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,14 +34,14 @@ const HIDDEN_KEYS: Record<string, MessageKey> = {
 };
 
 /** "What this business needs next", one line in the agent's language. */
-export function nextStepText(step: BusinessNextStep, t: (key: MessageKey) => string): string {
+export function nextStepText(step: BusinessNextStep, t: (key: MessageKey) => string, checkRequired = true): string {
   switch (step.kind) {
     case 'agreement_waiting':
       return t(step.agreementState === 'link_expired' ? 'biz.next.agreement_expired' : step.agreementState === 'not_sent' ? 'biz.next.agreement_not_sent' : 'biz.next.agreement_waiting');
     case 'owner_journey':
       return step.label ?? t('biz.next.owner_journey');
     case 'candidates_hidden':
-      return t(step.reason === 'visit_outside_area' ? 'biz.hidden.visit_outside_area' : 'biz.hidden.not_verified');
+      return t(step.reason === 'visit_outside_area' ? 'biz.hidden.visit_outside_area' : checkRequired ? 'biz.hidden.not_verified' : 'biz.hidden.not_shown');
     default:
       return t(`biz.next.${step.kind}` as MessageKey);
   }
@@ -82,6 +83,7 @@ export default function BusinessScreen() {
 
 function Page({ b }: { b: BusinessPage }) {
   const { t } = useI18n();
+  const checkRequired = useBusinessCheckRequired();
   const sr = useSellingRoutes();
   const [today] = useState(() => istDateKey(Date.now()));
   const verified = b.status.verificationStatus === 'verified' && !b.status.paused && !b.status.suspended;
@@ -91,13 +93,13 @@ function Page({ b }: { b: BusinessPage }) {
         title={b.name}
         subtitle={[b.businessType ? businessTypeLabel(b.businessType) : null, b.locality, b.code].filter(Boolean).join(' · ')}
         emoji="🏪"
-        corner={<StatusChip tone={verified ? 'green' : 'amber'} label={b.status.suspended ? t('biz.suspended') : t(verificationKey(b.status.verificationStatus, b.status.paused))} />}
+        corner={<StatusChip tone={verified ? 'green' : 'amber'} label={b.status.suspended ? t('biz.suspended') : t(verificationKey(b.status.verificationStatus, b.status.paused, checkRequired))} />}
         testID="fa08-hero"
       />
       <ListRow
         title={b.accountAgent ? (b.accountAgent.isMe ? t('biz.yourBusiness') : t('biz.accountAgent', { name: b.accountAgent.name })) : t('biz.noAccountAgent')}
         leading={<IconTile icon="user" accent="navy" size={34} />}
-        subtitle={b.canAct ? nextStepText(b.nextStep, t) : undefined}
+        subtitle={b.canAct ? nextStepText(b.nextStep, t, checkRequired) : undefined}
         testID="fa08-agent"
         last={!b.contact?.phoneLast4}
       />
@@ -151,9 +153,12 @@ function Page({ b }: { b: BusinessPage }) {
 
       <ShiftsCard businessId={b.id} canEdit={b.canAct} />
 
+      {/* 27 Dec 2026: a warning only; nothing is blocked. */}
+      {b.googleListing === 'not_picked' || b.googleListing === 'name_differs' ? <Banner tone="info" message={t(`biz.google.${b.googleListing}` as MessageKey)} testID="fa08-google-listing" /> : null}
+
       <Card title={t('biz.candidates')} icon="users" accent="cyan" testID="fa08-candidates">
         {!b.status.canShowCandidates && b.status.candidatesHiddenReason ? (
-          <Banner tone="info" plain message={t(HIDDEN_KEYS[b.status.candidatesHiddenReason] ?? 'biz.hidden.not_verified')} testID="fa08-hidden" />
+          <Banner tone="info" plain message={t(!checkRequired && b.status.candidatesHiddenReason === 'not_verified' ? 'biz.hidden.not_shown' : HIDDEN_KEYS[b.status.candidatesHiddenReason] ?? 'biz.hidden.not_verified')} testID="fa08-hidden" />
         ) : null}
         <ListRow
           title={t('fa08.shown')}
@@ -289,6 +294,7 @@ function Checklist({ b }: { b: BusinessPage }) {
     onSettled: () => void client.invalidateQueries({ queryKey: ['field-work'] }),
   });
   const tl = b.checklist.teamLeadCheck.state;
+  const checkRequired = useBusinessCheckRequired();
   const agreementChip =
     a.state === 'signed'
       ? { tone: 'green' as const, label: a.signedAt ? t('fa06b.signedAt', { time: formatDayIst(a.signedAt) }) : t('fa07b.signed') }
@@ -334,13 +340,16 @@ function Checklist({ b }: { b: BusinessPage }) {
           ) : null}
         </>
       ) : null}
-      <ListRow
-        title={t('biz.check.teamLead')}
-        leading={<IconTile icon={tl === 'done' ? 'check' : 'shield'} accent={tl === 'done' ? 'green' : 'navy'} size={30} />}
-        trailing={<StatusChip tone={tl === 'done' ? 'green' : tl === 'waiting' ? 'amber' : 'neutral'} label={tl === 'waiting' && b.checklist.teamLeadCheck.waitingFor && b.checklist.teamLeadCheck.waitingFor !== 'team_lead' ? t(`biz.tl.waiting_${b.checklist.teamLeadCheck.waitingFor}` as MessageKey) : t(`biz.tl.${tl}` as MessageKey)} />}
-        last
-        testID="fa08-check-tl"
-      />
+      {/* 27 Dec 2026: with no business check there is no Team Lead step (one still waiting is a possible ban match). */}
+      {checkRequired || tl === 'waiting' ? (
+        <ListRow
+          title={t('biz.check.teamLead')}
+          leading={<IconTile icon={tl === 'done' ? 'check' : 'shield'} accent={tl === 'done' ? 'green' : 'navy'} size={30} />}
+          trailing={<StatusChip tone={tl === 'done' ? 'green' : tl === 'waiting' ? 'amber' : 'neutral'} label={tl === 'waiting' && b.checklist.teamLeadCheck.waitingFor && b.checklist.teamLeadCheck.waitingFor !== 'team_lead' ? t(`biz.tl.waiting_${b.checklist.teamLeadCheck.waitingFor}` as MessageKey) : t(`biz.tl.${tl}` as MessageKey)} />}
+          last
+          testID="fa08-check-tl"
+        />
+      ) : null}
     </Card>
   );
 }

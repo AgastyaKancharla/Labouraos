@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useBusinessCheckRequired } from '../../../../lib/api/serverFeatures';
 import { Kv } from '../../../ceo/_kit/kit';
 import { LegalAcceptanceCard, SuspensionBanner } from '../../../ceo/_kit/legal';
 import { OwnerPhotos, VisitPhotos } from '../../../ceo/_kit/photos';
@@ -19,6 +20,7 @@ interface CeoDetail {
 /** Agreement, ID and proofs, and field visits. */
 export function ChecksBox({ profile: p, role }: { profile: BusinessProfile; role: 'ceo' | 'call_agent' }) {
   const t = useT();
+  const checkRequired = useBusinessCheckRequired();
   const ceo = role === 'ceo';
   const id = p.header.id;
   const detail = useQuery({ queryKey: ['/ceo', 'business', id], queryFn: () => api.get<CeoDetail>(`/ceo/businesses/${id}`), enabled: ceo, retry: false });
@@ -39,7 +41,7 @@ export function ChecksBox({ profile: p, role }: { profile: BusinessProfile; role
       />
       {d?.verification && (
         <>
-          <Kv rows={verificationRows(d.verification)} />
+          <Kv rows={verificationRows(d.verification, checkRequired)} />
           <OwnerPhotos businessId={id} businessName={p.header.name} />
         </>
       )}

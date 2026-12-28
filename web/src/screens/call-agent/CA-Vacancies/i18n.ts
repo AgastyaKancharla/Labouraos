@@ -51,6 +51,7 @@ export const vacancyBoardEn = {
   'vb.addToCallHint': 'The job seeker waits on hold while the business rings. Talk to them, then press "Join all three".',
   'vb.profiles.first_hire_unpaid': 'First-hire payment not done',
   'vb.profiles.not_verified': 'Business not checked yet',
+  'vb.profiles.not_signed': 'Agreement not signed',
   'vb.profiles.paused': 'Business paused',
   'vb.profiles.suspended': 'Business suspended',
   'vb.open': 'Open',

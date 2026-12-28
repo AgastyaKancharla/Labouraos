@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { AppMeeting, AppPosition, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -40,7 +41,7 @@ const VACANCY = {
   id: true, code: true, city: true, businessId: true, branchId: true, status: true, tradeSkill: true, roleTitle: true, headcount: true,
   salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, locality: true, shift: true, workingHours: true, latitude: true, longitude: true,
   replacementForPlacementId: true,
-  business: true,
+  business: { include: SIGNED_AGREEMENT },
   branch: { select: { contactPersonName: true, address: true, locality: true, latitude: true, longitude: true } },
 } satisfies Prisma.VacancySelect;
 type VacancyRow = Prisma.VacancyGetPayload<{ select: typeof VACANCY }>;

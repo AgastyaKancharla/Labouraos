@@ -1,6 +1,7 @@
 import { AutoCheckReason } from './business-auto-check';
 import { isHouseholdBusiness } from './business-auto-check.service';
 import { evaluateProofs } from './business-proofs';
+import { googleListingState } from './google-listing';
 import { OTHER_LICENCE_LABELS, readOtherLicences } from './other-licences';
 
 /**
@@ -12,6 +13,8 @@ import { OTHER_LICENCE_LABELS, readOtherLicences } from './other-licences';
 export interface VerificationViewSource {
   businessType: string | null;
   runsFromHome: boolean;
+  name?: string | null;
+  mapsPlaceKey?: string | null;
   gstNumber: string | null;
   fssaiNumber: string | null;
   licenceNumber: string | null;
@@ -53,6 +56,8 @@ export function verificationView(b: VerificationViewSource) {
       : null,
     proofs: evaluateProofs(b).map((p) => ({ key: p.key, label: PROOF_LABELS[p.key], given: p.given, valid: p.valid, detail: p.detail })),
     mapsPlaceName: b.mapsPlaceName,
+    /** 27 Dec 2026: a warning for staff when it is not matched to a Google listing; never a block. */
+    googleListing: googleListingState(b),
     /** 26 Nov: which other licences were given (names only, never the numbers here). */
     otherLicences: readOtherLicences(b.otherLicences).map((l) => ({ kind: l.kind, label: OTHER_LICENCE_LABELS[l.kind] })),
     ownerPhotos: { selfie: photo('owner_selfie'), shop: photo('shop_board') ?? photo('fssai_with_owner') ?? photo('workspace') },

@@ -263,7 +263,7 @@ export class BusinessFactsService {
       const mine = chats.filter((c) => (c.subjectType === 'business' && c.subjectId === b.id) || numbers.has(c.phone));
       const rang = callsOf.get(b.id) ?? [];
       const contactTimes = [...rang.map((c) => c.createdAt), ...mine.map((c) => c.lastMessageAt)].filter((d): d is Date => d !== null).map((d) => d.getTime());
-      const access = businessCandidateAccess(b, at);
+      const access = businessCandidateAccess({ ...b, agreements: agreementsOf.get(b.id) ?? [] }, at);
       return {
         id: b.id, code: b.code, name: b.name, legalName: b.legalName, ownerName: b.ownerName, contactName: b.additionalContactName,
         contactRole: b.contactRole, phone: b.phone, whatsappPhone: b.contactWhatsAppPhone, area: b.locality, pincode: b.pincode,
