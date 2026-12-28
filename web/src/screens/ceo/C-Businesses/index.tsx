@@ -6,12 +6,14 @@ import { AreaPicker, areasParam, useAreaFacets } from '../../../components/AreaP
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { PEOPLE_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { ButtonLink } from '../../../components/Button';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
+import { DeleteProfileMenu } from '../../../components/DeleteProfile/DeleteProfile';
 import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { businessStageView, vacancyCountText, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
@@ -133,7 +135,7 @@ export default function BusinessesList() {
     },
     {
       key: 'vac',
-      header: 'Open vacancies',
+      header: 'Vacancies to fill now',
       cell: (r) => {
         const v = rowVacancies(r);
         const waiting = vacancyWaitingText(v);
@@ -150,6 +152,7 @@ export default function BusinessesList() {
     // Money: the CEO only (a Manager's answer has no fee figures).
     ...(ceo ? [{ key: 'fees', header: 'Fees paid', cell: (r: Row) => formatINR(r.feesPaidPaise), csv: (r: Row) => r.feesPaidPaise / 100, align: 'right' as const }] : []),
     { key: 'visit', header: 'Last visit', cell: (r) => dateOrDash(r.lastVisitAt), csv: (r) => r.lastVisitAt, hideOnPhone: true },
+    { key: 'more', header: '', cell: (r) => <DeleteProfileMenu kind="business" id={r.id} code={r.code} name={r.code} /> },
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('PP-Business', { id: r.id })} /> },
   ];
 
@@ -171,11 +174,16 @@ export default function BusinessesList() {
       tags: r.noDocuments ? <StatusPill tone="warn">No documents</StatusPill> : undefined,
       lines: [
         <span key="h"><b>Hiring:</b> {hiring ?? 'nothing open'}</span>,
-        v.count > 0 ? <span key="c" className="ceo-cell-sub">{[`${v.count} ${v.count === 1 ? 'vacancy' : 'vacancies'} · ${v.positions} ${v.positions === 1 ? 'position' : 'positions'}`, waiting].filter(Boolean).join(' · ')}</span> : null,
+        v.count > 0 ? <span key="c" className="ceo-cell-sub">{[`${v.count} ${v.count === 1 ? 'vacancy' : 'vacancies'} · ${v.positions} people needed`, waiting].filter(Boolean).join(' · ')}</span> : null,
         ...contactSpans(r.lastContact),
       ],
       foot: [`Agent: ${r.accountAgent ?? 'not assigned'}`, r.lastVisitAt ? `Last visit ${dateOrDash(r.lastVisitAt)}` : null, `${r.placements} ${r.placements === 1 ? 'placement' : 'placements'}`, ceo ? `${formatINR(r.feesPaidPaise)} paid` : null].filter(Boolean).join(' · '),
-      action: assignAction(r),
+      action: (
+        <>
+          {assignAction(r)}
+          <DeleteProfileMenu kind="business" id={r.id} code={r.code} name={r.code} />
+        </>
+      ),
       panelTitle: `${r.name} · ${r.code}`,
       panel: (
         <PanelFacts
@@ -209,13 +217,13 @@ export default function BusinessesList() {
       {sections && <SectionSwitch value={section} onChange={setSection} noun="businesses" />}
       <BusinessGraphs api={base} ceo={ceo} sections={sections} section={section} />
       <StatGrid>
-        <StatTile label="Active businesses" value={s?.active ?? '—'} tone="royal" loading={loading} onClick={tile('verified')} active={status === 'verified'} />
-        <StatTile label="Signed this month" value={s?.signedThisMonth ?? '—'} tone="good" loading={loading} onClick={tile('signed_this_month')} active={status === 'signed_this_month'} />
-        <StatTile label="No documents" value={s?.noDocuments ?? '—'} tone="gold" loading={loading} onClick={tile('no_documents')} active={status === 'no_documents'} />
-        <StatTile label="Hired more than once" value={s?.hiredMoreThanOnce ?? '—'} tone="cyan" loading={loading} />
+        <StatTile label="Verified businesses" counts={PEOPLE_COUNTS.bzVerified} value={s?.active ?? '—'} tone="royal" loading={loading} onClick={tile('verified')} active={status === 'verified'} />
+        <StatTile label="Signed the agreement this month" counts={PEOPLE_COUNTS.bzSignedMonth} value={s?.signedThisMonth ?? '—'} tone="good" loading={loading} onClick={tile('signed_this_month')} active={status === 'signed_this_month'} />
+        <StatTile label="No documents" counts={PEOPLE_COUNTS.bzNoDocuments} value={s?.noDocuments ?? '—'} tone="gold" loading={loading} onClick={tile('no_documents')} active={status === 'no_documents'} />
+        <StatTile label="Hired more than once" counts={PEOPLE_COUNTS.bzHiredMore} value={s?.hiredMoreThanOnce ?? '—'} tone="cyan" loading={loading} />
         {/* 5 Dec (Manager browser test S19): bypass flags are the CEO's (AGENTS.md §7); no count for others. */}
-        {ceo && <StatTile label="Bypass or pattern flags" value={s?.flags ?? '—'} tone="red" loading={loading} to={flagsScreen ?? undefined} />}
-        <StatTile label="Revisits due this week" value={s?.revisitsDueThisWeek ?? '—'} tone="orange" loading={loading} />
+        {ceo && <StatTile label="Bypass or pattern flags" counts={PEOPLE_COUNTS.bzFlags} value={s?.flags ?? '—'} tone="red" loading={loading} to={flagsScreen ?? undefined} />}
+        <StatTile label="Shop revisits due this week" counts={PEOPLE_COUNTS.bzRevisits} value={s?.revisitsDueThisWeek ?? '—'} tone="orange" loading={loading} />
       </StatGrid>
       <FilterPanel>
         <SearchField value={search} onChange={setSearch} placeholder="Name, phone, GST or BZ- code" />
@@ -226,9 +234,9 @@ export default function BusinessesList() {
           options={[
             { value: '', label: 'All' },
             { value: 'verified', label: 'Verified' },
-            { value: 'signed_this_month', label: 'Signed this month' },
+            { value: 'signed_this_month', label: 'Signed the agreement this month' },
             { value: 'tl_review', label: 'Waiting for a check' },
-            { value: 'lead', label: 'Lead · not verified yet' },
+            { value: 'lead', label: 'Saved by phone · agreement not signed' },
             { value: 'no_documents', label: 'No documents' },
             { value: 'paused', label: 'Paused' },
             { value: 'rejected', label: 'Rejected' },

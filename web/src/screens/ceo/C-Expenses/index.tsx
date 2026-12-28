@@ -9,6 +9,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { Modal } from '../../../components/Modal';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { MONEY_COUNTS } from '../../../i18n/tileWords';
 import { MoneyField } from '../../../components/fields';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
@@ -147,7 +148,7 @@ export default function CeoExpenses() {
       [`Placement fees (${p.revenue.placementCount})`, p.revenue.placementFeePaise],
       ...((p.revenue.bypassChargeCount ?? 0) > 0 ? [[`No-bypass charges (${p.revenue.bypassChargeCount})`, p.revenue.bypassChargePaise ?? 0] as [string, number]] : []),
       ['Refunds', -p.revenue.refundsPaise],
-      ['Net revenue', p.revenue.netRevenuePaise],
+      ['Money earned', p.revenue.netRevenuePaise],
       ...p.categories.map((c) => [`Expense · ${EXPENSE_CATEGORY[c.category] ?? c.category}`, -c.actualPaise] as [string, number]),
       ['Expenses', -p.expenses.totalPaise],
       ['Profit / loss', p.profitPaise],
@@ -203,12 +204,12 @@ export default function CeoExpenses() {
       ) : (
         <>
           <StatGrid>
-            <StatTile label="Net revenue (ex-GST)" value={p ? formatINR(p.revenue.netRevenuePaise) : '—'} tone="good" loading={loading} />
-            <StatTile label="Expenses" value={p ? formatINR(p.expenses.totalPaise) : '—'} tone="orange" loading={loading} />
-            <StatTile label={p && p.profitPaise < 0 ? 'Loss in the period' : 'Profit in the period'} value={p ? formatINR(p.profitPaise) : '—'} tone={p && p.profitPaise < 0 ? 'red' : 'good'} loading={loading} />
-            <StatTile label="Cost per placement" value={p?.costPerPlacementPaise != null ? formatINR(p.costPerPlacementPaise) : '—'} tone="royal" loading={loading} />
-            <StatTile label="Placements to break even" value={p?.breakEvenPlacements ?? '—'} tone="gold" loading={loading} />
-            <StatTile label="Placements in the period" value={p?.placements ?? '—'} tone="cyan" loading={loading} />
+            <StatTile label="Money earned (without GST)" value={p ? formatINR(p.revenue.netRevenuePaise) : '—'} tone="good" loading={loading} counts={MONEY_COUNTS.expMoneyEarned} />
+            <StatTile label="Expenses" value={p ? formatINR(p.expenses.totalPaise) : '—'} tone="orange" loading={loading} counts={MONEY_COUNTS.expExpenses} />
+            <StatTile label={p && p.profitPaise < 0 ? 'Loss in the period' : 'Profit in the period'} value={p ? formatINR(p.profitPaise) : '—'} tone={p && p.profitPaise < 0 ? 'red' : 'good'} loading={loading} counts={MONEY_COUNTS.expProfit} />
+            <StatTile label="Cost per placement" value={p?.costPerPlacementPaise != null ? formatINR(p.costPerPlacementPaise) : '—'} tone="royal" loading={loading} counts={MONEY_COUNTS.expCostPerPlacement} />
+            <StatTile label="Placements to break even" value={p?.breakEvenPlacements ?? '—'} tone="gold" loading={loading} counts={MONEY_COUNTS.expBreakEven} />
+            <StatTile label="Placements in the period" value={p?.placements ?? '—'} tone="cyan" loading={loading} counts={MONEY_COUNTS.expPlacements} />
           </StatGrid>
           <div className="two-col">
             <Card title={`Profit and loss${monthName ? ` · ${periodRangeLabel(period)}` : ''}`}>
@@ -228,7 +229,7 @@ export default function CeoExpenses() {
                   )}
                   <span>Refunds</span>
                   <span>{formatINR(-p.revenue.refundsPaise)}</span>
-                  <span>Net revenue</span>
+                  <span>Money earned</span>
                   <span>{formatINR(p.revenue.netRevenuePaise)}</span>
                   <span>Expenses</span>
                   <span>{formatINR(-p.expenses.totalPaise)}</span>

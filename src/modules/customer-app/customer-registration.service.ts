@@ -1,3 +1,4 @@
+import { BUSINESS_SIGNUP_NOTICE_VERSION, BUSINESS_SIGNUP_PERMISSIONS } from '../legal/legal-document.service';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -21,7 +22,7 @@ import { CreateBusinessDto } from '../business/dto/create-business.dto';
 import { CreateReferralDto } from '../referral/dto/create-referral.dto';
 import { CustomerAccountService } from '../customer-account/customer-account.service';
 import { CustomerLinkingService } from '../customer-account/customer-linking.service';
-import { customerPhoneProven, customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
+import { customerPhoneProven, customerPhoneUsable, pinSignInOn, customerPhoneStaffChecked, STAFF_CHECKED_SELECT } from '../../common/customer-auth/customer-signin-mode';
 import { CustomerSignInService, RequestContext } from '../customer-account/customer-sign-in.service';
 import { hashOf } from '../customer-account/customer-otp-limiter.service';
 import { appInterviewsOn } from '../../common/customer-auth/app-interviews';
@@ -138,7 +139,7 @@ export class CustomerRegistrationService {
   private async verifiedAccount(accountId: string) {
     const account = await this.prisma.customerAccount.findUniqueOrThrow({
       where: { id: accountId },
-      select: { id: true, phone: true, phoneVerifiedAt: true, pinSetAt: true, language: true, status: true, contactMeConsent: true },
+      select: { id: true, phone: true, phoneVerifiedAt: true, pinSetAt: true, language: true, status: true, contactMeConsent: true, identities: STAFF_CHECKED_SELECT },
     });
     if (!account.phone || !customerPhoneUsable(account)) {
       throw new CustomerApiError(HttpStatus.FORBIDDEN, CUSTOMER_ERROR_CODES.PHONE_REQUIRED, 'Verify your mobile number first');
@@ -168,8 +169,8 @@ export class CustomerRegistrationService {
     const account = await this.verifiedAccount(accountId);
     const existing = await this.existingProfile(accountId, kind as CustomerProfileKind);
     if (existing) throw this.profileExists(existing.id);
-    // A number proven by a code: a record the team made since then joins now, instead of "this number is with our team".
-    if (pinSignInOn() && customerPhoneProven(account)) await this.linkExisting(accountId, account, kind as CustomerProfileKind);
+    // A number proven by a code or checked by staff: a record the team made since then joins now, instead of "this number is with our team".
+    if (pinSignInOn() && (customerPhoneProven(account) || customerPhoneStaffChecked(account))) await this.linkExisting(accountId, account, kind as CustomerProfileKind);
     if (typeof body.contactMe === 'boolean') await this.accounts.setContactMe(accountId, body.contactMe);
     const { tracker, created } = await this.ensureTracker(accountId, kind as CustomerProfileKind, {
       source: typeof body.source === 'string' && (SIGNUP_SOURCES as readonly string[]).includes(body.source) ? body.source : null,
@@ -252,9 +253,13 @@ export class CustomerRegistrationService {
     return { requestId: checked.requestId, check: 'otp' };
   }
 
-  private async linkExisting(accountId: string, account: { phone: string; phoneVerifiedAt: Date | null }, kind: CustomerProfileKind): Promise<never | void> {
+  private async linkExisting(accountId: string, account: { phone: string; phoneVerifiedAt: Date | null; identities?: Array<{ subject: string }> }, kind: CustomerProfileKind): Promise<never | void> {
     // A PIN alone proves nothing about the number: records the office made are never joined (owner, 10 Dec 2026).
-    if (!pinSignInOn() || customerPhoneProven(account)) await this.linking.linkByVerifiedPhone(accountId, account.phone);
+    // A code proves it; so does a staff member's check on a call.
+    const byStaff = pinSignInOn() && !customerPhoneProven(account) && customerPhoneStaffChecked(account);
+    if (!pinSignInOn() || customerPhoneProven(account) || byStaff) {
+      await this.linking.linkByVerifiedPhone(accountId, account.phone, this.prisma, byStaff ? 'staff_confirmed' : 'phone_match');
+    }
     const linked = await this.existingProfile(accountId, kind);
     if (linked) throw this.profileExists(linked.id);
   }
@@ -386,6 +391,14 @@ export class CustomerRegistrationService {
       : 'supervisor';
     const profileId = await this.newProfile(accountId, { kind: 'business', businessId: created.id, role });
     const trackerId = await this.markRegistered(accountId, 'business', 'business', created.id);
+    // What he ticked under "Your data" on the last page, each with the words he saw (BUSINESS_SIGNUP_PERMISSIONS). An older app sends none.
+    const ticked = Array.isArray(body.permissions) ? body.permissions : [];
+    for (const permission of BUSINESS_SIGNUP_PERMISSIONS) {
+      if (!ticked.includes(permission.purpose)) continue;
+      await this.prisma.consent.create({
+        data: { subjectType: 'business', subjectId: created.id, purpose: permission.purpose, noticeVersion: BUSINESS_SIGNUP_NOTICE_VERSION, language: 'en', method: 'in_app', granted: true, grantedAt: this.clock.now() },
+      });
+    }
     if (referralCode) {
       await this.prisma.signupTracker.update({ where: { id: trackerId }, data: { referralCode: referralCode.trim().toUpperCase() } });
     }

@@ -9,6 +9,7 @@ import {
   NO_PICKUP_EVALUATION_QUEUE,
   NO_PICKUP_EVALUATION_JOB,
 } from './no-pickup-evaluation.job';
+import { turnAutomaticHitsOn } from '../test-support/automatic-hits-spec';
 
 describe('Phase 3 Task 3: Scheduled No-Pickup Evaluation Job', () => {
   let app: INestApplication;
@@ -24,6 +25,8 @@ describe('Phase 3 Task 3: Scheduled No-Pickup Evaluation Job', () => {
   const timestamp = Date.now();
   const password = 'Password123!Secure';
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -31,6 +34,8 @@ describe('Phase 3 Task 3: Scheduled No-Pickup Evaluation Job', () => {
 
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
 
     prisma = app.get<PrismaService>(PrismaService);
     jobService = app.get<NoPickupEvaluationJob>(NoPickupEvaluationJob);
@@ -90,6 +95,7 @@ describe('Phase 3 Task 3: Scheduled No-Pickup Evaluation Job', () => {
   });
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (jobService) {
       await jobService.close();
     }

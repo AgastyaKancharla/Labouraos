@@ -119,7 +119,7 @@ describe('FA10e the job seeker profile (Laboura Field lists, 22 Nov evening)', (
     await waitFor(() => screen.getByTestId('aadhaar-scan'));
   });
 
-  it('stuck at payment: Send payment link works from the profile', async () => {
+  it('stuck at payment: Send ₹499 full payment works from the profile', async () => {
     const atPayment = page({
       stuck: { step: 'payment', state: 'not_started', reason: null, waitingForTeamLead: false, actions: ['payment_link', 'someone_else_pays'] },
       row: { status: 'stuck_payment', action: 'payment_link', vacancyId: null, waiting: false, done: false, group: 'needs_action' },
@@ -128,7 +128,7 @@ describe('FA10e the job seeker profile (Laboura Field lists, 22 Nov evening)', (
     await waitFor(() => screen.getByTestId('fa10e-payment-link'));
     expect(screen.getByTestId('fa10e-stuck')).toHaveTextContent(/Stuck at payment/);
     await fireEvent.press(screen.getByTestId('fa10e-payment-link-sms'));
-    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/job-seekers/js-uuid/resend-payment', body: { channel: 'sms' } }));
+    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/job-seekers/js-uuid/resend-payment', body: { kind: 'full_payment', channel: 'sms' } }));
     await waitFor(() => expect(screen.getByTestId('fa10e-payment-link')).toHaveTextContent(/Sent ✓/));
   });
 

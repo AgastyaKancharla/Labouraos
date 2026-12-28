@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { BusyGate } from '../../common/busy-gate';
 import { IdService } from '../../common/id/id.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
@@ -20,6 +21,9 @@ const HOUR_MS = 60 * 60 * 1000;
 export const PEOPLE_VIEWS_PER_HOUR = 60;
 const PEOPLE_VIEW_KIND = 'suitable_people_view';
 const PAGE_MAX = 1000;
+/** The home and the vacancy page count people for this many live vacancies, newest first. */
+const COUNTED_VACANCIES = 10;
+const COUNT_KEPT_MS = 5 * 60 * 1000;
 
 /** AppMeeting.status of an interview that is over without a hire. */
 const MEETING_OVER = ['not_taken', 'declined', 'cancelled', 'not_selected', 'no_show'];
@@ -71,6 +75,9 @@ export class CustomerInterestService {
     private readonly notifications: CustomerNotificationService,
   ) {}
 
+  /** The jobs lists worked out at the same moment; the rest wait their turn (load test, 27 Dec 2026). */
+  private readonly jobsGate = new BusyGate(6, 300);
+
   // ─── Job seeker ───────────────────────────────────────────────────────
 
   async suitableJobs(accountId: string, profileId: string, pageText: unknown) {
@@ -83,34 +90,40 @@ export class CustomerInterestService {
     });
     const freeMatching = await appInterviewsOn(this.switches);
     const over = freeMatching ? await this.pairsOver({ jobSeekerId }) : new Set<string>();
-    const list = await this.matching.appJobsForSeeker(jobSeekerId, {
+    const list = await this.jobsGate.run(() => this.matching.appJobsForSeeker(jobSeekerId, {
       page,
       freeMatching,
       hiddenVacancyIds: rows.filter((r) => r.status === 'closed' || over.has(r.id)).map((r) => r.vacancyId),
-    });
+    }));
     const byVacancy = new Map(rows.map((r) => [r.vacancyId, r]));
+    // Written out field by field: nothing else about the business or the vacancy can slip through.
+    const card = (job: (typeof list.jobs)[number]) => ({
+      id: job.vacancyId,
+      trade: job.trade,
+      roleTitle: job.roleTitle,
+      businessKind: job.businessKind,
+      area: job.area,
+      salaryMinPaise: job.salaryMinPaise,
+      salaryMaxPaise: job.salaryMaxPaise,
+      shift: job.shift,
+      workingHours: job.workingHours,
+      weeklyOff: job.weeklyOff,
+      extras: job.extras,
+      distanceKm: job.distanceKm,
+      fits: job.fits,
+      notes: job.notes,
+      interest: interestFor('job_seeker', byVacancy.get(job.vacancyId)),
+    });
     return {
       page: list.page,
       pageSize: list.pageSize,
       total: list.total,
       waiting: list.waiting,
       canSayInterested: list.canSayInterested,
-      // Written out field by field: nothing else about the business or the vacancy can slip through.
-      jobs: list.jobs.map((job) => ({
-        id: job.vacancyId,
-        trade: job.trade,
-        roleTitle: job.roleTitle,
-        businessKind: job.businessKind,
-        area: job.area,
-        salaryMinPaise: job.salaryMinPaise,
-        salaryMaxPaise: job.salaryMaxPaise,
-        shift: job.shift,
-        workingHours: job.workingHours,
-        weeklyOff: job.weeklyOff,
-        extras: job.extras,
-        distanceKm: job.distanceKm,
-        interest: interestFor('job_seeker', byVacancy.get(job.vacancyId)),
-      })),
+      almost: list.almost ?? [],
+      jobs: list.jobs.map(card),
+      /** Only when no job of his works is open to him: jobs of other works. "Interested" there needs the work added first. */
+      otherOpenings: (list.otherOpenings ?? []).map(card),
     };
   }
 
@@ -153,10 +166,63 @@ export class CustomerInterestService {
         languages: person.languages,
         distanceKm: person.distanceKm,
         shift: person.shift,
+        fits: person.fits,
+        notes: person.notes,
+        availableFrom: person.availableFrom,
         interest: interestFor('business', row),
       });
     }
     return { page: list.page, pageSize: list.pageSize, total: list.total, waiting: list.waiting, people };
+  }
+
+  /**
+   * How many people each live vacancy has (owner, 27 Dec 2026: "where do they see the job seekers?"): counts only, nobody's
+   * details, no row made and nothing counted against the hourly limit of the lists. The number who suit is kept five minutes.
+   */
+  async peopleCounts(accountId: string, profileId: string) {
+    await this.assertOn();
+    const profile = await this.scope.profile(accountId, profileId, 'business');
+    const vacancies = await this.prisma.vacancy.findMany({
+      where: { businessId: profile.businessId!, ...(profile.branchId ? { branchId: profile.branchId } : {}), status: { in: ['open', 'pending_tl_check'] } },
+      orderBy: { createdAt: 'desc' },
+      take: COUNTED_VACANCIES,
+      select: { id: true, updatedAt: true },
+    });
+    const freeMatching = await appInterviewsOn(this.switches);
+    const pairs = await this.prisma.matchInterest.findMany({
+      where: { vacancyId: { in: vacancies.map((v) => v.id) } },
+      select: { id: true, vacancyId: true, status: true, jobSeekerId: true, seekerSaidAt: true, businessSaidAt: true },
+    });
+    const counts = [];
+    for (const vacancy of vacancies) {
+      const over = freeMatching ? await this.pairsOver({ vacancyId: vacancy.id }) : new Set<string>();
+      const mine = pairs.filter((p) => p.vacancyId === vacancy.id);
+      const alive = mine.filter((p) => p.status !== 'closed' && !over.has(p.id));
+      const count = (state: InterestState) => alive.filter((p) => interestFor('business', p) === state).length;
+      const both = count('both');
+      counts.push({
+        vacancyId: vacancy.id,
+        /** People to look through: those both sides already said yes to are under Interviews. */
+        suit: Math.max(0, (await this.suitCount(vacancy, freeMatching, mine.filter((p) => !alive.includes(p)).map((p) => p.jobSeekerId))) - both),
+        theyInterested: count('other_side'),
+        youInterested: count('you'),
+        both,
+      });
+    }
+    return { vacancies: counts };
+  }
+
+  private readonly suits = new Map<string, { until: number; key: string; total: number }>();
+
+  private async suitCount(vacancy: { id: string; updatedAt: Date }, freeMatching: boolean, hidden: string[]): Promise<number> {
+    const now = this.clock.now().getTime();
+    const key = `${vacancy.updatedAt.getTime()}:${freeMatching}:${hidden.length}`;
+    const kept = this.suits.get(vacancy.id);
+    if (kept && kept.until > now && kept.key === key) return kept.total;
+    const { total } = await this.matching.appPeopleForVacancy(vacancy.id, { page: 1, freeMatching, hiddenJobSeekerIds: hidden });
+    if (this.suits.size >= 2000) this.suits.clear();
+    this.suits.set(vacancy.id, { until: now + COUNT_KEPT_MS, key, total });
+    return total;
   }
 
   async sayPersonInterest(accountId: string, profileId: string, vacancyId: string, ref: string): Promise<{ interest: InterestState }> {
@@ -191,6 +257,9 @@ export class CustomerInterestService {
     const check = await this.matching.appPairCheck(vacancy.id, jobSeekerId, { freeMatching: paidInterviews });
     if (side === 'job_seeker' && check === 'sign_up_not_finished') {
       throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.SIGN_UP_NOT_FINISHED, 'Finish your sign-up first. Then you can tap Interested.');
+    }
+    if (side === 'job_seeker' && check === 'work_not_added') {
+      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.WORK_NOT_ADDED, 'Add this work to your details first. Then you can tap Interested.');
     }
     if (check !== 'suitable') throw noLongerSuitable();
 

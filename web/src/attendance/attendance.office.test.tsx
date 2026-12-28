@@ -42,7 +42,7 @@ describe('Own attendance for a Team Lead, Manager or Finance (same screen)', () 
     signInAs('manager');
     renderScreen(<Attendance />, { portal: 'manager', path: '/manager/my-attendance', now: ATT_NOW });
     expect(await screen.findByText('● One-to-one · since 11:00 AM')).toBeInTheDocument();
-    expect(screen.getByText('Counts as production')).toBeInTheDocument();
+    expect(screen.getByText('Counts as hours worked')).toBeInTheDocument();
     expect(screen.getByText('Includes meetings and training')).toBeInTheDocument();
     expect(screen.getByText('Start of day and Idle are set automatically.')).toBeInTheDocument();
     const select = screen.getByRole('combobox', { name: 'Change my status' });

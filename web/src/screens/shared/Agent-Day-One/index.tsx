@@ -68,7 +68,7 @@ export default function AgentDayOne() {
                 <StatGrid>
                   <StatTile label="Login" value={a.loginAt ? formatTimeIST(a.loginAt) : '—'} detail={a.lateMinutes > 0 ? `${formatLateMinutes(a.lateMinutes)} late` : 'on time'} tone={a.lateMinutes > 0 ? 'orange' : 'good'} />
                   <StatTile label="Logout" value={a.logoutAt ? formatTimeIST(a.logoutAt) : d.isToday ? 'still working' : '—'} detail={a.closedReason ? CLOSED_LABEL[a.closedReason] ?? a.closedReason : undefined} />
-                  <StatTile label="Production" value={hm(a.productionSeconds)} tone="royal" />
+                  <StatTile label="Hours worked" value={hm(a.productionSeconds)} tone="royal" />
                   <StatTile label="Breaks" value={`${a.breaks.count}`} detail={`${hm(a.breakSeconds)} in all${a.breakOverSeconds ? ` · ${hm(a.breakOverSeconds)} over` : ''}`} tone={a.breaks.overCount ? 'red' : 'cyan'} />
                   <StatTile label="Idle" value={hm(a.idleSeconds)} tone={a.idleSeconds ? 'gold' : 'navy'} />
                 </StatGrid>
@@ -94,7 +94,7 @@ export default function AgentDayOne() {
               <StatTile label="Calls made" value={d.calls.made} tone="royal" />
               <StatTile label="Incoming taken" value={d.calls.taken} tone="cyan" />
               <StatTile label="Answered" value={d.calls.answered} detail={`of ${d.calls.total}`} tone="good" />
-              <StatTile label="Connect rate" value={pct(d.calls.connectPercent)} tone="good" />
+              <StatTile label="Picked up (of calls we made)" value={pct(d.calls.connectPercent)} tone="good" />
               <StatTile label="Talk time" value={ms(d.calls.talkSeconds)} tone="navy" />
               <StatTile label={d.staff.role === 'field_agent' ? 'Dialpad calls' : 'From the dial pad'} value={d.calls.dialpad} tone="violet" />
               {d.staff.role === 'call_agent' && <StatTile label="Missed calls called back" value={`${d.calls.missedCalledBack}/${d.calls.missedHanded}`} tone="gold" />}
@@ -131,7 +131,7 @@ export default function AgentDayOne() {
               <StatTile label="Job seekers registered" value={d.registrations.jobSeekers.count} detail={`${d.registrations.jobSeekers.complete} complete`} tone="royal" />
               <StatTile label="Businesses added" value={d.registrations.businesses} tone="cyan" />
               <StatTile label="Partners added" value={d.registrations.partners} tone="violet" />
-              <StatTile label="Interviews booked" value={d.registrations.interviews.booked} tone="good" detail={d.registrations.interviews.byStatus.map((s) => `${INTERVIEW_LABEL[s.status] ?? s.status} ${s.count}`).join(' · ') || undefined} />
+              <StatTile label="Meetings fixed" value={d.registrations.interviews.booked} tone="good" detail={d.registrations.interviews.byStatus.map((s) => `${INTERVIEW_LABEL[s.status] ?? s.status} ${s.count}`).join(' · ') || undefined} />
             </StatGrid>
             {d.registrations.jobSeekers.people.length > 0 && (
               <ul aria-label="Job seekers registered" style={{ listStyle: 'none', padding: 0, margin: '12px 0 0' }}>

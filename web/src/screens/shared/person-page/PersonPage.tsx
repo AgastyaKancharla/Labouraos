@@ -1,28 +1,27 @@
 import './person-page.css';
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
-import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
 import { ProfileTop, type ProfileFact } from '../../../components/profile';
-import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST } from '../../../lib/format/date';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { useAskCallTeam } from '../../call-agent/CA-CallRequests/api';
-import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
-import { ProfileLinkButtons } from '../../call-agent/_lib/ProfileLinkButtons';
+import { JobSeekerPayLinks } from '../PayLinks/JobSeekerPayLinks';
+import { BusinessPayLinks } from '../PayLinks/BusinessPayLinks';
 import { StartWhatsAppButton } from '../../call-agent/_lib/StartWhatsApp';
 import { useCallActions } from '../../call-agent/_lib/useCallActions';
 import { signInHelpState } from '../App-SignInHelp/help';
-import { useBusinessJourney, businessJourneyKey } from '../BusinessJourneyCard';
 import { StuckBox } from '../StuckBox';
+import { DeleteProfileButton } from '../../../components/DeleteProfile/DeleteProfile';
 import { useTimeline, type PersonTarget, type TimelineFilter, type TimelineHeader } from './api';
 import { Timeline } from './Timeline';
+import { ManualHitButton } from '../../../hits/ManualHitButton';
+import { PaymentProofBox } from '../PaymentProofBox';
 
 const VIA: Record<string, string> = { call: 'call', chat: 'WhatsApp chat', missed: 'missed call' };
 
@@ -47,26 +46,6 @@ export function StageChips({ header }: { header: TimelineHeader }) {
         <span key={c.text} className={`tag ${c.on ? 'tg' : 'tn'}`}>{c.text}</span>
       ))}
     </span>
-  );
-}
-
-/** A business's one link: send it or copy it, the same buttons as its journey card. */
-function BusinessLinkButtons({ businessId }: { businessId: string }) {
-  const queryClient = useQueryClient();
-  const journey = useBusinessJourney(businessId);
-  const v = journey.data;
-  if (!v || !v.canResend) return null;
-  return (
-    <div className="reg-links" data-testid="business-links">
-      <SendLinkButtons
-        label={v.linkState === 'not_sent' ? 'Send link' : 'Resend link'}
-        testId="person-send-business-link"
-        memoryKey={`business-journey:${businessId}`}
-        run={(channel) => api.post(`/businesses/${encodeURIComponent(businessId)}/journey/resend`, { channel })}
-        onSent={() => void queryClient.invalidateQueries({ queryKey: businessJourneyKey(businessId) })}
-      />
-      <CopyLinkButton businessId={businessId} testId="person-copy-business-link" />
-    </div>
   );
 }
 
@@ -98,7 +77,7 @@ function ButtonRow({ header }: { header: TimelineHeader }) {
       )}
       {chat && !chat.id && <span className="pp-note" data-testid="chat-with">Chat is with {chat.with ?? 'another agent'}</span>}
       {!chat && record && canCall && <StartWhatsAppButton kind={record.kind} id={record.id} />}
-      {record && canSend && (record.kind === 'job_seeker' ? <ProfileLinkButtons jobSeekerId={record.id} /> : <BusinessLinkButtons businessId={record.id} />)}
+      {record && canSend && (record.kind === 'job_seeker' ? <JobSeekerPayLinks jobSeekerId={record.id} /> : <BusinessPayLinks businessId={record.id} />)}
       {chat?.id && (
         <Button
           loading={ask.isPending}
@@ -113,6 +92,7 @@ function ButtonRow({ header }: { header: TimelineHeader }) {
           App sign-in help
         </Link>
       )}
+      {record && <DeleteProfileButton kind={record.kind} id={record.id} code={header.code ?? ''} />}
     </div>
   );
 }
@@ -185,6 +165,8 @@ export function PersonPageView({ target }: { target: PersonTarget }) {
             actions={<ButtonRow header={header} />}
             testId="person-top"
           />
+          {isSeeker && header.id && <ManualHitButton jobSeekerId={header.id} code={header.code} />}
+          {header.id && (header.kind === 'job_seeker' || header.kind === 'business') && <PaymentProofBox subjectType={header.kind} subjectId={header.id} />}
           <Timeline
             events={events}
             filter={filter}

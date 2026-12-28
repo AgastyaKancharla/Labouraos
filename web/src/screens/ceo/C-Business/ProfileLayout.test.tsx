@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import BusinessDetail from './index';
+import { businessLinks, off } from '../../shared/PayLinks/testData';
 
 /**
  * Profile layout (owner, 20 Dec 2026): the CEO, Manager and Team Lead business pages use one layout: facts at the
@@ -25,7 +26,7 @@ const journey = {
   linkSentAt: '2026-12-20T05:00:00Z', coveredVacancyIds: [], hidesFirstHireLink: false, steps: [{ key: 'sign', done: false }],
 };
 const firstHire = { required: true, agreementSigned: true, agreementVersion: '1.3', plan: 'guarantee', planLocked: false, paid: false, paidAt: null, paidOutside: false, payment: null, refund: { days: 30, turnDowns: 0, after: null }, firstPlacement: null };
-const common = { 'GET /legal/acceptances/business/b9': legal, 'GET /businesses/b9/journey': journey, 'GET /businesses/b9/first-hire': firstHire, 'GET /staff': [], 'POST /app-signups/labels': {} };
+const common = { 'GET /businesses/b9/pay-links': businessLinks({ firstHire: off, atSelection: [], guaranteeUpgrade: null }), 'GET /legal/acceptances/business/b9': legal, 'GET /businesses/b9/journey': journey, 'GET /businesses/b9/first-hire': firstHire, 'GET /staff': [], 'POST /app-signups/labels': {} };
 
 describe('C-Business profile layout (CEO, Manager, Team Lead)', () => {
   it('the CEO sees the facts, the tracker with Resend link, and agreement + verification in one section; the old journey card and tiles are gone', async () => {
@@ -39,7 +40,7 @@ describe('C-Business profile layout (CEO, Manager, Team Lead)', () => {
     expect(within(facts).getByText('₹1,180')).toBeInTheDocument();
     for (const dd of facts.querySelectorAll('dd')) expect(dd.textContent?.trim()).not.toBe('');
     expect(await screen.findByTestId('business-steps')).toBeInTheDocument();
-    expect(await screen.findByTestId('journey-resend')).toBeInTheDocument();
+    expect(await screen.findByTestId('pay-link-agreement')).toBeInTheDocument();
     expect(screen.queryByText("Owner's one link")).toBeNull();
     const checks = screen.getByRole('heading', { name: 'Agreement and checks' }).closest('section')!;
     expect(within(checks).getByText('Signed')).toBeInTheDocument();
@@ -71,9 +72,31 @@ describe('C-Business profile layout (CEO, Manager, Team Lead)', () => {
     mockApi({ 'GET /team-lead/businesses/b9': { ...detail, assignment: { section: 'team', assignedTo: null, canAssign: true } }, ...common });
     renderScreen(<BusinessDetail />, { portal: 'team-lead', path: '/team-lead/businesses/b9', route: '/team-lead/businesses/:id' });
     expect(await screen.findByTestId('business-steps')).toBeInTheDocument();
-    expect(await screen.findByTestId('journey-resend')).toBeInTheDocument();
+    expect(await screen.findByTestId('pay-link-agreement')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pause business' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Move to another agent' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Ban/ })).toBeNull();
+  });
+
+  it('the CEO and Manager can delete, the Team Lead can ask, from the business page', async () => {
+    signInAs('ceo');
+    mockApi({ 'GET /ceo/businesses/b9': detail, ...common });
+    const ceoView = renderScreen(<BusinessDetail />, { portal: 'ceo', path: '/ceo/businesses/b9', route: '/ceo/businesses/:id' });
+    expect(await screen.findByRole('button', { name: 'Delete profile' })).toBeInTheDocument();
+    ceoView.unmount();
+
+    signInAs('manager');
+    const { feePercent: _f, gstPercent: _g, noBypassPenaltyPercent: _p, ...agreement } = detail.agreement;
+    const { feesPaidPaise: _x, ...tiles } = detail.tiles;
+    mockApi({ 'GET /manager/businesses/b9': { ...detail, agreement, tiles }, ...common });
+    const mgrView = renderScreen(<BusinessDetail />, { portal: 'manager', path: '/manager/businesses/b9', route: '/manager/businesses/:id' });
+    expect(await screen.findByRole('button', { name: 'Delete profile' })).toBeInTheDocument();
+    mgrView.unmount();
+
+    signInAs('team_lead');
+    mockApi({ 'GET /team-lead/businesses/b9': { ...detail, assignment: { section: 'team', assignedTo: null, canAssign: true } }, ...common });
+    renderScreen(<BusinessDetail />, { portal: 'team-lead', path: '/team-lead/businesses/b9', route: '/team-lead/businesses/:id' });
+    expect(await screen.findByRole('button', { name: 'Ask to delete' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete profile' })).toBeNull();
   });
 });

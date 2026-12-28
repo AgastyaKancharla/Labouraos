@@ -1,0 +1,9 @@
+/* "Needs us now" strip on the CEO's Home (27 Dec 2026). */
+.ceo-needs { display: grid; gap: 6px; padding: 14px; border: 2px solid var(--bad, #b42318); border-radius: 14px; background: var(--bad-soft, #fdecec); color: var(--bad-ink, #5c1510); }
+.ceo-needs__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ceo-needs__title { font-size: 0.9rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--bad-ink, #8a1c14); }
+.ceo-needs__total { font-size: 2.1rem; font-weight: 800; color: var(--bad-ink, #8a1c14); text-decoration: none; font-variant-numeric: tabular-nums; }
+.ceo-needs__sum { margin: 0; font-size: 0.95rem; line-height: 1.4; }
+.ceo-needs__sum a { color: inherit; }
+.ceo-needs__note { margin: 0; font-size: 0.82rem; }
+

@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
 import { setCallInProgress } from '../lib/staleBuild';
 import { useNow } from '../lib/useNow';
+import { incomingLabel, markTabRinging, notifyIncoming } from './incomingAlert';
+import { startRingtone, stopRingtone, unlockRingtone } from './ringtone';
 import { askForPhoneHere, claimPhoneTab, hasTabLock, onPhoneWanted, phoneLockName } from './tabLock';
 import { sessionStore } from '../auth/session';
 import {
@@ -87,9 +89,10 @@ export interface PhoneActions {
   dismissEnded(): void;
 }
 
-/** What the server tells the console about a call that is ringing: never the full number. */
+/** What the server tells the console about a call that is ringing (the number as office staff may see it, 17 Dec 2026). */
 export interface IncomingHint {
-  callbackTaskId: string;
+  /** Null while the call is only ringing (26 Dec 2026: TeleCMI's live event has no callback task yet). */
+  callbackTaskId: string | null;
   known: boolean;
   name: string | null;
   code: string | null;
@@ -266,6 +269,40 @@ export function PhoneProvider({
   }, [inCall]);
   useEffect(() => () => setCallInProgress(false), []);
 
+  // The first click or key press lets the browser ring later (browsers keep sound locked until then).
+  useEffect(() => {
+    const remove = () => {
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+    };
+    const unlock = () => {
+      remove();
+      unlockRingtone();
+    };
+    window.addEventListener('pointerdown', unlock, true);
+    window.addEventListener('keydown', unlock, true);
+    return remove;
+  }, []);
+
+  // Owner, 28 Dec 2026: a real incoming call RINGS (never the leg of a call this tab placed), until it is answered,
+  // refused or given up by the caller.
+  const ringingIn = state.kind === 'ringing' && !state.auto;
+  useEffect(() => {
+    if (!ringingIn) return;
+    startRingtone();
+    const unmark = markTabRinging();
+    return () => {
+      stopRingtone();
+      unmark();
+    };
+  }, [ringingIn]);
+  // Apart from the sound: who it is may arrive a moment after the ring starts.
+  const callerLabel = ringingIn ? incomingLabel(callContext) : null;
+  useEffect(() => {
+    if (!ringingIn) return;
+    return notifyIncoming(callerLabel);
+  }, [ringingIn, callerLabel]);
+
   // One tab has the phone. Another tab's "Use the phone here" takes it over: this tab lets go at once, or right after the
   // call it is on, and gets back in line behind the asking tab.
   const ownsRef = useRef<boolean | null>(ownsPhone);
@@ -404,8 +441,15 @@ export function PhoneProvider({
     const live = (change: (s: Extract<PhoneState, { kind: 'live' }>) => PhoneState) =>
       setState((s) => (s.kind === 'live' ? change(s) : s));
     return {
-      answer: () => engine.current?.answer(),
-      reject: () => engine.current?.reject(),
+      // The ring stops on the press itself, without waiting for the calling system.
+      answer: () => {
+        stopRingtone();
+        engine.current?.answer();
+      },
+      reject: () => {
+        stopRingtone();
+        engine.current?.reject();
+      },
       hangUp: () => engine.current?.terminate(),
       toggleMute: () => {
         const s = stateRef.current;
@@ -447,7 +491,7 @@ export function PhoneProvider({
       noteIncoming: (hint) => {
         hintRef.current = { hint, at: Date.now() };
         // The ring may already be on: add who it is to the incoming call (never to a call this tab placed).
-        setCallContext((c) => (c && c.direction === 'inbound' ? { ...c, callbackTaskId: hint.callbackTaskId, subject: subjectFromHint(hint) } : c));
+        setCallContext((c) => (c && c.direction === 'inbound' ? { ...c, callbackTaskId: hint.callbackTaskId ?? c.callbackTaskId, subject: subjectFromHint(hint) } : c));
       },
       dismissEnded: () => setEndedCall(null),
     };

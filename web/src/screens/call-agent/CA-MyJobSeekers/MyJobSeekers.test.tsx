@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { listPage, seeker } from '../_lists/fixtures';
 import MyJobSeekers from './index';
+import { jobSeekerLinks } from '../../shared/PayLinks/testData';
 
 const path = { portal: 'call-agent' as const, path: '/call-agent/my/job-seekers' };
 
@@ -36,7 +37,8 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
     const waiting = screen.getByTestId('seeker-row-JS-00103');
     expect(within(waiting).getByRole('img', { name: 'Photo of Waiting Wilson' })).toHaveAttribute('src', 'https://files.test/selfie.jpg');
     expect(within(waiting).getByTestId('row-waiting')).toBeInTheDocument();
-    expect(within(waiting).queryByRole('button')).toBeNull();
+    // The only button a Waiting row may have is the "More" menu (Ask to delete, 26 Dec 2026): no action button.
+    expect(within(waiting).queryByRole('button', { name: /^(?!More )/ })).toBeNull();
 
     const paid = screen.getByTestId('seeker-row-JS-00104');
     expect(within(paid).getByText(/^Day 5 of 30 · 2 hits · Interview 25 Nov/)).toBeInTheDocument();
@@ -50,39 +52,47 @@ describe('My job seekers (call agent console lists, 23 Nov)', () => {
     expect(screen.getAllByTestId(/^seeker-row-/).map((r) => r.dataset.testid)).toEqual([
       'seeker-row-JS-00101', 'seeker-row-JS-00102', 'seeker-row-JS-00105', 'seeker-row-JS-00103', 'seeker-row-JS-00104',
     ]);
-    // No money but the amount on the payment button (owner, 22 Dec 2026).
-    expect((document.body.textContent ?? '').replaceAll('Send ₹99 payment link', '')).not.toMatch(/₹/);
+    // No money in the list: the amounts show only once a row's links are opened.
+    expect(document.body.textContent ?? '').not.toMatch(/₹/);
     expect(screen.getByRole('button', { name: 'Needs action · 3' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Waiting for Team Lead · 1' })).toBeInTheDocument();
   });
 
-  it('the one button works in place: Send link and Send payment link', async () => {
+  it('the row button opens the links, one per amount, and each sends its own', async () => {
     const api = mockApi({
       'GET /call-work/my/job-seekers': listPage(rows()),
-      'POST /consent/links': { ok: true },
+      'GET /job-seekers/js1/pay-links': jobSeekerLinks(),
+      'GET /job-seekers/js2/pay-links': jobSeekerLinks(),
+      'POST /consent/links': { sentBy: 'whatsapp' },
     });
     signInAs('call_agent');
     renderScreen(<MyJobSeekers />, path);
-    await userEvent.click(within(await screen.findByTestId('seeker-row-JS-00101')).getByRole('button', { name: 'Send link' }));
+    const ravi = await screen.findByTestId('seeker-row-JS-00101');
+    await userEvent.click(within(ravi).getByRole('button', { name: 'Send link' }));
+    await userEvent.click(within(await within(ravi).findByTestId('pay-link-consent')).getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(1));
-    // Rev 211: the row's button sends on WhatsApp first; the small "Send by SMS" sends by SMS only.
-    expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js1', channel: 'whatsapp' });
-    await userEvent.click(within(screen.getByTestId('seeker-row-JS-00102')).getByRole('button', { name: 'Send by SMS' }));
+    expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js1', channel: 'whatsapp', kind: 'registration', to: 'main' });
+    const pooja = screen.getByTestId('seeker-row-JS-00102');
+    await userEvent.click(within(pooja).getByRole('button', { name: 'Send payment link' }));
+    await userEvent.click(within(await within(pooja).findByTestId('pay-link-full')).getByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(2));
-    expect(api.calls('POST /consent/links')[1]!.body).toEqual({ jobSeekerId: 'js2', channel: 'sms', kind: 'first_payment' });
+    expect(api.calls('POST /consent/links')[1]!.body).toEqual({ jobSeekerId: 'js2', channel: 'sms', kind: 'full_payment', to: 'main' });
     // The list is read again so the status line follows.
-    await waitFor(() => expect(api.calls('GET /call-work/my/job-seekers').length).toBeGreaterThan(1));
+    expect(within(pooja).getAllByRole('button', { name: 'Copy link' }).length).toBeGreaterThan(0);
   });
 
   it('shows the server’s refusal on the row', async () => {
     mockApi({
       'GET /call-work/my/job-seekers': listPage(rows()),
+      'GET /job-seekers/js2/pay-links': jobSeekerLinks(),
       'POST /consent/links': apiError(409, 'This number is marked do not call'),
     });
     signInAs('call_agent');
     renderScreen(<MyJobSeekers />, path);
-    await userEvent.click(within(await screen.findByTestId('seeker-row-JS-00102')).getByRole('button', { name: 'Send ₹99 payment link' }));
-    expect(await within(screen.getByTestId('seeker-row-JS-00102')).findByRole('alert')).toHaveTextContent('This number is marked do not call');
+    const pooja = await screen.findByTestId('seeker-row-JS-00102');
+    await userEvent.click(within(pooja).getByRole('button', { name: 'Send payment link' }));
+    await userEvent.click(within(await within(pooja).findByTestId('pay-link-first')).getByRole('button', { name: 'Send on WhatsApp' }));
+    expect(await within(pooja).findByRole('alert')).toHaveTextContent('This number is marked do not call');
   });
 
   it('search, filter chips and Load more ask the server', async () => {

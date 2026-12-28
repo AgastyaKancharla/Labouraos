@@ -7,7 +7,7 @@ import { registrationPaymentKindOf } from '../consent/first-payment';
 import { RUNTIME_SWITCHES } from '../../common/runtime-switch/runtime-switch.keys';
 
 const POLICY = {
-  activationFeePaise: 49_900, jobSeekerGuaranteeDays: 30, offerReplyHours: 24, maxHits: 3, registrationLinkValidHours: 48, paymentOnlyLinkMinutes: 15,
+  activationFeePaise: 49_900, firstPaymentPaise: 9_900, jobSeekerGuaranteeDays: 30, offerReplyHours: 24, maxHits: 3, registrationLinkValidHours: 48, paymentOnlyLinkMinutes: 15,
   placementFeePercent: 15, gstPercent: 18, placementPaymentDueHours: 24, interviewResultEscalateHours: 24, replacementWindowDays: 60,
   maxFreeReplacements: 2, maxReplacementRejections: 2, replacementSearchDays: 15, claimReportDays: 7, claimDecisionHours: 48, noBypassMonths: 12,
   noBypassPenaltyPercent: 50, referralPayoutPaise: 20_000, payoutDetailsCoolingHours: 24, firstHireFeePaise: 49_900, firstHireRefundDays: 15,
@@ -19,11 +19,13 @@ const company = legalCompanyFrom(POLICY as never);
 const js = (variant?: Parameters<typeof renderLegalDocument>[4]) => renderLegalDocument('job_seeker_terms', 'en', numbers, company, variant);
 const biz = (variant?: Parameters<typeof renderLegalDocument>[4]) => renderLegalDocument('business_agreement', 'en', numbers, company, variant);
 
-/** sha256 of the texts exactly as they read BEFORE the terms_two_part change (captured from integration/all-2026-12-23, same POLICY). */
+/** sha256 of the texts exactly as they read BEFORE the terms_two_part change (captured from integration/all-2026-12-23, same POLICY).
+ * Taken again on 26 Dec 2026 after the corrections of job seeker terms 1.5 and the server place (Mumbai) in all three, and on
+ * 27 Dec 2026 when the privacy part named the app assistant and the map pictures. */
 const BASELINE_HASHES = {
-  job_seeker_terms: '46572f9a9caa0ecef67fd430f68ff372f0e1b7012b817da809e506f2b0c66d8b',
-  business_agreement: '7949c5c53859d51dbc02eab6bffddd03c04ca0cc9401b0536c2f55e78da918db',
-  referral_terms: '89c099e2c2b9a50d0f5bd5f1a7bff2bebb94ec0633eb66ff3355801efbc8f854',
+  job_seeker_terms: '5aadd818a2bf7715568034ccfd2233f1c3104928837213b0a8548c63f8b4ddc4',
+  business_agreement: '4c26073fcf36f31d19627e423074c5e517dbcc82232a6ba3570612219435e6d5',
+  referral_terms: '49efd720836abac0eb3b0f92749fe249a86654e7815257a7df3f91e0e75bd313',
 };
 
 describe('terms_two_part is off: the texts are byte for byte what they were', () => {
@@ -45,9 +47,9 @@ describe('terms_two_part is off: the texts are byte for byte what they were', ()
   });
 
   it('the version is not raised: nobody who accepted the old terms is asked again', () => {
-    expect(LEGAL_DOCUMENT_VERSIONS.job_seeker_terms).toBe('1.4');
+    expect(LEGAL_DOCUMENT_VERSIONS.job_seeker_terms).toBe('1.5');
     expect(LEGAL_DOCUMENT_VERSIONS.business_agreement).toBe('1.4');
-    expect(js({ twoPart: true }).version).toBe('1.4');
+    expect(js({ twoPart: true }).version).toBe('1.5');
     expect(biz({ twoPart: true, plan: 'starter' }).version).toBe('1.4');
   });
 });
@@ -160,7 +162,7 @@ describe('the service reads the switch', () => {
     const on = new LegalDocumentService(prisma as never, pricing as never, switches(true) as never);
     const doc = await on.publicDocument('job_seeker_terms', 'en');
     expect(doc.hash).toBe(js({ twoPart: true }).hash);
-    expect(doc.version).toBe('1.4');
+    expect(doc.version).toBe('1.5');
   });
 
   it('the switch is listed: off by default, the CEO changes it', () => {

@@ -18,7 +18,7 @@ describe('bank statement CSV', () => {
     const out = parseStatementCsv(SAMPLE);
     expect(out.rows.map((r) => [r.line, r.kind, r.receivedAt, r.amountPaise, r.utr])).toEqual([
       [5, 'credit', '2026-12-04', 49900, '412345678901'],
-      [6, 'debit', '2026-12-05', 12000, null],
+      [6, 'debit', '2026-12-05', 12000, '500000000001'],
       [7, 'credit', '2026-12-06', 12345650, 'N123456789012'],
       [8, 'invalid', '2026-12-07', 1000, null],
     ]);

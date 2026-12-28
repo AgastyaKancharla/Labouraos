@@ -1,17 +1,22 @@
 import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
+import { CUSTOMER_API_PREFIX } from '../customer-auth/customer-app.constants';
+import { MinuteCounter } from './minute-counter';
 import { PUBLIC_ROUTE_KEY } from '../rbac/public.decorator';
 
-export const DEFAULT_PUBLIC_RATE_LIMIT_PER_MINUTE = 300;
-const WINDOW_MS = 60_000;
-/** Forget idle addresses so the table never grows without limit. */
-const MAX_TRACKED_ADDRESSES = 50_000;
+export const DEFAULT_PUBLIC_RATE_LIMIT_PER_MINUTE = 1000;
+/**
+ * The Laboura app (load test, 27 Dec 2026): on mobile data thousands of phones share one address (carrier NAT), so 300 a minute
+ * for all of them together would lock real people out on a busy day. Here the address may ask ten times as much; each signed-in
+ * person has an own limit in CustomerAuthGuard, and log-in codes and PINs have their own limits per number and phone.
+ */
+export const APP_RATE_LIMIT_PER_ADDRESS = 3000;
 
 /**
  * M4: one limit per visitor address across every public route (token pages,
  * the payment page, login, bootstrap, set-up and console shells): at most
- * PUBLIC_RATE_LIMIT_PER_MINUTE requests a minute (default 300: high enough for a whole office logging in from one shared address at 9 AM), then 429.
+ * PUBLIC_RATE_LIMIT_PER_MINUTE requests a minute (default 1000, was 300 until 27 Dec 2026: phones on mobile data share addresses and the sign-up steps are such pages), then 429.
  *
  * Applied globally, but only to routes marked @Public(). Staff routes have
  * their own limits behind the login. Left out: health probes (the uptime
@@ -24,7 +29,7 @@ const MAX_TRACKED_ADDRESSES = 50_000;
  */
 @Injectable()
 export class PublicRateLimitGuard implements CanActivate {
-  private readonly windows = new Map<string, { start: number; count: number }>();
+  private readonly counter = new MinuteCounter();
 
   constructor(private readonly reflector: Reflector) {}
 
@@ -45,16 +50,9 @@ export class PublicRateLimitGuard implements CanActivate {
     if (PublicRateLimitGuard.exempt(request.path ?? '')) return true;
 
     const address = request.ip || request.socket?.remoteAddress || 'unknown';
-    const limit = Number(process.env.PUBLIC_RATE_LIMIT_PER_MINUTE) || DEFAULT_PUBLIC_RATE_LIMIT_PER_MINUTE;
-    const now = this.currentTime();
-    let window = this.windows.get(address);
-    if (!window || now - window.start >= WINDOW_MS) {
-      if (!window && this.windows.size >= MAX_TRACKED_ADDRESSES) this.forgetOld(now);
-      window = { start: now, count: 0 };
-      this.windows.set(address, window);
-    }
-    window.count += 1;
-    if (window.count > limit) {
+    const app = (request.path ?? '').startsWith(`/${CUSTOMER_API_PREFIX}/`);
+    const usual = Number(process.env.PUBLIC_RATE_LIMIT_PER_MINUTE) || DEFAULT_PUBLIC_RATE_LIMIT_PER_MINUTE;
+    if (!this.counter.within(app ? `app:${address}` : address, app ? APP_RATE_LIMIT_PER_ADDRESS : usual, this.currentTime())) {
       throw new HttpException(
         { statusCode: HttpStatus.TOO_MANY_REQUESTS, message: 'Too many requests from this address. Wait a minute and try again.' },
         HttpStatus.TOO_MANY_REQUESTS,
@@ -73,11 +71,5 @@ export class PublicRateLimitGuard implements CanActivate {
     if (setting === 'off') return false;
     if (process.env.NODE_ENV === 'test') return setting === 'on';
     return true;
-  }
-
-  private forgetOld(now: number): void {
-    for (const [address, window] of this.windows) {
-      if (now - window.start >= WINDOW_MS) this.windows.delete(address);
-    }
   }
 }

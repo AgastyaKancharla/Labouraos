@@ -11,7 +11,8 @@ const resolver = makeTradeResolver([
 /** One name per trade, and related work (owner, 22 Dec 2026: "nanny or patient care taker … think in this way for all trades"). */
 describe('related trades', () => {
   it('another name for the same work is that trade, in any spelling', () => {
-    const same: Array<[string, string]> = [['Security', 'Security guard'], [' account ', 'Accountant'], ['WASHERMAN', 'Laundry / ironing'], ['Saloan', 'Hair stylist / barber'], ['Nurshing home helper', 'Ward boy / aaya (GDA)']];
+    const same: Array<[string, string]> = [['Security', 'Security guard'], [' account ', 'Accountant'], ['WASHERMAN', 'Laundry / ironing'], ['Saloan', 'Hair stylist / barber'], ['Nurshing home helper', 'Ward boy / aaya (GDA)'],
+      ['Sefty Officer', 'Safety officer'], ['IT Field', 'Software engineer'], ['Tecnical Support Engineer', 'IT support engineer'], ['HR', 'HR executive'], ['WARDEN', 'Hostel warden']];
     for (const [typed, listed] of same) expect([typed, resolver.resolve(typed)]).toEqual([typed, listed]);
     expect(resolver.namesFor('Security guard')).toEqual(expect.arrayContaining(['security', 'security guard']));
     // Nothing on the list means it: it stays as typed.
@@ -20,8 +21,7 @@ describe('related trades', () => {
   });
 
   it('every related trade is a trade on the list, so no rule is dead', () => {
-    // Two more are on the live list because people typed them (22 Dec 2026).
-    const listed = new Set([...names, 'Food packing staff', 'Warden'].map((n) => n.toLowerCase()));
+    const listed = new Set(names.map((n) => n.toLowerCase()));
     const used = names.flatMap((n) => [...relatedSources(n), ...relatedTargets(n)]);
     expect(used.length).toBeGreaterThan(60);
     expect(used.filter((n) => !listed.has(n))).toEqual([]);

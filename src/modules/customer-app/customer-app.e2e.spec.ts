@@ -8,6 +8,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { OTP_PROVIDER } from '../../common/otp/otp.interface';
 import { MockOtpProvider } from '../../common/otp/mock-otp.provider';
 import { GoogleIdTokenVerifier } from '../customer-account/google-id-token.verifier';
+import { HUMAN_CHECK_PROVIDER } from '../customer-account/human-check.provider';
 
 jest.setTimeout(240000);
 
@@ -165,14 +166,27 @@ describe('Customer app API', () => {
       expect(['OTP_INVALID', 'OTP_EXPIRED']).toContain(again.body.code);
     });
 
-    it('asks for a human check after 3 codes, then limits codes per phone (5 an hour)', async () => {
+    it('with only the mock check, the 4th code of an installation passes and a number is stopped at 5 an hour', async () => {
+      for (let i = 0; i < 3; i += 1) await json(http().post(`${API}/auth/otp/send`)).send({ phone: newPhone() }).expect(200);
       const phone = newPhone();
-      for (let i = 0; i < 3; i += 1) await json(http().post(`${API}/auth/otp/send`)).send({ phone }).expect(200);
-      const human = await json(http().post(`${API}/auth/otp/send`)).send({ phone }).expect(403);
-      expect(human.body).toEqual(expect.objectContaining({ code: 'HUMAN_CHECK_REQUIRED', provider: 'mock' }));
-      for (let i = 0; i < 2; i += 1) await json(http().post(`${API}/auth/otp/send`)).send({ phone, humanCheckToken: HUMAN }).expect(200);
-      const res = await json(http().post(`${API}/auth/otp/send`)).send({ phone, humanCheckToken: HUMAN }).expect(429);
+      // No token, and a wrong one: it no longer matters.
+      for (let i = 0; i < 4; i += 1) await json(http().post(`${API}/auth/otp/send`)).send({ phone }).expect(200);
+      await json(http().post(`${API}/auth/otp/send`)).send({ phone, humanCheckToken: 'wrong' }).expect(200);
+      const res = await json(http().post(`${API}/auth/otp/send`)).send({ phone }).expect(429);
       expect(res.body).toEqual(expect.objectContaining({ code: 'OTP_LIMIT', retryAfterSeconds: expect.any(Number) }));
+    });
+
+    it('a real human-check provider is still asked from the 4th code', async () => {
+      const real = jest.replaceProperty(app.get(HUMAN_CHECK_PROVIDER), 'name', 'captcha');
+      try {
+        const phone = newPhone();
+        for (let i = 0; i < 3; i += 1) await json(http().post(`${API}/auth/otp/send`)).send({ phone }).expect(200);
+        const human = await json(http().post(`${API}/auth/otp/send`)).send({ phone }).expect(403);
+        expect(human.body).toEqual(expect.objectContaining({ code: 'HUMAN_CHECK_REQUIRED', provider: 'captcha' }));
+        await json(http().post(`${API}/auth/otp/send`)).send({ phone, humanCheckToken: HUMAN }).expect(200);
+      } finally {
+        real.restore();
+      }
     });
 
     it('never returns the code unless the customer OTP test mode is on (C1)', async () => {

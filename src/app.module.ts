@@ -21,8 +21,10 @@ import { VacancyModule } from './modules/vacancy/vacancy.module';
 import { FieldAgentModule } from './modules/field-agent/field-agent.module';
 import { PlacementModule } from './modules/placement/placement.module';
 import { FirstHireModule } from './modules/first-hire/first-hire.module';
+import { PayLinksModule } from './modules/pay-links/pay-links.module';
 import { BusinessJourneyModule } from './modules/business-journey/business-journey.module';
 import { ExtraNumberModule } from './modules/extra-number/extra-number.module';
+import { PaymentProofModule } from './modules/payment-proof/payment-proof.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { ConsoleModule } from './modules/console/console.module';
 import { TelephonyModule } from './modules/telephony/telephony.module';
@@ -35,6 +37,8 @@ import { WhatsAppModule } from './common/whatsapp/whatsapp.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { TargetModule } from './modules/target/target.module';
 import { MatchesModule } from './modules/matches/matches.module';
+import { VacancyMarksModule } from './modules/vacancy-marks/vacancy-marks.module';
+import { VacancyListModule } from './modules/vacancy-list/vacancy-list.module';
 import { StatusHistoryModule } from './modules/status-history/status-history.module';
 import { ReviewFlagModule } from './modules/review-flag/review-flag.module';
 import { LoginCodeModule } from './modules/login-code/login-code.module';
@@ -56,7 +60,9 @@ import { FieldSellingModule } from './modules/field-selling/field-selling.module
 import { CeoPortalModule } from './modules/ceo-portal/ceo-portal.module';
 import { ListGraphsModule } from './modules/list-graphs/list-graphs.module';
 import { CeoScoreboardModule } from './modules/ceo-scoreboard/ceo-scoreboard.module';
+import { CeoHomeModule } from './modules/ceo-home/ceo-home.module';
 import { DataRequestModule } from './modules/data-request/data-request.module';
+import { ProfileDeletionModule } from './modules/profile-deletion/profile-deletion.module';
 import { AreaModule } from './modules/area/area.module';
 import { LiveModule } from './common/live/live.module';
 import { ScreensCallAgentModule } from './modules/screens-call-agent/screens-call-agent.module';
@@ -83,6 +89,7 @@ import { CallbackLeadModule } from './modules/callback-lead/callback-lead.module
 import { ProfileStuckModule } from './modules/profile-stuck/profile-stuck.module';
 import { StaffDayModule } from './modules/staff-day/staff-day.module';
 import { PersonTimelineModule } from './modules/person-timeline/person-timeline.module';
+import { ProfileJobSeekerModule } from './modules/profile-job-seeker/profile-job-seeker.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { ComplaintsModule } from './modules/complaints/complaints.module';
 import { PlaybookModule } from './modules/playbook/playbook.module';
@@ -93,10 +100,12 @@ import { QualityFeedbackModule } from './modules/quality-feedback/quality-feedba
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { CustomerAuthModule } from './common/customer-auth/customer-auth.module';
 import { CustomerAccountModule } from './modules/customer-account/customer-account.module';
+import { AppChatModule } from './modules/app-chat/app-chat.module';
 import { CustomerAppModule } from './modules/customer-app/customer-app.module';
 import { CustomerNotificationModule } from './modules/customer-notification/customer-notification.module';
 import { SignupTrackerModule } from './modules/signup-tracker/signup-tracker.module';
 import { APP_GUARD } from '@nestjs/core';
+import { JobSeekerListModule } from './modules/job-seeker-list/job-seeker-list.module';
 import { PlainQueryGuard } from './common/http/plain-query';
 import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
 
@@ -105,6 +114,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CeoPortalModule,
     CeoScoreboardModule,
     DataRequestModule,
+    ProfileDeletionModule,
     FinanceModule,
     HrLettersModule,
     HrInsuranceModule,
@@ -143,8 +153,10 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     FieldAgentModule,
     PlacementModule,
     FirstHireModule,
+    PayLinksModule,
     BusinessJourneyModule,
     ExtraNumberModule,
+    PaymentProofModule,
     RefundModule,
     PricingModule,
     ConsoleModule,
@@ -164,6 +176,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     PasswordResetModule,
     TargetModule,
     MatchesModule,
+    VacancyMarksModule,
+    VacancyListModule,
     ConsentModule,
     LegalModule,
     ConductModule,
@@ -199,12 +213,17 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CustomerAuthModule,
     CustomerAccountModule,
     CustomerAppModule,
+    AppChatModule,
     CustomerNotificationModule,
     SignupTrackerModule,
     // After StaffModule on purpose (see HrJoinersModule).
     HrJoinersModule,
+    JobSeekerListModule,
     // Last on purpose: its imports must be scanned where they already were, so route order (staff/sessions before staff/:id) is unchanged.
+    ProfileJobSeekerModule,
     ListGraphsModule,
+    // After everything else: its sections import other modules, which must be scanned where they already were (route order).
+    CeoHomeModule,
   ],
   providers: [
     // M4: one per-address limit across every @Public() route.

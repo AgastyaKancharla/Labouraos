@@ -161,7 +161,7 @@ model JobSeeker {
   assignedStaff              Staff?                  @relation("JobSeekerAssignedTo", fields: [assignedStaffId], references: [id], onDelete: SetNull)
   assignedAt                 DateTime?
   /// Made with a store reviewer's number (STORE_REVIEW_PHONE): meets only the other one, never a real shop, and gives staff no work.
-  storeReview                Boolean   @default(false)
+  storeReview                Boolean                 @default(false)
   paymentReceivedAt          DateTime? // when the ₹499 activation fee was received
   /// Master Guide rev 211 (25 Nov): when his 30 days start — the later of the ₹499 confirmation
   /// and the ID check passing (Aadhaar QR verified, or another ID approved by a Team Lead, Manager
@@ -261,6 +261,7 @@ model JobSeekerTrade {
 
   @@unique([jobSeekerId, trade])
   @@index([jobSeekerId])
+  @@index([trade])
 }
 
 model Trade {
@@ -626,7 +627,7 @@ model Business {
   mapsPlaceKey               String?
   /// Laboura app shop check: null (not done), passed, call (staff call the owner) or failed (staff said no on the call).
   /// Made with a store reviewer's number (STORE_REVIEW_PHONE): meets only the other one, never a real person, and gives staff no work.
-  storeReview                Boolean   @default(false)
+  storeReview                Boolean                     @default(false)
   appCheckStatus             String?
   /// Why it did not pass by itself: too_far, no_location, no_place or same_shop.
   appCheckReason             String?
@@ -904,6 +905,7 @@ model Vacancy {
   @@index([branchId])
   @@index([replacementForPlacementId])
   @@index([tradeSkill])
+  @@index([status, tradeSkill])
   @@index([belowLegalMinimum])
   @@index([status])
   @@index([businessShiftId])
@@ -1062,7 +1064,7 @@ model Placement {
   firstHirePlan                String?
   firstHireCreditPaise         Int                    @default(0)
   /// Laboura app: the position (AppPosition.id) whose payment, with its own invoice, covers this hire. Nothing more is due.
-  appPositionId String?
+  appPositionId                String?
   firstHireUpgradedAt          DateTime?
   guaranteeEndedReason         String?
   createdByStaffId             String?
@@ -1346,6 +1348,8 @@ model Staff {
   spokenLanguages               String[]                @default([])
   createdAt                     DateTime                @default(now())
   updatedAt                     DateTime                @updatedAt
+  appChats                      AppChat[]               @relation("AppChatStaff")
+  appChatMessages               AppChatMessage[]        @relation("AppChatMessageStaff")
 
   @@index([city])
   @@index([role])
@@ -1447,6 +1451,8 @@ model BankCredit {
   payerName              String?
   payerVpaMasked         String?
   remark                 String?
+  /// 28 Dec 2026 (B08): the app the customer paid with, read from the AU line's note ("Paid via PhonePe"). Not the payer.
+  paidViaApp             String?
   source                 String // bank_feed, finance_manual
   enteredByStaffId       String?
   enteredByStaff         Staff?         @relation("BankCreditEnteredBy", fields: [enteredByStaffId], references: [id], onDelete: SetNull)
@@ -1481,6 +1487,101 @@ model BankCredit {
 
   @@index([status])
   @@index([createdAt])
+}
+
+/// 28 Dec 2026 (B08, money build 2): one money-out line of a bank statement (a refund sent back, a payout, a charge). Kept so refunds
+/// and the bank balance can be checked; nothing here changes a payment. lineKey is the 12-digit UTR ("utr:<12 digits>") or, for a line
+/// with no UTR, a fingerprint of date, amount, balance and note ("line:..."), so the same statement line is never entered twice.
+/// narration has every long number masked (an account number is never kept).
+model BankDebit {
+  id                String   @id @default(uuid())
+  lineKey           String   @unique
+  /// The 12-digit UPI number when the line has one.
+  bankUtr           String?
+  amountPaise       Int
+  paidAt            DateTime
+  paidDateOnly      Boolean  @default(true)
+  payeeName         String?
+  narration         String?
+  balanceAfterPaise Int?
+  uploadId          String?
+  /// unlinked (not tied to a refund, payout or expense yet), linked, set_aside
+  status            String   @default("unlinked")
+  createdAt         DateTime @default(now())
+
+  @@index([paidAt])
+  @@index([bankUtr])
+  @@index([uploadId])
+}
+
+/// 28 Dec 2026 (B08): one bank statement upload that was added to the books: the statement's own opening and closing balance, the
+/// first and last day it covers, whether opening + in - out = closing held, the days missing next to the earlier uploads, and
+/// what the matching did. The file itself is never kept.
+model BankStatementUpload {
+  id                    String   @id @default(uuid())
+  /// pdf or csv
+  fileKind              String
+  /// IST days, yyyy-mm-dd: the first and last day the statement covers.
+  fromDay               String?
+  toDay                 String?
+  openingPaise          Int?
+  closingPaise          Int?
+  creditsPaise          Int      @default(0)
+  debitsPaise           Int      @default(0)
+  /// ok, differs, not_checked
+  balanceStatus         String   @default("not_checked")
+  balanceDifferencePaise Int?
+  /// Days with no statement between this upload and the ones before it (IST yyyy-mm-dd).
+  missingDays           String[]
+  lineCount             Int      @default(0)
+  newCredits            Int      @default(0)
+  newDebits             Int      @default(0)
+  alreadyInBooks        Int      @default(0)
+  linkedByThemselves    Int      @default(0)
+  stillWaiting          Int      @default(0)
+  unreadable            Int      @default(0)
+  uploadedByStaffId     String
+  createdAt             DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// 28 Dec 2026 (owner, money build 1): what a customer or an agent says about a payment ("payment proof"). The AU bank line
+/// carries only a 12-digit UTR, so this is the one thing that joins a bank credit to a person. It is a HINT: a screenshot or a
+/// typed number never marks anyone paid. A payment counts only when a real BankCredit with the same UTR and the same amount is
+/// linked to it (PaymentService.autoLinkCreditByUtr), in either order. status: hint (waiting for the bank), linked (a bank
+/// credit was linked), conflict (the same UTR on two people, an amount that differs, or a UTR already used: Finance decides).
+/// payerNameShown is personal data (cleared on anonymisation); the audit log keeps only the last 4 digits of a UTR.
+model PaymentProof {
+  id                 String    @id @default(uuid())
+  /// job_seeker or business
+  subjectType        String
+  subjectId          String
+  /// The 12 digits of the UPI transaction number, when all of them were read.
+  utr                String?
+  /// Only the last 4 digits, when that is all that could be read on the screenshot (never auto-linked).
+  utrLast4           String?
+  /// The name shown on the payer's app.
+  payerNameShown     String?
+  amountPaise        Int?
+  /// The time shown on the payer's app / screenshot.
+  paidAtShown        DateTime?
+  /// agent_form, chat_text, pay_page, customer_app
+  source             String
+  capturedByStaffId  String?
+  /// The WhatsApp message (picture or text) it was read from (WhatsAppMessage.id).
+  mediaMessageId     String?
+  status             String    @default("hint")
+  linkedBankCreditId String?
+  /// Why it is a conflict (utr_two_people, utr_amount_differs, utr_already_used).
+  conflictReason     String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([subjectType, subjectId, utr])
+  @@index([utr])
+  @@index([subjectType, subjectId])
+  @@index([status, createdAt])
 }
 
 // One row per payout-status webhook event already applied (AGENTS.md §2 rule 7).
@@ -1851,6 +1952,37 @@ model ContactBlock {
   @@index([subjectType, subjectId])
 }
 
+/// The result of a call or chat about ONE job seeker for ONE vacancy (owner, 26 Dec 2026, the vacancy work card). Additive, no
+/// relations (like ContactBlock): `interested` | `no_answer` | `call_back` | `not_for_job` | `not_looking`. "Never call me" and
+/// "wrong number" are NOT marks: they use the existing ContactBlock. No phone number is stored here.
+model VacancyMatchMark {
+  id              String    @id @default(uuid())
+  vacancyId       String
+  jobSeekerId     String
+  kind            String
+  /// not_for_job: too_far, pay_too_low, shift, kind_of_work, other. not_looking: got_job, left_city, later.
+  reason          String?
+  /// A short note typed by the agent ("other" needs one). Never a phone number.
+  note            String?
+  /// not_looking: hidden from every vacancy list until this day (IST date). call_back: the day to call back.
+  untilDate       DateTime? @db.Date
+  /// call_back: the exact time the agent set.
+  callBackAt      DateTime?
+  staffId         String
+  callRecordId    String?
+  /// "vacancyId|jobSeekerId|kind" while live, null once lifted: one live mark per vacancy, person and kind. Always null for
+  /// `no_answer`, where every try is its own row (the tries are counted).
+  liveKey         String?   @unique
+  createdAt       DateTime  @default(now())
+  liftedAt        DateTime?
+  liftedByStaffId String?
+  liftedReason    String?
+
+  @@index([vacancyId, jobSeekerId])
+  @@index([jobSeekerId, kind, liftedAt])
+  @@index([vacancyId, kind, liftedAt])
+}
+
 model StaffDevice {
   id                String             @id @default(uuid())
   staffId           String
@@ -2004,6 +2136,8 @@ model Target {
 model PricingPolicy {
   id                                      String    @id @default(uuid())
   activationFeePaise                      Int
+  /// Owner, 28 Dec 2026: the first part of the registration fee (₹99). The ₹400 balance is the fee less this.
+  firstPaymentPaise                       Int       @default(9900)
   placementFeePercent                     Int
   gstPercent                              Int
   referralPayoutPaise                     Int
@@ -3665,6 +3799,35 @@ model DataRequest {
   @@index([subjectType, subjectId])
 }
 
+/// 26 Dec 2026 (owner): "Ask to delete". A call agent, field agent or Team Lead cannot delete a job seeker or a
+/// business directly; they ask, with a reason, and the CEO approves (the same erase runs after the one blocker
+/// check) or declines. Shown beside the app's delete-my-account requests on C-Privacy. Holds codes, never a name or a number.
+model ProfileDeletionRequest {
+  id                 String    @id @default(uuid())
+  /// job_seeker or business
+  subjectType        String
+  subjectId          String
+  /// JS- / BZ- code: the only thing audit rows and screens say about the person
+  subjectCode        String
+  /// does_not_want_job, wrong_or_duplicate, asked_us_to_delete, other
+  reason             String
+  /// A few words from the person asking (no phone or ID numbers); never copied into the audit log.
+  note               String?
+  /// open, approved, declined
+  status             String    @default("open")
+  requestedByStaffId String
+  requestedByRole    String
+  decidedByStaffId   String?
+  decidedAt          DateTime?
+  /// Why it was declined (required), or a word on an approval.
+  decisionNote       String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([subjectType, subjectId])
+}
+
 /// T-Req-Sneha "Her follow-ups that day go to…": a follow-up task moved to a
 /// teammate when a leave is approved, and moved back after the leave.
 model FollowUpHandover {
@@ -3829,9 +3992,90 @@ model CustomerAccount {
   vacancyDrafts          CustomerVacancyDraft[]
   workerLeftReports      CustomerWorkerLeftReport[]
   referralLeads          CustomerReferralLead[]
+  installs               AppInstall[]
+  chats                  AppChat[]
 
   @@index([status])
   @@index([createdAt])
+}
+
+/// One copy of the Laboura app on one phone, from the first time it is opened (owner, 26 Dec 2026: "how many downloads,
+/// where people got stuck"). It fills the part before an account exists; from the account on, the person's own records say
+/// how far they are. The id is the random one the app makes once per install.
+/// The Contact page of the Laboura app (owner, 27 Dec 2026): one conversation with the assistant, then with the team.
+model AppChat {
+  id                String           @id @default(uuid())
+  accountId         String
+  account           CustomerAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// The profile it is about (CustomerProfile.id) and its kind: job_seeker, business, referral; null before registering.
+  profileId         String?
+  kind              String?
+  /// assistant (the computer answers), waiting (for a person), with_staff, closed. One open chat per account.
+  status            String           @default("assistant")
+  assignedStaffId   String?
+  assignedStaff     Staff?           @relation("AppChatStaff", fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  /// The person said yes to the assistant (their question goes to the AI company named on the page). Null = never asked it.
+  assistantAgreedAt DateTime?
+  /// What it is about, from a closed list (app-chat.constants.ts): for the numbers page.
+  topic             String?
+  /// asked, unsure, money, angry, assistant_off: why a person was needed.
+  handoverReason    String?
+  /// The assistant's short note for the team.
+  summary           String?
+  /// Since when the customer waits for a person's answer; null when nobody waits.
+  waitingSince      DateTime?
+  firstStaffReplyAt DateTime?
+  closedAt          DateTime?
+  /// customer, staff or quiet (nothing said for a day).
+  closedBy          String?
+  customerReadAt    DateTime?
+  lastMessageAt     DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  messages          AppChatMessage[]
+
+  @@index([status, waitingSince])
+  @@index([accountId, createdAt])
+  @@index([assignedStaffId, status])
+  @@index([createdAt])
+}
+
+model AppChatMessage {
+  id         String    @id @default(uuid())
+  chatId     String
+  chat       AppChat   @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  /// customer, assistant, staff or note (a line from the app itself).
+  sender     String
+  staffId    String?
+  staff      Staff?    @relation("AppChatMessageStaff", fields: [staffId], references: [id], onDelete: SetNull)
+  text       String
+  /// The customer reported this answer of the assistant as wrong or bad (Google Play's AI rule).
+  reportedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([chatId, createdAt])
+  @@index([reportedAt])
+}
+
+model AppInstall {
+  id             String           @id @default(uuid())
+  installationId String           @unique
+  /// How far this phone came: opened, number (a mobile number typed), code_sent, code_ok, signed_in. Never goes back.
+  step           String           @default("opened")
+  stepAt         DateTime         @default(now())
+  firstOpenAt    DateTime         @default(now())
+  lastOpenAt     DateTime         @default(now())
+  /// The number typed, encrypted, only until the account exists (then the account holds it) or 30 days pass.
+  phoneEncrypted String?
+  numberAt       DateTime?
+  accountId      String?
+  account        CustomerAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([firstOpenAt])
+  @@index([step, stepAt])
+  @@index([accountId])
 }
 
 /// A way to sign in to an account: phone (subject = +91 mobile) or google

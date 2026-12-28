@@ -4,6 +4,7 @@ import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { StatusPill } from '../../../components/Badge';
 import { SelectField } from '../../../components/fields';
+import { RowMenu } from '../../../components/RowMenu';
 import { api } from '../../../lib/api/client';
 import { formatDateTimeIST, formatDayMonthIST } from '../../../lib/format/date';
 import { hm } from '../../ceo/_kit/format';
@@ -152,7 +153,7 @@ export function KeptReportsBar({ week, onWeek, sentAt }: { week: string | null; 
   if (week && !options.some((o) => o.value === week)) options.unshift({ value: week, label: week });
   return (
     <section className="panel mg-filters" aria-label="Kept weekly reports">
-      <SelectField label="Monday reports" value={week ?? ''} onChange={(v) => onWeek(v || null)} placeholder={kept.data && !kept.data.length ? 'None kept yet' : 'Live numbers'} options={options} />
+      <SelectField label="Saved weekly reports" value={week ?? ''} onChange={(v) => onWeek(v || null)} placeholder={kept.data && !kept.data.length ? 'None kept yet' : 'Live numbers'} options={options} />
       <div className="mg-grow" style={{ alignSelf: 'center' }}>
         {week ? (
           <span className="ceo-sub">
@@ -160,8 +161,45 @@ export function KeptReportsBar({ week, onWeek, sentAt }: { week: string | null; 
             <Button onClick={() => onWeek(null)}>Back to live numbers</Button>
           </span>
         ) : (
-          <span className="ceo-sub">Each Monday at 9 AM last week's report is sent with a bell and kept here</span>
+          <span className="ceo-sub">Every Monday 9 AM last week's numbers are saved as they stood</span>
         )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The CEO's Reports bar (27 Dec 2026): the kept Monday reports as one small link "Saved weekly reports (n) ▾" in the top bar
+ * instead of a full-width row. It lists the kept weeks and "Live numbers"; the line about Monday 9 AM sits inside it.
+ */
+export function SavedReportsLink({ week, onWeek }: { week: string | null; onWeek: (week: string | null) => void }) {
+  const kept = useKeptReports();
+  const list = kept.data ?? [];
+  const open = week && !list.some((r) => r.week === week) ? [{ week, label: week, sentAt: '' }] : [];
+  return (
+    <RowMenu label={`Saved weekly reports (${list.length})`} name="Reports" link testId="saved-weekly-reports">
+      <p className="lb-menu__note">Every Monday 9 AM last week's numbers are saved as they stood</p>
+      <Button onClick={() => onWeek(null)} aria-current={week === null ? 'true' : undefined}>
+        Live numbers
+      </Button>
+      {[...open, ...list].map((r) => (
+        <Button key={r.week} onClick={() => onWeek(r.week)} aria-current={week === r.week ? 'true' : undefined}>
+          {r.sentAt ? `${r.label} · sent ${formatDateTimeIST(r.sentAt)}` : r.label}
+        </Button>
+      ))}
+    </RowMenu>
+  );
+}
+
+/** The line shown only while a kept week is open: what it is, and the way back to the live numbers. */
+export function KeptWeekStrip({ week, onWeek, sentAt }: { week: string | null; onWeek: (week: string | null) => void; sentAt?: string }) {
+  if (!week) return null;
+  return (
+    <section className="panel mg-filters" aria-label="Kept weekly report">
+      <div className="mg-grow" style={{ alignSelf: 'center' }}>
+        <span className="ceo-sub">
+          The report as it was sent{sentAt ? ` on ${formatDateTimeIST(sentAt)}` : ''} · counts as they stood then <Button onClick={() => onWeek(null)}>Back to live numbers</Button>
+        </span>
       </div>
     </section>
   );

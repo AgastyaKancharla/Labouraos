@@ -2,9 +2,10 @@ import './phone.css';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import { isNewVersionWaiting, subscribeNewVersionWaiting } from '../lib/staleBuild';
-import { clockText, type CallContext } from './phone';
+import { clockText, shownNumberText, type CallContext } from './phone';
 import { EndedCallNotice } from './QuickActions';
 import { PhoneProvider, usePhone, type PhoneEngineFactory } from './PhoneProvider';
+import { testRingtone } from './ringtone';
 
 export type { PhoneEngine, PhoneEngineFactory } from './PhoneProvider';
 
@@ -63,7 +64,14 @@ function PhoneBar() {
       </span>
       <span className="lb-phone__dot" aria-hidden="true" />
       {state.kind === 'connecting' && <span>{t('phone.connecting')}</span>}
-      {state.kind === 'ready' && <span>{t('phone.ready')}</span>}
+      {state.kind === 'ready' && (
+        <>
+          <span>{t('phone.ready')}</span>
+          <button type="button" className="btn bs lb-btn" onClick={testRingtone}>
+            {t('phone.testRing')}
+          </button>
+        </>
+      )}
       {inCall && who && (
         <span className="lb-phone__who" data-testid="phone-who">
           <span aria-label={callContext?.direction === 'inbound' ? t('phone.caller.in') : t('phone.caller.out')}>{callContext?.direction === 'inbound' ? '↙' : '↗'}</span> {who}
@@ -116,11 +124,15 @@ function PhoneBar() {
   );
 }
 
-/** Who the call is with, for the bar: the name when known, "Unknown caller ••1234" for a caller we have no record of. */
-function callerText(ctx: CallContext, t: ReturnType<typeof useT>): string | null {
+/**
+ * Who the call is with, for the bar: the name when known; "Incoming call · 98765 43210" for a caller we have no record of
+ * (owner, 26 Dec 2026: say the number, not "Unknown caller"); "Unknown caller ••1234" when only the last 4 digits are
+ * known and "Unknown caller" only when nothing about the number is known.
+ */
+export function callerText(ctx: CallContext, t: ReturnType<typeof useT>): string | null {
   const s = ctx.subject;
   // Owner, 17 Dec 2026: always say which number the call is with.
-  const number = s?.number ?? null;
+  const number = s?.number ? shownNumberText(s.number) : null;
   if (s?.name) return [s.name, s.code, number].filter(Boolean).join(' · ');
   if (s?.code) return number ? `${s.code} · ${number}` : s.code;
   if (number) return ctx.direction === 'inbound' ? t('phone.caller.unknownNumber', { number }) : t('phone.caller.newNumber', { number });

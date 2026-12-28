@@ -2,7 +2,8 @@ import { ceoScreens } from './screens';
 import type { SidebarConfig } from './types';
 
 /*
- * The CEO's regrouped menu (owner, 23 Dec 2026; plan "CEO console regroup"): 42 items became 17 in 7 groups.
+ * The CEO's regrouped menu (owner, 23 Dec 2026; plan "CEO console regroup"): 42 items became 17 in 7 groups
+ * (18 since 26 Dec 2026: "Laboura app").
  * The CEO's menu (the switch for it was removed on 23 Dec 2026). Nothing is removed: every old page is a tab of one of the
  * 17 items, and every old address still opens (no screen or path changed).
  *
@@ -36,12 +37,17 @@ export const CEO_HUBS: readonly Hub[] = [
     ],
   },
   {
-    item: 'JobSeekers',
+    // Owner, 26 Dec 2026: everything about the app in one place, an item of its own.
+    item: 'C-AppSignups',
     tabs: [
-      { screen: 'JobSeekers', label: 'Job seekers' },
-      { screen: 'C-AppSignups', label: 'App sign-ups' },
+      { screen: 'C-AppSignups', label: 'App numbers' },
+      { screen: 'App-Chats', label: 'App chats' },
       { screen: 'App-SignInHelp', label: 'App sign-in help' },
     ],
+  },
+  {
+    item: 'JobSeekers',
+    tabs: [{ screen: 'JobSeekers', label: 'Job seekers' }],
   },
   { item: 'C-Businesses', tabs: [{ screen: 'C-Businesses', label: 'Businesses' }] },
   { item: 'C-Referrals', tabs: [{ screen: 'C-Referrals', label: 'Referral partners' }] },
@@ -49,15 +55,15 @@ export const CEO_HUBS: readonly Hub[] = [
     item: 'CA-Vacancies',
     noStrip: true,
     tabs: [
-      { screen: 'CA-Vacancies', label: 'Open now' },
-      { screen: 'C-Vacancies', label: 'All vacancies' },
+      { screen: 'CA-Vacancies', label: 'To fill now' },
+      { screen: 'C-Vacancies', label: 'Every vacancy (register)' },
     ],
   },
   { item: 'CA-Matches', tabs: [{ screen: 'CA-Matches', label: 'Matches' }] },
   {
     item: 'C-Interviews',
     tabs: [
-      { screen: 'C-Interviews', label: 'Interviews' },
+      { screen: 'C-Interviews', label: 'Meetings' },
       { screen: 'C-Placements', label: 'Placements' },
     ],
   },
@@ -66,11 +72,11 @@ export const CEO_HUBS: readonly Hub[] = [
     tabs: [
       { screen: 'C-CallCenter', label: 'Summary' },
       { screen: 'C-CallCenter', label: 'Missed calls', tab: 'missed' },
-      { screen: 'C-CallCenter', label: 'All calls', tab: 'recordings' },
+      { screen: 'C-CallCenter', label: 'Recordings to score', tab: 'recordings' },
       { screen: 'C-CallCenter', label: 'Follow-up calls', tab: 'followups' },
-      { screen: 'C-CallCenter', label: 'Stuck registrations', tab: 'stuck' },
+      { screen: 'C-CallCenter', label: 'Registered, not paid', tab: 'stuck' },
       { screen: 'CA19-Call', label: 'Dial' },
-      { screen: 'IN-FloodBoard', label: 'Flood board' },
+      { screen: 'IN-FloodBoard', label: 'People waiting' },
     ],
   },
   { item: 'CA18-WhatsApp', tabs: [{ screen: 'CA18-WhatsApp', label: 'WhatsApp' }] },
@@ -143,6 +149,7 @@ export const ceoSidebarNew: SidebarConfig = {
       items: [
         { screen: 'Main', label: 'nav.ceoHome', icon: 'commandCenter' },
         { screen: 'C-Reports', label: 'nav.reports', icon: 'reports' },
+        { screen: 'C-AppSignups', label: 'nav.ceoApp', icon: 'pipeline', badge: { tone: 'tomato', source: 'app-chats-waiting' } },
       ],
     },
     {

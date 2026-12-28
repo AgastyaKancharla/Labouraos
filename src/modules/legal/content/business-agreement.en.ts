@@ -259,7 +259,7 @@ You are the employer, and you are responsible for:
 
 15.3 **Who sees it:** candidates who are booked for an interview get your business name, address, interview time and the name of the person to ask for. They never get the owner's personal phone number. Laboura's service providers (hosting, calling, SMS and WhatsApp, our bank) process data only on our instructions. The police or authorities get data only on a lawful request.
 
-15.4 **Where:** on servers in **Singapore**.
+15.4 **Where:** on servers in **India (Mumbai)**. Some of our service providers (for example WhatsApp, app notifications, and Anthropic for the assistant on the app's Contact page, if you say yes to it) work outside India.
 
 15.5 **How long:** business and contact person records are kept while active plus **23 months** after the last activity, then **anonymised**. Call recordings are kept **1 year**, or until a dispute is closed. Invoices and payments are kept about **8 years**.
 

@@ -68,6 +68,14 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
   }
 
   async process(now: Date = this.clock.now()) {
+    // Owner, 25 Dec 2026: chats follow the agent who spoke to the person. First, so the share-out below sees who holds what.
+    let followCalls: { looked: number; moved: number } | { failed: true };
+    try {
+      followCalls = await this.inbox.sweepChatsFollowingCalls(now);
+    } catch (error) {
+      this.logger.warn(`Chats following calls failed: ${(error as Error).message}`);
+      followCalls = { failed: true };
+    }
     const inbox = await this.inbox.sweep(now);
     const events = await this.events.sweep(now);
     // 10 Dec 2026: "what is done, what is left" after 7 idle minutes (job seekers). A failure here never stops the rest.
@@ -102,7 +110,7 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
     }
     // WhatsApp first, SMS as backup (rev 211): WhatsApps not delivered within 1 working hour get their SMS.
     const smsBackups = await this.events.sweepSmsBackups(now);
-    return { inbox, events, stepsLeft, botNudges, future, smsBackups };
+    return { followCalls, inbox, events, stepsLeft, botNudges, future, smsBackups };
   }
 
   async onModuleInit(): Promise<void> {

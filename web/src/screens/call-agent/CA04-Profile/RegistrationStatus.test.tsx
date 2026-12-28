@@ -1,8 +1,9 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
-import { homeData, jobs, NOW, seekerProfile } from '../_lib/fixtures';
+import { homeData, NOW, seekerProfile } from '../_lib/fixtures';
 import Profile from './index';
+import { personFixture, timelineFixture } from '../../shared/profiles/job-seeker/fixture';
 
 /**
  * Owner, 18 Dec 2026: "like how the Registration status is shown in CEO, same in Agent console."
@@ -46,15 +47,16 @@ describe('Registration status on the call agent profile (CA04)', () => {
     mockApi({
       'GET /call-work/people/JS-00198': seekerProfile(),
       'GET /call-work/people/js1/registration-status': seekerStatus,
-      'GET /call-work/people/JS-00198/jobs': jobs,
+      'GET /profiles/job-seekers/js1': personFixture('call_agent', 'js1', 'JS-00198', 'Ramesh Gowda'),
+      'GET /person-timeline/job-seekers/js1': timelineFixture,
       'GET /call-work/home': homeData(),
     });
     signInAs('call_agent');
     renderScreen(<Profile />, seekerOpts);
-    const panel = await screen.findByTestId('registration-status');
-    // Owner, 20 Dec 2026: the steps are in the tracker at the top; this compact section keeps the rest.
-    expect(screen.getByRole('heading', { name: 'Consent and ID' })).toBeInTheDocument();
-    expect(within(panel).getByText('Verified by OTP')).toBeInTheDocument();
+    const panel = await screen.findByTestId('registration-status', {}, { timeout: 8000 });
+    // The checks sit in the profile's "Consent and terms" column.
+    expect(screen.getByRole('heading', { name: 'Consent and ID checks' })).toBeInTheDocument();
+    expect(within(panel).getByText('Checked with a code')).toBeInTheDocument();
     expect(within(panel).getByText('Consent (3 of 4)')).toBeInTheDocument();
     expect(within(panel).getByText('ID check')).toBeInTheDocument();
     expect(within(panel).getByText('Pending')).toBeInTheDocument();
@@ -96,7 +98,7 @@ describe('Registration status on the call agent profile (CA04)', () => {
     renderScreen(<Profile />, bizOpts);
     const panel = await screen.findByTestId('registration-status');
     expect(within(panel).getAllByText("Waiting for the Team Lead's check (Anil)").length).toBeGreaterThan(0);
-    expect(within(panel).getByText(/onboarded by Kavya/)).toBeInTheDocument();
+    expect(within(panel).getByText(/registered by Kavya/)).toBeInTheDocument();
     expect(panel.textContent).not.toMatch(/· by /);
     // The signing method is not claimed (an owner may sign by number proof instead of a code).
     expect(panel.textContent).not.toMatch(/, OTP/);

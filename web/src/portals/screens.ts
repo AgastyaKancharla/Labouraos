@@ -18,6 +18,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).
   { id: 'CO-LeadsToday', path: 'leads-today', title: 'screen.CO-LeadsToday' },
+  // 27 Dec 2026 (B09): the people behind each number of "People who contacted us" (Home and Reports), one row each.
+  { id: 'C-Contacted', path: 'contacted', title: 'screen.C-Contacted' },
   { id: 'IN-FloodBoard', path: 'flood-board', title: 'screen.IN-FloodBoard' },
 
   { id: 'JobSeekers', path: 'job-seekers', title: 'screen.JobSeekers' },
@@ -30,6 +32,7 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-AppSignups', path: 'app-signups', title: 'screen.C-AppSignups' },
   // Owner's call, 25 Dec 2026: after a check on a call, join a call record to the app or let a person set a new PIN.
   { id: 'App-SignInHelp', path: 'app-sign-in-help', title: 'screen.App-SignInHelp' },
+  { id: 'App-Chats', path: 'app-chats', title: 'screen.App-Chats' },
   { id: 'C-Biz-Pending', path: 'businesses/waiting', title: 'screen.C-Biz-Pending' },
   // 25 Nov (rev 211–212): the Team Lead's check queue, also open to the CEO.
   { id: 'T-Checks', path: 'businesses/checks', title: 'screen.T-Checks' },
@@ -174,6 +177,7 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'MG-AppSignups', path: 'app-signups', title: 'screen.MG-AppSignups' },
   // Owner's call, 25 Dec 2026: after a check on a call, join a call record to the app or let a person set a new PIN.
   { id: 'App-SignInHelp', path: 'app-sign-in-help', title: 'screen.App-SignInHelp' },
+  { id: 'App-Chats', path: 'app-chats', title: 'screen.App-Chats' },
   { id: 'MG-CallCenter', path: 'call-center', title: 'screen.MG-CallCenter' },
   // 5 Dec (Manager plan M6): the Team Lead's missed-call list, for the Manager's tree, with "Give to".
   { id: 'T-MissedCalls', path: 'call-center/missed-calls', title: 'screen.T-MissedCalls' },
@@ -255,6 +259,7 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-AppSignups', path: 'app-signups', title: 'screen.T-AppSignups' },
   // Owner's call, 25 Dec 2026: after a check on a call, join a call record to the app or let a person set a new PIN.
   { id: 'App-SignInHelp', path: 'app-sign-in-help', title: 'screen.App-SignInHelp' },
+  { id: 'App-Chats', path: 'app-chats', title: 'screen.App-Chats' },
   // 21 Nov fixes: the team's missed calls (and nobody's), with how long each has waited, give to an agent.
   { id: 'T-MissedCalls', path: 'missed-calls', title: 'screen.T-MissedCalls' },
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
@@ -368,6 +373,7 @@ export const callAgentScreens: readonly ScreenDef[] = [
   { id: 'CA10-FollowUps', path: 'follow-ups', title: 'screen.CA10-FollowUps' },
   // 22 Dec 2026 (owner): people a chat handler asked the call team to ring ("Ask call team to ring").
   { id: 'CA-CallRequests', path: 'call-requests', title: 'screen.CA-CallRequests' },
+  { id: 'App-Chats', path: 'app-chats', title: 'screen.App-Chats' },
   { id: 'CA-Complaints', path: 'complaints', title: 'screen.CA-Complaints' },
   { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   // 21 Dec 2026 (owner): what came of every chat and call (Leads today).

@@ -30,7 +30,7 @@ describe('Weekly reports (MG-Reports) and the Monday report', () => {
     expect(screen.getByText(/Counts only · sent to you and the CEO every Monday at 9 AM · weekly target = a week's share of the month's placement target/)).toBeInTheDocument();
     expect(screen.getByText('Team South · last week')).toBeInTheDocument();
     await screen.findByRole('option', { name: /9–15 Nov · sent/ });
-    await userEvent.selectOptions(screen.getByLabelText('Monday reports'), '2026-11-09');
+    await userEvent.selectOptions(screen.getByLabelText('Saved weekly reports'), '2026-11-09');
     expect(await screen.findByText('88')).toBeInTheDocument();
     expect(screen.getByText('Team South · 9–15 Nov')).toBeInTheDocument();
     expect(screen.getByText('Reached')).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe('C-Reports and the kept company report', () => {
     renderScreen(<CeoReports />, { portal: 'ceo', path: '/ceo/reports?week=2026-11-09', route: '/ceo/reports', now: NOW });
     expect(await screen.findByText('120')).toBeInTheDocument();
     // The Net revenue tile, and November's bar of the month chart (in rupees since 5 Dec): the same ₹4.68L twice, by design.
-    expect(within(screen.getByRole('link', { name: /Net revenue/ })).getByText('₹4.68L')).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: /Money earned ·/ })).getByText('₹4.68L')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /₹4\.68L/ })).toBeInTheDocument();
     expect(screen.getByText('₹1,000')).toBeInTheDocument();
     expect(screen.getByText('Team South · 9–15 Nov')).toBeInTheDocument();

@@ -1,8 +1,8 @@
 import { dayTally, leaveHalvesOf } from '../attendance/leave-units';
-import { notBannedCaller } from '../../common/banned/banned-callers';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
+import { notBannedCaller } from '../../common/banned/banned-callers';
 import { ATTENDANCE_ROLES, AttendanceDaysService, DayRow } from '../attendance/attendance-days.service';
 import { AttendanceReportsService } from '../attendance/attendance-reports.service';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
@@ -11,7 +11,8 @@ import { FIELD_WORK_FLAG_KINDS } from '../review-flag/review-flag.constants';
 import { teamLabel } from './ceo-team.service';
 import { calculateHaversineDistanceMeters } from '../../common/geo/geo.util';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
-import { notCalledBackWhere } from '../telephony/missed-call-days';
+import { missedInPeriod, missedWaiting } from '../telephony/missed-people';
+import { callSplit } from './call-split';
 
 /** IST calendar day of an instant, as the Date value an @db.Date column holds. */
 function dbDate(instant: Date): Date {
@@ -88,26 +89,27 @@ export class CeoOpsService {
   ) {}
 
   /**
-   * Sidebar counts (C-Interviews and C-CallCenter badges): interviews whose
-   * slot starts today in IST (not cancelled), and missed calls still waiting
-   * to be returned (the same "pending" count as "Missed calls to return").
+   * Sidebar counts (C-Interviews and C-CallCenter badges): interviews whose slot starts today in IST (not cancelled), and the
+   * missed calls still waiting to be returned, as PEOPLE over all days: the same number as Home and the Calls screen
+   * (27 Dec 2026; it was the rings nobody held, 213 while the Calls screen said 946).
    */
   async navCounts(now: Date): Promise<{ interviewsToday: number; callbacksWaiting: number }> {
     const dayMs = 24 * 3600 * 1000;
     const todayStart = new Date(now.getTime() - ((now.getTime() + 5.5 * 3600 * 1000) % dayMs));
     const todayEnd = new Date(todayStart.getTime() + dayMs - 1);
-    const [interviewsToday, callbacksWaiting] = await Promise.all([
+    const [interviewsToday, waiting] = await Promise.all([
       this.prisma.interview.count({ where: { slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled'] } } }),
-      this.prisma.callbackTask.count({ where: { status: 'pending' } }),
+      missedWaiting(this.prisma, now),
     ]);
-    return { interviewsToday, callbacksWaiting };
+    return { interviewsToday, callbacksWaiting: waiting.people };
   }
 
   /** Everyone who works a shift. `attendanceOnly` leaves owner accounts out: they have no attendance (owner decision 14 Nov). */
-  private async people(attendanceOnly = false) {
+  private async people(attendanceOnly = false, includeEnded = false) {
     const staff = await this.prisma.staff.findMany({
-      where: { role: { in: ATTENDANCE_ROLES }, status: 'active', ...(attendanceOnly ? NOT_OWNER_ACCOUNT : {}) },
-      select: { id: true, code: true, name: true, role: true, teamLeadId: true, reportsToId: true, teamName: true },
+      // `includeEnded` (27 Dec 2026): staff whose login was switched off are still read, so work they did is counted and named.
+      where: { role: { in: ATTENDANCE_ROLES }, status: includeEnded ? { not: 'pending_invite' } : 'active', ...(attendanceOnly ? NOT_OWNER_ACCOUNT : {}) },
+      select: { id: true, code: true, name: true, role: true, teamLeadId: true, reportsToId: true, teamName: true, status: true },
       orderBy: { name: 'asc' },
     });
     const leads = new Map(staff.filter((s) => s.role === 'team_lead').map((s) => [s.id, s]));
@@ -117,6 +119,7 @@ export class CeoOpsService {
       name: s.name,
       role: s.role,
       team: s.role === 'team_lead' ? teamLabel(s) : teamLabel(leads.get(s.teamLeadId ?? s.reportsToId ?? '') ?? null),
+      ...(s.status === 'active' ? {} : { ended: true as const }),
     }));
   }
 
@@ -195,24 +198,19 @@ export class CeoOpsService {
 
   /** C-CallCenter: live agent board, calls in the period, missed calls, recordings, follow-ups and stuck registrations. */
   async callCenter(actorId: string, range: DateRange, now: Date) {
-    const agents = (await this.people()).filter((p) => p.role === 'call_agent');
-    const ids = agents.map((a) => a.id);
-    // Owner, 20 Dec 2026: the real count of numbers waiting for a call back (the list below stops at 100 rings).
-    // 22 Dec 2026: two clocks made one number look wrong (the tile counted all days, the list opened on Today). The tile now
-    // says "all days" and a second figure counts only the numbers that rang today (IST day), the same as the list's Today.
-    const notCalledBack = notCalledBackWhere(now);
-    // 23 Dec 2026: a banned person's missed calls are in none of these numbers or lists.
+    // 27 Dec 2026: a call agent whose login was switched off still did the work in the period: counted and named (not dropped).
+    const everyAgent = (await this.people(false, true)).filter((p) => p.role === 'call_agent');
+    const ids = everyAgent.map((a) => a.id);
+    // One number for the missed calls waiting (people, all days; Home and the Calls menu badge show the same one) and one for the
+    // period (calls that came in during the days chosen, people and rings). 23 Dec 2026: a banned person's calls are in none of it.
+    const [waiting, missedPeriod, split] = await Promise.all([missedWaiting(this.prisma, now), missedInPeriod(this.prisma, range), callSplit(this.prisma, range)]);
     const bannedCallers = await notBannedCaller(this.prisma);
-    const [waitingNumbers, waitingTodayNumbers, returnedNumbers] = await Promise.all([
-      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [notCalledBack.allDays, bannedCallers] } }),
-      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [notCalledBack.today, bannedCallers] } }),
-      this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [{ status: 'completed', completedAt: { gte: range.from, lte: range.to } }, bannedCallers] } }),
-    ]);
-    const [live, calls, registered, interviews, missed, openCalls, recordings, followUps] = await Promise.all([
+    const returnedNumbers = await this.prisma.callbackTask.groupBy({ by: ['phone'], where: { AND: [{ status: 'completed', completedAt: { gte: range.from, lte: range.to } }, bannedCallers] } });
+    const [live, calls, registered, interviews, missed, recordings, followUps] = await Promise.all([
       this.reports.liveBoard({ id: actorId, role: 'ceo' }),
       this.prisma.callRecord.findMany({
-        where: { staffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } },
-        select: { staffId: true, answered: true, durationSec: true },
+        where: { staff: { role: 'call_agent' }, createdAt: { gte: range.from, lte: range.to } },
+        select: { staffId: true, answered: true, direction: true, durationSec: true },
       }),
       this.prisma.jobSeeker.groupBy({ by: ['registeredByStaffId'], where: { registeredByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
       this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to }, rescheduledFromId: null }, _count: { _all: true } }),
@@ -224,7 +222,6 @@ export class CeoOpsService {
         orderBy: { createdAt: 'desc' },
         take: 100,
       }),
-      this.prisma.callRecord.count({ where: { startedAt: { not: null, gte: new Date(now.getTime() - 2 * 3600 * 1000) }, endedAt: null } }),
       this.prisma.callRecord.findMany({
         where: { recordingStoragePath: { not: null }, recordingDeletedAt: null, createdAt: { gte: range.from, lte: range.to } },
         include: { staff: { select: { id: true, name: true } } },
@@ -246,21 +243,25 @@ export class CeoOpsService {
       ? await this.prisma.callQualityScore.findMany({ where: { callRecordId: { in: recordings.map((r) => r.id) } }, select: { callRecordId: true, scoredByStaffId: true, score: true, criticalFails: true } })
       : [];
     const prodBy = new Map<string, number>();
-    for (const agent of agents) {
+    for (const agent of everyAgent) {
       const days = await this.days.rowsBetween(agent.id, dbDate(range.from), dbDate(range.to));
       prodBy.set(agent.id, days.reduce((s, d) => s + d.productionSeconds, 0));
     }
-    const rows = agents.map((agent) => {
+    const allRows = everyAgent.map((agent) => {
       const mine = calls.filter((c) => c.staffId === agent.id);
-      const answered = mine.filter((c) => c.answered);
+      const made = mine.filter((c) => c.direction !== 'inbound');
+      const madePickedUp = made.filter((c) => c.answered);
+      const incomingPickedUp = mine.filter((c) => c.direction === 'inbound' && c.answered);
       const lv = liveById.get(agent.id);
       return {
         staff: agent,
         now: lv ? { status: lv.status, since: lv.since, overBreak: lv.overBreak, idleSeconds: lv.idleSeconds } : null,
-        calls: mine.length,
-        answered: answered.length,
-        connectPercent: percent(answered.length, mine.length),
-        talkSeconds: answered.reduce((s, c) => s + (c.durationSec ?? 0), 0),
+        // Calls we made (and the ones the person picked up) and, apart, calls to us that this agent picked up.
+        made: made.length,
+        madePickedUp: madePickedUp.length,
+        connectPercent: percent(madePickedUp.length, made.length),
+        incomingPickedUp: incomingPickedUp.length,
+        talkSeconds: mine.filter((c) => c.answered).reduce((s, c) => s + (c.durationSec ?? 0), 0),
         registered: registered.find((r) => r.registeredByStaffId === agent.id)?._count._all ?? 0,
         interviews: interviews.find((r) => r.proposedByStaffId === agent.id)?._count._all ?? 0,
         productionSeconds: prodBy.get(agent.id) ?? 0,
@@ -270,8 +271,9 @@ export class CeoOpsService {
         audits: audits.filter((a) => a.staffId === agent.id).length,
       };
     });
+    // A login that was switched off shows only if the person did something in the period.
+    const rows = allRows.filter((r) => !('ended' in r.staff) || r.made + r.incomingPickedUp + r.registered + r.interviews + r.missedReturned + r.audits > 0 || r.productionSeconds > 0);
     const answeredAll = calls.filter((c) => c.answered);
-    const capacity = Number(process.env.TELEPHONY_LINE_CAPACITY) || 60;
     const groups = FOLLOW_UP_GROUPS.map((g) => {
       const tasks = followUps.filter((t) => g.kinds.includes(t.kind));
       return {
@@ -284,15 +286,19 @@ export class CeoOpsService {
     });
     return {
       summary: {
-        calls: calls.length,
-        connectPercent: percent(answeredAll.length, calls.length),
-        missedToReturn: missed.filter((m) => m.status === 'pending').length,
-        // 19 Dec 2026: every missed call not called back yet (nobody has it + an agent has it), and the ones returned.
-        missedNotReturned: new Set(waitingNumbers.map((g) => tenDigitsOf(g.phone))).size,
-        missedNotReturnedToday: new Set(waitingTodayNumbers.map((g) => tenDigitsOf(g.phone))).size,
+        // Calls we made, and the ones picked up (the connect rate is for these only).
+        made: split.made,
+        madePickedUp: split.madePickedUp,
+        connectPercent: split.madeConnectPercent,
+        // Calls to us: picked up by a call agent, and missed (people, and rings) during the days chosen.
+        incomingPickedUp: split.incomingPickedUp,
+        missedPeople: missedPeriod.people,
+        missedRings: missedPeriod.rings,
+        // Missed calls waiting for a call back, all days: ONE number in people, the same on Home and on the Calls menu badge.
+        missedNotReturned: waiting.people,
+        missedNotReturnedRings: waiting.rings,
+        missedNotReturnedToday: waiting.peopleToday,
         missedReturned: new Set(returnedNumbers.map((g) => tenDigitsOf(g.phone))).size,
-        linesInUse: openCalls,
-        lineCapacity: capacity,
         averageTalkSeconds: average(answeredAll.map((c) => c.durationSec ?? 0)),
         agentsIdleNow: rows.filter((r) => r.now?.status === 'idle').length,
       },
@@ -323,7 +329,7 @@ export class CeoOpsService {
       })),
       followUps: groups,
       stuck: await this.stuckRegistrations(now),
-      agents: agents.map((a) => ({ id: a.id, name: a.name })),
+      agents: everyAgent.filter((a) => !('ended' in a)).map((a) => ({ id: a.id, name: a.name })),
     };
   }
 
@@ -372,18 +378,18 @@ export class CeoOpsService {
    * the period (newest first, up to FIELD_VISIT_LIST_CAP), visit requests and revisits.
    */
   async fieldOps(actorId: string, range: DateRange, now: Date) {
-    const agents = (await this.people()).filter((p) => p.role === 'field_agent');
-    const ids = agents.map((a) => a.id);
-    const [live, visits, onboarded, vacanciesInRange, shown, interviews, flags, checkIns, assignments] = await Promise.all([
+    // 27 Dec 2026: both field agents' logins were switched off and "Onboarded" read 0 while 11 visits ended with the result
+    // "onboarded". Work is counted by the staff id on the row, whether or not the login is still active, and names are read
+    // without the active filter. `agents` (active only) is for the live board and "Nearest agent".
+    const everyAgent = (await this.people(false, true)).filter((p) => p.role === 'field_agent');
+    const agents = everyAgent.filter((a) => !('ended' in a));
+    const ids = everyAgent.map((a) => a.id);
+    const [live, visits, vacanciesInRange, shown, interviews, flags, checkIns, assignments] = await Promise.all([
       this.reports.liveBoard({ id: actorId, role: 'ceo' }),
       this.prisma.businessVisit.findMany({
         where: { visitedAt: { gte: range.from, lte: range.to } },
         include: { business: { select: { id: true, code: true, name: true, locality: true } }, staff: { select: { id: true, name: true } } },
         orderBy: { visitedAt: 'desc' },
-      }),
-      this.prisma.business.findMany({
-        where: { leadCreatedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } },
-        select: { leadCreatedByStaffId: true },
       }),
       this.prisma.vacancy.count({ where: fieldVacanciesInRangeWhere(range) }),
       this.prisma.candidateIntroduction.groupBy({ by: ['shownByStaffId'], where: { shownByStaffId: { in: ids }, shownAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
@@ -412,7 +418,7 @@ export class CeoOpsService {
     const liveById = new Map(live.people.map((p) => [p.staff.id, p]));
     const lastVisit = new Map<string, (typeof visits)[number]>();
     for (const v of visits) if (v.staffId && !lastVisit.has(v.staffId)) lastVisit.set(v.staffId, v);
-    const rows = agents.map((agent) => {
+    const allRows = everyAgent.map((agent) => {
       const mine = visits.filter((v) => v.staffId === agent.id);
       const lv = liveById.get(agent.id);
       const last = lastVisit.get(agent.id);
@@ -425,7 +431,7 @@ export class CeoOpsService {
           : null,
         lastCheckInAt: ci?.checkedInAt.toISOString() ?? null,
         visits: mine.length,
-        onboarded: onboarded.filter((b) => b.leadCreatedByStaffId === agent.id).length,
+        onboarded: mine.filter((v) => v.outcome === 'onboarded').length,
         vacancies: 0,
         shown: shown.find((s) => s.shownByStaffId === agent.id)?._count._all ?? 0,
         interviews: interviews.find((s) => s.proposedByStaffId === agent.id)?._count._all ?? 0,
@@ -472,9 +478,12 @@ export class CeoOpsService {
       .filter((v) => !revisitedIds.has(v.id))
       .map((v) => ({ id: v.id, on: v.revisitOn!.toISOString().slice(0, 10), business: v.business, shopName: v.business?.name ?? v.shopName ?? 'Unregistered shop', outcome: v.outcome, agent: v.staff }));
     const vacancyCounts = await this.prisma.vacancy.groupBy({ by: ['capturedByStaffId'], where: { capturedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } });
-    for (const r of rows) r.vacancies = vacancyCounts.find((v) => v.capturedByStaffId === r.staff.id)?._count._all ?? 0;
+    for (const r of allRows) r.vacancies = vacancyCounts.find((v) => v.capturedByStaffId === r.staff.id)?._count._all ?? 0;
+    // A login that was switched off shows in the table only if the person did something in the period.
+    const rows = allRows.filter((r) => !('ended' in r.staff) || r.visits + r.vacancies + r.onboarded + r.shown + r.interviews > 0);
     const visitCount = visits.length;
-    const onboardedCount = onboarded.length;
+    // Visits that ended with the result "onboarded", whoever made them: the same visits the Shop visits table lists with that result.
+    const onboardedCount = visits.filter((v) => v.outcome === 'onboarded').length;
     // The open field flags about one visit: raised on the visit itself, naming it, or (a GPS mismatch) on its business.
     const flagsOfVisit = (v: (typeof visits)[number]) =>
       flags.filter((f) => {
@@ -534,7 +543,7 @@ export class CeoOpsService {
       visitsTotal: visitCount,
       visitsCut: visitCount > visitRows.length,
       proofTotal: toCheck.length,
-      agentsNow: rows.map((r) => ({ staff: r.staff, status: r.now?.status ?? 'not_logged_in', area: r.lastVisit?.area ?? null, lastCheckInAt: r.lastCheckInAt })),
+      agentsNow: rows.filter((r) => !('ended' in r.staff)).map((r) => ({ staff: r.staff, status: r.now?.status ?? 'not_logged_in', area: r.lastVisit?.area ?? null, lastCheckInAt: r.lastCheckInAt })),
       proof,
       rows,
       requests: assignments

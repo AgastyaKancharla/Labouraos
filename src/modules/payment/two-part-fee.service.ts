@@ -1,12 +1,13 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
-import { BALANCE_PAYMENT_PAISE, BALANCE_PAYMENT_TYPE, TWO_PART_FEE_SWITCH } from '../../common/money/two-part-fee';
+import { BALANCE_PAYMENT_TYPE, TWO_PART_FEE_SWITCH } from '../../common/money/two-part-fee';
 import { currentGuaranteeRefundWhere } from '../../common/money/current-guarantee-refund';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { blocksFor } from '../call/contact-block';
-import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 import { renderTemplate } from '../message/whatsapp-templates';
+import { assertOwnNumber, resolveTo } from '../pay-links/own-number';
+import { PricingService } from '../pricing/pricing.service';
 import { UpiCollectionService } from './upi-collection.service';
 
 const RECEIVED = ['succeeded', 'completed'];
@@ -36,7 +37,14 @@ export class TwoPartFeeService {
     private readonly switches: RuntimeSwitchService,
     private readonly upi: UpiCollectionService,
     private readonly audit: AuditService,
+    private readonly pricing: PricingService,
   ) {}
+
+  /** The balance: the registration fee less its first part, both from PricingPolicy. */
+  async balancePaise(): Promise<number> {
+    const policy = await this.pricing.current();
+    return policy.activationFeePaise - policy.firstPaymentPaise;
+  }
 
   async state(jobSeekerId: string): Promise<BalanceState> {
     const on = await this.switches.isOn(TWO_PART_FEE_SWITCH);
@@ -46,10 +54,11 @@ export class TwoPartFeeService {
       where: { jobSeekerId: seeker.id, type: { in: ['activation', 'reactivation'] }, status: { in: RECEIVED } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
+    const prices = activation ? await this.pricing.firstPaymentPrices() : [];
     const none = { on, paidFirst: false, balancePaid: false, balanceDue: false };
-    if (!on) return { ...none, paidFirst: Boolean(activation && activation.amount === FIRST_PAYMENT_PAISE), reason: 'switch_off' };
+    if (!on) return { ...none, paidFirst: Boolean(activation && prices.includes(activation.amount)), reason: 'switch_off' };
     if (!activation) return { ...none, reason: 'first_payment_not_paid' };
-    if (activation.amount !== FIRST_PAYMENT_PAISE) return { ...none, reason: 'paid_in_full' };
+    if (!prices.includes(activation.amount)) return { ...none, reason: 'paid_in_full' };
     const balance = await this.prisma.payment.findFirst({
       where: { jobSeekerId: seeker.id, type: BALANCE_PAYMENT_TYPE, status: { in: RECEIVED }, createdAt: { gte: activation.createdAt } },
       select: { id: true },
@@ -81,21 +90,24 @@ export class TwoPartFeeService {
     if (blocks.has('wrong_number')) throw new ConflictException({ message: 'This number was marked as a wrong number: no link is sent until the number is corrected.', reason: 'wrong_number' });
   }
 
-  /** "Rs 400 balance": makes (or reuses) the open Rs 400 request and sends its pay link on WhatsApp (SMS as backup) or by SMS. */
-  async send(jobSeekerId: string, staff: { id: string; role: string }, channel?: 'whatsapp' | 'sms') {
+  /** "Rs 400 balance": makes (or reuses) the open balance request and sends its pay link on WhatsApp (SMS as backup) or by SMS. */
+  async send(jobSeekerId: string, staff: { id: string; role: string }, channel?: 'whatsapp' | 'sms', options: { to?: unknown; recipientPhone?: string } = {}) {
     await this.assertDue(jobSeekerId);
     await this.refuseBlocked(jobSeekerId);
     const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({ where: { id: jobSeekerId }, select: { id: true, code: true, city: true } });
+    const recipient = options.recipientPhone ?? (await resolveTo(this.prisma, 'job_seeker', seeker.id, options.to));
+    if (recipient) await assertOwnNumber(this.prisma, 'job_seeker', seeker.id, recipient);
+    const amountPaise = await this.balancePaise();
     const sent = await this.upi.createRequest({
-      type: BALANCE_PAYMENT_TYPE, subjectType: 'job_seeker', subjectId: seeker.id, amountPaise: BALANCE_PAYMENT_PAISE,
-      city: seeker.city, jobSeekerId: seeker.id, notifyChannel: channel,
+      type: BALANCE_PAYMENT_TYPE, subjectType: 'job_seeker', subjectId: seeker.id, amountPaise,
+      city: seeker.city, jobSeekerId: seeker.id, notifyChannel: channel, ...(recipient ? { notifyRecipientPhone: recipient } : {}),
     });
     await this.audit.log({
       actorId: staff.id, action: 'job_seeker.balance_link_sent', entityType: 'job_seeker', entityCode: seeker.code, city: seeker.city,
-      after: { paymentCode: sent.paymentCode, amountPaise: BALANCE_PAYMENT_PAISE, sentBy: sent.sentBy, byRole: staff.role },
+      after: { paymentCode: sent.paymentCode, amountPaise, sentBy: sent.sentBy, byRole: staff.role },
       reason: 'Rs 400 balance sent',
     });
-    return { success: true, sentBy: sent.sentBy, amountPaise: BALANCE_PAYMENT_PAISE };
+    return { success: true, sentBy: sent.sentBy, ...(sent.reason ? { reason: sent.reason } : {}), ...(sent.notSentReason ? { notSentReason: sent.notSentReason, metaCode: sent.metaCode } : {}), amountPaise };
   }
 
   /** "Copy link": the same request, sent to nobody; the text to paste into his WhatsApp chat. */
@@ -103,15 +115,16 @@ export class TwoPartFeeService {
     await this.assertDue(jobSeekerId);
     await this.refuseBlocked(jobSeekerId);
     const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({ where: { id: jobSeekerId }, select: { id: true, code: true, city: true } });
+    const amountPaise = await this.balancePaise();
     const made = await this.upi.prepareRequest({
-      type: BALANCE_PAYMENT_TYPE, subjectType: 'job_seeker', subjectId: seeker.id, amountPaise: BALANCE_PAYMENT_PAISE,
+      type: BALANCE_PAYMENT_TYPE, subjectType: 'job_seeker', subjectId: seeker.id, amountPaise,
       city: seeker.city, jobSeekerId: seeker.id,
     });
     await this.audit.log({
       actorId: staff.id, action: 'job_seeker.link_copied', entityType: 'job_seeker', entityCode: seeker.code, city: seeker.city,
       after: { kind: 'balance', paymentCode: made.payment.code }, reason: 'Copy link to paste in the chat',
     });
-    const text = renderTemplate('payment_request', { amount: String(BALANCE_PAYMENT_PAISE / 100), payeeName: made.payeeName, link: made.link });
+    const text = renderTemplate('payment_request', { amount: String(amountPaise / 100), payeeName: made.payeeName, link: made.link });
     return { link: made.link, text };
   }
 }

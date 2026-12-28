@@ -50,10 +50,15 @@ describe('CustomerDeletionDeskService', () => {
       customerIdentity: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       customerSession: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       customerDevice: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      customerWorkerLeftReport: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      appChat: { deleteMany: jest.fn(async () => ({ count: 0 })) },
+    customerWorkerLeftReport: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       customerReferralLead: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       customerAccount: { update: jest.fn().mockResolvedValue({}), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      placement: { count: jest.fn().mockResolvedValue(opts.counts?.placement ?? 0) },
+      placement: { count: jest.fn().mockResolvedValue(opts.counts?.placement ?? 0), findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
+      // The shared erase check (erase-blockers.ts) reads the claim, the bypass flag and the unpaid money itself.
+      replacementClaim: { findFirst: jest.fn().mockResolvedValue(null) },
+      reviewFlag: { findFirst: jest.fn().mockResolvedValue(null) },
+      payment: { findMany: jest.fn().mockResolvedValue(opts.refusal ? [{ type: 'activation' }] : []) },
       interview: { count: jest.fn().mockResolvedValue(opts.counts?.interview ?? 0) },
       vacancy: { count: jest.fn().mockResolvedValue(opts.counts?.vacancy ?? 0) },
       dataRequest: {

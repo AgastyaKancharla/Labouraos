@@ -48,11 +48,11 @@ const EMPTY_COMPANY: LegalCompanyDetails = legalCompanyFrom({ companyLegalName: 
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 describe('Legal documents (Master Guide rev 176; job seeker terms v1.4, 15 Dec 2026; business agreement v1.4, 2 Dec 2026)', () => {
-  it('has the approved versions: job seeker terms 1.4 (15 Dec 2026), business agreement 1.4 (2 Dec 2026), referral partner terms 1.0, consent notice 1.3 (rev 211)', () => {
-    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.4', business_agreement: '1.4', referral_terms: '1.0' });
+  it('has the approved versions: job seeker terms 1.5 (26 Dec 2026), business agreement 1.4 (2 Dec 2026), referral partner terms 1.0, consent notice 1.4', () => {
+    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.5', business_agreement: '1.4', referral_terms: '1.0' });
     expect(BUSINESS_AGREEMENT_VERSION).toBe('1.4');
     expect(REFERRAL_TERMS_VERSION).toBe('1.0');
-    expect(DEFAULT_NOTICE_VERSION).toBe('1.3');
+    expect(DEFAULT_NOTICE_VERSION).toBe('1.4');
   });
 
   it.each(LEGAL_DOCUMENT_KEYS.flatMap((key) => LEGAL_LANGUAGES.map((lang) => [key, lang] as const)))('%s in %s renders with every placeholder filled', (key, lang) => {
@@ -195,7 +195,7 @@ describe('Consent ticks (Job Seeker Terms Part B, notice 1.2)', () => {
       expect(Object.keys(CONSENT_NOTICES[purpose])).toEqual(['en']);
       expect(CONSENT_NOTICES[purpose].en.withdrawal.length).toBeGreaterThan(10);
     }
-    expect(CONSENT_NOTICES.promotions.en.description).toBe('I consent to receiving promotional offers and news from Laboura.');
+    expect(CONSENT_NOTICES.promotions.en.description).toBe('Laboura may send me offers and news. I can say no and still use everything.');
   });
 
   it('partners give a separate ID-check consent (S2); businesses tick terms, authority and recording', () => {

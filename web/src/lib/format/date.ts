@@ -59,6 +59,18 @@ export function formatDayMonthIST(value: DateInput): string {
   return `${p.day} ${MONTHS[p.month]}`;
 }
 
+/**
+ * A week as people read it: "21–27 Dec", or "29 Dec – 4 Jan" when it crosses a month. `startKey` is the Monday
+ * (yyyy-mm-dd); `endKey` the Sunday (left out: six days after the Monday). Weeks run Monday to Sunday.
+ */
+export function weekRangeLabel(startKey: string, endKey?: string): string {
+  const last = endKey ?? addDaysToKey(startKey, 6);
+  const a = parts(istStartOfDay(startKey));
+  const b = parts(istStartOfDay(last));
+  if (a.year === b.year && a.month === b.month) return `${a.day}–${b.day} ${MONTHS[a.month]}`;
+  return `${a.day}\u00a0${MONTHS[a.month]} – ${b.day}\u00a0${MONTHS[b.month]}`;
+}
+
 /** The 12-hour clock for an hour (0-23) and minute: "2:02 PM", "12:05 AM", "12:00 PM". No leading zero on the hour. */
 export function clock12(hour: number, minute: number): string {
   const h12 = hour % 12 === 0 ? 12 : hour % 12;

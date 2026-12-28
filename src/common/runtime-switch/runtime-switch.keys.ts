@@ -37,6 +37,14 @@ export const APP_BUSINESS_CHECK_SWITCH = 'app_business_check';
 
 export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
+    key: 'automatic_hits',
+    label: 'Automatic hits and the 3-hit switch-off',
+    description: 'Off (paused, owner 26 Dec 2026): the software records no hit by itself (no pickup, no-show, offer declined, no reply to an offer) and a hit never switches a profile off at 3. A hit a staff member records by hand is still kept, but never switches a profile off either. Declined offers and no-shows are still saved on the interview. On: the rule works as in the terms (3 hits switch the profile off). Turn it on only when the owner says so.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'outcome_gate',
     label: 'Outcome screen after a call',
     description: 'After an answered call the agent must choose how it went before the next call. Off removes the full-screen step.',
@@ -104,7 +112,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'link_chat_only',
     label: 'Links go as a chat message',
-    description: 'On: the registration, agreement, partner and payment links go as a normal WhatsApp message, and only to a person who wrote to us in the last 24 hours (no template messages, which Meta caps at about 250 new conversations a day). Off: the old way, a template message.',
+    description: 'For the registration, agreement, partner and payment links. On: a normal chat message when the person wrote in the last 24 hours, otherwise the approved template. Off: always the template.',
     allowed: ['on', 'off'],
     default: 'on',
     changeableBy: ['ceo'],
@@ -218,6 +226,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     key: APP_FREE_JOB_SEEKERS_SWITCH,
     label: 'Job seekers pay nothing in the Laboura app',
     description: 'On: a job seeker is not asked for the registration fee before an interview fixed in the Laboura app; only the ID check is needed. The business still pays. Off: the job seeker pays the registration fee once.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'app_assistant',
+    label: 'The assistant in the Laboura app (computer answers)',
+    description: 'On: in the app\'s Contact page a computer (Anthropic\'s Claude) answers simple questions from Laboura\'s own answer sheet and the person\'s own status, in six languages, day and night. It changes nothing and promises nothing. Money, complaints, and anything it is not sure of go to your team in "App chats". It answers only after the person says yes to it. Off: every message goes straight to the team. It needs the key ANTHROPIC_API_KEY on the server.',
     allowed: ['on', 'off'],
     default: 'off',
     changeableBy: ['ceo'],

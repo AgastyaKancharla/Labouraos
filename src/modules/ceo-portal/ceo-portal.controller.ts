@@ -1,6 +1,6 @@
 import { AuditService } from '../../common/audit/audit.service';
 import { StaffPhotoService } from '../staff/staff-photo.service';
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, NotFoundException, Optional, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -21,6 +21,7 @@ import { cleanOption, cleanSearch, parseOptionalRange, parsePage, parseRange } f
 import { RecordPhotosService } from './record-photos.service';
 import { CeoRegistrationsReportService } from './ceo-registrations-report.service';
 import { BusinessChecksService } from './business-checks.service';
+import { ReachRuleService } from '../missed-call-rule/reach-rule.service';
 
 type AuthedRequest = Request & { user: JwtPayload };
 type Q = Record<string, string | undefined>;
@@ -52,6 +53,7 @@ export class CeoPortalController {
     private readonly checkQueue: BusinessChecksService,
     private readonly auditLog: AuditService,
     private readonly registrationsReport: CeoRegistrationsReportService,
+    @Optional() private readonly reach?: ReachRuleService,
   ) {}
 
   // Command Center and reports ------------------------------------------
@@ -61,6 +63,17 @@ export class CeoPortalController {
   @RequireRoles('ceo')
   navCounts() {
     return this.ops.navCounts(new Date());
+  }
+
+  /**
+   * Dry run of the missed-call rule (owner, 27 Dec 2026): what the rule would do to every person with an open missed call, as
+   * counts of people per state. READ-ONLY and works with the switch reach_rule off; it writes nothing. CEO only, no numbers or names.
+   */
+  @Get('missed-calls/dry-run')
+  @RequireRoles('ceo')
+  missedCallsDryRun() {
+    if (!this.reach) throw new NotFoundException('The missed-call rule is not available');
+    return this.reach.dryRun(new Date());
   }
 
   @Get('command-center/money')

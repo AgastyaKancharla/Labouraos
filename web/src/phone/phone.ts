@@ -19,6 +19,16 @@ export function shouldAutoAnswer(lastCallPlacedAt: number | null, now: number): 
   return lastCallPlacedAt !== null && now - lastCallPlacedAt >= 0 && now - lastCallPlacedAt <= AUTO_ANSWER_WINDOW_MS;
 }
 
+/**
+ * A number as office staff read it out (the same rule as the server's shownNumber): "98765 43210" for an Indian mobile,
+ * else the digits as they came. Owner, 26 Dec 2026: the call bar says the NUMBER of a caller we have no record of.
+ */
+export function shownNumberText(phone: string | null | undefined): string {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  const ten = digits.length >= 10 ? digits.slice(-10) : digits;
+  return /^[6-9]\d{9}$/.test(ten) ? `${ten.slice(0, 5)} ${ten.slice(5)}` : String(phone ?? '').replace(/[^\d+]/g, '');
+}
+
 /** m:ss for the running call. */
 export function clockText(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));

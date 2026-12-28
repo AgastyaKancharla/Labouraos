@@ -741,3 +741,8 @@ Format:
 **Cause:** `pinHash` says that somebody set a PIN, not that the number is theirs. Only `phoneVerifiedAt` (a code) or a staff check on a call says that.
 **Fix:** `CustomerPinService.state` asks for a code whenever the number is not known to be the person's, whatever PIN is there; a PIN set with a code signs all other phones out. A first PIN set with no proof at all clears an older `phoneVerifiedAt`, which was about somebody else's sign-in.
 **Watch out:** test files share one database, so a runtime switch that changes sign-in is turned on by a spy on `RuntimeSwitchService.isOn` in that one app instance, never by writing the row.
+
+## Tries counted after the check let many guesses through at once
+**Symptom:** 40 PIN guesses sent at the same moment were all compared; the account was meant to lock after 5 (found by a test, 26 Dec 2026).
+**Cause:** The code read `pinFailedAttempts`, compared the PIN (slow, bcrypt), then wrote the count back. Every guess read "no wrong tries yet".
+**Fix:** Take the try first, in one conditional database update (`updateManyAndReturn` with `pinFailedAttempts < 5`), and compare only if it was given. Do the same for any limit on guesses.

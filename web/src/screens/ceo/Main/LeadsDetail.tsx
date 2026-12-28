@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
+import { ChartTip, useChartTip } from '../../../components/charts/ChartTip';
 import { scoreboardText as sb, type ScoreboardKey } from '../../../i18n/scoreboard';
-import type { LeadAgeGroup, LeadBreakdown, LeadSource } from './Scoreboard';
+import type { LeadAgeGroup, LeadBreakdown, LeadSource } from './scoreboardTypes';
 import './LeadsDetail.css';
 
 /**
  * The box under the eight numbers when the CEO taps Leads or Could not close (owner, 23 Dec 2026): how many people, how many
- * touched and not touched, how long ago they first reached us, how, and what they want. Every line says in plain words what it
+ * answered and not answered, how long ago they first reached us, how, and what they want. Every line says in plain words what it
  * counts. Counts of people only: no rupees and no phone numbers.
  */
 
@@ -31,12 +32,11 @@ function Section({ title, what, children, testId }: { title: string; what: strin
   );
 }
 
-export function LeadsDetail({ kind, data, range, newLeads, now, listHref, onClose }: {
+export function LeadsDetail({ kind, data, range, now, listHref, onClose }: {
   kind: 'leads' | 'not-closed';
   data: LeadBreakdown;
   /** "1–23 Dec" */
   range: string;
-  newLeads?: number;
   now: Date;
   listHref: string;
   onClose: () => void;
@@ -44,12 +44,13 @@ export function LeadsDetail({ kind, data, range, newLeads, now, listHref, onClos
   const id = kind === 'leads' ? 'h8-detail-leads' : 'h8-detail-not-closed';
   const touchedPct = data.total ? (data.touched / data.total) * 100 : 0;
   const tradeRows = data.byTrade.trades;
+  const tip = useChartTip();
   return (
     <section className="ld-box" id={id} data-testid={id} aria-label={sb(kind === 'leads' ? 'sb8.leadsTitle' : 'sb8.notClosedTitle', { range })}>
       <div className="ld-head">
         <div>
           <h3 className="ld-title">{sb(kind === 'leads' ? 'sb8.leadsTitle' : 'sb8.notClosedTitle', { range })}</h3>
-          <p className="ld-what">{kind === 'leads' ? sb('sb8.leadsWhat', { new: newLeads ?? 0 }) : sb('sb8.notClosedWhat')}</p>
+          <p className="ld-what">{kind === 'leads' ? sb('sb8.leadsWhat') : sb('sb8.notClosedWhat')}</p>
         </div>
         <button type="button" className="btn" onClick={onClose}>
           {sb('sb8.close')}
@@ -58,9 +59,18 @@ export function LeadsDetail({ kind, data, range, newLeads, now, listHref, onClos
 
       <div data-testid="ld-touched">
         <div className="ld-bar" role="img" aria-label={sb('sb8.touchedBar')} data-touched={data.touched} data-not-touched={data.notTouched}>
-          <span className="ld-bar__touched" style={{ width: `${touchedPct}%` }} />
-          <span className="ld-bar__not" style={{ width: `${data.total ? 100 - touchedPct : 0}%` }} />
+          <span
+            className="ld-bar__touched"
+            style={{ width: `${touchedPct}%` }}
+            {...tip.bind('touched', { label: sb('sb8.touched'), lines: [{ name: sb('sb8.touched'), value: String(data.touched), meaning: sb('sb8.touchedWhat') }] }, { at: 'pointer' })}
+          />
+          <span
+            className="ld-bar__not"
+            style={{ width: `${data.total ? 100 - touchedPct : 0}%` }}
+            {...tip.bind('not', { label: sb('sb8.notTouched'), lines: [{ name: sb('sb8.notTouched'), value: String(data.notTouched), meaning: sb('sb8.notTouchedWhat') }] }, { at: 'pointer' })}
+          />
         </div>
+        <ChartTip tip={tip.shown} />
         <ul className="ld-legend">
           <li>
             <i className="ld-dot ld-bar__touched" />

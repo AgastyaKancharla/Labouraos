@@ -24,7 +24,7 @@ import { ConsentService } from './consent.service';
 import { MessagingService } from '../message/messaging.service';
 import { OtpService } from '../../common/otp/otp.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
-import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from './consent.constants';
+import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES, STILL_GOOD_NOTICE_VERSIONS } from './consent.constants';
 import { PricingService } from '../pricing/pricing.service';
 import {
   AgreementLanguage,
@@ -42,6 +42,9 @@ import { BusinessOwnerPhotoService, OwnerPhotoState } from '../business/business
 import { BusinessOwnerCheckService } from '../business/business-owner-check.service';
 import { publicPageLink, PublicPage } from '../../common/public-pages';
 import { renderTemplate } from '../message/whatsapp-templates';
+import { isBanned } from '../../common/banned/not-banned';
+import { BANNED_MESSAGE } from '../conduct/permanent-ban.check';
+import { NotSent, whyNotSent } from '../message/link-not-sent';
 import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { linkTargetPhone, maskedNumber, noCodeProofOn, separateNumberWarning, type ProofSubjectType } from '../../common/number-proof';
@@ -298,6 +301,9 @@ export interface LinkSendExtras {
 /** What a sent link is called in the chat (the link itself is never stored: it opens the person's page). */
 export const LINK_CHAT_LABEL: Record<string, string> = {
   consent_link: 'Registration link',
+  js_consent_link: 'Registration link',
+  js_pay_first: 'Payment link',
+  js_pay_full: 'Payment link',
   first_payment_link: 'Payment link',
   agreement_link: 'Agreement link',
   referral_terms_link: 'Partner terms link',
@@ -305,14 +311,16 @@ export const LINK_CHAT_LABEL: Record<string, string> = {
 
 /** MessageLog.relatedType of a link an agent sent on WhatsApp: relatedId is the agent. */
 export const LINK_SENT_BY_STAFF = 'sent_by_staff';
-/** metadata.issuedTo of a link made with "Copy link": sent to nobody by us, so it never uses up the sending limit. */
+/** metadata.issuedTo of a link made with "Copy link" it is sent to nobody, so it never uses up the sending limit. */
 export const COPIED_LINK = 'copied';
 
 import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
 import { firstHireChoice } from '../first-hire/first-hire-choice';
 import type { BusinessPlanKey } from '../legal/content/two-part-terms.en';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
-import { FIRST_PAYMENT_PAISE, firstPaymentPaiseOf } from './first-payment';
+import { firstPaymentPaiseOf } from './first-payment';
+import { assertOwnNumber } from '../pay-links/own-number';
+import { templateApproved } from '../message/template-approval';
 import { linkTakesPayment } from '../job-seeker/registration-journey';
 @Injectable()
 export class ConsentLinkService {
@@ -343,11 +351,18 @@ export class ConsentLinkService {
   ) {}
 
   /** Does THIS agreement link still ask for the owner's selfie and shop photo before signing? */
-  private async ownerPhotosRequired(record: { onboardingOnly?: boolean; businessId: string }): Promise<boolean> {
+  private async ownerPhotosRequired(record: { onboardingOnly?: boolean; businessId: string; issuedTo?: string | null }): Promise<boolean> {
+    // Owner, 27 Dec 2026: in the app the agreement is read and signed at the sign-up. The shop check, with its live photo, still comes before the first payment.
+    if (await this.signsInApp(record)) return false;
     // 26 Dec 2026: the shop check in the Laboura app (its own live photo, or staff's call) comes before the agreement there.
     const business = await this.prisma.business.findUnique({ where: { id: record.businessId }, select: { appCheckStatus: true } });
     if (business?.appCheckStatus) return false;
     return this.registrationSteps ? this.registrationSteps.requiredForAgreementLink(record.onboardingOnly ? { onboardingOnly: true } : {}) : true;
+  }
+
+  /** The owner signs inside the Laboura app while its paid interviews are on: the app's own wording and its own shop check. */
+  private async signsInApp(record: { issuedTo?: string | null }): Promise<boolean> {
+    return isAppIssuedLink({ issuedTo: record.issuedTo }) && (await this.legal.appInterviewsOn());
   }
 
   setTtlMs(ttlMs: number) {
@@ -460,6 +475,8 @@ export class ConsentLinkService {
     if (!seeker) {
       throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
     }
+    // A banned person gets no consent or payment link, sent or copied.
+    if (isBanned(seeker)) throw new ForbiddenException(BANNED_MESSAGE);
     // 21 Nov fixes (call results): nothing is sent to someone marked "do not call" or to a number
     // marked wrong (src/modules/call/contact-block.ts). A link opened inside his own app is not a send.
     if (options.sms !== false) await this.refuseBlocked('job_seeker', seeker.id);
@@ -470,17 +487,29 @@ export class ConsentLinkService {
     // A link sent on WhatsApp leaves the earlier one working too (WhatsApp may fail it later).
     if (options.revokeOthers !== false && options.channel !== 'whatsapp') await this.publicLinks.revokeActive('registration', 'job_seeker', seeker.id, now);
     const dest = await this.linkDestination('job_seeker', seeker.id, seeker.phone, options);
+    // Owner, 28 Dec 2026: a link that asks for money keeps the amount it was sent with.
+    const payKind = options.firstPayment ? 'first' as const : options.registrationOnly ? null : 'full' as const;
+    const amountPaise = payKind
+      ? await this.pricingService.current().then((p) => (payKind === 'first' ? p.firstPaymentPaise : p.activationFeePaise))
+      : null;
+    // The first payment and the full fee have their own messages; a free link stays the registration link.
+    const template = payKind === 'first' ? 'js_pay_first'
+      : payKind === 'full' && options.issuedTo === 'payment_link' ? 'js_pay_full'
+      : templateApproved('js_consent_link') ? 'js_consent_link' : 'consent_link';
     const { token, id } = await this.publicLinks.create({
       purpose: 'registration', subjectType: 'job_seeker', subjectId: seeker.id,
-      phone: dest.phone, createdByStaffId: options.sentByStaffId, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.registrationOnly ? { registrationOnly: true } : {}), ...(options.firstPayment ? { firstPaymentPaise: FIRST_PAYMENT_PAISE } : {}) },
+      phone: dest.phone, createdByStaffId: options.sentByStaffId, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), ...(options.registrationOnly ? { registrationOnly: true } : {}), ...(payKind ? { payKind, amountPaise } : {}), ...(payKind === 'first' ? { firstPaymentPaise: amountPaise } : {}) },
     });
 
     // Send single-use link via SMS ("Send on WhatsApp", rev 202: WhatsApp first, SMS as fallback)
-    const sentBy = options.sms === false ? null : await this.sendLinkMessage(options.channel, {
-      template: options.firstPayment ? 'first_payment_link' : 'consent_link',
+    const { sentBy, ...notSent } = options.sms === false ? { sentBy: null } : await this.sendLinkMessage(options.channel, {
+      template,
       subjectType: 'job_seeker',
       subjectId: seeker.id,
+      // Only what the message's own text names: the approved consent_link has the link and nothing else.
       variables: {
+        ...(template === 'consent_link' ? {} : { firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name }),
+        ...(template !== 'consent_link' && amountPaise ? { amount: String(amountPaise / 100) } : {}),
         token,
         link: publicPageLink('registration', token),
       },
@@ -494,6 +523,7 @@ export class ConsentLinkService {
       linkId: id,
       expiresAt,
       sentBy,
+      ...notSent,
       ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}),
     };
   }
@@ -564,12 +594,13 @@ export class ConsentLinkService {
   /**
    * Owner, 22 Dec 2026: Meta caps the template messages, so an agent can copy the person's link and paste it into the chat
    * (after asking the person to send "Hi" on WhatsApp). Makes a fresh link, sends nothing, and returns the text to paste.
-   * kind 'registration' = the consent link; 'payment' = the payment link (same rules as sending it). A person marked "do not
+   * kind 'registration' = the consent link; 'first_payment' and 'payment' = the first-payment and full-fee links (same rules as sending
+   * them). Owner, 28 Dec 2026: the link is bound to his record; `recipientPhone` can only be a number saved on it. A person marked "do not
    * call" or a wrong number gets none. Audited. The earlier links keep working.
    */
-  async copyableLink(jobSeekerId: string, kind: 'registration' | 'payment' | 'first_payment', staff: { id: string; role: string }) {
+  async copyableLink(jobSeekerId: string, kind: 'registration' | 'payment' | 'first_payment', staff: { id: string; role: string }, recipientPhone?: string) {
     await this.refuseBlocked('job_seeker', jobSeekerId);
-    const extras = { sms: false, channel: 'whatsapp' as const, sentByStaffId: staff.id };
+    const extras = { sms: false, channel: 'whatsapp' as const, sentByStaffId: staff.id, ...(recipientPhone ? { recipientPhone } : {}) };
     const created = kind === 'first_payment'
       ? await this.createPaymentLink(jobSeekerId, { ...extras, firstPayment: true })
       : kind === 'payment'
@@ -635,14 +666,14 @@ export class ConsentLinkService {
    * registration links, so anyone already on the current terms (or who never did the first consent
    * step) is refused here.
    */
-  async sendTermsLinkAsSenior(jobSeekerId: string, actor: { id: string; role: string }, channel?: LinkSendChannel) {
+  async sendTermsLinkAsSenior(jobSeekerId: string, actor: { id: string; role: string }, channel?: LinkSendChannel, recipientPhone?: string) {
     const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId }, select: { id: true, code: true, city: true } });
     if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
     const status = await this.legal.status('job_seeker', seeker.id);
     if (!status.needsReconsent) {
       throw new ForbiddenException('Team Leads, Managers and the CEO send only the terms link, to someone who accepted older terms. Other links are sent by the agents.');
     }
-    const sent = await this.createLink(seeker.id, { channel, sentByStaffId: actor.id, registrationOnly: true });
+    const sent = await this.createLink(seeker.id, { channel, sentByStaffId: actor.id, registrationOnly: true, ...(recipientPhone ? { recipientPhone } : {}) });
     await this.auditService.log({
       actorId: actor.id,
       action: 'job_seeker.terms_link_sent',
@@ -667,6 +698,8 @@ export class ConsentLinkService {
     mainPhone: string,
     extras: LinkSendExtras,
   ): Promise<{ phone: string; extras: LinkSendExtras; goesTo: { maskedPhone: string; separateNumber: boolean; warning: string | null } | null }> {
+    // Owner, 28 Dec 2026: a job seeker's or business's link goes only to a number saved on their record.
+    if (extras.recipientPhone && (subjectType === 'job_seeker' || subjectType === 'business')) await assertOwnNumber(this.prisma, subjectType, subjectId, extras.recipientPhone);
     if (!noCodeProofOn()) return { phone: mainPhone, extras, goesTo: null };
     const target = await linkTargetPhone(this.prisma, subjectType, subjectId);
     const named = extras.recipientPhone ? normaliseIndianMobile(extras.recipientPhone) : null;
@@ -687,13 +720,13 @@ export class ConsentLinkService {
    * Sends a link message (rev 211): WhatsApp first with SMS as backup
    * (MessagingService.sendPreferWhatsApp), or by SMS only with `channel: 'sms'`
    * ("Send by SMS", and the fallback for a WhatsApp that failed before the
-   * backup existed). Returns the channel that carried it, or null when nothing went out.
+   * backup existed). Returns the channel that carried it (null when nothing went out) and, then, why.
    */
   private async sendLinkMessage(
     channel: LinkSendChannel | undefined,
     message: { template: string; subjectType: string; subjectId: string; variables: Record<string, string> },
     extras: LinkSendExtras = {},
-  ): Promise<'sms' | 'whatsapp' | null> {
+  ): Promise<{ sentBy: 'sms' | 'whatsapp' | null } & NotSent> {
     if (channel !== 'sms') {
       const result = await this.messagingService.sendPreferWhatsApp({
         ...message,
@@ -702,7 +735,7 @@ export class ConsentLinkService {
         ...(extras.sentByStaffId ? { relatedType: LINK_SENT_BY_STAFF, relatedId: extras.sentByStaffId } : {}),
       });
       if (extras.sentByStaffId && extras.chatNote !== false) await this.noteLinkInChat(message, extras, result.whatsappMessageId ?? null, result.channel);
-      return result.channel;
+      return { sentBy: result.channel, ...whyNotSent(result) };
     }
     const row = await this.messagingService.send({
       channel: 'sms',
@@ -711,8 +744,9 @@ export class ConsentLinkService {
       ...(extras.recipientPhone ? { recipientPhone: extras.recipientPhone } : {}),
     });
     // A test double may answer nothing (treated as sent); failed or blocked (wrong number / do not call) is not sent.
-    if (!row) return 'sms';
-    return row.status === 'failed' || row.status === 'blocked' ? null : 'sms';
+    if (!row) return { sentBy: 'sms' };
+    if (row.status === 'blocked') return { sentBy: null, notSentReason: 'blocked' };
+    return { sentBy: row.status === 'failed' ? null : 'sms' };
   }
 
   /**
@@ -806,7 +840,7 @@ export class ConsentLinkService {
     await this.prisma.business.updateMany({ where: { id: business.id, journeyStartedAt: null }, data: { journeyStartedAt: now } });
 
     // Rev 188: the answer says whether the SMS went, so no screen has to swallow a failure.
-    const sentBy = !sendsSms ? null : await this.sendLinkMessage(options.channel, {
+    const { sentBy, ...notSent } = !sendsSms ? { sentBy: null } : await this.sendLinkMessage(options.channel, {
       template: 'agreement_link',
       subjectType: 'business',
       subjectId: business.id,
@@ -819,7 +853,7 @@ export class ConsentLinkService {
       // never counts towards the limit and the previous link stays the live one.
       await this.prisma.publicLink.updateMany({ where: { id: linkId, usedAt: null }, data: { revokedAt: now } });
     }
-    return { success: true, token, expiresAt, linkId, smsSent, sentBy, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
+    return { success: true, token, expiresAt, linkId, smsSent, sentBy, ...notSent, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
   }
 
   /**
@@ -911,7 +945,7 @@ export class ConsentLinkService {
       } },
     });
 
-    const sentBy = options.sms === false ? null : await this.sendLinkMessage(options.channel, {
+    const { sentBy, ...notSent } = options.sms === false ? { sentBy: null } : await this.sendLinkMessage(options.channel, {
       template: 'referral_terms_link',
       subjectType: 'referral',
       subjectId: referral.id,
@@ -919,7 +953,7 @@ export class ConsentLinkService {
       variables: { token, link: publicPageLink('referralRegistration', token), referralCode: referral.code },
     }, dest.extras);
 
-    return { success: true, token, expiresAt, sentBy, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
+    return { success: true, token, expiresAt, sentBy, ...notSent, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
   }
 
   async getSignedAgreementDocument(businessId: string) {
@@ -1360,7 +1394,7 @@ export class ConsentLinkService {
       // item he has given under THIS notice version — also those given earlier and not asked again on this
       // page (17 Nov). An item given only under an older notice is not listed: the page asks it again.
       const given = await this.prisma.consent.findMany({
-        where: { subjectType: 'job_seeker', subjectId: seeker.id, noticeVersion: DEFAULT_NOTICE_VERSION, granted: true, grantedAt: { not: null }, withdrawnAt: null },
+        where: { subjectType: 'job_seeker', subjectId: seeker.id, noticeVersion: { in: [...STILL_GOOD_NOTICE_VERSIONS] }, granted: true, grantedAt: { not: null }, withdrawnAt: null },
         select: { purpose: true },
       });
       const allGiven = JOB_SEEKER_CONSENT_PURPOSES.filter((p) => purposes.includes(p) || given.some((g) => g.purpose === p));
@@ -1415,6 +1449,8 @@ export class ConsentLinkService {
     }
     const signedName = dto.signedName?.trim();
     if (!signedName) throw new BadRequestException('signedName is required');
+    // The app shows the text at the sign-up, before this link exists, and sends its hash: another text is never signed.
+    if (dto.textHash && dto.textHash !== record.agreement.termsHash) throw new BadRequestException(TERMS_TEXT_CHANGED_MESSAGE);
     // 25 Nov (rev 211, B1): both owner photos first — before the code is used up.
     // Owner, 21 Dec 2026: not on a call-centre agreement link while the selfie/ID switch is off.
     if (await this.ownerPhotosRequired(record)) await this.assertOwnerPhotosTaken(record.businessId);
@@ -1525,7 +1561,9 @@ export class ConsentLinkService {
     });
 
     await this.publicLinks.markUsed(record.token, signedAt);
-    await this.businessVerificationService.advanceToPendingTlCheckIfReady(business.id);
+    // Signed at the sign-up in the app, before the shop check: the business is checked when that is done (AppShopCheckService),
+    // so no field agent is sent out for every sign-up.
+    if (business.appCheckStatus === 'passed' || !(await this.signsInApp(record))) await this.businessVerificationService.advanceToPendingTlCheckIfReady(business.id);
     // Honest names: "by OTP" only when a code was typed. With no code the row says the owner signed on his link and how
     // his number was proved (ids and field names only; the receipt below says whether it went).
     const receipt = proof ? await this.sendAgreementReceipt(business.id, record.businessPhone, { signedName, version: record.agreement.version, signedAtIst: formatIstDateTime(signedAt) }) : null;
@@ -1836,7 +1874,7 @@ export class ConsentLinkService {
     const status = await this.legal.status(subjectType, subjectId);
     if (!status.needsReconsent) {
       // Already on the current version (a second tap): nothing to record.
-      if (status.acceptedVersion === status.currentVersion) return { success: true, version: status.currentVersion, acceptedAt: status.acceptedAt, alreadyAccepted: true };
+      if (status.acceptedVersion) return { success: true, version: status.currentVersion, acceptedAt: status.acceptedAt, alreadyAccepted: true };
       throw new BadRequestException('Give your consent on the first step of your registration link first');
     }
     const key = subjectType === 'job_seeker' ? 'job_seeker_terms' : 'referral_terms';

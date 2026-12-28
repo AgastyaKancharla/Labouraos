@@ -51,6 +51,8 @@ describe('bank statement upload', () => {
 
   afterAll(async () => {
     await prisma.bankCredit.deleteMany({ where: { bankUtr: { in: [U1, U2, U3] } } });
+    await prisma.bankDebit.deleteMany({ where: { bankUtr: '500000000001' } });
+    await prisma.bankStatementUpload.deleteMany({ where: { uploadedByStaffId: { in: staffIds } } });
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
     await prisma.staff.deleteMany({ where: { id: { in: staffIds } } });
     await app.close();
@@ -67,7 +69,7 @@ describe('bank statement upload', () => {
   it('previews line by line without adding anything', async () => {
     const res = await request(server()).post('/payments/bank-credits/statement/preview').set(as('finance')).send({ csv: csv() });
     expect(res.status).toBe(200);
-    expect(res.body.counts).toEqual({ new: 2, already_in_books: 0, repeated_in_file: 1, money_out: 1, unreadable: 1 });
+    expect(res.body.counts).toEqual({ new: 2, already_in_books: 0, repeated_in_file: 1, money_out: 1, money_out_already: 0, unreadable: 1 });
     expect(res.body.newTotalPaise).toBe(49900 + 149950);
     expect(res.body.rows.map((r: { line: number; status: string }) => [r.line, r.status])).toEqual([[3, 'new'], [4, 'money_out'], [5, 'new'], [6, 'unreadable'], [7, 'repeated_in_file']]);
     expect(await prisma.bankCredit.count({ where: { bankUtr: { in: [U1, U2] } } })).toBe(0);
@@ -86,6 +88,9 @@ describe('bank statement upload', () => {
     expect(again.body).toMatchObject({ added: 0, failed: 0 });
     expect((await request(server()).post('/payments/bank-credits/statement/preview').set(as('ceo')).send({ csv: csv() })).body.counts).toMatchObject({ new: 0, already_in_books: 2 });
     expect(await prisma.bankCredit.count({ where: { bankUtr: { in: [U1, U2] } } })).toBe(2);
+    // B08: the money-out line is kept once (it was skipped before), and the repeat keeps nothing more.
+    expect(await prisma.bankDebit.count({ where: { bankUtr: '500000000001' } })).toBe(1);
+    expect(again.body).toMatchObject({ newMoneyOut: 0 });
   });
 
   it('refuses an empty or unreadable file with a plain message', async () => {

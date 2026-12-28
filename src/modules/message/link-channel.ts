@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { assertSmsCodeAllowed } from '../../common/otp/sms-availability';
 
 /**
  * The two send buttons wherever staff send a link (Master Guide rev 211):
@@ -18,9 +19,12 @@ export const LINK_SENDING_ROLES = ['call_agent', 'field_agent', 'team_lead', 'ma
  */
 export const TERMS_LINK_SENIOR_ROLES = ['team_lead', 'manager', 'ceo'] as const;
 
-/** The channel a send route was asked for: undefined (WhatsApp first), 'whatsapp' or 'sms'; anything else is 400. */
+/** The channel a send route was asked for: undefined (WhatsApp first), 'whatsapp' or 'sms'; anything else is 400, and 'sms' while SMS is off is 409 SMS_NOT_AVAILABLE. */
 export function linkChannel(value: unknown): LinkChannel | undefined {
   if (value === undefined || value === null || value === '') return undefined;
-  if (value === 'whatsapp' || value === 'sms') return value;
+  if (value === 'whatsapp' || value === 'sms') {
+    assertSmsCodeAllowed(value);
+    return value;
+  }
   throw new BadRequestException('channel must be whatsapp or sms');
 }

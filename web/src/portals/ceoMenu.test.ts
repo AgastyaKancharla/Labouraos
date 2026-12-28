@@ -33,10 +33,10 @@ describe('CEO menu now', () => {
     expect(groups.map((g) => g.label)).toEqual(['Today', 'People and jobs', 'Calls and chats', 'Team', 'Quality', 'Money', 'Setup']);
   });
 
-  it('has exactly 17 items, each once, with the agreed names', () => {
+  it('has exactly 18 items, each once, with the agreed names', () => {
     expect(groups.map((g) => g.names)).toEqual([
-      ['Home', 'Reports'],
-      ['Job Seekers', 'Businesses', 'Referral partners', 'Vacancies', en['screen.CA-Matches'], 'Interviews and placements'],
+      ['Home', 'Reports', 'Laboura app'],
+      ['Job Seekers', 'Businesses', 'Referral partners', 'Vacancies', en['screen.CA-Matches'], 'Meetings and placements'],
       ['Calls', 'WhatsApp'],
       ['Team today', 'Field', 'Staff and access'],
       ['Quality'],
@@ -44,8 +44,8 @@ describe('CEO menu now', () => {
       ['Prices and rules', 'System'],
     ]);
     const all = groups.flatMap((g) => g.screens);
-    expect(all).toHaveLength(17);
-    expect(new Set(all).size).toBe(17);
+    expect(all).toHaveLength(18);
+    expect(new Set(all).size).toBe(18);
     const known = ceo.screens.map((s) => s.id);
     for (const id of all) expect(known).toContain(id);
   });
@@ -57,11 +57,11 @@ describe('CEO menu now', () => {
 
   it('Calls has the six tabs the owner named', () => {
     const labels = CEO_HUBS.find((h) => h.item === 'C-CallCenter')!.tabs.map((t) => t.label);
-    for (const wanted of ['Summary', 'Missed calls', 'All calls', 'Follow-up calls', 'Dial', 'Flood board']) expect(labels).toContain(wanted);
+    for (const wanted of ['Summary', 'Missed calls', 'Recordings to score', 'Follow-up calls', 'Dial', 'People waiting']) expect(labels).toContain(wanted);
   });
 
-  it('App sign-in help is a tab of Job Seekers, next to App sign-ups (25 Dec 2026)', () => {
-    expect(CEO_HUBS.find((h) => h.item === 'JobSeekers')!.tabs.map((t) => t.label)).toEqual(['Job seekers', 'App sign-ups', 'App sign-in help']);
+  it('everything about the app is one item, with App sign-in help beside it (owner, 26 Dec 2026)', () => {
+    expect(CEO_HUBS.find((h) => h.item === 'C-AppSignups')!.tabs.map((t) => t.label)).toEqual(['App numbers', 'App chats', 'App sign-in help']);
   });
 
   it('each menu item is the first tab of its own hub, and every hub is one menu item', () => {
@@ -136,7 +136,7 @@ describe('every old CEO screen is still reachable', () => {
     const tab = (search: string) => hubForPath('/ceo/call-center', ceo.screens, search)?.tab.label;
     expect(tab('')).toBe('Summary');
     expect(tab('?tab=missed')).toBe('Missed calls');
-    expect(tab('?tab=recordings')).toBe('All calls');
+    expect(tab('?tab=recordings')).toBe('Recordings to score');
     expect(tab('?tab=followups')).toBe('Follow-up calls');
   });
 });

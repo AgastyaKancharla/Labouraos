@@ -1,6 +1,6 @@
 import { productLanguage } from '../../common/language/english-only';
 import { smsCodesAvailable, SMS_NOT_AVAILABLE_MESSAGE } from '../../common/otp/sms-availability';
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { OtpService } from '../../common/otp/otp.service';
@@ -21,8 +21,9 @@ import { CustomerAccountService } from './customer-account.service';
 import { CustomerLinkingService, LinkedProfile } from './customer-linking.service';
 import { customerPhoneHash, CustomerOtpLimiter, hashOf, OtpCaller } from './customer-otp-limiter.service';
 import { AppleIdTokenVerifier, ExternalIdentity, GoogleIdTokenVerifier } from './google-id-token.verifier';
-import { HUMAN_CHECK_PROVIDER, HumanCheckProvider } from './human-check.provider';
-import { customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
+import { asksForHumanCheck, HUMAN_CHECK_PROVIDER, HumanCheckProvider } from './human-check.provider';
+import { customerPhoneProven, customerPhoneUsable, pinSignInOn, signupCodeOn, STAFF_CHECKED_IDENTITY } from '../../common/customer-auth/customer-signin-mode';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** OTP provider purposes for the customer realm (stored on the OTP session; never the staff ones). */
@@ -106,6 +107,8 @@ export class CustomerSignInService {
     private readonly accounts: CustomerAccountService,
     private readonly audit: AuditService,
     @Inject(HUMAN_CHECK_PROVIDER) private readonly humanCheck: HumanCheckProvider,
+    // Global in the app; absent in a test that builds only this service: codes then read as off.
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   // ─── OTP ────────────────────────────────────────────────────────────────
@@ -141,7 +144,7 @@ export class CustomerSignInService {
         throw bad(CUSTOMER_ERROR_CODES.OTP_EXPIRED, 'Ask for a new code.');
       }
     }
-    if (await this.limiter.needsHumanCheck(caller, now)) {
+    if (asksForHumanCheck(this.humanCheck) && await this.limiter.needsHumanCheck(caller, now)) {
       const passed = await this.humanCheck.verify(body?.humanCheckToken, { installationId: caller.installationId ?? null, ip: caller.ip ?? null });
       if (!passed) {
         throw bad(CUSTOMER_ERROR_CODES.HUMAN_CHECK_REQUIRED, 'Please confirm you are a person, then ask for the code again', HttpStatus.FORBIDDEN, { provider: this.humanCheck.name });
@@ -281,8 +284,15 @@ export class CustomerSignInService {
     }
     const byPhone = await this.prisma.customerAccount.findUnique({ where: { phone }, select: { id: true } });
     if (byPhone) {
-      // Made with a PIN before codes: this code is what proves its number.
-      await this.prisma.customerAccount.updateMany({ where: { id: byPhone.id, phoneVerifiedAt: null }, data: { phoneVerifiedAt: now } });
+      // Made with a PIN before codes: this code is what proves its number. Whoever set that PIN was never checked, so their
+      // PIN and their phones are out before the office's records are joined to it (26 Dec 2026).
+      const first = await this.prisma.customerAccount.updateMany({
+        where: { id: byPhone.id, phoneVerifiedAt: null },
+        data: { phoneVerifiedAt: now, pinHash: null, pinSetAt: null, pinFailedAttempts: 0, pinLockedUntil: null, pinSetupAllowedUntil: null },
+      });
+      if (first.count === 1) {
+        await this.prisma.customerSession.updateMany({ where: { accountId: byPhone.id, revokedAt: null }, data: { revokedAt: now, endedReason: 'number_checked' } });
+      }
       await this.prisma.customerIdentity.create({ data: { accountId: byPhone.id, provider: 'phone', subject: phone, verifiedAt: now, lastUsedAt: now } });
       return byPhone.id;
     }
@@ -451,6 +461,8 @@ export class CustomerSignInService {
       const dropRow = await tx.customerAccount.findUniqueOrThrow({ where: { id: drop }, select: { email: true, displayName: true } });
       await tx.customerSession.updateMany({ where: { accountId: drop, revokedAt: null }, data: { revokedAt: now, endedReason: 'replaced' } });
       await tx.customerDevice.updateMany({ where: { accountId: drop }, data: { pushToken: null, revokedAt: now } });
+      // Its chats come along closed: an account has one open chat.
+      await tx.appChat.updateMany({ where: { accountId: drop }, data: { accountId: keep, status: 'closed', waitingSince: null } });
       await tx.customerAccount.update({
         where: { id: drop },
         data: { status: 'deleted', deletedAt: now, phone: null, email: null, displayName: null },
@@ -572,6 +584,20 @@ export class CustomerSignInService {
     return account._count.profiles === 1 ? 'home' : 'choose_profile';
   }
 
+  /**
+   * Switch app_signup_code on: someone who signed in with a PIN before it, on a number nobody checked, does not stay signed in
+   * for the rest of the 90 days. The app asks for the number again, and the code comes then.
+   */
+  private async numberCheckMissing(accountId: string): Promise<boolean> {
+    if (!(await signupCodeOn(this.switches))) return false;
+    const account = await this.prisma.customerAccount.findUnique({
+      where: { id: accountId },
+      select: { phone: true, phoneVerifiedAt: true, identities: { where: { provider: STAFF_CHECKED_IDENTITY }, select: { subject: true } } },
+    });
+    if (!account?.phone) return false;
+    return !customerPhoneProven(account) && !account.identities.some((i) => i.subject === account.phone);
+  }
+
   /** Blocked or deleted accounts cannot sign in. */
   async assertAccountUsable(accountId: string): Promise<void> {
     return this.assertUsable(accountId);
@@ -622,6 +648,10 @@ export class CustomerSignInService {
     }
     if (session.revokedAt || session.expiresAt.getTime() <= now.getTime() || !samePhone(session)) throw invalid();
     await this.assertUsable(session.accountId);
+    if (await this.numberCheckMissing(session.accountId)) {
+      await this.prisma.customerSession.updateMany({ where: { id: session.id, revokedAt: null }, data: { revokedAt: now, endedReason: 'number_not_checked' } });
+      throw invalid();
+    }
     const refreshToken = this.tokens.newRefreshToken();
     const expiresAt = this.sessionEnd(now);
     const updated = await this.prisma.customerSession.updateMany({

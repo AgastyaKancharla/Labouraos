@@ -4,6 +4,7 @@
  */
 export const LEGAL_TEST_POLICY = {
   activationFeePaise: 49900,
+  firstPaymentPaise: 9900,
   jobSeekerGuaranteeDays: 30,
   offerReplyHours: 48,
   maxHits: 3,
