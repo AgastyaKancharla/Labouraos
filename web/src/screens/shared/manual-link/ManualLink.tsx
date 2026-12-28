@@ -34,7 +34,7 @@ export function ManualLinkButton({ jobSeeker, vacancy, label = '🔗 Link', clas
   const role = useAuth().session?.staff.role;
   const [open, setOpen] = useState(false);
   if (role !== 'ceo' && role !== 'call_agent') return null;
-  const title = jobSeeker ? `Link ${jobSeeker.label} to a vacancy` : `Link a job seeker to ${vacancy?.label ?? 'this vacancy'}`;
+  const title = jobSeeker && vacancy ? `Link ${jobSeeker.label} to ${vacancy.label}` : jobSeeker ? `Link ${jobSeeker.label} to a vacancy` : `Link a job seeker to ${vacancy?.label ?? 'this vacancy'}`;
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>{label}</button>
@@ -53,7 +53,7 @@ function LinkDialog({ jobSeeker, vacancy, onClose }: { jobSeeker?: Picked; vacan
   const [booked, setBooked] = useState(false);
   const vacancyId = vacancy?.id ?? picked?.id;
   const jobSeekerId = jobSeeker?.id ?? picked?.id;
-  const ready = Boolean((vacancy || jobSeeker) && picked);
+  const ready = Boolean(vacancyId && jobSeekerId);
   const preview = useQuery({
     queryKey: ['manual-link', 'preview', vacancyId, jobSeekerId],
     queryFn: () => api.get<{ warnings: Warning[] }>('/matchmaking/manual-link/preview', { query: { vacancyId: vacancyId!, jobSeekerId: jobSeekerId! } }),
@@ -72,7 +72,7 @@ function LinkDialog({ jobSeeker, vacancy, onClose }: { jobSeeker?: Picked; vacan
   const warnings = preview.data?.warnings ?? [];
   return (
     <div className="md ml-dialog">
-      {!picked && <Search kind={jobSeeker ? 'vacancy' : 'seeker'} onPick={setPicked} />}
+      {!(vacancy && jobSeeker) && !picked && <Search kind={jobSeeker ? 'vacancy' : 'seeker'} onPick={setPicked} />}
       {picked && (
         <p className="ml-picked">
           <b>{picked.label}</b>

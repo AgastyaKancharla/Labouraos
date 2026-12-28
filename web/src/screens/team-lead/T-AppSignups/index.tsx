@@ -23,6 +23,7 @@ import {
   type SignupRow,
   StageCell,
 } from '../../shared/appSignups';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 interface TeamLeadSignups {
   now: string;
@@ -166,14 +167,14 @@ function Move({ row, team }: { row: SignupRow; team: Brief[] }) {
   if (row.outcome !== 'open' || choices.length === 0) return null;
   return (
     <div className="tl-inline">
-      <select aria-label={`Move ${row.name} to`} value={agent} onChange={(e) => setAgent(e.target.value)}>
+      <SearchSelect aria-label={`Move ${row.name} to`} value={agent} onChange={(e) => setAgent(e.target.value)}>
         <option value="">{row.assignedTo ? 'Move to…' : 'Give to…'}</option>
         {choices.map((m) => (
           <option key={m.id} value={m.id}>
             {m.name}
           </option>
         ))}
-      </select>
+      </SearchSelect>
       <Button size="compact" variant="primary" onClick={() => move.mutate()} disabled={!agent} loading={move.isPending}>
         {row.assignedTo ? 'Move' : 'Give'}
       </Button>

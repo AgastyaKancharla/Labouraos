@@ -162,6 +162,10 @@ export class DeskBoardService {
         code: s.code,
         name: s.name,
         area: s.locality,
+        trades: s.trades.map((t) => t.trade),
+        experienceYears: experienceYears(s.trades),
+        languages: s.languages.filter((l) => l.speaks).map((l) => l.language),
+        gender: s.gender,
         travelKm: s.travelDistanceKm,
         minSalaryPaise: s.minSalary,
         maxSalaryPaise: s.maxSalary,
@@ -197,6 +201,12 @@ export class DeskBoardService {
   }
 }
 
+/** The most years recorded in any of their kinds of work; null = not recorded. */
+export function experienceYears(trades: ReadonlyArray<{ yearsExperience?: number | null }>): number | null {
+  const years = trades.flatMap((t) => (typeof t.yearsExperience === 'number' ? [t.yearsExperience] : []));
+  return years.length ? Math.max(...years) : null;
+}
+
 /**
  * What a call to this person can be, by the rule in CallService.place: 'done' = a job call; 'not_done' = a general call,
  * which becomes the call that explains consent; 'withdrawn' = the recording question was answered and it is not given.
@@ -219,6 +229,7 @@ export function fitView(f: BoardFit) {
     vacancyCode: f.vacancy.code,
     tradeKey: f.tradeKey,
     trade: f.vacancy.tradeSkill,
+    roleTitle: f.vacancy.roleTitle,
     business: { id: f.vacancy.business.id, code: f.vacancy.business.code, name: f.vacancy.business.name },
     area: f.vacancy.locality ?? f.vacancy.business.locality,
     salaryMinPaise: f.vacancy.salaryMinPaise,

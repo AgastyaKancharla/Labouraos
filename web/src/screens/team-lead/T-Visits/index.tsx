@@ -16,6 +16,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../../ceo/_kit/actions';
 import { humanize } from '../../ceo/_kit/kit';
 import { firstName, useTeam, type Brief } from '../_kit/api';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** Visit proof — design T-Visits.dc.html, on the merged field-visit proof and its review flags. Photos only through short-lived private links. */
 interface Assignment {
@@ -233,14 +234,14 @@ function Assign({ assignment, agents }: { assignment: Assignment; agents: Brief[
   });
   return (
     <div className="tl-inline">
-      <select aria-label={`Assign ${assignment.business.name} to`} value={agent} onChange={(e) => setPicked(e.target.value)}>
+      <SearchSelect aria-label={`Assign ${assignment.business.name} to`} value={agent} onChange={(e) => setPicked(e.target.value)}>
         <option value="">Assign to…</option>
         {agents.map((a) => (
           <option key={a.id} value={a.id}>
             {a.name}
           </option>
         ))}
-      </select>
+      </SearchSelect>
       <Button size="compact" variant="primary" onClick={() => assign.mutate()} disabled={!agent} loading={assign.isPending}>
         Assign
       </Button>
@@ -427,14 +428,14 @@ function HandOver({ agent, agents }: { agent: OpenAssignments['agents'][number];
         <div className="tl-form">
           <label>
             To
-            <select aria-label="Hand over to" value={to} onChange={(e) => setTo(e.target.value)}>
+            <SearchSelect aria-label="Hand over to" value={to} onChange={(e) => setTo(e.target.value)}>
               <option value="">Spread across the team (fewest open items first)</option>
               {others.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.onLeaveToday ? `${g.name} (on leave today)` : g.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label>
             Last day away

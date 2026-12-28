@@ -17,6 +17,7 @@ import { ResendResultLink } from '../../../components/ResendResultLink';
 import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
 import { salaryRange, time12 } from './format';
 import { ActivityTimeline, type ActivityEvent } from '../../../components/ActivityTimeline';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 function initials(name: string): string {
   return name
@@ -236,10 +237,10 @@ function ShopCheck({ interviewId }: { interviewId: string }) {
   return (
     <span className="ca-shop-check" style={{ marginLeft: 8, display: 'inline-grid', gap: 6 }} data-testid="shop-check">
       <strong>{t('ca.shop.question')}</strong>
-      <select aria-label={t('ca.shop.heardOn')} value={channel} onChange={(e) => setChannel(e.target.value as 'call' | 'whatsapp')}>
+      <SearchSelect aria-label={t('ca.shop.heardOn')} value={channel} onChange={(e) => setChannel(e.target.value as 'call' | 'whatsapp')}>
         <option value="call">{t('ca.shop.onCall')}</option>
         <option value="whatsapp">{t('ca.shop.onWhatsApp')}</option>
-      </select>
+      </SearchSelect>
       <input aria-label={t('ca.shop.note')} placeholder={t('ca.shop.note')} value={note} onChange={(e) => setNote(e.target.value)} />
       <span>
         <button type="button" className="btn bg" disabled={state === 'busy'} onClick={() => void send('yes')}>{t('ca.shop.yes')}</button>{' '}

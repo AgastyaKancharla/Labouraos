@@ -76,4 +76,20 @@ describe('Manual link (owner, 28 Dec 2026)', () => {
     await screen.findByTestId('business-profile');
     expect(screen.getAllByRole('button', { name: '🔗 Link a job seeker' }).length).toBeGreaterThan(0);
   });
+
+  it('tab 2: the business header and each person card have the button; a card knows both sides', async () => {
+    const api = mockApi({ ...deskRoutes, ...routes });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    await userEvent.click(await screen.findByRole('tab', { name: '2 · Call owners · by business' }));
+    const header = await screen.findByRole('region', { name: 'Business details' });
+    expect(within(header).getAllByRole('button', { name: '🔗 Link' }).length).toBeGreaterThan(0);
+    const card = await screen.findByRole('article', { name: 'NASEEMA' });
+    await userEvent.click(within(card).getByRole('button', { name: '🔗 Link' }));
+    const dialog = await screen.findByRole('dialog', { name: /^Link NASEEMA to / });
+    expect(within(dialog).queryByRole('searchbox')).not.toBeInTheDocument();
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Link · both said yes' }));
+    await waitFor(() => expect(api.calls('POST /matchmaking/manual-link').length).toBe(1));
+    expect(api.calls('POST /matchmaking/manual-link')[0]!.body).toMatchObject({ jobSeekerId: 'js79', vacancyId: expect.any(String) });
+  });
 });

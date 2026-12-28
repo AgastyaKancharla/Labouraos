@@ -6,6 +6,7 @@ import type { MessageKey } from '../../../../i18n/en';
 import { api } from '../../../../lib/api/client';
 import { isApiError } from '../../../../lib/api/errors';
 import { StepCell, type StepTone } from './StepRow';
+import { SearchSelect } from '../../../../components/fields/SearchSelect';
 
 export interface TrackerCell {
   tone: StepTone;
@@ -69,13 +70,13 @@ export function LinkActions({ row, onDone }: { row: TrackerRow; onDone: () => vo
   return (
     <>
       {row.toNumbers.length > 1 && (
-        <select className="in" aria-label={`${row.name} goes to`} value={to} onChange={(e) => setPicked(e.target.value)}>
+        <SearchSelect className="in" aria-label={`${row.name} goes to`} value={to} onChange={(e) => setPicked(e.target.value)}>
           {row.toNumbers.map((n) => (
             <option key={n.key} value={n.key}>
               {n.label} …{n.last4}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       )}
       <div className="row-btns">
         <button type="button" className={`b${row.button === 'resend' ? '' : ' pr'}`} disabled={!row.canSend || busy !== null} onClick={() => void run('send')}>

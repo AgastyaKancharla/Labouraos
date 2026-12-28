@@ -6,6 +6,7 @@ import type { MessageKey } from '../../../i18n/en';
 import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useOutcomeOptions, type OutcomePayload } from './api';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** The next 12 months after this one (IST), as { value: 'YYYY-MM', label: 'February 2027' }. */
 export function futureMonths(now: Date): Array<{ value: string; label: string }> {
@@ -116,12 +117,12 @@ export function OutcomePicker({
         <>
           <div className="fld">
             <label htmlFor="co-month">{t('co.month')}</label>
-            <select id="co-month" value={month} onChange={(e) => setMonth(e.target.value)}>
+            <SearchSelect id="co-month" value={month} onChange={(e) => setMonth(e.target.value)}>
               <option value="">{t('co.pickMonth')}</option>
               {futureMonths(now).map((m) => (
                 <option key={m.value} value={m.value}>{m.label}</option>
               ))}
-            </select>
+            </SearchSelect>
           </div>
           <div className="fld">
             <label htmlFor="co-future-reason">{t('co.futureReason')}</label>

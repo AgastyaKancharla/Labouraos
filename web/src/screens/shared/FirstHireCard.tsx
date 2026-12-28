@@ -11,6 +11,7 @@ import { formatDateIST } from '../../lib/format/date';
 import { formatINR } from '../../lib/format/money';
 import { useFeePlanAtSelection } from '../../lib/api/serverFeatures';
 import { useBusinessJourney } from './BusinessJourneyCard';
+import { SearchSelect } from '../../components/fields/SearchSelect';
 
 /** The three plans the agent picks (owner, 20 Dec 2026): ₹499 · 15% with ₹499 now · 15% at selection (nothing now). */
 export type FirstHirePlan = 'starter' | 'guarantee' | 'full_at_selection';
@@ -224,13 +225,13 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
             onChange={(e) => setNote(e.target.value)}
             aria-label="How the ₹499 was paid"
           />
-          <select className="input" style={{ flex: '0 1 200px' }} value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Paid by">
+          <SearchSelect className="input" style={{ flex: '0 1 200px' }} value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Paid by">
             <option value="">Paid by…</option>
             <option value="cash">Cash</option>
             <option value="upi_direct">UPI to the company account</option>
             <option value="bank_transfer">Bank transfer</option>
             <option value="other">Other</option>
-          </select>
+          </SearchSelect>
           <Button size="compact" disabled={busy || note.trim().length < 3 || !method} loading={outside.isPending} onClick={() => outside.mutate()}>
             Record ₹499 paid outside
           </Button>
