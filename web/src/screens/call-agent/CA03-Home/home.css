@@ -1,0 +1,23 @@
+/* Call agent Home, owner-locked design of 28 Dec 2026. */
+.lb-h-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+.lb-h-act { display: flex; gap: 12px; align-items: center; border-radius: 18px; padding: 16px 18px; text-decoration: none; color: var(--ink); background: #fff; border: 1px solid #e3e9f3; box-shadow: 0 8px 24px rgba(15, 29, 58, 0.06); }
+.lb-h-act--big { background: linear-gradient(135deg, #0b4fbf, #2f6fe0); color: #fff; border: none; }
+.lb-h-act__icon { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; flex: none; background: #eef4ff; }
+.lb-h-act--big .lb-h-act__icon { background: rgba(255, 255, 255, 0.18); }
+.lb-h-act__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; }
+.lb-h-act__text b { font-size: 17px; }
+.lb-h-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.lb-h-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 800px) { .lb-h-grid { grid-template-columns: minmax(0, 1fr); } }
+.lb-h-box { background: #fff; border: 2px solid; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; height: 470px; min-width: 0; }
+.lb-h-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.lb-h-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid #eef2f8; border-radius: 10px; padding: 9px 10px; font-size: 13px; }
+.lb-h-row > :first-child { min-width: 0; }
+.lb-h-row a { color: var(--ink); }
+.lb-h-btns { display: flex; gap: 6px; align-items: flex-start; justify-content: flex-end; flex-wrap: wrap; flex: none; }
+.lb-h-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .lb-h-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lb-h-tile-box { background: #fff; border: 1px solid #e3e9f3; border-radius: 14px; padding: 12px; }
+.lb-h-tile-box .v { font-size: 26px; font-weight: 900; color: var(--ink); }
+.lb-h-bar { height: 7px; border-radius: 99px; background: #eef2f8; overflow: hidden; margin-top: 6px; }
+.lb-h-bar i { display: block; height: 100%; border-radius: 99px; }

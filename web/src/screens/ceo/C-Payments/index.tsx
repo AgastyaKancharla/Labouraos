@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
-import { MONEY_COUNTS } from '../../../i18n/tileWords';
+import { BANK_WORDS, MONEY_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatDateTimeIST } from '../../../lib/format/date';
@@ -56,8 +56,25 @@ interface Summary {
   unmatchedCredits: number;
   /** Rupees of the unmatched credits (27 Dec 2026); older APIs leave it out. */
   unmatchedPaise?: number;
+  /** 28 Dec 2026: the part of it probably received already (paid outside), and the bank total. */
+  probablyCountedPaise?: number;
+  probablyCountedCount?: number;
+  linkedPaise?: number;
+  bankTotalPaise?: number;
   amountMismatches: number;
   duplicatesToRefund: number;
+}
+
+function bankDetail(s: Summary): string {
+  const count = s.unmatchedCredits - (s.probablyCountedCount ?? 0);
+  const counted = s.probablyCountedPaise ?? 0;
+  return [
+    `${count} bank credit${count === 1 ? '' : 's'} not linked to a person or business.`,
+    counted > 0 ? BANK_WORDS.probably(formatINR(counted)) : null,
+    s.bankTotalPaise !== undefined ? BANK_WORDS.split(formatINR(s.bankTotalPaise), formatINR(s.linkedPaise ?? 0), formatINR(counted), formatINR((s.unmatchedPaise ?? 0) - counted)) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 const MATCH: Record<string, string> = { bank_feed: 'Matched automatically', gateway: 'Card · gateway', finance_manual: 'Matched by Finance', recorded_outside: 'Paid outside the app · recorded' };
@@ -131,7 +148,7 @@ export default function PaymentsIn() {
         <StatTile label="Received incl. GST" value={s ? formatINRCompact(s.receivedInclGstPaise) : '—'} tone="gold" loading={loading} counts={MONEY_COUNTS.received} />
         <StatTile label="Matched to a record" value={s?.matched ?? '—'} tone="good" loading={loading} counts={MONEY_COUNTS.matched} />
         {/* 27 Dec 2026: count and rupees, all days (the same figure Home and Finance's Money today show). */}
-        <StatTile label="Bank money not linked yet" value={s ? formatINR(s.unmatchedPaise ?? 0) : '—'} tone="orange" loading={loading} detail={s ? `${s.unmatchedCredits} bank credit${s.unmatchedCredits === 1 ? '' : 's'} not linked to a person or business` : undefined} counts={MONEY_COUNTS.bankNotLinked} />
+        <StatTile label="Bank money not linked yet" value={s ? formatINR((s.unmatchedPaise ?? 0) - (s.probablyCountedPaise ?? 0)) : '—'} tone="orange" loading={loading} detail={s ? bankDetail(s) : undefined} counts={MONEY_COUNTS.bankNotLinked} />
         <StatTile label="Amount mismatch" value={s?.amountMismatches ?? '—'} tone="red" loading={loading} counts={MONEY_COUNTS.amountMismatch} />
         <StatTile label="Duplicate to refund" value={s?.duplicatesToRefund ?? '—'} tone="royal" loading={loading} to={to('C-Payments-Out')} counts={MONEY_COUNTS.duplicate} />
       </StatGrid>

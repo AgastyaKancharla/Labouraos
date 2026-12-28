@@ -276,7 +276,7 @@ describe('Phase 9 Task 7: Status History', () => {
       expect(historyRes.body).toHaveLength(3);
       expect(historyRes.body[2].fromStatus).toBe('active');
       expect(historyRes.body[2].toStatus).toBe('deactivated');
-      expect(historyRes.body[2].reason).toBe('hit_limit_reached');
+      expect(historyRes.body[2].reason).toBe('forfeited_three_hits');
 
       // 4. Reactivate via reactivation payment
       const reactivateRes = await request(app.getHttpServer())

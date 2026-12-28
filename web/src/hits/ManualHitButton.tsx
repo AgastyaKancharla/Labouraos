@@ -10,10 +10,9 @@ import type { MessageKey } from '../i18n/en';
 import { api } from '../lib/api/client';
 import { ApiError } from '../lib/api/errors';
 import { formatDateTimeIST } from '../lib/format/date';
-import { useRuntimeSwitches } from '../screens/shared/useRuntimeSwitches';
 
-/** Owner, 26 Dec 2026: the three reasons staff can give for a hand-made hit. */
-export const MANUAL_HIT_REASONS = ['no_pickup', 'offer_declined', 'interview_no_show'] as const;
+/** Owner, 26 and 28 Dec 2026: the four reasons staff can give for a hand-made hit. */
+export const MANUAL_HIT_REASONS = ['no_pickup', 'offer_declined', 'offer_no_reply', 'interview_no_show'] as const;
 export type ManualHitReason = (typeof MANUAL_HIT_REASONS)[number];
 export const MANUAL_HIT_NOTE_MIN = 5;
 /** Roles that may press it (the server checks the same list). */
@@ -49,7 +48,6 @@ export function ManualHitButton({ jobSeekerId, code }: { jobSeekerId: string; co
   const toast = useToast();
   const qc = useQueryClient();
   const { session } = useAuth();
-  const { automaticHits } = useRuntimeSwitches();
   const role = session?.staff.role;
   const staffId = session?.staff.id;
   const allowed = Boolean(role && (MANUAL_HIT_ROLES as readonly string[]).includes(role));
@@ -166,7 +164,7 @@ export function ManualHitButton({ jobSeekerId, code }: { jobSeekerId: string; co
           <textarea id="manual-hit-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} required />
         </div>
         <p className="warn" role="status" data-testid="manual-hit-confirm">
-          {automaticHits ? t('hit.manual.confirmOn', { code: code ?? '' }) : `${t('hit.manual.confirm', { code: code ?? '' })} ${t('hit.manual.confirmPaused')}`}
+          {t('hit.manual.confirmOn', { code: code ?? '' })}
         </p>
       </Modal>
 

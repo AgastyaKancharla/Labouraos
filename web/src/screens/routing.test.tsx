@@ -212,27 +212,17 @@ describe('routes and guards', () => {
     expect(await screen.findByRole('heading', { name: 'Team & access' })).toBeInTheDocument();
   });
 
-  it('Vacancies is one page with two tabs, To fill now and Every vacancy (register); the old Open vacancies address still opens it (owner, 20 Dec 2026)', async () => {
+  it('the CEO\'s one Vacancies item opens the new page, with no tabs; the old Open vacancies address still opens it (28 Dec 2026)', async () => {
     signInAs('ceo');
-    const board = { now: '2026-12-20T06:00:00Z', lane: null, total: 0, offset: 0, limit: 50, rows: [], filters: { trades: [], areas: [] }, applied: { trade: null, area: null, q: null, ready: false } };
-    mockApi({
-      'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [],
-      'GET /call-work/vacancies': board,
-      'GET /ceo/vacancies': { page: 1, pageSize: 25, total: 0, rows: [], facets: { trades: [], areas: [] }, summary: null },
-    });
+    mockApi({ 'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [] });
     renderAt('/ceo/open-vacancies');
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    // One sidebar item, lit on both tabs.
     expect(within(nav).queryByRole('link', { name: /Open vacancies/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Vacancies', level: 1 })).toBeInTheDocument();
     const item = within(nav).getByRole('link', { name: /^Vacancies/ });
     expect(item).toHaveAttribute('href', '/ceo/vacancies/open');
-    const tabs = await screen.findByRole('navigation', { name: 'Vacancies' });
     expect(item).toHaveClass('active');
-    expect(within(tabs).getByRole('link', { name: 'To fill now' })).toHaveClass('on');
-    await userEvent.click(within(tabs).getByRole('link', { name: 'Every vacancy (register)' }));
-    expect(await screen.findByText(/Every job, how long it has been open/)).toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Vacancies' })).getByRole('link', { name: 'Every vacancy (register)' })).toHaveClass('on');
-    expect(within(nav).getByRole('link', { name: /^Vacancies/ })).toHaveClass('active');
+    expect(screen.queryByRole('navigation', { name: 'Vacancies' })).toBeNull();
   });
 
   it('the Manager gets the Open now tab too (owner, 20 Dec 2026)', async () => {
