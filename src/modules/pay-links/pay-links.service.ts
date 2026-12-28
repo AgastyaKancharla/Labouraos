@@ -12,6 +12,9 @@ import { BusinessJourneyService } from '../business-journey/business-journey.ser
 import { ConsentClock } from '../consent/consent-clock';
 import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 import { ownNumbers, OwnNumberSubject } from './own-number';
+import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
+import { FIRST_HIRE_PAYMENT_TYPE } from '../first-hire/first-hire.rules';
+import { LinkProgress, messageSentAt, newest, openedOf, paymentLinkFacts, progressOf, publicLinksOf, seenOf } from './link-progress';
 
 /**
  * Owner, 28 Dec 2026: one button per link. This is the single rule for which buttons a job seeker's or a business's record
@@ -79,6 +82,39 @@ export class PayLinksService {
       full: { ...button(!paid, payBlocked, numbers), ...money(policy.activationFeePaise) },
       balance: { ...button(balanceState.balanceDue, blocked, numbers), ...money(policy.activationFeePaise - policy.firstPaymentPaise) },
       otherPayer: button(!paid, otherPayerReason, payerNumbers),
+      progress: await this.jobSeekerProgress(seeker.id, { registered, paid, consented: REQUIRED_CONSENTS.every((purpose) => given.has(purpose)), fullFeePaise: policy.activationFeePaise }),
+    };
+  }
+
+  private async jobSeekerProgress(id: string, at: { registered: boolean; paid: boolean; consented: boolean; fullFeePaise: number }) {
+    const [payments, links, consentSent, firstSent, fullSent] = await Promise.all([
+      this.prisma.payment.findMany({
+        where: { jobSeekerId: id, type: { in: ['activation', BALANCE_PAYMENT_TYPE] } },
+        select: { id: true, code: true, type: true, status: true, expectedAmountPaise: true, amount: true },
+      }),
+      publicLinksOf(this.prisma, 'registration', 'job_seeker', id),
+      messageSentAt(this.prisma, 'job_seeker', id, ['consent_link', 'js_consent_link']),
+      messageSentAt(this.prisma, 'job_seeker', id, ['js_pay_first', 'first_payment_link']),
+      messageSentAt(this.prisma, 'job_seeker', id, ['js_pay_full']),
+    ]);
+    const facts = await paymentLinkFacts(this.prisma, payments);
+    const activation = payments.filter((p) => p.type === 'activation');
+    const isFull = (p: (typeof payments)[number]) => (p.expectedAmountPaise ?? p.amount) >= at.fullFeePaise;
+    const linksOf = (kind: 'first' | 'full') => links.filter((l) => {
+      const m = l.metadata as { payKind?: string; issuedTo?: string } | null;
+      return m?.payKind === kind && m.issuedTo === 'payment_link';
+    });
+    const now = this.clock.now();
+    const first = facts(activation.filter((p) => !isFull(p)));
+    const full = facts(activation.filter(isFull));
+    const balance = facts(payments.filter((p) => p.type === BALANCE_PAYMENT_TYPE));
+    return {
+      // Any registration link they opened shows them the consent page first.
+      consent: progressOf(now, consentSent, openedOf(links), seenOf(links), at.consented),
+      first: progressOf(now, newest([firstSent, first.sentAt]), newest([openedOf(linksOf('first')), first.openedAt]), newest([seenOf(linksOf('first')), first.openedAt]), first.paid, at.registered),
+      // Paid with no request row to say which (recorded by hand): the full fee's button carries the tick.
+      full: progressOf(now, newest([fullSent, full.sentAt]), newest([openedOf(linksOf('full')), full.openedAt]), newest([seenOf(linksOf('full')), full.openedAt]), full.paid || (at.paid && !first.paid), at.registered),
+      balance: progressOf(now, balance.sentAt, balance.openedAt, null, balance.paid),
     };
   }
 
@@ -97,6 +133,7 @@ export class PayLinksService {
       }),
       this.firstHire.assertMaySend(business.id, actor).then(() => false, () => true),
     ]);
+    const progress = await this.businessProgress(business.id, status.agreementSigned || journey.steps.some((s) => s.key === 'sign' && s.done), Boolean(status.paid));
     const manager = actor.role === 'manager';
     const money = (amountPaise: number) => (manager ? {} : { amountPaise });
     const firstHireDue = status.required && status.upfrontDue && !status.paid && status.agreementSigned;
@@ -106,6 +143,7 @@ export class PayLinksService {
     // The roles of POST /placements/:id/guarantee-upgrade.
     const mayUpgrade = ['call_agent', 'field_agent', 'team_lead', 'ceo'].includes(actor.role);
     return {
+      progress,
       agreement: button(journey.canResend, blocked, numbers),
       firstHire: {
         ...button(firstHireDue, firstHireReason, numbers),
@@ -128,6 +166,32 @@ export class PayLinksService {
           ...(upgrade.upgradeDuePaise === null ? {} : money(upgrade.upgradeDuePaise)),
         }
         : null,
+    };
+  }
+
+  private async businessProgress(id: string, signed: boolean, firstHirePaid: boolean) {
+    const [payments, links, agreementSent] = await Promise.all([
+      this.prisma.payment.findMany({
+        where: { OR: [{ businessId: id, type: FIRST_HIRE_PAYMENT_TYPE }, { type: { in: ['placement_fee', 'replacement_upgrade', GUARANTEE_UPGRADE_PAYMENT_TYPE] }, placement: { businessId: id } }] },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, code: true, type: true, status: true, expectedAmountPaise: true, amount: true, placement: { select: { id: true, code: true } } },
+      }),
+      publicLinksOf(this.prisma, 'business_agreement', 'business', id),
+      messageSentAt(this.prisma, 'business', id, ['agreement_link']),
+    ]);
+    const facts = await paymentLinkFacts(this.prisma, payments);
+    const of = (some: typeof payments, paid = false): LinkProgress => {
+      const f = facts(some);
+      return progressOf(this.clock.now(), f.sentAt, f.openedAt, null, paid || f.paid);
+    };
+    const firstHire = payments.filter((p) => p.type === FIRST_HIRE_PAYMENT_TYPE);
+    const placements = new Map(payments.flatMap((p) => (p.type !== GUARANTEE_UPGRADE_PAYMENT_TYPE && p.type !== FIRST_HIRE_PAYMENT_TYPE && p.placement ? [[p.placement.id, p.placement.code] as const] : [])));
+    const upgrade = payments.filter((p) => p.type === GUARANTEE_UPGRADE_PAYMENT_TYPE);
+    return {
+      agreement: progressOf(this.clock.now(), agreementSent, openedOf(links), seenOf(links), signed),
+      firstHire: of(firstHire, firstHirePaid),
+      atSelection: [...placements].map(([placementId, code]) => ({ placementId, code, ...of(payments.filter((p) => p.type !== GUARANTEE_UPGRADE_PAYMENT_TYPE && p.placement?.id === placementId)) })),
+      guaranteeUpgrade: of(upgrade),
     };
   }
 

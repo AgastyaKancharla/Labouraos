@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SendChannel } from '../../../components/SendLinkButtons';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
-import { ChatLinkRow, PayLinkRow, usePayLinkLabel, type PayLinkButtonData } from './PayLinkRow';
+import { ChatLinkRow, PayLinkRow, useLinkDots, usePayLinkLabel, type PayLinkButtonData } from './PayLinkRow';
+import { LinkDots, type LinkProgress } from './LinkDots';
 import { ToNumberPicker } from './ToNumberPicker';
 
 export type JobSeekerLink = 'consent' | 'first' | 'full' | 'balance';
@@ -14,7 +15,11 @@ export interface JobSeekerPayLinksData {
   full: PayLinkButtonData;
   balance: PayLinkButtonData;
   otherPayer: PayLinkButtonData;
+  progress?: Record<JobSeekerLink, LinkProgress>;
 }
+
+const TITLE: Record<JobSeekerLink, string> = { consent: 'Registration link', first: 'First payment link', full: 'Full payment link', balance: 'Balance link' };
+const lastStepOf = (link: JobSeekerLink) => (link === 'consent' ? 'Consent' : 'Paid') as 'Consent' | 'Paid';
 
 /** The kind each button asks the server for. */
 const KIND = { consent: 'registration', first: 'first_payment', full: 'full_payment', balance: 'balance' } as const;
@@ -39,20 +44,30 @@ export function JobSeekerPayLinks({ jobSeekerId, only, fallback, chat, onSent }:
   const t = useT();
   const label = usePayLinkLabel();
   const queryClient = useQueryClient();
+  const dots = useLinkDots();
   const [picked, setPicked] = useState<Partial<Record<JobSeekerLink, string>>>({});
   const links = useQuery({
     queryKey: jobSeekerPayLinksKey(jobSeekerId),
     queryFn: () => api.get<JobSeekerPayLinksData>(`/job-seekers/${encodeURIComponent(jobSeekerId)}/pay-links`),
     enabled: Boolean(jobSeekerId),
     retry: false,
+    // The dots move while the person works through the link.
+    refetchInterval: dots ? 5000 : false,
   });
   if (links.isLoading) return null;
   if (!links.data) return <>{fallback}</>;
   const data = links.data;
   const rows = ORDER.filter((link) => (!only || only.includes(link)) && data[link]?.show);
+  // A finished step's button goes; its dots (the green ticks) stay.
+  const finished = dots && !chat
+    ? ORDER.filter((link) => (!only || only.includes(link)) && !data[link]?.show).flatMap((link) => {
+        const p = data.progress?.[link];
+        return p && (p.done || p.sentAt || p.openedAt) ? [<LinkDots key={link} title={TITLE[link]} progress={p} last={lastStepOf(link)} testId={`dots-pay-link-${link}`} />] : [];
+      })
+    : [];
   if (rows.length === 0) {
-    if (only) return <>{fallback}</>;
-    return <p className="sub" data-testid="profile-links-done">{t('reg.links.done')}</p>;
+    if (only) return <>{finished}{fallback}</>;
+    return <>{finished}<p className="sub" data-testid="profile-links-done">{t('reg.links.done')}</p></>;
   }
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: jobSeekerPayLinksKey(jobSeekerId) });
@@ -71,6 +86,7 @@ export function JobSeekerPayLinks({ jobSeekerId, only, fallback, chat, onSent }:
       : { path: '/consent/links/copy', body: { jobSeekerId, kind: link === 'full' ? 'payment' : KIND[link] } };
   return (
     <div className="reg-links" data-testid="pay-links">
+      {finished}
       {rows.map((link) => {
         const button = data[link];
         const words = label(`pl.${link}`, button.amountPaise);
@@ -82,6 +98,8 @@ export function JobSeekerPayLinks({ jobSeekerId, only, fallback, chat, onSent }:
           <PayLinkRow
             key={link}
             testId={`pay-link-${link}`}
+            progress={data.progress?.[link]}
+            lastStep={lastStepOf(link)}
             label={words}
             data={button}
             memoryKey={`pay-link:${link}:${jobSeekerId}:${to ?? ''}`}

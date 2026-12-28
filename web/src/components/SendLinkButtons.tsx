@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/en';
 import { isApiError } from '../lib/api/errors';
+import { formatTimeIST } from '../lib/format/date';
 import { WhenSmsCodes } from '../lib/api/serverFeatures';
 import { Button } from './Button';
 
@@ -83,6 +84,7 @@ export function SendLinkButtons({
   label,
   testId,
   memoryKey,
+  sentTimes,
 }: {
   /** Calls the send route with the channel picked. */
   run: (channel: SendChannel) => Promise<unknown>;
@@ -93,6 +95,8 @@ export function SendLinkButtons({
   testId?: string;
   /** What was sent to whom ("registration:JS-00057"): keeps "Link sent" and the countdown when the card re-renders. */
   memoryKey?: string;
+  /** Call agent console (owner, 28 Dec 2026): "✓ Sent on WhatsApp 7:40 AM" on the button and "Resend from 7:41 AM" under it. */
+  sentTimes?: boolean;
 }) {
   const t = useT();
   const remembered = memoryKey ? lastSends.get(memoryKey) : undefined;
@@ -141,7 +145,9 @@ export function SendLinkButtons({
       {label && <span className="lbl">{label}</span>}
       <div className="lb-send__row">
         <Button variant={resting ? 'secondary' : 'primary'} onClick={() => void send('whatsapp')} loading={busy === 'whatsapp'} disabled={disabled || busy !== null || resting}>
-          {resting ? t('send.sentWait', { time: waitClock(left) }) : busy === 'whatsapp' ? t('send.sending') : t('send.onWhatsApp')}
+          {resting && sentTimes && sentAt !== null
+            ? `✓ ${result?.key === 'send.result.sms' || result?.key === 'send.result.smsFallback' ? 'Sent by SMS' : 'Sent on WhatsApp'} ${formatTimeIST(new Date(sentAt).toISOString())}`
+            : resting ? t('send.sentWait', { time: waitClock(left) }) : busy === 'whatsapp' ? t('send.sending') : t('send.onWhatsApp')}
         </Button>
         <WhenSmsCodes>
           <button type="button" className="lb-send__sms" onClick={() => void send('sms')} disabled={disabled || busy !== null || resting} aria-busy={busy === 'sms' || undefined}>
@@ -157,7 +163,7 @@ export function SendLinkButtons({
       )}
       {resting && (
         <span className="sub lb-send__wait" data-testid="send-wait">
-          {t('send.again', { time: waitClock(left) })}
+          {sentTimes && sentAt !== null ? `Resend from ${formatTimeIST(new Date(sentAt + RESEND_WAIT_MS).toISOString())}` : t('send.again', { time: waitClock(left) })}
         </span>
       )}
       {error && (

@@ -138,4 +138,29 @@ describe('Pay links: one button per link', () => {
       else process.env.WHATSAPP_APPROVED_TEMPLATES = before;
     }
   });
+
+  it('28 Dec 2026: each button says Sent, Opened and the last step; a copy is not "sent"; an open pay page is seen', async () => {
+    const s = await seeker();
+    expect((await buttons(s.id)).progress.consent).toEqual({ sentAt: null, openedAt: null, lastSeenAt: null, done: false, here: false });
+    await request(server()).post('/consent/links/copy').set(as(agentToken)).send({ jobSeekerId: s.id, kind: 'registration' }).expect(201);
+    expect((await buttons(s.id)).progress.consent.sentAt).toBeNull();
+    await request(server()).post('/consent/links').set(as(agentToken)).send({ jobSeekerId: s.id, kind: 'registration', to: 'main' }).expect(201);
+    expect((await buttons(s.id)).progress.consent).toMatchObject({ sentAt: expect.any(String), openedAt: null, here: false });
+    await prisma.publicLink.updateMany({ where: { subjectId: s.id, purpose: 'registration' }, data: { openedAt: new Date() } });
+    expect((await buttons(s.id)).progress.consent).toMatchObject({ openedAt: expect.any(String), done: false, here: true });
+
+    // Opened long ago: the tick stays, the half dot goes.
+    const old = new Date(Date.now() - 10 * 60_000);
+    await prisma.publicLink.updateMany({ where: { subjectId: s.id, purpose: 'registration' }, data: { openedAt: old, lastSeenAt: old } });
+    expect((await buttons(s.id)).progress.consent).toMatchObject({ openedAt: expect.any(String), lastSeenAt: expect.any(String), here: false });
+
+    await request(server()).post(`/job-seekers/${s.id}/resend-payment`).set(as(agentToken)).send({ kind: 'first_payment' }).expect(201);
+    const [first] = await open(s.id);
+    expect((await buttons(s.id)).progress.first).toMatchObject({ sentAt: expect.any(String), openedAt: null });
+    const { payPageTokenFor } = await import('../payment/pay-page-token');
+    await request(server()).get(`/payments/request/${payPageTokenFor(first.id)}/summary`).expect(200);
+    await request(server()).get(`/payments/request/${payPageTokenFor(first.id)}/summary`).expect(200);
+    expect(await prisma.auditLog.count({ where: { action: 'payment.page_opened', entityCode: first.code } })).toBe(1);
+    expect((await buttons(s.id)).progress.first).toMatchObject({ openedAt: expect.any(String), done: false });
+  });
 });
