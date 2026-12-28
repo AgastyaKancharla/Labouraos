@@ -43,6 +43,8 @@ export interface WorkRow {
 export interface WorkVacancyInfo {
   id: string;
   code: string;
+  trade?: string;
+  roleTitle?: string | null;
   business: { id: string; code: string; name: string };
   area: string | null;
   openings: number;
@@ -62,6 +64,7 @@ export interface PersonFit {
   vacancyCode: string;
   tradeKey: string;
   trade: string;
+  roleTitle?: string | null;
   business: { id: string; code: string; name: string };
   area: string | null;
   salaryMinPaise: number | null;
@@ -108,6 +111,8 @@ export interface DeskPerson {
   id: string;
   code: string;
   name: string;
+  /** The kinds of work he does, as recorded. */
+  trades?: string[];
   area: string | null;
   travelKm: number | null;
   minSalaryPaise: number;
@@ -153,7 +158,7 @@ export interface BusinessRow {
 
 export interface WaitingPerson {
   matchInterestId: string;
-  jobSeeker: { id: string; code: string; name: string; area: string | null; minSalaryPaise: number; maxSalaryPaise: number; salaryPeriod: string | null; paid99: boolean };
+  jobSeeker: { id: string; code: string; name: string; area: string | null; minSalaryPaise: number; maxSalaryPaise: number; salaryPeriod: string | null; paid99: boolean; trades?: string[] };
   saidYesAt: string | null;
   ownerSaidYesAt: string | null;
   acceptsSalaryPaise: number | null;

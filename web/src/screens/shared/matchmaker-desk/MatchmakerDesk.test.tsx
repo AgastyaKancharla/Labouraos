@@ -32,6 +32,8 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     expect(c).toHaveTextContent('wants ₹17,000–₹18,000');
     // Every job that fits is on the card, the far, weak one too (owner, 28 Dec 2026): no "+N more".
     expect(within(c).getByRole('list', { name: 'Jobs that fit' })).toHaveTextContent('Royal classic');
+    // Each job says what it is, so two vacancies of one business read differently.
+    expect(within(c).getByRole('list', { name: 'Jobs that fit' })).toHaveTextContent('The Food Cart · Cook');
     expect(within(c).queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
     expect(within(c).getByRole('button', { name: '☎ Call' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Handled by: everyone' })).not.toBeInTheDocument();
@@ -61,7 +63,7 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
   });
 
   it('tab 2 lists who fits and was not asked yet, all at once, and calls them from there', async () => {
-    const many = Array.from({ length: 14 }, (_, n) => person({ id: `p${n}`, code: `JS-${n}`, name: `Person ${String(n).padStart(2, '0')}` }));
+    const many = Array.from({ length: 14 }, (_, n) => person({ id: `p${n}`, code: `JS-${n}`, name: `Person ${String(n).padStart(2, '0')}`, trades: ['Salesman', 'Store helper'] }));
     const said = person({ id: 'yes', code: 'JS-Y', name: 'Said Already' });
     const no = person({ id: 'no', code: 'JS-N', name: 'Said No', answers: [{ matchInterestId: 'm2', vacancyId: 'v26', answer: 'no', at: '2026-12-28T06:00:00Z', by: null, ownerSaidYes: false, ownerAnswer: null, closedReason: null }] });
     const v = foodCartDesk.vacancies[0]!;
@@ -79,6 +81,7 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     expect(await screen.findByRole('heading', { name: 'Fit, not asked yet (14)' })).toBeInTheDocument();
     expect(screen.getAllByRole('article', { name: /^Person/ })).toHaveLength(14);
     expect(screen.queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Person 00' })).toHaveTextContent('Salesman, Store helper');
     expect(screen.queryByRole('article', { name: 'Said No' })).not.toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Said Already' })).not.toBeInTheDocument();
     await userEvent.click(within(screen.getByRole('article', { name: 'Person 00' })).getByRole('button', { name: '☎ Call' }));

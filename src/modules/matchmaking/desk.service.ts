@@ -205,6 +205,8 @@ export class MatchDeskService {
       vacancies: vacancies.map((v) => ({
         id: v.id,
         code: v.code,
+        trade: v.tradeSkill,
+        roleTitle: v.roleTitle,
         business: { id: v.business.id, code: v.business.code, name: v.business.name },
         area: v.locality ?? v.business.locality,
         openings: Math.max(1, v.headcount) - v.taken,
@@ -263,7 +265,7 @@ export class MatchDeskService {
       this.prisma.business.findUniqueOrThrow({ where: { id: b.id }, select: { ownerName: true } }),
       this.prisma.matchInterest.findMany({
         where: { vacancyId: { in: vacancyIds }, jobSeeker: (await deskScope(this.prisma, this.reporting, actor)).seeker },
-        include: { jobSeeker: { select: { id: true, code: true, name: true, locality: true, minSalary: true, maxSalary: true, salaryPeriod: true } } },
+        include: { jobSeeker: { select: { id: true, code: true, name: true, locality: true, minSalary: true, maxSalary: true, salaryPeriod: true, trades: { select: { trade: true } } } } },
         orderBy: { seekerSaidAt: 'asc' },
       }),
       this.prisma.interview.findMany({
@@ -275,7 +277,7 @@ export class MatchDeskService {
     const paid = await this.boards.paid99(interests.map((i) => i.jobSeekerId));
     const person = (i: (typeof interests)[number]) => ({
       matchInterestId: i.id,
-      jobSeeker: { id: i.jobSeeker.id, code: i.jobSeeker.code, name: i.jobSeeker.name, area: i.jobSeeker.locality, minSalaryPaise: i.jobSeeker.minSalary, maxSalaryPaise: i.jobSeeker.maxSalary, salaryPeriod: i.jobSeeker.salaryPeriod, paid99: paid.has(i.jobSeekerId) },
+      jobSeeker: { id: i.jobSeeker.id, code: i.jobSeeker.code, name: i.jobSeeker.name, area: i.jobSeeker.locality, minSalaryPaise: i.jobSeeker.minSalary, maxSalaryPaise: i.jobSeeker.maxSalary, salaryPeriod: i.jobSeeker.salaryPeriod, paid99: paid.has(i.jobSeekerId), trades: i.jobSeeker.trades.map((t) => t.trade) },
       saidYesAt: i.seekerSaidAt,
       ownerSaidYesAt: i.businessSaidAt,
       acceptsSalaryPaise: i.acceptsSalaryPaise,

@@ -176,6 +176,7 @@ function FitCard({ p, fit, tradeKey, businessId, twoPartFee }: { p: DeskPerson; 
     <article className={`md-card md-fit${p.call.calledToday ? ' md-card--done' : ''}`} aria-label={p.name}>
       <div className="md-head"><b>{p.name}</b><span className="sub">{p.code} · <Link to={links.seeker(p.code)}>Profile →</Link></span></div>
       <div className="md-body">
+        <Trades list={p.trades} />
         <p className="sub">🏠 {p.area ?? 'area not set'}{showPay && p.minSalaryPaise ? ` · wants ${personPay(p.minSalaryPaise, p.maxSalaryPaise)}` : ''}</p>
         <div className="md-badges">
           <span className={`md-pill md-${FIT_TAG[fit.label].tone}`}>{FIT_TAG[fit.label].text}</span>
@@ -192,11 +193,16 @@ function FitCard({ p, fit, tradeKey, businessId, twoPartFee }: { p: DeskPerson; 
   );
 }
 
+/** The job seeker's own kinds of work, under the name. */
+function Trades({ list }: { list?: string[] }) {
+  return list?.length ? <span className="md-trades">{list.join(', ')}</span> : null;
+}
+
 function PersonLine({ p }: { p: WaitingPerson }) {
   const { showPay } = useDeskRole();
   return (
     <span>
-      <b>{p.jobSeeker.name}</b> <span className="sub">{p.jobSeeker.code}{p.jobSeeker.area ? ` · 📍 ${p.jobSeeker.area}` : ''}{showPay ? ` · wants ${personPay(p.jobSeeker.minSalaryPaise, p.jobSeeker.maxSalaryPaise)}` : ''}{p.canStartOn ? ` · can start ${formatDayMonthIST(p.canStartOn)}` : ''}</span>
+      <b>{p.jobSeeker.name}</b> <Trades list={p.jobSeeker.trades} /> <span className="sub">{p.jobSeeker.code}{p.jobSeeker.area ? ` · 📍 ${p.jobSeeker.area}` : ''}{showPay ? ` · wants ${personPay(p.jobSeeker.minSalaryPaise, p.jobSeeker.maxSalaryPaise)}` : ''}{p.canStartOn ? ` · can start ${formatDayMonthIST(p.canStartOn)}` : ''}</span>
     </span>
   );
 }

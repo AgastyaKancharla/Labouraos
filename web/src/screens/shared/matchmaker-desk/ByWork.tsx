@@ -7,7 +7,7 @@ import { ManualHitButton } from '../../../hits/ManualHitButton';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useByWork, useWorkPeople } from './api';
-import { FIT_TAG, bestMatchOrder, byFit, businessBadges, distanceLine, payLine, personBadges, personPay, resultLine, vacancyPay } from './fit';
+import { FIT_TAG, bestMatchOrder, byFit, businessBadges, distanceLine, jobName, payLine, personBadges, personPay, resultLine, vacancyPay } from './fit';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { filterPeople, type Filters } from './filters';
 import { readPlace, writePlace } from './match-call';
@@ -95,6 +95,7 @@ export function VacancyBox({ v }: { v: WorkVacancyInfo }) {
   return (
     <article className="md-card md-vac" aria-label={v.business.name}>
       <b>{v.business.name}</b>
+      {jobName(v) && <b>· {jobName(v)}</b>}
       <span className="sub">📍 {v.area ?? 'area not set'} · needs {v.openings}{showPay && pay ? ` · ${pay}` : ''}</span>
       <Badges list={badges} />
       <ProfileLink to={links.business(v.business.code)} label="Business →" />
@@ -127,7 +128,7 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
           const pay = payLine(f, showPay);
           return (
             <li key={f.vacancyId}>
-              <span><b>{f.business.name}</b>{f.area ? ` · ${f.area}` : ''} <span className={`md-pill md-${FIT_TAG[f.label].tone}`}>{FIT_TAG[f.label].text}</span></span>
+              <span><b>{f.business.name}</b>{jobName(f) ? ` · ${jobName(f)}` : ''}{f.area ? ` · ${f.area}` : ''} <span className={`md-pill md-${FIT_TAG[f.label].tone}`}>{FIT_TAG[f.label].text}</span></span>
               <span><span className={`md-t-${d.tone}`}>{d.text}</span> · <span className={`md-t-${pay.tone}`}>{pay.text}</span></span>
             </li>
           );

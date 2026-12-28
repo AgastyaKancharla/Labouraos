@@ -11,7 +11,7 @@ import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { fetchCallQuestions, fetchPeople } from '../matchmaker-desk/api';
-import { distanceLine, payLine } from '../matchmaker-desk/fit';
+import { distanceLine, jobName, payLine } from '../matchmaker-desk/fit';
 import type { Answer } from '../matchmaker-desk/types';
 import './match-outcome.css';
 
@@ -39,6 +39,8 @@ export const OWNER_NO_REASONS = [
 export interface AskJob {
   vacancyId: string;
   business: string;
+  /** The vacancy's title, else its kind of work. */
+  trade?: string;
   area: string | null;
   salaryMaxPaise: number | null;
   salaryMinPaise: number | null;
@@ -66,7 +68,7 @@ export async function loadSeekerAsk(callId: string, jobSeekerId: string): Promis
     name: p?.name ?? 'this person',
     travelKm: p?.travelKm ?? null,
     paid99: p ? p.paid99 : null,
-    jobs: q.fits.map((f) => ({ vacancyId: f.vacancyId, business: f.business.name, area: f.area, salaryMinPaise: f.salaryMinPaise, salaryMaxPaise: f.salaryMaxPaise, distanceKm: f.distanceKm, withinTravel: f.withinTravel, kmOverLimit: f.kmOverLimit, payGapPaise: f.payGapPaise })),
+    jobs: q.fits.map((f) => ({ vacancyId: f.vacancyId, business: f.business.name, trade: jobName(f), area: f.area, salaryMinPaise: f.salaryMinPaise, salaryMaxPaise: f.salaryMaxPaise, distanceKm: f.distanceKm, withinTravel: f.withinTravel, kmOverLimit: f.kmOverLimit, payGapPaise: f.payGapPaise })),
   };
 }
 
@@ -81,6 +83,8 @@ interface Choice {
 }
 type Next = 'ask_owner' | 'call_back' | 'not_looking' | 'already_got_job';
 
+/** "Business · job": two vacancies of one business must read differently. */
+const jobLabel = (j: AskJob) => (j.trade ? `${j.business} · ${j.trade}` : j.business);
 const errorText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : String(e));
 
 function useSave(path: string, onSaved: () => void, setError: (s: string | null) => void) {
@@ -166,7 +170,7 @@ export function SeekerAnswersForm({ callId, ask, onSaved, footer }: { callId: st
     e.preventDefault();
     setError(null);
     for (const j of answered) {
-      const problem = choiceProblem(choices[j.vacancyId]!, j.business);
+      const problem = choiceProblem(choices[j.vacancyId]!, jobLabel(j));
       if (problem) return setError(problem);
     }
     if (chosen === 'ask_owner' && answered.length === 0) return setError('Give the answer for at least one job, or pick what happens next.');
@@ -191,10 +195,10 @@ export function SeekerAnswersForm({ callId, ask, onSaved, footer }: { callId: st
         const c = choices[j.vacancyId] ?? {};
         const pay = j.salaryMaxPaise ?? j.salaryMinPaise;
         return (
-          <div key={j.vacancyId} className="mo-job" role="group" aria-label={j.business}>
-            <b>{j.business}{j.area ? ` · ${j.area}` : ''}</b>
+          <div key={j.vacancyId} className="mo-job" role="group" aria-label={jobLabel(j)}>
+            <b>{jobLabel(j)}{j.area ? ` · ${j.area}` : ''}</b>
             <span className="sub">{distanceLine(j, ask.travelKm).text} · {payLine(j, true).text}</span>
-            <Radios name={`answer-${j.vacancyId}`} legend={`Answer for ${j.business}`} value={c.answer} options={[['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']]} onChange={(answer) => set(j.vacancyId, { answer })} />
+            <Radios name={`answer-${j.vacancyId}`} legend={`Answer for ${jobLabel(j)}`} value={c.answer} options={[['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']]} onChange={(answer) => set(j.vacancyId, { answer })} />
             {c.answer === 'yes' && (
               <>
                 {pay !== null && <Radios name={`pay-${j.vacancyId}`} legend={`OK with ${formatINR(pay)}?`} value={c.salaryOk} options={[['yes', 'Yes, OK'], ['more', 'Wants more']]} onChange={(salaryOk) => set(j.vacancyId, { salaryOk })} />}
@@ -239,8 +243,10 @@ export function SeekerAnswersForm({ callId, ask, onSaved, footer }: { callId: st
       {ask.paid99 === false && (
         <div className="mo-hint">
           <span>Say: “₹99 starts your job search and holds your interview place. ₹400 only after you get the job.”</span>
-          <SendLinkButtons label="Send ₹99 link" testId="mo-send-99" memoryKey={`first_payment:${ask.jobSeekerId}`} run={(channel) => api.post('/consent/links', { jobSeekerId: ask.jobSeekerId, channel, kind: 'first_payment' })} />
-          <CopyLinkButton copyPath="/consent/links/copy" copyBody={{ jobSeekerId: ask.jobSeekerId, kind: 'first_payment' }} testId="mo-copy-99" />
+          <div className="mo-send">
+            <SendLinkButtons label="Send ₹99 link" testId="mo-send-99" memoryKey={`first_payment:${ask.jobSeekerId}`} run={(channel) => api.post('/consent/links', { jobSeekerId: ask.jobSeekerId, channel, kind: 'first_payment' })} />
+            <CopyLinkButton copyPath="/consent/links/copy" copyBody={{ jobSeekerId: ask.jobSeekerId, kind: 'first_payment' }} testId="mo-copy-99" />
+          </div>
         </div>
       )}
       {error && <p className="vno" role="alert">{error}</p>}
