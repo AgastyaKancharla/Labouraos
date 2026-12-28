@@ -7,6 +7,7 @@ import {
   teleCmiAgentMap,
   teleCmiAgentPhone,
   teleCmiKeyMatches,
+  teleCmiLiveShape,
   teleCmiRecordingDownloadUrl,
 } from './telecmi';
 import { HttpRecordingDownloader } from '../call/recording-storage';
@@ -164,6 +165,36 @@ describe('TeleCMI calling company', () => {
         for (const junk of [{}, { type: 'event' }, { type: 5, status: {} }, { status: ['waiting'], from: {} }, { type: 'event', status: 'waiting', from: null, user: 3 }]) {
           expect(() => mapTeleCmiReport(junk as Record<string, unknown>, '7', now)).not.toThrow();
         }
+      });
+    });
+
+    describe('documented CHUB events of an incoming call to a team (doc.telecmi.com/chub/docs, read 28 Dec 2026)', () => {
+      const now = new Date(1634724629956);
+      const base = { type: 'event', app_id: 2222223, conversation_uuid: '5202a928-07c3-4d32-a1a4-d304c9275971', custom: '{"crm": "true"}' };
+      const waiting = { ...base, direction: 'inbound', status: 'waiting', cmiuuid: base.conversation_uuid, from: '440000000000', to: '440000000001', time: 1634724624830 };
+      const legB = { ...base, leg: 'b', status: 'started', direction: 'outbound', team: 'Sales_2222223', user: '204_2222223', cmiuuid: 'f4c65be7-4b4d-4d38-8aa9-4392fab50bd8', from: '440000000000', time: 1634724629956 };
+      const map = (p: Record<string, unknown>) => mapTeleCmiReport(p, '2222223', now);
+
+      it('the caller waiting, then leg B started for each agent rung', () => {
+        expect(map(waiting)).toMatchObject({ kind: 'ringing', leg: 'caller', callerPhone: '440000000000', conversationId: base.conversation_uuid });
+        for (const user of ['204_2222223', '205_2222223']) {
+          expect(map({ ...legB, user })).toEqual({ kind: 'ringing', leg: 'agent', callId: legB.cmiuuid, conversationId: base.conversation_uuid, callerPhone: null, agentId: user });
+        }
+      });
+
+      it('leg B answered / hangup, and legs of a call we placed, are not rings', () => {
+        for (const status of ['answered', 'hangup']) expect(map({ ...legB, status })).toMatchObject({ kind: 'ignored' });
+        for (const extra of [{ request_id: 'r1' }, { extra_params: { click2call: 'true' } }, { extra_params: '{"click2call":"true"}' }, { callerid: '442000000000' }, { team: undefined }, { leg: 'a' }]) {
+          expect(map({ ...legB, ...extra })).toEqual({ kind: 'ignored', reason: 'not a call report' });
+        }
+      });
+
+      it('the shape kept of an event holds no phone number and no call id', () => {
+        for (const event of [waiting, legB, { ...legB, user: '919812300001', status: '919812300001', '919812300001': 'x', k9812300001: 1 }]) {
+          const shape = JSON.stringify(teleCmiLiveShape(event, '2222223'));
+          expect(shape).not.toMatch(/\d{10}|5202a928|f4c65be7/);
+        }
+        expect(teleCmiLiveShape(legB, '2222223')).toMatchObject({ statusWord: 'started', direction: 'outbound', leg: 'b', hasTeam: true, callerPresent: true, agentField: 'user', agentId: '204_2222223', appIdMatch: true });
       });
     });
 

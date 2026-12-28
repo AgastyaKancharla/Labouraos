@@ -46,6 +46,15 @@ export class CallController {
     return this.calls.applyTeleCmiReport(key, body);
   }
 
+  /** What TeleCMI's live events looked like (no numbers, no payloads), to check on the live system what arrives. CEO only. */
+  @Get('telephony/live-event-shapes')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('ceo')
+  @Header('Cache-Control', 'no-store')
+  liveEventShapes() {
+    return this.calls.liveEventShapes();
+  }
+
   /** The browser phone's own sign-in (office staff only, only their own TeleCMI user, never cached). */
   @Get('telephony/browser-phone')
   @UseGuards(JwtAuthGuard, RbacGuard)
