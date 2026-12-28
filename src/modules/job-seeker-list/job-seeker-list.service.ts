@@ -24,12 +24,12 @@ import { ManagerRecordsService } from '../screens-manager/manager-records.servic
 import { parseSection } from '../screens-manager/record-section-scope';
 import { TeamLeadRecordsService } from '../screens-team-lead/team-lead-records.service';
 import { seekerPaymentKind } from '../list-graphs/list-graphs.rules';
-import { firstPaymentPrices } from '../pricing/first-payment-price';
 import { loadTradeResolver, TradeResolver } from '../trade/related-trades';
 import { LIVE_VACANCY_STATUSES } from '../vacancy/live-vacancy-count';
 import { csvOf } from './job-seeker-list.csv';
 import { buildFacets, buildTiles, Filters, OpenVacancy, parseFilters, parseRange, passes, Person, sortPeople, toRow, tradeLines } from './job-seeker-list.rules';
 import { ListRole, ListRow } from './job-seeker-list.types';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
 
 export interface ListViewer {
   id: string;
@@ -199,9 +199,10 @@ export class JobSeekerListService {
   }
 
   private async load(viewer: ListViewer, q: ListQueryString): Promise<Loaded> {
+    const firstPrices = await firstPaymentPrices(this.prisma);
     const now = this.clock();
     const range = parseRange(q.from, q.to);
-    const [scope, policy, resolver, firstPrices] = await Promise.all([this.scope(viewer, q.section), this.pricing.current(), loadTradeResolver(this.prisma), firstPaymentPrices(this.prisma)]);
+    const [scope, policy, resolver] = await Promise.all([this.scope(viewer, q.section), this.pricing.current(), loadTradeResolver(this.prisma)]);
     const seesBanned = viewer.role === 'ceo' || viewer.role === 'manager';
     // A banned person counts (as "Banned") only for the CEO and the Manager; everyone else never sees them.
     const who: Prisma.JobSeekerWhereInput = seesBanned
