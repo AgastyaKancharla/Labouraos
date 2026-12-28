@@ -71,13 +71,9 @@ export function vacancyErrors(form: VacancyForm, tradeName: string, belowLegal: 
   if (!form.salaryMinPaise) e.push('salaryMin');
   if (form.salaryMinPaise && form.salaryMaxPaise && form.salaryMaxPaise < form.salaryMinPaise) e.push('salaryOrder');
   if (belowLegal && !form.ownerTold) e.push('ownerTold');
-  // 20 Dec (owner): the shift is the typed Start / End (its business shift is found or added on Save), so only the times are asked.
-  if (!form.startsAt) e.push('startsAt');
-  if (!form.endsAt) e.push('endsAt');
-  if (form.startsAt && form.endsAt && form.startsAt === form.endsAt) e.push('endsAt');
-  if (!form.weeklyOff) e.push('weeklyOff');
-  // A new vacancy starts today unless the agent picks a day; the draft's own date is kept, and the server needs one to finish a draft.
-  if (isDraft && !form.startDate) e.push('startDate');
+  // Owner, 28 Dec 2026: the times are optional (the server does not need them); typed, both are needed and must differ.
+  if (!form.startsAt && form.endsAt) e.push('startsAt');
+  if (form.startsAt && (!form.endsAt || form.startsAt === form.endsAt)) e.push('endsAt');
   if (!isDraft) {
     // A walk-in needs no day (it is picked when the interview is booked); a fixed-time interview needs its day and slot.
     if (form.interviewType === 'scheduled' && !form.interviewDate) e.push('interviewDate');
@@ -85,6 +81,14 @@ export function vacancyErrors(form: VacancyForm, tradeName: string, belowLegal: 
   }
   if (form.gender && !form.genderReason.trim()) e.push('genderReason');
   return e;
+}
+
+/** Owner, 28 Dec 2026: left alone, a job is Monday to Saturday. */
+export const DEFAULT_WEEKLY_OFF = 'sunday';
+
+/** The shift goes only when its times were typed. */
+function shiftFields(form: VacancyForm) {
+  return form.startsAt && form.endsAt ? { businessShiftId: form.businessShiftId, workingHours: `${form.startsAt}–${form.endsAt}` } : {};
 }
 
 function istInstant(day: string, time: string): string {
@@ -103,9 +107,8 @@ export function vacancyBody(form: VacancyForm, tradeName: string, todayKey?: str
     ...(form.salaryMaxPaise ? { salaryMaxPaise: form.salaryMaxPaise } : {}),
     salaryPeriod: form.period,
     ownerToldMinimumWage: form.ownerTold,
-    businessShiftId: form.businessShiftId,
-    workingHours: `${form.startsAt}–${form.endsAt}`,
-    weeklyOff: form.weeklyOff,
+    ...shiftFields(form),
+    weeklyOff: form.weeklyOff || DEFAULT_WEEKLY_OFF,
     experienceRequiredYears: EXPERIENCE_NEEDED.find((x) => x.value === form.experience)?.years ?? 0,
     startDate: form.startDate || todayKey || undefined,
     extras: form.extras,
@@ -120,7 +123,7 @@ export function vacancyBody(form: VacancyForm, tradeName: string, todayKey?: str
 }
 
 /** Columns PATCH /vacancies/:id writes when a staff-needed draft is finished. */
-export function draftPatchBody(form: VacancyForm, tradeName: string) {
+export function draftPatchBody(form: VacancyForm, tradeName: string, todayKey?: string) {
   return {
     tradeSkill: tradeName,
     ...(form.roleTitle.trim() ? { roleTitle: form.roleTitle.trim() } : {}),
@@ -128,11 +131,10 @@ export function draftPatchBody(form: VacancyForm, tradeName: string) {
     salaryMinPaise: form.salaryMinPaise!,
     salaryMaxPaise: form.salaryMaxPaise ?? form.salaryMinPaise!,
     salaryPeriod: form.period,
-    businessShiftId: form.businessShiftId,
-    workingHours: `${form.startsAt}–${form.endsAt}`,
-    weeklyOff: form.weeklyOff,
+    ...shiftFields(form),
+    weeklyOff: form.weeklyOff || DEFAULT_WEEKLY_OFF,
     experienceRequiredYears: EXPERIENCE_NEEDED.find((x) => x.value === form.experience)?.years ?? 0,
-    startDate: dateKeyToIso(form.startDate),
+    startDate: dateKeyToIso(form.startDate || todayKey || ''),
     extras: form.extras,
     ...(form.gender ? { genderRequirement: form.gender, genderReason: form.genderReason.trim() } : {}),
     ...(form.description.trim() ? { description: form.description.trim() } : {}),

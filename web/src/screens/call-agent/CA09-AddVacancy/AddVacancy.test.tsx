@@ -143,6 +143,7 @@ describe('Add a vacancy (CA09)', () => {
     expect(await screen.findByText(/Annapoorna Mess · BTM · not verified yet/)).toBeInTheDocument();
     // The draft's old shift word shows until a business shift is picked; picking one fills the working hours.
     expect(await screen.findByText('Shift written earlier: day')).toBeInTheDocument();
+    await user.click(await screen.findByTestId('vacancy-more-toggle'));
     await user.click(await screen.findByRole('button', { name: morning.label }));
     expect(screen.getByLabelText(/^Starts/)).toHaveValue('07:00');
     expect(screen.getByLabelText(/^Ends/)).toHaveValue('15:00');
@@ -180,6 +181,7 @@ describe('Add a vacancy (CA09)', () => {
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, businessShiftId: '', startsAt: '', endsAt: '' }));
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
+    await user.click(await screen.findByTestId('vacancy-more-toggle'));
     await user.click(await screen.findByRole('button', { name: morning.label }));
     expect(screen.getByLabelText(/^Starts/)).toHaveValue('07:00');
     await user.click(screen.getByRole('button', { name: night.label }));
@@ -212,6 +214,7 @@ describe('Add a vacancy (CA09)', () => {
     sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, businessShiftId: '', startsAt: '', endsAt: '', salaryMinPaise: 2500000, salaryMaxPaise: 2800000 }));
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     expect(screen.queryByRole('button', { name: 'Save shift' })).not.toBeInTheDocument();
+    await user.click(await screen.findByTestId('vacancy-more-toggle'));
     await user.type(await screen.findByLabelText(/^Starts/), '22:00');
     await user.type(screen.getByLabelText(/^Ends/), '06:00');
     await user.click(screen.getByRole('button', { name: 'Save vacancy' }));
@@ -220,17 +223,39 @@ describe('Add a vacancy (CA09)', () => {
     expect(api.calls('POST /vacancies')[0].body).toMatchObject({ businessShiftId: 'sh-9', workingHours: '22:00–06:00' });
   });
 
-  it('shows only the top fields until "More details" is opened', async () => {
+  it('asks only the job; the rest is closed under "More details" and takes defaults', async () => {
     const user = userEvent.setup();
-    mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning] });
+    const api = mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning], 'POST /vacancies': { id: 'v1', code: 'VC-00071' } });
     signInAs('call_agent');
-    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...EMPTY_VACANCY, business: hotel, trade: 'Cook', salaryMinPaise: 2500000 }));
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
-    expect(await screen.findByLabelText(/^Starts/)).toBeInTheDocument();
-    for (const label of [/Weekly off/, /Openings/, /Job title/]) expect(screen.getByLabelText(label)).toBeInTheDocument();
-    for (const label of [/Experience needed/, /Start date/, /Interview type/, /Interview day/, /Interview contact/, /Job description/]) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    expect(await screen.findByLabelText(/Openings/)).toBeInTheDocument();
+    for (const label of [/^Starts/, /Weekly off/, /Job title/, /Job description/]) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save vacancy' }));
+    await waitFor(() => expect(api.calls('POST /vacancies')).toHaveLength(1));
+    const body = api.calls('POST /vacancies')[0].body as Record<string, unknown>;
+    expect(body).toMatchObject({ weeklyOff: 'sunday', interviewType: 'walk_in', headcount: 1, startDate: '2026-11-11' });
+    expect(body).not.toHaveProperty('businessShiftId');
+    expect(body).not.toHaveProperty('workingHours');
+    expect(api.calls('POST /businesses/b1/shifts')).toHaveLength(0);
+  });
+
+  it('chips save the gender, job gives and pay per day', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning], 'POST /vacancies': { id: 'v1', code: 'VC-00071' } });
+    signInAs('call_agent');
+    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, extras: [], salaryMinPaise: 100000, salaryMaxPaise: 120000 }));
+    renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
+    await user.click(await screen.findByRole('button', { name: 'Day' }));
     await user.click(screen.getByRole('button', { name: 'More details (optional)' }));
-    for (const label of [/Experience needed/, /Start date/, /Interview type/, /Interview day/, /Job description/]) expect(screen.getByLabelText(label)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Female' }));
+    await user.type(screen.getByLabelText(/Written reason/), 'Ladies hostel kitchen');
+    await user.click(screen.getByRole('button', { name: /Food/ }));
+    const tick = screen.queryByLabelText('Owner told about the legal minimum wage');
+    if (tick) await user.click(tick);
+    await user.click(screen.getByRole('button', { name: 'Save vacancy' }));
+    await waitFor(() => expect(api.calls('POST /vacancies')).toHaveLength(1));
+    expect(api.calls('POST /vacancies')[0].body).toMatchObject({ genderRequirement: 'female', genderReason: 'Ladies hostel kitchen', salaryPeriod: 'daily', extras: ['food'] });
   });
 
   it('saves with only the top fields: walk-in, no interview day, experience 0, start date today (IST)', async () => {
@@ -246,7 +271,7 @@ describe('Add a vacancy (CA09)', () => {
     expect(body).not.toHaveProperty('walkInDate');
   });
 
-  it('a fixed-time interview still needs its day and slot, and opens More details to say so', async () => {
+  it('a fixed-time interview still needs its day and slot, and says so', async () => {
     const user = userEvent.setup();
     const api = mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning] });
     signInAs('call_agent');
@@ -291,12 +316,12 @@ describe('Add a vacancy (CA09)', () => {
     signInAs('call_agent');
     sessionStorage.setItem(
       'laboura.draft.vacancy.staff-ca',
-      JSON.stringify({ ...form, salaryMinPaise: 2500000, salaryMaxPaise: 2000000, weeklyOff: '' }),
+      JSON.stringify({ ...form, salaryMinPaise: 2500000, salaryMaxPaise: 2000000, endsAt: '' }),
     );
     renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
     await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
     const summary = await screen.findByText(/^Still needed:/);
-    expect(summary.textContent).toBe('Still needed: The maximum can’t be lower than the minimum, Weekly off');
+    expect(summary.textContent).toBe('Still needed: The maximum can’t be lower than the minimum, Ends');
     expect(summary.textContent).not.toMatch(/\.\s*,/);
   });
 
