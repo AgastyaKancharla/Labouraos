@@ -495,7 +495,7 @@ describe('Phase 16 Task 5: Switch Activation and Placement Fees to UPI', () => {
       });
 
       // Invoice code assigned
-      expect(idService.generateCode).toHaveBeenCalledWith('invoice');
+      expect(idService.generateCode).toHaveBeenCalledWith('invoice', expect.anything());
       expect(prisma.placement.update).toHaveBeenCalledWith({
         where: { id: 'pl-1' },
         data: { invoiceCode: 'INV-00001' },
