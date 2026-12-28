@@ -6,7 +6,7 @@ name: Real app, store file
 on:
   push:
     branches: [build/real-app-apk]
-    paths: [store.env]
+    paths: [store.env, .github/workflows/real-app-store.yml]
 
 permissions:
   contents: read
@@ -30,10 +30,20 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - working-directory: repo/customer
         run: npm ci --include=dev --no-audit --no-fund
+      - name: Firebase's file, so that phone notifications work
+        working-directory: repo/customer
+        env: { G: '${{ secrets.GOOGLE_SERVICES_JSON }}' }
+        run: |
+          [ -n "$G" ] || { echo "The secret GOOGLE_SERVICES_JSON is not saved."; exit 1; }
+          if printf '%s' "$G" | head -c1 | grep -q '{'; then printf '%s' "$G" > google-services.json; else printf '%s' "$G" | base64 -d > google-services.json; fi
+          node -e "const j=require('./google-services.json'); if(!j.client.some(c=>c.client_info.android_client_info.package_name==='com.laboura.app')) process.exit(1)"
+          for f in .gitignore ../.gitignore .easignore ../.easignore; do [ -f "$f" ] && sed -i '/google-services/d' "$f" || true; done
       - name: Build and sign
         working-directory: repo/customer
         env: { EXPO_TOKEN: '${{ secrets.EXPO_TOKEN }}', EAS_NO_VCS: '1' }
         run: npx --yes eas-cli@latest build --local --platform android --profile production --non-interactive --output "$GITHUB_WORKSPACE/Laboura.aab"
+      - name: It must hold the notifications part
+        run: unzip -p Laboura.aab base/assets/app.config | grep -q '"androidPush":true' && unzip -p Laboura.aab base/resources.pb | grep -q google_app_id
       - run: ls -l Laboura.aab; sha256sum Laboura.aab
       - uses: actions/upload-artifact@v4
         with: { name: 'laboura-store-${{ env.APP_REF }}', path: Laboura.aab, retention-days: 5, compression-level: 0 }
