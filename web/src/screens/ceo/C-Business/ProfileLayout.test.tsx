@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import BusinessDetail from './index';
+// The page the Manager and Team Lead consoles keep; the CEO's one-page profile is tested in shared/profiles/business.
+import BusinessDetail from './LegacyBusiness';
 import { businessLinks, off } from '../../shared/PayLinks/testData';
 
 /**
