@@ -43,6 +43,9 @@ export function payLine(f: Pick<PersonFit, 'salaryMinPaise' | 'salaryMaxPaise' |
 export function gapWarnings(gap: WaitingPerson['gap'], showPay: boolean): string[] {
   if (!gap) return [];
   const out: string[] = [];
+  if (gap.distanceUnknown === 'place') out.push('distance not known — check the address on the call');
+  if (gap.distanceUnknown === 'limit') out.push('how far they travel is not known — ask on the call');
+  if (gap.payNotSet) out.push('pay not set');
   if (gap.kmOverLimit > 0) out.push(`${gap.kmOverLimit} km more than the ${gap.limitKm} km limit`);
   if (gap.payGapPaise > 0) out.push(showPay ? `pays ${formatINR(gap.payGapPaise)} less than asked` : 'pays less than asked');
   return out;

@@ -30,7 +30,7 @@ export class CandidateIntroductionController {
           <h2>${escapeHtml(card.firstName)}, ${card.age}</h2>
           <p>${escapeHtml(card.trade)}, ${card.yearsExperience} years</p>
           <p>${card.languages.map(escapeHtml).join(', ')}</p>
-          <p>${card.distanceKm} km away</p>
+          <p>${card.distanceKm === null ? 'Distance not known' : `${card.distanceKm} km away`}</p>
           <p>Expected salary: ₹${(card.expectedSalary.minPaise / 100).toLocaleString('en-IN')}–₹${(card.expectedSalary.maxPaise / 100).toLocaleString('en-IN')}</p>
           <ul>${card.matchReasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
         </article>`).join('');
