@@ -11,7 +11,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { istDayStartUtc } from '../telephony/call-agent-load';
 import { loadTradeResolver } from '../trade/related-trades';
-import { Board, CALL_BACK_DUE_STATES, DeskBoardService } from './desk-board.service';
+import { Board, CALL_BACK_DUE_STATES, DeskBoardService, experienceYears } from './desk-board.service';
 import { workLabel, bothYesGap } from './desk-fit';
 import { deskScope, DeskScope } from './desk-scope';
 import { NOT_BANNED_SEEKER, SEEKER_NOT_BANNED } from '../../common/banned/not-banned';
@@ -205,6 +205,12 @@ export class MatchDeskService {
       vacancies: vacancies.map((v) => ({
         id: v.id,
         code: v.code,
+        trade: v.tradeSkill,
+        roleTitle: v.roleTitle,
+        workingHours: v.workingHours,
+        shiftStartTime: v.shiftStartTime,
+        shiftEndTime: v.shiftEndTime,
+        weeklyOff: v.weeklyOff, extras: v.extras,
         business: { id: v.business.id, code: v.business.code, name: v.business.name },
         area: v.locality ?? v.business.locality,
         openings: Math.max(1, v.headcount) - v.taken,
@@ -260,10 +266,10 @@ export class MatchDeskService {
     const fitIds = [...new Set(vacancies.flatMap((v) => (board.byVacancy.get(v.id) ?? []).map((p) => p.seeker.id)))];
     const [signed, owner, interests, interviews, states] = await Promise.all([
       this.signed([b.id]),
-      this.prisma.business.findUniqueOrThrow({ where: { id: b.id }, select: { ownerName: true } }),
+      this.prisma.business.findUniqueOrThrow({ where: { id: b.id }, select: { ownerName: true, address: true, shopNumber: true, street: true, landmark: true, pincode: true, businessType: true, businessTypeOther: true } }),
       this.prisma.matchInterest.findMany({
         where: { vacancyId: { in: vacancyIds }, jobSeeker: (await deskScope(this.prisma, this.reporting, actor)).seeker },
-        include: { jobSeeker: { select: { id: true, code: true, name: true, locality: true, minSalary: true, maxSalary: true, salaryPeriod: true } } },
+        include: { jobSeeker: { select: { id: true, code: true, name: true, locality: true, minSalary: true, maxSalary: true, salaryPeriod: true, travelDistanceKm: true, gender: true, trades: { select: { trade: true, yearsExperience: true } }, languages: { select: { language: true, speaks: true } } } } },
         orderBy: { seekerSaidAt: 'asc' },
       }),
       this.prisma.interview.findMany({
@@ -272,10 +278,14 @@ export class MatchDeskService {
       }),
       this.boards.callStates('job_seeker', fitIds, board.now),
     ]);
-    const paid = await this.boards.paid99(interests.map((i) => i.jobSeekerId));
+    const interestIds = interests.map((i) => i.jobSeekerId);
+    const [paid, hits, lastCalls] = await Promise.all([this.boards.paid99(interestIds), this.boards.hits(interestIds), this.boards.callStates('job_seeker', interestIds, board.now)]);
     const person = (i: (typeof interests)[number]) => ({
       matchInterestId: i.id,
-      jobSeeker: { id: i.jobSeeker.id, code: i.jobSeeker.code, name: i.jobSeeker.name, area: i.jobSeeker.locality, minSalaryPaise: i.jobSeeker.minSalary, maxSalaryPaise: i.jobSeeker.maxSalary, salaryPeriod: i.jobSeeker.salaryPeriod, paid99: paid.has(i.jobSeekerId) },
+      jobSeeker: { id: i.jobSeeker.id, code: i.jobSeeker.code, name: i.jobSeeker.name, area: i.jobSeeker.locality, minSalaryPaise: i.jobSeeker.minSalary, maxSalaryPaise: i.jobSeeker.maxSalary, salaryPeriod: i.jobSeeker.salaryPeriod, paid99: paid.has(i.jobSeekerId), trades: i.jobSeeker.trades.map((t) => t.trade), travelKm: i.jobSeeker.travelDistanceKm, experienceYears: experienceYears(i.jobSeeker.trades), languages: i.jobSeeker.languages.filter((l) => l.speaks).map((l) => l.language), gender: i.jobSeeker.gender },
+      hits: hits.get(i.jobSeekerId) ?? null,
+      lastCallAt: lastCalls.get(i.jobSeekerId)?.lastAt ?? null,
+      lastCallBy: lastCalls.get(i.jobSeekerId)?.by ?? null,
       saidYesAt: i.seekerSaidAt,
       ownerSaidYesAt: i.businessSaidAt,
       acceptsSalaryPaise: i.acceptsSalaryPaise,
@@ -283,7 +293,7 @@ export class MatchDeskService {
       booked: interviews.some((x) => x.vacancyId === i.vacancyId && x.jobSeekerId === i.jobSeekerId && ['offered', 'confirmed'].includes(x.status)),
     });
     return {
-      business: { id: b.id, code: b.code, name: b.name, area: b.locality, ownerName: owner.ownerName, signed: signed.has(b.id), paid499: Boolean(b.firstHirePaidAt), planKey: normaliseFirstHirePlan(b.firstHirePlan) },
+      business: { id: b.id, code: b.code, name: b.name, area: b.locality, ownerName: owner.ownerName, address: owner.address || [owner.shopNumber, owner.street, owner.landmark, b.locality, owner.pincode].filter(Boolean).join(', ') || null, businessType: owner.businessType, businessTypeOther: owner.businessTypeOther, signed: signed.has(b.id), paid499: Boolean(b.firstHirePaidAt), planKey: normaliseFirstHirePlan(b.firstHirePlan) },
       vacancies: vacancies.map((v) => {
         const fits = (board.byVacancy.get(v.id) ?? []).map((p) => p.seeker.id);
         const pairs = interests.filter((i) => i.vacancyId === v.id && i.status !== 'closed');
@@ -295,6 +305,7 @@ export class MatchDeskService {
           trade: v.tradeSkill,
           tradeKey: board.tradeKey(v.tradeSkill),
           roleTitle: v.roleTitle,
+          workingHours: v.workingHours, shiftStartTime: v.shiftStartTime, shiftEndTime: v.shiftEndTime, weeklyOff: v.weeklyOff, extras: v.extras,
           openings: Math.max(1, v.headcount) - v.taken,
           salaryMinPaise: v.salaryMinPaise,
           salaryMaxPaise: v.salaryMaxPaise,

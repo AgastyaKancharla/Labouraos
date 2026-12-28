@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { useCloseToRefund } from './api';
 import { matchesText, type Filters } from './filters';
+import { FindBox } from './FindBox';
 import { Chat, MatchCallButton, ProfileLink, useRecordLinks } from './parts';
 
 const left = (n: number) => (n === 1 ? '1 day left' : `${n} days left`);
@@ -11,11 +13,16 @@ const left = (n: number) => (n === 1 ? '1 day left' : `${n} days left`);
 export function CloseToRefundTab({ filters, onBusiness }: { filters: Filters; onBusiness: (id: string) => void }) {
   const q = useCloseToRefund();
   const links = useRecordLinks();
+  const [find, setFind] = useState('');
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <SkeletonCard height={300} />;
-  const businesses = q.data.businesses.filter((b) => matchesText(filters.search, b.name, b.code));
-  const seekers = q.data.jobSeekers.filter((s) => matchesText(filters.search, s.name, s.code));
+  const businesses = q.data.businesses.filter((b) => matchesText(filters.search, b.name, b.code) && matchesText(find, b.name, b.code));
+  const seekers = q.data.jobSeekers.filter((s) => matchesText(filters.search, s.name, s.code) && matchesText(find, s.name, s.code, s.area));
   return (
+    <>
+    <div className="md-findhead">
+      <FindBox label="Find in close to refund" placeholder="Name, code or area" value={find} onChange={setFind} />
+    </div>
     <div className="md-two">
       <section className="md-box" aria-label="Businesses close to refund">
         <h3 className="md-h3">Businesses · 15 days · {businesses.length}</h3>
@@ -53,5 +60,6 @@ export function CloseToRefundTab({ filters, onBusiness }: { filters: Filters; on
         ))}
       </section>
     </div>
+    </>
   );
 }
