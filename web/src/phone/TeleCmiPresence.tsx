@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLiveEvent } from '../lib/live/liveChannel';
 import { useAttendance } from '../attendance/AttendanceProvider';
 import type { AttendanceStatus } from '../attendance/statuses';
 import { api } from '../lib/api/client';
 import { usePhone, type PhoneApi } from './PhoneProvider';
+import { setPresenceWarning } from './presenceStore';
 
 /**
  * Statuses in which TeleCMI holds this agent online: Active, and on a call (TeleCMI itself sees him busy then). After-call
@@ -13,6 +14,9 @@ import { usePhone, type PhoneApi } from './PhoneProvider';
 const TAKES_CALLS: ReadonlySet<AttendanceStatus> = new Set<AttendanceStatus>(['available', 'on_call']);
 
 export type TeleCmiStatus = 'online' | 'break' | 'offline';
+
+/** How long after a failed report the console says it again (never sooner by itself). */
+export const PRESENCE_RETRY_MS = 15_000;
 
 /**
  * What TeleCMI should hold this agent as, or null when this tab has nothing to say (the phone is still connecting,
@@ -32,7 +36,10 @@ export function wantedTeleCmiStatus(phone: Pick<PhoneApi, 'state'> | null, statu
  * 17 Dec 2026 (owner: "when a call comes in, the console should show it so they can pick"): TeleCMI rings only agents it
  * holds as online, and signing the browser phone in does not make him online, so every call to the company number was
  * missed. This keeps TeleCMI's status in step with the console: online while the phone is ready and he is Active (or on
- * a call), break during after-call work, a break or a meeting, offline when the phone cannot take calls. Nothing is shown on screen.
+ * a call), break during after-call work, a break or a meeting, offline when the phone cannot take calls.
+ *
+ * 28 Dec 2026: a report that fails (request error or `{ ok: false }`) is said again every 15 seconds, and while the
+ * failed one is `online` the phone bar warns that calls cannot reach him (presenceStore).
  */
 export function TeleCmiPresence() {
   const phone = usePhone();
@@ -41,30 +48,61 @@ export function TeleCmiPresence() {
   const sent = useRef<TeleCmiStatus | null>(null);
   const qc = useQueryClient();
 
+  const retry = useRef<number | undefined>(undefined);
+  // Only the answer to the newest report counts.
+  const latest = useRef(0);
+
+  const cancelRetry = useCallback(() => {
+    latest.current += 1;
+    window.clearTimeout(retry.current);
+  }, []);
+
+  const send = useCallback(
+    function say(status: TeleCmiStatus) {
+      cancelRetry();
+      const mine = latest.current;
+      sent.current = status;
+      // The warning stays while an `online` report is being tried again.
+      if (status !== 'online') setPresenceWarning(null);
+      const failed = () => {
+        if (mine !== latest.current) return;
+        sent.current = null;
+        if (status === 'online') setPresenceWarning({ retryNow: () => say(status) });
+        retry.current = window.setTimeout(() => say(status), PRESENCE_RETRY_MS);
+      };
+      void api.post<{ ok?: boolean }>('/telephony/browser-phone/status', { status }).then((res) => {
+        if (!res?.ok) failed();
+        else if (mine === latest.current) setPresenceWarning(null);
+      }, failed);
+    },
+    [cancelRetry],
+  );
+
+  const stop = useCallback(() => {
+    cancelRetry();
+    sent.current = null;
+    setPresenceWarning(null);
+  }, [cancelRetry]);
+  useEffect(() => stop, [stop]);
+
   // Work queues (21 Dec 2026): the CEO or Manager moved me to another queue. Say my status again (the server holds me as
   // `break` when my queue takes no calls and the setting is on) and refresh my Home.
   useLiveEvent('work_queue_changed', () => {
-    sent.current = null;
-    if (wanted) void api.post('/telephony/browser-phone/status', { status: wanted }).then(() => { sent.current = wanted; }).catch(() => undefined);
+    if (wanted) send(wanted);
     void qc.invalidateQueries({ queryKey: ['call-work'] });
   });
 
   useEffect(() => {
-    if (!wanted || sent.current === wanted) return;
-    sent.current = wanted;
-    void api.post('/telephony/browser-phone/status', { status: wanted }).catch(() => {
-      sent.current = null;
-    });
-  }, [wanted]);
+    if (!wanted) stop();
+    else if (sent.current !== wanted) send(wanted);
+  }, [wanted, send, stop]);
 
   // Still online after a long day (TeleCMI may have dropped him): say it again every 5 minutes while it holds.
   useEffect(() => {
     if (wanted !== 'online') return undefined;
-    const id = window.setInterval(() => {
-      void api.post('/telephony/browser-phone/status', { status: 'online' }).catch(() => undefined);
-    }, 5 * 60_000);
+    const id = window.setInterval(() => send('online'), 5 * 60_000);
     return () => window.clearInterval(id);
-  }, [wanted]);
+  }, [wanted, send]);
 
   return null;
 }

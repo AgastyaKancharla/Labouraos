@@ -369,7 +369,21 @@ export function PhoneProvider({
       }
       if (cancelled) return;
       engine.current = phone;
-      phone.on('login', () => setState((s) => (s.kind === 'connecting' || s.kind === 'problem' ? { kind: 'ready' } : s)));
+      // 28 Dec 2026: the phone lost its sign-in (line dropped, or TeleCMI signed it out): calls cannot ring here, so the
+      // bar must not go on saying "Phone ready". A call that is on is left alone.
+      let lost = false;
+      const signedOut = () => {
+        if (cancelled) return;
+        lost = true;
+        setState((s) => (s.kind === 'connecting' || s.kind === 'ready' ? { kind: 'problem', reason: 'network' } : s));
+      };
+      phone.on('disconnected', signedOut);
+      phone.on('logout', signedOut);
+      phone.on('sbc_logout', signedOut);
+      phone.on('login', () => {
+        lost = false;
+        setState((s) => (s.kind === 'connecting' || s.kind === 'problem' ? { kind: 'ready' } : s));
+      });
       phone.on('loginFailed', () => setState({ kind: 'problem', reason: 'login' }));
       phone.on('error', () => setState((s) => (s.kind === 'live' || s.kind === 'ringing' ? s : { kind: 'problem', reason: 'network' })));
       phone.on('inComingCall', () => {
@@ -420,7 +434,7 @@ export function PhoneProvider({
         setCallContext(null);
         setLiveSince(null);
         setKeysSent('');
-        setState((s) => (s.kind === 'problem' ? s : { kind: 'ready' }));
+        setState((s) => (s.kind === 'problem' ? s : lost ? { kind: 'problem', reason: 'network' } : { kind: 'ready' }));
       };
       phone.on('ended', finished);
       phone.on('hangup', finished);
