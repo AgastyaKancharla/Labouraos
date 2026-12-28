@@ -19,7 +19,11 @@ export function CloseJobMenu({ id, status, name, onClosed, onRefused }: { id: st
         variant="danger"
         title="Close this job"
         description="No more matching or meetings for it. The reason is kept in the history."
-        reason
+        reason={{
+          label: 'Reason',
+          required: true,
+          validate: (t) => (t.trim().length < 3 || t.trim().length > 200 ? 'Write 3 to 200 characters' : null),
+        }}
         run={async ({ reason }) => {
           try {
             await api.post(`/vacancies/${id}/close`, { reason });
