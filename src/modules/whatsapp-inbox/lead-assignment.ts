@@ -227,17 +227,16 @@ export interface ChatHolderInput {
 }
 
 /**
- * The call agent a chat belongs to under "all chats to". A chat of a person a call agent has called, or whose call that agent
- * took, is that agent's (owner, 24, 25 and 28 Dec 2026). Everything else goes to the chosen accounts. For each chat, the
- * active call agent (not an owner account), in this order:
+ * The call agent a chat belongs to under "all chats to". A call agent gets ONLY the chats of people they were on a call with:
+ * one they dialled, or whose call they answered, from CHAT_FOLLOWS_CALLS_FROM on (owner, 28 Dec 2026). Owning the person's
+ * profile or an old own_agent mark is not enough. Everything else goes to the chosen accounts. For each chat, the active call
+ * agent (not an owner account), in this order:
  *   1. who already holds it as own_agent AND has talked with the person (the first speaker keeps, owner 25 Dec), else
  *   2. who most recently talked with the person (an answered call, placed or received), else
- *   3. who most recently dialled the number without an answer (owner, 24 Dec), else
- *   4. who already holds the chat with reason own_agent, else
- *   5. who owns the person's profile (job seeker's assigned agent, business's account agent) (owner, 23 Dec).
- * Only calls from CHAT_FOLLOWS_CALLS_FROM count. Calls are matched by the number or by the record the chat is linked to. Calls by anyone else (CEO, Team Lead, owner account,
+ *   3. who most recently dialled the number without an answer (owner, 24 Dec).
+ * Calls are matched by the number or by the record the chat is linked to. Calls by anyone else (CEO, Team Lead, owner account,
  * inactive) and unanswered incoming calls are ignored. Open call-back (missed-call) tasks do NOT count (owner, 23 Dec 10:04).
- * A chat with nobody handling the person is left out of the map.
+ * A chat with no such call is left out of the map.
  */
 export async function callAgentHolders(prisma: PrismaService, chats: ChatHolderInput[]): Promise<Map<string, string>> {
   const holders = new Map<string, string>();
@@ -246,25 +245,13 @@ export async function callAgentHolders(prisma: PrismaService, chats: ChatHolderI
   const valid = new Set(agents.map((a) => a.id));
   if (valid.size === 0) return holders;
 
-  const seekerIds = [...new Set(chats.filter((c) => c.subjectType === 'job_seeker' && c.subjectId).map((c) => c.subjectId as string))];
-  const businessIds = [...new Set(chats.filter((c) => c.subjectType === 'business' && c.subjectId).map((c) => c.subjectId as string))];
-  const owners = new Map<string, string>();
-  for (let i = 0; i < seekerIds.length; i += 1000) {
-    const rows = await prisma.jobSeeker.findMany({ where: { id: { in: seekerIds.slice(i, i + 1000) }, assignedStaffId: { in: [...valid] } }, select: { id: true, assignedStaffId: true } });
-    for (const r of rows) if (r.assignedStaffId) owners.set(`job_seeker:${r.id}`, r.assignedStaffId);
-  }
-  for (let i = 0; i < businessIds.length; i += 1000) {
-    const rows = await prisma.business.findMany({ where: { id: { in: businessIds.slice(i, i + 1000) }, accountAgentId: { in: [...valid] } }, select: { id: true, accountAgentId: true } });
-    for (const r of rows) if (r.accountAgentId) owners.set(`business:${r.id}`, r.accountAgentId);
-  }
-
   const calls = await agentCalls(prisma, chats, [...valid]);
 
   for (const chat of chats) {
     const call = calls.get(chat.id);
-    const current = chat.assignedStaffId && chat.assignmentReason === 'own_agent' && valid.has(chat.assignedStaffId) ? chat.assignedStaffId : null;
-    const talked = current && call?.talked.has(current) ? current : call?.lastTalked;
-    const found = talked ?? call?.lastDialled ?? current ?? (chat.subjectType && chat.subjectId ? owners.get(`${chat.subjectType}:${chat.subjectId}`) : undefined);
+    if (!call) continue;
+    const current = chat.assignedStaffId && chat.assignmentReason === 'own_agent' ? chat.assignedStaffId : null;
+    const found = (current && call.talked.has(current) ? current : call.lastTalked) ?? call.lastDialled;
     if (found) holders.set(chat.id, found);
   }
   return holders;

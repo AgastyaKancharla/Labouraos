@@ -509,10 +509,9 @@ export class WhatsAppInboxService {
   }
 
   /**
-   * "All WhatsApp chats to" (owner, 23 and 24 Dec 2026). A chat from a number a call agent has called stays with / goes to
-   * that agent (latest caller). Everything else goes to the chosen accounts. A call agent who owns the profile, or already
-   * holds the chat as own_agent, also keeps it when nobody has called (see callAgentHolders). Missed-call tasks do not
-   * count. A chat set by hand after the switch stays (keptByHand). Nothing is sent to the person.
+   * "All WhatsApp chats to" (owner, 23, 24 and 28 Dec 2026). A call agent gets only the chat of a person they were on a call
+   * with (see callAgentHolders). Everything else goes to the chosen accounts. A chat set by hand after the switch stays
+   * (keptByHand). Nothing is sent to the person.
    */
   private async assignUnderSwitch(conversation: WhatsAppConversation, allTo: { staffIds: string[]; since: Date }, now: Date, inbound: boolean) {
     if (this.keptByHand(conversation, allTo)) return this.assignToChosen(conversation, allTo, now, inbound);
@@ -572,12 +571,11 @@ export class WhatsAppInboxService {
   }
 
   /**
-   * The sweep's part of "All WhatsApp chats to" (owner, 23 and 24 Dec 2026). A chat from a number a call agent has called
-   * stays with / goes to that agent (latest caller), even from a chosen account or another call agent. Everything else goes
-   * to the chosen accounts, shared equally. A call agent who owns the profile, or holds the chat as own_agent, keeps it
-   * when nobody has called (see callAgentHolders). A chat moved to a call agent is recorded as own_agent. Chats a senior or
-   * an agent set by hand after the switch stay. Nothing is sent to the people, and nobody's phone calls or records move.
-   * Returns how many moved.
+   * The sweep's part of "All WhatsApp chats to" (owner, 23, 24 and 28 Dec 2026). A chat of a person a call agent was on a
+   * call with stays with / goes to that agent (see callAgentHolders), even from a chosen account. Everything else, also a
+   * call agent's own_agent chat or profile with no such call, goes to the chosen accounts, shared equally. A chat moved to
+   * a call agent is recorded as own_agent. Chats a senior or an agent set by hand after the switch stay. Nothing is sent to
+   * the people, and nobody's phone calls or records move. Returns how many moved.
    */
   private async moveAllChats(now: Date): Promise<number> {
     const allTo = await this.switches?.allChatsTo();
