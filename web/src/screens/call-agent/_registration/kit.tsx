@@ -451,7 +451,9 @@ export function PlaceFields({
   value,
   onChange,
   errors,
+  pincodeOptional,
 }: {
+  pincodeOptional?: boolean;
   value: PlaceState;
   onChange: (next: PlaceState) => void;
   errors?: { area?: string; pincode?: string };
@@ -506,7 +508,7 @@ export function PlaceFields({
         error={errors?.area}
       />
       <PincodeField
-        required
+        required={!pincodeOptional}
         value={value.pincode}
         onChange={(pincode) => {
           // A position the area gave stays; one the PIN code gave follows the PIN code.

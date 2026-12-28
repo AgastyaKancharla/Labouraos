@@ -25,7 +25,6 @@ import { hasPayTip, PayTip, SalaryTip } from '../_registration/PayTip';
 import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, nearestArea } from '../_registration/nearestArea';
 import {
   AlreadyRegistered,
-  ChipPicker,
   choiceOptions,
   DraftNote,
   ExplainScript,
@@ -281,7 +280,6 @@ export default function RegisterJobSeeker() {
     if (senior && !forStaffId) return;
     if (!mobile.requestId) return;
     if (errors.length > 0) return;
-    if (aboveMarket && !form.keepHighSalary) return;
     save.mutate();
   };
 
@@ -351,53 +349,72 @@ export default function RegisterJobSeeker() {
               hint={age !== null ? t('reg.js.dobHintAge', { age }) : t('reg.js.dobHint')}
               error={err('dateOfBirth')}
             />
-            <OneOf label={t('reg.js.gender')} required value={form.gender} onChange={(v) => set('gender', v)} options={choiceOptions(t, GENDERS)} error={err('gender')} hint={t('reg.js.genderHint')} />
-            <SelectField label={t('reg.heardFrom')} required value={form.referredBy ? 'referral_partner' : form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} disabled={Boolean(form.referredBy)} />
+            <OneOf label={t('reg.js.gender')} value={form.gender} onChange={(v) => set('gender', v)} options={choiceOptions(t, GENDERS)} error={err('gender')} hint={t('reg.js.genderHint')} />
+            <SelectField label={t('reg.heardFrom')} value={form.referredBy ? 'referral_partner' : form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} disabled={Boolean(form.referredBy)} />
           </div>
         </fieldset>
 
         <fieldset className="sec" id="reg-where">
           <SectionHead n={2} title={t(`reg.js.where.${pronoun}`)} />
+          <span className="sub">{t('reg.js.whereHint')}</span>
           <div className="reg-where">
             <div>
-              {/* Owner, 21 Dec 2026: the home area has the same Google search as the business form. */}
-              <GoogleBusinessSearch kind="area" onPick={onHomeGooglePick} />
-              {homePickNote && <span className="sub" role="status">{t('google.area.noMatch')}</span>}
-              <div className="fg">
-                <PlaceFields value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
+              <div className="reg-place home" role="group" aria-label={t('reg.js.homeCard')}>
+                <div className="reg-place__head">
+                  <strong>🔴 {t('reg.js.homeCard')}</strong>
+                  {homePin && <span className="reg-chip">{t('reg.js.areaCount', { count: coveredAreas(areas, [{ ...homePin, km: homeKm }]).length })}</span>}
+                </div>
+                {/* Owner, 21 Dec 2026: the home area has the same Google search as the business form. */}
+                <GoogleBusinessSearch kind="area" onPick={onHomeGooglePick} />
+                {homePickNote && <span className="sub" role="status">{t('google.area.noMatch')}</span>}
+                <div className="fg">
+                  <PlaceFields pincodeOptional value={form.place} onChange={(p) => set('place', p)} errors={{ area: err('area'), pincode: err('pincode') }} />
+                </div>
+                <OneOf label={t('reg.js.travel')} value={form.travelKm} onChange={(v) => set('travelKm', v)} options={kmOptions(form.travelKm)} error={err('travelKm')} />
               </div>
-              <OneOf label={t('reg.js.travel')} required value={form.travelKm} onChange={(v) => set('travelKm', v)} options={kmOptions(form.travelKm)} error={err('travelKm')} />
-              {/* Owner, 21 Dec 2026: up to 3 preferred work areas; 28 Dec: each with its own km. */}
-              <ChipPicker
-                label={t('reg.js.preferredAreas')}
-                values={form.preferredAreas}
-                options={areas.map((a) => ({ value: a.name, label: a.name }))}
-                onChange={(v) => set('preferredAreas', v.slice(0, MAX_PREFERRED_AREAS))}
-                max={MAX_PREFERRED_AREAS}
-                addLabel={t('reg.js.addArea')}
-                onAddNew={async (text) => (await addArea(text)).name}
-                addNewLabel={(text) => t('form.select.addArea', { text })}
-              />
-              <GoogleBusinessSearch kind="area" labelKey="google.pref" testId="google-preferred-search" onPick={onPreferredGooglePick} />
-              {preferredNote && <span className="sub" role="status">{preferredNote}</span>}
-              {form.preferredAreas.map((name) => {
+              {form.preferredAreas.map((name, i) => {
                 const km = String(placeKm(name) || '');
+                const centre = centreOf(name);
                 return (
-                  <OneOf
-                    key={name}
-                    label={t('reg.js.placeKm', { area: name })}
-                    value={km}
-                    onChange={(v) => setForm((f) => ({ ...f, preferredAreaKm: { ...f.preferredAreaKm, [name]: Number(v) } }))}
-                    options={kmOptions(km)}
-                  />
+                  <div key={name} className="reg-place work" role="group" aria-label={t('reg.js.workCard', { n: i + 1 })}>
+                    <div className="reg-place__head">
+                      <strong>🟣 {t('reg.js.workCard', { n: i + 1 })}: {name}</strong>
+                      {centre && <span className="reg-chip">{t('reg.js.areaCount', { count: coveredAreas(areas, [{ ...centre, km: placeKm(name) }]).length })}</span>}
+                    </div>
+                    <OneOf
+                      label={t('reg.js.placeKm', { area: name })}
+                      value={km}
+                      onChange={(v) => setForm((f) => ({ ...f, preferredAreaKm: { ...f.preferredAreaKm, [name]: Number(v) } }))}
+                      options={kmOptions(km)}
+                    />
+                    <button type="button" className="reg-link-btn danger" aria-label={t('reg.chip.remove', { item: name })} onClick={() => setForm((f) => ({ ...f, preferredAreas: f.preferredAreas.filter((x) => x !== name) }))}>
+                      ✕ {t('reg.remove')}
+                    </button>
+                  </div>
                 );
               })}
+              {/* Owner, 21 Dec 2026: up to 3 preferred work areas; 28 Dec: each with its own km. */}
+              {form.preferredAreas.length < MAX_PREFERRED_AREAS && (
+                <SelectField
+                  label={t('reg.js.preferredAreas')}
+                  value=""
+                  placeholder={t('reg.js.addPlace')}
+                  searchable
+                  options={areas.filter((a) => !form.preferredAreas.includes(a.name)).map((a) => ({ value: a.name, label: a.name }))}
+                  onChange={(v) => v && setForm((f) => ({ ...f, preferredAreas: [...f.preferredAreas, v].slice(0, MAX_PREFERRED_AREAS) }))}
+                  onOtherText={(text) => void addArea(text).then((added) => setForm((f) => ({ ...f, preferredAreas: [...f.preferredAreas, added.name].slice(0, MAX_PREFERRED_AREAS) }))).catch(() => setPreferredNote(t('error.server')))}
+                  otherLabel={(text) => t('form.select.addArea', { text })}
+                />
+              )}
+              <GoogleBusinessSearch kind="area" labelKey="google.pref" testId="google-preferred-search" onPick={onPreferredGooglePick} />
+              {preferredNote && <span className="sub" role="status">{preferredNote}</span>}
               <div className="chk reg-tap">
                 <Toggle
                   label={t('reg.js.anywhere', { city })}
                   on={form.anywhere}
                   onChange={(on) => setForm((f) => ({ ...f, anywhere: on, travelKm: on && !f.travelKm ? '25' : f.travelKm }))}
                 />
+                <Toggle label={t('reg.js.need.move')} on={form.relocate} onChange={(on) => set('relocate', on)} />
               </div>
             </div>
             <div>
@@ -408,9 +425,10 @@ export default function RegisterJobSeeker() {
                   <TravelMap places={mapPlaces} areas={areas} anywhere={form.anywhere} label={t('reg.js.map')} />
                   <div className="reg-covered" data-testid="covered">
                     <strong>{t('reg.js.covered', { count: covered.length })}</strong>
+                    <span className="sub">{mapPlaces.map((p) => `${p.kind === 'home' ? '🔴' : '🟣'} ${p.kind === 'home' ? t('reg.js.mapHome').toLowerCase() : p.name} ${p.km} km`).join(' · ')}</span>
                     <div className="chk">
                       {covered.map((a) => (
-                        <span key={a.name} className="reg-chip">{a.name}</span>
+                        <span key={a.name} className="reg-area">{a.name}</span>
                       ))}
                     </div>
                   </div>
@@ -433,7 +451,6 @@ export default function RegisterJobSeeker() {
                 onChange={(on) => setForm((f) => ({ ...f, jobNeeds: on ? [...f.jobNeeds, need] : f.jobNeeds.filter((x) => x !== need) }))}
               />
             ))}
-            <Toggle label={t('reg.js.need.move')} on={form.relocate} onChange={(on) => set('relocate', on)} />
           </div>
           <span className="reg-label">{t(`reg.js.has.title.${pronoun}`)}</span>
           <div className="chk reg-tap">
@@ -483,7 +500,6 @@ export default function RegisterJobSeeker() {
                   )}
                   <SelectField
                     label={t('reg.js.years')}
-                    required={i === 0}
                     value={row.years}
                     onChange={(v) => setTrade(i, { years: v })}
                     options={choiceOptions(t, YEARS)}
@@ -525,7 +541,7 @@ export default function RegisterJobSeeker() {
               onChange={(v) => setForm((f) => ({ ...f, minSalaryPaise: v, keepHighSalary: false }))}
               error={err('minSalary')}
             />
-            <MoneyField label={t('reg.js.maxSalary')} required value={form.maxSalaryPaise} onChange={(v) => set('maxSalaryPaise', v)} error={err('maxSalary') ?? err('salaryOrder')} />
+            <MoneyField label={t('reg.js.maxSalary')} value={form.maxSalaryPaise} onChange={(v) => set('maxSalaryPaise', v)} error={err('maxSalary') ?? err('salaryOrder')} />
             {/* Owner, 26 Dec 2026: the minimum / maximum tip, directly under the two fields and above the trade's pay tip. */}
             <SalaryTip trade={primaryTrade} period={form.period} />
             {hasPayTip(primaryTrade) ? (
@@ -550,9 +566,9 @@ export default function RegisterJobSeeker() {
                 { value: 'daily', label: t('reg.per.day') },
               ]}
             />
-            <DateField label={t('reg.js.availableFrom')} required value={form.availableFrom} min={todayKey} onChange={(v) => set('availableFrom', v)} error={err('availableFrom')} />
-            <OneOf label={t('reg.js.shift')} required value={form.shift} onChange={(v) => set('shift', v)} options={choiceOptions(t, SHIFT_PREFERENCES)} error={err('shift')} />
-            <OneOf label={t('reg.js.jobType')} required value={form.jobType} onChange={(v) => set('jobType', v)} options={choiceOptions(t, JOB_TYPES)} error={err('jobType')} />
+            <DateField label={t('reg.js.availableFrom')} value={form.availableFrom} min={todayKey} onChange={(v) => set('availableFrom', v)} error={err('availableFrom')} />
+            <OneOf label={t('reg.js.shift')} value={form.shift} onChange={(v) => set('shift', v)} options={choiceOptions(t, SHIFT_PREFERENCES)} error={err('shift')} />
+            <OneOf label={t('reg.js.jobType')} value={form.jobType} onChange={(v) => set('jobType', v)} options={choiceOptions(t, JOB_TYPES)} error={err('jobType')} />
           </div>
           {aboveMarket && primaryTrade && form.minSalaryPaise && (
             <div className="warn" role="alert">
@@ -588,7 +604,6 @@ export default function RegisterJobSeeker() {
           <div className="fld" role="group" aria-label={t('reg.js.speaks')}>
             <span className="reg-label">
               {t('reg.js.speaks')}
-              <span className="req"> *</span>
             </span>
             <div className="chk reg-tap">
               {spokenChoices.map((l) => (
@@ -675,9 +690,7 @@ export default function RegisterJobSeeker() {
           <span className="sub" id="reg-save-note">
             {!mobile.requestId
               ? t(noCode ? 'proof.saveNote' : 'reg.checkMobile.saveNote')
-              : aboveMarket && !form.keepHighSalary
-                ? t('reg.salary.decideFirst')
-                : t('reg.js.saveNote')}
+              : t('reg.js.saveNote')}
           </span>
         </div>
       </Card>

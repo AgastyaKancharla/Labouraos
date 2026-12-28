@@ -25,7 +25,7 @@ describe('travel distance helper', () => {
     expect(nearest.origin).toMatchObject({ kind: 'preferred', area: 'Banashankari' });
     expect(nearest.distanceKm).toBeLessThan(1);
     expect(nearest.distanceKm).toBeLessThan(distanceInKm(home.latitude, home.longitude, vacancyNearBanashankari.latitude, vacancyNearBanashankari.longitude));
-    expect(distanceLabel(0.7, nearest.origin)).toBe('0.7 km from Banashankari (preferred)');
+    expect(distanceLabel(0.7, nearest.origin)).toBe('0.7 km from Banashankari (work place)');
   });
 
   it('home stays the nearest when it is closer than every preferred area (and on a tie)', () => {

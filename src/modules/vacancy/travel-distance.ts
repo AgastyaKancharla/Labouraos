@@ -118,9 +118,9 @@ export function cleanPreferredAreaKm(value: unknown, preferredLocalities: readon
   return out;
 }
 
-/** Wording on a card: "3.2 km from Banashankari (preferred)"; home reads "3.2 km". */
+/** Wording on a card: "3.2 km from Banashankari (work place)"; home reads "3.2 km". */
 export function distanceLabel(distanceKm: number, origin: TravelOrigin | null): string {
-  return origin?.kind === 'preferred' && origin.area ? `${distanceKm} km from ${origin.area} (preferred)` : `${distanceKm} km`;
+  return origin?.kind === 'preferred' && origin.area ? `${distanceKm} km from ${origin.area} (work place)` : `${distanceKm} km`;
 }
 
 /**
@@ -191,7 +191,7 @@ export function distanceWording(input: {
   if (preferred || input.homePinIsAreaCentre) {
     const rounded = Math.round(km);
     const about = km < 0.5 ? 'under 1 km' : `about ${rounded} km`;
-    return { kind: 'area', km, text: `${about} (${preferred ? `his preferred area ${preferred} to the shop` : 'his area to the shop'})` };
+    return { kind: 'area', km, text: `${about} (${preferred ? `his work place ${preferred} to the shop` : 'his area to the shop'})` };
   }
   return { kind: 'exact', km, text: `${km.toFixed(1)} km straight line` };
 }

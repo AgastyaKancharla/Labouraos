@@ -229,7 +229,7 @@ describe('Register a job seeker (CA08)', () => {
     expect(screen.getByRole('link', { name: /Already registered — open it/ })).toHaveAttribute('href', '/call-agent/register/job-seeker/JS-01042');
   });
 
-  it('warns above the trade’s usual range and needs a decision before saving (CA08w)', async () => {
+  it('warns above the trade’s usual range and never stops Save (CA08w; owner, 28 Dec 2026)', async () => {
     const user = userEvent.setup();
     const api = mockApi(routes({ 'POST /job-seekers': { id: 'js-2', code: 'JS-01043' }, 'PATCH /job-seekers/js-2/profile': {} }));
     signInAs('call_agent');
@@ -239,10 +239,6 @@ describe('Register a job seeker (CA08)', () => {
     const warning = await screen.findByText('⚠ Above the usual range.');
     const box = warning.closest('.warn') as HTMLElement;
     expect(within(box).getByText(/any offer of ₹28,000 or more as suitable/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Save job seeker' }));
-    expect(api.calls('POST /job-seekers')).toHaveLength(0);
-    expect(screen.getByText(/update it or choose “Keep” first/)).toBeInTheDocument();
-    await user.click(within(box).getByRole('button', { name: 'Keep ₹30,000 and continue' }));
     await user.click(screen.getByRole('button', { name: 'Save job seeker' }));
     await waitFor(() => expect(api.calls('POST /job-seekers')).toHaveLength(1));
   });
@@ -283,7 +279,7 @@ describe('Register a job seeker (CA08)', () => {
 describe('job seeker payload', () => {
   it('lists every missing required field', () => {
     expect(validate(EMPTY_FORM)).toEqual(
-      expect.arrayContaining(['name', 'dateOfBirth', 'gender', 'heardFrom', 'area', 'pincode', 'travelKm', 'trade', 'minSalary', 'maxSalary', 'availableFrom', 'shift', 'jobType', 'spoken']),
+      expect.arrayContaining(['name', 'dateOfBirth', 'area', 'trade', 'minSalary']),
     );
     expect(validate(EMPTY_FORM)).not.toEqual(expect.arrayContaining(['bestTime']));
     expect(validate(filled)).toEqual([]);
@@ -303,35 +299,46 @@ describe('job seeker payload', () => {
     expect(profileBody({ ...filled, qualification: 'graduate' } as JobSeekerForm)).not.toHaveProperty('educationLevel');
   });
 
-  it('22 Nov: no "Has" ticks; the driving licence appears only when a chosen trade is Driver', async () => {
-    seedDraft(filled);
-    mockApi(routes({ 'GET /trades': [housekeeping, painter, { ...painter, id: 't3', name: 'Driver' }] }));
-    signInAs('call_agent');
-    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
-    expect(await screen.findByRole('heading', { name: 'Register a job seeker' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Driving licence')).toBeNull();
-    expect(screen.queryByText('Own vehicle')).toBeNull();
-    expect(screen.queryByText('Police verification')).toBeNull();
-    expect(screen.queryByText('Smartphone')).toBeNull();
-    // A second trade "Driver" brings the licence question.
-    await screen.findAllByRole('option', { name: 'Driver' });
-    const tradeSelects = screen.getAllByRole('combobox', { name: /^Trade/ });
-    await userEvent.selectOptions(tradeSelects[tradeSelects.length - 1]!, 'Driver');
-    expect(await screen.findByLabelText('Driving licence')).toBeInTheDocument();
-    expect(screen.queryByText('Smartphone')).toBeNull();
+  it('28 Dec: "He has" asks two-wheeler, smartphone and licence of anyone, and sends what was ticked', () => {
+    expect(hasDriverTrade(filled)).toBe(false);
+    expect(profileBody({ ...filled, licence: 'lmv', ownVehicle: true, smartphone: true })).toMatchObject({ drivingLicenceType: 'lmv', ownVehicle: true, hasSmartphone: true });
+    expect(profileBody(filled)).not.toHaveProperty('ownVehicle');
+    expect(profileBody(filled)).not.toHaveProperty('drivingLicenceType');
   });
 
-  it('22 Nov: the licence is sent only for a driver; the ticks never', () => {
-    expect(hasDriverTrade(filled)).toBe(false);
-    const legacy = { ...filled, licence: 'lmv', ownVehicle: true, police: true, smartphone: true } as JobSeekerForm;
-    expect(profileBody(legacy)).not.toHaveProperty('drivingLicenceType');
-    expect(profileBody(legacy)).not.toHaveProperty('hasSmartphone');
-    const driver = { ...legacy, trades: [{ trade: 'Driver', other: '', years: '3' }] };
-    expect(hasDriverTrade(driver)).toBe(true);
-    expect(hasDriverTrade({ trades: [{ trade: '__other__', other: 'Delivery driver', years: '1' }] })).toBe(true);
-    expect(profileBody(driver)).toMatchObject({ drivingLicenceType: 'lmv' });
-    expect(profileBody(driver)).not.toHaveProperty('ownVehicle');
-    expect(profileBody(driver)).not.toHaveProperty('policeVerified');
+  it('28 Dec: a km per work place, anywhere in the city and the needs are sent; a removed place keeps no km', () => {
+    expect(profileBody({ ...filled, preferredAreaKm: { 'JP Nagar': 5, Gone: 3 }, anywhere: true, accommodation: true, jobNeeds: ['food', 'pf_esi'] })).toMatchObject({
+      preferredAreaKm: { 'JP Nagar': 5 },
+      anywhereInCity: true,
+      needsAccommodation: true,
+      jobNeeds: ['accommodation', 'food', 'pf_esi'],
+    });
+    for (const key of ['preferredAreaKm', 'anywhereInCity', 'jobNeeds']) expect(profileBody(filled)).not.toHaveProperty(key);
+  });
+
+  it('28 Dec: the work place card has its own km, the map draws each circle and lists the areas covered', async () => {
+    const user = userEvent.setup();
+    seedDraft(filled);
+    mockApi(routes());
+    signInAs('call_agent');
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    const work = within(await screen.findByRole('group', { name: 'Work place 1' }));
+    await screen.findByTestId('travel-map');
+    expect(screen.getByTestId('ring-home')).toHaveAttribute('data-km', '8');
+    expect(screen.getByTestId('ring-work')).toHaveAttribute('data-km', '8');
+    await user.click(work.getByLabelText('3 km'));
+    expect(screen.getByTestId('ring-work')).toHaveAttribute('data-km', '3');
+    expect(within(screen.getByTestId('covered')).getByText('Covered: 2 of our areas')).toBeInTheDocument();
+    expect(within(screen.getByTestId('covered')).getByText('🔴 home 8 km · 🟣 JP Nagar 3 km')).toBeInTheDocument();
+  });
+
+  it('28 Dec: only name, mobile, date of birth, area, trade and the lowest pay are required', () => {
+    const bare: JobSeekerForm = { ...EMPTY_FORM, name: 'A', mobile: '9845012345', dateOfBirth: '1998-03-14', place: { area: 'JP Nagar', pincode: '', latitude: null, longitude: null }, trades: [{ trade: 'Painter', other: '', years: '' }], minSalaryPaise: 1500000 };
+    expect(validate(bare)).toEqual([]);
+    const body = createBody(bare, 'otp-1') as Record<string, unknown>;
+    expect(body.maxSalary).toBe(1500000);
+    for (const key of ['gender', 'heardFrom', 'pincode', 'travelDistanceKm', 'availableFrom', 'shiftPreference', 'jobType']) expect(body).not.toHaveProperty(key);
+    expect(validate(EMPTY_FORM)).toEqual(['name', 'dateOfBirth', 'area', 'trade', 'minSalary']);
   });
 });
 

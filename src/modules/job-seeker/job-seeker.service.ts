@@ -298,7 +298,7 @@ export class JobSeekerService {
       dto,
       policy.adultMinimumAge,
       now,
-      { otpRequired: !byPin && !byProof },
+      { otpRequired: !byPin && !byProof, staffForm: !options.selfRegisteredByAccountId },
     );
     const phone = form.phone;
     // The WhatsApp number the link goes to when it is not the main phone (kept only with number proof; as before otherwise).
@@ -374,9 +374,11 @@ export class JobSeekerService {
       minSalaryPaise: managedTrade.salaryMinPaise,
       maxSalaryPaise: managedTrade.salaryMaxPaise,
     } : null;
+    // Owner, 28 Dec 2026: until a new trade has a market salary, a staff registration's floor is the person's own
+    // minimum, so the payment links can go.
     const guaranteeFloorPaise = tradeSalaryRange
       ? Math.min(monthlyMinimum, tradeSalaryRange.maxSalaryPaise)
-      : null;
+      : options.selfRegisteredByAccountId ? null : monthlyMinimum;
     const warnings = tradeSalaryRange && monthlyMinimum > tradeSalaryRange.maxSalaryPaise
       ? ['salary_above_market'] as const
       : [] as const;
@@ -413,7 +415,7 @@ export class JobSeekerService {
           phoneVerified: (!byPin || options.phoneProven === true) && !(byProof && numberCheckOff()),
           whatsappPhone,
           minSalary: dto.minSalary,
-          maxSalary: dto.maxSalary,
+          maxSalary: dto.maxSalary ?? dto.minSalary,
           preferredCallWindowStart: form.preferredCallWindowStart,
           preferredCallWindowEnd: form.preferredCallWindowEnd,
           city: dto.city ?? cityOfPincode(dto.pincode) ?? 'Bengaluru',
@@ -421,19 +423,19 @@ export class JobSeekerService {
           dateOfBirth: form.dateOfBirth,
           // English only (rev 193): every message to him is in English.
           messageLanguage: PRODUCT_LANGUAGE,
-          heardFrom: dto.heardFrom,
-          gender: dto.gender.trim(),
+          heardFrom: dto.heardFrom || null,
+          gender: dto.gender?.trim() || null,
           locality: dto.locality.trim(),
-          pincode: dto.pincode.trim(),
+          pincode: dto.pincode?.trim() || null,
           latitude: dto.latitude ?? null,
           longitude: dto.longitude ?? null,
-          travelDistanceKm: dto.travelDistanceKm,
+          travelDistanceKm: dto.travelDistanceKm ?? null,
           preferredLocalities,
           availableFrom: form.availableFrom,
           lookingSince: form.lookingSince,
           salaryPeriod: dto.salaryPeriod,
-          shiftPreference: dto.shiftPreference,
-          jobType: dto.jobType,
+          shiftPreference: dto.shiftPreference || null,
+          jobType: dto.jobType || null,
           guaranteeFloorPaise,
           referredById: dto.referredById ?? null,
           registeredByStaffId: registrarId,
