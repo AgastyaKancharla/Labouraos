@@ -8,6 +8,7 @@ import { WEEKLY_OFF } from '../_registration/options';
 import { useT } from '../../../i18n/I18nProvider';
 import { useQuickOnboarding } from '../../../lib/api/serverFeatures';
 import { vacancyBoardKeys, type BoardVacancy } from './api';
+import './vacancies.css';
 
 /**
  * Owner, 20 Dec 2026: a call agent changes a vacancy during a call with the owner — openings, salary, working hours,
@@ -18,7 +19,10 @@ import { vacancyBoardKeys, type BoardVacancy } from './api';
 const rupees = (paise: number | null) => (paise === null ? '' : String(Math.round(paise / 100)));
 const paise = (text: string) => (text.trim() === '' ? null : Math.round(Number(text.replace(/[^\d.]/g, '')) * 100));
 
-export function EditVacancy({ v, onDone }: { v: BoardVacancy; onDone: (ownerMustConfirmAgain: boolean) => void }) {
+/** Only what the form reads, so the CEO's vacancy page can use it too. */
+export type EditableVacancy = Pick<BoardVacancy, 'id' | 'headcount' | 'salaryMinPaise' | 'salaryMaxPaise' | 'workingHours' | 'weeklyOff' | 'savedOnCall'>;
+
+export function EditVacancy({ v, onDone }: { v: EditableVacancy; onDone: (ownerMustConfirmAgain: boolean) => void }) {
   const queryClient = useQueryClient();
   const t = useT();
   // Owner, 21 Dec 2026: with quick onboarding an open vacancy the agent changes stays open (the server decides).
