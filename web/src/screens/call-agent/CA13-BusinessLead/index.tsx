@@ -43,6 +43,8 @@ import {
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
 import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, distanceText, nearestArea } from '../_registration/nearestArea';
 import { useDraft } from '../_registration/useDraft';
+import { useGoToMissing } from '../_registration/missing';
+import { isValidMobile } from '../../../lib/format/phone';
 import { useRegistrationHost } from '../_registration/RegistrationHost';
 import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -109,7 +111,11 @@ export default function RegisterBusiness() {
   const rowTrade = (row: StaffRow) => findTrade(trades.data, staffTrade(row));
   const belowLegal = (row: StaffRow) => isBelowLegalMinimum(rowTrade(row), row.salaryMinPaise, row.period);
   const errors = businessErrors(form, branchMobiles.map((m) => Boolean(m.requestId)), belowLegal);
-  const err = (k: string, text = 'reg.err.required' as const) => (showErrors && errors.includes(k) ? t(text) : undefined);
+  const err = (k: string) => (showErrors && errors.includes(k) ? 'Needed' : undefined);
+  const { ref: pageRef, go: goToMissing } = useGoToMissing();
+  const need = (missing: boolean) => (showErrors && missing ? 'Needed' : undefined);
+  const mobileError = (m: MobileState) => (showErrors && !m.requestId && !isValidMobile(m.mobile) ? (m.mobile ? t('form.mobile.invalid') : 'Needed') : undefined);
+  const needed = errors.length + (mobile.requestId ? 0 : 1) + (senior && !forStaffId ? 1 : 0);
   const household = form.businessType === 'household';
   const tradeOptions = [...tradePickerOptions(trades.data), { value: OTHER_TRADE, label: t('reg.trade.other') }];
 
@@ -178,11 +184,7 @@ export default function RegisterBusiness() {
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
-    if (senior && !forStaffId) {
-      setSaveError(t('handled.required'));
-      return;
-    }
-    if (!mobile.requestId || errors.length) return;
+    if ((senior && !forStaffId) || !mobile.requestId || errors.length) return goToMissing();
     save.mutate();
   };
 
@@ -220,7 +222,7 @@ export default function RegisterBusiness() {
   const employeesField = <SelectField label={t('reg.biz.employees')} required value={form.employees} onChange={(v) => set('employees', v)} options={choiceOptions(t, EMPLOYEE_BANDS)} error={err('employees')} />;
 
   return (
-    <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'}>
+    <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'} ref={pageRef}>
       <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} subtitle={t('reg.biz.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
@@ -237,8 +239,10 @@ export default function RegisterBusiness() {
           <div className="fg">
             <TextField label={t('reg.biz.contactName')} required value={form.contactName} onChange={(v) => set('contactName', v)} error={err('contactName')} />
             <SelectField label={t('reg.biz.role')} required value={form.contactRole} onChange={(v) => set('contactRole', v)} options={choiceOptions(t, CONTACT_ROLES)} error={err('contactRole')} />
+            <div style={{ display: 'contents' }} data-missing={showErrors && !mobile.requestId && isValidMobile(mobile.mobile) ? 'true' : undefined}>
             <VerifiedMobile
               purpose="business_contact"
+              error={mobileError(mobile)}
               value={mobile}
               onChange={(next) => {
                 setMobile(next);
@@ -246,9 +250,10 @@ export default function RegisterBusiness() {
               }}
               onAlreadyRegistered={(record) => setDuplicate({ record, what: 'number' })}
               whatsapp={{ same: form.whatsappSame, value: form.whatsapp }}
-              whatsappField={<WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />}
+              whatsappField={<WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} error={err('whatsapp')} />}
             />
-            {mobile.requestId && !noCode && <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />}
+            </div>
+            {mobile.requestId && !noCode && <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} error={err('whatsapp')} />}
             <TextField label={t('reg.biz.billingEmail')} type="email" value={form.billingEmail} onChange={(v) => set('billingEmail', v)} error={showErrors && errors.includes('billingEmail') ? t('reg.err.email') : undefined} />
             <SelectField label={t('reg.heardFrom')} required value={form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} />
           </div>
@@ -325,15 +330,16 @@ export default function RegisterBusiness() {
                 </button>
               </div>
               <div className="fg">
-                <TextField label={t('reg.biz.branchName')} required value={b.name} onChange={(v) => setBranch(i, { name: v })} />
+                <TextField label={t('reg.biz.branchName')} required value={b.name} onChange={(v) => setBranch(i, { name: v })} error={need(!b.name.trim())} />
                 <TextField label={t('reg.biz.shopNumber')} value={b.shopNumber} onChange={(v) => setBranch(i, { shopNumber: v })} />
                 <TextField label={t('reg.biz.street')} value={b.street} onChange={(v) => setBranch(i, { street: v })} />
                 <TextField label={t('reg.biz.landmark')} value={b.landmark} onChange={(v) => setBranch(i, { landmark: v })} />
                 <PlaceFields value={b.place} onChange={(p) => setBranch(i, { place: p })} />
-                <TextField label={t('reg.biz.contactName')} required value={b.contactName} onChange={(v) => setBranch(i, { contactName: v })} />
-                <SelectField label={t('reg.biz.role')} required value={b.contactRole} onChange={(v) => setBranch(i, { contactRole: v })} options={choiceOptions(t, CONTACT_ROLES)} />
+                <TextField label={t('reg.biz.contactName')} required value={b.contactName} onChange={(v) => setBranch(i, { contactName: v })} error={need(!b.contactName.trim())} />
+                <SelectField label={t('reg.biz.role')} required value={b.contactRole} onChange={(v) => setBranch(i, { contactRole: v })} options={choiceOptions(t, CONTACT_ROLES)} error={need(!b.contactRole)} />
                 <VerifiedMobile
                   purpose="branch_contact"
+                  error={branchMobiles[i] && !branchMobiles[i]!.requestId ? (mobileError(branchMobiles[i]!) ?? need(true)) : undefined}
                   label={t('reg.biz.branchMobile')}
                   value={branchMobiles[i] ?? { mobile: '', requestId: null, verifiedAt: null }}
                   onChange={(next) => {
@@ -405,20 +411,21 @@ export default function RegisterBusiness() {
                   </button>
                 </div>
                 <div className="fg">
-                  <SelectField label={t('reg.biz.staffRole')} required value={row.trade} onChange={(v) => setStaff(i, { trade: v })} options={tradeOptions} placeholder={t('reg.trade.choose')} searchable otherValue={OTHER_TRADE} onOtherText={(text) => setStaff(i, { trade: OTHER_TRADE, other: text })} otherText={row.other} otherLabel={(text) => t('form.select.addTrade', { text })} />
+                  <SelectField label={t('reg.biz.staffRole')} required value={row.trade} onChange={(v) => setStaff(i, { trade: v })} options={tradeOptions} placeholder={t('reg.trade.choose')} searchable otherValue={OTHER_TRADE} onOtherText={(text) => setStaff(i, { trade: OTHER_TRADE, other: text })} otherText={row.other} otherLabel={(text) => t('form.select.addTrade', { text })} error={need(!staffTrade(row))} />
                   {row.trade === OTHER_TRADE && <TextField label={t('reg.trade.typeIt')} value={row.other} onChange={(v) => setStaff(i, { other: v })} hint={t('reg.trade.newTrade')} />}
                   <SelectField label={t('reg.biz.howMany')} required value={row.headcount} onChange={(v) => setStaff(i, { headcount: v })} options={HEADCOUNTS.map((n) => ({ value: n, label: n }))} placeholder={null} />
                   <MoneyField
                     label={row.period === 'daily' ? t('reg.vac.salaryFromDay') : t('reg.vac.salaryFromMonth')}
                     required
                     value={row.salaryMinPaise}
+                    error={need(!row.salaryMinPaise)}
                     onChange={(v) => setStaff(i, { salaryMinPaise: v })}
                     period={row.period === 'daily' ? 'day' : 'month'}
                     onPeriodChange={(p) => setStaff(i, { period: p === 'day' ? 'daily' : 'monthly' })}
                   />
-                  <MoneyField label={t('reg.vac.salaryTo')} value={row.salaryMaxPaise} onChange={(v) => setStaff(i, { salaryMaxPaise: v })} />
-                  <SelectField label={t('reg.js.shift')} required value={row.shift} onChange={(v) => setStaff(i, { shift: v })} options={choiceOptions(t, VACANCY_SHIFTS)} />
-                  <DateField label={t('reg.biz.neededFrom')} required value={row.startDate} min={todayKey} onChange={(v) => setStaff(i, { startDate: v })} />
+                  <MoneyField label={t('reg.vac.salaryTo')} value={row.salaryMaxPaise} onChange={(v) => setStaff(i, { salaryMaxPaise: v })} error={showErrors && row.salaryMinPaise && row.salaryMaxPaise && row.salaryMaxPaise < row.salaryMinPaise ? t('reg.err.salaryOrder') : undefined} />
+                  <SelectField label={t('reg.js.shift')} required value={row.shift} onChange={(v) => setStaff(i, { shift: v })} options={choiceOptions(t, VACANCY_SHIFTS)} error={need(!row.shift)} />
+                  <DateField label={t('reg.biz.neededFrom')} required value={row.startDate} min={todayKey} onChange={(v) => setStaff(i, { startDate: v })} error={need(!row.startDate)} />
                   {hasPayTip(trade) ? (
                     <PayTip trade={trade} amountPaise={row.salaryMinPaise} period={row.period === 'daily' ? 'daily' : 'monthly'} mode="vacancy" />
                   ) : trade && (
@@ -449,7 +456,7 @@ export default function RegisterBusiness() {
                 </div>
                 {isAboveMarket(trade, row.salaryMinPaise, row.period) && trade && <div className="warn">⚠ {t('reg.vac.aboveMarket', { trade: trade.name, to: formatINR(trade.salaryMaxPaise) })}</div>}
                 {below && trade && (
-                  <div className="warn" role="alert">
+                  <div className="warn" role="alert" data-missing={showErrors && errors.includes(`staffLegal${i}`) ? 'true' : undefined}>
                     ⚠ <strong>{t('reg.legal.title')}</strong> {t('reg.legal.body', { amount: formatINR(trade.legalMinimumPaise), zone: trade.zone ?? 1 })}
                     <label>
                       <input type="checkbox" checked={row.ownerTold} onChange={(e) => setStaff(i, { ownerTold: e.target.checked })} /> {t('reg.legal.tick')}
@@ -505,15 +512,15 @@ export default function RegisterBusiness() {
             {saveError}
           </div>
         )}
-        {showErrors && errors.length > 0 && (
-          <div className="warn" role="alert">
-            {t('reg.err.fixFields', { count: errors.length })}
-          </div>
-        )}
         <div className="reg-actions">
-          <Button variant="primary" onClick={onSave} loading={save.isPending} disabled={!mobile.requestId}>
+          <Button variant="primary" onClick={onSave} loading={save.isPending}>
             {t('reg.biz.save')}
           </Button>
+          {showErrors && needed > 0 && (
+            <strong className="reg-needed" role="alert" data-testid="fields-needed">
+              {needed === 1 ? '1 field needed' : `${needed} fields needed`}
+            </strong>
+          )}
           <span className="sub">{mobile.requestId ? t('reg.biz.saveNote') : t(noCode ? 'proof.saveLocked' : 'reg.js.saveLocked')}</span>
         </div>
       </Card>

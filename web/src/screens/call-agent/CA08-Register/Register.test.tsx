@@ -275,7 +275,12 @@ describe('Register a job seeker (CA08)', () => {
     await verifyMobile(user);
     await user.click(screen.getByRole('button', { name: 'Save job seeker' }));
     expect(await screen.findByText(/^Still needed: Full name, Date of birth/)).toBeInTheDocument();
-    expect(screen.getByText('Type the full name.')).toBeInTheDocument();
+    // Owner, 28 Dec 2026: each missing field is red and says "Needed", the count is by Save, the cursor goes to the first.
+    const name = screen.getByLabelText(/Full name/);
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription(/Needed/);
+    expect(screen.getByTestId('fields-needed')).toHaveTextContent(/^\d+ fields needed$/);
+    await waitFor(() => expect(name).toHaveFocus());
     expect(api.calls('POST /job-seekers')).toHaveLength(0);
   });
 });

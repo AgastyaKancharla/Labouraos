@@ -3,6 +3,7 @@ import { translateDisplay, useT, type DisplayLanguage, type TranslateVars } from
 import type { MessageKey } from '../../../i18n/en';
 import { kn, KANNADA_NAME } from '../../../i18n/kn';
 import { formatINR } from '../../../lib/format/money';
+import { useNoNumberCheck } from '../../../lib/api/serverFeatures';
 import { useScriptTerms } from './api';
 import type { ScriptTerms } from './scripts';
 
@@ -21,6 +22,9 @@ export interface AgentScriptBoxProps {
   vacancies?: boolean;
   /** The form is not saved yet: no "saved" line. */
   beforeSave?: boolean;
+  /** Set by the box itself from the server: selfie and ID steps switched off; no codes (NUMBER_CHECK off). */
+  noSelfieId?: boolean;
+  noCodes?: boolean;
 }
 
 interface Line {
@@ -39,8 +43,7 @@ export function scriptLines(p: AgentScriptBoxProps): Line[] {
       ...(p.beforeSave ? [] : [{ key: 'script.js.saved' as const }]),
       { key: 'script.js.link' },
       { key: 'script.js.step1', sub: true },
-      { key: 'script.js.step2', sub: true },
-      { key: 'script.js.step3', sub: true },
+      ...(p.noSelfieId ? [] : [{ key: 'script.js.step2' as const, sub: true }, { key: 'script.js.step3' as const, sub: true }]),
       { key: 'script.js.pay' },
       { key: 'script.js.safe' },
       { key: 'script.js.next' },
@@ -50,7 +53,7 @@ export function scriptLines(p: AgentScriptBoxProps): Line[] {
     ...(p.beforeSave ? [] : [{ key: 'script.biz.saved' as const }]),
     { key: 'script.biz.link' },
     { key: 'script.biz.agreement', sub: true },
-    { key: 'script.biz.otp', sub: true },
+    ...(p.noCodes ? [] : [{ key: 'script.biz.otp' as const, sub: true }]),
     ...(p.proofs ? [{ key: 'script.biz.proofs' as const, sub: true }] : []),
     ...(p.vacancies ? [{ key: 'script.biz.vacancies' as const, sub: true }] : []),
     { key: planKey(p.plan) },
@@ -95,9 +98,11 @@ function scriptVars(p: AgentScriptBoxProps, terms: ScriptTerms, display: Display
  * switch that appears only when every line the box uses has Kannada. The switch changes the words on screen only
  * (translateDisplay): nothing here is recorded or sent. Every number comes from Settings.
  */
-export function AgentScriptBox(props: AgentScriptBoxProps) {
+export function AgentScriptBox(given: AgentScriptBoxProps) {
   const t = useT();
   const terms = useScriptTerms();
+  const noCodes = useNoNumberCheck();
+  const props: AgentScriptBoxProps = { ...given, noCodes, noSelfieId: terms?.registrationSelfieId === false };
   const [display, setDisplay] = useState<DisplayLanguage>('en');
   const hasKannada = keysUsed(props).every((key) => key in kn);
   const shown: DisplayLanguage = hasKannada ? display : 'en';

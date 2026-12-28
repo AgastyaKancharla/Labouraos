@@ -7,6 +7,9 @@ describe('mobile numbers', () => {
     expect(cleanMobileInput('09876543210')).toBe('9876543210');
     expect(cleanMobileInput('98765-4321099')).toBe('9876543210');
     expect(cleanMobileInput('abc')).toBe('');
+    // Owner, 28 Dec 2026: any way of writing it, and 10 digits that start with 91 are a number, not a prefix.
+    for (const typed of ['+91-98765-43210', '91 98765 43210', '+91 0 98765 43210', '0091 9876543210', '(+91) 98765.43210']) expect(cleanMobileInput(typed)).toBe('9876543210');
+    expect(cleanMobileInput('9187654321')).toBe('9187654321');
   });
 
   it('validates Indian mobiles', () => {
