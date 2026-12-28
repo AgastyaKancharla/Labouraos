@@ -182,6 +182,15 @@ describe('Codes WhatsApp first, "Send by SMS" after 30 seconds (Master Guide rev
     await markNoWhatsApp(prisma, other, { source: 'staff' });
   });
 
+  it('28 Dec 2026: every code leaves one log row, with no number and no code in it, that Meta\'s delivery report moves forward', async () => {
+    const to = phone();
+    const sent = await otp.sendOtp(to, { purpose: 'customer_pin_setup' });
+    const row = await prisma.messageLog.findUniqueOrThrow({ where: { providerMessageId: wa.sent[0].id } });
+    expect(row).toMatchObject({ channel: 'whatsapp', subjectType: 'otp', subjectId: sent.requestId, status: 'sent', smsBackup: null });
+    expect(JSON.stringify(row)).not.toContain(to.slice(-10));
+    await prisma.messageLog.delete({ where: { id: row.id } });
+  });
+
   it('Meta reports the code failed later: the code goes by SMS on the same request, once', async () => {
     const to = phone();
     const sent = await otp.sendOtp(to, { purpose: 'job_seeker' });

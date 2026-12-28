@@ -220,6 +220,7 @@ model JobSeeker {
   jobNeeds            String[]  @default([])
   willingToRelocate   Boolean?
   needsAccommodation  Boolean?
+  /// What he wants besides the pay (VACANCY_EXTRAS: food, accommodation, pf_esi…). Told to businesses, never hides a job.
   salaryPeriod        String? // monthly, daily
   availableFrom       DateTime? @db.Date
   lookingSince        DateTime? @db.Date

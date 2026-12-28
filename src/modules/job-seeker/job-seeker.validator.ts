@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { VACANCY_EXTRAS, wantedExtrasFrom } from '../vacancy/vacancy.constants';
 import { CreateJobSeekerDto } from './dto/create-job-seeker.dto';
 import { isIndianMobile, requireIndianMobile } from '../../common/phone/indian-mobile';
 import { candidateAge } from '../vacancy/interview-result-window';
@@ -45,6 +46,7 @@ export type ValidatedJobSeekerRegistration = {
   dateOfBirth: Date;
   availableFrom: Date | null;
   lookingSince: Date | null;
+  wantedExtras: string[];
   trades: Array<{ trade: string; yearsExperience: number }>;
   spokenLanguages: string[];
 };
@@ -145,7 +147,11 @@ export function validateJobSeekerRegistration(
     throw new BadRequestException('A spoken language cannot be listed more than once');
   }
 
+  const wantedExtras = wantedExtrasFrom(dto.wantedExtras);
+  if (!wantedExtras) throw new BadRequestException(`wantedExtras must be from: ${VACANCY_EXTRAS.join(', ')}`);
+
   return {
+    wantedExtras,
     name: dto.name.trim(),
     phone,
     preferredCallWindowStart: window[0],

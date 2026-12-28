@@ -1,5 +1,5 @@
 import { validateJobSeekerRegistration } from './job-seeker.validator';
-import { normaliseJobNeeds } from './job-needs';
+import { jobNeedsWith, normaliseJobNeeds, wantedExtrasOf } from './job-needs';
 import type { CreateJobSeekerDto } from './dto/create-job-seeker.dto';
 
 /** Owner, 28 Dec 2026, "nothing should block onboarding": a staff registration needs only a few things. */
@@ -29,5 +29,8 @@ describe('staff registration: optional fields', () => {
   it('job needs are a fixed list', () => {
     expect(normaliseJobNeeds(['pf_esi', 'food', 'food'])).toEqual(['food', 'pf_esi']);
     expect(() => normaliseJobNeeds(['caste'])).toThrow(/jobNeeds/);
+    // The app does not show a weekly day off: it neither gets it nor wipes it.
+    expect(wantedExtrasOf(['food', 'weekly_off'])).toEqual(['food']);
+    expect(jobNeedsWith(['health_insurance'], ['food', 'weekly_off'])).toEqual(['health_insurance', 'weekly_off']);
   });
 });

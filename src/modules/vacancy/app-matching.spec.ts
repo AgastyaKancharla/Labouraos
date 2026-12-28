@@ -148,6 +148,8 @@ describe('MatchingService: the Laboura app lists', () => {
       expect(all.map((j) => j.fits)).toEqual([true, true, false, false, false, false]);
       expect(all[5]).toMatchObject({ distanceKm: null, notes: [] });
       expect((await service.appJobsForSeeker('js-1', { page: 1 })).total).toBe(6);
+      // A business that already said Interested leads the list, however far it is (owner, 28 Dec 2026).
+      expect((await service.appJobsForSeeker('js-1', { page: 1, firstVacancyIds: ['far'] })).jobs.map((j) => j.vacancyId).slice(0, 2)).toEqual(['far', 'fits-near']);
     });
 
     it('people: the ones that fit first, then the nearest, unknown places last', async () => {
@@ -193,7 +195,20 @@ describe('MatchingService: the Laboura app lists', () => {
       expect(page.otherOpenings![0]).toMatchObject({ trade: 'Cook', fits: true });
       expect((await service.appJobsForSeeker('js-1', { page: 2 })).otherOpenings).toEqual([]);
       expect(await service.appPairCheck('o-11', 'js-1')).toBe('work_not_added');
-      // With a job of his own work open, no other openings are sent.
+      // With a job of his own work open, only close work he could do today is sent (a Store keeper sees Store helper).
+      const store = setup({
+        seekers: [seeker('js-1', { trades: [{ trade: 'Store keeper', yearsExperience: 0, isPrimary: true }] })],
+        vacancies: [vacancy('k-1', { tradeSkill: 'Store keeper' }), vacancy('h-1', { tradeSkill: 'Store helper' }), vacancy('c-1', { tradeSkill: 'Cook' })],
+      });
+      const listed = ['Store keeper', 'Store helper', 'Cook'].map((name) => ({ name, nameKey: name.toLowerCase(), alsoCalled: [], category: 'Shop' }));
+      store.prisma.trade.findMany.mockResolvedValue(listed);
+      const both = await store.service.appJobsForSeeker('js-1', { page: 1 });
+      expect([both.jobs.map((j) => j.vacancyId), both.otherOpenings!.map((j) => j.vacancyId)]).toEqual([['k-1'], ['h-1']]);
+      // With none of his own open: every other work, the close one first.
+      const none = setup({ seekers: [seeker('js-1', { trades: [{ trade: 'Store keeper', yearsExperience: 0, isPrimary: true }] })], vacancies: [vacancy('c-1', { tradeSkill: 'Cook' }), vacancy('h-1', { tradeSkill: 'Store helper', latitude: 13.5 })] });
+      none.prisma.trade.findMany.mockResolvedValue(listed);
+      expect((await none.service.appJobsForSeeker('js-1', { page: 1 })).otherOpenings!.map((j) => j.vacancyId)).toEqual(['h-1', 'c-1']);
+      // Work that is not close is never sent beside his own jobs.
       const own = setup({ vacancies: [vacancy('v-1'), ...others] });
       own.prisma.trade.findMany.mockResolvedValue(await prisma.trade.findMany());
       expect(await own.service.appJobsForSeeker('js-1', { page: 1 })).toMatchObject({ total: 1, otherOpenings: [] });
@@ -315,7 +330,7 @@ describe('MatchingService: the Laboura app lists', () => {
       expect(all.filter((p) => !p.fits).map((p) => p.jobSeekerId)).toEqual(['js-near-miss']);
       expect(page.total).toBe(staff.total + 1);
       expect(page.waiting).toBeNull();
-      expect(Object.keys(page.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'jobSeekerId', 'languages', 'notes', 'shift', 'trade', 'yearsExperience']);
+      expect(Object.keys(page.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'jobSeekerId', 'languages', 'notes', 'shift', 'trade', 'wants', 'yearsExperience']);
       expect(page.people.find((p) => p.jobSeekerId === 'js-1')).toMatchObject({ firstName: 'Ravi', age: 32, trade: 'Electrician', yearsExperience: 4, languages: ['Kannada'], shift: 'day' });
       expect(JSON.stringify(page)).not.toMatch(/Kumar|Devi|00001234|Home Area|photo|score|priority|JS-/);
       expect(photos.signedUrl).not.toHaveBeenCalled();

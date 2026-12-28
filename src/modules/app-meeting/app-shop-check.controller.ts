@@ -37,6 +37,20 @@ export class AppShopCheckController {
     return this.shop.submit(me.accountId, profileId, photo?.buffer, body);
   }
 
+  /** One proof of the business: kind + number as JSON or form fields, or multipart with photo + captureSource=live_camera. */
+  @Post('me/profiles/:profileId/shop-check/proof')
+  @CustomerRoute()
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  giveProof(
+    @CurrentCustomer() me: CustomerPrincipal,
+    @Param('profileId') profileId: string,
+    @UploadedFile() photo: { buffer: Buffer } | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.shop.giveProof(me.accountId, profileId, photo?.buffer, body);
+  }
+
   @Post('me/profiles/:profileId/shop-check/call')
   @CustomerRoute()
   @HttpCode(200)

@@ -14,6 +14,8 @@ import { runWithOutboxSubject } from '../safe-recipients/safe-recipients';
 /** Request ids of codes this provider made (WhatsApp first); any other id belongs to the SMS sender. */
 export const WHATSAPP_OTP_PREFIX = 'wa_otp_';
 export const WHATSAPP_OTP_TEMPLATE = 'verification_code';
+/** MessageLog.subjectType of a code; subjectId is its request id. */
+export const OTP_MESSAGE_SUBJECT = 'otp';
 const TTL_MS = 5 * 60 * 1000;
 const RESEND_WAIT_MS = 30_000;
 const MAX_RESENDS = 3;
@@ -154,11 +156,27 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
       }
       if (res.messageId) {
         await this.prisma.otpSession.update({ where: { requestId }, data: { whatsappMessageId: res.messageId } });
+        if (res.heldBySafetyList !== true) await this.keepSent(requestId, res.messageId);
       }
       return { held: res.heldBySafetyList === true };
     } catch (err: unknown) {
       this.logger.warn(`WhatsApp code not sent: ${err instanceof Error ? err.message : String(err)}`);
       return false;
+    }
+  }
+
+  /**
+   * One message-log row for a code, so Meta's delivered / read / failed report is kept and a code that never came can be
+   * explained (28 Dec 2026). No number and no code in it. Best effort: the code has already gone.
+   */
+  private async keepSent(requestId: string, providerMessageId: string): Promise<void> {
+    try {
+      const now = this.now();
+      await this.prisma.messageLog.create({
+        data: { channel: 'whatsapp', template: WHATSAPP_OTP_TEMPLATE, subjectType: OTP_MESSAGE_SUBJECT, subjectId: requestId, providerMessageId, status: 'sent', sentAt: now },
+      });
+    } catch (err: unknown) {
+      this.logger.warn(`The log row of a WhatsApp code was not kept: ${err instanceof Error ? err.name : 'error'}`);
     }
   }
 

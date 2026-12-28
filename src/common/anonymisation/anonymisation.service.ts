@@ -129,6 +129,7 @@ export class AnonymisationService {
             lastEmployer: null,
             lastRole: null,
             lastSalaryPaise: null,
+            jobNeeds: [],
             anonymisedAt: now,
           },
         });
@@ -152,6 +153,7 @@ export class AnonymisationService {
           'lastEmployer',
           'lastRole',
           'lastSalaryPaise',
+          'jobNeeds',
         );
         break;
       }

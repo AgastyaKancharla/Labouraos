@@ -25,7 +25,9 @@ import { allowedShopKinds, ShopPhotoKind, verificationPathOf } from './business-
 export const OWNER_PHOTO_KINDS = ['owner_selfie', 'shop_board', 'fssai_with_owner', 'workspace'] as const;
 export type OwnerPhotoKind = (typeof OWNER_PHOTO_KINDS)[number];
 /** What the page or app sends: the selfie, or "the shop photo" (board or FSSAI, decided by the business). */
-export type OwnerPhotoSlot = 'selfie' | 'shop';
+export type OwnerPhotoSlot = 'selfie' | 'shop' | 'proof';
+/** A photo of a licence or certificate from the Laboura app is kept as "proof_<kind>" (app-business-proof.ts). */
+export const PROOF_PHOTO = 'proof_';
 
 export interface OwnerPhotoLocation {
   latitude?: number | null;
@@ -39,6 +41,8 @@ export interface OwnerPhotoInput {
   slot: OwnerPhotoSlot;
   /** For the shop photo: which picture it is (board, fssai or workspace); the first allowed one when absent. */
   shopVariant?: string | null;
+  /** For slot "proof": which paper it is. */
+  proofKind?: string;
   photo: Buffer;
   captureSource: string | undefined;
   location?: OwnerPhotoLocation;
@@ -85,7 +89,7 @@ export function parseOwnerPhotoLocation(body: Record<string, unknown>): OwnerPho
   return { latitude, longitude, accuracyMeters: accuracy !== null && accuracy >= 0 ? accuracy : null, status: 'recorded' };
 }
 
-export function parseOwnerPhotoSlot(value: unknown): OwnerPhotoSlot {
+export function parseOwnerPhotoSlot(value: unknown): 'selfie' | 'shop' {
   if (value === 'selfie' || value === 'shop') return value;
   throw new BadRequestException('kind must be selfie or shop');
 }
@@ -138,7 +142,11 @@ export class BusinessOwnerPhotoService {
     if (!contentType) throw new BadRequestException('The photo must be a JPEG, PNG or WebP image');
     const business = await this.prisma.business.findUnique({ where: { id: businessId }, select: { ...PROOF_SELECT, id: true, code: true, city: true, anonymisedAt: true } });
     if (!business || business.anonymisedAt) throw new NotFoundException('Business not found');
-    let kind: OwnerPhotoKind = 'owner_selfie';
+    let kind: string = 'owner_selfie';
+    if (input.slot === 'proof') {
+      if (!input.proofKind) throw new BadRequestException('Which paper is it?');
+      kind = `${PROOF_PHOTO}${input.proofKind}`;
+    }
     if (input.slot === 'shop') {
       const allowed = allowedShopKinds(business);
       const wanted = input.shopVariant ? VARIANT_KIND[input.shopVariant] : allowed[0];
@@ -153,7 +161,7 @@ export class BusinessOwnerPhotoService {
     const extension = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg';
     const storagePath = `businesses/${business.id}/owner/${kind}/${photoHash}.${extension}`;
     await this.storage.put(storagePath, input.photo, contentType);
-    const location = kind === 'owner_selfie' ? null : (input.location ?? { status: 'refused' });
+    const location = input.slot !== 'shop' ? null : (input.location ?? { status: 'refused' });
     const takenAt = this.clock.now();
     const row = await this.prisma.businessOwnerPhoto.create({
       data: {
@@ -177,7 +185,7 @@ export class BusinessOwnerPhotoService {
       entityCode: business.code,
       after: { kind, takenVia: input.takenVia, locationStatus: row.locationStatus, photoId: row.id },
       changedFields: ['ownerPhoto'],
-      reason: input.takenVia === 'laboura_app' ? 'Owner took a live photo at the shop in the Laboura app' : input.takenVia === 'agreement_link' ? 'Owner took a live photo on the agreement link before signing' : 'Field agent took the owner photo in Laboura Field before the owner signed',
+      reason: input.slot === 'proof' ? 'Owner took a photo of a licence or certificate in the Laboura app' : input.takenVia === 'laboura_app' ? 'Owner took a live photo at the shop in the Laboura app' : input.takenVia === 'agreement_link' ? 'Owner took a live photo on the agreement link before signing' : 'Field agent took the owner photo in Laboura Field before the owner signed',
       city: business.city,
     });
     return { id: row.id, kind, takenAt, locationStatus: row.locationStatus };
@@ -206,6 +214,8 @@ export class BusinessOwnerPhotoService {
     return {
       selfie: await sign(latest('owner_selfie')),
       shop: await sign(latest('shop')),
+      /** The newest photo of a licence or certificate, `kind` "proof_<paper>". */
+      proof: await sign(rows.find((r) => r.kind.startsWith(PROOF_PHOTO)) ?? null),
       expiresInSeconds: BUSINESS_PHOTO_LINK_TTL_SECONDS,
     };
   }

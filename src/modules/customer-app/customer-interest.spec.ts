@@ -160,7 +160,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       const { service, rows } = setup();
       const answer = await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', '1');
       expect(Object.keys(answer).sort()).toEqual(['page', 'pageSize', 'people', 'total', 'waiting']);
-      expect(Object.keys(answer.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'notes', 'ref', 'shift', 'trade', 'yearsExperience']);
+      expect(Object.keys(answer.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'notes', 'ref', 'shift', 'trade', 'wants', 'yearsExperience']);
       expect(JSON.stringify({ ...answer.people[0], ref: '' })).not.toMatch(/Kumar|js-1|JS-|score/);
       expect(answer.people[0]!.ref).not.toContain('js-1');
       const again = await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', '1');
@@ -176,7 +176,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
         await expect(service.suitableJobs('acc-js', 'prof-js', page)).rejects.toMatchObject(refused('VALIDATION_FAILED', 400));
       }
       await service.suitableJobs('acc-js', 'prof-js', '3');
-      expect(matching.appJobsForSeeker).toHaveBeenCalledWith('js-1', { page: 3, freeMatching: false, hiddenVacancyIds: [] });
+      expect(matching.appJobsForSeeker).toHaveBeenCalledWith('js-1', { page: 3, freeMatching: false, hiddenVacancyIds: [], firstVacancyIds: [] });
     });
 
     it('the list of people is limited per account and hour', async () => {
@@ -193,7 +193,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       expect((await service.suitableJobs('acc-js', 'prof-js', undefined)).jobs[0]!.interest).toBe('you');
       rows[0]!.status = 'closed';
       await service.suitableJobs('acc-js', 'prof-js', undefined);
-      expect(matching.appJobsForSeeker).toHaveBeenLastCalledWith('js-1', { page: 1, freeMatching: false, hiddenVacancyIds: ['vac-1'] });
+      expect(matching.appJobsForSeeker).toHaveBeenLastCalledWith('js-1', { page: 1, freeMatching: false, hiddenVacancyIds: ['vac-1'], firstVacancyIds: [] });
       await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', undefined);
       expect(matching.appPeopleForVacancy).toHaveBeenLastCalledWith('vac-1', { page: 1, freeMatching: false, hiddenJobSeekerIds: ['js-1'] });
       await expect(seekerSays()).rejects.toMatchObject(refused('NO_LONGER_SUITABLE', 409));
@@ -245,6 +245,15 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       const { businessSays, notifications } = setup();
       expect(await businessSays()).toEqual({ interest: 'you' });
       expect(notifications.notifySafely).toHaveBeenCalledWith({ jobSeekerId: 'js-1' }, 'interest_from_business', {}, { dedupeKey: 'interest-one:mi-1:job_seeker', data: { vacancyId: 'vac-1' } });
+    });
+
+    it('the business taps a person who has no app: one task for his agent to call him', async () => {
+      const { businessSays, rows, tasks } = setup({ seeker: { customerProfiles: [] } });
+      expect(await businessSays()).toEqual({ interest: 'you' });
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0]).toMatchObject({ kind: 'mutual_interest', assignedStaffId: 'ca-1' });
+      expect(tasks[0]!.notes).toMatch(/does not use the app: call and ask/);
+      expect(rows[0]).toMatchObject({ status: 'open', followUpTaskId: 'task-1' });
     });
 
     it('both: one task for his agent, both told, and saying it again changes nothing', async () => {

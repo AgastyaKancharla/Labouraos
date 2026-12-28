@@ -436,6 +436,9 @@ export class JobSeekerService {
           salaryPeriod: dto.salaryPeriod,
           shiftPreference: dto.shiftPreference || null,
           jobType: dto.jobType || null,
+          jobNeeds: form.wantedExtras,
+          // The office's own "needs a place to stay", read by staff matching.
+          needsAccommodation: form.wantedExtras.includes('accommodation') ? true : undefined,
           guaranteeFloorPaise,
           referredById: dto.referredById ?? null,
           registeredByStaffId: registrarId,

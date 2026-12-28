@@ -485,7 +485,7 @@ the app says so on its privacy page.
 {
   "languages": { "app": ["en"], "spokenSuggestions": ["Kannada", "Hindi", "…"] },
   "areas": [{ "name": "Jayanagar", "pincode": "560041", "latitude": 12.93, "longitude": 77.58 }],
-  "trades": [{ "name": "Cook", "category": "Food & hotel", "alsoCalled": ["chef", "commis"], "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400, "paidMaxPaise": 2200000 }],
+  "trades": [{ "name": "Cook", "category": "Food & hotel", "alsoCalled": ["chef", "commis"], "marketSalaryMinPaise": 1800000, "marketSalaryMaxPaise": 2600000, "minimumWageLevel": "semi_skilled", "legalMinimumPaise": 2571400, "paidMaxPaise": 2200000, "fresherMaxPaise": 2000000, "experiencedMaxPaise": 3500000, "experiencedFromYears": 2 }],
   "legalMinimumWagePaise": { "unskilled": 2337600, "semi_skilled": 2571400, "skilled": 2828600, "highly_skilled": 3111400 },
   "legalMinimumWageEffectiveFrom": "2026-05-22", "salaryDaysPerMonth": 26, "adultMinimumAge": 18,
   "jobSeeker": { "bestTimeToCall": ["09-12", "12-15", "15-18", "18-21", "09-21"], "shiftPreferences": ["day", "night", "rotational", "any"], "jobTypes": ["full_time", "part_time", "live_in"], "salaryPeriods": ["monthly", "daily"], "maxTrades": 3 },
@@ -1996,6 +1996,27 @@ staff can offer**: staff matching and booking do not read it.
   otherOpenings: [ the same job card ],
   almost: [{ reason: pay|distance|shift, jobs, payUpToPaise|null, nearestKm|null }] }
 ```
+**Who waits for the person comes first (owner, 28 Dec 2026).** Jobs whose business already said Interested
+(`interest: other_side`) lead `jobs`, so page 1 always has them: Home shows a small banner for them.
+
+**Shop check:** `photoKm` (whole km, or null) with reason `too_far`: how far the last photo was from the picked shop. The owner may
+pick another shop and send a photo again also while `state` is `call`.
+
+**One proof of the business (owner, 28 Dec 2026).** After the shop photo passed by itself, `state` is `proof` until the owner gives one:
+`POST /me/profiles/:id/shop-check/proof` with `kind` (one of `proofKinds`) and `number`, or multipart `photo` + `captureSource=live_camera`.
+"I have none" = `POST …/shop-check/call` (a staff call decides). `proof` = `{ kind, last4|null }`. `hasPhoto`/`photoUrl` = the owner's own shop
+photo (5-minute link) for his ID card. No proof and no shop photo is ever in an answer to a job seeker. `noPlace: true` with the shop photo: the shop is
+not on Google Maps; the photo is kept and staff call.
+
+**What a person wants besides the pay (owner, 28 Dec 2026).** Stored as `JobSeeker.jobNeeds`, one list with the office form (whose weekly day off the app neither gets nor changes). `wantedExtras` (from `vacancy.extras` of form-options) at the job
+seeker sign-up and in the profile details; the people list gives it as `wants: string[]`. It is told, and never hides a job or a
+person. **Who a business sees:** everyone with both permissions (`job_matching`, `profile_sharing`), also people registered by our
+team who do not use the app; when a business says Interested in one of those, a follow-up task goes to the agent.
+
+**Similar work (owner, 28 Dec 2026).** `otherOpenings` on page 1 also comes while `jobs` is not empty: then it holds only
+close work (`related-trades.ts`, no missing experience), as for a Store keeper the Store helper jobs. With no job of the
+person's own it holds every other work, close work first. Interested there still needs the work added.
+
 **Never a dead end (owner, 28 Dec 2026).** These lists, the people list, the pair check and Interested work the same way,
 whether `app_interviews` is on or off. The office's matching is not changed.
 
@@ -2165,6 +2186,10 @@ At its first job the owner takes a live photo at the shop, with the phone's loca
 passes it by itself when the photo was taken within 200 m of that place, no other business has the same shop and the business is not
 blocked. Nobody looks. A GST or Udyam number passes nothing here. What does not pass becomes one call (follow-up kind
 `app_shop_check`, answers `shop_ok` and `shop_not_ok`). The business waits only before its first payment.
+
+With the business check off (`BUSINESS_CHECK_REQUIRED`, the default since 27 Dec 2026) nothing waits: `holds` is false. The owner is still
+asked for the shop photo (his ID card) and one proof; `state` is `done` only when both are given, and no staff task is made unless he asks
+for a call.
 
 - **Same shop:** the same Google Maps place, or the same FSSAI, trade or shop licence. Two places in one building are two shops. Where
   the places cannot be compared, the same name within 30 m is the same shop.

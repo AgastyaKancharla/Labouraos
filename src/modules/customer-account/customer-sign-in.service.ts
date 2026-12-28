@@ -501,14 +501,15 @@ export class CustomerSignInService {
     return new Date(now.getTime() + CUSTOMER_SESSION_DAYS * DAY_MS);
   }
 
-  private async upsertDevice(accountId: string, device: DeviceInput | undefined, ctx: RequestContext, now: Date): Promise<string | null> {
+  private async upsertDevice(accountId: string, device: DeviceInput | undefined, ctx: RequestContext, now: Date, provenNow = false): Promise<string | null> {
     // The header is the installation the OTP was bound to; the body may only repeat it.
     void device?.installationId;
     const installationId = optionalText(ctx.installationId, 100);
     if (!installationId) return null;
     const account = await this.prisma.customerAccount.findUniqueOrThrow({ where: { id: accountId }, select: { status: true } });
-    if (account.status === 'deletion_requested') {
-      // An account being deleted cannot be opened on a new phone (security review M4).
+    if (account.status === 'deletion_requested' && !provenNow) {
+      // An account being deleted cannot be opened on a new phone with the PIN alone (security review M4). The person who
+      // installs the app again types a WhatsApp code for the number first (28 Dec 2026: the owner was shut out).
       const known = await this.prisma.customerDevice.findUnique({ where: { accountId_installationId: { accountId, installationId } }, select: { id: true } });
       if (!known) {
         throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.DELETION_PENDING, 'This account is being deleted and cannot be opened on a new phone. Cancel the deletion on your old phone, or call Laboura.');
@@ -525,9 +526,9 @@ export class CustomerSignInService {
     return row.id;
   }
 
-  /** A new session for this account on this phone (PIN sign-in uses it too). */
-  openSession(accountId: string, signedInWith: 'phone' | 'google' | 'apple' | 'pin', device: DeviceInput | undefined, ctx: RequestContext, linked: LinkedProfile[] = []) {
-    return this.sessionAnswer(accountId, signedInWith, device, ctx, linked);
+  /** A new session for this account on this phone (PIN sign-in uses it too). `provenNow`: a code to its number was right just now. */
+  openSession(accountId: string, signedInWith: 'phone' | 'google' | 'apple' | 'pin', device: DeviceInput | undefined, ctx: RequestContext, linked: LinkedProfile[] = [], provenNow = false) {
+    return this.sessionAnswer(accountId, signedInWith, device, ctx, linked, provenNow);
   }
 
   private async sessionAnswer(
@@ -536,9 +537,10 @@ export class CustomerSignInService {
     device: DeviceInput | undefined,
     ctx: RequestContext,
     linked: LinkedProfile[],
+    provenNow = false,
   ) {
     const now = this.clock.now();
-    const deviceId = await this.upsertDevice(accountId, device, ctx, now);
+    const deviceId = await this.upsertDevice(accountId, device, ctx, now, provenNow);
     // Every session is tied to a phone (refresh binding, "no new phone while deletion is pending").
     if (!deviceId) throw installationRequired();
     // One sign-in per phone: an older session on this phone ends.

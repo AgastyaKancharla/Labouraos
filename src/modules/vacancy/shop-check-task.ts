@@ -8,12 +8,13 @@ type Client = PrismaService | Prisma.TransactionClient;
 /** The one call staff make when the Laboura app could not pass a business's shop by itself (docs/customer-app-api.md §27). */
 export const SHOP_CHECK_TASK_KIND = 'app_shop_check';
 
-export type ShopCheckReason = 'too_far' | 'no_location' | 'no_place' | 'same_shop';
+export type ShopCheckReason = 'too_far' | 'no_location' | 'no_place' | 'same_shop' | 'no_proof';
 
 const WHY: Record<ShopCheckReason, string> = {
   too_far: 'the photo was not taken near the Google Maps place the owner picked',
   no_location: 'the phone did not give its location with the photo',
   no_place: 'there is no Google Maps place for this shop (it can be a home)',
+  no_proof: 'the owner has no licence number or paper to show',
   same_shop: 'another business already has this shop',
 };
 
