@@ -417,7 +417,8 @@ describe('HR hiring pipeline (HR wave 4)', () => {
       // A fresh HR account, so the hour's count starts at zero.
       const lookupHr = await makeStaff('hr', 'lookup_hr');
       const check = (body: Record<string, unknown>) => request(server()).post('/hr/hiring/candidates/phone-check').set(as('lookup_hr')).send(body);
-      const probePhone = `91${stamp.slice(-8).split('').reverse().join('')}`;
+      // Its own prefix (Phone One is 91, the miss is 98), so it can never be a number already on this opening.
+      const probePhone = `93${stamp.slice(-8)}`;
       const mine = await add({ name: `Phone Probe ${stamp}`, phone: probePhone, openingId: approved }).expect(201);
       candidateIds.push(mine.body.id);
       // A miss is answered and not counted; a hit is counted and audited with the last 4 digits only.
