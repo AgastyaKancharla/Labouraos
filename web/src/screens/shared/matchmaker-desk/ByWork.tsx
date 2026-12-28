@@ -9,6 +9,7 @@ import { useNow } from '../../../lib/useNow';
 import { useByWork, useWorkPeople } from './api';
 import { FIT_TAG, bestMatchOrder, byFit, businessBadges, distanceLine, payLine, personBadges, personPay, resultLine, topFits, vacancyPay } from './fit';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
+import { ManualLinkButton } from '../manual-link/ManualLink';
 import { filterPeople, type Filters } from './filters';
 import { readPlace, writePlace } from './match-call';
 import { Badges, Hints, ProfileLink, SeekerActions, Toggle, useDeskRole, useRecordLinks } from './parts';
@@ -137,6 +138,7 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
       {more > 0 && <button type="button" className="linkbtn md-more" aria-expanded={allFits} onClick={() => setAllFits((v) => !v)}>{allFits ? 'Show fewer' : `+${more} more`}</button>}
       <Hints list={badges} />
       <div className="md-actions">
+        <ManualLinkButton jobSeeker={{ id: p.id, label: p.name }} />
         <Toggle label="Add hit"><ManualHitButton jobSeekerId={p.id} code={p.code} /></Toggle>
       </div>
       {canCall || <span className="sub">Calls are made from the call agent console.</span>}

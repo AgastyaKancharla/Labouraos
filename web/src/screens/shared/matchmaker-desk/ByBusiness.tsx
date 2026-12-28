@@ -12,6 +12,7 @@ import { useNow } from '../../../lib/useNow';
 import { useBusinessDesk, useByBusiness, useWorkPeople } from './api';
 import { FIT_TAG, byFit, farAndWeak, businessBadges, distanceLine, payLine, personBadges, personPay } from './fit';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
+import { ManualLinkButton } from '../manual-link/ManualLink';
 import { matchesText, type Filters } from './filters';
 import { writePlace } from './match-call';
 import { Badges, Chat, Hints, MatchCallButton, ProfileLink, SeekerActions, SendBusiness, SendFee, useDeskRole, useRecordLinks } from './parts';
@@ -95,16 +96,19 @@ function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (t
         <ProfileLink to={links.business(b.code)} label="Open business →" />
       </div>
       {vacancies.map((v) => (
-        <VacancySection key={v.id} v={v} businessId={b.id} signed={b.signed} onWork={onWork} />
+        <VacancySection key={v.id} v={v} business={b.name} businessId={b.id} signed={b.signed} onWork={onWork} />
       ))}
     </>
   );
 }
 
-function VacancySection({ v, businessId, signed, onWork }: { v: BusinessVacancy; businessId: string; signed: boolean; onWork: (tradeKey: string) => void }) {
+function VacancySection({ v, business, businessId, signed, onWork }: { v: BusinessVacancy; business: string; businessId: string; signed: boolean; onWork: (tradeKey: string) => void }) {
   return (
     <section className="md-card" aria-label={v.roleTitle || v.trade}>
-      <b>{v.roleTitle || v.trade} ×{v.openings} · {v.code}</b>
+      <div className="ml-vsec">
+        <b>{v.roleTitle || v.trade} ×{v.openings} · {v.code}</b>
+        <ManualLinkButton vacancy={{ id: v.id, label: `${business} · ${v.roleTitle || v.trade}` }} />
+      </div>
       <dl className="md-steps md-vsteps">
         {VACANCY_COUNT_KEYS.map((k) => (
           <div key={k}>
@@ -229,7 +233,12 @@ function BothYes({ p, vacancyId, signed }: { p: WaitingPerson; vacancyId: string
 }
 
 /** Inline booking once both said yes: in person or by phone, a date and a time. ₹99 is asked, never required. */
-function Book({ p, vacancyId, signed }: { p: WaitingPerson; vacancyId: string; signed: boolean }) {
+export function Book({ p, vacancyId, signed, onBooked }: {
+  p: { matchInterestId: string; jobSeeker: Pick<WaitingPerson['jobSeeker'], 'id' | 'name' | 'paid99'> };
+  vacancyId: string;
+  signed: boolean;
+  onBooked?: () => void;
+}) {
   const { showPay, senior } = useDeskRole();
   const now = useNow();
   const toast = useToast();
@@ -258,6 +267,7 @@ function Book({ p, vacancyId, signed }: { p: WaitingPerson; vacancyId: string; s
     onSuccess: () => {
       toast.success('Interview booked. Both are told.');
       void qc.invalidateQueries({ queryKey: ['matches'] });
+      onBooked?.();
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : String(e)),
   });

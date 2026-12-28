@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'crypto';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
+import { phoneHash } from '../call/contact-block';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
 import { SMS_PROVIDER, SmsProvider } from '../message/sms.provider';
@@ -335,5 +336,111 @@ describe('Matchmaker desk', () => {
     await post('agent', '/matchmaking/book', { vacancyId: ids.v1, jobSeekerId: ids.ravi, mode: 'in_person', startsAt: inDays(4) }).expect(404);
     const callRecordId = await call('agent', 'job_seeker', ids.ravi);
     await post('agent', '/matchmaking/seeker-answers', { callRecordId, jobSeekerId: ids.ravi, answers: [{ vacancyId: ids.v1, answer: 'yes' }], next: 'ask_owner' }).expect(404);
+  });
+
+  describe('manual link (owner, 28 Dec 2026)', () => {
+    const link = (as: string, vacancy: string, person: string) => post(as, '/matchmaking/manual-link', { vacancyId: ids[vacancy], jobSeekerId: ids[person] });
+    const person = async (key: string, data: Record<string, unknown> = {}) => {
+      await seeker(key, 'active', who.agent.id);
+      if (Object.keys(data).length) await prisma.jobSeeker.update({ where: { id: ids[key] }, data });
+    };
+
+    beforeAll(async () => {
+      await shop('linkshop', who.agent.id, ['l1', 'l2', 'lclosed', 'lfilled']);
+      await prisma.vacancy.update({ where: { id: ids.lclosed }, data: { status: 'closed' } });
+      await prisma.vacancy.update({ where: { id: ids.lfilled }, data: { headcount: 1 } });
+    }, 60000);
+
+    it('only the CEO and call agents: Team Lead, Manager, HR and Finance are refused', async () => {
+      await person('roles');
+      for (const as of ['tl', 'mgr', 'hr', 'finance']) {
+        await link(as, 'l1', 'roles').expect(403);
+        await get(as, '/matchmaking/manual-link/vacancies?q=linkshop').expect(403);
+        await get(as, '/matchmaking/manual-link/job-seekers?q=roles').expect(403);
+        // manual link preview: only the CEO and call agents
+        await get(as, `/matchmaking/manual-link/preview?vacancyId=${ids.l1}&jobSeekerId=${ids.roles}`).expect(403);
+      }
+      expect(await interest('l1', 'roles')).toBeNull();
+      await link('ceo', 'l1', 'roles').expect(201);
+      await link('agent', 'l2', 'roles').expect(201);
+    });
+
+    it('a person who does not fit (other work, far, pay gap) is linked with warnings, shows as both said yes and is booked', async () => {
+      await person('misfit', { latitude: 13.1, travelDistanceKm: 2, minSalary: 3000000, maxSalary: 3200000 });
+      await prisma.jobSeekerTrade.updateMany({ where: { jobSeekerId: ids.misfit }, data: { trade: 'Cook' } });
+      await prisma.vacancyMatchMark.create({
+        data: { vacancyId: ids.l1, jobSeekerId: ids.misfit, kind: 'not_for_job', reason: 'too_far', staffId: who.agent.id, liveKey: `${ids.l1}|${ids.misfit}|not_for_job` },
+      });
+      const preview = (await get('agent', `/matchmaking/manual-link/preview?vacancyId=${ids.l1}&jobSeekerId=${ids.misfit}`).expect(200)).body;
+      expect(preview.warnings.map((w: { code: string }) => w.code)).toEqual(['trade', 'distance', 'pay']);
+      const found = (await get('agent', '/matchmaking/manual-link/job-seekers?q=misfit').expect(200)).body.rows;
+      expect(found.map((r: { id: string }) => r.id)).toContain(ids.misfit);
+      expect(JSON.stringify(found)).not.toContain(phones.misfit);
+
+      const linked = (await link('agent', 'l1', 'misfit').expect(201)).body;
+      expect(linked).toMatchObject({ vacancyId: ids.l1, jobSeeker: { id: ids.misfit, paid99: expect.any(Boolean) } });
+      expect(await interest('l1', 'misfit')).toMatchObject({
+        status: 'both_yes', seekerAnswer: 'yes', businessAnswer: 'yes', source: 'manual_link', linkedByStaffId: who.agent.id,
+        seekerSaidBy: who.agent.id, businessSaidBy: who.agent.id, linkedAt: expect.any(Date), seekerSaidAt: expect.any(Date), businessSaidAt: expect.any(Date),
+      });
+      expect(await prisma.vacancyMatchMark.count({ where: { jobSeekerId: ids.misfit, liftedAt: null } })).toBe(0);
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'matchmaking.manual_link', actorId: who.agent.id }, orderBy: { createdAt: 'desc' } });
+      expect(audit.after).toMatchObject({ source: 'manual_link' });
+      expect(JSON.stringify(audit)).not.toContain(phones.misfit);
+      const desk = (await get('agent', `/matches/desk/by-business/${ids.linkshop}`).expect(200)).body;
+      const v = desk.vacancies.find((x: { id: string }) => x.id === ids.l1);
+      expect(v.bothSaidYes.map((p: { jobSeeker: { id: string } }) => p.jobSeeker.id)).toContain(ids.misfit);
+
+      const booked = (await post('agent', '/matchmaking/book', { vacancyId: ids.l1, jobSeekerId: ids.misfit, mode: 'phone', startsAt: inDays(3) }).expect(201)).body;
+      const row = await prisma.interview.findUniqueOrThrow({ where: { id: booked.id } });
+      expect(row).toMatchObject({ status: 'confirmed', confirmedVia: 'manual_link', matchInterestId: linked.matchInterestId });
+      expect(row.suitabilitySnapshot).toMatchObject({ distance: { passed: false }, salary: { passed: false } });
+      expect((await interest('l1', 'misfit'))!.status).toBe('booked');
+      expect(await hits('misfit')).toBe(0);
+
+      const again = await link('agent', 'l1', 'misfit').expect(409);
+      expect(again.body.message).toBe('He is already booked for this vacancy');
+    });
+
+    it('banned, do not call, wrong number, a closed vacancy and a filled vacancy are refused', async () => {
+      await person('barred', { status: 'banned' });
+      expect((await link('ceo', 'l2', 'barred').expect(409)).body.message).toBe('This person is banned and cannot be linked');
+      expect((await get('ceo', '/matchmaking/manual-link/job-seekers?q=barred').expect(200)).body.rows).toEqual([]);
+      for (const kind of ['do_not_call', 'wrong_number']) {
+        const key = `block_${kind}`;
+        await person(key);
+        await prisma.contactBlock.create({
+          data: { subjectType: 'job_seeker', subjectId: ids[key], kind, phoneHash: phoneHash(phones[key]), liveKey: `job_seeker|${ids[key]}|${kind}`, byStaffId: who.agent.id },
+        });
+        await link('agent', 'l2', key).expect(409);
+        expect(await interest('l2', key)).toBeNull();
+      }
+      await person('shut');
+      expect((await link('agent', 'lclosed', 'shut').expect(409)).body.message).toBe('This vacancy is closed or filled');
+      await person('taker');
+      const filledBy = (await link('agent', 'lfilled', 'taker').expect(201)).body;
+      const taken = (await post('agent', '/matchmaking/book', { vacancyId: ids.lfilled, jobSeekerId: ids.taker, mode: 'phone', startsAt: inDays(3) }).expect(201)).body;
+      expect(filledBy.matchInterestId).toBeTruthy();
+      await prisma.placement.create({
+        data: {
+          code: `PL-MD${suffix}`, interviewId: taken.id, vacancyId: ids.lfilled, businessId: ids.linkshop, jobSeekerId: ids.taker,
+          status: 'confirmed', placementFee: 0, gstAmount: 0,
+        },
+      });
+      expect((await link('agent', 'lfilled', 'shut').expect(409)).body.message).toBe('This vacancy is closed or filled');
+      expect((await get('agent', `/matchmaking/manual-link/vacancies?q=VC-MD${suffix}`).expect(200)).body.rows.map((r: { id: string }) => r.id))
+        .toEqual(expect.not.arrayContaining([ids.lclosed, ids.lfilled]));
+      await prisma.placement.deleteMany({ where: { interviewId: taken.id } });
+      await prisma.contactBlock.deleteMany({ where: { byStaffId: who.agent.id } });
+    });
+
+    it('a later "no" ends the link: the normal matching rules apply again', async () => {
+      await person('undo', { latitude: 13.1, travelDistanceKm: 2 });
+      await link('agent', 'l2', 'undo').expect(201);
+      const callRecordId = await call('agent', 'job_seeker', ids.undo);
+      await post('agent', '/matchmaking/seeker-answers', { callRecordId, jobSeekerId: ids.undo, answers: [{ vacancyId: ids.l2, answer: 'no', reason: 'too_far' }], next: 'ask_owner' }).expect(201);
+      expect(await interest('l2', 'undo')).toMatchObject({ status: 'closed', source: null });
+      await post('agent', '/matchmaking/book', { vacancyId: ids.l2, jobSeekerId: ids.undo, mode: 'phone', startsAt: inDays(3) }).expect(400);
+    });
   });
 });

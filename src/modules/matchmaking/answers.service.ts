@@ -261,6 +261,8 @@ export class MatchAnswersService {
         const businessSaidAt = side === 'business' ? mineSaidAt : before.businessSaidAt;
         const status = p.answer === 'no' ? 'closed' : seekerSaidAt && businessSaidAt ? 'both_yes' : 'open';
         const closedReason = p.answer === 'no' ? `${side}:${p.reason}` : null;
+        // A "no" ends a link made by hand: a later booking is checked by the normal rules again.
+        if (p.answer === 'no') await tx.matchInterest.update({ where: pair, data: { source: null, linkedByStaffId: null, linkedAt: null } });
         if (side === 'seeker') {
           await tx.matchInterest.update({
             where: pair,
