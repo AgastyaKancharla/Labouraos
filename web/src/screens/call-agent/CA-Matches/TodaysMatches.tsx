@@ -1,18 +1,16 @@
 import { ContactLines } from './ContactLines';
 import type { LastContact } from '../../../lib/lastContact';
 import { useState } from 'react';
-import { CopyLinkButton } from '../_lib/CopyLinkButton';
+import { JobSeekerPayLinks } from '../../shared/PayLinks/JobSeekerPayLinks';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState } from '../../../components/ErrorState';
-import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { api } from '../../../lib/api/client';
 import { formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { BookInterviewBox } from '../../shared/BookInterviewBox';
 import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
-import { useNumberChoice } from '../../shared/NumberPicker';
 import { BusinessPaymentBlock } from './BusinessPayment';
 import { PersonContactButtons, PersonWorkLines } from '../../shared/VacancyWorkCard/PersonWork';
 import { WorkHeader } from '../../shared/VacancyWorkCard/WorkHeader';
@@ -168,9 +166,8 @@ function TodayJobCard({ job, callAgent, onMore }: { job: TodayJob; callAgent: bo
 
 function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPerson; job: TodayJob; callAgent: boolean }) {
   const to = useScreenPath();
-  // Owner, 21 Dec 2026: a person with several numbers is asked which one; the number marked for it is preselected.
+  // The link buttons (and their one request) open only when asked for.
   const [sending, setSending] = useState(false);
-  const waNumber = useNumberChoice('job_seeker', p.id, 'whatsapp', callAgent && sending);
   const [booking, setBooking] = useState(false);
   const seekerLink = to('PP-Person', { id: p.code });
   const facts = [
@@ -209,22 +206,10 @@ function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPer
               </Link>
             ) : linkKind ? (
               sending ? (
-                <>
-                {waNumber.picker}
-                <SendLinkButtons
-                  label={linkKind === 'payment' ? 'Send ₹99 payment link' : 'Send consent link'}
-                  run={(channel) =>
-                    waNumber.extraNumberId
-                      ? // A picked non-main number: the same link once, through #532's "send to another number" (same refusals).
-                        api.post(`/job-seekers/${encodeURIComponent(p.id)}/send-to-other-number`, { purpose: linkKind, extraNumberId: waNumber.extraNumberId, channel })
-                      : api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind === 'payment' ? 'first_payment' : linkKind })}
-                  memoryKey={`${linkKind}:${p.id}`}
-                />
-                <CopyLinkButton jobSeekerId={p.id} kind={linkKind === 'payment' ? 'first_payment' : 'registration'} testId={`copy-${linkKind}-${p.code}`} />
-                </>
+                <JobSeekerPayLinks jobSeekerId={p.id} only={linkKind === 'payment' ? ['first', 'full'] : ['consent']} fallback={<Link className="btn bs" to={seekerLink}>{p.readiness.next}</Link>} />
               ) : (
                 <button type="button" className="btn bp" onClick={() => setSending(true)}>
-                  {linkKind === 'payment' ? 'Send ₹99 payment link' : 'Send consent link'}
+                  {linkKind === 'payment' ? 'Send payment link' : 'Send consent link'}
                 </button>
               )
             ) : (
