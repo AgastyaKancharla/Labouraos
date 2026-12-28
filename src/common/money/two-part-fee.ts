@@ -1,6 +1,6 @@
 /**
  * Owner, 22 Dec 2026: a job seeker's Rs 499 can be taken in two parts (runtime switch `two_part_fee`): Rs 99 first (the
- * "first payment", an activation payment of 9900) and Rs 400 later, when the job is finalised, sent by the agent with one button.
+ * "first payment", an activation payment of PricingPolicy.firstPaymentPaise) and Rs 400 (the fee less the first payment) later, when the job is finalised, sent by the agent with one button.
  *
  * The Rs 400 is its own kind of payment ("activation_balance"), never an activation payment. Everything that starts, extends or shows
  * the 30 days looks at activation payments only, so the balance can never restart the clock: the 30 days start on the day the Rs 99
@@ -8,7 +8,6 @@
  */
 export const TWO_PART_FEE_SWITCH = 'two_part_fee';
 export const BALANCE_PAYMENT_TYPE = 'activation_balance';
-export const BALANCE_PAYMENT_PAISE = 40000;
 /** Label shown to staff for this kind of payment. */
 export const BALANCE_PAYMENT_LABEL = 'balance';
 

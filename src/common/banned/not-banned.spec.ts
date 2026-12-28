@@ -95,6 +95,8 @@ const REVIEWED_WITHOUT_HELPER = new Set<string>([
   // Payment proof (27 Dec 2026): money records are never hidden. It only COUNTS every record that shares a phone (banned ones too), so it never guesses whose number a typed UTR is.
   'modules/payment-proof/payment-proof.service.ts',
   'modules/person-timeline/person-timeline.service.ts',
+  // One person opened by id or code (the one-page profile); a banned person's page still opens, nobody is listed.
+  'modules/profile-job-seeker/profile-job-seeker.service.ts',
   'modules/profile-stuck/profile-stuck.service.ts',
   'modules/quality-feedback/my-quality.service.ts',
   'modules/referral/referral-lead.service.ts',

@@ -194,6 +194,14 @@ export class FinanceController {
     return this.books.linkPaidOutside(id, body ?? {}, req.user.sub);
   }
 
+  /** 28 Dec 2026: "Link to <name>": whose money this credit is (the amount always comes from the credit). */
+  @Post('bank-credits/:id/link-person')
+  @RequireRoles('ceo', 'finance')
+  @HttpCode(HttpStatus.OK)
+  linkPerson(@Param('id') id: string, @Body() body: { jobSeekerId?: unknown; businessId?: unknown; kind?: unknown; reason?: unknown }, @Req() req: AuthedRequest) {
+    return this.books.linkPerson(id, body ?? {}, req.user.sub);
+  }
+
   @Post('bank-credits/:id/return')
   @RequireRoles('ceo', 'finance')
   @HttpCode(HttpStatus.OK)

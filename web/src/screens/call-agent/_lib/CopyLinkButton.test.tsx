@@ -6,7 +6,7 @@ import type { SeekerProfile } from './api';
 import { CopyLinkButton } from './CopyLinkButton';
 import { TermsUpdateBox } from './TermsUpdateBox';
 
-// 23 Dec 2026: a Copy link button sits beside every Send-link button. A copy sends nothing and says "Copied", never "sent".
+// A Copy link button sits beside every Send-link button (owner, 28 Dec 2026). A copy sends nothing and says "Copied", never "sent".
 describe('Copy link beside Send (23 Dec 2026)', () => {
   it('the generic button posts to the copy route, shows Copied and the link, sends nothing', async () => {
     const user = userEvent.setup();

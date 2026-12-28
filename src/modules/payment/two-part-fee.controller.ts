@@ -32,8 +32,8 @@ export class TwoPartFeeController {
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequireRoles(...LINK_SENDING_ROLES)
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
-  send(@Body('jobSeekerId') jobSeekerId: string, @Body('channel') channel: unknown, @Req() req: Req_) {
-    return this.service.send(jobSeekerId, { id: req.user.sub, role: req.user.role }, linkChannel(channel));
+  send(@Body('jobSeekerId') jobSeekerId: string, @Body('channel') channel: unknown, @Req() req: Req_, @Body('to') to?: unknown) {
+    return this.service.send(jobSeekerId, { id: req.user.sub, role: req.user.role }, linkChannel(channel), { to });
   }
 
   @Post('balance-link/copy')

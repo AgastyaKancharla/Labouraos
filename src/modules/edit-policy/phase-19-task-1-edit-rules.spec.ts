@@ -301,20 +301,21 @@ describe('Phase 19 Task 1: Who can edit what, and why', () => {
       expect(auditJson).not.toContain(`98${suffix}01`);
     });
 
-    it('another agent who did not create the job seeker is refused with 403', async () => {
+    // Owner, 28 Dec 2026: any call agent who may open a job seeker changes their current details.
+    it('another call agent who did not create the job seeker may change them', async () => {
       const res = await request(app.getHttpServer())
         .patch(`/job-seekers/${seekerId}`)
         .set('Authorization', `Bearer ${otherAgent.token}`)
         .send({
-          minSalary: 2000000,
-          reason: 'Attempted edit by outsider agent',
+          travelDistanceKm: 12,
+          reason: 'Told on a call',
         });
 
-      expect(res.status).toBe(403);
-      expect(res.body.message).toContain('Only the staff member who created this record can edit it');
+      expect(res.status).toBe(200);
+      expect(res.body.travelDistanceKm).toBe(12);
     });
 
-    it('after ₹499 succeeds, the agent edit is refused (Locked — money involved)', async () => {
+    it('after ₹499 succeeds, a call agent still changes their current details (owner, 28 Dec 2026)', async () => {
       // Simulate successful ₹499 payment
       const payCode = await idService.generateCode('payment');
       const pay = await prisma.payment.create({
@@ -342,12 +343,12 @@ describe('Phase 19 Task 1: Who can edit what, and why', () => {
         .patch(`/job-seekers/${seekerId}`)
         .set('Authorization', `Bearer ${agent1.token}`)
         .send({
-          locality: 'Whitefield',
-          reason: 'Candidate moved to Whitefield',
+          locality: 'Indiranagar',
+          reason: 'Candidate moved to Indiranagar',
         });
 
-      expect(res.status).toBe(403);
-      expect(res.body.message).toContain('Locked — money involved, ask your Team Lead');
+      expect(res.status).toBe(200);
+      expect(res.body.locality).toBe('Indiranagar');
     });
 
     it('team lead of another team is refused with 403', async () => {

@@ -4,7 +4,7 @@ import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
 import { PAY_GATES_SWITCH, PayGatePayment, SeekerPayState, seekerPayState, whyNotBookable, whyNumbersHeld } from '../../common/money/pay-gates';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
-import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
 
 /**
  * Owner, 22 Dec 2026: the pay gates (switch `pay_before_interview`). Read-only: it never changes a record. With the switch off every
@@ -33,6 +33,7 @@ export class PayGateService {
         select: { id: true, jobSeekerId: true, type: true, status: true, amount: true, createdAt: true, refundsPaymentId: true },
       }),
     ]);
+    const prices = await firstPaymentPrices(this.prisma);
     const byId = new Map<string, PayGatePayment[]>();
     for (const p of payments) {
       if (!p.jobSeekerId) continue;
@@ -40,7 +41,7 @@ export class PayGateService {
       list.push(p);
       byId.set(p.jobSeekerId, list);
     }
-    for (const s of seekers) out.set(s.id, seekerPayState(s, byId.get(s.id) ?? [], FIRST_PAYMENT_PAISE));
+    for (const s of seekers) out.set(s.id, seekerPayState(s, byId.get(s.id) ?? [], prices));
     return out;
   }
 

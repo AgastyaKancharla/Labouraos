@@ -3,7 +3,6 @@ import { mobileLookupValues } from '../../common/phone/indian-mobile';
 import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
 import { DAY_MS, istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
 import { NOT_PAID_STATUSES } from '../ceo-portal/ceo-job-seekers.service';
-import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 import { makeTradeResolver, TradeResolver, TradeRow } from '../trade/related-trades';
 import { LIVE_VACANCY_STATUSES } from '../vacancy/live-vacancy-count';
 
@@ -242,9 +241,9 @@ export interface SeekerPaymentRow {
 }
 
 /** Kind of one received payment; null for anything the strip does not count (a Rs 0 row, another type). */
-export function seekerPaymentKind(p: { type: string; amount: number; expectedAmountPaise?: number | null }): SeekerPaymentKind | null {
+export function seekerPaymentKind(p: { type: string; amount: number; expectedAmountPaise?: number | null }, firstPaymentPrices: readonly number[]): SeekerPaymentKind | null {
   if (!(p.amount > 0)) return null;
-  if (p.type === 'activation') return p.amount === FIRST_PAYMENT_PAISE || p.expectedAmountPaise === FIRST_PAYMENT_PAISE ? 'first_part' : 'full';
+  if (p.type === 'activation') return firstPaymentPrices.includes(p.amount) || firstPaymentPrices.includes(p.expectedAmountPaise ?? -1) ? 'first_part' : 'full';
   if (p.type === 'reactivation') return 'again';
   if (p.type === BALANCE_PAYMENT_TYPE) return 'balance';
   return null;
@@ -280,6 +279,8 @@ export interface JobSeekerGraphInput {
   tradeRows: readonly TradeRow[];
   seekers: readonly SeekerRow[];
   payments: readonly SeekerPaymentRow[];
+  /** PricingPolicy first-payment prices (firstPaymentPrices). */
+  firstPaymentPrices: readonly number[];
   /** Job seekers (one id each time) whose placement has a joining date in the range. */
   joinedSeekerIds: readonly string[];
 }
@@ -292,7 +293,7 @@ export function buildJobSeekerGraphs(input: JobSeekerGraphInput): JobSeekerGraph
   const registered = countByDay(range, input.seekers.map((s) => s.createdAt));
 
   const counted = input.payments
-    .map((p) => ({ ...p, kind: seekerPaymentKind(p) }))
+    .map((p) => ({ ...p, kind: seekerPaymentKind(p, input.firstPaymentPrices) }))
     .filter((p) => p.kind !== null && inRange(p.at, range)) as Array<SeekerPaymentRow & { kind: SeekerPaymentKind; at: Date }>;
   const paymentsByDay = countByDay(range, counted.map((p) => p.at));
   const receivedByDay = money ? sumByDay(range, counted.map((p) => ({ at: p.at, value: p.amount }))) : null;
