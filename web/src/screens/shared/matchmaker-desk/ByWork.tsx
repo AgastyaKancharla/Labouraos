@@ -7,7 +7,8 @@ import { ManualHitButton } from '../../../hits/ManualHitButton';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useByWork, useWorkPeople } from './api';
-import { FIT_TAG, bestMatchOrder, byFit, businessBadges, distanceLine, jobName, payLine, personBadges, personPay, resultLine, vacancyPay } from './fit';
+import { bestMatchOrder, businessBadges, jobName, personBadges, resultLine, vacancyPay } from './fit';
+import { FitLines, PersonDetails, Trades, useWorkWords } from './details';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { filterPeople, type Filters } from './filters';
 import { readPlace, writePlace } from './match-call';
@@ -68,18 +69,18 @@ function Work({ data, filters, refundBusinessIds, refundDays }: { data: WorkPeop
   return (
     <>
       <h3 className="md-h3">{data.trade} · {data.people.length} of ours · best match first</h3>
+      <h4 className="md-h4">Businesses hiring for this work · {data.vacancies.length}</h4>
+      <div className="md-vstrip md-hiring" role="group" aria-label="Businesses hiring for this work">
+        {data.vacancies.map((v) => (
+          <VacancyBox key={v.id} v={v} />
+        ))}
+      </div>
       {ordered.length === 0 && <p className="sub">{data.people.length === 0 ? 'Nobody of ours has this work yet. Tell the field team.' : 'Nobody matches these filters.'}</p>}
       <div className="md-people">
         {ordered.map((p) => (
           <div key={p.id} ref={(el) => { if (el) cards.current.set(p.id, el); else cards.current.delete(p.id); }}>
             <PersonCard p={p} vacancies={data.vacancies} tradeKey={data.tradeKey} twoPartFee={data.twoPartFee} refundDaysLeft={refundDays.get(p.id)} next={p.id === nextId} />
           </div>
-        ))}
-      </div>
-      <h4 className="md-h4">Businesses hiring · {data.vacancies.length}</h4>
-      <div className="md-vstrip">
-        {data.vacancies.map((v) => (
-          <VacancyBox key={v.id} v={v} />
         ))}
       </div>
     </>
@@ -92,11 +93,13 @@ export function VacancyBox({ v }: { v: WorkVacancyInfo }) {
   const links = useRecordLinks();
   const badges = businessBadges(v, showPay);
   const pay = vacancyPay(v);
+  const work = useWorkWords()(v);
+  const facts = [work.hours, work.weeklyOff && `Weekly off ${work.weeklyOff}`, work.foodStay].filter(Boolean).join(' · ');
   return (
     <article className="md-card md-vac" aria-label={v.business.name}>
       <b>{v.business.name}</b>
       {jobName(v) && <b>· {jobName(v)}</b>}
-      <span className="sub">📍 {v.area ?? 'area not set'} · needs {v.openings}{showPay && pay ? ` · ${pay}` : ''}</span>
+      <span className="sub">📍 {v.area ?? 'area not set'} · needs {v.openings}{showPay && pay ? ` · ${pay}` : ''}{facts ? ` · ${facts}` : ''}</span>
       <Badges list={badges} />
       <ProfileLink to={links.business(v.business.code)} label="Business →" />
     </article>
@@ -109,31 +112,17 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
   const links = useRecordLinks();
   const badges = personBadges(p, showPay, now, refundDaysLeft);
   const line = resultLine(p, vacancies);
-  // Every job that fits, best first (owner, 28 Dec 2026): nothing waits behind a click.
-  const fits = [...p.fits].sort(byFit);
   return (
     <article className={`md-card md-seeker${p.call.calledToday ? ' md-card--done' : ''}${next ? ' md-card--next' : ''}`} aria-label={p.name}>
       <div className="md-head"><b>{p.name}</b><span className="sub">{p.code} · <Link to={links.seeker(p.code)}>Profile →</Link></span></div>
       <div className="md-body">
-      <p className="sub">
-        🏠 {p.area ?? 'area not set'}{p.travelKm !== null ? ` · goes up to ${p.travelKm} km` : ''}
-        {showPay && p.minSalaryPaise ? <><br />💰 wants {personPay(p.minSalaryPaise, p.maxSalaryPaise)}</> : null}
-        <br />👤 {p.registeredBy ? `Registered by ${p.registeredBy}` : 'Registered'} on {formatDayMonthIST(p.registeredAt)}
-      </p>
+      <Trades list={p.trades} />
+      <PersonDetails p={{ ...p, lastCallAt: p.call.lastAt, lastCallBy: p.call.by }}>
+        <span>👤 {p.registeredBy ? `Registered by ${p.registeredBy}` : 'Registered'} on {formatDayMonthIST(p.registeredAt)}</span>
+      </PersonDetails>
       <Badges list={badges} />
       {line && <p className="md-result" data-testid="result-line">{line}</p>}
-      <ul className="md-fits" aria-label="Jobs that fit">
-        {fits.map((f) => {
-          const d = distanceLine(f, p.travelKm);
-          const pay = payLine(f, showPay);
-          return (
-            <li key={f.vacancyId}>
-              <span><b>{f.business.name}</b>{jobName(f) ? ` · ${jobName(f)}` : ''}{f.area ? ` · ${f.area}` : ''} <span className={`md-pill md-${FIT_TAG[f.label].tone}`}>{FIT_TAG[f.label].text}</span></span>
-              <span><span className={`md-t-${d.tone}`}>{d.text}</span> · <span className={`md-t-${pay.tone}`}>{pay.text}</span></span>
-            </li>
-          );
-        })}
-      </ul>
+      <FitLines fits={p.fits} travelKm={p.travelKm} />
       <Hints list={badges} />
       <div className="md-actions">
         <Toggle label="Add hit"><ManualHitButton jobSeekerId={p.id} code={p.code} /></Toggle>

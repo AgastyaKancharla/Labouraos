@@ -10,7 +10,9 @@ import { ApiError } from '../../../lib/api/errors';
 import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useBusinessDesk, useByBusiness, useWorkPeople } from './api';
-import { FIT_TAG, byFit, businessBadges, distanceLine, gapWarnings, payLine, personBadges, personPay } from './fit';
+import { byFit, businessBadges, gapWarnings, jobName, personBadges, vacancyPay } from './fit';
+import { FitLines, PersonDetails, Trades, useWorkWords } from './details';
+import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { matchesText, type Filters } from './filters';
 import { writePlace } from './match-call';
@@ -82,11 +84,18 @@ function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (t
   const vacancies = [...desk.vacancies].sort((x, y) => Number(y.tradeKey === tradeKey) - Number(x.tradeKey === tradeKey));
   return (
     <>
-      <div className="md-head">
-        <h3 className="md-h3">{b.name}</h3>
-        <span className="sub">{b.code}{b.area ? ` · ${b.area}` : ''}{b.ownerName ? ` · owner ${b.ownerName}` : ''}</span>
-      </div>
-      <Badges list={badges} />
+      <section className="md-card md-bizhead" aria-label="Business details">
+        <div className="md-head">
+          <h3 className="md-h3">{b.name}</h3>
+          <span className="sub">{b.code}</span>
+        </div>
+        <div className="md-facts sub">
+          <span>📍 {b.address || b.area || 'address not set'}{b.address && b.area && !b.address.includes(b.area) ? ` · ${b.area}` : ''}</span>
+          <span>👤 {b.ownerName ? `Owner ${b.ownerName}` : 'Owner name not set'}{b.businessType ? ` · ${businessTypeWords(b.businessType, b.businessTypeOther)}` : ''}</span>
+        </div>
+        <Badges list={badges} />
+        <VacancyTable vacancies={vacancies} />
+      </section>
       <Hints list={badges} />
       <div className="md-actions md-ownerbar">
         <MatchCallButton subjectType="business" subjectId={b.id} relatedId={b.id} label="Call owner" place={{ tab: 'owners', businessId: b.id }} />
@@ -98,6 +107,34 @@ function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (t
         <VacancySection key={v.id} v={v} businessId={b.id} signed={b.signed} onWork={onWork} />
       ))}
     </>
+  );
+}
+
+/** Every open vacancy of the business in one look. */
+function VacancyTable({ vacancies }: { vacancies: BusinessVacancy[] }) {
+  const { showPay } = useDeskRole();
+  const words = useWorkWords();
+  return (
+    <table className="md-vtable" aria-label="Open vacancies">
+      <thead>
+        <tr><th>Work</th>{showPay && <th>Pay</th>}<th>Hours</th><th>Weekly off</th><th>Food / stay</th><th>Said yes / owner yes / booked</th></tr>
+      </thead>
+      <tbody>
+        {vacancies.map((v) => {
+          const w = words(v);
+          return (
+            <tr key={v.id}>
+              <td><b>{jobName(v)} ×{v.openings}</b><br /><span className="sub">{v.code}</span></td>
+              {showPay && <td>{vacancyPay(v) ?? '—'}</td>}
+              <td>{w.hours ?? '—'}</td>
+              <td>{w.weeklyOff ?? '—'}</td>
+              <td>{w.foodStay ?? '—'}</td>
+              <td>{v.counts.saidYes} / {v.counts.ownerYes} / {v.counts.booked}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -159,31 +196,27 @@ function FitNotAsked({ v, businessId }: { v: BusinessVacancy; businessId: string
       <h4 className="md-h4">Fit, not asked yet ({rows.length})</h4>
       <div className="md-people md-scrollbox" role="group" aria-label="Fit, not asked yet">
         {rows.map(({ p, fit }) => (
-          <FitCard key={p.id} p={p} fit={fit} tradeKey={v.tradeKey} businessId={businessId} twoPartFee={people.data.twoPartFee} />
+          <FitCard key={p.id} p={p} vacancyId={fit.vacancyId} tradeKey={v.tradeKey} businessId={businessId} twoPartFee={people.data.twoPartFee} />
         ))}
       </div>
     </>
   );
 }
 
-function FitCard({ p, fit, tradeKey, businessId, twoPartFee }: { p: DeskPerson; fit: PersonFit; tradeKey: string; businessId: string; twoPartFee?: boolean }) {
+function FitCard({ p, vacancyId, tradeKey, businessId, twoPartFee }: { p: DeskPerson; vacancyId: string; tradeKey: string; businessId: string; twoPartFee?: boolean }) {
   const { showPay } = useDeskRole();
   const now = useNow();
   const links = useRecordLinks();
-  const distance = distanceLine(fit, p.travelKm);
-  const pay = payLine(fit, showPay);
+  const badges = personBadges(p, showPay, now);
   return (
     <article className={`md-card md-fit${p.call.calledToday ? ' md-card--done' : ''}`} aria-label={p.name}>
       <div className="md-head"><b>{p.name}</b><span className="sub">{p.code} · <Link to={links.seeker(p.code)}>Profile →</Link></span></div>
       <div className="md-body">
         <Trades list={p.trades} />
-        <p className="sub">🏠 {p.area ?? 'area not set'}{showPay && p.minSalaryPaise ? ` · wants ${personPay(p.minSalaryPaise, p.maxSalaryPaise)}` : ''}</p>
-        <div className="md-badges">
-          <span className={`md-pill md-${FIT_TAG[fit.label].tone}`}>{FIT_TAG[fit.label].text}</span>
-        </div>
-        <Badges list={personBadges(p, showPay, now)} />
-        <p><span className={`md-t-${distance.tone}`}>{distance.text}</span> · <span className={`md-t-${pay.tone}`}>{pay.text}</span></p>
-        <Hints list={personBadges(p, showPay, now).filter((b) => b.key === 'consent')} />
+        <PersonDetails p={{ ...p, lastCallAt: p.call.lastAt, lastCallBy: p.call.by }} />
+        <Badges list={badges} />
+        <FitLines fits={p.fits} travelKm={p.travelKm} first={vacancyId} />
+        <Hints list={badges.filter((b) => b.key === 'consent')} />
       </div>
       <NoAnswerNote subjectId={p.id} />
       <div className="md-actions md-foot">
@@ -193,17 +226,22 @@ function FitCard({ p, fit, tradeKey, businessId, twoPartFee }: { p: DeskPerson; 
   );
 }
 
-/** The job seeker's own kinds of work, under the name. */
-function Trades({ list }: { list?: string[] }) {
-  return list?.length ? <span className="md-trades">{list.join(', ')}</span> : null;
-}
-
+/** A person who said yes: the same main facts as every card. */
 function PersonLine({ p }: { p: WaitingPerson }) {
-  const { showPay } = useDeskRole();
+  const links = useRecordLinks();
+  const s = p.jobSeeker;
   return (
-    <span>
-      <b>{p.jobSeeker.name}</b> <Trades list={p.jobSeeker.trades} /> <span className="sub">{p.jobSeeker.code}{p.jobSeeker.area ? ` · 📍 ${p.jobSeeker.area}` : ''}{showPay ? ` · wants ${personPay(p.jobSeeker.minSalaryPaise, p.jobSeeker.maxSalaryPaise)}` : ''}{p.canStartOn ? ` · can start ${formatDayMonthIST(p.canStartOn)}` : ''}</span>
-    </span>
+    <>
+      <span><b>{s.name}</b> <span className="sub">{s.code} · <Link to={links.seeker(s.code)}>Profile →</Link></span></span>
+      <Trades list={s.trades} />
+      <PersonDetails p={{ ...s, lastCallAt: p.lastCallAt, lastCallBy: p.lastCallBy }}>
+        {p.canStartOn && <span>Can start {formatDayMonthIST(p.canStartOn)}</span>}
+      </PersonDetails>
+      <div className="md-badges">
+        <span className={`md-pill md-${s.paid99 ? 'g' : 'a'}`}>{s.paid99 ? 'Paid ₹99' : '₹99 not paid'}</span>
+        {p.hits && <span className="md-pill md-r">Hit {p.hits.count} of {p.hits.of}</span>}
+      </div>
+    </>
   );
 }
 

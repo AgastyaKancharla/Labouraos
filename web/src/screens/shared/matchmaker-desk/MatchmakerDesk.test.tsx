@@ -82,6 +82,10 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     expect(screen.getAllByRole('article', { name: /^Person/ })).toHaveLength(14);
     expect(screen.queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Person 00' })).toHaveTextContent('Salesman, Store helper');
+    // The business on top, with every open vacancy in one table.
+    const head = screen.getByRole('region', { name: 'Business details' });
+    expect(within(head).getByRole('table', { name: 'Open vacancies' })).toHaveTextContent('Cook ×2');
+    expect(within(head).getByRole('table', { name: 'Open vacancies' })).toHaveTextContent('VC-00026');
     expect(screen.queryByRole('article', { name: 'Said No' })).not.toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Said Already' })).not.toBeInTheDocument();
     await userEvent.click(within(screen.getByRole('article', { name: 'Person 00' })).getByRole('button', { name: '☎ Call' }));

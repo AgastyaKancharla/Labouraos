@@ -40,7 +40,30 @@ export interface WorkRow {
   withHit: number;
 }
 
-export interface WorkVacancyInfo {
+/** How the work is: hours, weekly off and what is given. */
+export interface VacancyWork {
+  workingHours?: string | null;
+  shiftStartTime?: string | null;
+  shiftEndTime?: string | null;
+  weeklyOff?: string | null;
+  extras?: string[];
+}
+
+/** The main facts of one job seeker on a desk card. */
+export interface PersonFacts {
+  area: string | null;
+  travelKm?: number | null;
+  minSalaryPaise: number;
+  maxSalaryPaise: number;
+  experienceYears?: number | null;
+  languages?: string[];
+  gender?: string | null;
+  consent?: 'done' | 'not_done' | 'withdrawn';
+  lastCallAt?: string | null;
+  lastCallBy?: string | null;
+}
+
+export interface WorkVacancyInfo extends VacancyWork {
   id: string;
   code: string;
   trade?: string;
@@ -113,6 +136,9 @@ export interface DeskPerson {
   name: string;
   /** The kinds of work he does, as recorded. */
   trades?: string[];
+  experienceYears?: number | null;
+  languages?: string[];
+  gender?: string | null;
   area: string | null;
   travelKm: number | null;
   minSalaryPaise: number;
@@ -158,7 +184,10 @@ export interface BusinessRow {
 
 export interface WaitingPerson {
   matchInterestId: string;
-  jobSeeker: { id: string; code: string; name: string; area: string | null; minSalaryPaise: number; maxSalaryPaise: number; salaryPeriod: string | null; paid99: boolean; trades?: string[] };
+  jobSeeker: { id: string; code: string; name: string; area: string | null; minSalaryPaise: number; maxSalaryPaise: number; salaryPeriod: string | null; paid99: boolean; trades?: string[]; travelKm?: number | null; experienceYears?: number | null; languages?: string[]; gender?: string | null };
+  hits?: HitMark | null;
+  lastCallAt?: string | null;
+  lastCallBy?: string | null;
   saidYesAt: string | null;
   ownerSaidYesAt: string | null;
   acceptsSalaryPaise: number | null;
@@ -170,7 +199,7 @@ export interface WaitingPerson {
 
 export const VACANCY_COUNT_KEYS = ['saidYes', 'ownerYes', 'booked', 'went', 'result', 'paid', 'joined'] as const;
 
-export interface BusinessVacancy {
+export interface BusinessVacancy extends VacancyWork {
   id: string;
   code: string;
   trade: string;
@@ -187,7 +216,7 @@ export interface BusinessVacancy {
 }
 
 export interface BusinessDesk {
-  business: { id: string; code: string; name: string; area: string | null; ownerName: string | null; signed: boolean; paid499: boolean; planKey: string | null };
+  business: { id: string; code: string; name: string; area: string | null; ownerName: string | null; address?: string | null; businessType?: string | null; businessTypeOther?: string | null; signed: boolean; paid499: boolean; planKey: string | null };
   vacancies: BusinessVacancy[];
 }
 

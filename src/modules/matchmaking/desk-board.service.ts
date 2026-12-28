@@ -162,6 +162,9 @@ export class DeskBoardService {
         name: s.name,
         area: s.locality,
         trades: s.trades.map((t) => t.trade),
+        experienceYears: experienceYears(s.trades),
+        languages: s.languages.filter((l) => l.speaks).map((l) => l.language),
+        gender: s.gender,
         travelKm: s.travelDistanceKm,
         minSalaryPaise: s.minSalary,
         maxSalaryPaise: s.maxSalary,
@@ -195,6 +198,12 @@ export class DeskBoardService {
       (a.bestKm ?? 9999) - (b.bestKm ?? 9999) ||
       a.name.localeCompare(b.name));
   }
+}
+
+/** The most years recorded in any of their kinds of work; null = not recorded. */
+export function experienceYears(trades: ReadonlyArray<{ yearsExperience?: number | null }>): number | null {
+  const years = trades.flatMap((t) => (typeof t.yearsExperience === 'number' ? [t.yearsExperience] : []));
+  return years.length ? Math.max(...years) : null;
 }
 
 /**

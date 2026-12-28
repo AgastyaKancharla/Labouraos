@@ -44,16 +44,15 @@
 .md-card p { margin: 0; }
 .md .md-vac { background: var(--panel-2); flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; }
 .md .md-vac .lb-btn { margin-left: auto; padding: 2px 8px; font-size: 11.5px; min-height: 0; }
-/* Even cards: one height, the details scroll, the buttons stay at the bottom. Fit cards (tab 2) grow to their content. */
-.md .md-seeker { height: 350px; }
+/* Cards grow to their content (equal height along a row); the buttons stay at the bottom. */
 .md .md-seeker, .md .md-fit { padding: 8px 9px; gap: 4px; }
-.md-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.md-body { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .md .md-body > * { flex: none; }
 /* Tab 1 cards are wide enough for Call, Chat, Send, SMS and Copy in one row. Tab 2 fit cards go 3 or more to a row, so their buttons wrap, never clip. */
 .md .md-people:has(> div > .md-seeker) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
 .md .md-people:has(> .md-fit) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); }
 /* Everyone is listed; a long list scrolls inside this box. */
-.md .md-scrollbox { max-height: 560px; overflow-y: auto; grid-auto-rows: max-content; align-content: start; }
+.md .md-scrollbox { max-height: max(640px, 80vh); overflow-y: auto; grid-auto-rows: max-content; align-content: start; }
 .md .md-foot { flex-wrap: wrap; gap: 3px; align-items: flex-start; }
 .md .md-foot .btn, .md .md-foot .btn2 { padding: 5px 5px; font-size: 11px; height: 28px; line-height: 16px; }
 .md .md-foot .md-send { border: 0; padding: 0; gap: 3px; flex: 0 0 auto; max-width: 100%; }
@@ -90,6 +89,13 @@
 .md .md-vsteps { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .md .md-vsteps dd { font-size: 14px; }
 .md-full { flex-basis: 100%; }
+.md-facts { display: flex; flex-direction: column; gap: 2px; }
+.md-bizhead { border-color: var(--royal); background: var(--sky-bg); }
+.md-vtable { width: 100%; border-collapse: collapse; background: var(--panel); font-size: 11.5px; }
+.md-vtable th, .md-vtable td { border: 1px solid var(--line); padding: 3px 4px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.md-vtable th { font-size: 10.5px; color: var(--text-soft); }
+.md .md-hiring { max-height: 330px; overflow-y: auto; }
+.md-hiring > * { flex: none; }
 .md-trades { font-weight: 700; font-size: 12px; color: var(--royal); }
 .md-person { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .md-book { border: 1px solid var(--line-strong); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; background: var(--panel-2); align-self: stretch; align-items: flex-start; }
