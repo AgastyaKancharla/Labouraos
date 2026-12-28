@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { formatINRCompact } from '../../../lib/format/money';
-import JobSeekersList from '.';
+import JobSeekersList from './LegacyJobSeekers';
 import type { JobSeekerGraphsAnswer } from './JobSeekerGraphs';
 
 /** 14 IST days ending 23 Dec 2026. */

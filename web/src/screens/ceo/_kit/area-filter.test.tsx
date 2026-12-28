@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from '../JobSeekers';
-import BusinessesList from '../C-Businesses';
+import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
+import BusinessesList from '../C-Businesses/LegacyBusinesses';
 
 /**
  * Owner, 21 Dec 2026: "in software job seeker profile and business I want filter with areas what we have registered".

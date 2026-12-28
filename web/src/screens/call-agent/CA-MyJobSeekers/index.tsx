@@ -1,27 +1,9 @@
-import { useT } from '../../../i18n/I18nProvider';
-import type { MySeeker } from '../_lists/api';
-import { ListScreen } from '../_lists/parts';
-import { SeekerCard } from '../_lists/cards';
+import { JobSeekersList } from '../../shared/lists/JobSeekersList';
 
 /**
- * My job seekers (Master Guide rev 210, "Call agent console lists, decided 23 Nov"): the job
- * seekers this agent registered or was given (assigned ?? registered). Each row: selfie or
- * initials, the name in bold, "Trade · area · experience", one plain status line, once paid
- * "Day X of 30 · N hits" and the next interview; on the right Done, Waiting (the Team Lead's ID
- * check) or ONE button that works in place (Send / Resend link, Send payment link) or opens Book
- * interview. Search, filter chips, needs action first, Load more. Tapping a row opens CA04.
- * Data: GET /call-work/my/job-seekers.
+ * MyJobSeekers (owner, 28 Dec 2026): the same list as the CEO console; the server keeps it to the agent's own records, with no
+ * download and no rupee totals. The list before it is kept in LegacyMyJobSeekers.
  */
 export default function MyJobSeekers() {
-  const t = useT();
-  return (
-    <ListScreen<MySeeker>
-      kind="job-seekers"
-      title={t('screen.CA-MyJobSeekers')}
-      placeholder={t('cl.search.seekers')}
-      emptyKey="cl.none.seekers"
-      renderRow={(js) => <SeekerCard js={js} />}
-      sortable
-    />
-  );
+  return <JobSeekersList />;
 }
