@@ -579,11 +579,11 @@ export class CustomerSignInService {
   async next(accountId: string): Promise<SignInNext> {
     const account = await this.prisma.customerAccount.findUniqueOrThrow({
       where: { id: accountId },
-      select: { phone: true, phoneVerifiedAt: true, pinSetAt: true, _count: { select: { profiles: { where: { status: 'active' } } } } },
+      select: { phone: true, phoneVerifiedAt: true, pinSetAt: true, profiles: { where: { status: 'active' }, select: { id: true }, take: 2 } },
     });
     if (!customerPhoneUsable(account)) return 'add_phone';
-    if (account._count.profiles === 0) return 'choose_role';
-    return account._count.profiles === 1 ? 'home' : 'choose_profile';
+    if (account.profiles.length === 0) return 'choose_role';
+    return account.profiles.length === 1 ? 'home' : 'choose_profile';
   }
 
   /**

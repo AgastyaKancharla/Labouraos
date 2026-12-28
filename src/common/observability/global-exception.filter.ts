@@ -41,10 +41,19 @@ function requestFault(exception: unknown): number | null {
   return ours && typeof e?.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500 ? e.statusCode : null;
 }
 
+/** The database does not answer, or every connection to it is busy: P1001/P1002 not reached, P1008/P1017 cut, P2024/P2028 no free connection. */
+function databaseAway(exception: unknown): boolean {
+  const e = exception as { code?: unknown; name?: unknown; errorCode?: unknown } | null;
+  return ['P1001', 'P1002', 'P1008', 'P1017', 'P2024', 'P2028'].includes(String(e?.code ?? e?.errorCode ?? '')) || e?.name === 'PrismaClientInitializationError';
+}
+/** One alarm a minute while the database is away, not one for every person who asks. */
+const AWAY_ALARM_EVERY_MS = 60_000;
+
 @Injectable()
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GlobalExceptionFilter.name);
+  private lastAwayAlarm = 0;
 
   constructor(private readonly alertService: AlertService) {}
 
@@ -75,6 +84,24 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       message = status === HttpStatus.PAYLOAD_TOO_LARGE ? 'This is too much text or too big a file' : 'The request could not be read';
     } else if (exception instanceof Error) {
       message = exception.message;
+    }
+
+    if (!(exception instanceof HttpException) && databaseAway(exception)) {
+      const where = safeRoutePath(request);
+      this.logger.error(`Database away on ${request.method} ${where}: ${message.slice(-160)}`);
+      if (Date.now() - this.lastAwayAlarm > AWAY_ALARM_EVERY_MS) {
+        this.lastAwayAlarm = Date.now();
+        void this.alertService.notifyException(exception, { method: request.method, path: where });
+      }
+      if (response.headersSent) return;
+      response.setHeader('Retry-After', '10');
+      response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
+        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+        message: 'Laboura is busy right now. Try again in a minute.',
+        requestId,
+        timestamp: new Date().toISOString(),
+      });
+      return;
     }
 
     if (status >= 500) {

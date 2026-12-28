@@ -71,13 +71,15 @@ type PinAccount = {
   pinLockedUntil: Date | null;
   pinLockCount: number;
   pinSetupAllowedUntil: Date | null;
-  _count: { profiles: number };
+  /** One active profile at most: only whether there is any. */
+  profiles: Array<{ id: string }>;
 };
 
 const PIN_SELECT = {
   id: true, phone: true, phoneVerifiedAt: true, status: true, pinHash: true, pinFailedAttempts: true, pinLockedUntil: true, pinLockCount: true, pinSetupAllowedUntil: true,
   identities: STAFF_CHECKED_SELECT,
-  _count: { select: { profiles: { where: { status: 'active' } } } },
+  // Not `_count`: Prisma counts the profiles of every account for it (load test, 28 Dec 2026).
+  profiles: { where: { status: 'active' }, select: { id: true }, take: 1 },
 } as const;
 
 /**
@@ -149,7 +151,7 @@ export class CustomerPinService {
     if (locked) return { state: 'locked', lockedUntil: account.pinLockedUntil! };
     if (this.resetOpen(account, now)) return { state: 'create_pin' };
     if (account.pinHash) return { state: 'enter_pin' };
-    return account._count.profiles > 0 ? { state: 'needs_help' } : { state: 'create_pin' };
+    return account.profiles.length > 0 ? { state: 'needs_help' } : { state: 'create_pin' };
   }
 
   private requireInstallation(ctx: RequestContext): void {

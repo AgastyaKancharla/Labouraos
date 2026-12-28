@@ -4,6 +4,7 @@ import { StructuredLogger } from './common/observability/structured-logger.servi
 import { GlobalExceptionFilter } from './common/observability/global-exception.filter';
 import { AlertService } from './common/observability/alert.service';
 import { applyTrustProxy } from './common/http/trust-proxy';
+import { uploadGate } from './common/http/upload-gate';
 import { securityHeaders } from './common/http/security-headers';
 import { caseSensitiveHttpAdapter } from './common/http/case-sensitive-routing';
 import { getPublicAppUrl } from './common/public-link';
@@ -46,6 +47,7 @@ export async function bootstrap() {
   applyTrustProxy(app);
   (app.getHttpAdapter().getInstance() as { disable(setting: string): void }).disable('x-powered-by');
   app.use(securityHeaders());
+  app.use(uploadGate());
   const alertService = app.get(AlertService);
   app.useGlobalFilters(new GlobalExceptionFilter(alertService));
   // SIGTERM (a Render deploy stopping the old instance) runs the shutdown
@@ -53,6 +55,10 @@ export async function bootstrap() {
   app.enableShutdownHooks();
   installShutdownDeadline((message) => logger.warn(message, 'Bootstrap'));
 
+  // Longer than Caddy keeps an idle connection (2 minutes): after Node's own 5 seconds a request could meet a closing one.
+  const server = app.getHttpServer() as { keepAliveTimeout: number; headersTimeout: number };
+  server.keepAliveTimeout = 130_000;
+  server.headersTimeout = 135_000;
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
   logger.log(startupRoleMessage(role), 'Bootstrap');

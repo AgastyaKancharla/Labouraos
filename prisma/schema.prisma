@@ -4241,6 +4241,7 @@ model CustomerOtpAttempt {
   createdAt  DateTime @default(now())
 
   @@index([requestId])
+  @@index([accountId, createdAt])
   @@index([phoneHash, createdAt])
   @@index([ipHash, createdAt])
   @@index([deviceHash, createdAt])
@@ -4533,6 +4534,7 @@ model AppMeeting {
   updatedAt          DateTime    @updatedAt
 
   @@index([positionId, status])
+  @@index([vacancyId])
   @@index([matchInterestId])
   @@index([jobSeekerId, status])
   @@index([businessId, status])
