@@ -2,7 +2,7 @@ appId: com.laboura.app
 ---
 - launchApp:
     clearState: true
-    permissions: { notifications: allow, location: allow, camera: allow }
+    permissions: { notifications: allow, location: inuse, camera: allow }
 - extendedWaitUntil: { visible: { id: s1-continue }, timeout: 60000 }
 - takeScreenshot: out/01-first
 - tapOn: { id: s1-continue }

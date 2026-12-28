@@ -45,6 +45,13 @@ def allow():
         if d(text=t).exists(timeout=2.5 if t.startswith('While') else .4): shot('phone-asks'); d(text=t).click(); time.sleep(1); return True
 def checks():
     seen=0
+    for _ in range(12):
+        a=d.dump_hierarchy(); d.swipe(W*.5,H*.42,W*.5,H*.72,.12); time.sleep(.3)
+        if d.dump_hierarchy()==a: break
+    end_terms(3)
+    for _ in range(12):
+        a=d.dump_hierarchy(); d.swipe(W*.5,H*.45,W*.5,H*.72,.12); time.sleep(.3)
+        if d.dump_hierarchy()==a: break
     for _ in range(14):
         c=[e for e in raw(checked=False,checkable=True)]; hit=False
         for e in c:
@@ -102,8 +109,8 @@ def live():
         time.sleep(2); shot('live-internet-back')
     part('live no internet',offline)
 
-def end_terms():
-    for _ in range(45):
+def end_terms(most=45):
+    for _ in range(most):
         a=d.dump_hierarchy(); d.swipe(W*.5,H*.62,W*.5,H*.3,.08); time.sleep(.15)
         if d.dump_hierarchy()==a: break
 def business():
@@ -112,7 +119,7 @@ def business():
         tap('b1-next'); shot('b1-red'); put('b1-name','Example Owner'); txt('Owner'); tap('b1-next'); time.sleep(1)
         put('b1-biz-name','Example tiffins'); time.sleep(2.5); shot('b2-search')
         if ID('b1-shop-0').exists(timeout=5): tap('b1-shop-0'); time.sleep(1.5)
-        shot('b2-picked'); txt('1-5 people'); tap(d(textContains='Restaurant or hotel'),must=False); shot('b2-filled'); tap('b1-next'); time.sleep(1.2)
+        shot('b2-picked'); txt('1-5 people'); tap(raw(descriptionContains='Restaurant'),must=False) or tap(raw(textContains='Restaurant'),must=False); shot('b2-filled'); tap('b1-next'); time.sleep(1.2)
         shot('b3-work'); txt('Cook'); tap('b1-next'); time.sleep(.8); put('b1-staff-min-0','18000'); put('b1-staff-max-0','22000'); txt('Night',must=False); txt('Now',must=False); txt('2 years',must=False); shot('b4-staff'); tap('b1-next'); time.sleep(2)
         shot('b5-terms'); end_terms(); checks(); shot('b5-ticked'); tap('b1-send'); time.sleep(3.5); shot('b6-done'); tap('b1-home',must=False); time.sleep(2); allow(); shot('biz-home')
     part('business sign-up',signup)
@@ -120,7 +127,7 @@ def business():
     common('biz'); monkey('biz')
 
 BAD=['laboura://','laboura://v2/','laboura://v2/NoSuchPage','laboura://v2/J4Job?id=%00%FF%E0','laboura://v2/J4Job?id='+'x'*3000,'laboura://%2e%2e/%2e%2e','laboura://v2/J6Interview?id=undefined','laboura://sheet-done','laboura://language','laboura://(app)/home','laboura://verify?token=abc']
-def crashed(): return bool(re.search(r'FATAL EXCEPTION|Fatal signal|JavascriptException',sh('logcat','-b','crash','-d')))
+def crashed(): return bool(re.search(r'Process: '+re.escape(PKG)+r'|>>> '+re.escape(PKG)+r' <<<|JavascriptException',sh('logcat','-b','crash','-d')))
 def link(u): return subprocess.run(['adb','shell',"am start -W -a android.intent.action.VIEW -d '"+u+"' "+PKG],capture_output=True,text=True,errors='replace').stdout
 def links(who,pages):
     def f():

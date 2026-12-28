@@ -38,7 +38,7 @@ jobs:
           curl -fsSL https://get.maestro.mobile.dev | bash; export PATH="$PATH:$HOME/.maestro/bin"
           ID=$(xcrun simctl list devices available | grep -E "iPhone (17|16)" | grep -v -i "duo" | head -1 | grep -oE '[0-9A-F-]{36}'); echo "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID"
           xcrun simctl install "$ID" "$APP"
-          for R in job biz; do ROLE=$R maestro test -e ROLE=$R b/iphone-test/flow.yaml || echo "FLOW FAILED $R"; mkdir -p out/$R; mv out/*.png out/$R/ 2>/dev/null; ls *.png 2>/dev/null
+          for R in job biz; do ROLE=$R maestro test -e ROLE=$R b/iphone-test/flow.yaml || echo "FLOW FAILED $R"; mkdir -p out/$R; mv out/*.png out/$R/ 2>/dev/null; true
             for P in J1Register J2Home J3Jobs 'J4Job?id=j1' J5Requests J8Me J9Verify P1Pay Q1Payment B1Register B2Home B3People B5Hiring B7Account B8Setup X1Alerts X2Help X3Delete X4Privacy X5Chat NoSuchPage; do xcrun simctl openurl "$ID" "laboura://v2/$P"; sleep 3; xcrun simctl io "$ID" screenshot "out/$R/page-$(echo $P | tr -c 'A-Za-z0-9\n' _).png" 2>/dev/null; xcrun simctl spawn "$ID" launchctl list | grep -q com.laboura.app || { echo "NOT RUNNING after $P"; xcrun simctl launch "$ID" com.laboura.app; sleep 5; }; done
           done
           cp ~/Library/Logs/DiagnosticReports/*aboura* out/ 2>/dev/null; ls out; ls ~/Library/Logs/DiagnosticReports | head; sips -Z 900 out/*/*.png >/dev/null
