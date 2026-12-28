@@ -59,7 +59,7 @@ describe('list graphs: days', () => {
   });
 
   it('sends days with nothing as zero', () => {
-    const a = buildJobSeekerGraphs({ now: NOW, days: 14, money: true, tradeRows: TRADES, seekers: [], payments: [], joinedSeekerIds: [] });
+    const a = buildJobSeekerGraphs({ now: NOW, days: 14, money: true, tradeRows: TRADES, seekers: [], payments: [], firstPaymentPrices: [9900], joinedSeekerIds: [] });
     expect(a.daily).toHaveLength(14);
     expect(a.daily.every((d) => d.registered === 0 && d.paidPeople === 0 && d.paymentsCount === 0 && d.receivedPaise === 0)).toBe(true);
     const b = buildBusinessGraphs({ now: NOW, days: 30, money: true, tradeRows: TRADES, addedAt: [], firstSignedAt: [], vacancies: [], payments: [] });
@@ -176,13 +176,13 @@ describe('list graphs: job seekers by trade', () => {
 
 describe('list graphs: payments', () => {
   it('names the kind of every job seeker payment', () => {
-    expect(seekerPaymentKind({ type: 'activation', amount: 9900 })).toBe('first_part');
-    expect(seekerPaymentKind({ type: 'activation', amount: 49900, expectedAmountPaise: 9900 })).toBe('first_part');
-    expect(seekerPaymentKind({ type: 'activation', amount: 49900 })).toBe('full');
-    expect(seekerPaymentKind({ type: 'activation_balance', amount: 40000 })).toBe('balance');
-    expect(seekerPaymentKind({ type: 'reactivation', amount: 49900 })).toBe('again');
-    expect(seekerPaymentKind({ type: 'activation', amount: 0 })).toBeNull();
-    expect(seekerPaymentKind({ type: 'refund', amount: 49900 })).toBeNull();
+    expect(seekerPaymentKind({ type: 'activation', amount: 9900 }, [9900])).toBe('first_part');
+    expect(seekerPaymentKind({ type: 'activation', amount: 49900, expectedAmountPaise: 9900 }, [9900])).toBe('first_part');
+    expect(seekerPaymentKind({ type: 'activation', amount: 49900 }, [9900])).toBe('full');
+    expect(seekerPaymentKind({ type: 'activation_balance', amount: 40000 }, [9900])).toBe('balance');
+    expect(seekerPaymentKind({ type: 'reactivation', amount: 49900 }, [9900])).toBe('again');
+    expect(seekerPaymentKind({ type: 'activation', amount: 0 }, [9900])).toBeNull();
+    expect(seekerPaymentKind({ type: 'refund', amount: 49900 }, [9900])).toBeNull();
   });
 
   it('names the kind of every business payment; a Rs 0 row is not counted', () => {
@@ -202,6 +202,7 @@ describe('list graphs: payments', () => {
       money: true,
       tradeRows: TRADES,
       seekers: [],
+      firstPaymentPrices: [9900],
       joinedSeekerIds: ['x', 'x', 'y'],
       payments: [
         { type: 'activation', amount: 9900, expectedAmountPaise: 9900, at, jobSeekerId: 'a' },
@@ -220,7 +221,7 @@ describe('list graphs: payments', () => {
 
   it('puts a payment on the IST day it was received', () => {
     const a = buildJobSeekerGraphs({
-      now: NOW, days: 14, money: false, tradeRows: [], seekers: [], joinedSeekerIds: [],
+      now: NOW, days: 14, money: false, tradeRows: [], seekers: [], joinedSeekerIds: [], firstPaymentPrices: [9900],
       payments: [{ type: 'activation', amount: 9900, expectedAmountPaise: null, at: day('2026-12-22T18:30:00.000Z'), jobSeekerId: 'a' }],
     });
     expect(a.daily.find((d) => d.day === '2026-12-23')?.paymentsCount).toBe(1);
@@ -286,7 +287,7 @@ describe('list graphs: businesses', () => {
 describe('list graphs: no money for anyone but the CEO', () => {
   const at = day('2026-12-23T05:00:00.000Z');
   const seekerAnswer: JobSeekerGraphs = buildJobSeekerGraphs({
-    now: NOW, days: 14, money: false, tradeRows: TRADES, seekers: [seeker('1', 'active', ['Cook'])], joinedSeekerIds: [],
+    now: NOW, days: 14, money: false, tradeRows: TRADES, seekers: [seeker('1', 'active', ['Cook'])], joinedSeekerIds: [], firstPaymentPrices: [9900],
     payments: [{ type: 'activation', amount: 9900, expectedAmountPaise: 9900, at, jobSeekerId: '1' }],
   });
   const businessAnswer: BusinessGraphs = buildBusinessGraphs({
@@ -305,7 +306,7 @@ describe('list graphs: no money for anyone but the CEO', () => {
 
   it('with money true the keys are there', () => {
     const a = buildJobSeekerGraphs({
-      now: NOW, days: 14, money: true, tradeRows: [], seekers: [], joinedSeekerIds: [],
+      now: NOW, days: 14, money: true, tradeRows: [], seekers: [], joinedSeekerIds: [], firstPaymentPrices: [9900],
       payments: [{ type: 'activation', amount: 9900, expectedAmountPaise: 9900, at, jobSeekerId: '1' }],
     });
     expect(a.showsMoney).toBe(true);

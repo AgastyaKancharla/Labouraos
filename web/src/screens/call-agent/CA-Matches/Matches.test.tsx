@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import Matches from './index';
+import { jobSeekerLinks, off } from '../../shared/PayLinks/testData';
 
 const vacancy = {
   id: 'v1', code: 'VC-00007', trade: 'Salesman', roleTitle: null, business: { id: 'b1', code: 'BZ-00008', name: 'Art of brass' },
@@ -97,6 +98,7 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
         'GET /matches/today': today,
         'GET /matches/vacancies': { page: 1, pageSize: 50, total: 0, rows: [] },
         'POST /consent/links': { success: true, expiresAt: '2026-12-22T05:00:00Z', sentBy: 'whatsapp' },
+        'GET /job-seekers/s2/pay-links': jobSeekerLinks({ consent: off }),
       });
       signInAs('call_agent');
       renderScreen(<Matches />, { portal: 'call-agent', path: '/call-agent/matches' });
@@ -107,9 +109,9 @@ describe('Matches tab (owner, 19 Dec 2026)', () => {
       expect(people[1]).toHaveTextContent('Not paid');
       expect(screen.getAllByRole('button', { name: '☎ Call' })).toHaveLength(2);
       expect(screen.getByRole('link', { name: 'Book interview' })).toHaveAttribute('href', '/call-agent/interviews/book?person=JS-00010&vacancy=v1');
-      fireEvent.click(screen.getByRole('button', { name: 'Send ₹99 payment link' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Send by SMS' }));
-      await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 's2', channel: 'sms', kind: 'first_payment' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Send payment link' }));
+      fireEvent.click(await within(await screen.findByTestId('pay-link-first')).findByRole('button', { name: 'Send by SMS' }));
+      await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 's2', channel: 'sms', kind: 'first_payment', to: 'main' }));
       fireEvent.click(screen.getByRole('button', { name: /1 ready job has nobody who fits yet/ }));
       expect(screen.getByText(/Annapoorna/)).toBeInTheDocument();
     });

@@ -90,6 +90,9 @@ export default function PayFee() {
     );
   }
 
+  // Owner, 28 Dec 2026: a page that asks for money says whose link it is, above the amount.
+  const whose = s.forPerson ? <Warn>{t('pub.pay.forPerson', { name: s.forPerson.firstName, last4: s.forPerson.phoneLast4 })}</Warn> : null;
+
   // 16 Dec (owner): same as the job seeker's page: one big "Pay ₹…" button on a phone that opens the
   // phone's UPI apps; per-app buttons folded under it; on a laptop a note to scan the QR.
   const payButton = <UpiAppButtons upiUri={s.pay.upiUri} onTap={() => setTapped(true)} />;
@@ -97,6 +100,7 @@ export default function PayFee() {
   if (!p) {
     return (
       <>
+        {whose}
         <PageTitle emoji="💳">
           {t(s.forWhat === 'first_hire' ? 'pub.pay.titleFirstHire' : s.forWhat === 'guarantee_upgrade' ? 'pub.pay.titleGuarantee' : 'pub.pay.title', { amount: rupees(s.amountPaise) })}
         </PageTitle>
@@ -114,6 +118,7 @@ export default function PayFee() {
 
   return (
     <>
+      {whose}
       <Ok>{t('pub.fee.selected', { name: p.candidateFirstName ?? '' })}</Ok>
       <div className="card">
         <Row label={t('pub.fee.fee', { percent: p.feePercent ?? 50, salary: rupees(p.agreedSalaryPaise) })}>{rupees(p.placementFeePaise)}</Row>

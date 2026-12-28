@@ -142,6 +142,9 @@ function withinClock(minute: number, start: string, end: string): boolean {
  * history (Phase 21 Task 7: agents see their own people near a refund as
  * counts, without rupees).
  */
+/** The queue kinds that are a number to ring today (Home's "Call back" box). */
+const CALL_BACK_KINDS: readonly WorkKind[] = ['chat_request', 'callback', 'missed_call', 'refund_check', 'follow_up', 'retry'];
+
 @Injectable()
 export class CallWorkService {
   constructor(
@@ -317,7 +320,7 @@ export class CallWorkService {
   // ---------------------------------------------------------------- queue
 
   /** Today's work for one call agent, in priority order, one row per person. */
-  async queue(staffId: string): Promise<{ ctx: QueueContext; items: WorkItem[]; stuck: StuckRow[]; newCallers: NewCallerRow[] }> {
+  async queue(staffId: string): Promise<{ ctx: QueueContext; items: WorkItem[]; stuck: StuckRow[]; newCallers: NewCallerRow[]; callBack: WorkItem[] }> {
     const ctx = await this.context();
     // 12 Dec 2026: the call lane decides which work he sees (call-lane-scope.ts); no lane sees everything.
     const lane = await callLaneOf(this.prisma, staffId);
@@ -441,6 +444,7 @@ export class CallWorkService {
           maskedPhone: shownNumber(first.phone),
           firstCalledAt: first.createdAt.toISOString(),
           lastCalledAt: last.createdAt.toISOString(),
+          tried: group.some((g) => g.firstAttemptAt),
         });
         continue;
       }
@@ -453,7 +457,7 @@ export class CallWorkService {
         purpose: 'general',
         relatedType: null,
         relatedId: null,
-        detail: { callbackTaskId: first.id, calledAt: first.createdAt.toISOString(), lastCalledAt: last.createdAt.toISOString(), count: group.length },
+        detail: { callbackTaskId: first.id, calledAt: first.createdAt.toISOString(), lastCalledAt: last.createdAt.toISOString(), count: group.length, tried: group.some((g) => g.firstAttemptAt) ? 1 : 0 },
       });
     }
     // 22 Dec 2026 ("Ask call team to ring"): people a chat handler handed to the call team are at the top of the pile for every
@@ -658,7 +662,9 @@ export class CallWorkService {
         lockedReason,
       });
     }
-    return { ctx, items: orderWorkItems(items), stuck, newCallers };
+    // Home's one "Call back" list keeps a person's missed call or promised call even when another reason wins their queue row.
+    const callBack = orderWorkItems(items.filter((i) => (CALL_BACK_KINDS as readonly string[]).includes(i.kind)));
+    return { ctx, items: orderWorkItems(items), stuck, newCallers, callBack };
   }
 
   /**
@@ -829,7 +835,7 @@ export class CallWorkService {
   async home(user: JwtPayload) {
     const staffId = user.sub;
     const lane = await callLaneOf(this.prisma, staffId);
-    const { ctx, items, stuck, newCallers } = await this.queue(staffId);
+    const { ctx, items, stuck, newCallers, callBack } = await this.queue(staffId);
     const [numbers, team, today, month, done, me, whatsapp] = await Promise.all([
       this.todaysNumbers([staffId], ctx),
       this.teamAverages(staffId, ctx),
@@ -871,6 +877,7 @@ export class CallWorkService {
       month,
       stuck,
       newCallers,
+      callBack,
       whatsapp,
       // Counts only: agents see their own people near a refund, without rupees (Phase 21 Task 7).
       nearRefund: {
@@ -1775,6 +1782,8 @@ export interface NewCallerRow {
   maskedPhone: string;
   firstCalledAt: string;
   lastCalledAt: string;
+  /** He has already rung them back at least once. */
+  tried?: boolean;
 }
 
 interface DayNumbers {

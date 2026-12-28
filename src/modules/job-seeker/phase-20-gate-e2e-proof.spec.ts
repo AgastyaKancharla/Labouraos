@@ -323,7 +323,11 @@ describe('Phase 20 gate end-to-end proof', () => {
     if (!brotherCode) throw new Error('Brother OTP was not stored');
     const info = await request(server()).get(`/registration/payment/${paymentToken}/info`).expect(200);
     expect(info.body).toMatchObject({ maskedPhone: expect.stringMatching(/^\*+\d{4}$/) });
-    expect(JSON.stringify(info.body)).not.toContain('Asha');
+    // Owner, 28 Dec 2026: every link page says whose link it is: the first name and the last 4 digits, nothing else of them.
+    expect(info.body.forPerson).toEqual({ firstName: 'Asha', phoneLast4: expect.stringMatching(/^\d{4}$/) });
+    const rest = { ...info.body, forPerson: undefined };
+    expect(JSON.stringify(rest)).not.toContain('Asha');
+    expect(JSON.stringify(info.body)).not.toContain('Gatekeeper');
     const brotherVerified = await request(server())
       .post(`/registration/payment/${paymentToken}/verify-otp`)
       .send({ requestId: brotherOtp.body.requestId, code: brotherCode })

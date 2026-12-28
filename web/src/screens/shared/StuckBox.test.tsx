@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../test/utils';
 import { StuckBox } from './StuckBox';
+import { jobSeekerLinks, off } from './PayLinks/testData';
 
 /** "Where they're stuck" (Master Guide rev 204, 21 Nov). */
 const view = (over: Record<string, unknown> = {}) => ({
@@ -13,16 +14,18 @@ const view = (over: Record<string, unknown> = {}) => ({
 describe('Where they’re stuck', () => {
   it('shows the account owner, the step and the link with "Send on WhatsApp" and a small "Send by SMS" (rev 211)', async () => {
     const user = userEvent.setup();
-    const api = mockApi({ 'GET /profile-stuck': view(), 'POST /consent/links': { expiresAt: '2026-11-22T10:00:00Z', sentBy: 'whatsapp' } });
+    const api = mockApi({ 'GET /profile-stuck': view(), 'GET /job-seekers/js-1/pay-links': jobSeekerLinks(), 'POST /consent/links': { expiresAt: '2026-11-22T10:00:00Z', sentBy: 'whatsapp' } });
     signInAs('call_agent');
     renderScreen(<StuckBox kind="job_seeker" id="js-1" />, { portal: 'call-agent', path: '/call-agent/people/js-1' });
     expect(await screen.findByTestId('stuck-owner')).toHaveTextContent('Kiran Kumar · CA-00007');
     expect(screen.getByTestId('stuck-step')).toHaveTextContent('Consent · not started');
     expect(api.calls('GET /profile-stuck')[0]!.query.get('kind')).toBe('job_seeker');
-    expect(screen.getByText('Resend consent link')).toBeInTheDocument();
+    expect(await screen.findByText('Send consent link (free)')).toBeInTheDocument();
+    // Only the step they are stuck on: no payment button here.
+    expect(screen.queryByTestId('pay-link-first')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(1));
-    expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js-1', channel: 'whatsapp' });
+    expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js-1', channel: 'whatsapp', kind: 'registration', to: 'main' });
     expect(await screen.findByTestId('send-result')).toHaveTextContent('Sent on WhatsApp.');
     // Owner, 17 Dec 2026: both buttons rest for a minute after a send, with a countdown.
     expect(screen.getByRole('button', { name: 'Send by SMS' })).toBeDisabled();
@@ -66,20 +69,23 @@ describe('Where they’re stuck', () => {
     expect(await within(screen.getByTestId('stuck-send-agreement_link')).findByRole('alert')).toHaveTextContent('This number is marked wrong number. Nothing is sent to it.');
   });
 
-  it('at the payment step: send the payment link, or a payment-only link for someone else', async () => {
+  it('at the payment step: send the payment link, or a payment-only link for someone else on a saved number', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       'GET /profile-stuck': view({ step: 'payment', state: 'in_progress', actions: ['payment_link', 'someone_else_pays'] }),
+      'GET /job-seekers/js-1/pay-links': jobSeekerLinks({ consent: off }),
+      'GET /job-seekers/js-1/extra-numbers': { max: 3, relations: ['family'], numbers: [{ id: 'x1', name: 'Suresh', relation: 'family', phone: '98450 12345', phoneLast4: '2345' }] },
       'POST /consent/links': { sentBy: 'whatsapp' },
       'POST /job-seekers/js-1/payment-only-link': { expiresAt: '2026-11-22T10:00:00Z' },
     });
     signInAs('call_agent');
     renderScreen(<StuckBox kind="job_seeker" id="js-1" />, { portal: 'call-agent', path: '/call-agent/people/js-1' });
-    await user.click(await within(await screen.findByTestId('stuck-send-payment_link')).findByRole('button', { name: 'Send on WhatsApp' }));
-    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-1', channel: 'whatsapp', kind: 'first_payment' }));
+    await user.click(within(await screen.findByTestId('pay-link-first')).getByRole('button', { name: 'Send on WhatsApp' }));
+    await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-1', channel: 'whatsapp', kind: 'first_payment', to: 'main' }));
     await user.click(screen.getByRole('button', { name: 'Someone else pays' }));
-    await user.type(screen.getByLabelText(/Payer’s mobile/), '9845012345');
-    await user.click(within(screen.getByTestId('stuck-send-other-payer')).getByRole('button', { name: 'Send by SMS' }));
+    await user.selectOptions(await screen.findByLabelText(/Payer’s saved number/), '9845012345');
+    expect(screen.getByTestId('stuck-copy-other-payer')).toBeInTheDocument();
+    await user.click(await within(screen.getByTestId('stuck-send-other-payer')).findByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(api.calls('POST /job-seekers/js-1/payment-only-link')).toHaveLength(1));
     expect(api.calls('POST /job-seekers/js-1/payment-only-link')[0]!.body).toEqual({ phone: '+919845012345', channel: 'sms' });
   });
