@@ -35,7 +35,7 @@ import { recordStatusChange } from '../../common/status-history/status-history.h
 import { localCalendarToUtc } from '../../common/time/period-boundary';
 import { resultChaseFrom } from './interview-result-chase';
 import { formatINR } from '../../common/money/money';
-import { MatchingService } from './matching.service';
+import { MatchingService, BookingGap } from './matching.service';
 import { publicPageLink } from '../../common/public-pages';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
 import { CallService } from '../call/call.service';
@@ -137,14 +137,14 @@ export function interviewOfferVariables(
   const interviewDay = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' }).format(startsAt);
   const interviewTime = formatClock12IST(startsAt);
   const salaryMin = vacancy.salaryMinPaise;
-  if (salaryMin === null) throw new BadRequestException('The vacancy must have a salary range before an offer is sent');
   const salaryMax = vacancy.salaryMaxPaise ?? salaryMin;
   return {
     jobType: vacancy.roleTitle?.trim() || vacancy.tradeSkill,
     // B9f: the candidate is told before the interview that the workplace is a home.
     area: `${vacancy.locality || vacancy.business.locality || ''}${vacancy.business.runsFromHome ? " (the workplace is the owner's home)" : ''}${interviewType === 'laboura_office' ? ', interview at the Laboura office' : interviewType === 'phone' ? ', interview by phone' : ''}`,
     // Item 40 (3 Dec 2026): one figure when the vacancy has one salary, not "₹15,000–₹15,000".
-    salaryRange: salaryMax === salaryMin ? formatINR(salaryMin) : `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
+    // No pay set happens only when both already said yes (owner, 28 Dec 2026): the offer says so.
+    salaryRange: salaryMin === null ? 'to be confirmed' : salaryMax === null || salaryMax === salaryMin ? formatINR(salaryMin) : `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
     shift: vacancy.shift ?? '',
     interviewDay,
     interviewTime,
@@ -156,10 +156,10 @@ interface MatchForBooking {
   jobSeekerId: string;
   score: number;
   matchReasons: string[];
-  gap?: { kmOverLimit: number; payGapPaise: number };
+  gap?: BookingGap;
   card: {
     trade: string;
-    distanceKm: number;
+    distanceKm: number | null;
     expectedSalary: { minPaise: number; maxPaise: number };
     matchReasons: string[];
   };
@@ -468,14 +468,12 @@ export class InterviewService {
 
     // 1 Dec: a walk-in day is turned into its slot only after every check above and the matching
     // rules pass, so a refused booking never leaves a slot behind.
-    // Owner, 28 Dec 2026: a pair linked by hand overrides fit (MatchingService.manualLinkCandidate).
     const linked = await this.manualLink(vacancy.id, seeker.id);
-    const manual = linked ? await this.matchingService.manualLinkCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null) : null;
-    let walkInMatch: Awaited<ReturnType<InterviewService['findMatchingCandidate']>> | typeof manual = manual;
+    let walkInMatch: MatchForBooking & { rank: number } | null = null;
     let slotId = dto.slotId;
     const bothYes = await this.bothSaidYes(vacancy.id, seeker.id);
     if (!slotId) {
-      walkInMatch ??= await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes);
+      walkInMatch = await this.candidateFor(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes, linked !== null);
       if (!walkInMatch) throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
       slotId = dto.slotAt ? await this.exactSlotFor(vacancy.id, dto.slotAt) : await this.walkInSlotFor(vacancy.id, dto.walkInDate as string);
     }
@@ -492,7 +490,7 @@ export class InterviewService {
       throw new BadRequestException('The interview slot must end after it starts');
     }
 
-    const match = walkInMatch ?? await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes);
+    const match = walkInMatch ?? await this.candidateFor(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes, linked !== null);
     if (!match) {
       throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
     }
@@ -553,12 +551,12 @@ export class InterviewService {
               vacancyPeriod: vacancy.salaryPeriod,
               candidateMinPaise: match.card.expectedSalary.minPaise,
               candidateMaxPaise: match.card.expectedSalary.maxPaise,
-              passed: manual ? manual.passed.salary : !(match as MatchForBooking).gap?.payGapPaise,
+              passed: !match.gap?.payGapPaise && !match.gap?.payNotSet,
             },
             distance: {
               distanceKm: match.card.distanceKm,
               travelDistanceKm: seeker.travelDistanceKm,
-              passed: manual ? manual.passed.distance : !(match as MatchForBooking).gap?.kmOverLimit,
+              passed: !match.gap?.kmOverLimit && !match.gap?.distanceUnknown,
             },
             shift: { candidate: seeker.shiftPreference, vacancy: vacancy.shift, passed: true },
             slot: {
@@ -610,14 +608,13 @@ export class InterviewService {
     if (!created.created) {
       return created.interview;
     }
-    const gap = (match as MatchForBooking).gap;
-    if (gap) {
+    if (match.gap) {
       await this.auditService.log({
         entityType: 'Interview', entityCode: created.interview.code, actorId: actor.id, city: vacancy.city,
         action: 'interview.booked_with_gap',
-        after: { jobSeekerId: seeker.id, ...gap },
+        after: { jobSeekerId: seeker.id, ...match.gap },
         changedFields: ['suitabilitySnapshot'],
-        reason: 'Both said yes; booked despite a distance or pay gap',
+        reason: 'Both said yes; booked with distance or pay not fitting or not known',
       });
     }
 
@@ -2276,6 +2273,16 @@ export class InterviewService {
     const interview = await this.prisma.interview.findUnique({ where: { id: interviewId }, select: { status: true, jobSeeker: { select: { photoStoragePath: true } } } });
     if (!interview || ['cancelled', 'declined', 'no_reply', 'rescheduled'].includes(interview.status) || !interview.jobSeeker.photoStoragePath) return null;
     return this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
+  }
+
+  /**
+   * The both-yes booking path, for a pair linked by hand too: distance and pay only warn. Only when that path refuses such a
+   * pair (other work, language, licence, shift, gender, age range) is it booked anyway (owner, 28 Dec 2026: the link overrides fit).
+   */
+  private async candidateFor(vacancyId: string, jobSeekerId: string, unpaid: boolean, bothYes: boolean, linked: boolean): Promise<(MatchForBooking & { rank: number }) | null> {
+    const match = await this.findMatchingCandidate(vacancyId, jobSeekerId, unpaid, bothYes);
+    if (match || !linked) return match;
+    return this.matchingService.manualLinkCandidate(vacancyId, jobSeekerId, unpaid);
   }
 
   private async findMatchingCandidate(vacancyId: string, jobSeekerId: string, unpaid = false, bothYes = false) {

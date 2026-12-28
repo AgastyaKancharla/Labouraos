@@ -13,8 +13,8 @@ import { PayGateService } from '../pay-gates/pay-gate.service';
 import { PricingService } from '../pricing/pricing.service';
 import { loadTradeResolver } from '../trade/related-trades';
 import { MatchingService } from '../vacancy/matching.service';
-import { anywhereApplies, loadPreferredAreaCentres, preferredCentresOf, travelOrigins, travelReach } from '../vacancy/travel-distance';
-import { fitLabel } from './desk-fit';
+import { loadPreferredAreaCentres, preferredCentresOf } from '../vacancy/travel-distance';
+import { bothYesGap } from './desk-fit';
 
 export const MANUAL_LINK_SOURCE = 'manual_link';
 const SEARCH_LIMIT = 20;
@@ -202,25 +202,14 @@ export class ManualLinkService {
     if (!seeker.trades.some((t) => resolver.key(t.trade) === wanted)) {
       out.push({ code: 'trade', message: `Different work: the job is ${vacancy.tradeSkill}, he does ${seeker.trades.map((t) => t.trade).join(', ') || 'no listed work'}` });
     }
-    const reach = vacancy.latitude !== null && vacancy.longitude !== null
-      ? travelReach(
-          travelOrigins(seeker, preferredCentresOf(seeker.preferredLocalities, centres, seeker.preferredAreaKm)),
-          vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhereApplies(seeker, vacancy.city),
-        )
-      : null;
-    const days = policy.salaryDaysPerMonth;
-    const monthly = (amount: number, period: string | null) => (period === 'daily' ? amount * days : amount);
-    const fit = fitLabel({
-      distanceKm: reach ? Math.round(reach.distanceKm * 10) / 10 : null,
-      limitKm: reach?.limitKm ?? seeker.travelDistanceKm,
-      floorPaise: seeker.guaranteeFloorPaise ?? monthly(seeker.minSalary, seeker.salaryPeriod),
-      topPaise: monthly(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod),
-    });
-    if (reach && !reach.within && fit.distanceKm !== null) {
-      out.push({ code: 'distance', message: `Far: ${fit.distanceKm} km, ${fit.kmOverLimit} km more than he goes` });
-    }
+    // The same distance and pay check as the desk's both-yes warning.
+    const gap = bothYesGap({ ...seeker, preferredAreas: preferredCentresOf(seeker.preferredLocalities, centres, seeker.preferredAreaKm) }, vacancy, policy);
+    if (gap?.distanceUnknown === 'place') out.push({ code: 'distance', message: 'Distance not known: check the address on the call' });
+    if (gap?.distanceUnknown === 'limit') out.push({ code: 'distance', message: 'How far he travels is not known: ask on the call' });
+    if (gap && gap.kmOverLimit > 0) out.push({ code: 'distance', message: `Far: ${gap.kmOverLimit} km more than the ${gap.limitKm} km limit` });
+    if (gap?.payNotSet) out.push({ code: 'pay', message: 'Pay not set on this vacancy' });
     // One person's pay against one job's pay, in words and his own figure: not a money total.
-    if (fit.payGapPaise > 0) out.push({ code: 'pay', message: `Pay gap: the job pays ₹${Math.round(fit.payGapPaise / 100).toLocaleString('en-IN')} a month less than he asks` });
+    if (gap && gap.payGapPaise > 0) out.push({ code: 'pay', message: `Pay gap: the job pays ₹${Math.round(gap.payGapPaise / 100).toLocaleString('en-IN')} a month less than he asks` });
     if (seeker.status !== 'active') out.push({ code: 'registration', message: 'His registration or payment is not complete: the booking may ask for it first' });
     if (vacancy.status !== 'open') out.push({ code: 'not_confirmed', message: 'The vacancy is not confirmed yet: the interview can be booked once it is' });
     return out;
