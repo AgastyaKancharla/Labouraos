@@ -20,7 +20,7 @@ export const push_hi: Partial<Record<string, string>> = {
   'settings.saveError': 'सेव नहीं हो पाया। कृपया फिर कोशिश करें।',
   'prompt.title': 'Laboura से खबरें पाएं',
   'prompt.body': 'आपका पेमेंट मिलने, इंटरव्यू का ऑफर आने और आपका स्टेटस बदलने पर हम आपको बताएंगे। रात 9 बजे से सुबह 9 बजे के बीच नोटिफिकेशन सुबह 9 बजे तक रुकते हैं, सिर्फ साइन-इन कोड और अभी किए गए काम की रसीद को छोड़कर।',
-  'prompt.allow': 'नोटिफिकेशन की इजाज़त दें',
+  'prompt.allow': 'आगे बढ़ें',
   'prompt.later': 'अभी नहीं',
   'channel.service': 'सर्विस अपडेट',
   'channel.jobUpdates': 'नौकरी की खबरें',

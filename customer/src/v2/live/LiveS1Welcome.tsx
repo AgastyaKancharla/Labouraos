@@ -21,7 +21,7 @@ import { Text } from '../words';
 /** The three promises of the design's welcome page (the same words as the film "How Laboura works"). */
 const PROMISES: readonly { t: string; s: string; pic: PicName }[] = [
   { t: 'Free to join and look around', s: 'You pay only when an interview is ready for you.', pic: 'rupee' },
-  { t: 'Checked before an interview', s: 'We check the worker\'s ID and the shop before they meet.', pic: 'shield' },
+  { t: 'Checked before an interview', s: 'We check the worker\'s ID before the interview is fixed.', pic: 'shield' },
   { t: 'Your number stays private', s: 'We never show it to the other side.', pic: 'privacy' },
 ];
 

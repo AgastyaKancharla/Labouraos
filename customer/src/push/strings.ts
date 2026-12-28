@@ -26,7 +26,7 @@ const en = {
   'settings.saveError': 'That did not save. Please try once more.',
   'prompt.title': 'Get updates from Laboura',
   'prompt.body': 'We will tell you when your payment is received, when you get an interview offer and when your status changes. Between 9 PM and 9 AM, notifications wait until 9 AM, except sign-in codes and receipts for something you just did.',
-  'prompt.allow': 'Allow notifications',
+  'prompt.allow': 'Continue',
   'prompt.later': 'Not now',
   'channel.service': 'Service updates',
   'channel.jobUpdates': 'Job updates',

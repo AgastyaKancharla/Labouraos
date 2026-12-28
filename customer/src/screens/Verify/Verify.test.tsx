@@ -113,7 +113,7 @@ describe('Job seeker steps in the app', () => {
     });
     await waitFor(() => expect(steps.registrationAadhaarQr).toHaveBeenCalledWith(TOKEN, requestId, '<qr text>'));
     const verified = await screen.findByTestId('id-verified');
-    expect(verified).toHaveTextContent(/Aadhaar verified by UIDAI/);
+    expect(verified).toHaveTextContent(/Aadhaar QR checked/);
     expect(verified).toHaveTextContent(/15-08-1998/);
     expect(openSecureSheet).not.toHaveBeenCalled();
   });

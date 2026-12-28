@@ -68,6 +68,8 @@ const REPORTS: readonly { n: string; about: CallbackTopic; tone: Tone; i: string
   { n: 'App not working', about: 'other', tone: 'blue', i: 'M7 3h10v18H7zM11 18h2' },
 ];
 
+const FAKE = REPORTS[1]!;
+
 const TOPIC_WORDS: Record<CallbackTopic, string> = {
   registration: 'Registration',
   payment: 'Payment',
@@ -127,12 +129,14 @@ export default function LiveX2Help() {
   const queryClient = useQueryClient();
   const { activeProfile } = useAuth();
   const support = useSupport();
-  const [sheet, setSheet] = useState(false);
-  const [topic, setTopic] = useState<CallbackTopic | null>(null);
+  /** Came from "Report this job" or "Report this person": which one, for the agent. The sheet is open at once. */
+  const about = useParams().report ?? '';
+  const [sheet, setSheet] = useState(about !== '');
+  const [topic, setTopic] = useState<CallbackTopic | null>(about ? 'other' : null);
   const [when, setWhen] = useState<string>(NOW);
   const [slot, setSlot] = useState<string | null>(null);
   /** What is being reported (the note for the agent); null for a plain call back. */
-  const [report, setReport] = useState<string | null>(null);
+  const [report, setReport] = useState<string | null>(about ? FAKE.n : null);
   const [question, setQuestion] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
   const isOpen = officeOpen(now);
@@ -168,7 +172,7 @@ export default function LiveX2Help() {
   const send = () => {
     if (topic === null || ask.isPending) return;
     if (when === LATER && callWindow === null) return;
-    ask.mutate({ profileId: activeProfile?.id ?? null, topic, when: callWindow ? 'later' : 'now', from: callWindow?.from ?? null, to: callWindow?.to ?? null, note: report });
+    ask.mutate({ profileId: activeProfile?.id ?? null, topic, when: callWindow ? 'later' : 'now', from: callWindow?.from ?? null, to: callWindow?.to ?? null, note: report === FAKE.n && about ? `${report} · ${about}`.slice(0, 200) : report });
   };
   const openSheet = (what: (typeof REPORTS)[number] | null) => {
     setReport(what?.n ?? null);
@@ -186,7 +190,7 @@ export default function LiveX2Help() {
       tabs={tab && kind ? <Tabs kind={kind === 'job_seeker' ? 'js' : kind === 'business' ? 'biz' : 'ref'} active="contact" plain /> : undefined}
       sheet={
         <Sheet
-          visible={sheet}
+          visible={sheet && canAsk}
           title="We will call you back"
           onClose={() => setSheet(false)}
           actions={<Btn label={ask.isPending ? 'Sending…' : 'Request call back'} disabled={!ready || ask.isPending} onPress={send} testID="x2-request-callback" />}

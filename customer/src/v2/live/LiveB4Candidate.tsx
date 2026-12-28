@@ -5,7 +5,7 @@ import type { SuitablePerson } from '@/api/interest';
 import { v3bQueryKeys, type VacancyView } from '@/api/v3b';
 import { useI18n } from '@/i18n';
 import { t2, t2Join } from '../i18n';
-import { useParams } from '../nav';
+import { useNav, useParams } from '../nav';
 import { workPic, type PicName } from '../pictures';
 import { Btn, C, Card, Fact, Header, Icon, Note, Num, Row, Screen, Sec, Txt, ic } from '../ui';
 import { extraWords } from './extras';
@@ -57,6 +57,7 @@ const HOW_FREE: readonly string[] = ['You tap Interested. It is free, and you ca
 const HOW_PAID: readonly string[] = ['You tap Interested. It is free, and you can take it back until they also say yes.', 'If they also say yes, you pick the times for the interview and pay for the position under Interviews.', 'You meet, and then you tell us: Selected or Not selected.'];
 
 export default function LiveB4Candidate() {
+  const nav = useNav();
   const { t } = useI18n();
   const api = useCustomerApi();
   const meetings = useMeetingsOn();
@@ -234,6 +235,7 @@ export default function LiveB4Candidate() {
           ))}
         </Card>
       ) : null}
+      <Txt v="link" center onPress={() => nav.go('X2Help', { report: `${vacancyId.slice(0, 8)} · ${person.ref.slice(0, 8)}` })} style={{ paddingVertical: 11 }} testID="b4-report">Report this person</Txt>
     </Screen>
   );
 }

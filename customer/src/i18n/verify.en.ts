@@ -44,9 +44,9 @@ export const verifyEn = {
   'verify.reconsent': 'We updated our terms. Accept them on your home screen first, then come back here.',
 
   // Camera
-  'camera.permissionTitle': 'Allow the camera',
+  'camera.permissionTitle': 'The camera is needed',
   'camera.permissionBody': 'Laboura needs the camera for this step. Photos from the gallery are not accepted.',
-  'camera.allow': 'Allow camera',
+  'camera.allow': 'Continue',
   'camera.openSettings': 'Open phone settings',
   'camera.failed': "The camera couldn't be opened. Close other apps that use the camera, then try again.",
   'camera.takeFailed': "The photo couldn't be taken. Try again.",
@@ -128,7 +128,7 @@ export const verifyEn = {
   'qr.tips': 'Good light, no shine on the card. Hold the phone one hand (15 to 20 cm) away from the card, and keep it still.',
   'qr.noPhoto': 'The camera only reads the QR code — no photo is taken or sent.',
   'qr.checking': "Checking UIDAI's digital signature…",
-  'qr.verified': 'Aadhaar verified by UIDAI',
+  'qr.verified': 'Aadhaar QR checked',
   'qr.name': 'Name',
   'qr.dob': 'Date of birth',
   'qr.gender': 'Gender',

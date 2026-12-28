@@ -50,8 +50,8 @@ const GOOGLE_SERVICES_FILE = googleServicesFile();
 const EAS_OWNER = 'agastyaks-team';
 const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID || '4bd5337d-e2c5-458a-ab29-928d6c582e35';
 
-const CAMERA_REASON = 'Laboura uses the camera for your live selfie and to scan your ID card during registration.';
-const LOCATION_REASON = 'Laboura uses your location only when you tap "Locate me" to place your shop or home on the map.';
+const CAMERA_REASON = 'Laboura uses the camera to scan your ID card, to take your live selfie, and to photograph your shop and its papers when you add them.';
+const LOCATION_REASON = 'Laboura uses your location when you tap "Use my location", set your area or photograph your shop, to show jobs near you and place your shop on the map.';
 
 module.exports = () => ({
   // The sample build (eas.json `sample-apk`) carries its own name, so it is never taken for the real app.
@@ -61,7 +61,7 @@ module.exports = () => ({
   owner: EAS_OWNER,
   scheme: 'laboura',
   // The version people see in the stores. Raise it with every store release that changes native parts.
-  version: '1.3.4',
+  version: '1.3.5',
   runtimeVersion: { policy: 'fingerprint' },
   updates: {
     url: `https://u.expo.dev/${EAS_PROJECT_ID}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0,
@@ -95,7 +95,7 @@ module.exports = () => ({
     },
     // Camera: the native selfie, Aadhaar QR scan and ID card photo (21 Nov). Location only for "Use my location".
     permissions: ['CAMERA', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION'],
-    blockedPermissions: ['READ_MEDIA_IMAGES', 'READ_EXTERNAL_STORAGE', 'RECORD_AUDIO', 'ACCESS_BACKGROUND_LOCATION', 'WRITE_EXTERNAL_STORAGE', 'SYSTEM_ALERT_WINDOW'],
+    blockedPermissions: ['READ_MEDIA_IMAGES', 'READ_EXTERNAL_STORAGE', 'RECORD_AUDIO', 'ACCESS_BACKGROUND_LOCATION', 'WRITE_EXTERNAL_STORAGE', 'SYSTEM_ALERT_WINDOW', 'USE_BIOMETRIC', 'USE_FINGERPRINT'],
   },
   web: {
     output: 'single',
@@ -108,7 +108,8 @@ module.exports = () => ({
   },
   plugins: [
     'expo-router',
-    'expo-secure-store',
+    // No fingerprint or Face ID is used, so neither store is told that it is.
+    ['expo-secure-store', { faceIDPermission: false }],
     'expo-font',
     'expo-web-browser',
     ['expo-location', { locationWhenInUsePermission: LOCATION_REASON }],

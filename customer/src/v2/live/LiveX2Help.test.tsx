@@ -4,7 +4,7 @@ import { Linking } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError, networkError } from '@/api/errors';
 import type { CallbackRequestItem, CompanyDetails, SupportContact } from '@/api/types';
-import { router } from '@/test/expo-router-mock';
+import { router, searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile, jsProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import X2Help from '../screens/X2Help';
@@ -224,6 +224,16 @@ describe('the connected Help (LiveX2Help)', () => {
     expect(await screen.findByTestId('x2-callback-done')).toBeTruthy();
     // One request at a time: nothing more is offered while this one waits.
     expect(screen.queryByTestId('x2-report-0')).toBeNull();
+  });
+
+  it('"Report this job" opens the report at once and names the job for the agent, never a long number', async () => {
+    searchParams.current = { report: 'Cook · 1a2b3c4d' };
+    const api = fakeApi({ callbackRequests: async () => [], requestCallback: async () => ({ id: 'cb-5' }) });
+    await draw(api);
+    expect(await screen.findByTestId('x2-reporting')).toHaveTextContent('You are reporting: Fake job or fake person');
+    await fireEvent.press(screen.getByTestId('x2-request-callback'));
+    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith(expect.objectContaining({ topic: 'other', note: 'Fake job or fake person · Cook · 1a2b3c4d' })));
+    searchParams.current = {};
   });
 
   it('while a request waits nothing can be reported by a second one', async () => {

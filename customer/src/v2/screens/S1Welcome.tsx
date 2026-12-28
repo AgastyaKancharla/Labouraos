@@ -30,7 +30,7 @@ const LANGS: readonly { n: string; en: string }[] = [
 
 const PROMISES: readonly { t: string; s: string; bg: string; icon: string }[] = [
   { t: 'Free to join and look around', s: 'You pay only when an interview is ready for you.', bg: C.gold, icon: ic.rupee },
-  { t: 'Checked before an interview', s: 'We check the worker\'s ID and the shop before they meet.', bg: C.cyan, icon: ic.shield },
+  { t: 'Checked before an interview', s: 'We check the worker\'s ID before the interview is fixed.', bg: C.cyan, icon: ic.shield },
   { t: 'Your number stays private', s: 'We never show it to the other side.', bg: '#FFB27A', icon: ic.warn },
 ];
 

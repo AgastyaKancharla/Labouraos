@@ -21,17 +21,18 @@ export function phoneAlertsPossible(): boolean {
   return (Constants.expoConfig?.extra as { androidPush?: boolean } | undefined)?.androidPush === true;
 }
 
+/** Apple: a page before its own permission question may only lead on to that question, so an iPhone gets no "Not now". */
 function Question({ allow, later }: { allow: () => void; later: () => void }) {
   const { language } = useI18n();
   return (
     <Sheet
       visible
       title={pushText(language, 'prompt.title')}
-      onClose={later}
+      onClose={Platform.OS === 'ios' ? allow : later}
       actions={
         <>
           <Btn label={pushText(language, 'prompt.allow')} size="lg" onPress={allow} testID="push-allow" />
-          <Btn label={pushText(language, 'prompt.later')} variant="ghost" onPress={later} testID="push-later" />
+          {Platform.OS === 'ios' ? null : <Btn label={pushText(language, 'prompt.later')} variant="ghost" onPress={later} testID="push-later" />}
         </>
       }
     >

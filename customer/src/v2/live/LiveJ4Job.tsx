@@ -246,6 +246,7 @@ export default function LiveJ4Job() {
           ))}
         </Card>
       )}
+      <Txt v="link" center onPress={() => nav.go('X2Help', { report: `${jobTitle(job)} · ${job.id.slice(0, 8)}` })} style={{ paddingVertical: 11 }} testID="j4-report">Report this job</Txt>
     </Screen>
   );
 }
