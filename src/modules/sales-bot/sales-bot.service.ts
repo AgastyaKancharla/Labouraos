@@ -23,11 +23,11 @@ import { BOT_MESSAGE_KIND, BotInboundMessage } from '../whatsapp-inbox/whatsapp-
 import { OFFICE_PHONE_TEXT } from '../whatsapp-inbox/whatsapp-bot-text';
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
 import { previewOf } from '../whatsapp-inbox/whatsapp-inbox-view';
-import { BrainAnswer, ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
+import { ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
 import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, fixedLanguage, linkMessage, personSheet, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SalesDetails, SalesReply,
-  isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf,
+  isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf,
 } from './sales-bot.rules';
 
 type LinkKind = 'registration' | 'payment' | 'agreement' | 'hire_payment';
@@ -63,6 +63,29 @@ interface Subject {
   signed: boolean;
   details: SalesDetails;
 }
+
+interface ThinkInput {
+  chatId: string | null;
+  turns: ChatTurn[];
+  /** What they wrote since our last message. */
+  newWords: string;
+  saved: SalesDetails;
+  side: BotSide;
+  group: AskGroup | null;
+  subject: Subject | null;
+  prices: SalesPrices;
+  followUp?: keyof typeof FOLLOW_UP_NOTES;
+  now: Date;
+  termsTold: boolean;
+  linkKind: LinkKind | null;
+  linksSent: number;
+  needsCare: boolean;
+  whatsappName: string | null;
+  adHeadline: string | null;
+}
+type Thought =
+  | { reply: SalesReply; details: SalesDetails; as: BotSide; underAge: boolean; termsTold: boolean; bigOrder: boolean }
+  | { reply: null; refused: boolean; why: 'limit' | 'no_key' | 'failed' };
 
 /**
  * The WhatsApp sales bot (owner, 28 Dec 2026). It talks to people the way the owner's playbook says, registers them and
@@ -303,23 +326,79 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const side: BotSide = subject?.type ?? (chat.side as BotSide);
     const group = side === 'business' ? null : await this.groupOf(chat);
 
+    const thought = await this.think({
+      chatId: chat.id, turns, newWords, saved, side, group, subject, prices, followUp, now,
+      termsTold: Boolean(chat.termsToldAt), linkKind: (chat.linkKind as LinkKind | null) ?? null, linksSent: chat.linksSent, needsCare: chat.needsCare,
+      whatsappName: conversation.profileName, adHeadline: conversation.adHeadline,
+    });
+    if (!thought.reply) {
+      if (followUp) return false;
+      if (thought.refused) return this.handOver(chat, conversation, 'unsure', 'The bot could not write a safe answer.', HANDOVER_TEXT[language], now);
+      return this.noAnswer(chat, conversation, thought.why, language, now);
+    }
+    const { reply, details, as, underAge, bigOrder } = thought;
+
+    // A newer message came while this was written: answer everything together instead (the next turn reads it all).
+    const fresh = await this.prisma.salesBotChat.findUniqueOrThrow({ where: { id: chat.id }, select: { dueAt: true, status: true } });
+    if (fresh.dueAt || fresh.status !== 'active' || !(await this.stillOurs(chat, conversation, now))) return false;
+
+    await this.prisma.salesBotChat.update({
+      where: { id: chat.id },
+      data: {
+        side: as,
+        // The two halves of the ₹99 test are job seekers only.
+        askGroup: as === 'business' ? null : undefined,
+        details: details as Prisma.InputJsonValue,
+        needsCare: reply.needsCare,
+        failures: 0,
+        termsToldAt: chat.termsToldAt ?? (thought.termsTold ? now : null),
+      },
+    });
+    await this.showToAgents(conversation.id, as, details, underAge, reply.action === 'handover' && reply.handoverReason === 'asked_for_person');
+
+    if (underAge || reply.action === 'under_age') {
+      await this.say(conversation, underAgeWords(reply, prices.adultMinimumAge), now);
+      await this.end(chat.id, 'under_age', now);
+      return true;
+    }
+    if (reply.action === 'stop') {
+      await this.say(conversation, STOP_TEXT[language], now);
+      await this.end(chat.id, 'stopped', now);
+      return true;
+    }
+    if (reply.action === 'handover' || bigOrder) {
+      const words = bigOrder ? HANDOVER_TEXT[language] : reply.messages.join('\n');
+      return this.handOver(chat, conversation, bigOrder ? 'big_order' : reply.handoverReason, reply.summary, words, now);
+    }
+    if (reply.action === 'send_link') return this.sendLink(chat, conversation, as, group, details, reply, prices, language, now);
+
+    for (const message of reply.messages) if (!(await this.say(conversation, message, now))) return false;
+    await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { lastBotAt: now } });
+    return true;
+  }
+
+  // ------------------------------------------------------------------ thinking (nothing is saved or sent here)
+
+  /** One safe answer for this moment of the talk, or none. The real chats and the owner's practice chat use the same one. */
+  private async think(input: ThinkInput): Promise<Thought> {
+    const { turns, newWords, saved, side, group, subject, prices, followUp, now, termsTold, linksSent } = input;
     const sheetFor = async (details: SalesDetails, as: BotSide, note?: string) => {
       const vacancies = as === 'business' ? [] : await this.openVacancies(details.work);
       const person: PersonNow = {
         side: as,
         group,
         details,
-        whatsappName: conversation.profileName,
+        whatsappName: input.whatsappName,
         missing: subject ? [] : missingForLink(as, details),
         vacancies,
         peopleForWork: as === 'business' && details.work ? await this.peopleFor(details.work) : null,
-        moneyAsked: Boolean(chat.linkSentAt) || Boolean(chat.termsToldAt),
-        linkSent: (chat.linkKind as LinkKind | null) ?? 'none',
+        moneyAsked: linksSent > 0 || termsTold,
+        linkSent: input.linkKind ?? 'none',
         paid: false,
         agreementSigned: subject?.signed ?? false,
         officeOpen: isOfficeOpen(now),
         today: formatDateTime12IST(now),
-        fromAd: conversation.adHeadline ?? null,
+        fromAd: input.adHeadline,
       };
       return { vacancies, text: note ? `${personSheet(prices, person)}\n\nNOTE FOR THIS TURN\n${note}` : personSheet(prices, person) };
     };
@@ -327,7 +406,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const playbook = salesPlaybook(prices);
     const ask = async (details: SalesDetails, as: BotSide, careful: boolean, note?: string) => {
       const sheet = await sheetFor(details, as, note);
-      const answer = await this.brain.ask({ chatId: chat.id, playbook, sheet: sheet.text, turns, careful });
+      const answer = await this.brain.ask({ chatId: input.chatId, playbook, sheet: sheet.text, turns, careful });
       return { answer, vacancies: sheet.vacancies };
     };
     const saidBefore = turns.filter((t) => t.from === 'us').map((t) => t.text).join('\n');
@@ -344,15 +423,14 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       if (reply.action !== 'send_link') return null;
       const missing = subject ? [] : missingForLink(as, details);
       if (missing.length) return `The link cannot go yet. Still needed: ${missing.join(', ')}. Ask for the first one and set action to "none".`;
-      const firstLink = !chat.linkSentAt;
-      if (as !== 'business' && firstLink && !chat.termsToldAt && !termsWereTold(saidBefore, this.termsOf(prices))) {
+      if (as !== 'business' && linksSent === 0 && !termsTold && !termsWereTold(saidBefore, this.termsOf(prices))) {
         return 'The link cannot go yet: the total, the first payment and the refund days were not told in an earlier message. Tell them now, ask if that is fine, and set action to "none".';
       }
-      if (chat.linksSent >= MAX_LINKS) return 'The link was sent several times already. Set action to "handover", reason "unsure".';
+      if (linksSent >= MAX_LINKS) return 'The link was sent several times already. Set action to "handover", reason "unsure".';
       return null;
     };
 
-    const careful = !followUp && (chat.needsCare || needsCarefulModel(newWords));
+    const careful = !followUp && (input.needsCare || needsCarefulModel(newWords));
     const note = followUp ? FOLLOW_UP_NOTES[followUp] : undefined;
     let tried = await ask(saved, side, careful, note);
     let reply = tried.answer.reply;
@@ -378,58 +456,54 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
           take(reply);
           const still = problemOf(reply, details, as, tried.vacancies);
           if (still) {
-            this.logger.warn(`Sales bot draft refused twice on chat ${chat.id}`);
-            reply = null;
-            tried = { answer: { reply: null, why: 'failed' }, vacancies: [] };
-            if (!followUp) return this.handOver(chat, conversation, 'unsure', 'The bot could not write a safe answer.', HANDOVER_TEXT[language], now);
+            this.logger.warn(`Sales bot draft refused twice${input.chatId ? ` on chat ${input.chatId}` : ''}`);
+            return { reply: null, refused: true, why: 'failed' };
           }
         }
       }
     }
-    if (!reply) return followUp ? false : this.noAnswer(chat, conversation, tried.answer, language, now);
+    if (!reply) return { reply: null, refused: false, why: tried.answer.reply ? 'failed' : tried.answer.why };
+    return {
+      reply, details, as,
+      underAge: as !== 'business' && isUnderAge(details, prices.adultMinimumAge, now),
+      termsTold: termsTold || (as !== 'business' && termsWereTold([saidBefore, ...reply.messages].join('\n'), this.termsOf(prices))),
+      bigOrder: as === 'business' && (details.headcount ?? 0) >= BIG_ORDER && reply.action !== 'handover',
+    };
+  }
 
-    // A newer message came while this was written: answer everything together instead (the next turn reads it all).
-    const fresh = await this.prisma.salesBotChat.findUniqueOrThrow({ where: { id: chat.id }, select: { dueAt: true, status: true } });
-    if (fresh.dueAt || fresh.status !== 'active' || !(await this.stillOurs(chat, conversation, now))) return false;
-
-    const minimumAge = prices.adultMinimumAge;
-    const underAge = as !== 'business' && isUnderAge(details, minimumAge, now);
-    const termsNow = as !== 'business' && termsWereTold([saidBefore, ...reply.messages].join('\n'), this.termsOf(prices));
-    await this.prisma.salesBotChat.update({
-      where: { id: chat.id },
-      data: {
-        side: as,
-        // The two halves of the ₹99 test are job seekers only.
-        askGroup: as === 'business' ? null : undefined,
-        details: details as Prisma.InputJsonValue,
-        needsCare: reply.needsCare,
-        failures: 0,
-        termsToldAt: chat.termsToldAt ?? (termsNow ? now : null),
-      },
+  /**
+   * The owner's practice chat (28 Dec 2026): he types as a customer and the real brain answers. Nothing goes to WhatsApp, nobody
+   * is registered, no link is made and no chat is kept: the page holds the talk and sends it along. Only the cost is written down.
+   */
+  async practice(body: unknown) {
+    const talk = readPractice(body);
+    if (!this.brain.hasKey) return { ...talk.state, messages: [], note: 'no_key' as const };
+    const now = this.clock.now();
+    const lastOurs = talk.turns.map((t) => t.from).lastIndexOf('us');
+    const newWords = talk.turns.slice(lastOurs + 1).map((t) => t.text).join('\n');
+    const language = fixedLanguage(talk.turns.filter((t) => t.from === 'person').map((t) => t.text).join('\n'));
+    if (saysStop(newWords)) return { ...talk.state, messages: [STOP_TEXT[language]], note: 'stopped' as const };
+    const prices = await this.prices();
+    const { state } = talk;
+    const thought = await this.think({
+      chatId: null, turns: talk.turns.slice(-HISTORY), newWords, saved: state.details, side: state.side, group: state.side === 'business' ? null : state.group, subject: null, prices, now,
+      termsTold: state.termsTold, linkKind: state.linkKind, linksSent: state.linksSent, needsCare: state.needsCare, whatsappName: null, adHeadline: null,
     });
-    await this.showToAgents(conversation.id, as, details, underAge, reply.action === 'handover' && reply.handoverReason === 'asked_for_person');
-
-    if (underAge || reply.action === 'under_age') {
-      const kind = reply.action === 'under_age' ? reply.messages.join('\n') : `Thank you for telling me. We can register only people who are ${minimumAge} or above, so I can't take this forward now.`;
-      await this.say(conversation, kind, now);
-      await this.end(chat.id, 'under_age', now);
-      return true;
+    if (!thought.reply) {
+      const note = thought.refused ? 'refused' as const : thought.why;
+      return { ...state, messages: thought.refused ? [HANDOVER_TEXT[language]] : [], note };
     }
-    if (reply.action === 'stop') {
-      await this.say(conversation, STOP_TEXT[language], now);
-      await this.end(chat.id, 'stopped', now);
-      return true;
+    const { reply, details, as, bigOrder } = thought;
+    const next = { ...state, details, side: as, termsTold: thought.termsTold, needsCare: reply.needsCare };
+    if (thought.underAge || reply.action === 'under_age') return { ...next, messages: [underAgeWords(reply, prices.adultMinimumAge)], note: 'under_age' as const };
+    if (reply.action === 'stop') return { ...next, messages: [STOP_TEXT[language]], note: 'stopped' as const };
+    if (bigOrder) return { ...next, messages: [HANDOVER_TEXT[language]], note: 'to_team' as const };
+    if (reply.action === 'handover') return { ...next, messages: reply.messages, note: 'to_team' as const };
+    if (reply.action === 'send_link') {
+      const kind: LinkKind = as === 'business' ? 'agreement' : state.group === 'at_interview' ? 'registration' : 'payment';
+      return { ...next, linkKind: kind, linksSent: state.linksSent + 1, messages: [...reply.messages, linkMessage(kind, '[the link comes here]', prices, language)], note: 'link' as const };
     }
-    const bigOrder = as === 'business' && (details.headcount ?? 0) >= BIG_ORDER && reply.action !== 'handover';
-    if (reply.action === 'handover' || bigOrder) {
-      const words = bigOrder ? `${HANDOVER_TEXT[language]}` : reply.messages.join('\n');
-      return this.handOver(chat, conversation, bigOrder ? 'big_order' : reply.handoverReason, reply.summary, words, now);
-    }
-    if (reply.action === 'send_link') return this.sendLink(chat, conversation, as, group, details, reply, prices, language, now);
-
-    for (const message of reply.messages) if (!(await this.say(conversation, message, now))) return false;
-    await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { lastBotAt: now } });
-    return true;
+    return { ...next, messages: reply.messages, note: null };
   }
 
   /** The chat stays the bot's: switch on, no message from staff since it began, not blocked, Meta's 24 hours open. */
@@ -449,8 +523,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   }
 
   /** The AI company did not answer: once more in 2 minutes, then the team. At the money limit: the team at once. */
-  private async noAnswer(chat: SalesBotChat, conversation: WhatsAppConversation, answer: BrainAnswer, language: 'kn' | 'hi' | 'en', now: Date): Promise<boolean> {
-    const why = 'why' in answer ? answer.why : 'failed';
+  private async noAnswer(chat: SalesBotChat, conversation: WhatsAppConversation, why: 'limit' | 'no_key' | 'failed', language: 'kn' | 'hi' | 'en', now: Date): Promise<boolean> {
     if (why === 'failed' && chat.failures < 1) {
       await this.prisma.salesBotChat.updateMany({ where: { id: chat.id, dueAt: null }, data: { failures: { increment: 1 }, dueAt: new Date(now.getTime() + 2 * 60_000) } });
       return false;
@@ -763,4 +836,9 @@ function mediaWords(type: string | null): string {
   if (type === 'audio') return '[sent a voice note: you cannot listen to it, ask them kindly to type a few words]';
   if (type === 'image' || type === 'video') return '[sent a photo or video: you cannot see it here]';
   return type ? '[sent a file: you cannot open it here]' : '[sent something without words]';
+}
+
+/** The model's own kind words when it saw the age itself; fixed ones when only the date showed it. */
+function underAgeWords(reply: SalesReply, minimumAge: number): string {
+  return reply.action === 'under_age' ? reply.messages.join('\n') : `Thank you for telling me. We can register only people who are ${minimumAge} or above, so I can't take this forward now.`;
 }

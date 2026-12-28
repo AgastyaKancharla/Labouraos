@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { matchTrade } from '../whatsapp-inbox/whatsapp-bot';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
 
@@ -325,4 +326,44 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function spellOutDates(message: string): string {
   return message.replace(/(?<![\d-])(\d{1,2})([-/. ])(\d{1,2})\2((?:19|20)\d{2})(?!\d)/g, (all, day: string, _sep: string, month: string, year: string) =>
     Number(day) >= 1 && Number(day) <= 31 && Number(month) >= 1 && Number(month) <= 12 ? `${Number(day)} ${MONTHS[Number(month) - 1]} ${year},` : all);
+}
+
+// ------------------------------------------------------------------ the owner's practice chat
+
+export interface PracticeState {
+  details: SalesDetails;
+  side: BotSide;
+  group: AskGroup;
+  termsTold: boolean;
+  linkKind: 'registration' | 'payment' | 'agreement' | 'hire_payment' | null;
+  linksSent: number;
+  needsCare: boolean;
+}
+export const MAX_PRACTICE_TURNS = 80;
+export const MAX_PRACTICE_TEXT = 1000;
+
+/** The talk the practice page sends along: only the known fields, in range. */
+export function readPractice(body: unknown): { turns: { from: 'person' | 'us'; text: string }[]; state: PracticeState } {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const s = (b.state && typeof b.state === 'object' ? b.state : {}) as Record<string, unknown>;
+  if (!Array.isArray(b.turns) || b.turns.length === 0 || b.turns.length > MAX_PRACTICE_TURNS) throw new BadRequestException(`Between 1 and ${MAX_PRACTICE_TURNS} messages. Start a new practice chat.`);
+  const turns = b.turns.map((turn: unknown) => {
+    const t = (turn && typeof turn === 'object' ? turn : {}) as Record<string, unknown>;
+    const words = typeof t.text === 'string' ? t.text.trim() : '';
+    if ((t.from !== 'person' && t.from !== 'us') || !words || words.length > MAX_PRACTICE_TEXT) throw new BadRequestException(`Each message needs 1 to ${MAX_PRACTICE_TEXT} letters.`);
+    return { from: t.from as 'person' | 'us', text: words };
+  });
+  if (turns[turns.length - 1].from !== 'person') throw new BadRequestException('Type a message as the customer first.');
+  return {
+    turns,
+    state: {
+      details: readDetails(s.details),
+      side: oneOf(s.side, ['job_seeker', 'business', 'unknown'] as const) ?? 'unknown',
+      group: oneOf(s.group, ['at_registration', 'at_interview'] as const) ?? 'at_registration',
+      termsTold: s.termsTold === true,
+      linkKind: oneOf(s.linkKind, ['registration', 'payment', 'agreement', 'hire_payment'] as const) ?? null,
+      linksSent: whole(s.linksSent, 0, 100) ?? 0,
+      needsCare: s.needsCare === true,
+    },
+  };
 }

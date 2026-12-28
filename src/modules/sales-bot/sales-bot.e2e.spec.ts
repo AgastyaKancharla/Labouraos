@@ -372,6 +372,26 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     env({ SALES_BOT_MAX_PEOPLE: '1000' });
   });
 
+  it('practice chat: the CEO talks to the real brain; nothing is sent, saved or registered', async () => {
+    await setSwitch('sales_bot', 'off');
+    const jwt = app.get(JwtService);
+    const post = (id: string, role: string, body: object) => request(app.getHttpServer()).post('/sales-bot/practice').set('Authorization', `Bearer ${jwt.sign({ sub: id, role, code: 'x', email: null })}`).send(body);
+    const before = { sent: provider.sentMessages.length, chats: await prisma.whatsAppConversation.count(), people: await prisma.jobSeeker.count() };
+    await post(staffIds[1], 'call_agent', { turns: [{ from: 'person', text: 'hi' }] }).expect(403);
+    await post(staffIds[0], 'ceo', { turns: [] }).expect(400);
+    await post(staffIds[0], 'ceo', { turns: [{ from: 'us', text: 'hi' }] }).expect(400);
+
+    drafts.push(line(TERMS, { needsCare: true, details: RAVI }), line('Coming now.', { action: 'send_link', details: RAVI }));
+    const first = await post(staffIds[0], 'ceo', { turns: [{ from: 'person', text: 'driver job, charges?' }] }).expect(200);
+    expect(first.body).toMatchObject({ messages: [TERMS], note: null, termsTold: true, side: 'job_seeker' });
+    const { messages, ...state } = first.body;
+    const second = await post(staffIds[0], 'ceo', { turns: [{ from: 'person', text: 'driver job, charges?' }, ...messages.map((text: string) => ({ from: 'us', text })), { from: 'person', text: 'ok send' }], state }).expect(200);
+    expect(second.body).toMatchObject({ note: 'link', linkKind: 'payment' });
+    expect(second.body.messages[1]).toContain('[the link comes here]');
+    expect({ sent: provider.sentMessages.length, chats: await prisma.whatsAppConversation.count(), people: await prisma.jobSeeker.count() }).toEqual(before);
+    expect(await prisma.salesBotCall.count({ where: { chatId: null } })).toBeGreaterThanOrEqual(2);
+  });
+
   it('the summary is for the CEO only and carries no name or number', async () => {
     const jwt = app.get(JwtService);
     const get = (id: string, role: string) => request(app.getHttpServer()).get('/sales-bot/summary').set('Authorization', `Bearer ${jwt.sign({ sub: id, role, code: 'x', email: null })}`);

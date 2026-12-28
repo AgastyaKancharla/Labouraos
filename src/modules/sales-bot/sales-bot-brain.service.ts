@@ -17,7 +17,8 @@ export interface ChatTurn {
 }
 
 export interface BrainRequest {
-  chatId: string;
+  /** Null for the owner's practice chat. */
+  chatId: string | null;
   playbook: string;
   /** What is true for this one person now, and any note for this turn. */
   sheet: string;
@@ -112,7 +113,7 @@ export class SalesBotBrainService {
     }
   }
 
-  private async writeDown(chatId: string, model: string, usage: ApiAnswer['usage']) {
+  private async writeDown(chatId: string | null, model: string, usage: ApiAnswer['usage']) {
     const used = {
       input: usage?.input_tokens ?? 0,
       cacheWrite: usage?.cache_creation_input_tokens ?? 0,
