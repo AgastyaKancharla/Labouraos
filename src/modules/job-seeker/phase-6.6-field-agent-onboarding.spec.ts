@@ -487,8 +487,11 @@ describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => 
     });
 
     describe('Explicit Reason vs Role Matrix Tests', () => {
+      // Counted, not random: every candidate in a run gets its own phone.
+      let matrixCandidates = 0;
       const createActiveCandidateWithQualifyingAttempts = async (suffix: string) => {
-        const phone = `91${(timestamp + Math.floor(Math.random() * 100000)).toString().slice(-8)}`;
+        matrixCandidates += 1;
+        const phone = `91${(timestamp + matrixCandidates).toString().slice(-8)}`;
         const seeker = await prisma.jobSeeker.create({
           data: {
             code: `JS-MTRX-${suffix}-${Date.now().toString().slice(-5)}`,
