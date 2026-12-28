@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   checkEraseBlockers,
@@ -21,6 +22,7 @@ import {
   CANDIDATE_PHOTO_STORAGE,
   CandidatePhotoStorage,
 } from '../../modules/job-seeker/photo-storage';
+import { BUSINESS_PHOTO_STORAGE, type BusinessPhotoStorage } from '../../modules/business/storefront-photo.storage';
 
 /**
  * Security L5: true when `path` is an object under `<root>/<id>/` (no `..`,
@@ -51,7 +53,29 @@ export class AnonymisationService {
     private readonly photoStorage: CandidatePhotoStorage,
     /** Guarantee days for the delete check; the 30-day default is used when absent (hand-built specs). */
     @Optional() private readonly pricing?: PricingService,
+    @Optional() @Inject(BUSINESS_PHOTO_STORAGE) private readonly businessPhotos?: BusinessPhotoStorage,
   ) {}
+
+  /** Every picture of this business: the owner's, its papers' and the small-business check's. Only its own files (Security L5). */
+  private async businessFiles(id: string, storefront: unknown): Promise<string[]> {
+    const photos = await this.prisma.businessOwnerPhoto.findMany({ where: { businessId: id }, select: { storagePath: true } });
+    const check = await this.prisma.businessOwnerCheck.findUnique({ where: { businessId: id }, select: { idPhotoPath: true, addressPhotoPath: true } });
+    return [...photos.map((p) => p.storagePath), storefront, check?.idPhotoPath, check?.addressPhotoPath].filter((path): path is string => ownStoragePath(path, 'businesses', id));
+  }
+
+  /** Deletes the files; the paths that could not be deleted come back. */
+  private async deleteBusinessFiles(id: string, paths: string[]): Promise<string[]> {
+    const left: string[] = [];
+    for (const path of paths) {
+      try {
+        if (!this.businessPhotos?.delete) throw new Error('no store');
+        await this.businessPhotos.delete(path);
+      } catch {
+        left.push(path);
+      }
+    }
+    return left;
+  }
 
   async canAnonymise(
     subjectType: AnonymisableSubjectType,
@@ -160,10 +184,28 @@ export class AnonymisationService {
 
       case 'business': {
         const placeholderPhone = `+91000${code.replace(/\D/g, '').padStart(7, '0')}`;
+        // The trade name stays only where an invoice was made out to it (tax records, 8 years). Everything else that says who or
+        // where goes: a home that hires help is a person's name and address.
+        const invoiced = (await this.prisma.payment.count({ where: { OR: [{ businessId: id }, { placement: { businessId: id } }], paidAt: { not: null } } })) > 0;
+        const files = await this.businessFiles(id, record.storefrontPhotoPath);
 
         await this.prisma.business.update({
           where: { id },
           data: {
+            name: invoiced ? undefined : 'Anonymised',
+            businessTypeOther: null,
+            locality: null,
+            pincode: null,
+            latitude: null,
+            longitude: null,
+            licenceNumber: null,
+            shopEstablishmentNumber: null,
+            udyamNumber: null,
+            otherLicences: Prisma.DbNull,
+            gstLegalName: null,
+            storefrontPhotoPath: null,
+            storefrontPhotoHash: null,
+            autoCheckReasons: Prisma.DbNull,
             phone: placeholderPhone,
             ownerName: null,
             additionalContactName: null,
@@ -190,8 +232,24 @@ export class AnonymisationService {
             anonymisedAt: now,
           },
         });
-        await this.prisma.businessOwnerPhoto.deleteMany({ where: { businessId: id } });
-        await this.prisma.businessOwnerCheck.deleteMany({ where: { businessId: id } });
+        // The pictures themselves, not only their rows. A row whose file could not be deleted stays (without a place) for the daily run.
+        const left = await this.deleteBusinessFiles(id, files);
+        await this.prisma.businessOwnerPhoto.deleteMany({ where: { businessId: id, storagePath: { notIn: left } } });
+        await this.prisma.businessOwnerPhoto.updateMany({ where: { businessId: id }, data: { latitude: null, longitude: null, accuracyMeters: null } });
+        const checkLeft = await this.prisma.businessOwnerCheck.count({ where: { businessId: id, OR: [{ idPhotoPath: { in: left } }, { addressPhotoPath: { in: left } }] } });
+        if (checkLeft === 0) await this.prisma.businessOwnerCheck.deleteMany({ where: { businessId: id } });
+        else {
+          // Its daily run (30 days) takes the file: due at once.
+          const due = new Date(0);
+          await this.prisma.businessOwnerCheck.updateMany({
+            where: { businessId: id },
+            data: { idName: null, idLast4: null, idSubmittedAt: due, addressSubmittedAt: due, businessProofValue: null, addressMatched: null, videoCallNote: null },
+          });
+        }
+        if (typeof record.storefrontPhotoPath === 'string' && left.includes(record.storefrontPhotoPath)) {
+          await this.prisma.business.update({ where: { id }, data: { storefrontPhotoPath: record.storefrontPhotoPath } });
+        }
+        await this.prisma.vacancy.updateMany({ where: { businessId: id }, data: { latitude: null, longitude: null, interviewContactName: null, confirmedByName: null, confirmedPhoneLast4: null } });
         await this.prisma.businessBranch.updateMany({
           where: { businessId: id },
           data: {
@@ -202,6 +260,10 @@ export class AnonymisationService {
             shopNumber: null,
             street: null,
             landmark: null,
+            locality: null,
+            pincode: null,
+            latitude: null,
+            longitude: null,
           },
         });
 
@@ -227,6 +289,10 @@ export class AnonymisationService {
           'fssaiNumber',
           'legalName',
           'branchContact',
+          ...(invoiced ? [] : ['businessName']),
+          'place',
+          'licenceNumbers',
+          left.length ? 'photoDeleteRetry' : 'photos',
         );
         break;
       }

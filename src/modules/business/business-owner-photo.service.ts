@@ -100,6 +100,43 @@ const PROOF_SELECT = {
   udyamNumber: true, mapsLink: true, mapsLatitude: true, mapsLongitude: true,
 } as const;
 
+/** A picture of a paper (GST, FSSAI, shop licence) sent as the proof of a business is kept this long; that it was given stays. */
+export const PROOF_PHOTO_MAX_DAYS = 30;
+
+/** Daily run: proof pictures older than 30 days, and every picture of an erased business whose file could not be deleted that day. */
+export async function deleteExpiredProofPhotos(prisma: PrismaService, storage: BusinessPhotoStorage | undefined, now: Date, dryRun = false): Promise<number> {
+  const cutoff = new Date(now.getTime() - PROOF_PHOTO_MAX_DAYS * 24 * 3600 * 1000);
+  const rows = await prisma.businessOwnerPhoto.findMany({
+    where: { storagePath: { not: '' }, OR: [{ kind: { startsWith: PROOF_PHOTO }, takenAt: { lt: cutoff } }, { business: { anonymisedAt: { not: null } } }] },
+    select: { id: true, storagePath: true, business: { select: { anonymisedAt: true } } },
+    take: 500,
+  });
+  const shops = await prisma.business.findMany({ where: { anonymisedAt: { not: null }, storefrontPhotoPath: { not: null } }, select: { id: true, storefrontPhotoPath: true }, take: 500 });
+  if (dryRun) return rows.length + shops.length;
+  if (!storage?.delete) return 0;
+  let deleted = 0;
+  for (const row of rows) {
+    try {
+      await storage.delete(row.storagePath);
+    } catch {
+      continue; // tried again tomorrow
+    }
+    if (row.business.anonymisedAt) await prisma.businessOwnerPhoto.delete({ where: { id: row.id } });
+    else await prisma.businessOwnerPhoto.update({ where: { id: row.id }, data: { storagePath: '' } });
+    deleted += 1;
+  }
+  for (const shop of shops) {
+    try {
+      await storage.delete(shop.storefrontPhotoPath!);
+    } catch {
+      continue;
+    }
+    await prisma.business.update({ where: { id: shop.id }, data: { storefrontPhotoPath: null } });
+    deleted += 1;
+  }
+  return deleted;
+}
+
 export function parseShopVariant(value: unknown): string | null {
   return value === 'board' || value === 'fssai' || value === 'workspace' ? value : null;
 }
@@ -200,7 +237,7 @@ export class BusinessOwnerPhotoService {
     const latest = (kind: OwnerPhotoKind | 'shop') => rows.find((r) => (kind === 'shop' ? shopKinds.includes(r.kind) : r.kind === kind)) ?? null;
     const sign = async (row: (typeof rows)[number] | null) => {
       if (!row) return null;
-      const url = this.storage.signedUrl ? await this.storage.signedUrl(row.storagePath, BUSINESS_PHOTO_LINK_TTL_SECONDS) : null;
+      const url = this.storage.signedUrl && row.storagePath ? await this.storage.signedUrl(row.storagePath, BUSINESS_PHOTO_LINK_TTL_SECONDS) : null;
       return {
         kind: row.kind,
         kept: Boolean(url),

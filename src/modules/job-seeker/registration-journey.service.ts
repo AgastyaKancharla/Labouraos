@@ -62,7 +62,7 @@ export class RegistrationJourneyService {
       where: { id: jobSeekerId },
       select: {
         id: true, name: true, code: true, phone: true, messageLanguage: true, photoStoragePath: true,
-        paymentReceivedAt: true, guaranteeStartsAt: true, status: true, termsAcceptedAt: true, guaranteeFloorPaise: true, dateOfBirth: true,
+        paymentReceivedAt: true, guaranteeStartsAt: true, status: true, termsAcceptedAt: true, guaranteeFloorPaise: true, dateOfBirth: true, storeReview: true,
       },
     });
     if (!seeker) throw new NotFoundException('Job seeker not found');
@@ -117,7 +117,7 @@ export class RegistrationJourneyService {
   private async computeStatus(seeker: {
     id: string; name: string; code: string; phone: string; messageLanguage: string | null; photoStoragePath: string | null;
     paymentReceivedAt: Date | null; guaranteeStartsAt: Date | null; status: string; termsAcceptedAt: Date | null;
-    guaranteeFloorPaise: number | null; dateOfBirth: Date | null;
+    guaranteeFloorPaise: number | null; dateOfBirth: Date | null; storeReview?: boolean;
   }, paymentOnLink = true, selfieIdRequired = true, amountOverridePaise?: number) {
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([
       this.pricing.current(),
@@ -177,7 +177,8 @@ export class RegistrationJourneyService {
       activationFeePaise: amountOverridePaise ?? policy.activationFeePaise,
       guaranteeDays: policy.jobSeekerGuaranteeDays,
       under18Stop: Boolean(under18Stop),
-      anyVerifiedCheck: Boolean(anyVerified),
+      // A store reviewer has no Indian ID to show and meets only the other reviewer's account (app-meeting idPassed).
+      anyVerifiedCheck: Boolean(anyVerified) || seeker.storeReview === true,
       paymentOnLink,
       selfieIdRequired,
     });
