@@ -275,12 +275,12 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
       expect(await prisma.whatsAppMessage.count({ where: { conversationId: { in: [mine.id, other.id] } } })).toBe(0);
     });
 
-    async function dialled(by: S, ten: string | null, options: { minutesAgo?: number; direction?: string; subject?: { type: string; id: string } } = {}) {
+    async function dialled(by: S, ten: string | null, options: { minutesAgo?: number; direction?: string; answered?: boolean; subject?: { type: string; id: string } } = {}) {
       n += 1;
       const row = await prisma.callRecord.create({
         data: {
           code: `CL-AC-${stamp}-${n}`, provider: 'mock', providerCallId: `ac-dial-${stamp}-${n}`, direction: options.direction ?? 'outbound', staffId: by.id,
-          subjectType: options.subject?.type ?? null, subjectId: options.subject?.id ?? null, providerStatus: 'initiated', answered: false,
+          subjectType: options.subject?.type ?? null, subjectId: options.subject?.id ?? null, providerStatus: 'initiated', answered: options.answered ?? false,
           customerPhoneHash: ten ? phoneProofHash(`+91${ten}`) : null, createdAt: new Date(Date.now() - (options.minutesAgo ?? 5) * 60_000),
         },
       });
@@ -333,7 +333,7 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
       expect((await inboundFrom(id)).assignedStaffId).toBe(holderB.id);
     });
 
-    it('calls by a CEO, an owner account or an inactive agent, and incoming calls, do not count', async () => {
+    it('calls by a CEO, an owner account or an inactive agent, and unanswered incoming calls, do not count', async () => {
       const [ten1, ten2] = [phoneOf(), phoneOf()];
       const leaver = await makeStaff('call_agent');
       await prisma.staff.update({ where: { id: leaver.id }, data: { status: 'inactive' } });
@@ -349,6 +349,30 @@ describe('All WhatsApp chats to (runtime switch all_chats_to)', () => {
       await inbox.sweep(new Date());
       expect(await holderOf(none)).toBe(owner1.id);
       expect(await holderOf(earlier)).toBe(holderB.id);
+    });
+
+    it('an incoming call the agent answered counts, and someone who only dialled later does not take the chat', async () => {
+      const ten = phoneOf();
+      await dialled(holderA, ten, { minutesAgo: 60, direction: 'inbound', answered: true });
+      await dialled(holderB, ten);
+      const id = await chat(owner1, 'manual', { phone: `+91${ten}` });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderA.id);
+      expect((await inboundFrom(id)).assignedStaffId).toBe(holderA.id);
+    });
+
+    it('the agent who talks moves the chat from one who only dialled; the first speaker who holds it keeps it', async () => {
+      const ten = phoneOf();
+      await dialled(holderA, ten, { minutesAgo: 60 });
+      const id = await chat(null, null, { phone: `+91${ten}` });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderA.id);
+      await dialled(holderB, ten, { minutesAgo: 30, answered: true });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderB.id);
+      await dialled(holderA, ten, { answered: true });
+      await inbox.sweep(new Date());
+      expect(await holderOf(id)).toBe(holderB.id);
     });
 
     it('a chat handed over by hand after the switch stays even when another agent called the number', async () => {

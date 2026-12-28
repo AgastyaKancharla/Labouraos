@@ -428,6 +428,8 @@ export class CallService {
           // 16 Dec 2026 (call log): the caller's number kept sealed (with its last 4 digits) so the agent can call him back from the log.
           dialledPhoneEncrypted: callerNumber ? encryptDialledNumber(callerNumber) : null,
           dialledPhoneLast4: callerNumber ? phoneLast4(callerNumber) : null,
+          // 28 Dec 2026: a chat of a person whose call an agent took is that agent's, also for a number with no record yet.
+          customerPhoneHash: noCodeProofOn() && parseIndianMobile(report.otherPhone) ? phoneProofHash(parseIndianMobile(report.otherPhone)!) : null,
         },
       });
       // 23 Dec 2026: incoming answered calls are recorded like outgoing ones: same copy, same storage, same retention.
