@@ -36,6 +36,12 @@ export class CallTabController {
     return this.tab.missedPeople(actorOf(req), Number(offset) || 0, Number(limit) || 50);
   }
 
+  /** Every missed ring of the last 14 days handed to the signed-in person, returned or not (the Call page's history). */
+  @Get('missed-log')
+  missedLog(@Req() req: AuthRequest) {
+    return this.tab.missedLog(actorOf(req));
+  }
+
   /** "Call again" on a call-log row that is a number with no record: the server looks the number up; only the owner of the row. */
   @Post('recent/:callRecordId/redial')
   @HttpCode(200)
