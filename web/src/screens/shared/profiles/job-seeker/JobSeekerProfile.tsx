@@ -22,6 +22,7 @@ import { AssignButton } from '../../../ceo/_kit/assign';
 import { BanButton } from '../../../ceo/_kit/legal';
 import { signInHelpState } from '../../App-SignInHelp/help';
 import { TimelineBox } from '../kit/TimelineBox';
+import { ManualLinkButton } from '../../manual-link/ManualLink';
 import { useJobSeekerProfile, type JobSeekerProfile as Profile, type ProfileDoNow } from './api';
 import { Hits, type HitDraft } from './Hits';
 import { Interviews } from './Interviews';
@@ -102,6 +103,7 @@ function Body({ profile: p, agent }: { profile: Profile; agent?: AgentContext })
           ✎ Edit details
         </button>
       )}
+      <ManualLinkButton jobSeeker={{ id: p.id, label: p.header.name }} label="🔗 Link to a vacancy" className="b" />
       <Menu profile={p} />
       {blocked && <p className="s red" role="status" style={{ flexBasis: '100%', textAlign: 'right' }}>{blocked}</p>}
     </>

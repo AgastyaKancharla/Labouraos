@@ -109,6 +109,9 @@ jobs:
       # 28 Dec 2026: with 4, and later with 6, a shard reached the 4 GB heap). Tests
       # still run one at a time (they share one database, which is reset between
       # shards), the full suite still runs, and memory is given back between shards.
+      # Shards alone still hit 4 GB now and then: one Jest process keeps what each
+      # spec file loaded. So the tests run in a single worker (never two at once)
+      # that Jest replaces between spec files once it holds more than 2 GB.
       - name: Run tests
         env:
           NODE_ENV: test
@@ -139,7 +142,7 @@ jobs:
               # so give each later shard a fresh one.
               npx prisma migrate reset --force --skip-seed --skip-generate || exit 1
             fi
-            npx jest --runInBand --shard=$shard/8 || exit 1
+            npx jest --maxWorkers=1 --workerIdleMemoryLimit=2GB --shard=$shard/8 || exit 1
             echo "::endgroup::"
           done
 

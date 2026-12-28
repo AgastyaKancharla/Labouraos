@@ -15,13 +15,14 @@ import { MatchAnswersService } from './answers.service';
 import { DeskBoardService } from './desk-board.service';
 import { DeskController } from './desk.controller';
 import { MatchDeskService } from './desk.service';
+import { ManualLinkService } from './manual-link.service';
 import { MatchCallService } from './match-call.service';
 import { MatchmakingController } from './matchmaking.controller';
 
 @Module({
   imports: [PrismaModule, AuditModule, PricingModule, ReportingScopeModule, ConsentModule, MatchesModule, PayGateModule, CallModule, VacancyModule, JobSeekerModule, MessageModule],
   controllers: [DeskController, MatchmakingController],
-  providers: [DeskBoardService, MatchDeskService, MatchAnswersService, MatchActionsService, MatchCallService],
+  providers: [DeskBoardService, MatchDeskService, MatchAnswersService, MatchActionsService, MatchCallService, ManualLinkService],
   exports: [MatchCallService],
 })
 export class MatchmakingModule {}

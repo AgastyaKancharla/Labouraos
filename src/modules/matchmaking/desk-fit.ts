@@ -72,7 +72,11 @@ export function deskFit(seeker: PreviewSeeker, vacancy: PreviewVacancy, policy: 
  * What the booking form warns about once both said yes: nothing here blocks. The same rules as the booking itself
  * (matching.service.ts). Null when distance and pay both fit. limitKm is set only when he is over it.
  */
-export function bothYesGap(seeker: PreviewSeeker, vacancy: PreviewVacancy, policy: Policy) {
+export function bothYesGap(
+  seeker: Parameters<typeof travelOrigins>[0] & Parameters<typeof anywhereApplies>[0] & Pick<PreviewSeeker, 'preferredAreas' | 'travelDistanceKm' | 'guaranteeFloorPaise' | 'minSalary' | 'salaryPeriod'>,
+  vacancy: Pick<PreviewVacancy, 'city' | 'latitude' | 'longitude' | 'salaryMinPaise' | 'salaryMaxPaise' | 'salaryPeriod'>,
+  policy: Pick<Policy, 'salaryDaysPerMonth'>,
+) {
   const anywhere = anywhereApplies(seeker, vacancy.city);
   const reach = vacancy.latitude !== null && vacancy.longitude !== null
     ? travelReach(travelOrigins(seeker, seeker.preferredAreas), vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhere)

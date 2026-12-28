@@ -1,0 +1,11 @@
+/* The "Link" dialog (owner, 28 Dec 2026). */
+.ml-dialog input[type='search'] { width: 100%; }
+.ml-search { display: flex; flex-direction: column; gap: 8px; }
+.ml-results { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.ml-results button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; font: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 8px 4px; cursor: pointer; }
+.ml-results button:hover, .ml-results button:focus-visible { background: var(--panel-2); }
+.ml-picked { display: flex; justify-content: space-between; gap: 8px; margin: 0; }
+.ml-warnings { list-style: none; margin: 0; padding: 8px 10px; border: 1px solid #f0c36d; background: #fff8e6; border-radius: 8px; font-size: 12.5px; }
+.ml-refused { margin: 0; color: var(--tomato); font-weight: 700; }
+.ml-done { margin: 0; color: var(--good); font-weight: 700; }
+.ml-vsec { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }

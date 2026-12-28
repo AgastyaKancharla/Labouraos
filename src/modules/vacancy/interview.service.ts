@@ -286,6 +286,16 @@ export class InterviewService {
     return { matchInterestId: interest.id, followUpTaskId: interest.followUpTaskId, callRecordId: used ? null : call.id };
   }
 
+  /** A live link made by hand, both sides yes. */
+  private async manualLink(vacancyId: string, jobSeekerId: string) {
+    const interest = await this.prisma.matchInterest.findUnique({
+      where: { vacancyId_jobSeekerId: { vacancyId, jobSeekerId } },
+      select: { id: true, source: true, seekerSaidAt: true, businessSaidAt: true, followUpTaskId: true, status: true },
+    });
+    if (interest?.source !== 'manual_link' || !interest.seekerSaidAt || !interest.businessSaidAt || interest.status === 'closed') return null;
+    return { matchInterestId: interest.id, followUpTaskId: interest.followUpTaskId, callRecordId: null };
+  }
+
   /** Owner, 28 Dec 2026: both yes recorded (desk or app) means distance and pay no longer block the booking. */
   private async bothSaidYes(vacancyId: string, jobSeekerId: string): Promise<boolean> {
     const interest = await this.prisma.matchInterest.findUnique({
@@ -458,11 +468,12 @@ export class InterviewService {
 
     // 1 Dec: a walk-in day is turned into its slot only after every check above and the matching
     // rules pass, so a refused booking never leaves a slot behind.
-    let walkInMatch: Awaited<ReturnType<InterviewService['findMatchingCandidate']>> | null = null;
+    const linked = await this.manualLink(vacancy.id, seeker.id);
+    let walkInMatch: MatchForBooking & { rank: number } | null = null;
     let slotId = dto.slotId;
     const bothYes = await this.bothSaidYes(vacancy.id, seeker.id);
     if (!slotId) {
-      walkInMatch = await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes);
+      walkInMatch = await this.candidateFor(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes, linked !== null);
       if (!walkInMatch) throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
       slotId = dto.slotAt ? await this.exactSlotFor(vacancy.id, dto.slotAt) : await this.walkInSlotFor(vacancy.id, dto.walkInDate as string);
     }
@@ -479,7 +490,7 @@ export class InterviewService {
       throw new BadRequestException('The interview slot must end after it starts');
     }
 
-    const match = walkInMatch ?? await this.findMatchingCandidate(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes);
+    const match = walkInMatch ?? await this.candidateFor(vacancy.id, seeker.id, unpaidBookingReason !== null, bothYes, linked !== null);
     if (!match) {
       throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
     }
@@ -489,7 +500,8 @@ export class InterviewService {
     const resultDueAt = resultChaseFrom(slot.endsAt);
     const agentAttendanceRequired = await this.requiresAttendance(vacancy.business);
     // Owner, 28 Dec 2026: both said yes and his yes is on an answered call, so that call is his confirmation: no 48-hour offer.
-    const yes = await this.yesOnCall(vacancy.id, seeker.id);
+    // A link by hand is both yes recorded by staff, so it is confirmed the same way (no offer, no reply hit).
+    const yes = linked ?? await this.yesOnCall(vacancy.id, seeker.id);
     const firstStatus = yes ? 'confirmed' : 'offered';
 
     const created = await this.prisma.$transaction(async (tx) => {
@@ -559,7 +571,7 @@ export class InterviewService {
           replyDueAt: yes ? now : replyDueAt,
           candidateRespondedAt: yes ? now : null,
           callRecordId: yes?.callRecordId ?? null,
-          confirmedVia: yes ? 'call' : null,
+          confirmedVia: linked ? 'manual_link' : yes ? 'call' : null,
           matchInterestId: yes?.matchInterestId ?? null,
           unpaidBookingReason,
           resultDueAt,
@@ -619,7 +631,8 @@ export class InterviewService {
           },
         });
       });
-      await this.auditBooking(booked, 'interview.booked_on_call', 'confirmed', 'Both said yes; his yes is on an answered call');
+      if (linked) await this.auditBooking(booked, 'interview.booked_manual_link', 'confirmed', 'Linked by hand: both marked yes');
+      else await this.auditBooking(booked, 'interview.booked_on_call', 'confirmed', 'Both said yes; his yes is on an answered call');
       if (agentAttendanceRequired) {
         await this.businessVerification.createInterviewAttendanceAssignment(vacancy.businessId, created.interview.id, proposer.id);
       }
@@ -2035,7 +2048,7 @@ export class InterviewService {
     interview: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
     now: Date,
   ) {
-    if (interview.confirmedVia === 'call') return this.sendDeskDetails(interview, now);
+    if (interview.confirmedVia === 'call' || interview.confirmedVia === 'manual_link') return this.sendDeskDetails(interview, now);
     const time = formatDateTime12IST(interview.slotStartsAt);
     const branch = interview.vacancy.branchId
       ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId } })
@@ -2260,6 +2273,16 @@ export class InterviewService {
     const interview = await this.prisma.interview.findUnique({ where: { id: interviewId }, select: { status: true, jobSeeker: { select: { photoStoragePath: true } } } });
     if (!interview || ['cancelled', 'declined', 'no_reply', 'rescheduled'].includes(interview.status) || !interview.jobSeeker.photoStoragePath) return null;
     return this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
+  }
+
+  /**
+   * The both-yes booking path, for a pair linked by hand too: distance and pay only warn. Only when that path refuses such a
+   * pair (other work, language, licence, shift, gender, age range) is it booked anyway (owner, 28 Dec 2026: the link overrides fit).
+   */
+  private async candidateFor(vacancyId: string, jobSeekerId: string, unpaid: boolean, bothYes: boolean, linked: boolean): Promise<(MatchForBooking & { rank: number }) | null> {
+    const match = await this.findMatchingCandidate(vacancyId, jobSeekerId, unpaid, bothYes);
+    if (match || !linked) return match;
+    return this.matchingService.manualLinkCandidate(vacancyId, jobSeekerId, unpaid);
   }
 
   private async findMatchingCandidate(vacancyId: string, jobSeekerId: string, unpaid = false, bothYes = false) {
