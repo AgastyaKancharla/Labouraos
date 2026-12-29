@@ -4,6 +4,7 @@ import { formatDayMonthIST, formatTimeIST, hhmmTo12h, istStartOfDay } from '../.
 import { useNow } from '../../../../lib/useNow';
 import { duration, timeRange } from './format';
 import { HomeSection, periodDaysLabel, ScrollBox } from './HomeShell';
+import { SwitchedOff } from './SwitchedOff';
 import { Loaded } from './Loaded';
 import { axisFor, LEGEND, STATUS_COLOURS, StaffTimeline, TimeScale, type Segment } from './StaffTimeline';
 import type { HomeSectionProps } from './types';
@@ -47,6 +48,7 @@ export interface StaffDayAnswer {
   shift: { start: string; end: string; graceMinutes: number; productionSeconds: number; shortBreaks: number; shortBreakMinutes: number; lunchMinutes: number };
   days: string[];
   rows: StaffDayRow[];
+  switchedOff?: string[];
   team: { productionSeconds: number; targetSeconds: number; breakSeconds: number; breakAllowanceSeconds: number; overBreak: number; withBreaks: number; late: number; loggedIn: number; lateMinutes: number; shortSeconds: number };
 }
 
@@ -184,7 +186,7 @@ function Row({ r, many }: { r: StaffDayRow; many: boolean }) {
 }
 
 export function Section3StaffDay({ period }: HomeSectionProps) {
-  const query = useHomeQuery<StaffDayAnswer>('staff-day', period);
+  const query = useHomeQuery<StaffDayAnswer>('staff-day', period, true);
   const now = useNow(60_000);
   const s = query.data?.shift;
   const description = [
@@ -212,7 +214,7 @@ export function Section3StaffDay({ period }: HomeSectionProps) {
               </div>
               <div className="h-note">{w.definition}</div>
               {period.from !== period.to && data.days.length === 31 && <span className="h-sub">Showing the latest 31 days of these dates.</span>}
-              {data.rows.length === 0 ? (
+              {data.rows.length === 0 && !data.switchedOff?.length ? (
                 <span className="h-sub">{w.none}</span>
               ) : (
                 <ScrollBox height={!many && data.rows.length <= SHOWN_IN_FULL ? undefined : 520} label={w.title} testId="staff-scroll">
@@ -272,6 +274,7 @@ export function Section3StaffDay({ period }: HomeSectionProps) {
                   </div>
                 </ScrollBox>
               )}
+              <SwitchedOff names={data.switchedOff} period={period} testId="staff-off" />
             </div>
           );
         }}

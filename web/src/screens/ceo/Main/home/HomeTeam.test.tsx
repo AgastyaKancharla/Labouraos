@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -216,5 +217,35 @@ describe('CEO Home sections 2, 3, 7, 8', () => {
     expect(screen.queryByText('Flood mode')).toBeNull();
     expect(screen.getByText('1,977')).toBeInTheDocument();
     expect(screen.getByText(/none uploaded on the statement page yet/)).toBeInTheDocument();
+  });
+});
+
+describe('CEO Home: switched-off logins and live refresh', () => {
+  const off = { loggedIn: 1, worked: 1, switchedOff: ['Sathya', 'Latha'], total: numbers() };
+
+  it('agents: only the rows sent are listed, with the grey line under the table', async () => {
+    mockApi({ 'GET /ceo/home/agents': { ...off, rows: [{ staffId: 'a', code: 'CA-00002', name: 'Sahana', loggedIn: true, worked: true, ...numbers() }] } });
+    render(<Section2Agents period={period} />);
+    expect(await screen.findByTestId('agents-off')).toHaveTextContent('Switched off: Sathya, Latha — their work today is in Total');
+    expect(screen.queryByTestId('agent-CA-00001')).not.toBeInTheDocument();
+  });
+
+  it('agents and staff day ask again every 30 seconds and on coming back to the tab', async () => {
+    mockApi({ 'GET /ceo/home/agents': { ...off, rows: [] }, 'GET /ceo/home/staff-day': { shift: { start: '09:30', end: '18:30', graceMinutes: 10, productionSeconds: 28800, shortBreaks: 2, shortBreakMinutes: 15, lunchMinutes: 30 }, days: [], rows: [], switchedOff: [], team: { productionSeconds: 0, targetSeconds: 0, breakSeconds: 0, breakAllowanceSeconds: 0, overBreak: 0, withBreaks: 0, late: 0, loggedIn: 0, lateMinutes: 0, shortSeconds: 0 } } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    signInAs('ceo');
+    renderScreen(
+      <QueryClientProvider client={client}>
+        <Section2Agents period={period} />
+        <Section3StaffDay period={period} />
+      </QueryClientProvider>,
+      { portal: 'ceo', path: '/ceo', now: NOW },
+    );
+    await screen.findByTestId('agents-off');
+    for (const section of ['agents', 'staff-day']) {
+      const query = client.getQueryCache().find({ queryKey: ['ceo-home', section], exact: false });
+      expect(query?.observers[0].options).toMatchObject({ refetchInterval: 30_000, refetchOnWindowFocus: 'always' });
+      expect(query?.observers[0].options.refetchIntervalInBackground).toBeFalsy();
+    }
   });
 });

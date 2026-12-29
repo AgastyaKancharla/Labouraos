@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../../../components/Toast';
 import { api, apiBlob, buildUrl } from '../../../lib/api/client';
@@ -12,6 +12,7 @@ import { escapeHtml, htmlTable, printDocument } from '../../ceo/_kit/kit';
 import './lists.css';
 import { FindList } from '../../../components/fields/FindList';
 import { SearchSelect } from '../../../components/fields/SearchSelect';
+import { useDismiss } from '../../../lib/useDismiss';
 
 /** Who is looking. Rupee figures are drawn for the CEO only; downloads for the CEO (and a Manager, without money). */
 export function useViewer() {
@@ -85,12 +86,28 @@ export interface Option {
   group?: string;
 }
 
+/** The open state of a `<details className="flt">` drop-down, shut like every other one (useDismiss). */
+function useDropDetails() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDetailsElement>(null);
+  useDismiss(open, (reason) => {
+    setOpen(false);
+    if (reason === 'escape') ref.current?.querySelector('summary')?.focus();
+  }, ref);
+  const toggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setOpen((v) => !v);
+  };
+  return { details: { ref, open }, summary: { onClick: toggle } };
+}
+
 /** A multi-choice filter: ticks inside a drop-down. */
 export function MultiFilter({ label, any = 'All', options, value, onChange }: { label: string; any?: string; options: Option[]; value: string[]; onChange: (v: string[]) => void }) {
   const picked = options.filter((o) => value.includes(o.value)).map((o) => o.label);
+  const drop = useDropDetails();
   return (
-    <details className="flt">
-      <summary>
+    <details className="flt" {...drop.details}>
+      <summary {...drop.summary}>
         {label}: <em>{value.length === 0 ? any : value.length === 1 ? (picked[0] ?? value[0]) : `${value.length} chosen`}</em> ▾
       </summary>
       <div className="dd" role="group" aria-label={label}>
@@ -216,9 +233,10 @@ export function useDownload(path: string) {
 /** Excel (the server's file, everything or only what the filters show) and a PDF of the rows on screen. */
 export function DownloadMenu({ path, name, all, filtered, pdf }: { path: string; name: string; all: Record<string, string | undefined>; filtered: Record<string, string | undefined>; pdf: () => { title: string; headers: string[]; rows: (string | number)[][] } }) {
   const { busy, run } = useDownload(path);
+  const drop = useDropDetails();
   return (
-    <details className="flt dl">
-      <summary>⬇ Download ▾</summary>
+    <details className="flt dl" {...drop.details}>
+      <summary {...drop.summary}>⬇ Download ▾</summary>
       <div className="dd">
         <button type="button" disabled={busy} onClick={() => void run({ ...all, what: 'all' }, `${name}.csv`)}>
           Excel · everything

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../../components/Toast';
@@ -7,6 +7,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { istLocalInputToIso } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { NOT_FOR_JOB_CHOICES, NOT_LOOKING_CHOICES } from './workText';
+import { useDismiss } from '../../../lib/useDismiss';
 
 /**
  * "Result" on a person's row (owner, 26 Dec 2026): what the agent learned about this person for this vacancy. One tap for
@@ -46,6 +47,9 @@ export function ResultMenu({ vacancyId, person }: { vacancyId: string; person: {
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not save the result. Try again.'),
   });
+  const menu = useRef<HTMLDivElement>(null);
+  // Only the first list of choices is a drop-down; a half-filled form stays until Back or Save.
+  useDismiss(step === 'menu', () => setStep(null), menu);
   const send = (body: Record<string, unknown>) => save.mutate(body);
   const busy = save.isPending;
   const cancel = <button type="button" className="linkbtn" onClick={() => setStep(step === 'menu' ? null : 'menu')}>Back</button>;
@@ -54,7 +58,7 @@ export function ResultMenu({ vacancyId, person }: { vacancyId: string; person: {
     return <button type="button" className="btn bs" aria-label={`Result for ${person.firstName}`} onClick={() => setStep('menu')}>Result ▾</button>;
   }
   return (
-    <div className="wc-result" role="group" aria-label={`Result for ${person.firstName}`} data-testid="result-menu">
+    <div ref={menu} className="wc-result" role="group" aria-label={`Result for ${person.firstName}`} data-testid="result-menu">
       {step === 'menu' && (
         <>
           <button type="button" className="btn bs" disabled={busy} onClick={() => send({ result: 'interested' })}>Interested</button>

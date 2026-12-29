@@ -5,6 +5,7 @@ import { useToast } from '../../../components/Toast';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
+import { LIVE_REFRESH } from '../../../lib/liveRefresh';
 import { useNow } from '../../../lib/useNow';
 import { usePhone } from '../../../phone/PhoneProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -51,7 +52,7 @@ export function StuckBoxList() {
   const t = useT();
   const to = useScreenPath();
   const { call, placing } = useCallActions();
-  const list = useStuckList();
+  const list = useStuckList(LIVE_REFRESH);
   const rows = [...(list.data?.rows ?? [])].sort((a, b) => a.since.localeCompare(b.since));
   const subjectType = (r: StuckListRow): SubjectType => r.kind;
   return (
@@ -254,7 +255,7 @@ export function AppBox({ data, extra }: { data: HomeData | undefined; extra: Hom
   const to = useScreenPath();
   const { call, placing } = useCallActions();
   // The App chats screen's own list: chats of nobody yet and the agent's own.
-  const chats = useQuery({ queryKey: ['app-chats', 'waiting'], queryFn: () => api.get<{ chats: AppChatRow[] }>('/app-chats?view=waiting'), retry: false });
+  const chats = useQuery({ queryKey: ['app-chats', 'waiting'], queryFn: () => api.get<{ chats: AppChatRow[] }>('/app-chats?view=waiting'), retry: false, ...LIVE_REFRESH });
   const waiting = (chats.data?.chats ?? []).filter((c) => c.waitingSince);
   const items = data?.work.items ?? [];
   // Sign-up help tasks and "Call me" requests already on his queue (with the right call purpose).

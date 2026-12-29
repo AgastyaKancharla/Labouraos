@@ -1,8 +1,11 @@
+import { useState } from 'react';
+import { formatMobile } from '../../../lib/format/phone';
 import { useT } from '../../../i18n/I18nProvider';
 import { formatDayMonthIST, formatTimeIST, hhmmTo12h, hoursTextTo12h } from '../../../lib/format/date';
 import { VACANCY_EXTRAS, WEEKLY_OFF } from '../../call-agent/_registration/options';
 import { FIT_TAG, byFit, distanceLine, jobName, payLine, personPay } from './fit';
-import { useDeskRole } from './parts';
+import { Hints, useDeskRole } from './parts';
+import type { Badge } from './fit';
 import type { PersonFit, PersonFacts, VacancyWork } from './types';
 
 /** The job seeker's own kinds of work, under the name. */
@@ -19,6 +22,8 @@ export function PersonDetails({ p, children }: { p: PersonFacts; children?: Reac
   const gender = p.gender ? GENDER[p.gender.toLowerCase()] ?? p.gender : null;
   return (
     <div className="md-facts sub">
+      {/* Plain words, not a tel: link: that would ring from his own SIM, unrecorded and past do-not-call. The Call button is the way. */}
+      {p.phone && <span>📱 <b>{formatMobile(p.phone.replace(/^\+91/, ''))}</b></span>}
       <span>🏠 {p.area ?? 'area not set'}{p.travelKm !== null && p.travelKm !== undefined ? ` · goes up to ${p.travelKm} km` : ''}</span>
       {showPay && p.minSalaryPaise ? <span>💰 wants {personPay(p.minSalaryPaise, p.maxSalaryPaise)}</span> : null}
       {years !== null && years !== undefined && <span>🧰 {years > 0 ? `${years} ${years === 1 ? 'year' : 'years'} experience` : 'Fresher'}</span>}
@@ -32,11 +37,11 @@ export function PersonDetails({ p, children }: { p: PersonFacts; children?: Reac
 }
 
 /** One line for every job that fits, best first: business · kind of work · area, then distance and pay. */
-export function FitLines({ fits, travelKm, first }: { fits: PersonFit[]; travelKm: number | null; /** The vacancy being asked about: listed first. */ first?: string }) {
+export function FitLines({ fits, travelKm, label = 'Jobs that fit' }: { fits: PersonFit[]; travelKm: number | null; label?: string }) {
   const { showPay } = useDeskRole();
-  const ordered = [...fits].sort((a, b) => Number(b.vacancyId === first) - Number(a.vacancyId === first) || byFit(a, b));
+  const ordered = [...fits].sort(byFit);
   return (
-    <ul className="md-fits" aria-label="Jobs that fit">
+    <ul className="md-fits" aria-label={label}>
       {ordered.map((f) => {
         const d = distanceLine(f, travelKm);
         const pay = payLine(f, showPay);
@@ -48,6 +53,32 @@ export function FitLines({ fits, travelKm, first }: { fits: PersonFit[]; travelK
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * The jobs that fit, closed until pressed (owner, 29 Dec 2026: "too much text, too colourful"): one line says how many, a press
+ * opens every job and what to say. On tab 2 the job being asked about stays in sight; the others are inside.
+ */
+export function JobsFold({ fits, travelKm, first, hints = [] }: { fits: PersonFit[]; travelKm: number | null; first?: string; hints?: Badge[] }) {
+  const [open, setOpen] = useState(false);
+  const asked = first ? fits.filter((f) => f.vacancyId === first) : [];
+  const rest = first ? fits.filter((f) => f.vacancyId !== first) : fits;
+  const full = rest.filter((f) => f.label === 'full').length;
+  const toSay = hints.some((h) => h.hint);
+  const words = rest.length === 0 ? 'What to say' : `${rest.length} ${first ? 'other ' : ''}${rest.length === 1 ? 'job fits' : 'jobs fit'}${full ? ` · ${full} full match` : ''}`;
+  return (
+    <>
+      {asked.length > 0 && <FitLines fits={asked} travelKm={travelKm} label="The job asked about" />}
+      {(rest.length > 0 || toSay) && (
+        <button type="button" className="md-fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <span>{words}</span>
+          <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+        </button>
+      )}
+      {open && rest.length > 0 && <FitLines fits={rest} travelKm={travelKm} />}
+      {open && <Hints list={hints} />}
+    </>
   );
 }
 

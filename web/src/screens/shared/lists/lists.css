@@ -33,7 +33,7 @@
 .ll1 .sc.tall { max-height: 420px; }
 .ll1 .rowsbox { height: 780px; overflow: auto; }
 .ll1 table.lt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; background: #fff; }
-.ll1 table.lt th { position: sticky; top: 0; background: #f3f6fb; text-align: left; padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #5b6884; white-space: nowrap; z-index: 2; }
+.ll1 table.lt th { position: sticky; top: 0; background: #f3f6fb; text-align: left; padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #5b6884; z-index: 2; }
 .ll1 table.lt td { padding: 8px 10px; border-bottom: 1px solid #f0f3f9; vertical-align: top; }
 .ll1 tr.click { cursor: pointer; }
 .ll1 tr.click:hover td { background: #f7faff; }

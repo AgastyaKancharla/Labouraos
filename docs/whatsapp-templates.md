@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then Meta refuses it, and on the live setup (SMS off) that message does not reach the person.
 
-Templates: 72.
+Templates: 74.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -72,12 +72,14 @@ Templates: 72.
 | `js_pay_balance` | Utility | en | 3 |
 | `biz_pay_link` | Utility | en | 4 |
 | `js_consent_link` | Utility | en | 2 |
+| `agreement_signed_receipt` | Utility | en | 4 |
 | `details_saved_pay_next` | Utility | en | 5 |
 | `payment_received_id_left` | Utility | en | 4 |
 | `registration_successful` | Utility | en | 2 |
 | `guarantee_started` | Utility | en | 3 |
 | `id_check_failed_refund` | Utility | en | 4 |
 | `id_check_reminder` | Utility | en | 3 |
+| `js_days_started` | Utility | en | 3 |
 | `js_steps_left_details` | Utility | en | 4 |
 | `js_steps_left_pay` | Utility | en | 5 |
 
@@ -1304,6 +1306,26 @@ Hi {{first_name}}, here is your own Laboura registration link: {{link}} It is on
 | `{{first_name}}` | Ravi |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
 
+## agreement_signed_receipt
+
+- **Name:** `agreement_signed_receipt`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Business: agreement signed, what happens next
+
+**Body**
+
+```text
+Hi {{first_name}}, thank you. The Laboura agreement for {{business_name}} ({{code}}) is signed on {{date}}. Next, our team looks for people who fit your vacancy and calls you before any interview. If you did not sign this, reply NO and we will call you.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{business_name}}` | Sri Ganesh Hotel |
+| `{{code}}` | BZ-00042 |
+| `{{date}}` | 29 Dec 2026, 11:30 AM |
+
 ## details_saved_pay_next
 
 - **Name:** `details_saved_pay_next`
@@ -1420,6 +1442,25 @@ Hi {{first_name}}, your Laboura payment is received, but your ID check is not do
 | `{{first_name}}` | Ravi |
 | `{{days}}` | 30 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_days_started
+
+- **Name:** `js_days_started`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: paid, your 30 days have started (no ID check)
+
+**Body**
+
+```text
+Hi {{first_name}}, thank you, your payment is received. Your {{days}} days have started and end on {{end_date}}. Our team is looking for a job for you and will call you when one fits. If you have a doubt, reply to this message.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{days}}` | 30 |
+| `{{end_date}}` | 25 Jan 2027 |
 
 ## js_steps_left_details
 

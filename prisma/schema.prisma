@@ -4839,10 +4839,69 @@ model WhatsAppConversation {
   /// 18 Dec 2026 (owner): the chat's labels, from the fixed set paid, vacancy, future (WHATSAPP_LABELS). Kept when the chat closes or reopens; cleared on anonymisation.
   labels               String[]          @default([])
   messages             WhatsAppMessage[]
+  salesBotChat         SalesBotChat?
 
   @@index([status, assignedStaffId])
   @@index([subjectType, subjectId])
   @@index([status, lastMessageAt])
+}
+
+/// The WhatsApp sales bot's side of one conversation (owner, 28 Dec 2026; src/modules/sales-bot). One row per conversation.
+model SalesBotChat {
+  id             String               @id @default(uuid())
+  conversationId String               @unique
+  conversation   WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// active, handed_over (a person took it), stopped (they said stop), under_age, finished (paid)
+  status         String               @default("active")
+  /// job_seeker, business, unknown
+  side           String               @default("unknown")
+  /// When a job seeker is told to pay the first part: at_registration (A) or at_interview (B). Never changes once told.
+  askGroup       String?
+  /// What they told the bot (name, work, area, salary, date of birth). Personal data: never in the audit log, cleared with the conversation.
+  details        Json?
+  /// One of the switch's test numbers: left out of the counts.
+  test           Boolean              @default(false)
+  /// A message waits for an answer from this time (a few seconds after it came, so quick messages are answered together).
+  dueAt          DateTime?
+  /// An answer is being written until this time at the latest.
+  workingUntil   DateTime?
+  /// The next answer needs the careful model.
+  needsCare      Boolean              @default(false)
+  failures       Int                  @default(0)
+  followUps      Int                  @default(0)
+  lastBotAt      DateTime?
+  /// The full charge and refund were told.
+  termsToldAt    DateTime?
+  /// registration, payment, agreement or hire_payment
+  linkKind       String?
+  linkSentAt     DateTime?
+  linksSent      Int                  @default(0)
+  handoverReason String?
+  endedAt        DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  calls          SalesBotCall[]
+
+  @@index([status, dueAt])
+  @@index([status, lastBotAt])
+  @@index([createdAt])
+}
+
+/// What each answer of the sales bot cost (millionths of a dollar): the spending limit reads this. Written by the bot only.
+model SalesBotCall {
+  id               String        @id @default(uuid())
+  chatId           String?
+  chat             SalesBotChat? @relation(fields: [chatId], references: [id], onDelete: SetNull)
+  model            String
+  inputTokens      Int
+  cacheWriteTokens Int
+  cacheReadTokens  Int
+  outputTokens     Int
+  costMicros       Int
+  createdAt        DateTime      @default(now())
+
+  @@index([createdAt])
+  @@index([chatId])
 }
 
 /// 18 Dec 2026 (owner): a saved answer agents put into the WhatsApp composer with one tap

@@ -1,3 +1,4 @@
+import { LIVE_REFRESH } from '../../../lib/liveRefresh';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
 
@@ -45,7 +46,7 @@ export interface MyDay {
 
 // Under ['call-work'] so every action that refreshes the queue refreshes these too.
 export function useHomeExtra() {
-  return useQuery({ queryKey: ['call-work', 'home-extra'], queryFn: () => api.get<HomeExtra>('/call-work/home-extra'), refetchInterval: 60_000 });
+  return useQuery({ queryKey: ['call-work', 'home-extra'], queryFn: () => api.get<HomeExtra>('/call-work/home-extra'), ...LIVE_REFRESH });
 }
 
 export function useMyDay(range: MyDayRange) {

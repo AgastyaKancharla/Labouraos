@@ -35,6 +35,7 @@ import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { LeadCallService, issueRegistrationPrefill } from './lead-call.service';
 import { WhatsAppEventsService } from './whatsapp-events.service';
 import { WhatsAppBotService } from './whatsapp-bot.service';
+import { SalesBotHook } from './sales-bot.hook';
 import { botDetailsOf } from './whatsapp-bot';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { takesChats } from '../staff/work-queue';
@@ -186,6 +187,7 @@ export class WhatsAppInboxService {
     // 28 Dec 2026: the Rs 400 balance and first-hire buttons in the chat; optional only for specs built by hand.
     @Optional() private readonly twoPartFee?: TwoPartFeeService,
     @Optional() private readonly firstHire?: FirstHireService,
+    @Optional() private readonly salesBot?: SalesBotHook,
   ) {}
 
   /** Every call agent with whether they are on shift now (their own shift, 21 Nov). */
@@ -308,9 +310,11 @@ export class WhatsAppInboxService {
     await this.captureTypedUtr(updated, message);
     // A new person is greeted and asked for their details by the bot (day and night); its closing message
     // replaces the off-shift reply. A person with a record gets the existing reply rules, unchanged.
-    const botHandled = await this.bot.onInbound(
+    // Sales bot (owner, 28 Dec 2026, switch sales_bot, default off): when it has the chat, no other automatic reply goes.
+    const inbound = { kind: message.kind, body: message.body, interactiveId: message.interactiveId ?? null, mediaType: message.media?.type ?? null };
+    const botHandled = (await this.salesBot?.onInbound(updated, inbound, now)) || await this.bot.onInbound(
       updated,
-      { kind: message.kind, body: message.body, interactiveId: message.interactiveId ?? null, mediaType: message.media?.type ?? null },
+      inbound,
       now,
       { ad: updated.adSourceId ? { sourceId: updated.adSourceId, headline: updated.adHeadline, body: updated.adBody } : null },
     );

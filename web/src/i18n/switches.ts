@@ -6,6 +6,13 @@ export const switchesEn = {
   on: 'On',
   off: 'Off',
   shadow: 'Watching only',
+  // The WhatsApp sales bot (28 Dec 2026): more than on and off, so each choice has its own button.
+  test: 'Test numbers only',
+  onForPeople: 'On for real people',
+  both: 'Half and half',
+  at_registration: 'Everyone at registration',
+  at_interview: 'Everyone when an interview is fixed',
+  changeTo: 'Change to: {value}',
   forcedOff: 'Forced off by the server setting',
   default: 'Normal setting: {value}',
   neverChanged: 'Never changed',

@@ -274,6 +274,27 @@ describe('CEO Home sections 2, 3, 7 and 8', () => {
     expect(q.switches.find((s: { key: string }) => s.key === 'link_chat_only')).toMatchObject({ default: 'on' });
   });
 
+  it('a switched-off agent has no line, but their work stays in the Total', async () => {
+    const before = { agents: (await get(`/ceo/home/agents?${RANGE}`).expect(200)).body, days: (await get(`/ceo/home/staff-day?${RANGE}`).expect(200)).body };
+    await prisma.staff.update({ where: { id: ids.A }, data: { status: 'deactivated' } });
+    await prisma.staff.update({ where: { id: ids.C }, data: { status: 'pending_invite' } });
+    try {
+      const agents = (await get(`/ceo/home/agents?${RANGE}`).expect(200)).body;
+      const listed = agents.rows.map((r: { staffId: string }) => r.staffId);
+      expect(listed).not.toContain(ids.A);
+      expect(listed).toEqual(expect.arrayContaining([ids.B, ids.C]));
+      expect(agents.switchedOff).toContain(`H A ${tag}`);
+      expect(agents.total).toEqual(before.agents.total);
+      expect((await get(`/ceo/home/agents/list?${RANGE}&cell=given`).expect(200)).body.count).toBe(agents.total.missed.given);
+      const days = (await get(`/ceo/home/staff-day?${RANGE}`).expect(200)).body;
+      expect(days.rows.map((r: { staffId: string }) => r.staffId)).not.toContain(ids.A);
+      expect(days.switchedOff).toContain(`H A ${tag}`);
+      expect(days.team).toEqual(before.days.team);
+    } finally {
+      await prisma.staff.updateMany({ where: { id: { in: [ids.A, ids.C] } }, data: { status: 'active' } });
+    }
+  });
+
   it('CEO only', async () => {
     for (const path of ['agents', 'agents/list?cell=given', 'staff-day', 'field', 'quality']) {
       for (const who of ['MGR', 'TL', 'FIN', 'HR', 'A', 'FA']) await get(`/ceo/home/${path}`, who).expect(403);

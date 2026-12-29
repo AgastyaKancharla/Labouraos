@@ -70,3 +70,5 @@
   .ct-row { flex-wrap: wrap; }
   .ct-scroll { max-height: none; }
 }
+/* Sizing pass (28 Dec): the call list is as tall as the dial pad beside it. */
+.ct-grid > :not(.ct-left) { align-self: stretch; }

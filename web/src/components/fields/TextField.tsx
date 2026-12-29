@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type CSSProperties, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { useT } from '../../i18n/I18nProvider';
 import { FieldShell } from './Field';
+import { useDismiss } from '../../lib/useDismiss';
 
 type NativeInput = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'onChange' | 'value'>;
 
@@ -268,6 +269,9 @@ export function SearchPopup<V extends string>({
     setQuery('');
     setActive(0);
   };
+  // A tap on a bare part of a phone screen does not always take the focus away, so blur alone is not enough.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useDismiss(open, close, rootRef);
   const choose = (i: number) => {
     const item = items[i];
     if (!item) return;
@@ -276,7 +280,7 @@ export function SearchPopup<V extends string>({
   };
   const nothing = open && text.length > 0 && matches.length === 0;
   return (
-    <div className={inline ? 'lb-combo lb-combo--inline' : 'lb-combo'} style={style}>
+    <div ref={rootRef} className={inline ? 'lb-combo lb-combo--inline' : 'lb-combo'} style={style}>
       <input
         ref={boxRef}
         type="text"

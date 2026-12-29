@@ -58,11 +58,11 @@
 @media (max-width: 760px) { .tq-q { grid-template-columns: 1fr; } }
 
 /* ---- Team Lead redesign (21 Dec 2026): Today (act now, floor cards, the week), tab hosts, Records ---- */
-.tl-embedded { display: grid; gap: 16px; }
-.tl-embedded > .lb-page { padding: 0; margin: 0; display: grid; gap: 16px; }
-.tl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.tl-embedded { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.tl-embedded > .lb-page { padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.tl-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .tl-link { font-weight: 600; font-size: 13px; }
-.tl-act { display: grid; gap: 10px; }
+.tl-act { display: grid; gap: 10px; align-content: start; max-height: 560px; overflow-y: auto; }
 .tl-act__row { display: grid; grid-template-columns: 6px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .tl-act__bar { align-self: stretch; border-radius: 4px; background: var(--gold-raw); }
 .tl-act__row.is-red .tl-act__bar { background: var(--red-raw); }
@@ -72,7 +72,7 @@
 .tl-act__btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .tl-give { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .tl-give select { min-height: 36px; max-width: 180px; }
-.tl-floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.tl-floor { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
 .tl-fcard { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 14px; display: grid; gap: 10px; align-content: start; }
 .tl-fcard__head { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .tl-fcard__name { font-weight: 700; font-size: 15px; color: var(--navy); }
@@ -97,3 +97,5 @@
   .tl-act__btns .btn2, .tl-act__btns button, .tl-act__btns a { min-height: 40px; }
   .tl-floor { grid-template-columns: 1fr; }
 }
+/* A long team floor scrolls inside its box. */
+@media (min-width: 901px) { .tl-floor { max-height: max(520px, calc(100vh - 200px)); overflow-y: auto; align-content: start; } }

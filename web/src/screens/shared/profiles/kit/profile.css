@@ -68,7 +68,7 @@
 .pf1 .st.wt { background: #fffbeb; color: #92400e; border: 1px dashed #f59e0b; }
 .pf1 .st.no { background: #f6f8fc; color: #9aa6bd; }
 .pf1 .st.bad { background: #fef2f2; color: #991b1b; }
-.pf1 .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.pf1 .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
 .pf1 .kvr { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid #f0f3f9; font-size: 13px; }
 .pf1 .panel { margin-top: 8px; border: 1px solid #c5d4ef; background: #f7faff; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .pf1 .rad { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -79,7 +79,7 @@
 
 /* side by side boxes */
 .pf1 .h-reach { height: 440px; }
-.pf1 .h-jobs { height: 340px; }
+.pf1 .h-jobs { height: 440px; }
 .pf1 .h-hits { height: 400px; }
 .pf1 .h-time { height: 560px; }
 .pf1 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

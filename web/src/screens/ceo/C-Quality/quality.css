@@ -1,5 +1,6 @@
 .cq-week { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 12px; }
-.cq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.cq-grid { display: flex; flex-wrap: wrap; gap: 14px; }
+.cq-grid > * { flex: 1 1 320px; min-width: 0; }
 .cq-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .cq-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .cq-name { font-weight: 600; }

@@ -34,7 +34,7 @@ export async function agentFacts(prisma: PrismaService, range: AgentsRange, sinc
   const staff = await prisma.staff.findMany({ where: { role: 'call_agent', ...NOT_OWNER_ACCOUNT }, select: { id: true, code: true, name: true, status: true } });
   const ids = staff.map((s) => s.id);
   const facts = new Map<string, AgentFacts>(
-    staff.map((s) => [s.id, { staffId: s.id, code: s.code, name: s.name, active: s.status === 'active', loggedIn: false, callsMade: 0, typedReplies: 0, replyMinutes: [], ringsRecorded: since !== null && since < range.to, lists: emptyLists() }]),
+    staff.map((s) => [s.id, { staffId: s.id, code: s.code, name: s.name, active: s.status === 'active', pending: s.status === 'pending_invite', off: s.status === 'deactivated', loggedIn: false, callsMade: 0, typedReplies: 0, replyMinutes: [], ringsRecorded: since !== null && since < range.to, lists: emptyLists() }]),
   );
   if (!ids.length) return [];
   const add = (staffId: string | null | undefined, cell: AgentCell, item: AgentItem) => facts.get(staffId ?? '')?.lists[cell].push(item);

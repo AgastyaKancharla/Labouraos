@@ -45,7 +45,9 @@ export class CeoHomeStaffDayController {
         lunchMinutes: policy.lunchMinutes,
       },
       days,
-      rows,
+      // A switched-off login has no line of its own; the team's sums keep what they did.
+      rows: rows.filter((r) => !r.off),
+      switchedOff: [...new Set(rows.filter((r) => r.off).map((r) => r.name))],
       team: teamTotals(rows),
     };
   }

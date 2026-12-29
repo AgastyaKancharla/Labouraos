@@ -81,7 +81,8 @@ describe('Person page', () => {
     expect(await screen.findByTestId('chat-with')).toHaveTextContent('Chat is with Sathya');
     expect(screen.queryByTestId('person-whatsapp')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ask call team to ring' })).toBeNull();
-    expect(screen.queryByTestId('person-call')).toBeNull();
+    // Owner, 29 Dec 2026: the CEO has a Call button on the profile too.
+    expect(screen.getByTestId('person-call')).toBeInTheDocument();
   });
 
   it('App sign-in help is in the menu for the CEO, with no number in its address; a call agent has none', async () => {

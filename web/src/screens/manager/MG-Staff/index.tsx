@@ -15,6 +15,7 @@ import { NewTempPasswordButton, ReactivateButton, SetCallingPhoneButton, ResetSi
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../../ceo/_kit/actions';
+import { OpenWorkButton } from '../../shared/openWork';
 import { RowMenu } from '../../../components/RowMenu';
 import { QueueChip } from '../../shared/QueueChip';
 import { roleWord, teamShort } from '../_kit/kit';
@@ -201,16 +202,20 @@ export default function StaffAndAccess() {
           {r.state !== 'locked' && (
             <ActionButton label="Lock" variant="danger" title={`Lock ${r.name}'s account`} description="They are signed out at once and cannot sign in until someone unlocks the account." reason run={({ reason }) => api.post(`/staff/${r.id}/lock`, { reason })} success={`${r.name} is locked`} confirmLabel="Lock" />
           )}
-          <ActionButton
-            label="Deactivate"
-            variant="danger"
-            title={`Deactivate ${r.name}`}
-            description="For someone who has left. Their records stay; they can never sign in again unless reactivated (Left / inactive › Reactivate). Anyone who reports to them must be moved first."
-            reason={{ label: 'Why (for example "Left on 5 Dec")', required: true }}
-            run={({ reason }) => api.post(`/staff/${r.id}/deactivate`, { reason })}
-            success={`${r.name} is deactivated`}
-            confirmLabel="Deactivate"
-          />
+          {r.role === 'call_agent' ? (
+            <OpenWorkButton id={r.id} name={r.name} mode="deactivate" reasonLabel='Why (for example "Left on 5 Dec")' />
+          ) : (
+            <ActionButton
+              label="Deactivate"
+              variant="danger"
+              title={`Deactivate ${r.name}`}
+              description="For someone who has left. Their records stay; they can never sign in again unless reactivated (Left / inactive › Reactivate). Anyone who reports to them must be moved first."
+              reason={{ label: 'Why (for example "Left on 5 Dec")', required: true }}
+              run={({ reason }) => api.post(`/staff/${r.id}/deactivate`, { reason })}
+              success={`${r.name} is deactivated`}
+              confirmLabel="Deactivate"
+            />
+          )}
         </RowMenu>
       </div>
     );

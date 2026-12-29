@@ -1,6 +1,6 @@
 import { NoAnswerNote } from '../../../../phone/NoAnswerNote';
 import '../kit/profile.css';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../../components/Button';
@@ -15,7 +15,7 @@ import { downloadTextFile } from '../../../../lib/csv';
 import { usePortal, useScreenPath } from '../../../../portals/PortalContext';
 import { CopyLinkButton } from '../../../call-agent/_lib/CopyLinkButton';
 import { StartWhatsAppButton } from '../../../call-agent/_lib/StartWhatsApp';
-import { useCallActions } from '../../../call-agent/_lib/useCallActions';
+import { canPlaceCalls, useCallActions } from '../../../call-agent/_lib/useCallActions';
 import type { PlaceCallInput } from '../../../call-agent/_lib/api';
 import { ActionButton } from '../../../ceo/_kit/actions';
 import { AssignButton } from '../../../ceo/_kit/assign';
@@ -30,6 +30,7 @@ import { MoneySection } from './MoneySection';
 import { MatchBox, ReachBox } from './ReachMatch';
 import { TopCard } from './TopCard';
 import { dayMonth, forViewer } from './words';
+import { useDismiss } from '../../../../lib/useDismiss';
 
 /** What a call agent's own list adds to the page (CA04 / CA04b). */
 export interface AgentContext {
@@ -74,7 +75,7 @@ function Body({ profile: p, agent }: { profile: Profile; agent?: AgentContext })
   const to = useScreenPath();
   const { call, placing } = useCallActions();
   const manager = p.viewer.role === 'manager';
-  const canCall = portal.screens.some((s) => s.id === 'CA05-OnCall');
+  const canCall = canPlaceCalls(portal);
   const blocked = agent?.callBlocked ?? (p.contact.doNotCall ? 'Marked do-not-call' : null);
   const placeCall = () => call(agent?.call ?? { subjectType: 'job_seeker', subjectId: p.id, purpose: 'general', relatedType: null, relatedId: null });
   const goTo = (anchor: string) => document.getElementById(anchor)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -152,6 +153,8 @@ function Body({ profile: p, agent }: { profile: Profile; agent?: AgentContext })
 /** The ⋯ menu. Its buttons stay mounted while it is shut, so an open dialog is never lost. */
 function Menu({ profile: p }: { profile: Profile }) {
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), menu);
   const portal = usePortal();
   const to = useScreenPath();
   const toast = useToast();
@@ -168,7 +171,7 @@ function Menu({ profile: p }: { profile: Profile }) {
     }
   };
   return (
-    <div className="menu">
+    <div className="menu" ref={menu}>
       <button type="button" className="b" aria-label="More actions" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         ⋯
       </button>

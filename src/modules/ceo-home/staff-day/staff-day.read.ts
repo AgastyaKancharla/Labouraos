@@ -89,6 +89,7 @@ export async function staffDayRows(
         code: person.code,
         name: person.name,
         ymd,
+        off: person.status === 'deactivated',
         now: onLeave ? 'on_leave' : !loginAt ? 'not_signed_in' : logoutAt ? 'signed_out' : (open?.status ?? 'signed_out'),
         shift: { start: shift.start, end: shift.end },
         loginAt: loginAt?.toISOString() ?? null,
