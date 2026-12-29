@@ -1,0 +1,80 @@
+# The iPhone app from one exact commit (ios.env), signed by Apple with Laboura's own key and sent to TestFlight (the private test).
+# It never sends anything to App Review and never publishes. Settings as customer/eas.json profile production.
+# Needs the owner's secrets ASC_API_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID. Apple keeps the signing certificate; none is stored here.
+name: Real app, iPhone
+
+on:
+  push:
+    branches: [build/real-app-apk]
+    paths: [ios.env, .github/workflows/real-app-iphone.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      CI: '1'
+      NODE_ENV: production
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_URL: https://app.laboura.in
+      EXPO_PUBLIC_API_MODE: live
+      EXPO_PUBLIC_V2: '1'
+      UPDATE_CHANNEL_HEADER: production
+      TEAM: 6QL4692HFQ
+    steps:
+      - name: The owner's key
+        env: { P8: '${{ secrets.ASC_API_KEY_P8 }}', KID: '${{ secrets.ASC_KEY_ID }}', ISS: '${{ secrets.ASC_ISSUER_ID }}' }
+        run: |
+          for v in P8 KID ISS; do [ -n "${!v}" ] || { echo "Missing secret: $v"; exit 1; }; done
+          KID=$(printf '%s' "$KID" | tr -d '[:space:]'); ISS=$(printf '%s' "$ISS" | tr -d '[:space:]'); echo "::add-mask::$KID"; echo "::add-mask::$ISS"
+          printf '%s' "$KID" | grep -qE '^[A-Z0-9]{10}$' || { echo "ASC_KEY_ID does not look like a Key ID"; exit 1; }
+          printf '%s' "$ISS" | grep -qiE '^[0-9a-f-]{36}$' || { echo "ASC_ISSUER_ID does not look like an Issuer ID"; exit 1; }
+          D="$HOME/.appstoreconnect/private_keys"; mkdir -p "$D"; umask 077; printf '%s\n' "$P8" > "$D/AuthKey_$KID.p8"
+          openssl pkey -in "$D/AuthKey_$KID.p8" -noout 2>/dev/null || { echo "ASC_API_KEY_P8 is not a whole key file"; exit 1; }
+          echo "KEY=$D/AuthKey_$KID.p8" >> "$GITHUB_ENV"; echo "KID=$KID" >> "$GITHUB_ENV"; echo "ISS=$ISS" >> "$GITHUB_ENV"; echo "all three are in the right shape"
+      - uses: actions/checkout@v4
+        with: { path: b, persist-credentials: false }
+      - run: grep -E '^APP_REF=[0-9a-f]{40}$' b/ios.env >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: '${{ env.APP_REF }}', path: repo, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Newest Xcode
+        run: X=$(ls -d /Applications/Xcode_*.app | sort -V | grep -v -i beta | tail -1); sudo xcode-select -s "$X"; xcodebuild -version
+      - name: Make the iPhone project
+        working-directory: repo/customer
+        run: |
+          npm ci --include=dev --no-audit --no-fund && npx expo prebuild --platform ios --no-install && cd ios && pod install
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Laboura/Info.plist
+          cat Laboura/Laboura.entitlements
+      - name: Build
+        working-directory: repo/customer/ios
+        run: |
+          set -o pipefail
+          xcodebuild archive -workspace Laboura.xcworkspace -scheme Laboura -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/a.xcarchive" CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM" | grep -E "error:|ARCHIVE|\*\*" | tail -60
+          APP="$RUNNER_TEMP/a.xcarchive/Products/Applications/Laboura.app"
+          cat > "$RUNNER_TEMP/ent.plist" <<P
+          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>application-identifier</key><string>$TEAM.com.laboura.app</string><key>com.apple.developer.team-identifier</key><string>$TEAM</string><key>aps-environment</key><string>production</string></dict></plist>
+          P
+          codesign -f -s - --entitlements "$RUNNER_TEMP/ent.plist" "$APP"
+      - name: Apple signs it
+        run: |
+          cat > "$RUNNER_TEMP/o.plist" <<P
+          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>export</string><key>signingStyle</key><string>automatic</string><key>teamID</key><string>$TEAM</string><key>manageAppVersionAndBuildNumber</key><false/><key>uploadSymbols</key><true/></dict></plist>
+          P
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/a.xcarchive" -exportPath "$RUNNER_TEMP/out" -exportOptionsPlist "$RUNNER_TEMP/o.plist" -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
+      - name: It must be right before it goes
+        run: |
+          cd "$RUNNER_TEMP"; IPA=$(ls out/*.ipa); ls -l "$IPA"; mkdir x; unzip -q "$IPA" -d x; A=x/Payload/Laboura.app
+          codesign -d --entitlements - --xml "$A" 2>/dev/null | plutil -convert xml1 -o e.xml -; cat e.xml; grep -A1 aps-environment e.xml | grep -q production
+          for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion CFBundleDisplayName ITSAppUsesNonExemptEncryption; do echo "$k: $(/usr/libexec/PlistBuddy -c "Print $k" "$A/Info.plist")"; done
+          [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$A/Info.plist")" = com.laboura.app ]
+          /usr/libexec/PlistBuddy -c Print "$A/Expo.plist" | grep -E "EXUpdatesURL|channel|Runtime"
+          grep -q 'app.laboura.in' "$A/main.jsbundle"
+      - name: Send it to TestFlight
+        run: xcrun altool --upload-app -t ios -f "$RUNNER_TEMP"/out/*.ipa --apiKey "$KID" --apiIssuer "$ISS"
+      - if: always()
+        run: rm -rf "$HOME/.appstoreconnect"
