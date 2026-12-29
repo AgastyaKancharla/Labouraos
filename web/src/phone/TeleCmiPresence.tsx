@@ -17,6 +17,12 @@ export type TeleCmiStatus = 'online' | 'break' | 'offline';
 
 /** How long after a failed report the console says it again (never sooner by itself). */
 export const PRESENCE_RETRY_MS = 15_000;
+/** The longest a new report waits for the one before it to be answered. */
+export const PRESENCE_WAIT_MS = 10_000;
+/** While he takes calls, `online` is said again this often. */
+const ONLINE_AGAIN_MS = 5 * 60_000;
+/** While he is on a break or in a meeting, `break` is said again this often: a call must not ring him there. */
+export const BREAK_AGAIN_MS = 60_000;
 
 /**
  * What TeleCMI should hold this agent as, or null when this tab has nothing to say (the phone is still connecting,
@@ -40,6 +46,9 @@ export function wantedTeleCmiStatus(phone: Pick<PhoneApi, 'state'> | null, statu
  *
  * 28 Dec 2026: a report that fails (request error or `{ ok: false }`) is said again every 15 seconds, and while the
  * failed one is `online` the phone bar warns that calls cannot reach him (presenceStore).
+ *
+ * 29 Dec 2026 (owner: agents get calls in a team meeting): one report at a time, so an `online` sent seconds before cannot
+ * land after the `break` and undo it; and `break` is said again every minute while it holds.
  */
 export function TeleCmiPresence() {
   const phone = usePhone();
@@ -51,6 +60,8 @@ export function TeleCmiPresence() {
   const retry = useRef<number | undefined>(undefined);
   // Only the answer to the newest report counts.
   const latest = useRef(0);
+  /** The report still waiting for its answer. */
+  const busy = useRef<Promise<void> | null>(null);
 
   const cancelRetry = useCallback(() => {
     latest.current += 1;
@@ -70,10 +81,20 @@ export function TeleCmiPresence() {
         if (status === 'online') setPresenceWarning({ retryNow: () => say(status) });
         retry.current = window.setTimeout(() => say(status), PRESENCE_RETRY_MS);
       };
-      void api.post<{ ok?: boolean }>('/telephony/browser-phone/status', { status }).then((res) => {
-        if (!res?.ok) failed();
-        else if (mine === latest.current) setPresenceWarning(null);
-      }, failed);
+      const go = () => {
+        // A newer report (or the phone stopping) replaced this one while it waited.
+        if (mine !== latest.current) return;
+        const answered = api.post<{ ok?: boolean }>('/telephony/browser-phone/status', { status }).then((res) => {
+          if (!res?.ok) failed();
+          else if (mine === latest.current) setPresenceWarning(null);
+        }, failed);
+        const turn: Promise<void> = Promise.race([answered, new Promise<void>((next) => window.setTimeout(next, PRESENCE_WAIT_MS))]).then(() => {
+          if (busy.current === turn) busy.current = null;
+        });
+        busy.current = turn;
+      };
+      if (busy.current) void busy.current.then(go);
+      else go();
     },
     [cancelRetry],
   );
@@ -97,10 +118,10 @@ export function TeleCmiPresence() {
     else if (sent.current !== wanted) send(wanted);
   }, [wanted, send, stop]);
 
-  // Still online after a long day (TeleCMI may have dropped him): say it again every 5 minutes while it holds.
+  // TeleCMI may lose either one, so it is said again while it holds.
   useEffect(() => {
-    if (wanted !== 'online') return undefined;
-    const id = window.setInterval(() => send('online'), 5 * 60_000);
+    if (wanted !== 'online' && wanted !== 'break') return undefined;
+    const id = window.setInterval(() => send(wanted), wanted === 'online' ? ONLINE_AGAIN_MS : BREAK_AGAIN_MS);
     return () => window.clearInterval(id);
   }, [wanted, send]);
 
