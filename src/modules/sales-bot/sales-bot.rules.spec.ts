@@ -1,5 +1,5 @@
 import {
-  BIG_MODEL, SMALL_MODEL, amountsIn, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, termsWereTold,
+  BIG_MODEL, SMALL_MODEL, amountsIn, ageToConfirm, birthDateLooksWrong, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, termsWereTold, wantsUsAgain,
 } from './sales-bot.rules';
 import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
 import { SalesPrices, linkMessage, salesPlaybook } from './sales-bot-prompt';
@@ -60,11 +60,27 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
       expect(termsWereTold('Pay ₹99 now, back in 30 days', t)).toBe(false);
       expect(termsWereTold('Total ₹499, 30 days', t)).toBe(false);
     });
-    it('stops a person under 18, by the date first and by the age otherwise', () => {
+    it('stops a person under 18 by a believable date of birth only', () => {
       expect(isUnderAge({ dateOfBirth: '2009-03-04' }, 18, NOW)).toBe(true);
       expect(isUnderAge({ dateOfBirth: '2009-03-03' }, 18, NOW)).toBe(false);
-      expect(isUnderAge({ age: 17 }, 18, NOW)).toBe(true);
       expect(isUnderAge({}, 18, NOW)).toBe(false);
+      // A bare number can be years of work ("16+", 29 Dec 2026): the date of birth is asked before anyone is refused.
+      expect(isUnderAge({ age: 17 }, 18, NOW)).toBe(false);
+      expect(ageToConfirm({ age: 17 }, 18)).toBe(true);
+      expect(ageToConfirm({ age: 17, dateOfBirth: '2009-03-04' }, 18)).toBe(false);
+      expect(ageToConfirm({ age: 40 }, 18)).toBe(false);
+    });
+    it('a joining date, this year, or a minor with 8 years of work is asked again, never refused', () => {
+      for (const d of [{ dateOfBirth: '2018-10-25' }, { dateOfBirth: '2026-11-16' }, { dateOfBirth: '2010-01-01', yearsExperience: 8 }]) {
+        expect(birthDateLooksWrong(d, 18, NOW)).toBe(true);
+        expect(isUnderAge(d, 18, NOW)).toBe(false);
+      }
+      expect(birthDateLooksWrong({ dateOfBirth: '1997-08-15', yearsExperience: 4 }, 18, NOW)).toBe(false);
+      expect(birthDateLooksWrong({ dateOfBirth: '2010-01-01' }, 18, NOW)).toBe(false);
+    });
+    it('half years of work count: 1.10, 2.5 and 3.5 are known, nonsense is not', () => {
+      for (const [said, years] of [['1.10', 1], ['2.5', 2], [3.5, 3], ['0.5', 0], ['14', 14], [7, 7]] as const) expect(readDetails({ yearsExperience: said }).yearsExperience).toBe(years);
+      for (const said of ['', 'two', '.5', '2.5.1', '61']) expect(readDetails({ yearsExperience: said }).yearsExperience).toBeUndefined();
     });
   });
 
@@ -97,6 +113,21 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
   it('"stop" and "not interested" alone end it; inside a sentence they do not', () => {
     for (const m of ['Stop', 'not interested.', 'ಬೇಡ', 'pls stop', "don't message me again"]) expect(saysStop(m)).toBe(true);
     for (const m of ['near the bus stop', 'my last job stopped paying', 'not interested in night shift']) expect(saysStop(m)).toBe(false);
+  });
+
+  it('a bare "beda" to our own question is an answer; a real stop stays a stop', () => {
+    expect(saysStop('ಬೇಡ', 'ಲಿಂಕ್ ಕಳಿಸಲಾ?')).toBe(false);
+    expect(saysStop('beda', 'Shall I send the link?')).toBe(false);
+    expect(saysStop('beda', 'Open the link when you are free.')).toBe(true);
+    for (const m of ['stop', 'not interested', "don't message me"]) expect(saysStop(m, 'Shall I send the link?')).toBe(true);
+  });
+
+  it('who is answered again after a stop or an age refusal', () => {
+    for (const m of ['ಬೇಕು', 'ಏನು ಅಂತ', 'Hii', "I don't have money"]) expect(wantsUsAgain(m, 'stopped')).toBe(true);
+    for (const m of ['ok', 'Thank you.', 'ಸರಿ', 'stop', '']) expect(wantsUsAgain(m, 'stopped')).toBe(false);
+    for (const m of ['Sir age ala ri, experience 16+', 'Company joining date 25 October 2018']) expect(wantsUsAgain(m, 'under_age')).toBe(true);
+    expect(wantsUsAgain('ok sir', 'under_age')).toBe(false);
+    for (const status of ['handed_over', 'finished']) expect(wantsUsAgain('hello 18', status)).toBe(false);
   });
 
   it('keeps only sensible details and a usable reply', () => {

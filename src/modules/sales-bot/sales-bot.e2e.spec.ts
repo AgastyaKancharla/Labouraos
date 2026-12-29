@@ -256,6 +256,54 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect((await chatRow(phone)).salesBotChat?.status).toBe('under_age');
   });
 
+  it('owner\'s live chats, 29 Dec 2026: "3.5 yr" and a yes gets the link, not "our team will take this"', async () => {
+    const phone = newPhone();
+    const amrut = { ...RAVI, name: 'Amrut', yearsExperience: '3.5' };
+    await says(phone, 'office work, 3.5 yr', line(TERMS, { details: amrut }));
+    await giveToAgent(phone);
+    await says(phone, 'Ok', line('Good, the link is coming.', { action: 'send_link', details: amrut }));
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', linksSent: 1 });
+  });
+
+  it('a yes with one detail still missing: she asks for that one, also when the model fails twice; nobody is dropped', async () => {
+    const phone = newPhone();
+    const noDate = { ...RAVI, dateOfBirth: '' };
+    await says(phone, 'driver job', line(TERMS, { details: noDate }));
+    const send = line('It is coming.', { action: 'send_link', details: noDate });
+    await says(phone, 'yes', send, send);
+    expect((await ours(phone)).pop()).toBe('One thing before I send the link: what is your date of birth (day, month and year)?');
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', linksSent: 0 });
+  });
+
+  it('"16+" is years of work and a joining date is no birthday: the date of birth is asked, nobody is refused and no money is told', async () => {
+    const pratap = newPhone();
+    const ask = line('16 years is a lot of experience. What is your date of birth?', { details: { ...RAVI, dateOfBirth: '', yearsExperience: '16' } });
+    await says(pratap, '16 + Sir.', line('We can register only people who are 18 or above.', { action: 'under_age', details: { age: '16' } }), ask);
+    expect(asked[1].system[1].text).toContain('Do not refuse them yet');
+    expect(await ours(pratap)).toEqual([ask.messages[0]]);
+    const money = newPhone();
+    await says(money, '16', line(TERMS, { details: { ...RAVI, dateOfBirth: '', age: '16' } }), line('What is your date of birth, day, month and year?', { details: { age: '16' } }));
+    expect((await ours(money)).join(' ')).not.toContain('₹');
+    const nithin = newPhone();
+    await says(nithin, '25 October 2018', line('We can register only people who are 18 or above.', { action: 'under_age', details: { ...RAVI, dateOfBirth: '2018-10-25' } }), line('Is that your joining date? Your date of birth, please?', { details: RAVI }));
+    expect((await chatRow(nithin)).salesBotChat?.status).toBe('active');
+  });
+
+  it('"beda" to the link and then "beku": she goes on; after a real stop a new message of theirs is answered, "ok" is not', async () => {
+    const phone = newPhone();
+    await says(phone, 'office work', line('Shall I send the link?', { details: RAVI }));
+    await says(phone, 'ಬೇಡ', line('ಏನು ತೊಂದರೆ ಅಂತ ಹೇಳ್ತೀರಾ?', { details: RAVI }));
+    expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+    await says(phone, 'stop');
+    expect((await chatRow(phone)).salesBotChat?.status).toBe('stopped');
+    const before = asked.length;
+    await says(phone, 'ok');
+    expect(asked).toHaveLength(before);
+    await says(phone, 'ಬೇಕು', line('ಸರಿ, ಮುಂದುವರಿಯೋಣ.', { details: RAVI }));
+    expect((await ours(phone)).pop()).toBe('ಸರಿ, ಮುಂದುವರಿಯೋಣ.');
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', endedAt: null });
+  });
+
   it('"stop": one okay without asking the AI, and no follow-up ever', async () => {
     const phone = newPhone();
     await says(phone, 'job?', line('Which work are you looking for?'));
