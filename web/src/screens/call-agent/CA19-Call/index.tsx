@@ -10,6 +10,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
+import { usePhoneLayout } from '../../../lib/usePhoneLayout';
 import { LiveCallPanel } from '../../../phone/LiveCallPanel';
 import { outcomeGateStore } from '../../../phone/outcomeOwed';
 import { usePhone } from '../../../phone/PhoneProvider';
@@ -51,6 +52,8 @@ function usePlaceKnown() {
  */
 export default function CallTab() {
   const t = useT();
+  // At this width the dial pad and the call list are one above the other (call.css).
+  const stacked = usePhoneLayout();
   const toast = useToast();
   const navigate = useNavigate();
   const to = useScreenPath();
@@ -190,7 +193,7 @@ export default function CallTab() {
 
   return (
     <div className="lb-page lb-ca">
-      <TopBar icon="callCenter" iconTone="navy" title={t('call.title')} subtitle={t('call.sub')} />
+      <TopBar icon="callCenter" iconTone="navy" title={t('call.title')} subtitle={t(stacked ? 'call.sub.stacked' : 'call.sub')} />
       <div className="ct-grid">
         <div className="ct-left">
           {inCall ? <LiveCallPanel /> : <Dialler recent={allRows} busy={dial.isPending || placeKnown.isPending} onDial={startDial} onCallPerson={callPerson} />}

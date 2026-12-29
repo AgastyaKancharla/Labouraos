@@ -65,3 +65,7 @@
 }
 /* Sizing pass (28 Dec): the call list is as tall as the dial pad beside it. */
 .ct-grid > :not(.ct-left) { align-self: stretch; }
+/* The phone bar is a full-width bar at the bottom here (phone.css): room to scroll the last row's buttons above it. */
+@media (max-width: 760px) {
+  body:has(.lb-phone) .ct-grid { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
+}

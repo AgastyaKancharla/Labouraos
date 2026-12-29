@@ -4,6 +4,7 @@ export const callTabEn = {
   'nav.call': 'Call',
   'call.title': 'Call',
   'call.sub': 'Dial on the left. Your calls are on the right. A red name = missed, call them back.',
+  'call.sub.stacked': 'Dial at the top. Your calls are below. A red name = missed, call them back.',
   'call.dial.title': 'Dial',
   'call.dial.placeholder': 'Type a mobile number, name or ID',
   'call.dial.call': 'Call',
