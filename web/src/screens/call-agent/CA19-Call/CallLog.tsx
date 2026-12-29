@@ -11,7 +11,7 @@ import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { RecordingPlayer } from '../_quality/RecordingPlayer';
 import { StartWhatsAppButton } from '../_lib/StartWhatsApp';
 import { ActionSvg, CallKindIcon, type ActionIcon } from './icons';
-import { phoneLines, type CallGroup } from './group';
+import { assignedLines, phoneLines, type CallGroup } from './group';
 import { inProgress, isDue, kindOf, notCalledBack, type CallKind, type RecentCall } from './log';
 
 type T = ReturnType<typeof useT>;
@@ -45,20 +45,27 @@ function dayText(t: T, at: string, now = new Date()): string {
 }
 
 /**
- * The call list, like a mobile phone's (owner, 28 Dec 2026: "exactly how in a mobile phone", and no tabs): ONE list, every
+ * The call list, like a mobile phone's (owner, 28 Dec 2026: "exactly how in a mobile phone"): ONE list, every
  * call newest first under Today, Yesterday or its date; calls of one kind with one person right after each other are one
  * line with (n). The icon says which: a handset with the arrow in (green), out (blue), or in and away again (red, missed).
  * A red NAME = a missed call nobody has called back; calling the person, picked up or not, takes the red away.
  * Small round buttons at the end of the line do the rest; a tap on the line shows how long each call was.
+ * One small tab beside it (owner, 29 Dec 2026): Assigned calls, only the people handed to this agent who still wait for a call.
  */
 export function CallLog({
   rows,
+  assigned,
+  assignedTotal,
   hasMoreMissed,
   loadingMore,
   onMore,
   ...actions
 }: LogActions & {
   rows: RecentCall[];
+  /** The missed people handed to this agent, one row each, as loaded so far. */
+  assigned: RecentCall[];
+  /** How many there are in all, loaded or not. */
+  assignedTotal: number;
   hasMoreMissed: boolean;
   loadingMore: boolean;
   onMore: () => void;
@@ -66,14 +73,27 @@ export function CallLog({
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const toReturn = new Set(notCalledBack(rows).map((r) => r.id));
-  const lines = phoneLines(rows);
+  const [tab, setTab] = useState<'all' | 'assigned'>('all');
+
+  const waiting = notCalledBack(rows);
+  const toReturn = new Set(waiting.map((r) => r.id));
+  const mine = assignedLines(assigned, waiting);
+  // People on a page not loaded yet still count.
+  const mineCount = mine.length + Math.max(0, assignedTotal - assigned.length);
+  const lines = tab === 'assigned' ? mine : phoneLines(rows);
   let day = '';
 
   return (
     <section className="card ct-log">
-      <div className="ct-scroll">
-        {lines.length === 0 && <p className="ct-help">{t('call.recent.empty')}</p>}
+      <div className="ct-tabs" role="tablist">
+        {(['all', 'assigned'] as const).map((k) => (
+          <button key={k} type="button" role="tab" id={`ct-tab-${k}`} aria-selected={tab === k} aria-controls="ct-panel" className={`ct-chip${tab === k ? ' ct-chip--on' : ''}`} onClick={() => setTab(k)}>
+            {k === 'all' ? t('call.tab.all') : t('call.tab.assigned', { count: mineCount })}
+          </button>
+        ))}
+      </div>
+      <div className="ct-scroll" role="tabpanel" id="ct-panel" aria-labelledby={`ct-tab-${tab}`}>
+        {lines.length === 0 && !(tab === 'assigned' && hasMoreMissed) && <p className="ct-help">{t(tab === 'assigned' ? 'call.tab.assignedEmpty' : 'call.recent.empty')}</p>}
         <ul className="ct-list">
           {lines.map((line) => {
             const text = dayText(t, line.calls[0]!.at);
@@ -170,7 +190,7 @@ function Line({ line, red, open, onToggle, onCall, onRegister, onAddOutcome, can
         <ul className="ct-under ct-calls" data-testid="call-details">
           {line.calls.map((c) => (
             <li key={c.id} className="ct-call-line">
-              <span>{formatTimeIST(c.at)}</span>
+              <span>{istDateKey(c.at) === istDateKey(r.at) ? '' : `${dayText(t, c.at)} · `}{formatTimeIST(c.at)}</span>
               <span className="ct-sub">{kindOf(c) === 'missed' ? kindLabel(t, 'missed') : `${kindLabel(t, kindOf(c))} · ${lengthOf(t, c)}`}</span>
               {line.calls.length > 1 && isDue(c) && <Round icon="outcome" name={t('call.recent.addOutcome')} onClick={() => onAddOutcome(c, who)} />}
               {line.calls.length > 1 && kindOf(c) !== 'missed' && c.hasRecording && <Round icon="play" name={t('mqr.play')} onClick={() => setPlaying(c.id)} />}
