@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useDismiss } from '../lib/useDismiss';
 
 /**
  * True inside an open-able row menu: a Button there renders as a menu item
@@ -65,17 +66,9 @@ export function RowMenu({ label, name, children, testId, link = false }: { label
     const target = focusOnOpen.current === 'last' ? list[list.length - 1] : list[0];
     focusOnOpen.current = null;
     target?.focus();
-    const outside = (e: Event) => {
-      const node = e.target as Node;
-      if (!menu.current?.contains(node) && !button.current?.contains(node)) close(false);
-    };
-    document.addEventListener('mousedown', outside);
-    document.addEventListener('touchstart', outside);
-    return () => {
-      document.removeEventListener('mousedown', outside);
-      document.removeEventListener('touchstart', outside);
-    };
-  }, [open, close]);
+  }, [open]);
+
+  useDismiss(open, (reason) => close(reason === 'escape'), [button, menu]);
 
   const onButtonKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {

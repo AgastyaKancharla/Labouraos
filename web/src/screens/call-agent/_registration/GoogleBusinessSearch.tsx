@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { useGooglePlaces } from '../../../lib/api/serverFeatures';
+import { useDismiss } from '../../../lib/useDismiss';
 
 /** POST /maps-link/places/autocomplete */
 interface Suggestions {
@@ -81,6 +82,12 @@ export function GoogleBusinessSearch({
     return () => clearTimeout(timer);
   }, [text, on, kind]);
 
+  const box = useRef<HTMLDivElement>(null);
+  useDismiss(on && list.length > 0 && text.trim().length >= 3, () => {
+    setList([]);
+    setState('idle');
+  }, box);
+
   if (!on) return null;
   // Under 3 letters nothing is searched: no suggestions and no note (except the green "filled" one).
   const short = text.trim().length < 3;
@@ -108,7 +115,7 @@ export function GoogleBusinessSearch({
   };
 
   return (
-    <div className="fld reg-full" data-testid={testId ?? 'google-business-search'}>
+    <div ref={box} className="fld reg-full" data-testid={testId ?? 'google-business-search'}>
       <label className="reg-label" htmlFor={inputId}>
         {t(labelKey === 'google.pref' ? 'google.pref.label' : kind === 'area' ? 'google.area.label' : 'google.label')}
       </label>
