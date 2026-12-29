@@ -21,6 +21,7 @@ import { NotificationService } from '../notification/notification.service';
 import { PricingService } from '../pricing/pricing.service';
 import { LeadCallService } from '../whatsapp-inbox/lead-call.service';
 import { SalesBotHandler, SalesBotHook } from '../whatsapp-inbox/sales-bot.hook';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { BOT_MESSAGE_KIND, BotInboundMessage } from '../whatsapp-inbox/whatsapp-bot.service';
 import { OFFICE_PHONE_TEXT } from '../whatsapp-inbox/whatsapp-bot-text';
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
@@ -28,7 +29,7 @@ import { previewOf } from '../whatsapp-inbox/whatsapp-inbox-view';
 import { ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
 import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, fixedLanguage, linkMessage, personSheet, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
-  AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SalesDetails, SalesReply,
+  AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply,
   isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf,
 } from './sales-bot.rules';
 
@@ -48,6 +49,11 @@ const HISTORY = 24;
 const MAX_LINKS = 3;
 /** Office people who wrote in the chat this recently keep it: the bot does not start in the middle of their talk. */
 const STAFF_TALK_MS = DAY;
+/** People already waiting: written at least this long ago, at least an hour of the 24 left, and this many per 2 minutes. */
+const WAITING_FROM_MS = 5 * 60_000;
+const WAITING_MARGIN_MS = 60 * 60_000;
+const WAITING_PER_SWEEP = 10;
+const WAITING_LOOK = 100;
 
 const REASON_WORDS: Record<HandoverReason, string> = {
   asked_for_person: 'wants to talk to a person',
@@ -92,7 +98,8 @@ type Thought =
 /**
  * The WhatsApp sales bot (owner, 28 Dec 2026). It talks to people the way the owner's playbook says, registers them and
  * sends the link. Off by default (switch sales_bot); "test" answers only the numbers in SALES_BOT_TEST_PHONES; "on" answers
- * people who write to us, at most SALES_BOT_MAX_PEOPLE (50). It never starts a chat by itself.
+ * people who write to us, at most the number on the switch
+ * sales_bot_people (50). It never starts a chat by itself; with sales_bot_waiting on it also answers those still waiting.
  *
  * - The model writes words and proposes one action. Everything that matters is decided here: the prices, whether a link may go
  *   (details complete, full cost and refund told in an earlier message), what may not be said (replyProblem), who is under age.
@@ -161,8 +168,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     if (!(await this.brain.mayAnswer()) || (await this.blocked(conversation.phone))) return null;
     if (!(await this.mayBeSoldTo(conversation))) return null;
     if (!test) {
-      // The details bot is in the middle of its questions: it finishes them.
-      if (conversation.botStep && !conversation.botDoneAt) return null;
+      // Also in the middle of the details bot's questions (owner, 29 Dec 2026: "this should explain, onboard and take payment"):
+      // what they already told it is in the chat, and the details bot stops below.
       const talking = await this.prisma.whatsAppMessage.count({
         where: { conversationId: conversation.id, direction: 'out', sentByStaffId: { not: null }, createdAt: { gte: new Date(now.getTime() - STAFF_TALK_MS) } },
       });
@@ -171,7 +178,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         this.prisma.salesBotChat.count({ where: { test: false } }),
         this.prisma.salesBotChat.count({ where: { test: false, createdAt: { gte: startOfIndiaDay(now) } } }),
       ]);
-      if (people >= maxPeople() || today >= newPeoplePerDay()) return null;
+      if (people >= maxPeople(await this.switches.value(SALES_BOT_PEOPLE_SWITCH)) || today >= newPeoplePerDay()) return null;
     }
     try {
       const chat = await this.prisma.salesBotChat.create({ data: { conversationId: conversation.id, test, createdAt: now } });
@@ -220,7 +227,40 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const paid = await this.finishPaid(now);
     const answered = await this.runDue(now);
     const followUps = await this.followUps(now);
-    return { answered, followUps, paid };
+    const waiting = await this.answerWaiting(now);
+    return { answered, followUps, paid, waiting };
+  }
+
+  /**
+   * Owner, 29 Dec 2026: new people who wrote in the last day and still wait for us are answered too, newest first, a few every
+   * 2 minutes. Only inside Meta's free 24 hours, 9 AM to 9 PM, and never where our staff wrote or called in the last day.
+   */
+  async answerWaiting(now: Date): Promise<number> {
+    if (inQuietHours(now) || (await this.switches.value(SALES_BOT_SWITCH)) !== 'on' || !(await this.switches.isOn(SALES_BOT_WAITING_SWITCH))) return 0;
+    const people = await this.prisma.salesBotChat.count({ where: { test: false } });
+    if (people >= maxPeople(await this.switches.value(SALES_BOT_PEOPLE_SWITCH)) || !(await this.brain.mayAnswer())) return 0;
+    const rows = await this.prisma.whatsAppConversation.findMany({
+      where: {
+        status: 'open', subjectId: null, salesBotChat: null, waitingSince: { not: null },
+        // A message of the last minutes is the details bot's or our agent's to answer first.
+        lastInboundAt: { gte: new Date(now.getTime() - DAY + WAITING_MARGIN_MS), lte: new Date(now.getTime() - WAITING_FROM_MS) },
+      },
+      orderBy: { lastInboundAt: 'desc' },
+      take: WAITING_LOOK,
+    });
+    let done = 0;
+    for (const conversation of rows) {
+      if (done >= WAITING_PER_SWEEP) break;
+      const called = await this.prisma.callRecord.count({
+        where: { direction: 'outbound', createdAt: { gte: new Date(now.getTime() - STAFF_TALK_MS) }, OR: [{ customerPhoneHash: phoneProofHash(conversation.phone) }, { relatedType: 'whatsapp_conversation', relatedId: conversation.id }] },
+      });
+      if (called > 0) continue;
+      const chat = await this.chatFor(conversation, now);
+      if (!chat) continue;
+      done += 1;
+      await this.answer(chat.id, now, 'waiting').catch((error) => this.logger.error(`Sales bot failed on waiting chat ${chat.id}: ${(error as Error).message}`));
+    }
+    return done;
   }
 
   /** Every message whose answer is due (a restart lost the timer, or the first try failed). */
@@ -314,8 +354,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const newWords = turns.slice(lastOurs + 1).map((t) => t.text).join('\n');
     const theirWords = turns.filter((t) => t.from === 'person').map((t) => t.text).join('\n');
     const language = fixedLanguage(theirWords);
+    // A follow-up may only say one line; the first answer to someone waiting is a normal turn with a note.
+    const quietTurn = Boolean(followUp) && followUp !== 'waiting';
 
-    if (!followUp && saysStop(newWords)) {
+    if (!quietTurn && saysStop(newWords)) {
       await this.say(conversation, STOP_TEXT[language], now);
       await this.end(chat.id, 'stopped', now);
       return true;
@@ -339,7 +381,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       whatsappName: conversation.profileName, adHeadline: conversation.adHeadline,
     });
     if (!thought.reply) {
-      if (followUp) return false;
+      if (quietTurn) return false;
       if (thought.refused) return this.handOver(chat, conversation, 'unsure', 'The bot could not write a safe answer.', HANDOVER_TEXT[language], now);
       return this.noAnswer(chat, conversation, thought.why, language, now);
     }
@@ -389,6 +431,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   /** One safe answer for this moment of the talk, or none. The real chats and the owner's practice chat use the same one. */
   private async think(input: ThinkInput): Promise<Thought> {
     const { turns, newWords, saved, side, group, subject, prices, followUp, now, termsTold, linksSent } = input;
+    const quietTurn = Boolean(followUp) && followUp !== 'waiting';
     const sheetFor = async (details: SalesDetails, as: BotSide, note?: string) => {
       const vacancies = as === 'business' ? [] : await this.openVacancies(details.work);
       const person: PersonNow = {
@@ -426,7 +469,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         ownPhone: OFFICE_PHONE_TEXT,
       });
       if (wrong) return wrong;
-      if (followUp) return reply.action === 'none' ? null : 'action must be "none" for this message.';
+      if (quietTurn) return reply.action === 'none' ? null : 'action must be "none" for this message.';
       if (reply.action !== 'send_link') return null;
       const missing = subject ? [] : missingForLink(as, details);
       if (missing.length) return `The link cannot go yet. Still needed: ${missing.join(', ')}. Ask for the first one and set action to "none".`;
@@ -437,7 +480,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       return null;
     };
 
-    const careful = !followUp && (input.needsCare || needsCarefulModel(newWords));
+    const careful = !quietTurn && (input.needsCare || needsCarefulModel(newWords));
     const note = followUp ? FOLLOW_UP_NOTES[followUp] : undefined;
     let tried = await ask(saved, side, careful, note);
     let reply = tried.answer.reply;
@@ -450,7 +493,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     if (reply) {
       take(reply);
       // They just said which work: look again with the real openings, so the answer speaks of them (and never of ones that are not there).
-      if (as !== 'business' && details.work && details.work !== saved.work && (await this.openVacancies(details.work)).length > 0 && reply.action === 'none' && !followUp) {
+      if (as !== 'business' && details.work && details.work !== saved.work && (await this.openVacancies(details.work)).length > 0 && reply.action === 'none' && !quietTurn) {
         const again = await ask(details, as, careful, note);
         if (again.answer.reply) { tried = again; reply = again.answer.reply; take(reply); }
       }
@@ -677,7 +720,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         direction: 'out',
         kind: BOT_MESSAGE_KIND,
         body: kept,
-        templateName: BOT_MESSAGE_KIND,
+        templateName: SALES_BOT_MESSAGE,
         providerMessageId: sent && result.messageId ? result.messageId : null,
         status: result.status,
         errorCode: result.status === 'failed' ? result.errorCode ?? null : null,

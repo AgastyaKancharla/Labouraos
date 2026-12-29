@@ -120,8 +120,9 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
     expect(isTestPhone('+919876543210', env)).toBe(true);
     expect(isTestPhone('+919876543211', env)).toBe(false);
     expect(isTestPhone('+919876543210', {} as NodeJS.ProcessEnv)).toBe(false);
-    expect(maxPeople({} as NodeJS.ProcessEnv)).toBe(50);
-    expect(maxPeople({ SALES_BOT_MAX_PEOPLE: 'all' } as unknown as NodeJS.ProcessEnv)).toBe(50);
+    expect(maxPeople(undefined, {} as NodeJS.ProcessEnv)).toBe(50);
+    expect(maxPeople('250', { SALES_BOT_MAX_PEOPLE: 'all' } as unknown as NodeJS.ProcessEnv)).toBe(250);
+    expect(maxPeople('250', { SALES_BOT_MAX_PEOPLE: '20' } as unknown as NodeJS.ProcessEnv)).toBe(20);
   });
 
   it('every price in the playbook and the link message comes from the pricing policy', () => {
