@@ -701,6 +701,7 @@ export class CallService {
     const subjectType = input.subjectType ?? '';
     const subjectId = input.subjectId ?? '';
     let purpose = input.purpose ?? '';
+    let related = { relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null };
     if (subjectType !== 'job_seeker' && subjectType !== 'business' && subjectType !== 'referral') {
       throw new BadRequestException('subjectType must be job_seeker, business or referral');
     }
@@ -735,13 +736,15 @@ export class CallService {
       );
       // Owner, 18 Dec 2026: calling back someone we spoke to who has not finished consent yet ("Call again" on the Call
       // page) must work. Before his consent, such a call IS the call that explains it: it is placed and recorded as
-      // `consent_explain`. Calls about jobs (offer, follow-up, …) still need his consent.
+      // `consent_explain`. Owner, 29 Dec 2026 ("call was not going"): that holds for EVERY Call button, so a job or follow-up
+      // call to him is no longer refused; it becomes that same consent call, and the job it was about is not sent along.
       // A person who gave it once and withdrew it is never called this way (review on #469): only someone who has not
       // answered the recording question yet (no consent row at all).
       const recordingAnswered = hasCallRecordingConsent
         ? true
         : (await this.prisma.consent.count({ where: { subjectType: 'job_seeker', subjectId: subject.id, purpose: 'call_recording' } })) > 0;
-      if (!hasCallRecordingConsent && !recordingAnswered && purpose === 'general') {
+      if (!hasCallRecordingConsent && !recordingAnswered) {
+        if (purpose !== 'general') related = { relatedType: null, relatedId: null };
         purpose = 'consent_explain';
       } else if (!hasCallRecordingConsent) {
         throw new ForbiddenException(
@@ -759,10 +762,10 @@ export class CallService {
         subject.id,
         'job_matching',
       );
+      // He agreed to recorded calls but not to job matching (yet): an ordinary call, never a job call.
       if (!hasJobMatchingConsent) {
-        throw new ForbiddenException(
-          'Consent for job_matching is required before calling a job seeker about job opportunities',
-        );
+        purpose = 'general';
+        related = { relatedType: null, relatedId: null };
       }
     }
 
@@ -828,8 +831,8 @@ export class CallService {
         subjectType,
         subjectId: subject.id,
         purpose,
-        relatedType: input.relatedType ?? null,
-        relatedId: input.relatedId ?? null,
+        relatedType: related.relatedType,
+        relatedId: related.relatedId,
         providerStatus: 'initiated',
         answered: false,
         // 7 Dec: saved as played only when the calling system really plays the notice (see result.consentAnnounced below).

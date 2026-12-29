@@ -242,6 +242,15 @@ describe('Matchmaker desk', () => {
         expect(text).not.toMatch(/"(feePaise|amountPaise|totalPaise|revenue[A-Za-z]*)"/);
       }
     }
+    // Owner, 29 Dec 2026: the CEO alone sees the job seeker's mobile number on the card; an owner's number is on no list.
+    const keys = (await get('ceo', '/matches/desk/by-work').expect(200)).body.rows.map((r: { tradeKey: string }) => r.tradeKey) as string[];
+    const ceoSees = (await Promise.all(keys.map(async (k) => JSON.stringify((await get('ceo', `/matches/desk/by-work/${encodeURIComponent(k)}/people`).expect(200)).body)))).join('');
+    expect(ceoSees).toContain(phones.ravi.slice(-10));
+    expect(ceoSees).not.toContain(phones.royal.slice(-10));
+    for (const as of ['tl', 'mgr', 'agent']) {
+      const theirs = (await get(as, '/matches/desk/by-work').expect(200)).body.rows.map((r: { tradeKey: string }) => r.tradeKey) as string[];
+      for (const k of theirs) expect(JSON.stringify((await get(as, `/matches/desk/by-work/${encodeURIComponent(k)}/people`).expect(200)).body)).not.toContain(phones.ravi.slice(-10));
+    }
   });
 
   it('each business row carries the same kind-of-work keys as the by-work rows', async () => {

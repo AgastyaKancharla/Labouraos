@@ -289,7 +289,7 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
   });
 
   describe('the business agreement', () => {
-    it('signs with no code: honest audit name, no OTP line in the signed copy, proof saved, receipt text pending a template', async () => {
+    it('signs with no code: honest audit name, no OTP line in the signed copy, proof saved, receipt held until Meta approves its template', async () => {
       const business = await prisma.business.findUniqueOrThrow({ where: { id: ids.business } });
       const wamid = await sayHi(business.phone);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post(`/businesses/${ids.business}/agreement-links`).set(auth()).send({ language: 'en' }).expect(201));
@@ -309,10 +309,10 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
       const audit = await prisma.auditLog.findMany({ where: { entityType: 'business_agreement', entityCode: agreement.id } });
       expect(audit.map((a) => a.action)).toEqual(['business_agreement.signed_by_owner_on_link']);
       expect(JSON.stringify(audit[0])).not.toMatch(/otpRequestId|OTP/);
-      expect(JSON.stringify(audit[0].after)).toContain('pending_template');
+      expect(JSON.stringify(audit[0].after)).toContain('"receipt":"not_sent"');
       const acceptance = await prisma.legalAcceptance.findFirstOrThrow({ where: { subjectId: ids.business, documentKey: 'business_agreement' } });
       expect(acceptance).toMatchObject({ otpRequestId: null, proofMethod: 'whatsapp_inbound' });
-      // No approved template fits the receipt: nothing is invented or sent (reported as a TODO).
+      // No open chat with him and the template is not approved yet: nothing goes out.
       expect(sendPrefer).not.toHaveBeenCalledWith(expect.objectContaining({ subjectId: ids.business, contactAttempt: false, template: expect.stringMatching(/receipt/) }));
     });
 

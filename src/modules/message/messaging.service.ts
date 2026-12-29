@@ -31,7 +31,7 @@ import { NotificationService } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { renderTemplate, TEMPLATES_AWAITING_APPROVAL } from './whatsapp-templates';
-import { TEMPLATE_FALLBACKS, whatsappTemplateFor } from './template-approval';
+import { TEMPLATE_FALLBACKS, templateApproved, whatsappTemplateFor } from './template-approval';
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
 
 export interface SendMessageInput {
@@ -416,7 +416,7 @@ export class MessagingService {
       await this.mark(row.id, status, null, false);
       if (status === 'sent') return { status: 'sent', messageLogId: row.id };
     }
-    if (TEMPLATES_AWAITING_APPROVAL.has(input.template)) return { status: 'call_task', messageLogId: null };
+    if (TEMPLATES_AWAITING_APPROVAL.has(input.template) && !templateApproved(input.template)) return { status: 'call_task', messageLogId: null };
     const row = await this.send({ ...input, channel: 'whatsapp', contactAttempt: false });
     return row?.status === 'sent' ? { status: 'sent', messageLogId: row.id } : { status: 'call_task', messageLogId: row?.id ?? null };
   }

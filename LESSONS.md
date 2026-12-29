@@ -761,3 +761,8 @@ Format:
 **Symptom:** (caught before release) `sales_bot` allows `off`, `test`, `on`; the Switches card offered only "Turn on", which would have skipped the test step and answered real people.
 **Cause:** the card knew on, off, watching only and staff codes; any other value was invisible.
 **Fix:** a switch with values of its own shows one button per value (`hasChoices` in `Switches.tsx`).
+
+## "Call was not going": the call refused because consent was missing (29 Dec 2026)
+**Symptom:** pressing Call on a follow-up, an offer or a match answered "Consent for call_recording is required" for people who had simply never been asked.
+**Cause:** 18 Dec and 28 Dec fixed it only for the `general` purpose and for the call list; every other button still sent its own purpose and was refused in `CallService.place`.
+**Fix:** decided once, in `CallService.place`: a missing answer changes what the call is (`consent_explain`, or `general` without job matching), it never refuses. A refusal the person gave himself still blocks.

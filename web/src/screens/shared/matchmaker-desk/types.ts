@@ -51,6 +51,8 @@ export interface VacancyWork {
 
 /** The main facts of one job seeker on a desk card. */
 export interface PersonFacts {
+  /** Only in the CEO's answers. */
+  phone?: string | null;
   area: string | null;
   travelKm?: number | null;
   minSalaryPaise: number;
@@ -164,8 +166,6 @@ export interface WorkPeople {
   trade: string;
   vacancies: WorkVacancyInfo[];
   people: DeskPerson[];
-  /** The CEO switch for the two-part fee: the balance link shows only when it is on. */
-  twoPartFee?: boolean;
 }
 
 export interface BusinessRow {

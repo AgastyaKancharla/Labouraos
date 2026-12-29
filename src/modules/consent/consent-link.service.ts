@@ -58,6 +58,7 @@ import {
 } from '../../common/page-gate/page-gate.service';
 import { normaliseIndianMobile } from '../../common/phone/indian-mobile';
 import { PROOF_LABELS } from '../../common/number-proof';
+import { JobSeekerFlowEvents } from '../job-seeker/job-seeker-flow-events';
 import { AGREEMENT_RECEIPT_TEMPLATE, agreementReceiptText } from './agreement-receipt';
 
 /**
@@ -348,6 +349,7 @@ export class ConsentLinkService {
     @Optional() private readonly pageGate?: PageGateService,
     /** Owner, 21 Dec 2026: the call centre's agreement link needs no owner photos while the selfie/ID switch is off. */
     @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
+    @Optional() private readonly flowEvents?: JobSeekerFlowEvents,
   ) {}
 
   /** Does THIS agreement link still ask for the owner's selfie and shop photo before signing? */
@@ -1425,6 +1427,8 @@ export class ConsentLinkService {
         });
         finalStatus = updated.status;
       });
+      // Owner, 29 Dec 2026: "your registration is done" goes at once on the free link (job-seeker-flow.service.ts).
+      if (seeker.status === 'lead') await this.flowEvents?.consentGiven({ jobSeekerId: seeker.id, now: this.clock.now() });
     }
 
     return {
@@ -1566,7 +1570,7 @@ export class ConsentLinkService {
     if (business.appCheckStatus === 'passed' || !(await this.signsInApp(record))) await this.businessVerificationService.advanceToPendingTlCheckIfReady(business.id);
     // Honest names: "by OTP" only when a code was typed. With no code the row says the owner signed on his link and how
     // his number was proved (ids and field names only; the receipt below says whether it went).
-    const receipt = proof ? await this.sendAgreementReceipt(business.id, record.businessPhone, { signedName, version: record.agreement.version, signedAtIst: formatIstDateTime(signedAt) }) : null;
+    const receipt = await this.sendAgreementReceipt(business.id, record.businessPhone, { signedName, businessName: business.name, code: business.code, signedAtIst: formatIstDateTime(signedAt) });
     await this.auditService.log(proof
       ? {
         actorId: record.createdByStaffId,
@@ -1598,6 +1602,7 @@ export class ConsentLinkService {
           termsHash: agreement.termsHash,
           otpRequestId: agreement.otpRequestId,
           signedRole: agreement.signedRole,
+          receipt,
         },
         changedFields: ['version', 'termsHash', 'otpRequestId', 'signedAt', 'signedRole'],
         reason: 'Business owner signed on the SMS link after OTP verification',
@@ -1614,26 +1619,24 @@ export class ConsentLinkService {
   }
 
   /**
-   * NO_CODE_PROOF: "you signed, version, date, reply NO if this was not you", to the number the link went to, through the
-   * normal messaging service and an EXISTING template only (AGREEMENT_RECEIPT_TEMPLATE, a TODO until the owner approves one).
-   * Never stops or undoes the signing. Returns what happened, for the audit row.
+   * "You have signed, this is what happens next, reply NO if this was not you", to the number the link went to (owner,
+   * 29 Dec 2026: every signing, with a code or without). As a chat message in the open 24-hour window; outside it only once
+   * Meta has approved the template. Never stops or undoes the signing. Returns what happened, for the audit row.
    */
   private async sendAgreementReceipt(
     businessId: string,
     phone: string,
-    input: { signedName: string; version: string; signedAtIst: string },
-  ): Promise<'sent' | 'pending_template' | 'failed'> {
-    if (!AGREEMENT_RECEIPT_TEMPLATE) return 'pending_template';
+    input: { signedName: string; businessName: string; code: string; signedAtIst: string },
+  ): Promise<'sent' | 'not_sent' | 'failed'> {
     try {
-      const result = await this.messagingService.sendPreferWhatsApp({
+      const result = await this.messagingService.sendChatFirst({
         template: AGREEMENT_RECEIPT_TEMPLATE,
         subjectType: 'business',
         subjectId: businessId,
         recipientPhone: phone,
-        contactAttempt: false,
         variables: agreementReceiptText(input),
       });
-      return result.channel ? 'sent' : 'failed';
+      return result.status === 'sent' ? 'sent' : 'not_sent';
     } catch {
       return 'failed';
     }

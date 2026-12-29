@@ -127,14 +127,14 @@ export class DeskBoardService {
   }
 
   /** The people rows of the desk: each person once, every fit, sorted best match first. */
-  async people(board: Board, seekerIds: string[], sortTradeKey?: string) {
+  async people(board: Board, seekerIds: string[], sortTradeKey?: string, withPhone = false) {
     const seekers = board.seekers.filter((s) => seekerIds.includes(s.id));
     const ids = seekers.map((s) => s.id);
     const [states, hits, paid, staffRows, interviews, interests, consents] = await Promise.all([
       this.callStates('job_seeker', ids, board.now),
       this.hits(ids),
       this.paid99(ids),
-      this.prisma.jobSeeker.findMany({ where: hideBanned({ id: { in: ids } }), select: { id: true, registeredByStaffId: true } }),
+      this.prisma.jobSeeker.findMany({ where: hideBanned({ id: { in: ids } }), select: { id: true, registeredByStaffId: true, phone: withPhone } }),
       this.prisma.interview.findMany({
         where: { jobSeekerId: { in: ids }, status: { in: ['offered', 'confirmed'] }, slotEndsAt: { gte: board.now } },
         orderBy: { slotStartsAt: 'asc' },
@@ -152,6 +152,7 @@ export class DeskBoardService {
     const staffIds = [...new Set([...staffRows.flatMap((r) => r.registeredByStaffId ?? []), ...interests.flatMap((i) => i.seekerSaidBy ?? [])])];
     const names = new Map((await this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
     const registeredBy = new Map(staffRows.map((r) => [r.id, r.registeredByStaffId ? names.get(r.registeredByStaffId) ?? null : null]));
+    const phones = new Map(staffRows.map((r) => [r.id, (r as { phone?: string }).phone ?? null]));
     const rows = seekers.map((s) => {
       const fits = board.fits.get(s.id) ?? [];
       const scoped = sortTradeKey ? fits.filter((f) => f.tradeKey === sortTradeKey) : fits;
@@ -161,6 +162,8 @@ export class DeskBoardService {
         id: s.id,
         code: s.code,
         name: s.name,
+        // Owner, 29 Dec 2026: only the CEO's desk carries the mobile number (every other role calls with the button).
+        ...(withPhone ? { phone: phones.get(s.id) ?? null } : {}),
         area: s.locality,
         trades: s.trades.map((t) => t.trade),
         experienceYears: experienceYears(s.trades),

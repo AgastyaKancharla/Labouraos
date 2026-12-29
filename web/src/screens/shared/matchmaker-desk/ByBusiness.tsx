@@ -11,7 +11,7 @@ import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/forma
 import { useNow } from '../../../lib/useNow';
 import { useBusinessDesk, useByBusiness, useWorkPeople } from './api';
 import { byFit, businessBadges, gapWarnings, jobName, personBadges, vacancyPay } from './fit';
-import { FitLines, PersonDetails, Trades, useWorkWords } from './details';
+import { JobsFold, PersonDetails, Trades, useWorkWords } from './details';
 import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { ManualLinkButton } from '../manual-link/ManualLink';
@@ -206,14 +206,14 @@ function FitNotAsked({ v, business, find, businessId }: { find: string; v: Busin
       <h4 className="md-h4">Fit, not asked yet ({rows.length})</h4>
       <div className="md-people md-scrollbox" role="group" aria-label="Fit, not asked yet">
         {rows.filter(({ p }) => matchesText(find, p.name, p.code)).map(({ p, fit }) => (
-          <FitCard key={p.id} p={p} vacancyLabel={`${business} · ${v.roleTitle || v.trade}`} vacancyId={fit.vacancyId} tradeKey={v.tradeKey} businessId={businessId} twoPartFee={people.data.twoPartFee} />
+          <FitCard key={p.id} p={p} vacancyLabel={`${business} · ${v.roleTitle || v.trade}`} vacancyId={fit.vacancyId} tradeKey={v.tradeKey} businessId={businessId} />
         ))}
       </div>
     </>
   );
 }
 
-function FitCard({ p, vacancyId, vacancyLabel, tradeKey, businessId, twoPartFee }: { p: DeskPerson; vacancyId: string; vacancyLabel: string; tradeKey: string; businessId: string; twoPartFee?: boolean }) {
+function FitCard({ p, vacancyId, vacancyLabel, tradeKey, businessId }: { p: DeskPerson; vacancyId: string; vacancyLabel: string; tradeKey: string; businessId: string }) {
   const { showPay } = useDeskRole();
   const now = useNow();
   const links = useRecordLinks();
@@ -225,15 +225,13 @@ function FitCard({ p, vacancyId, vacancyLabel, tradeKey, businessId, twoPartFee 
         <Trades list={p.trades} />
         <PersonDetails p={{ ...p, lastCallAt: p.call.lastAt, lastCallBy: p.call.by }} />
         <Badges list={badges} />
-        <FitLines fits={p.fits} travelKm={p.travelKm} first={vacancyId} />
-        <Hints list={badges.filter((b) => b.key === 'consent')} />
-        <div className="md-actions">
-          <ManualLinkButton jobSeeker={{ id: p.id, label: p.name }} vacancy={{ id: vacancyId, label: vacancyLabel }} />
-        </div>
+        <JobsFold fits={p.fits} travelKm={p.travelKm} first={vacancyId} hints={badges.filter((b) => b.key === 'consent')} />
       </div>
       <NoAnswerNote subjectId={p.id} />
       <div className="md-actions md-foot">
-        <SeekerActions p={p} tradeKey={tradeKey} twoPartFee={twoPartFee} place={{ tab: 'owners', businessId }} />
+        <SeekerActions p={p} tradeKey={tradeKey} place={{ tab: 'owners', businessId }}>
+          <ManualLinkButton jobSeeker={{ id: p.id, label: p.name }} vacancy={{ id: vacancyId, label: vacancyLabel }} />
+        </SeekerActions>
       </div>
     </article>
   );
