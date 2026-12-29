@@ -31,10 +31,10 @@ import { ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
 import { asksSomething } from './sales-bot-photos.rules';
 import { SalesBotPhotosService } from './sales-bot-photos.service';
 import { SalesBotReviewService } from './sales-bot-review.service';
-import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, isPhotoGotText, linkMessage, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
+import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
-  isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf,
+  ageToConfirm, birthDateLooksWrong, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf, wantsUsAgain,
 } from './sales-bot.rules';
 
 type LinkKind = 'registration' | 'payment' | 'agreement' | 'hire_payment';
@@ -165,9 +165,9 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   // ------------------------------------------------------------------ a message comes in
 
-  async onInbound(conversation: WhatsAppConversation, _message: BotInboundMessage, now: Date): Promise<boolean> {
+  async onInbound(conversation: WhatsAppConversation, message: BotInboundMessage, now: Date): Promise<boolean> {
     try {
-      const chat = await this.chatFor(conversation, now);
+      const chat = (await this.chatFor(conversation, now)) ?? (await this.openedAgain(conversation, message.body, now));
       if (!chat) return false;
       await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { dueAt: new Date(now.getTime() + WAIT_FOR_MORE_MS), followUps: 0 } });
       this.runLater(chat.id, WAIT_FOR_MORE_MS);
@@ -176,6 +176,15 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       this.logger.error(`Sales bot could not take conversation ${conversation.id}: ${(error as Error).message}`);
       return false;
     }
+  }
+
+  /** They said no, or were refused for their age, and now they write a real message themselves: they are answered again (owner's live chats, 29 Dec 2026). */
+  private async openedAgain(conversation: WhatsAppConversation, words: string, now: Date): Promise<SalesBotChat | null> {
+    const ended = await this.prisma.salesBotChat.findUnique({ where: { conversationId: conversation.id } });
+    if (!ended || !wantsUsAgain(words ?? '', ended.status)) return null;
+    if (!(await this.brain.mayAnswer()) || !(await this.stillOurs(ended, conversation, now))) return null;
+    const claimed = await this.prisma.salesBotChat.updateMany({ where: { id: ended.id, status: ended.status }, data: { status: 'active', endedAt: null, failures: 0 } });
+    return claimed.count ? { ...ended, status: 'active', endedAt: null, failures: 0 } : null;
   }
 
   /** The bot's row for this chat when it may answer it, made on the first message; null when the chat is not the bot's. */
@@ -439,7 +448,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       await this.end(chat.id, 'stopped', now);
       return false;
     }
-    if (!quietTurn && (saysStop(newWords) || (Boolean(newWords) && saysStop(lastTheirs)))) {
+    const ourLast = lastOurs >= 0 ? turns[lastOurs].text : '';
+    if (!quietTurn && (saysStop(newWords, ourLast) || (Boolean(newWords) && saysStop(lastTheirs, ourLast)))) {
       await this.say(conversation, STOP_TEXT[language], now);
       await this.end(chat.id, 'stopped', now);
       return true;
@@ -578,6 +588,11 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       });
       if (wrong) return wrong;
       if (quietTurn) return reply.action === 'none' ? null : 'action must be "none" for this message.';
+      if (as !== 'business') {
+        // Nobody is turned away on a number that may be years of work, a joining date or a slip: the full date of birth comes first.
+        if (reply.action === 'under_age' && !isUnderAge(details, prices.adultMinimumAge, now)) return `Do not refuse them yet: a number or date in the chat can be years of work, a joining date or a slip. Ask only for their full date of birth (day, month and year), and set action to "none".`;
+        if (ageToConfirm(details, prices.adultMinimumAge) && /₹|\brs\b/i.test(reply.messages.join(' '))) return 'First be sure they are an adult: ask only for their full date of birth (day, month and year), no money talk, and set action to "none".';
+      }
       if (reply.action !== 'send_link') return null;
       if (input.photoWaits) return 'Their payment photo is being checked with our bank: no link now. Say we are checking it, and set action to "none".';
       const missing = subject ? [] : missingForLink(as, details);
@@ -598,6 +613,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const take = (r: SalesReply) => {
       details = subject ? { ...r.details, ...subject.details } : { ...saved, ...r.details };
       as = subject?.type ?? (r.side === 'unknown' ? side : r.side);
+      // A date that cannot be a birthday is not kept: it is asked again.
+      if (!subject && birthDateLooksWrong(details, prices.adultMinimumAge, now)) details = { ...details, dateOfBirth: undefined };
     };
     if (reply) {
       take(reply);
@@ -616,7 +633,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
           const still = problemOf(reply, details, as, tried.vacancies);
           if (still) {
             this.logger.warn(`Sales bot draft refused twice${input.chatId ? ` on chat ${input.chatId}` : ''}`);
-            return { reply: null, refused: true, why: 'failed' };
+            // They said yes to the link and one detail is still not known: ask for it. A yes never ends in "our team will take this".
+            const [first] = as === 'job_seeker' && !subject && reply.action === 'send_link' ? missingForLink(as, details) : [];
+            if (!first) return { reply: null, refused: true, why: 'failed' };
+            reply = { ...reply, action: 'none', vacancyCode: '', messages: [oneDetailText(first, recentLanguage(turns.filter((t) => t.from === 'person').map((t) => t.text)))] };
           }
         }
       }
@@ -641,7 +661,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const lastOurs = talk.turns.map((t) => t.from).lastIndexOf('us');
     const newWords = talk.turns.slice(lastOurs + 1).map((t) => t.text).join('\n');
     const language = recentLanguage(talk.turns.filter((t) => t.from === 'person').map((t) => t.text));
-    if (saysStop(newWords)) return { ...talk.state, messages: [STOP_TEXT[language]], note: 'stopped' as const };
+    if (saysStop(newWords, lastOurs >= 0 ? talk.turns[lastOurs].text : '')) return { ...talk.state, messages: [STOP_TEXT[language]], note: 'stopped' as const };
     const prices = await this.prices();
     const { state } = talk;
     const thought = await this.think({
