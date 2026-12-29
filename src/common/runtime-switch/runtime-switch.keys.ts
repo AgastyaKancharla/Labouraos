@@ -263,6 +263,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
+    key: 'sales_bot_follow_ups',
+    label: 'Sales bot: remind people who went quiet',
+    description: 'On: when a person stops answering the bot, or has a link and has not finished it, the bot writes one short friendly line after 3 hours and one last line the next day, then never again. Only within 24 hours of their last message (free), from 9 AM to 9 PM, and never to someone who said stop. Off: it waits for them to write (unless Automatic messages is on).',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'sales_bot_people',
     label: 'Sales bot: how many people in all',
     description: 'The bot takes no new person after this many. People it is already talking to go on. Raise it after reading its chats.',

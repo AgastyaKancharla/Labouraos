@@ -10,6 +10,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import type { HrToday } from '../../hr/_kit/today';
 import { CountsLine } from '../_kit/CountsLine';
 import type { CcMoney, CcVerticals } from './useCommandCenter';
+import { InyoraList, InyoraTile, type InyoraOpen } from './InyoraTile';
 import { LeadsDetail } from './LeadsDetail';
 import { NeedsUsNowStrip } from './LeadsTile';
 import { Section1Tiles, TILE_TITLE, type TileId } from './Section1Tiles';
@@ -31,13 +32,14 @@ const COUNTS: Record<TileId, string[]> = {
 
 /**
  * The top of the CEO's Home (owner): the "Needs us now" strip and section 1, the seven tiles he locked on 27 Dec 2026
- * (Section1Tiles.tsx). The days chosen at the top of the page rule them. Tapping a tile opens the box under the grid: what its
+ * (Section1Tiles.tsx) and Inyora's (29 Dec 2026). The days chosen at the top of the page rule them. Tapping a tile opens the box under the grid: what its
  * numbers count and, for Leads, the full picture (answered or not, age, how they came, what they want).
  */
 export function HomeEight({ verticals, today, period, money }: { verticals: Q<CcVerticals>; today: { hr: Q<HrToday> }; period: Period; money?: Q<CcMoney> }) {
   const to = useScreenPath();
   const now = useNow(60_000);
   const [open, setOpen] = useState<TileId | null>(null);
+  const [inyora, setInyora] = useState<InyoraOpen | null>(null);
   const range = periodRangeLabel(period);
   const board = useQuery({
     queryKey: ['ceo-scoreboard', period.from, period.to],
@@ -63,7 +65,10 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
       <Section1Tiles
         period={period}
         open={open}
-        onToggle={(id) => setOpen(open === id ? null : id)}
+        onToggle={(id) => {
+          setInyora(null);
+          setOpen(open === id ? null : id);
+        }}
         data={{
           leads: d?.leadsBox,
           section1: d?.section1,
@@ -73,7 +78,17 @@ export function HomeEight({ verticals, today, period, money }: { verticals: Q<Cc
           staffStarted: v?.staffStarted,
           signedIn: today.hr.data?.attendance?.signedIn,
         }}
-      />
+      >
+        <InyoraTile
+          period={period}
+          open={inyora}
+          onOpen={(line) => {
+            setOpen(null);
+            setInyora(inyora === line ? null : line);
+          }}
+        />
+      </Section1Tiles>
+      {inyora && <InyoraList period={period} line={inyora} />}
       {open && (
         <div className="s1-box" id="h8-tile-box" data-testid="h8-tile-box">
           <strong>{sb(TILE_TITLE[open])}</strong>

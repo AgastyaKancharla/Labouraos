@@ -256,7 +256,8 @@ describe('Home section 1: the grey line is in the box a tile opens (27 Dec 2026)
     mockApi(homeRoutes);
     const { container } = renderScreen(<CommandCenter />, { portal: 'ceo', path: '/ceo', now: NOW });
     await screen.findByTestId('ceo-home-eight');
-    const tiles = Array.from(container.querySelectorAll<HTMLElement>(SECTION1_TILE));
+    // Inyora's tile has its own list under the grid (Main/InyoraTile.test.tsx).
+    const tiles = Array.from(container.querySelectorAll<HTMLElement>(SECTION1_TILE)).filter((t) => t.dataset.testid !== 'h8-inyora-box');
     expect(tiles).toHaveLength(7);
     for (const t of tiles) {
       await userEvent.click(within(t).getByRole('button'));

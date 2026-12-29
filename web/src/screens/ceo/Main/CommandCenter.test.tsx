@@ -537,7 +537,8 @@ describe('CEO Home: the eight numbers (owner, 23 Dec 2026; the switch was remove
     mockApi(todayRoutes({ 'GET /ceo/scoreboard': board }));
     renderCC();
     const box = await screen.findByTestId('ceo-home-eight');
-    expect(within(box).getByTestId('h8-grid').children).toHaveLength(7);
+    // Seven, and Inyora's (owner, 29 Dec 2026).
+    expect(within(box).getByTestId('h8-grid').children).toHaveLength(8);
     expect(await within(box).findByText('₹1,497')).toBeInTheDocument();
     await waitFor(() => expect(within(box).getByTestId('h8-calls-made')).toHaveTextContent('63'));
     await waitFor(() => expect(within(box).getByTestId('h8-staff')).toHaveTextContent(/\d/));

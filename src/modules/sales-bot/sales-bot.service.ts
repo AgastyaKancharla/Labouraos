@@ -29,7 +29,7 @@ import { previewOf } from '../whatsapp-inbox/whatsapp-inbox-view';
 import { ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
 import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, fixedLanguage, linkMessage, personSheet, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
-  AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply,
+  AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
   isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf,
 } from './sales-bot.rules';
 
@@ -49,9 +49,8 @@ const HISTORY = 24;
 const MAX_LINKS = 3;
 /** Office people who wrote in the chat this recently keep it: the bot does not start in the middle of their talk. */
 const STAFF_TALK_MS = DAY;
-/** People already waiting: written at least this long ago, at least an hour of the 24 left, and this many per 2 minutes. */
+/** People already waiting: written at least this long ago, inside WAITING_WINDOW_MS, and this many per 2 minutes. */
 const WAITING_FROM_MS = 5 * 60_000;
-const WAITING_MARGIN_MS = 60 * 60_000;
 const WAITING_PER_SWEEP = 10;
 const WAITING_LOOK = 100;
 
@@ -201,7 +200,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     if (!conversation.subjectId) return true;
     if (conversation.subjectType === 'job_seeker') {
       const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: conversation.subjectId }, select: { status: true, paymentReceivedAt: true, anonymisedAt: true } });
-      return Boolean(seeker) && !seeker!.paymentReceivedAt && !seeker!.anonymisedAt && ['lead', 'pending_activation'].includes(seeker!.status);
+      return Boolean(seeker) && !seeker!.paymentReceivedAt && !seeker!.anonymisedAt && ['lead', 'consented', 'pending_activation'].includes(seeker!.status);
     }
     if (conversation.subjectType === 'business') {
       const business = await this.prisma.business.findUnique({ where: { id: conversation.subjectId }, select: { firstHirePaidAt: true, anonymisedAt: true, _count: { select: { placements: true } } } });
@@ -243,7 +242,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       where: {
         status: 'open', subjectId: null, salesBotChat: null, waitingSince: { not: null },
         // A message of the last minutes is the details bot's or our agent's to answer first.
-        lastInboundAt: { gte: new Date(now.getTime() - DAY + WAITING_MARGIN_MS), lte: new Date(now.getTime() - WAITING_FROM_MS) },
+        lastInboundAt: { gte: new Date(now.getTime() - WAITING_WINDOW_MS), lte: new Date(now.getTime() - WAITING_FROM_MS) },
       },
       orderBy: { lastInboundAt: 'desc' },
       take: WAITING_LOOK,
@@ -290,7 +289,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   }
 
   private async followUps(now: Date): Promise<number> {
-    if (inQuietHours(now) || !(await this.switches.isOn('auto_messages'))) return 0;
+    // Its own switch: these are free answers inside Meta's 24 hours, so they need not wait for all automatic messages to be on.
+    if (inQuietHours(now) || !((await this.switches.isOn('auto_messages')) || (await this.switches.isOn(SALES_BOT_FOLLOW_UPS_SWITCH)))) return 0;
     const ago = (ms: number) => new Date(now.getTime() - ms);
     const windowOpen = { gte: ago(DAY - WINDOW_MARGIN_MS) };
     const quiet = { status: 'active', dueAt: null } as const;
@@ -370,6 +370,11 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       await this.end(chat.id, 'finished', now);
       await this.giveToTeam(conversation, null, 'Has paid and is writing in the chat', now);
       return false;
+    }
+    // A photo after the payment link is nearly always the payment screenshot, which the bot cannot see: the team checks the money at once.
+    const sentPhoto = rows.slice(lastOurs + 1).some((m) => m.direction === 'in' && m.mediaType === 'image');
+    if (!quietTurn && sentPhoto && chat.linkSentAt && (chat.linkKind === 'payment' || chat.linkKind === 'hire_payment')) {
+      return this.handOver(chat, conversation, 'says_paid', 'Sent a photo after the payment link, maybe the payment screenshot. Please check the money and tell them.', HANDOVER_TEXT[language], now);
     }
     const saved: SalesDetails = { ...(subject?.details ?? {}), ...readDetails(chat.details) };
     const side: BotSide = subject?.type ?? (chat.side as BotSide);

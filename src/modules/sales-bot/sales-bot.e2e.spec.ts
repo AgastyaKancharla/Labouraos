@@ -67,11 +67,11 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   const chatRow = async (phone: string) => prisma.whatsAppConversation.findUniqueOrThrow({ where: { phone }, include: { salesBotChat: true, messages: { orderBy: { createdAt: 'asc' } } } });
   const ours = async (phone: string) => (await chatRow(phone)).messages.filter((m) => m.direction === 'out').map((m) => m.body ?? '');
 
-  async function receive(phone: string, text: string, media?: 'audio') {
+  async function receive(phone: string, text: string, media?: 'audio' | 'image') {
     clock.at = new Date(clock.at.getTime() + 1000);
     const from = phone.slice(1);
     const base = { from, id: `wamid.SB.${stamp}.${(wamid += 1)}`, timestamp: String(Math.floor(clock.at.getTime() / 1000)) };
-    const message = media ? { ...base, type: 'audio', audio: { id: `m${wamid}`, mime_type: 'audio/ogg', voice: true } } : { ...base, type: 'text', text: { body: text } };
+    const message = media === 'image' ? { ...base, type: 'image', image: { id: `m${wamid}`, mime_type: 'image/jpeg' } } : media ? { ...base, type: 'audio', audio: { id: `m${wamid}`, mime_type: 'audio/ogg', voice: true } } : { ...base, type: 'text', text: { body: text } };
     const raw = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: 'W', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '918000000000', phone_number_id: '1' }, contacts: [{ profile: { name: 'Sender' }, wa_id: from }], messages: [message] } }] }] });
     const sig = `sha256=${createHmac('sha256', APP_SECRET).update(raw).digest('hex')}`;
     await request(app.getHttpServer()).post('/whatsapp/webhook').set('Content-Type', 'application/json').set('X-Hub-Signature-256', sig).send(raw).expect(200);
@@ -115,7 +115,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
 
   afterAll(async () => {
     global.fetch = realFetch;
-    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_ask', 'sales_bot_waiting', 'sales_bot_people'] } } });
+    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_ask', 'sales_bot_waiting', 'sales_bot_follow_ups', 'sales_bot_people', 'auto_messages'] } } });
     await prisma.salesBotCall.deleteMany({});
     await prisma.whatsAppConversation.deleteMany({ where: { phone: { in: phones } } });
     for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
@@ -276,6 +276,45 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await sweepAt(23.5);
     await sweepAt(30);
     expect(await ours(phone)).toHaveLength(3);
+  });
+
+  it('a photo after the payment link goes to the team at once; one who gave consent and has not paid is answered again', async () => {
+    const phone = newPhone();
+    await says(phone, 'driver job, charges?', line(TERMS, { needsCare: true, details: RAVI }));
+    await giveToAgent(phone);
+    await says(phone, 'ok send', line('Coming now.', { action: 'send_link', details: RAVI }));
+    const before = asked.length;
+    await receive(phone, '', 'image');
+    clock.at = new Date(clock.at.getTime() + 10_000);
+    await bot.runDue(clock.at);
+    expect(asked).toHaveLength(before);
+    const row = await chatRow(phone);
+    expect(row.salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'says_paid' });
+    expect(row.waitingSince).not.toBeNull();
+
+    // The same person as if an agent had made the record and the consent was done, with no bot chat yet.
+    await prisma.salesBotChat.delete({ where: { conversationId: row.id } });
+    await prisma.jobSeeker.update({ where: { id: row.subjectId! }, data: { status: 'consented' } });
+    await says(phone, 'when will I get the job?', line('We start looking as soon as you register.'));
+    expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+  });
+
+  it('people who went quiet: nothing while both switches are off, one reminder with its own switch on', async () => {
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    await setSwitch('auto_messages', 'off');
+    await setSwitch('sales_bot_follow_ups', 'off');
+    const phone = newPhone();
+    await says(phone, 'driver job', line('Which side do you stay?'));
+    const later = new Date(clock.at.getTime() + 3.2 * 3600_000);
+    await bot.sweep(later);
+    expect(await ours(phone)).toHaveLength(1);
+    await setSwitch('sales_bot_follow_ups', 'on');
+    drafts.push(line('Tell me your area, and I will look for you.'));
+    await bot.sweep(later);
+    expect(await ours(phone)).toHaveLength(2);
+    await setSwitch('sales_bot_follow_ups', 'off');
+    await prisma.runtimeSwitch.deleteMany({ where: { key: 'auto_messages' } });
+    (bot as unknown as { switches: { cache: Map<string, unknown> } }).switches.cache.clear();
   });
 
   it('a banned number never gets a word, also when the ban comes in the middle of the chat', async () => {
@@ -476,5 +515,28 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect(body).toMatchObject({ stopsAtUsd: 95, smallModelOnlyFromUsd: 80 });
     expect(body.payAtRegistration.paid).toBeGreaterThanOrEqual(1);
     expect(JSON.stringify(body)).not.toMatch(/Ravi|\+91/);
+  });
+
+  it('the Inyora tile: every number equals its list, the CEO only, and no phone number', async () => {
+    const jwt = app.get(JwtService);
+    const get = (id: string, role: string, path: string) => request(app.getHttpServer()).get(`/sales-bot/${path}`).set('Authorization', `Bearer ${jwt.sign({ sub: id, role, code: 'x', email: null })}`);
+    for (const path of ['tile', 'people']) for (const [id, role] of [[staffIds[1], 'call_agent'], [staffIds[2], 'team_lead']]) await get(id, role, path).expect(403);
+    // Records are saved with the real time; this test's clock is pretend. Two seconds after the link's own time, as in real life.
+    for (const c of await prisma.salesBotChat.findMany({ where: { linkSentAt: { not: null }, conversation: { subjectType: 'job_seeker' } }, include: { conversation: true } })) {
+      await prisma.jobSeeker.updateMany({ where: { id: c.conversation.subjectId! }, data: { createdAt: new Date(c.linkSentAt!.getTime() + 2000) } });
+    }
+    const day = new Date(clock.at.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+    const { body } = await get(staffIds[0], 'ceo', `tile?from=${day}&to=${day}`).expect(200);
+    expect(body.talkedTo).toBeGreaterThan(5);
+    expect(body.lines.payment).toBeGreaterThanOrEqual(1);
+    expect(body.lines.registered).toBeGreaterThanOrEqual(1);
+    expect(body).toMatchObject({ stopsAtUsd: 95, backlog: { canAnswer: expect.any(Number), tooOld: expect.any(Number) }, switches: { mode: 'on' } });
+    for (const [name, count] of Object.entries(body.lines)) {
+      const { body: list } = await get(staffIds[0], 'ceo', `people?from=${day}&to=${day}&line=${name}`).expect(200);
+      expect([name, list.count]).toEqual([name, count]);
+      expect(JSON.stringify(list)).not.toMatch(/\+91\d/);
+    }
+    await get(staffIds[0], 'ceo', 'people?line=everything').expect(400);
+    await get(staffIds[0], 'ceo', 'tile?from=yesterday').expect(400);
   });
 });

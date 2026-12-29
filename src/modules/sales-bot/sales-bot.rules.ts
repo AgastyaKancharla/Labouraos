@@ -11,6 +11,10 @@ export const SALES_BOT_SWITCH = 'sales_bot';
 export const SALES_BOT_ASK_SWITCH = 'sales_bot_ask';
 /** Does it also answer new people who wrote in the last day and are still waiting (owner, 29 Dec 2026)? */
 export const SALES_BOT_WAITING_SWITCH = 'sales_bot_waiting';
+/** Does it write to people who went quiet (owner, 29 Dec 2026: "what is happening with the people who are not responding")? */
+export const SALES_BOT_FOLLOW_UPS_SWITCH = 'sales_bot_follow_ups';
+/** People still waiting can be answered free until 23 hours after their last message (Meta: 24). */
+export const WAITING_WINDOW_MS = 23 * 60 * 60_000;
 /** At most how many people it takes in all. */
 export const SALES_BOT_PEOPLE_SWITCH = 'sales_bot_people';
 /** Written on its messages, so the chat page can tell it from the details bot. */
@@ -322,8 +326,11 @@ export const isTestPhone = (phone: string, env: NodeJS.ProcessEnv = process.env)
 const countFrom = (raw: string | undefined, fallback: number) => (/^\d{1,6}$/.test(raw?.trim() ?? '') ? Number(raw) : fallback);
 /** Switch "on": at most this many people in all. The CEO raises it on the System page (switch sales_bot_people); the server's own number, when set, wins. */
 export const maxPeople = (chosen = '50', env: NodeJS.ProcessEnv = process.env) => countFrom(env[MAX_PEOPLE_ENV], countFrom(chosen, 50));
-/** And at most this many new people on one India day (Meta's limit for a new number). */
-export const newPeoplePerDay = (env: NodeJS.ProcessEnv = process.env) => countFrom(env[NEW_PER_DAY_ENV], 250);
+/**
+ * New people on one India day: no limit of its own (owner, 29 Dec 2026: "Don't set any limit"). It only answers people who wrote to
+ * us, which Meta does not count as conversations we start. The server can still set one (SALES_BOT_NEW_PER_DAY).
+ */
+export const newPeoplePerDay = (env: NodeJS.ProcessEnv = process.env) => countFrom(env[NEW_PER_DAY_ENV], 999_999);
 
 /** The trade of our list this work means, else the person's own words. */
 export const tradeOf = (work: string, trades: readonly string[]) => matchTrade(work, trades)?.trade ?? work;

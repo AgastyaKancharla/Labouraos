@@ -1,4 +1,4 @@
-/* Section 1 of the CEO Home (owner, locked 27 Dec 2026): seven tiles, 4 across on a wide screen, 2 across on a phone. The card is the .stage card. */
+/* Section 1 of the CEO Home (owner, locked 27 Dec 2026): seven tiles and Inyora's (29 Dec 2026), 4 across on a wide screen, 2 across on a phone. The card is the .stage card. */
 .s1-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
 @media (max-width: 760px) { .s1-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
 .s1-tile { cursor: pointer; font-size: 13px; color: var(--text); }
@@ -20,3 +20,13 @@
 .s1-split { display: grid; gap: 3px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; }
 .s1-box { display: grid; gap: 6px; margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .s1-box .ceo-counts { display: block; }
+.s1-tile button.s1-row { display: flex; justify-content: space-between; gap: 6px; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.s1-tile button.s1-row--head { font-weight: 700; }
+.s1-tile button.s1-row--top { margin-top: 4px; }
+.s1-tile button.s1-in { padding-left: 8px; }
+.s1-tile button.s1-good { color: #14633a; }
+.s1-tile button.s1-bad { color: #8a1c14; }
+.s1-tile button.s1-row:hover, .s1-tile button.s1-row:focus-visible, .s1-tile button.s1-row[aria-pressed='true'] { text-decoration: underline; }
+.s1-tile button.s1-big { align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 28px; font-weight: 800; line-height: 1.05; color: inherit; font-variant-numeric: tabular-nums; }
+.s1-people { width: 100%; border-collapse: collapse; font-size: 13px; }
+.s1-people th, .s1-people td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
