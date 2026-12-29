@@ -535,22 +535,6 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['firstName', 'days', 'link'],
     samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
   },
-  // Owner, 29 Dec 2026: the ID check is off for call-centre links, so "your ID is verified" was not true for them. Not approved yet.
-  js_days_started: {
-    name: 'js_days_started',
-    label: 'Job seeker: paid, your 30 days have started (no ID check)',
-    text: 'Hi {{firstName}}, thank you, your payment is received. Your {{days}} days have started and end on {{endDate}}. Our team is looking for a job for you and will call you when one fits. If you have a doubt, reply to this message.',
-    variables: ['firstName', 'days', 'endDate'],
-    samples: { days: '30', endDate: '25 Jan 2027' },
-  },
-  // Owner, 29 Dec 2026: a business that signed heard nothing. Not approved yet.
-  agreement_signed_receipt: {
-    name: 'agreement_signed_receipt',
-    label: 'Business: agreement signed, what happens next',
-    text: 'Hi {{firstName}}, thank you. The Laboura agreement for {{businessName}} ({{code}}) is signed on {{date}}. Next, our team looks for people who fit your vacancy and calls you before any interview. If you did not sign this, reply NO and we will call you.',
-    variables: ['firstName', 'businessName', 'code', 'date'],
-    samples: { code: 'BZ-00042', date: '29 Dec 2026, 11:30 AM' },
-  },
   // ==== end of Builder A section ====
   // ---- "What is done, what is left" after 7 idle minutes (owner, 10 Dec 2026, 21:23) ----
   // One message per stage, once: "we will send a message telling that your basic details are saved,
@@ -569,6 +553,22 @@ export const WHATSAPP_TEMPLATES = {
     text: 'Hi {{firstName}}, your details are saved and your consent is done ({{code}}).\n\n2 steps left to start getting job offers:\n1. Pay {{amount}}\n2. Check your ID\n\nNo job offer in {{days}} days? You get a full refund. Continue here: {{link}} Reply to this message if you need help.',
     variables: ['firstName', 'code', 'amount', 'days', 'link'],
     samples: { amount: 'Rs 499', code: 'JS-00123', days: '30' },
+  },
+  // Owner, 29 Dec 2026: the ID check is off for call-centre links, so "your ID is verified" was not true for them. Not approved yet.
+  js_days_started: {
+    name: 'js_days_started',
+    label: 'Job seeker: paid, your 30 days have started (no ID check)',
+    text: 'Hi {{firstName}}, thank you, your payment is received. Your {{days}} days have started and end on {{endDate}}. Our team is looking for a job for you and will call you when one fits. If you have a doubt, reply to this message.',
+    variables: ['firstName', 'days', 'endDate'],
+    samples: { days: '30', endDate: '25 Jan 2027' },
+  },
+  // Owner, 29 Dec 2026: a business that signed heard nothing. Not approved yet.
+  agreement_signed_receipt: {
+    name: 'agreement_signed_receipt',
+    label: 'Business: agreement signed, what happens next',
+    text: 'Hi {{firstName}}, thank you. The Laboura agreement for {{businessName}} ({{code}}) is signed on {{date}}. Next, our team looks for people who fit your vacancy and calls you before any interview. If you did not sign this, reply NO and we will call you.',
+    variables: ['firstName', 'businessName', 'code', 'date'],
+    samples: { code: 'BZ-00042', date: '29 Dec 2026, 11:30 AM' },
   },
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 

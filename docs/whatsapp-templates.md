@@ -78,10 +78,10 @@ Templates: 74.
 | `guarantee_started` | Utility | en | 3 |
 | `id_check_failed_refund` | Utility | en | 4 |
 | `id_check_reminder` | Utility | en | 3 |
-| `js_days_started` | Utility | en | 3 |
-| `agreement_signed_receipt` | Utility | en | 4 |
 | `js_steps_left_details` | Utility | en | 4 |
 | `js_steps_left_pay` | Utility | en | 5 |
+| `js_days_started` | Utility | en | 3 |
+| `agreement_signed_receipt` | Utility | en | 4 |
 
 ## registration_done
 
@@ -1423,45 +1423,6 @@ Hi {{first_name}}, your Laboura payment is received, but your ID check is not do
 | `{{days}}` | 30 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
 
-## js_days_started
-
-- **Name:** `js_days_started`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Job seeker: paid, your 30 days have started (no ID check)
-
-**Body**
-
-```text
-Hi {{first_name}}, thank you, your payment is received. Your {{days}} days have started and end on {{end_date}}. Our team is looking for a job for you and will call you when one fits. If you have a doubt, reply to this message.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{days}}` | 30 |
-| `{{end_date}}` | 25 Jan 2027 |
-
-## agreement_signed_receipt
-
-- **Name:** `agreement_signed_receipt`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Business: agreement signed, what happens next
-
-**Body**
-
-```text
-Hi {{first_name}}, thank you. The Laboura agreement for {{business_name}} ({{code}}) is signed on {{date}}. Next, our team looks for people who fit your vacancy and calls you before any interview. If you did not sign this, reply NO and we will call you.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{first_name}}` | Ravi |
-| `{{business_name}}` | Sri Ganesh Hotel |
-| `{{code}}` | BZ-00042 |
-| `{{date}}` | 29 Dec 2026, 11:30 AM |
-
 ## js_steps_left_details
 
 - **Name:** `js_steps_left_details`
@@ -1515,3 +1476,42 @@ No job offer in {{days}} days? You get a full refund. Continue here: {{link}} Re
 | `{{amount}}` | Rs 499 |
 | `{{days}}` | 30 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_days_started
+
+- **Name:** `js_days_started`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: paid, your 30 days have started (no ID check)
+
+**Body**
+
+```text
+Hi {{first_name}}, thank you, your payment is received. Your {{days}} days have started and end on {{end_date}}. Our team is looking for a job for you and will call you when one fits. If you have a doubt, reply to this message.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{days}}` | 30 |
+| `{{end_date}}` | 25 Jan 2027 |
+
+## agreement_signed_receipt
+
+- **Name:** `agreement_signed_receipt`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Business: agreement signed, what happens next
+
+**Body**
+
+```text
+Hi {{first_name}}, thank you. The Laboura agreement for {{business_name}} ({{code}}) is signed on {{date}}. Next, our team looks for people who fit your vacancy and calls you before any interview. If you did not sign this, reply NO and we will call you.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{business_name}}` | Sri Ganesh Hotel |
+| `{{code}}` | BZ-00042 |
+| `{{date}}` | 29 Dec 2026, 11:30 AM |
