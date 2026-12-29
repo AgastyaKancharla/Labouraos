@@ -15,7 +15,7 @@ import { useAskCallTeam } from '../../call-agent/CA-CallRequests/api';
 import { JobSeekerPayLinks } from '../PayLinks/JobSeekerPayLinks';
 import { BusinessPayLinks } from '../PayLinks/BusinessPayLinks';
 import { StartWhatsAppButton } from '../../call-agent/_lib/StartWhatsApp';
-import { useCallActions } from '../../call-agent/_lib/useCallActions';
+import { canPlaceCalls, useCallActions } from '../../call-agent/_lib/useCallActions';
 import { signInHelpState } from '../App-SignInHelp/help';
 import { StuckBox } from '../StuckBox';
 import { DeleteProfileButton } from '../../../components/DeleteProfile/DeleteProfile';
@@ -57,7 +57,7 @@ function ButtonRow({ header }: { header: TimelineHeader }) {
   const toast = useToast();
   const { call, placing } = useCallActions();
   const ask = useAskCallTeam();
-  const canCall = portal.screens.some((s) => s.id === 'CA05-OnCall');
+  const canCall = canPlaceCalls(portal);
   const canChat = portal.screens.some((s) => s.id === 'CA18-WhatsApp');
   const canSend = portal.key === 'call-agent' || portal.key === 'ceo';
   const record = header.kind === 'phone' || !header.id ? null : { kind: header.kind, id: header.id };

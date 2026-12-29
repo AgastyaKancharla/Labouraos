@@ -170,8 +170,10 @@ describe('Phase 12 gate end-to-end proof', () => {
       .post('/calls')
       .set('Authorization', `Bearer ${fieldAgentToken}`)
       .send({ subjectType: 'job_seeker', subjectId: jobSeekerId, purpose: 'offer' });
-    expect(beforeConsentMatchingCall.status).toBe(403);
-    expect(beforeConsentMatchingCall.body.message).toContain('call_recording');
+    // Owner, 29 Dec 2026: the call goes, but as the call that explains consent; never as a job call.
+    expect(beforeConsentMatchingCall.status).toBe(201);
+    createdCallIds.push(beforeConsentMatchingCall.body.callRecordId);
+    expect((await prisma.callRecord.findUniqueOrThrow({ where: { id: beforeConsentMatchingCall.body.callRecordId } })).purpose).toBe('consent_explain');
 
     const explanatoryCall = await request(app.getHttpServer())
       .post('/calls')
@@ -392,8 +394,10 @@ describe('Phase 12 gate end-to-end proof', () => {
       .post('/calls')
       .set('Authorization', `Bearer ${fieldAgentToken}`)
       .send({ subjectType: 'job_seeker', subjectId: candidate.id, purpose: 'offer' });
-    expect(matchingCall.status).toBe(403);
-    expect(matchingCall.body.message).toContain('job_matching');
+    // Owner, 29 Dec 2026: he can be called, but the call is never one about jobs.
+    expect(matchingCall.status).toBe(201);
+    createdCallIds.push(matchingCall.body.callRecordId);
+    expect((await prisma.callRecord.findUniqueOrThrow({ where: { id: matchingCall.body.callRecordId } })).purpose).toBe('general');
   }, 120000);
 
   it('has no staff route for granting consent on a job seeker’s behalf', async () => {

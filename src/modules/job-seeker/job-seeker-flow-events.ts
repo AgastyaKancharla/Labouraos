@@ -38,6 +38,12 @@ export interface JobSeekerSelfieSavedEvent {
   now: Date;
 }
 
+/** He gave every required permission on his link (owner, 29 Dec 2026): on a call-centre link that is the whole registration. */
+export interface JobSeekerConsentGivenEvent {
+  jobSeekerId: string;
+  now: Date;
+}
+
 type Listener<T> = (event: T) => Promise<void>;
 
 @Injectable()
@@ -47,6 +53,16 @@ export class JobSeekerFlowEvents {
   private idPassedListener: Listener<JobSeekerIdPassedEvent> | null = null;
   private idFailedListener: Listener<JobSeekerIdFailedEvent> | null = null;
   private selfieListener: Listener<JobSeekerSelfieSavedEvent> | null = null;
+
+  private consentListener: Listener<JobSeekerConsentGivenEvent> | null = null;
+
+  onConsentGiven(run: Listener<JobSeekerConsentGivenEvent>): void {
+    this.consentListener = run;
+  }
+
+  async consentGiven(event: JobSeekerConsentGivenEvent): Promise<void> {
+    await this.run('consentGiven', this.consentListener, event);
+  }
 
   onSelfieSaved(run: Listener<JobSeekerSelfieSavedEvent>): void {
     this.selfieListener = run;

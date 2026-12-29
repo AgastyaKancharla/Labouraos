@@ -284,6 +284,37 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     expect((await jobSeekers.getRegistrationStatus(id)).steps.payment.state).toBe('done');
   });
 
+  it('owner, 29 Dec 2026: "registration done" goes at once on the free link, and after 7 quiet minutes on a payment link; a payer is never told his ID is verified', async () => {
+    const sentTo = (id: string, template: string) => prisma.messageLog.count({ where: { subjectId: id, template, channel: 'whatsapp', status: { notIn: ['failed', 'blocked'] } } });
+    const free = await register();
+    const { token: freeToken } = await withIssuedLinkToken(app, () => sendLink(free, 'registration').expect(201));
+    await giveConsent(freeToken, await open(freeToken));
+    expect(await sentTo(free, 'registration_successful')).toBe(1);
+
+    const later = await register();
+    const { token } = await withIssuedLinkToken(app, () => sendLink(later, 'first_payment').expect(201));
+    await giveConsent(token, await open(token));
+    // The pay page is next: not interrupted.
+    expect(await sentTo(later, 'registration_successful')).toBe(0);
+    // The next noon in India: inside the last day, outside the quiet hours, more than 7 minutes later.
+    const noon = new Date(Date.now() + 10 * 60_000);
+    while (noon.getUTCHours() !== 7) noon.setTime(noon.getTime() + 60 * 60_000);
+    await flow.sendProgressReminders(noon);
+    await flow.sendProgressReminders(noon);
+    expect(await sentTo(later, 'registration_successful')).toBe(1);
+    expect(await sentTo(free, 'registration_successful')).toBe(1);
+
+    const { phone } = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: later }, select: { phone: true } });
+    const chat = await prisma.whatsAppConversation.create({ data: { phone, lastInboundAt: new Date() } });
+    try {
+      await pay(later, new Date());
+      expect(await sentTo(later, 'js_days_started')).toBe(1);
+      expect(await sentTo(later, 'guarantee_started')).toBe(0);
+    } finally {
+      await prisma.whatsAppConversation.delete({ where: { id: chat.id } });
+    }
+  });
+
   it('a standing under-18 stop keeps a payer at "paid, waiting for ID"', async () => {
     const id = await register();
     const { token } = await withIssuedLinkToken(app, () => sendLink(id, 'payment').expect(201));

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { FindList } from '../fields/FindList';
 import { SearchSelect } from '../fields/SearchSelect';
+import { useDismiss } from '../../lib/useDismiss';
 import { suggest, toggled, type FilterGroup } from './suggest';
 import './filter-box.css';
 
@@ -29,19 +30,14 @@ export function FilterBox({
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const [current, setCurrent] = useState('');
+  const root = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!typing) return;
-    const away = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setTyping(false);
-    };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [typing]);
-
   const found = typing ? suggest(groups, search) : [];
+  // Like every drop-down: a press outside, Escape, another one opening or a page change shuts it; the ticks stay.
+  useDismiss(open, () => setOpen(false), root);
+  useDismiss(found.length > 0, () => setTyping(false), box);
   const chips = groups
     .filter((g) => !g.required)
     .flatMap((g) => g.value.map((v) => ({ group: g, value: v, label: g.options.find((o) => o.value === v)?.label ?? v })));
@@ -56,13 +52,9 @@ export function FilterBox({
   };
 
   return (
-    <div className="fb" role="group" aria-label="Filters">
+    <div className="fb" role="group" ref={root} aria-label="Filters">
       <div className="fb-row">
-        <div className="fb-search" ref={box} onKeyDown={(e) => {
-          if (e.key !== 'Escape' || found.length === 0) return;
-          e.preventDefault();
-          setTyping(false);
-        }}>
+        <div className="fb-search" ref={box}>
           <input
             ref={input}
             type="search"

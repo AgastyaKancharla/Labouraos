@@ -2,8 +2,6 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { TWO_PART_FEE_SWITCH } from '../../common/money/two-part-fee';
-import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { normaliseFirstHirePlan } from '../first-hire/first-hire.rules';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
@@ -33,7 +31,7 @@ const distinct = <T>(rows: readonly T[]) => new Set(rows).size;
 
 /**
  * The matchmaker desk's read side (owner, 28 Dec 2026). Counts are always of PEOPLE (or businesses), never of person and
- * vacancy pairs. No phone number and no money total is in any answer; job pay is work detail, not company money.
+ * vacancy pairs. No phone number (but the CEO's own desk has the job seeker's, 29 Dec 2026) and no money total is in any answer; job pay is work detail, not company money.
  */
 @Injectable()
 export class MatchDeskService {
@@ -43,7 +41,6 @@ export class MatchDeskService {
     private readonly pricing: PricingService,
     private readonly clock: ConsentClock,
     private readonly boards: DeskBoardService,
-    private readonly switches: RuntimeSwitchService,
   ) {}
 
   async summary(actor: JwtPayload, from?: string, to?: string) {
@@ -224,9 +221,7 @@ export class MatchDeskService {
         fit: (board.byVacancy.get(v.id) ?? []).length,
         fullMatches: (board.byVacancy.get(v.id) ?? []).filter((p) => p.fit.label === 'full').length,
       })),
-      people: await this.boards.people(board, ids, tradeKey),
-      // The balance link shows on the desk only while the CEO's two-part fee switch is on.
-      twoPartFee: await this.switches.isOn(TWO_PART_FEE_SWITCH),
+      people: await this.boards.people(board, ids, tradeKey, actor.role === 'ceo'),
     };
   }
 
@@ -269,7 +264,7 @@ export class MatchDeskService {
       this.prisma.business.findUniqueOrThrow({ where: { id: b.id }, select: { ownerName: true, address: true, shopNumber: true, street: true, landmark: true, pincode: true, businessType: true, businessTypeOther: true } }),
       this.prisma.matchInterest.findMany({
         where: { vacancyId: { in: vacancyIds }, jobSeeker: (await deskScope(this.prisma, this.reporting, actor)).seeker },
-        include: { jobSeeker: { select: { id: true, code: true, name: true, locality: true, minSalary: true, maxSalary: true, salaryPeriod: true, travelDistanceKm: true, gender: true, trades: { select: { trade: true, yearsExperience: true } }, languages: { select: { language: true, speaks: true } } } } },
+        include: { jobSeeker: { select: { id: true, code: true, name: true, phone: true, locality: true, minSalary: true, maxSalary: true, salaryPeriod: true, travelDistanceKm: true, gender: true, trades: { select: { trade: true, yearsExperience: true } }, languages: { select: { language: true, speaks: true } } } } },
         orderBy: { seekerSaidAt: 'asc' },
       }),
       this.prisma.interview.findMany({
@@ -282,7 +277,7 @@ export class MatchDeskService {
     const [paid, hits, lastCalls] = await Promise.all([this.boards.paid99(interestIds), this.boards.hits(interestIds), this.boards.callStates('job_seeker', interestIds, board.now)]);
     const person = (i: (typeof interests)[number]) => ({
       matchInterestId: i.id,
-      jobSeeker: { id: i.jobSeeker.id, code: i.jobSeeker.code, name: i.jobSeeker.name, area: i.jobSeeker.locality, minSalaryPaise: i.jobSeeker.minSalary, maxSalaryPaise: i.jobSeeker.maxSalary, salaryPeriod: i.jobSeeker.salaryPeriod, paid99: paid.has(i.jobSeekerId), trades: i.jobSeeker.trades.map((t) => t.trade), travelKm: i.jobSeeker.travelDistanceKm, experienceYears: experienceYears(i.jobSeeker.trades), languages: i.jobSeeker.languages.filter((l) => l.speaks).map((l) => l.language), gender: i.jobSeeker.gender },
+      jobSeeker: { id: i.jobSeeker.id, code: i.jobSeeker.code, name: i.jobSeeker.name, ...(actor.role === 'ceo' ? { phone: i.jobSeeker.phone } : {}), area: i.jobSeeker.locality, minSalaryPaise: i.jobSeeker.minSalary, maxSalaryPaise: i.jobSeeker.maxSalary, salaryPeriod: i.jobSeeker.salaryPeriod, paid99: paid.has(i.jobSeekerId), trades: i.jobSeeker.trades.map((t) => t.trade), travelKm: i.jobSeeker.travelDistanceKm, experienceYears: experienceYears(i.jobSeeker.trades), languages: i.jobSeeker.languages.filter((l) => l.speaks).map((l) => l.language), gender: i.jobSeeker.gender },
       hits: hits.get(i.jobSeekerId) ?? null,
       lastCallAt: lastCalls.get(i.jobSeekerId)?.lastAt ?? null,
       lastCallBy: lastCalls.get(i.jobSeekerId)?.by ?? null,

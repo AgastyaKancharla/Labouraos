@@ -25,6 +25,14 @@ export function consentRefusal(err: unknown): string | null {
 }
 
 /**
+ * Who has a Call button: a portal with the on-call page (call agents), and the CEO, who may place calls through the calling
+ * system from anywhere (owner, 29 Dec 2026: "I don't see a button to call"). The server checks the role again.
+ */
+export function canPlaceCalls(portal: { key: string; screens: ReadonlyArray<{ id: string }> }): boolean {
+  return portal.key === 'ceo' || portal.screens.some((s) => s.id === 'CA05-OnCall');
+}
+
+/**
  * Starting calls from any console screen. Every call goes through the
  * calling system (POST /calls rings the agent's phone first, then the
  * person). Owner, 28 Dec 2026: on the call agent console the agent stays on
@@ -37,7 +45,10 @@ export function useCallActions() {
   const toast = useToast();
   const navigate = useNavigate();
   const to = useScreenPath();
-  const callAgent = usePortal().key === 'call-agent';
+  const portal = usePortal();
+  const callAgent = portal.key === 'call-agent';
+  /** The CEO has no on-call page: he stays where he is and the phone bar shows the call. */
+  const hasCallPage = portal.screens.some((s) => s.id === 'CA05-OnCall');
   const qc = useQueryClient();
   const place = usePlaceCall();
   const next = useCallNext();
@@ -49,6 +60,10 @@ export function useCallActions() {
     place.mutate(input, {
       onSuccess: (res) => {
         outcomeGateStore.rememberIntent(null);
+        if (!hasCallPage) {
+          toast.success('Calling. Your own phone in this software rings first.');
+          return;
+        }
         if (callAgent) {
           followCallResult(res.callRecordId);
           const ownForm = back || input.relatedType === 'follow_up_task' || (input.purpose === 'offer' && input.relatedType === 'interview');
@@ -76,7 +91,7 @@ export function useCallActions() {
             return;
           }
           if (callAgent) outcomeGateStore.openBox(owed);
-          else openCall(owed);
+          else if (hasCallPage) openCall(owed);
           return;
         }
         toast.error(consentRefusal(err) ?? (err instanceof ApiError ? err.message : t('ca.call.failed')));

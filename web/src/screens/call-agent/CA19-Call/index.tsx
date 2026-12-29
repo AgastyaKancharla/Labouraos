@@ -90,7 +90,6 @@ export default function CallTab() {
   const ringIds = new Set(ringRows.map((r) => r.id));
   // The paged list also holds people who have waited longer than the 14 days of the history.
   const allRows = [...fromList, ...ringRows, ...missedRows.filter((r) => !ringIds.has(r.id))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const notLoaded = missedPages.data ? Math.max(0, missedPages.data.pages[0]!.total - missedRows.length) : 0;
 
   const fail = (e: unknown) => {
     toast.error(isApiError(e) ? e.message : t('call.dial.failed'));
@@ -228,7 +227,6 @@ export default function CallTab() {
 
         <CallLog
           rows={allRows}
-          notLoaded={notLoaded}
           hasMoreMissed={Boolean(missedPages.hasNextPage)}
           loadingMore={missedPages.isFetchingNextPage}
           onMore={() => void missedPages.fetchNextPage()}

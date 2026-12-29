@@ -1,8 +1,9 @@
 /** The one row of dropdown filters above the table (approved design). Everything filters in the browser over each vacancy's `keys`. */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { homeText as t, type HomeMatchingKey } from '../../../../i18n/homeMatching';
 import type { BusinessRow, Footer, VacancyRow } from './matchingTypes';
 import { FindList } from '../../../../components/fields/FindList';
+import { useDismiss } from '../../../../lib/useDismiss';
 
 export const DIMS = ['status', 'payment', 'openFor', 'seekers', 'area', 'trade', 'need', 'stage', 'agent', 'addedBy'] as const;
 export type Dim = (typeof DIMS)[number];
@@ -157,8 +158,10 @@ function Dropdown({ name, label, on, open, setOpen, className, right, children }
   name: string; label: string; on?: boolean; open: string | null; setOpen: (v: string | null) => void; className?: string; right?: boolean; children: ReactNode;
 }) {
   const isOpen = open === name;
+  const drop = useRef<HTMLDivElement>(null);
+  useDismiss(isOpen, () => setOpen(null), drop);
   return (
-    <div className="hm-drop">
+    <div className="hm-drop" ref={drop}>
       <button type="button" className={`hm-btn ${on ? 'hm-btn--on' : ''} ${className ?? ''}`} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : name)}>
         {label} ▾
       </button>
@@ -173,15 +176,6 @@ function Dropdown({ name, label, on, open, setOpen, className, right, children }
 
 export function VacancyFilters({ rows, filters, onChange }: { rows: BusinessRow[]; filters: Filters; onChange: (f: Filters) => void }) {
   const [open, setOpen] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(null); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
-  }, [open]);
 
   const toggle = (dim: Dim, value: string) => {
     const now = filters.picked[dim];
@@ -231,7 +225,7 @@ export function VacancyFilters({ rows, filters, onChange }: { rows: BusinessRow[
   const total = rows.reduce((n, b) => n + b.vacancies.length, 0);
 
   return (
-    <div ref={root}>
+    <div>
       <div className="hm-bar">
         <input className="hm-search" type="search" aria-label={t('f.search')} placeholder={t('f.search')} value={filters.search} onChange={(e) => onChange({ ...filters, search: e.target.value })} />
         {simple('status')}

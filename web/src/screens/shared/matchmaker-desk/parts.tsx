@@ -7,7 +7,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
 import { StartWhatsAppButton } from '../../call-agent/_lib/StartWhatsApp';
-import { useCallActions } from '../../call-agent/_lib/useCallActions';
+import { canPlaceCalls, useCallActions } from '../../call-agent/_lib/useCallActions';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { useNumberChoice } from '../NumberPicker';
 import { MATCH_PURPOSE, MATCH_RELATED, writePlace } from './match-call';
@@ -21,7 +21,8 @@ export function useDeskRole() {
     role,
     /** A Manager sees words only. */
     showPay: role !== 'manager',
-    canCall: portal.screens.some((s) => s.id === 'CA05-OnCall'),
+    /** Call agents from their console; the CEO through the same calling system (owner, 29 Dec 2026). */
+    canCall: canPlaceCalls(portal),
     canChat: portal.screens.some((s) => s.id === 'CA18-WhatsApp'),
     callAgent: portal.key === 'call-agent',
     senior: role === 'ceo' || role === 'team_lead' || role === 'manager',
@@ -61,7 +62,7 @@ export function Hints({ list }: { list: Badge[] }) {
 
 /**
  * Call from the desk: the SAME call page as everywhere; `match_call` makes its outcome box ask the job questions.
- * Without a `relatedId` it is an ordinary call (interview day, no-show routine): no job questions.
+ * Without a `relatedId`, or placed by the CEO (only an agent answers the job questions), it is an ordinary call (interview day, no-show routine): no job questions.
  */
 export function MatchCallButton({ subjectType, subjectId, relatedId, label, primary = true, place, note = true }: {
   subjectType: 'job_seeker' | 'business';
@@ -73,7 +74,7 @@ export function MatchCallButton({ subjectType, subjectId, relatedId, label, prim
   /** False where the card shows the "No answer" line itself (its button row does not wrap). */
   note?: boolean;
 }) {
-  const { canCall } = useDeskRole();
+  const { canCall, callAgent } = useDeskRole();
   const { call, placing } = useCallActions();
   const number = useNumberChoice(subjectType, subjectId, 'call', canCall);
   if (!canCall) return null;
@@ -86,7 +87,7 @@ export function MatchCallButton({ subjectType, subjectId, relatedId, label, prim
         disabled={placing}
         onClick={() => {
           if (place) writePlace(place);
-          call({ subjectType, subjectId, ...(relatedId ? { purpose: MATCH_PURPOSE, relatedType: MATCH_RELATED, relatedId } : { purpose: 'general' }), ...(number.extraNumberId ? { extraNumberId: number.extraNumberId } : {}) });
+          call({ subjectType, subjectId, ...(relatedId && callAgent ? { purpose: MATCH_PURPOSE, relatedType: MATCH_RELATED, relatedId } : { purpose: 'general' }), ...(number.extraNumberId ? { extraNumberId: number.extraNumberId } : {}) });
         }}
       >
         ☎ {label}
@@ -145,12 +146,15 @@ export function SendBusiness({ businessId, signed, paid499, planKey }: { busines
   );
 }
 
-/** The buttons for one job seeker, in one row: Call, WhatsApp, the fee link (and the balance link once that switch is on). */
-export function SeekerActions({ p, tradeKey, twoPartFee, place }: {
-  p: { id: string; paid99: boolean; call: { calledToday: boolean }; consent?: 'done' | 'not_done' | 'withdrawn' };
+/**
+ * The buttons for one job seeker, in one row: Call, Chat, then what the card adds (Link, Add hit). The registration form and the
+ * fee links are sent from the profile (owner, 29 Dec 2026).
+ */
+export function SeekerActions({ p, tradeKey, place, children }: {
+  p: { id: string; call: { calledToday: boolean }; consent?: 'done' | 'not_done' | 'withdrawn' };
   tradeKey: string;
-  twoPartFee?: boolean;
   place: Parameters<typeof writePlace>[0];
+  children?: React.ReactNode;
 }) {
   const consent = p.consent ?? 'done';
   return (
@@ -158,19 +162,8 @@ export function SeekerActions({ p, tradeKey, twoPartFee, place }: {
       {/* Without consent it is a general call (the server makes it the consent call), so no job questions after it. */}
       {consent !== 'withdrawn' && <MatchCallButton subjectType="job_seeker" subjectId={p.id} relatedId={consent === 'done' ? tradeKey : undefined} label="Call" primary={!p.call.calledToday} place={place} note={false} />}
       <Chat kind="job_seeker" id={p.id} label="💬 Chat" />
-      {consent === 'not_done' && <SendRegistration jobSeekerId={p.id} />}
-      {consent === 'done' && !p.paid99 && <SendFee short jobSeekerId={p.id} />}
-      {consent === 'done' && p.paid99 && twoPartFee && <SendFee short jobSeekerId={p.id} paid99 />}
+      {children}
     </>
-  );
-}
-
-export function SendRegistration({ jobSeekerId }: { jobSeekerId: string }) {
-  return (
-    <span className="md-send" data-testid="send-group">
-      <SendLinkButtons sendText="Send form" memoryKey={`md-registration:${jobSeekerId}`} run={(channel) => api.post('/consent/links', { jobSeekerId, channel, kind: 'registration' })} />
-      <CopyLinkButton quiet text="Copy" copyPath="/consent/links/copy" copyBody={{ jobSeekerId, kind: 'registration' }} />
-    </span>
   );
 }
 

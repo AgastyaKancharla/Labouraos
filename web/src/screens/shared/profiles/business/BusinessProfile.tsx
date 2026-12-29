@@ -1,6 +1,6 @@
 import { NoAnswerNote } from '../../../../phone/NoAnswerNote';
 import '../kit/profile.css';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../../auth/AuthProvider';
 import { Button } from '../../../../components/Button';
@@ -28,6 +28,7 @@ import { LinksSection } from './LinksSection';
 import { TopCard } from './TopCard';
 import { Placed, Vacancies } from './Vacancies';
 import { doNowText } from './words';
+import { useDismiss } from '../../../../lib/useDismiss';
 
 /** What a call agent's own list adds to the page (CA04). */
 export interface BusinessAgentContext {
@@ -142,6 +143,8 @@ function Body({ profile: p, agent }: { profile: Profile; agent?: BusinessAgentCo
 /** The ⋯ menu. Its buttons stay mounted while it is shut, so an open dialog is never lost. */
 function Menu({ profile: p, role }: { profile: Profile; role: 'ceo' | 'call_agent' }) {
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), menu);
   const portal = usePortal();
   const to = useScreenPath();
   const toast = useToast();
@@ -162,7 +165,7 @@ function Menu({ profile: p, role }: { profile: Profile; role: 'ceo' | 'call_agen
     }
   };
   return (
-    <div className="menu">
+    <div className="menu" ref={menu}>
       <button type="button" className="b" aria-label="More actions" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}>⋯</button>
       <div className="menu-list" hidden={!open} style={open ? undefined : { display: 'none' }}>
         {ceo && <AssignButton kind="business" id={h.id} name={h.name} label="Assign account agent" />}

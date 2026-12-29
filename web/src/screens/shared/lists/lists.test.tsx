@@ -228,3 +228,37 @@ describe('Job Seekers and Businesses lists (28 Dec)', () => {
     expect(screen.getByTestId('navigated-away')).toBeInTheDocument();
   });
 });
+
+describe('Job Seekers filters shut like a drop-down (owner, 29 Dec)', () => {
+  const open = async () => {
+    mock(true);
+    show(<CeoJobSeekers />, 'ceo', '/ceo/job-seekers');
+    await screen.findByTestId('row-JS-00101');
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Trade' }));
+    return () => screen.queryByRole('group', { name: 'Trade' });
+  };
+
+  it('a press outside shuts it, a tick inside does not, and the tick stays', async () => {
+    const panel = await open();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Cook/ }));
+    expect(panel()).toBeInTheDocument();
+    await userEvent.click(document.body);
+    expect(panel()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove Trade: Cook' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+    expect(screen.getByRole('checkbox', { name: /Cook/ })).toBeChecked();
+  });
+
+  it('Escape shuts it', async () => {
+    const panel = await open();
+    await userEvent.keyboard('{Escape}');
+    expect(panel()).toBeNull();
+  });
+
+  it('opening another drop-down shuts it', async () => {
+    const panel = await open();
+    await userEvent.click(screen.getByText(/Download/));
+    expect(panel()).toBeNull();
+  });
+});

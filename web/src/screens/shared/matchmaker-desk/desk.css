@@ -123,3 +123,11 @@
 .md.md .md-foot button { padding-left: 5px; padding-right: 5px; }
 /* A long list of fits scrolls inside the card. */
 @media (min-width: 901px) { .md .md-fits { max-height: 420px; overflow-y: auto; } }
+/* Owner, 29 Dec 2026: calm cards. Only what needs action is red; a full match is the only green; the rest is plain. */
+.md .md-card .md-badges .md-g, .md .md-card .md-badges .md-a, .md .md-card .md-badges .md-bl, .md .md-fits .md-a { background: var(--panel-2); color: var(--text-soft); }
+.md .md-fits .md-t-g, .md .md-fits .md-t-a, .md .md-fits .md-t-r { color: var(--text-soft); }
+.md .md-body .md-hints { background: var(--panel-2); }
+.md-fold { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+/* Call and Chat are the big ones: they share the row and are easy to press with a thumb. */
+.md.md .md-foot > .btn, .md.md .md-foot > .btn2 { flex: 1 1 auto; justify-content: center; height: auto; min-height: 40px; padding: 8px 10px; font-size: 12.5px; }
+.md .md-foot { gap: 6px; }

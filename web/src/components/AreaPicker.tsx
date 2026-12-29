@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import './area-picker.css';
 import { FILTER_SEARCHABLE_FROM } from './fields/TextField';
 import { api } from '../lib/api/client';
+import { useDismiss } from '../lib/useDismiss';
 
 /**
  * Owner, 21 Dec 2026: "filter with areas what we have registered". One picker for every job seeker and business list:
@@ -66,19 +67,7 @@ export function AreaPicker({
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
 
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), root);
 
   // A ticked area that has no one left in this view stays on the list, so it can be unticked.
   const known = new Map((areas ?? []).map((a) => [a.name.toLowerCase(), a]));

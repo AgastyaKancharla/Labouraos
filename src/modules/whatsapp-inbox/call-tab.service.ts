@@ -21,7 +21,7 @@ import { FINAL_CALL_STATUSES } from '../call/call-status';
 import { nextRetryAt } from '../call/call-retry-time';
 
 /** Dialled/received calls kept in the list (last 14 days); the filter chips say "80+" when this is reached. */
-export const RECENT_CALLS_CAP = 80;
+export const RECENT_CALLS_CAP = 200;
 /** People per page of missed calls. */
 export const MISSED_PAGE = 50;
 /** Missed rings read for the Call page's per-person history. */
@@ -177,6 +177,12 @@ export class CallTabService {
       pick('referral', 'referral'),
     ]);
     const lookup: Record<string, Map<string, { name: string; code: string; phone: string | null }>> = { job_seeker: seekers, business: businesses, referral: partners };
+    // The same number is looked up once, however often it was called.
+    const people = new Map<string, ReturnType<LeadCallService['personOnNumber']>>();
+    const personOn = (number: string) => {
+      if (!people.has(number)) people.set(number, this.leadCalls.personOnNumber(number));
+      return people.get(number)!;
+    };
     const calls = await Promise.all(rows.map(async (r) => {
       const who = r.subjectType && r.subjectId ? lookup[r.subjectType]?.get(r.subjectId) ?? null : null;
       const inbound = r.direction === 'inbound';
@@ -194,7 +200,7 @@ export class CallTabService {
       let found: Awaited<ReturnType<LeadCallService['personOnNumber']>> = null;
       if (noRecord && r.dialledPhoneEncrypted) {
         try {
-          found = keptNumber ? await this.leadCalls.personOnNumber(keptNumber) : null;
+          found = keptNumber ? await personOn(keptNumber) : null;
         } catch {
           found = null;
         }

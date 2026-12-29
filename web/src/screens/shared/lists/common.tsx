@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../../../components/Toast';
 import { api, apiBlob, buildUrl } from '../../../lib/api/client';
@@ -10,6 +10,7 @@ import { usePortal } from '../../../portals/PortalContext';
 import { useAuth } from '../../../auth/AuthProvider';
 import { escapeHtml, htmlTable, printDocument } from '../../ceo/_kit/kit';
 import './lists.css';
+import { useDismiss } from '../../../lib/useDismiss';
 
 /** Who is looking. Rupee figures are drawn for the CEO only; downloads for the CEO (and a Manager, without money). */
 export function useViewer() {
@@ -74,6 +75,21 @@ export function DateChips({ value, onChange, note }: { value: Range; onChange: (
       <span className="s">{note}</span>
     </div>
   );
+}
+
+/** The open state of a `<details className="flt">` drop-down, shut like every other one (useDismiss). */
+function useDropDetails() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDetailsElement>(null);
+  useDismiss(open, (reason) => {
+    setOpen(false);
+    if (reason === 'escape') ref.current?.querySelector('summary')?.focus();
+  }, ref);
+  const toggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setOpen((v) => !v);
+  };
+  return { details: { ref, open }, summary: { onClick: toggle } };
 }
 
 export function Tile({ title, big, sub, children, check, testId }: { title: string; big: ReactNode; sub: string; children: ReactNode; check: string; testId: string }) {
@@ -171,9 +187,10 @@ export function useDownload(path: string) {
 /** Excel (the server's file, everything or only what the filters show) and a PDF of the rows on screen. */
 export function DownloadMenu({ path, name, all, filtered, pdf }: { path: string; name: string; all: Record<string, string | undefined>; filtered: Record<string, string | undefined>; pdf: () => { title: string; headers: string[]; rows: (string | number)[][] } }) {
   const { busy, run } = useDownload(path);
+  const drop = useDropDetails();
   return (
-    <details className="flt dl">
-      <summary>⬇ Download ▾</summary>
+    <details className="flt dl" {...drop.details}>
+      <summary {...drop.summary}>⬇ Download ▾</summary>
       <div className="dd">
         <button type="button" disabled={busy} onClick={() => void run({ ...all, what: 'all' }, `${name}.csv`)}>
           Excel · everything

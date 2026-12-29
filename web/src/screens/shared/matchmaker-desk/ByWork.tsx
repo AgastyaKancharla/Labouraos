@@ -8,13 +8,13 @@ import { formatDayMonthIST } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useByWork, useWorkPeople } from './api';
 import { bestMatchOrder, businessBadges, jobName, personBadges, resultLine, vacancyPay } from './fit';
-import { FitLines, PersonDetails, Trades, useWorkWords } from './details';
+import { JobsFold, PersonDetails, Trades, useWorkWords } from './details';
 import { NoAnswerNote } from '../../../phone/NoAnswerNote';
 import { ManualLinkButton } from '../manual-link/ManualLink';
 import { filterPeople, matchesText, type Filters } from './filters';
 import { FindBox } from './FindBox';
 import { readPlace, writePlace } from './match-call';
-import { Badges, Hints, ProfileLink, SeekerActions, Toggle, useDeskRole, useRecordLinks } from './parts';
+import { Badges, ProfileLink, SeekerActions, Toggle, useDeskRole, useRecordLinks } from './parts';
 import type { DeskPerson, WorkPeople, WorkVacancyInfo } from './types';
 
 /** Tab 1: job seekers are called by WORK, so each person is called once and hears every job that fits. */
@@ -88,7 +88,7 @@ function Work({ data, filters, refundBusinessIds, refundDays, onSearch }: { onSe
       <div className="md-people">
         {ordered.map((p) => (
           <div key={p.id} ref={(el) => { if (el) cards.current.set(p.id, el); else cards.current.delete(p.id); }}>
-            <PersonCard p={p} vacancies={data.vacancies} tradeKey={data.tradeKey} twoPartFee={data.twoPartFee} refundDaysLeft={refundDays.get(p.id)} next={p.id === nextId} />
+            <PersonCard p={p} vacancies={data.vacancies} tradeKey={data.tradeKey} refundDaysLeft={refundDays.get(p.id)} next={p.id === nextId} />
           </div>
         ))}
       </div>
@@ -115,7 +115,7 @@ export function VacancyBox({ v }: { v: WorkVacancyInfo }) {
   );
 }
 
-export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft, next }: { p: DeskPerson; vacancies: WorkVacancyInfo[]; tradeKey: string; twoPartFee?: boolean; refundDaysLeft?: number; next?: boolean }) {
+export function PersonCard({ p, vacancies, tradeKey, refundDaysLeft, next }: { p: DeskPerson; vacancies: WorkVacancyInfo[]; tradeKey: string; refundDaysLeft?: number; next?: boolean }) {
   const now = useNow();
   const { showPay, canCall } = useDeskRole();
   const links = useRecordLinks();
@@ -131,17 +131,15 @@ export function PersonCard({ p, vacancies, tradeKey, twoPartFee, refundDaysLeft,
       </PersonDetails>
       <Badges list={badges} />
       {line && <p className="md-result" data-testid="result-line">{line}</p>}
-      <FitLines fits={p.fits} travelKm={p.travelKm} />
-      <Hints list={badges} />
-      <div className="md-actions">
-        <ManualLinkButton jobSeeker={{ id: p.id, label: p.name }} />
-        <Toggle label="Add hit"><ManualHitButton jobSeekerId={p.id} code={p.code} /></Toggle>
-      </div>
+      <JobsFold fits={p.fits} travelKm={p.travelKm} hints={badges} />
       {canCall || <span className="sub">Calls are made from the call agent console.</span>}
       </div>
       <NoAnswerNote subjectId={p.id} />
       <div className="md-actions md-foot">
-        <SeekerActions p={p} tradeKey={tradeKey} twoPartFee={twoPartFee} place={{ tab: 'work', tradeKey, calledId: p.id }} />
+        <SeekerActions p={p} tradeKey={tradeKey} place={{ tab: 'work', tradeKey, calledId: p.id }}>
+          <ManualLinkButton jobSeeker={{ id: p.id, label: p.name }} />
+          <Toggle label="Add hit"><ManualHitButton jobSeekerId={p.id} code={p.code} /></Toggle>
+        </SeekerActions>
       </div>
     </article>
   );
