@@ -144,8 +144,8 @@ Exact question wording in App Store Connect: UNVERIFIED.
 > • Join free. Say what work you do, where you live, and the shift and pay you want.
 > • Look at jobs that suit you and tap Interested. This is free.
 > • When a business is interested too, it offers interview times and you pick one.
-> • You pay ₹499 once, GST included, only when an interview is waiting for you. It covers up to 3 interviews.
-> • If you go to your interviews and no business selects you within 30 days of paying, you can ask for your ₹499 back.
+> • You pay ₹499 once, only when an interview is waiting for you. It covers up to 3 interviews.
+> • If you go to your interviews and no business selects you within 30 days, you can ask for your ₹499 back. The 30 days start when your payment and your ID check are both done. The full rules are in the app.
 > • The business decides whom to hire. Laboura does not promise a job.
 >
 > LOOKING FOR STAFF
@@ -168,7 +168,7 @@ Exact question wording in App Store Connect: UNVERIFIED.
 > For adults aged 18 and over. The app works in English, Hindi, Kannada, Telugu, Tamil and Malayalam.
 > LABOURA PRIVATE LIMITED, Bengaluru · hello@laboura.com
 
-Before publishing check that ₹499, 15%, 30 days and 3 interviews match CEO → Pricing on the live server (UNVERIFIED here). LAWYER: the refund line.
+Checked against the live prices on 29 Dec 2026: ₹499, 15%, 30 days and 3 interviews match. LAWYER: the refund line.
 
 **What's new (first version):** `First release.`
 
