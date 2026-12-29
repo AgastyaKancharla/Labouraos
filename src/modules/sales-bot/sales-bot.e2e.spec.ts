@@ -67,11 +67,11 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   const chatRow = async (phone: string) => prisma.whatsAppConversation.findUniqueOrThrow({ where: { phone }, include: { salesBotChat: true, messages: { orderBy: { createdAt: 'asc' } } } });
   const ours = async (phone: string) => (await chatRow(phone)).messages.filter((m) => m.direction === 'out').map((m) => m.body ?? '');
 
-  async function receive(phone: string, text: string, media?: 'audio') {
+  async function receive(phone: string, text: string, media?: 'audio' | 'image') {
     clock.at = new Date(clock.at.getTime() + 1000);
     const from = phone.slice(1);
     const base = { from, id: `wamid.SB.${stamp}.${(wamid += 1)}`, timestamp: String(Math.floor(clock.at.getTime() / 1000)) };
-    const message = media ? { ...base, type: 'audio', audio: { id: `m${wamid}`, mime_type: 'audio/ogg', voice: true } } : { ...base, type: 'text', text: { body: text } };
+    const message = media === 'image' ? { ...base, type: 'image', image: { id: `m${wamid}`, mime_type: 'image/jpeg' } } : media ? { ...base, type: 'audio', audio: { id: `m${wamid}`, mime_type: 'audio/ogg', voice: true } } : { ...base, type: 'text', text: { body: text } };
     const raw = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: 'W', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '918000000000', phone_number_id: '1' }, contacts: [{ profile: { name: 'Sender' }, wa_id: from }], messages: [message] } }] }] });
     const sig = `sha256=${createHmac('sha256', APP_SECRET).update(raw).digest('hex')}`;
     await request(app.getHttpServer()).post('/whatsapp/webhook').set('Content-Type', 'application/json').set('X-Hub-Signature-256', sig).send(raw).expect(200);
@@ -115,7 +115,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
 
   afterAll(async () => {
     global.fetch = realFetch;
-    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_ask', 'sales_bot_waiting', 'sales_bot_people'] } } });
+    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_ask', 'sales_bot_waiting', 'sales_bot_follow_ups', 'sales_bot_people', 'auto_messages'] } } });
     await prisma.salesBotCall.deleteMany({});
     await prisma.whatsAppConversation.deleteMany({ where: { phone: { in: phones } } });
     for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
@@ -278,6 +278,45 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect(await ours(phone)).toHaveLength(3);
   });
 
+  it('a photo after the payment link goes to the team at once; one who gave consent and has not paid is answered again', async () => {
+    const phone = newPhone();
+    await says(phone, 'driver job, charges?', line(TERMS, { needsCare: true, details: RAVI }));
+    await giveToAgent(phone);
+    await says(phone, 'ok send', line('Coming now.', { action: 'send_link', details: RAVI }));
+    const before = asked.length;
+    await receive(phone, '', 'image');
+    clock.at = new Date(clock.at.getTime() + 10_000);
+    await bot.runDue(clock.at);
+    expect(asked).toHaveLength(before);
+    const row = await chatRow(phone);
+    expect(row.salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'says_paid' });
+    expect(row.waitingSince).not.toBeNull();
+
+    // The same person as if an agent had made the record and the consent was done, with no bot chat yet.
+    await prisma.salesBotChat.delete({ where: { conversationId: row.id } });
+    await prisma.jobSeeker.update({ where: { id: row.subjectId! }, data: { status: 'consented' } });
+    await says(phone, 'when will I get the job?', line('We start looking as soon as you register.'));
+    expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+  });
+
+  it('people who went quiet: nothing while both switches are off, one reminder with its own switch on', async () => {
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    await setSwitch('auto_messages', 'off');
+    await setSwitch('sales_bot_follow_ups', 'off');
+    const phone = newPhone();
+    await says(phone, 'driver job', line('Which side do you stay?'));
+    const later = new Date(clock.at.getTime() + 3.2 * 3600_000);
+    await bot.sweep(later);
+    expect(await ours(phone)).toHaveLength(1);
+    await setSwitch('sales_bot_follow_ups', 'on');
+    drafts.push(line('Tell me your area, and I will look for you.'));
+    await bot.sweep(later);
+    expect(await ours(phone)).toHaveLength(2);
+    await setSwitch('sales_bot_follow_ups', 'off');
+    await prisma.runtimeSwitch.deleteMany({ where: { key: 'auto_messages' } });
+    (bot as unknown as { switches: { cache: Map<string, unknown> } }).switches.cache.clear();
+  });
+
   it('a banned number never gets a word, also when the ban comes in the middle of the chat', async () => {
     const ban = (phone: string) => prisma.permanentBan.create({ data: { subjectType: 'job_seeker', subjectId: `gone-${phone}`, category: 'fraud', reason: 'test', phoneHash: phoneHash(phone), bannedByStaffId: staffIds[0], bannedAt: clock.at } });
     const known = newPhone();
@@ -366,14 +405,59 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await prisma.jobSeeker.deleteMany({ where: { id: { in: made.map((m) => m.id) } } });
   });
 
-  it('the AI company is down: tried again after 2 minutes, then the team takes it', async () => {
-    const phone = newPhone();
+  it('the AI company is down: tried again for half an hour, then the team has it and the person got no empty message', async () => {
+    const [phone, lucky] = [newPhone(), newPhone()];
     await says(phone, 'driver job', 'down');
-    expect(await ours(phone)).toHaveLength(0);
-    drafts.push('down');
+    await says(lucky, 'cook job', 'down');
+    expect([...(await ours(phone)), ...(await ours(lucky))]).toHaveLength(0);
+    // It works again at the second try: the answer goes as if nothing had happened.
+    await prisma.salesBotChat.updateMany({ where: { conversation: { phone } }, data: { dueAt: new Date(clock.at.getTime() + 125_000) } });
+    drafts.push(line('Cook, okay. Which side do you stay?'));
     clock.at = new Date(clock.at.getTime() + 121_000);
     await bot.runDue(clock.at);
-    expect((await ours(phone))[0]).toContain('Our team will take this from here');
+    expect(await ours(lucky)).toEqual(['Cook, okay. Which side do you stay?']);
+    for (const minutes of [3, 5, 9, 17]) {
+      clock.at = new Date(clock.at.getTime() + minutes * 60_000);
+      await bot.runDue(clock.at);
+    }
+    expect(await ours(phone)).toHaveLength(0);
+    const row = await chatRow(phone);
+    expect(row.salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'unsure' });
+    expect(row.waitingSince).not.toBeNull();
+  });
+
+  it('waiting people: never a second message, none to one who said stop, who is too young or who is registered by now; none while the AI company is down', async () => {
+    await prisma.whatsAppConversation.updateMany({ data: { waitingSince: null } });
+    await setSwitch('sales_bot', 'off');
+    const [answered, stop, young, joined] = [newPhone(), newPhone(), newPhone(), newPhone()];
+    for (const p of [answered, young, joined]) await receive(p, 'need a job');
+    await receive(stop, 'Hi');
+    await receive(stop, 'Stop');
+    await setSwitch('sales_bot', 'on');
+    await setSwitch('sales_bot_waiting', 'on');
+    await prisma.whatsAppConversation.update({ where: { phone: young }, data: { botStep: 'under_age' } });
+    const seeker = await prisma.jobSeeker.create({ data: { code: `JS-SB${stamp}`, name: 'Joined Already', phone: joined, minSalary: 1_500_000, maxSalary: 1_500_000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '18:00' } });
+    await prisma.whatsAppConversation.update({ where: { phone: joined }, data: { subjectType: null, subjectId: null } });
+    const before = Object.fromEntries(await Promise.all([answered, stop, young, joined].map(async (p) => [p, (await ours(p)).length])));
+    clock.at = new Date(clock.at.getTime() + 10 * 60_000);
+
+    // Down for many: nobody new is begun with.
+    const broken = Array.from({ length: 5 }, () => newPhone());
+    for (const phone of broken) await prisma.whatsAppConversation.create({ data: { phone, salesBotChat: { create: { failures: 1 } } } });
+    expect(await bot.answerWaiting(clock.at)).toBe(0);
+    await prisma.salesBotChat.updateMany({ where: { conversation: { phone: { in: broken } } }, data: { status: 'finished' } });
+
+    // One of them wrote again and got the answer while the list was being worked through.
+    const { id } = await prisma.salesBotChat.create({ data: { conversationId: (await chatRow(answered)).id, lastBotAt: clock.at } });
+    expect(await bot.answer(id, clock.at, 'waiting')).toBe(false);
+    await bot.answerWaiting(clock.at);
+    for (const p of [answered, stop, young, joined]) expect([p, (await ours(p)).length]).toEqual([p, before[p]]);
+    expect((await chatRow(stop)).salesBotChat?.status).toBe('stopped');
+    expect((await chatRow(young)).salesBotChat).toBeNull();
+    expect((await chatRow(joined)).salesBotChat).toBeNull();
+    expect(asked).toHaveLength(0);
+    await prisma.jobSeeker.delete({ where: { id: seeker.id } });
+    await setSwitch('sales_bot_waiting', 'off');
   });
 
   it('the money limits: small model from $80, nothing after $95', async () => {
@@ -390,6 +474,39 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await says(late, 'driver job');
     expect((await chatRow(late)).salesBotChat).toBeNull();
     await prisma.salesBotCall.deleteMany({ where: { model: 'pretend' } });
+  });
+
+  it('the waiting people are answered five at the same time, each with their own answer', async () => {
+    await prisma.whatsAppConversation.updateMany({ data: { waitingSince: null } });
+    await setSwitch('sales_bot', 'off');
+    const waiting = Array.from({ length: 12 }, () => newPhone());
+    for (const p of waiting) await receive(p, `job for ${p.slice(-2)}`);
+    await setSwitch('sales_bot', 'on');
+    await setSwitch('sales_bot_waiting', 'on');
+    const [normal, earlier] = [global.fetch, clock.at];
+    // 2 AM in India: day and night.
+    const at = new Date(earlier);
+    while (at.getUTCHours() !== 20) at.setTime(at.getTime() + 3600_000);
+    clock.at = at;
+    let [running, most] = [0, 0];
+    global.fetch = (async (url: unknown, init?: { body?: string }) => {
+      if (!String(url).includes('api.anthropic.com')) return normal(url as string, init as RequestInit);
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      running -= 1;
+      const theirs = (JSON.parse(init?.body ?? '{}') as Asked).messages[0].content.match(/job for (\d\d)/)?.[1];
+      return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(line(`Sorry for the wait, number ${theirs}.`)) }], usage }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      expect(await bot.answerWaiting(at)).toBe(12);
+    } finally {
+      global.fetch = normal;
+      clock.at = earlier;
+      await setSwitch('sales_bot_waiting', 'off');
+    }
+    expect(most).toBe(5);
+    for (const p of waiting) expect((await ours(p)).at(-1)).toBe(`Sorry for the wait, number ${p.slice(-2)}.`);
   });
 
   it('at most the allowed number of people in all', async () => {
@@ -432,9 +549,6 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     const at = new Date(from.getTime() + 10 * 60_000);
     expect(await bot.answerWaiting(at)).toBe(0);
     await setSwitch('sales_bot_waiting', 'on');
-    const night = new Date(at);
-    while (night.getUTCHours() !== 17) night.setTime(night.getTime() + 3600_000);
-    expect(await bot.answerWaiting(night)).toBe(0);
 
     const already = (await ours(waits)).length;
     drafts.push(line('Sorry for the wait. Office work, okay. Which side do you stay?'));
@@ -476,5 +590,28 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect(body).toMatchObject({ stopsAtUsd: 95, smallModelOnlyFromUsd: 80 });
     expect(body.payAtRegistration.paid).toBeGreaterThanOrEqual(1);
     expect(JSON.stringify(body)).not.toMatch(/Ravi|\+91/);
+  });
+
+  it('the Inyora tile: every number equals its list, the CEO only, and no phone number', async () => {
+    const jwt = app.get(JwtService);
+    const get = (id: string, role: string, path: string) => request(app.getHttpServer()).get(`/sales-bot/${path}`).set('Authorization', `Bearer ${jwt.sign({ sub: id, role, code: 'x', email: null })}`);
+    for (const path of ['tile', 'people']) for (const [id, role] of [[staffIds[1], 'call_agent'], [staffIds[2], 'team_lead']]) await get(id, role, path).expect(403);
+    // Records are saved with the real time; this test's clock is pretend. Two seconds after the link's own time, as in real life.
+    for (const c of await prisma.salesBotChat.findMany({ where: { linkSentAt: { not: null }, conversation: { subjectType: 'job_seeker' } }, include: { conversation: true } })) {
+      await prisma.jobSeeker.updateMany({ where: { id: c.conversation.subjectId! }, data: { createdAt: new Date(c.linkSentAt!.getTime() + 2000) } });
+    }
+    const day = new Date(clock.at.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+    const { body } = await get(staffIds[0], 'ceo', `tile?from=${day}&to=${day}`).expect(200);
+    expect(body.talkedTo).toBeGreaterThan(5);
+    expect(body.lines.payment).toBeGreaterThanOrEqual(1);
+    expect(body.lines.registered).toBeGreaterThanOrEqual(1);
+    expect(body).toMatchObject({ stopsAtUsd: 95, backlog: { canAnswer: expect.any(Number), tooOld: expect.any(Number) }, switches: { mode: 'on' } });
+    for (const [name, count] of Object.entries(body.lines)) {
+      const { body: list } = await get(staffIds[0], 'ceo', `people?from=${day}&to=${day}&line=${name}`).expect(200);
+      expect([name, list.count]).toEqual([name, count]);
+      expect(JSON.stringify(list)).not.toMatch(/\+91\d/);
+    }
+    await get(staffIds[0], 'ceo', 'people?line=everything').expect(400);
+    await get(staffIds[0], 'ceo', 'tile?from=yesterday').expect(400);
   });
 });

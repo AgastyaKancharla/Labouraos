@@ -72,7 +72,7 @@ describe('Home section 1: the seven tiles, word for word', () => {
     renderEight();
     await tile('leads');
     const ids = Array.from(screen.getByTestId('h8-grid').children).map((c) => c.getAttribute('data-testid'));
-    expect(ids).toEqual(['h8-leads-box', 'h8-job-seekers-box', 'h8-businesses-box', 'h8-money-box', 'h8-chats-box', 'h8-calls-box', 'h8-staff-box']);
+    expect(ids).toEqual(['h8-leads-box', 'h8-job-seekers-box', 'h8-businesses-box', 'h8-money-box', 'h8-chats-box', 'h8-calls-box', 'h8-staff-box', 'h8-inyora-box']);
     const text = screen.getByTestId('h8-grid').textContent ?? '';
     for (const gone of ['Job seekers who paid', 'Not paid yet', 'Businesses with a confirmed vacancy', 'Businesses that got a worker', 'Calls we made', 'Calls to us', 'Missed calls waiting', 'Registered 250', 'Meeting', 'Selected', 'Tap for the full picture', 'Called back (tried)']) {
       expect(text).not.toContain(gone);

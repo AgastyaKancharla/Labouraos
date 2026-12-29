@@ -29,7 +29,7 @@ import { previewOf } from '../whatsapp-inbox/whatsapp-inbox-view';
 import { ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
 import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, fixedLanguage, linkMessage, personSheet, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
-  AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply,
+  AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
   isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf,
 } from './sales-bot.rules';
 
@@ -49,11 +49,23 @@ const HISTORY = 24;
 const MAX_LINKS = 3;
 /** Office people who wrote in the chat this recently keep it: the bot does not start in the middle of their talk. */
 const STAFF_TALK_MS = DAY;
-/** People already waiting: written at least this long ago, at least an hour of the 24 left, and this many per 2 minutes. */
+/** People already waiting: written at least this long ago, inside WAITING_WINDOW_MS, this many per 2 minutes and this many at the same time. */
 const WAITING_FROM_MS = 5 * 60_000;
-const WAITING_MARGIN_MS = 60 * 60_000;
-const WAITING_PER_SWEEP = 10;
-const WAITING_LOOK = 100;
+const WAITING_PER_SWEEP = 50;
+const WAITING_AT_ONCE = 5;
+/** The same 2-minute job has other work after this one: no new person is begun after this long. */
+const WAITING_FOR_MS = 50_000;
+/** Read this many at a time, further back while people are skipped (our staff called them), so nobody at the end is forgotten. */
+const WAITING_LOOK = 200;
+/** An answer that did not go is tried this often before the team gets the chat. */
+const TRIES = 4;
+/** This many people are without a first answer because the AI company does not answer: no new ones until it does. */
+const TROUBLE = 5;
+/** Quiet people: at the same time, and no new one is begun after this long. */
+const FOLLOW_UPS_AT_ONCE = 5;
+const FOLLOW_UPS_FOR_MS = 40_000;
+/** Where the details bot ended for good: too young, or a call was promised. The team's, never the sales bot's to open again. */
+const NOT_OURS_TO_OPEN = ['under_age', 'call_me'];
 
 const REASON_WORDS: Record<HandoverReason, string> = {
   asked_for_person: 'wants to talk to a person',
@@ -201,7 +213,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     if (!conversation.subjectId) return true;
     if (conversation.subjectType === 'job_seeker') {
       const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: conversation.subjectId }, select: { status: true, paymentReceivedAt: true, anonymisedAt: true } });
-      return Boolean(seeker) && !seeker!.paymentReceivedAt && !seeker!.anonymisedAt && ['lead', 'pending_activation'].includes(seeker!.status);
+      return Boolean(seeker) && !seeker!.paymentReceivedAt && !seeker!.anonymisedAt && ['lead', 'consented', 'pending_activation'].includes(seeker!.status);
     }
     if (conversation.subjectType === 'business') {
       const business = await this.prisma.business.findUnique({ where: { id: conversation.subjectId }, select: { firstHirePaidAt: true, anonymisedAt: true, _count: { select: { placements: true } } } });
@@ -232,39 +244,69 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   }
 
   /**
-   * Owner, 29 Dec 2026: new people who wrote in the last day and still wait for us are answered too, newest first, a few every
-   * 2 minutes. Only inside Meta's free 24 hours, 9 AM to 9 PM, and never where our staff wrote or called in the last day.
+   * Owner, 29 Dec 2026: new people who wrote in the last day and still wait for us are answered too, newest first, five at
+   * the same time ("why one by one?", 29 Dec) and at most 50 every 2 minutes. Only inside Meta's free 24 hours, day and night, and never where our staff wrote or called in the last day.
    */
   async answerWaiting(now: Date): Promise<number> {
-    if (inQuietHours(now) || (await this.switches.value(SALES_BOT_SWITCH)) !== 'on' || !(await this.switches.isOn(SALES_BOT_WAITING_SWITCH))) return 0;
+    // Day and night (owner, 29 Dec 2026: "It should work 24/7"): they wrote to us, and their free 24 hours run out while they sleep.
+    if ((await this.switches.value(SALES_BOT_SWITCH)) !== 'on' || !(await this.switches.isOn(SALES_BOT_WAITING_SWITCH))) return 0;
     const people = await this.prisma.salesBotChat.count({ where: { test: false } });
     if (people >= maxPeople(await this.switches.value(SALES_BOT_PEOPLE_SWITCH)) || !(await this.brain.mayAnswer())) return 0;
-    const rows = await this.prisma.whatsAppConversation.findMany({
-      where: {
-        status: 'open', subjectId: null, salesBotChat: null, waitingSince: { not: null },
-        // A message of the last minutes is the details bot's or our agent's to answer first.
-        lastInboundAt: { gte: new Date(now.getTime() - DAY + WAITING_MARGIN_MS), lte: new Date(now.getTime() - WAITING_FROM_MS) },
-      },
-      orderBy: { lastInboundAt: 'desc' },
-      take: WAITING_LOOK,
-    });
+    const inTrouble = await this.prisma.salesBotChat.count({ where: { status: 'active', failures: { gt: 0 }, lastBotAt: null } });
+    if (inTrouble >= TROUBLE) return 0;
     let done = 0;
-    for (const conversation of rows) {
-      if (done >= WAITING_PER_SWEEP) break;
-      const called = await this.prisma.callRecord.count({
-        where: { direction: 'outbound', createdAt: { gte: new Date(now.getTime() - STAFF_TALK_MS) }, OR: [{ customerPhoneHash: phoneProofHash(conversation.phone) }, { relatedType: 'whatsapp_conversation', relatedId: conversation.id }] },
+    let busy: Promise<unknown>[] = [];
+    const began = Date.now();
+    const timeLeft = () => done < WAITING_PER_SWEEP && Date.now() - began <= WAITING_FOR_MS;
+    // A message of the last minutes is the details bot's or our agent's to answer first.
+    let before = new Date(now.getTime() - WAITING_FROM_MS);
+    while (timeLeft()) {
+      const rows = await this.prisma.whatsAppConversation.findMany({
+        where: {
+          status: 'open', subjectId: null, salesBotChat: null, waitingSince: { not: null },
+          OR: [{ botStep: null }, { botStep: { notIn: NOT_OURS_TO_OPEN } }],
+          lastInboundAt: { gte: new Date(now.getTime() - WAITING_WINDOW_MS), lte: before },
+        },
+        orderBy: [{ lastInboundAt: 'desc' }, { id: 'desc' }],
+        take: WAITING_LOOK,
       });
-      if (called > 0) continue;
-      const chat = await this.chatFor(conversation, now);
-      if (!chat) continue;
-      done += 1;
-      await this.answer(chat.id, now, 'waiting').catch((error) => this.logger.error(`Sales bot failed on waiting chat ${chat.id}: ${(error as Error).message}`));
+      for (const conversation of rows) {
+        if (!timeLeft()) break;
+        const called = await this.prisma.callRecord.count({
+          where: { direction: 'outbound', createdAt: { gte: new Date(now.getTime() - STAFF_TALK_MS) }, OR: [{ customerPhoneHash: phoneProofHash(conversation.phone) }, { relatedType: 'whatsapp_conversation', relatedId: conversation.id }] },
+        });
+        // Registered since they wrote (at the office, in the app, on a call): not a new person any more.
+        if (called > 0 || (await this.leadCalls.personOnNumber(conversation.phone))) continue;
+        const chat = await this.chatFor(conversation, now);
+        // They wrote again while we worked through the list and were answered already.
+        if (!chat || chat.lastBotAt || chat.dueAt) continue;
+        done += 1;
+        busy.push(this.answer(chat.id, now, 'waiting').catch((error) => this.logger.error(`Sales bot failed on waiting chat ${chat.id}: ${(error as Error).message}`)));
+        if (busy.length >= WAITING_AT_ONCE) {
+          await Promise.all(busy);
+          busy = [];
+        }
+      }
+      const last = rows.at(-1)?.lastInboundAt;
+      if (rows.length < WAITING_LOOK || !last) break;
+      before = new Date(last.getTime() - 1);
     }
+    await Promise.all(busy);
     return done;
   }
 
   /** Every message whose answer is due (a restart lost the timer, or the first try failed). */
   async runDue(now: Date): Promise<number> {
+    // A first answer that was cut off (the server restarted, the database hiccuped) left nothing to try again: put it back.
+    const at = this.clock.now();
+    await this.prisma.salesBotChat.updateMany({
+      where: {
+        status: 'active', lastBotAt: null, dueAt: null, failures: { lt: TRIES }, createdAt: { lt: new Date(at.getTime() - WORKING_MS) },
+        OR: [{ workingUntil: null }, { workingUntil: { lt: at } }],
+        conversation: { lastInboundAt: { gte: new Date(at.getTime() - WAITING_WINDOW_MS) } },
+      },
+      data: { dueAt: now, failures: { increment: 1 } },
+    });
     const due = await this.prisma.salesBotChat.findMany({ where: { status: 'active', dueAt: { lte: now } }, orderBy: { dueAt: 'asc' }, take: 50, select: { id: true } });
     let answered = 0;
     for (let i = 0; i < due.length; i += 10) {
@@ -290,7 +332,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   }
 
   private async followUps(now: Date): Promise<number> {
-    if (inQuietHours(now) || !(await this.switches.isOn('auto_messages'))) return 0;
+    // Its own switch: these are free answers inside Meta's 24 hours, so they need not wait for all automatic messages to be on.
+    if (inQuietHours(now) || !((await this.switches.isOn('auto_messages')) || (await this.switches.isOn(SALES_BOT_FOLLOW_UPS_SWITCH)))) return 0;
     const ago = (ms: number) => new Date(now.getTime() - ms);
     const windowOpen = { gte: ago(DAY - WINDOW_MARGIN_MS) };
     const quiet = { status: 'active', dueAt: null } as const;
@@ -307,14 +350,22 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       select: { id: true, followUps: true, conversation: { select: { lastInboundAt: true } } },
     });
     let sent = 0;
+    let busy: Promise<unknown>[] = [];
+    const began = Date.now();
     for (const row of rows) {
+      if (Date.now() - began > FOLLOW_UPS_FOR_MS) break;
       // Nothing for a day-old chat that missed its first one: only the last message goes.
       const late = now.getTime() - (row.conversation.lastInboundAt?.getTime() ?? 0) >= LAST_FOLLOW_UP_FROM_MS;
       // Counted first: a failed send is never tried again.
       const took = await this.prisma.salesBotChat.updateMany({ where: { id: row.id, followUps: row.followUps, ...quiet }, data: { followUps: late ? 2 : 1 } });
       if (!took.count) continue;
-      if (await this.answer(row.id, now, late ? 'last' : 'first').catch(() => false)) sent += 1;
+      busy.push(this.answer(row.id, now, late ? 'last' : 'first').then((went) => { if (went) sent += 1; }).catch(() => undefined));
+      if (busy.length >= FOLLOW_UPS_AT_ONCE) {
+        await Promise.all(busy);
+        busy = [];
+      }
     }
+    await Promise.all(busy);
     return sent;
   }
 
@@ -322,10 +373,12 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   /** Writes and sends one answer. False when there was nothing to do (already answered, somebody else has it, not the bot's any more). */
   async answer(chatId: string, now: Date, followUp?: keyof typeof FOLLOW_UP_NOTES): Promise<boolean> {
-    const free = { OR: [{ workingUntil: null }, { workingUntil: { lt: now } }] };
+    // The lock is set and read by the clock of this moment: `now` is when the 2-minute job began, which can be minutes ago.
+    const at = this.clock.now();
+    const free = { OR: [{ workingUntil: null }, { workingUntil: { lt: at } }] };
     const claimed = await this.prisma.salesBotChat.updateMany({
-      where: { id: chatId, status: 'active', ...free, ...(followUp ? { dueAt: null } : { dueAt: { lte: now } }) },
-      data: { dueAt: null, workingUntil: new Date(now.getTime() + WORKING_MS) },
+      where: { id: chatId, status: 'active', ...free, ...(followUp === 'waiting' ? { dueAt: null, lastBotAt: null } : followUp ? { dueAt: null } : { dueAt: { lte: now } }) },
+      data: { dueAt: null, workingUntil: new Date(at.getTime() + WORKING_MS) },
     });
     if (!claimed.count) return false;
     try {
@@ -337,7 +390,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     }
   }
 
-  private async work(chatId: string, now: Date, followUp?: keyof typeof FOLLOW_UP_NOTES): Promise<boolean> {
+  private async work(chatId: string, now: Date, asked?: keyof typeof FOLLOW_UP_NOTES): Promise<boolean> {
     const chat = await this.prisma.salesBotChat.findUniqueOrThrow({ where: { id: chatId }, include: { conversation: true } });
     const { conversation } = chat;
     if (!(await this.stillOurs(chat, conversation, now))) return false;
@@ -354,10 +407,18 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const newWords = turns.slice(lastOurs + 1).map((t) => t.text).join('\n');
     const theirWords = turns.filter((t) => t.from === 'person').map((t) => t.text).join('\n');
     const language = fixedLanguage(theirWords);
+    // A first answer that is tried again (the AI company was down, a restart) is still a first answer to someone waiting.
+    const followUp = asked ?? (!chat.lastBotAt && !newWords ? 'waiting' : undefined);
     // A follow-up may only say one line; the first answer to someone waiting is a normal turn with a note.
     const quietTurn = Boolean(followUp) && followUp !== 'waiting';
 
-    if (!quietTurn && saysStop(newWords)) {
+    // The details bot does not know "stop": someone who told it so is never written to again, not even with an okay.
+    const lastTheirs = turns.filter((t) => t.from === 'person').at(-1)?.text ?? '';
+    if (followUp === 'waiting' && saysStop(lastTheirs)) {
+      await this.end(chat.id, 'stopped', now);
+      return false;
+    }
+    if (!quietTurn && (saysStop(newWords) || (Boolean(newWords) && saysStop(lastTheirs)))) {
       await this.say(conversation, STOP_TEXT[language], now);
       await this.end(chat.id, 'stopped', now);
       return true;
@@ -370,6 +431,11 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       await this.end(chat.id, 'finished', now);
       await this.giveToTeam(conversation, null, 'Has paid and is writing in the chat', now);
       return false;
+    }
+    // A photo after the payment link is nearly always the payment screenshot, which the bot cannot see: the team checks the money at once.
+    const sentPhoto = rows.slice(lastOurs + 1).some((m) => m.direction === 'in' && m.mediaType === 'image');
+    if (!quietTurn && sentPhoto && chat.linkSentAt && (chat.linkKind === 'payment' || chat.linkKind === 'hire_payment')) {
+      return this.handOver(chat, conversation, 'says_paid', 'Sent a photo after the payment link, maybe the payment screenshot. Please check the money and tell them.', HANDOVER_TEXT[language], now);
     }
     const saved: SalesDetails = { ...(subject?.details ?? {}), ...readDetails(chat.details) };
     const side: BotSide = subject?.type ?? (chat.side as BotSide);
@@ -421,7 +487,13 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     }
     if (reply.action === 'send_link') return this.sendLink(chat, conversation, as, group, details, reply, prices, language, now);
 
-    for (const message of reply.messages) if (!(await this.say(conversation, message, now))) return false;
+    let went = 0;
+    for (const message of reply.messages) {
+      if (!(await this.say(conversation, message, now))) break;
+      went += 1;
+    }
+    // WhatsApp took nothing: the person must not be lost (a reminder is simply left out).
+    if (!went) return quietTurn ? false : this.tryAgain(chat, conversation, 'WhatsApp did not take the bot\'s message.', now);
     await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { lastBotAt: now } });
     return true;
   }
@@ -572,13 +644,24 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     return conversation.lastInboundAt !== null && now.getTime() - conversation.lastInboundAt.getTime() < DAY - WINDOW_MARGIN_MS;
   }
 
-  /** The AI company did not answer: once more in 2 minutes, then the team. At the money limit: the team at once. */
+  /** The AI company did not answer: tried again for half an hour, then the team. At the money limit: the team at once. */
   private async noAnswer(chat: SalesBotChat, conversation: WhatsAppConversation, why: 'limit' | 'no_key' | 'failed', language: 'kn' | 'hi' | 'en', now: Date): Promise<boolean> {
-    if (why === 'failed' && chat.failures < 1) {
-      await this.prisma.salesBotChat.updateMany({ where: { id: chat.id, dueAt: null }, data: { failures: { increment: 1 }, dueAt: new Date(now.getTime() + 2 * 60_000) } });
-      return false;
-    }
+    if (why === 'failed') return this.tryAgain(chat, conversation, 'The sales bot could not answer.', now);
+    if (!chat.lastBotAt) return this.giveUpQuietly(chat, conversation, 'The sales bot is not working now.', now);
     return this.handOver(chat, conversation, 'unsure', why === 'limit' ? 'The sales bot reached its money limit.' : 'The sales bot could not answer.', HANDOVER_TEXT[language], now);
+  }
+
+  /** After 2, 4, 8 and 16 minutes. Then the team has it, and the person gets no empty "our team will take this" in the middle of an outage. */
+  private async tryAgain(chat: SalesBotChat, conversation: WhatsAppConversation, summary: string, now: Date): Promise<boolean> {
+    if (chat.failures >= TRIES) return this.giveUpQuietly(chat, conversation, summary, now);
+    await this.prisma.salesBotChat.updateMany({ where: { id: chat.id, dueAt: null }, data: { failures: { increment: 1 }, dueAt: new Date(now.getTime() + 2 ** (chat.failures + 1) * 60_000) } });
+    return false;
+  }
+
+  private async giveUpQuietly(chat: SalesBotChat, conversation: WhatsAppConversation, summary: string, now: Date): Promise<boolean> {
+    await this.end(chat.id, 'handed_over', now, 'unsure');
+    await this.giveToTeam(conversation, 'unsure', summary, now);
+    return false;
   }
 
   // ------------------------------------------------------------------ the link

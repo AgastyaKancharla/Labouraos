@@ -12,6 +12,7 @@ import { PricingModule } from '../pricing/pricing.module';
 import { WhatsAppInboxModule } from '../whatsapp-inbox/whatsapp-inbox.module';
 import { SalesBotBrainService } from './sales-bot-brain.service';
 import { SalesBotController } from './sales-bot.controller';
+import { SalesBotTileService } from './sales-bot-tile.service';
 import { SalesBotService } from './sales-bot.service';
 
 /** The WhatsApp sales bot (owner, 28 Dec 2026): off until the CEO turns the switch sales_bot. */
@@ -21,7 +22,7 @@ import { SalesBotService } from './sales-bot.service';
     WhatsAppInboxModule,
   ],
   controllers: [SalesBotController],
-  providers: [SalesBotBrainService, SalesBotService],
+  providers: [SalesBotBrainService, SalesBotService, SalesBotTileService],
   exports: [SalesBotService],
 })
 export class SalesBotModule {}

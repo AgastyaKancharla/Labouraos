@@ -9,7 +9,7 @@ import './Section1Tiles.css';
 
 /**
  * Section 1 of the CEO Home, exactly as the owner LOCKED it on 27 Dec 2026: seven tiles, their rows, words and check lines.
- * Do not add, remove or reword anything here without his yes. What a number counts is in the box a tile opens when tapped
+ * Do not add, remove or reword anything here without his yes (29 Dec 2026: he asked for an eighth, Inyora, in InyoraTile.tsx). What a number counts is in the box a tile opens when tapped
  * (HomeEight.tsx), never on the tile.
  *
  * Every number is a link to the list behind it: the lead lists and the section 1 lists (GET /ceo/scoreboard/contacts), else the
@@ -65,7 +65,7 @@ function Tile({ id, title, open, onToggle, children }: { id: TileId; title: stri
   );
 }
 
-export function Section1Tiles({ data, period, open, onToggle }: { data: Section1Data; period: Period; open: TileId | null; onToggle: (id: TileId) => void }) {
+export function Section1Tiles({ data, period, open, onToggle, children }: { data: Section1Data; period: Period; open: TileId | null; onToggle: (id: TileId) => void; children?: ReactNode }) {
   const to = useScreenPath();
   const days = `from=${period.from}&to=${period.to}`;
   const list = (filter = '') => `${to('C-Contacted')}?${days}${filter ? `&${filter}` : ''}`;
@@ -233,6 +233,9 @@ export function Section1Tiles({ data, period, open, onToggle }: { data: Section1
         </Link>
         <div className="s1-sub">{sb('s1.staffStarted')}</div>
       </Tile>
+
+      {/* 29 Dec 2026: the owner's eighth tile, Inyora (InyoraTile.tsx). */}
+      {children}
     </div>
   );
 }

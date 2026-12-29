@@ -42,7 +42,7 @@ interface ApiAnswer {
 @Injectable()
 export class SalesBotBrainService {
   private readonly logger = new Logger(SalesBotBrainService.name);
-  private readonly gate = new BusyGate(10, 200);
+  private readonly gate = new BusyGate(20, 200);
 
   constructor(private readonly prisma: PrismaService) {}
 
