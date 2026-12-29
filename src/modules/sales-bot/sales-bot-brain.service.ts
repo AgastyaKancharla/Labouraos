@@ -4,13 +4,16 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
 import { PHOTO_INSTRUCTIONS, PHOTO_SCHEMA, PhotoReading, readPhotoAnswer, readablePhoto } from './sales-bot-photos.rules';
 import { REPLY_SCHEMA } from './sales-bot-prompt';
-import { SalesReply, costMicros, pickModel, readReply, spellOutDates, spendLimits } from './sales-bot.rules';
+import { REVIEW_SCHEMA } from './sales-bot-review.rules';
+import { SMALL_MODEL, SalesReply, costMicros, pickModel, readReply, spellOutDates, spendLimits } from './sales-bot.rules';
 
 const API_URL = 'https://api.anthropic.com/v1/messages';
 const API_VERSION = '2026-10-21';
 const TIMEOUT_MS = 45_000;
 /** Room for the model's own thinking as well as the short answer. */
 const MAX_TOKENS = 3000;
+/** Reviews of finished chats stop this far before the money limit: what is left is for answering people. */
+const REVIEW_RESERVE_MICROS = 5_000_000;
 
 export interface ChatTurn {
   from: 'person' | 'us';
@@ -31,6 +34,8 @@ export type BrainAnswer = { reply: SalesReply; model: string } | { reply: null; 
 
 export type PhotoAnswer = { reading: PhotoReading } | { reading: null; why: 'limit' | 'no_key' | 'failed' };
 
+export type ReviewAnswer = { review: object; model: string } | { review: null; why: 'limit' | 'no_key' | 'failed' };
+
 interface ApiAnswer {
   stop_reason?: string;
   content?: { type: string; text?: string }[];
@@ -40,8 +45,8 @@ interface ApiAnswer {
 /**
  * The only place the sales bot talks to the AI company (Anthropic). It sends the playbook, what is known about this one person
  * and the last messages (long numbers and codes removed), and gets back one answer in a fixed shape. With the switch
- * sales_bot_photos on it also sends a photo to be read for a payment (readPhoto). Every call is written down with its cost, and
- * the spending limit is read from those rows before each call.
+ * sales_bot_photos on it also sends a photo to be read for a payment (readPhoto), and with sales_bot_reviews a finished chat to be
+ * reviewed (review). Every call is written down with its cost, and the spending limit is read from those rows before each call.
  */
 @Injectable()
 export class SalesBotBrainService {
@@ -122,12 +127,35 @@ export class SalesBotBrainService {
     return reading ? { reading } : { reading: null, why: 'failed' };
   }
 
+  /** Is there money for looking back? Never the last $5: people who write now come first. */
+  async mayReview(): Promise<boolean> {
+    return this.hasKey && (await this.spentMicros()) < spendLimits().stopMicros - REVIEW_RESERVE_MICROS;
+  }
+
+  /**
+   * One finished chat, read again by the small model (owner, 29 Dec 2026, switch sales_bot_reviews). `input` comes from
+   * reviewInput, which has taken long numbers, codes and links out. The answer is still to be checked (readReview).
+   */
+  async review(chatId: string, instructions: string, input: string, timeoutMs: number): Promise<ReviewAnswer> {
+    const key = this.key();
+    if (!key) return { review: null, why: 'no_key' };
+    if (!(await this.mayReview())) return { review: null, why: 'limit' };
+    const review = await this.call(key, chatId, {
+      model: SMALL_MODEL,
+      max_tokens: MAX_TOKENS,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: REVIEW_SCHEMA } },
+      system: [{ type: 'text', text: instructions }],
+      messages: [{ role: 'user', content: input }],
+    }, timeoutMs);
+    return review !== null && typeof review === 'object' ? { review, model: SMALL_MODEL } : { review: null, why: 'failed' };
+  }
+
   /** One call to the AI company, its cost written down. The JSON it answered, or null when there is nothing to use. */
-  private async call(key: string, chatId: string | null, request: { model: string } & Record<string, unknown>): Promise<unknown> {
+  private async call(key: string, chatId: string | null, request: { model: string } & Record<string, unknown>, timeoutMs = TIMEOUT_MS): Promise<unknown> {
     try {
       const response = await this.gate.run(() => fetch(API_URL, {
         method: 'POST',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
         headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': API_VERSION },
         body: JSON.stringify(request),
       }));

@@ -14,8 +14,9 @@ const GROUP_OF: Record<string, Group> = {
   sales_bot_follow_ups: 'who',
   sales_bot_ask: 'money',
   sales_bot_photos: 'money',
+  sales_bot_reviews: 'learn',
 };
-const GROUPS: readonly Group[] = ['main', 'who', 'money', 'other'];
+const GROUPS: readonly Group[] = ['main', 'who', 'money', 'learn', 'other'];
 
 /** Every switch whose key starts with `sales_bot`. A new one the server adds later lands under "More settings" by itself. */
 export function Settings() {

@@ -14,6 +14,8 @@ import { WhatsAppInboxModule } from '../whatsapp-inbox/whatsapp-inbox.module';
 import { SalesBotBrainService } from './sales-bot-brain.service';
 import { SalesBotPhotosController } from './sales-bot-photos.controller';
 import { SalesBotPhotosService } from './sales-bot-photos.service';
+import { SalesBotReviewController } from './sales-bot-review.controller';
+import { SalesBotReviewService } from './sales-bot-review.service';
 import { SalesBotController } from './sales-bot.controller';
 import { SalesBotTileService } from './sales-bot-tile.service';
 import { SalesBotService } from './sales-bot.service';
@@ -24,8 +26,8 @@ import { SalesBotService } from './sales-bot.service';
     PrismaModule, AuditModule, RuntimeSwitchModule, WhatsAppModule, PricingModule, NotificationModule, ConsentModule, FirstHireModule, JobSeekerModule, BusinessModule,
     WhatsAppInboxModule, PaymentModule,
   ],
-  controllers: [SalesBotController, SalesBotPhotosController],
-  providers: [SalesBotBrainService, SalesBotPhotosService, SalesBotService, SalesBotTileService],
+  controllers: [SalesBotController, SalesBotPhotosController, SalesBotReviewController],
+  providers: [SalesBotBrainService, SalesBotPhotosService, SalesBotReviewService, SalesBotService, SalesBotTileService],
   exports: [SalesBotService],
 })
 export class SalesBotModule {}

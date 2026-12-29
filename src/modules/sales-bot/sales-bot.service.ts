@@ -30,6 +30,7 @@ import { previewOf } from '../whatsapp-inbox/whatsapp-inbox-view';
 import { ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
 import { asksSomething } from './sales-bot-photos.rules';
 import { SalesBotPhotosService } from './sales-bot-photos.service';
+import { SalesBotReviewService } from './sales-bot-review.service';
 import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, isPhotoGotText, linkMessage, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
@@ -149,6 +150,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     private readonly notifications: NotificationService,
     private readonly clock: WhatsAppInboxClock,
     private readonly photos: SalesBotPhotosService,
+    private readonly reviews: SalesBotReviewService,
     @Inject(WHATSAPP_PROVIDER) private readonly provider: WhatsAppProvider,
   ) {}
 
@@ -253,7 +255,14 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       this.logger.error(`Payment photos were not read: ${(error as Error).name}`);
       return 0;
     });
-    return { answered, followUps, paid, waiting, photos };
+    // Last: looking back at finished chats never keeps a person waiting.
+    let reviewed = 0;
+    try {
+      reviewed = await this.reviews.sweep(now);
+    } catch (error) {
+      this.logger.error(`Finished chats were not reviewed: ${(error as Error).name}`);
+    }
+    return { answered, followUps, paid, waiting, photos, reviewed };
   }
 
   /**

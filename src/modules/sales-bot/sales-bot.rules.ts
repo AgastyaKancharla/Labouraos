@@ -13,6 +13,8 @@ export const SALES_BOT_ASK_SWITCH = 'sales_bot_ask';
 export const SALES_BOT_WAITING_SWITCH = 'sales_bot_waiting';
 /** Does it write to people who went quiet (owner, 29 Dec 2026: "what is happening with the people who are not responding")? */
 export const SALES_BOT_FOLLOW_UPS_SWITCH = 'sales_bot_follow_ups';
+/** Does the small model read her finished chats and say what to improve (owner, 29 Dec 2026)? */
+export const SALES_BOT_REVIEWS_SWITCH = 'sales_bot_reviews';
 /** People still waiting can be answered free until 23 hours after their last message (Meta: 24). */
 export const WAITING_WINDOW_MS = 23 * 60 * 60_000;
 /** At most how many people it takes in all. */

@@ -279,6 +279,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
+    key: 'sales_bot_reviews',
+    label: 'Inyora: review her own chats',
+    description: 'Works only while the WhatsApp sales bot is on. On: after a chat has ended, or nobody wrote in it for 3 hours, the chat is sent to the AI company (Anthropic) once more, without phone numbers and long numbers, and the cheap model writes down why the person did not register, what they doubted and what the bot did wrong. You see it in "What to improve", and once a day after 9 AM you get a bell about yesterday. One chat costs far less than one cent. It stops when less than $5 is left before the bot\'s own limit, so it never uses the money she needs to answer people. It changes nothing in how she talks. Off: no chat is reviewed and no bell comes.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'sales_bot_people',
     label: 'Inyora: how many people in all',
     description: 'The bot takes no new person after this many. People it is already talking to go on. Raise it after reading its chats.',

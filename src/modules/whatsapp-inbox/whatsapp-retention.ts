@@ -132,6 +132,11 @@ export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryR
           where: { conversationId: { in: ids }, details: { not: Prisma.DbNull }, conversation: { OR: [{ lastInboundAt: { lte: bodyCutoff } }, { lastInboundAt: null }] } },
           data: { details: Prisma.DbNull },
         });
+        // What her review of the chat says goes too; the fixed words (outcome, reason, doubts) stay for the counts.
+        await prisma.salesBotReview.updateMany({
+          where: { chat: { conversationId: { in: ids }, conversation: { OR: [{ lastInboundAt: { lte: bodyCutoff } }, { lastInboundAt: null }] } } },
+          data: { wanted: null, summary: null, suggestion: null, mistakes: [] },
+        });
         // Inbox v2: the short text of the newest message and the ad click id go with the message text once the chat has been silent that long.
         await prisma.whatsAppConversation.updateMany({
           where: { id: { in: ids }, OR: [{ lastMessageAt: { lte: bodyCutoff } }, { lastMessageAt: null }] },
@@ -161,6 +166,7 @@ export async function cleanupWhatsAppData(prisma: PrismaService, now: Date, dryR
     // Overnight build (21 Dec 2026): the inbox row of an anonymised chat goes with it.
     await prisma.inboxItem.deleteMany({ where: { conversationId: { in: convIds } } });
     await prisma.salesBotChat.updateMany({ where: { conversationId: { in: convIds } }, data: { details: Prisma.DbNull, status: 'stopped', dueAt: null } });
+    await prisma.salesBotReview.updateMany({ where: { chat: { conversationId: { in: convIds } } }, data: { wanted: null, summary: null, suggestion: null, mistakes: [] } });
     await prisma.$executeRaw`
       UPDATE "WhatsAppConversation"
       SET "phone" = 'anon:' || "id", "profileName" = NULL, "botAnswers" = NULL, "lastMessagePreview" = NULL, "adCtwaClid" = NULL, "outcomeNote" = NULL, "labels" = ARRAY[]::TEXT[], "status" = 'closed', "waitingSince" = NULL, "updatedAt" = NOW()
