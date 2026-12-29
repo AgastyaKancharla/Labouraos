@@ -47,6 +47,18 @@ describe('Call tab', () => {
     sessionStorage.clear();
   });
 
+  it('the subtitle says where the parts are: side by side on a wide screen, one above the other on a phone', async () => {
+    mockApi({ 'GET /call-tab/recent': RECENT });
+    signInAs('call_agent');
+    const wide = renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    expect(await screen.findByText(/^Dial on the left\. Your calls are on the right\./)).toBeInTheDocument();
+    wide.unmount();
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener: () => {}, removeEventListener: () => {} }));
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    expect(await screen.findByText('Dial at the top. Your calls are below. A red name = missed, call them back.')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it('dials a number that is on a record through the record (POST /calls)', async () => {
     const api = mockApi({
       'GET /call-tab/recent': RECENT,
