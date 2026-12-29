@@ -248,7 +248,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   },
   {
     key: 'sales_bot_ask',
-    label: 'Sales bot: when a job seeker pays the first ₹99',
+    label: 'Inyora: when a job seeker pays the first ₹99',
     description: 'Both: half the people pay at registration and half when an interview is fixed, so you can see which half comes to interviews. Or pick one for everybody. People already talking to the bot keep the way they were told.',
     allowed: ['both', 'at_registration', 'at_interview'],
     default: 'both',
@@ -256,7 +256,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   },
   {
     key: 'sales_bot_waiting',
-    label: 'Sales bot: people already waiting',
+    label: 'Inyora: people already waiting',
     description: 'Works only while the WhatsApp sales bot is on for real people. On: every 2 minutes it also answers up to 50 new people (5 at the same time) who wrote in the last 23 hours and are still waiting for us, newest first, day and night. Not registered people, not a chat where our staff wrote or called in the last day. These messages are free and do not use Meta\'s daily limit. Off: it answers only when a person writes.',
     allowed: ['off', 'on'],
     default: 'off',
@@ -264,7 +264,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   },
   {
     key: 'sales_bot_follow_ups',
-    label: 'Sales bot: remind people who went quiet',
+    label: 'Inyora: remind people who went quiet',
     description: 'On: when a person stops answering the bot, or has a link and has not finished it, the bot writes one short friendly line after 3 hours and one last line the next day, then never again. Only within 24 hours of their last message (free), from 9 AM to 9 PM, and never to someone who said stop. Off: it waits for them to write (unless Automatic messages is on).',
     allowed: ['off', 'on'],
     default: 'off',
@@ -280,7 +280,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   },
   {
     key: 'sales_bot_people',
-    label: 'Sales bot: how many people in all',
+    label: 'Inyora: how many people in all',
     description: 'The bot takes no new person after this many. People it is already talking to go on. Raise it after reading its chats.',
     allowed: ['50', '250', '1000', '5000'],
     default: '50',

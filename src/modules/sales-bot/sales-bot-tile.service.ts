@@ -86,7 +86,7 @@ export class SalesBotTileService {
       const record = c.subjectId ? records.get(c.subjectId) : undefined;
       // Money and a record count as the bot's only when they came after it began to talk.
       const paid = Boolean(record?.paidAt && record.paidAt >= chat.createdAt);
-      const paidPaise = (paymentsOf.get(c.subjectId ?? '') ?? []).filter((p) => (p.confirmedAt ?? p.createdAt) >= chat.createdAt).reduce((sum, p) => sum + p.amount, 0);
+      const paidPaise = (record ? paymentsOf.get(c.subjectId ?? '') ?? [] : []).filter((p) => (p.confirmedAt ?? p.createdAt) >= chat.createdAt).reduce((sum, p) => sum + p.amount, 0);
       const link = chat.linkSentAt ? chat.linkKind : null;
       const linkDone = Boolean(record) && (link === 'registration' ? agreed(c.subjectId as string) : link === 'agreement' ? record!.signed : link !== null && paid);
       const details = readDetails(chat.details);
@@ -122,7 +122,7 @@ export class SalesBotTileService {
     const freeFrom = new Date(now.getTime() - WAITING_WINDOW_MS);
     const [people, canAnswer, tooOld, spent, mode, answersWaiting, reminds] = await Promise.all([
       asked,
-      this.prisma.whatsAppConversation.count({ where: { ...waiting, lastInboundAt: { gte: freeFrom } } }),
+      this.prisma.whatsAppConversation.count({ where: { ...waiting, OR: [{ botStep: null }, { botStep: { notIn: ['under_age', 'call_me'] } }], lastInboundAt: { gte: freeFrom } } }),
       this.prisma.whatsAppConversation.count({ where: { ...waiting, lastInboundAt: { lt: freeFrom } } }),
       this.brain.spentMicros(),
       this.switches.value(SALES_BOT_SWITCH),
