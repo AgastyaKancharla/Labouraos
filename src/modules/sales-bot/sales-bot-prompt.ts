@@ -158,6 +158,10 @@ export interface PersonNow {
   peopleForWork: number | null;
   moneyAsked: boolean;
   linkSent: 'none' | 'registration' | 'payment' | 'agreement' | 'hire_payment';
+  /** What the last link was for is finished (consent given, agreement signed). */
+  linkDone: boolean;
+  /** They sent a photo of a payment and nobody has checked it with the bank yet. */
+  photoWaits: boolean;
   paid: boolean;
   agreementSigned: boolean;
   officeOpen: boolean;
@@ -196,6 +200,11 @@ export function personSheet(p: SalesPrices, now: PersonNow): string {
   lines.push(`Payment: ${now.paid ? 'received, confirmed by the bank' : 'not received'}.`);
   const sent = { none: 'none yet', registration: 'the free registration link', payment: `the registration link with the ${first} payment`, agreement: 'the agreement link', hire_payment: 'the payment link' }[now.linkSent];
   lines.push(`Link sent: ${sent}.`);
+  if (now.photoWaits) {
+    lines.push('They sent a photo of a payment. We are checking it with our bank, and the receipt comes here by itself once the bank confirms it. Say it that way when they ask. Never say the money is received or that it did not come, never ask for the money again, never send a link again, and do not hand over only because they say they paid.');
+  } else if (now.linkSent !== 'none' && !now.linkDone && !now.paid) {
+    lines.push('THE LINK IS NOT FINISHED YET. First answer what they asked, in one line. Then help them finish the link: ask whether it opened, and tell them the terms must be scrolled to the very end before the ticks can be pressed. Do not go on asking about work, courses or experience now.');
+  }
   if (now.moneyAsked) lines.push('You already asked for the money once: do not ask again unless they bring it up.');
   return lines.join('\n');
 }
@@ -214,6 +223,12 @@ export type FixedLanguage = 'kn' | 'hi' | 'en';
 export function fixedLanguage(theirWords: string): FixedLanguage {
   if (/[\u0C80-\u0CFF]/.test(theirWords)) return 'kn';
   return /[\u0900-\u097F]/.test(theirWords) ? 'hi' : 'en';
+}
+
+/** The language they write in now (owner's live chats, 29 Dec 2026: one old Kannada word made an English talk's link Kannada). */
+export function recentLanguage(theirMessages: string[]): FixedLanguage {
+  const recent = theirMessages.slice(-5).join('\n');
+  return fixedLanguage(/\p{L}/u.test(recent) ? recent : theirMessages.join('\n'));
 }
 
 /** The message that carries the link: the full cost and the refund stand beside it every time. */
@@ -260,3 +275,17 @@ export const STOP_TEXT: Record<FixedLanguage, string> = {
   kn: 'ಸರಿ, ಇನ್ನು ಮೆಸೇಜ್ ಮಾಡಲ್ಲ. ಬೇಕಾದಾಗ ಇಲ್ಲೇ ಬರೆಯಿರಿ.',
   hi: 'ठीक है, अब मैसेज नहीं करेंगे. जब चाहें यहाँ लिखिए.',
 };
+
+/** After a payment photo (owner, 29 Dec 2026: the English words are his). It says we got the photo, never that we got the money. */
+const PHOTO_GOT: Record<FixedLanguage, string> = {
+  en: 'We got your payment photo. We are checking it with our bank, and your receipt will come here on WhatsApp once it is confirmed.',
+  kn: 'ನಿಮ್ಮ ಪೇಮೆಂಟ್ ಫೋಟೋ ಬಂತು. ನಮ್ಮ ಬ್ಯಾಂಕ್ ಜೊತೆ ಚೆಕ್ ಮಾಡ್ತಿದ್ದೀವಿ, ಕನ್ಫರ್ಮ್ ಆದ್ಮೇಲೆ ರಸೀದಿ ಇಲ್ಲೇ WhatsApp ಅಲ್ಲಿ ಬರುತ್ತೆ.',
+  hi: 'आपके पेमेंट की फोटो मिल गई. हम अपने बैंक में चेक कर रहे हैं, कन्फर्म होते ही रसीद यहीं WhatsApp पर आ जाएगी.',
+};
+export function photoGotText(firstName: string | null, language: FixedLanguage): string {
+  const name = firstName ? ` ${firstName}` : '';
+  const hello = { en: `Hi${name}, thank you.`, kn: `ನಮಸ್ಕಾರ${name}, ಥ್ಯಾಂಕ್ಸ್.`, hi: `नमस्ते${name}, धन्यवाद.` }[language];
+  return `${hello} ${PHOTO_GOT[language]} - Laboura`;
+}
+/** Is this message of ours that answer (in any language)? */
+export const isPhotoGotText = (body: string | null) => Object.values(PHOTO_GOT).some((words) => body?.includes(words));

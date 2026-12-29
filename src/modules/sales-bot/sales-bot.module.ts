@@ -8,9 +8,12 @@ import { ConsentModule } from '../consent/consent.module';
 import { FirstHireModule } from '../first-hire/first-hire.module';
 import { JobSeekerModule } from '../job-seeker/job-seeker.module';
 import { NotificationModule } from '../notification/notification.module';
+import { PaymentModule } from '../payment/payment.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { WhatsAppInboxModule } from '../whatsapp-inbox/whatsapp-inbox.module';
 import { SalesBotBrainService } from './sales-bot-brain.service';
+import { SalesBotPhotosController } from './sales-bot-photos.controller';
+import { SalesBotPhotosService } from './sales-bot-photos.service';
 import { SalesBotController } from './sales-bot.controller';
 import { SalesBotTileService } from './sales-bot-tile.service';
 import { SalesBotService } from './sales-bot.service';
@@ -19,10 +22,10 @@ import { SalesBotService } from './sales-bot.service';
 @Module({
   imports: [
     PrismaModule, AuditModule, RuntimeSwitchModule, WhatsAppModule, PricingModule, NotificationModule, ConsentModule, FirstHireModule, JobSeekerModule, BusinessModule,
-    WhatsAppInboxModule,
+    WhatsAppInboxModule, PaymentModule,
   ],
-  controllers: [SalesBotController],
-  providers: [SalesBotBrainService, SalesBotService, SalesBotTileService],
+  controllers: [SalesBotController, SalesBotPhotosController],
+  providers: [SalesBotBrainService, SalesBotPhotosService, SalesBotService, SalesBotTileService],
   exports: [SalesBotService],
 })
 export class SalesBotModule {}

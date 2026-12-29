@@ -81,8 +81,8 @@ export interface BankFeedWebhookResult {
 const proofLogger = new Logger('PaymentProofLink');
 
 /** What a job seeker pays (the first part, the balance, a later start) and what a business pays: the requests a UTR may link. */
-const UTR_LINK_SEEKER_TYPES = ['activation', 'reactivation', 'activation_balance'];
-const UTR_LINK_BUSINESS_TYPES = ['placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'];
+export const UTR_LINK_SEEKER_TYPES = ['activation', 'reactivation', 'activation_balance'];
+export const UTR_LINK_BUSINESS_TYPES = ['placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'];
 
 /** The person a payment is for: a job seeker, or a business (its own, or through its placement). */
 function personOfPayment(p: { jobSeekerId: string | null; businessId: string | null; placement?: { businessId: string } | null }): { type: 'job_seeker' | 'business'; id: string } | null {

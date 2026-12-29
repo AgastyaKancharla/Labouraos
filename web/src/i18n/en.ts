@@ -694,6 +694,7 @@ export const en = {
   "screen.C-Audit-Flags": "Flags",
   "screen.C-Privacy": "Consent & privacy",
   "screen.C-System": "System health",
+  "screen.C-Inyora": "Inyora",
   "screen.C-TestMessages": "Test messages",
   "screen.C-Audit": "Audit log",
   "screen.C-Notifications": "Notifications",

@@ -1595,7 +1595,7 @@ model PaymentProof {
   amountPaise        Int?
   /// The time shown on the payer's app / screenshot.
   paidAtShown        DateTime?
-  /// agent_form, chat_text, pay_page, customer_app
+  /// agent_form, chat_text, pay_page, customer_app, chat_photo (read by the AI company from a photo in the chat)
   source             String
   capturedByStaffId  String?
   /// The WhatsApp message (picture or text) it was read from (WhatsAppMessage.id).
@@ -1604,6 +1604,15 @@ model PaymentProof {
   linkedBankCreditId String?
   /// Why it is a conflict (utr_two_people, utr_amount_differs, utr_already_used).
   conflictReason     String?
+  /// 29 Dec 2026 (payment photos): who the money went to, as the photo shows it. Personal data: cleared with payerNameShown.
+  payeeNameShown     String?
+  /// What was wrong on the photo itself (not_success, payment_failed), and at the CEO's decision everything he was warned of.
+  photoWarnings      String[]  @default([])
+  /// The CEO's answer: received or not_received; null = still to check. It never marks a payment paid: only a bank credit does.
+  decision           String?
+  decidedByStaffId   String?
+  decidedAt          DateTime?
+  decisionNote       String?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -1611,6 +1620,7 @@ model PaymentProof {
   @@index([utr])
   @@index([subjectType, subjectId])
   @@index([status, createdAt])
+  @@index([decidedAt])
 }
 
 // One row per payout-status webhook event already applied (AGENTS.md §2 rule 7).
@@ -4968,6 +4978,8 @@ model WhatsAppMessage {
   mediaId           String?
   /// audio, image, video, document or sticker
   mediaType         String?
+  /// 29 Dec 2026: Inyora has looked at this photo for a payment (set before the look: there is no second try).
+  photoReadAt       DateTime?
   /// 18 Dec 2026 (inbox v2): the provider id of the message this one replies to.
   replyToProviderId String?
   /// The id of the button or list row the person tapped (stable, for the details bot).

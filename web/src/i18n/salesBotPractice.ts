@@ -1,4 +1,4 @@
-/* The sales bot's practice chat on System health (owner, 28 Dec 2026). CEO only. */
+/* The sales bot's practice chat, on Inyora's page under Settings (owner, 28 Dec 2026; moved from System health on 29 Dec). CEO only. */
 export const practiceEn = {
   title: 'Practise with the sales bot',
   subtitle: 'Type as if you are the customer. The real bot answers. Nothing goes to WhatsApp, nobody is registered and no link is made. Each answer uses a little of the Claude money.',

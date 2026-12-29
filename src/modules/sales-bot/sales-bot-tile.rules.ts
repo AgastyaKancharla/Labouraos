@@ -1,3 +1,5 @@
+import { BotSide, SalesDetails, missingForLink } from './sales-bot.rules';
+
 /**
  * The CEO's Inyora tile (owner, 29 Dec 2026: "one tile should explain me everything about what bot is doing"). Pure rules: every
  * number on the tile is the length of a list made here, so a number and the list it opens can never differ.
@@ -5,6 +7,10 @@
 
 /** Where one person stands now. Everyone is in exactly one place, so the places add up to the people talked to. */
 export type InyoraPlace = 'paid' | 'free_done' | 'link_open' | 'talking' | 'quiet' | 'with_team' | 'said_no';
+
+/** What she was waiting for when a person went quiet, in the order she asks. 'first' = nothing after her first message; 'charges' = nothing missing any more. */
+export const STOPPED_KEYS = ['first', 'side', 'name', 'work', 'experience', 'area', 'salary', 'date_of_birth', 'business_details', 'charges'] as const;
+export type StoppedKey = (typeof STOPPED_KEYS)[number];
 
 export interface InyoraPerson {
   conversationId: string;
@@ -21,6 +27,15 @@ export interface InyoraPerson {
   paidPaise: number;
   /** Last message in the chat, ours or theirs. */
   lastAt: Date | null;
+  /** When she began with them. */
+  startedAt: Date;
+  /** Only for people in place 'quiet'. */
+  stoppedAt: StoppedKey | null;
+  handoverReason: string | null;
+  /** She handed the chat over and it still waits for our reply. */
+  waitingForTeam: boolean;
+  /** Since when the chat waits for us: only to put the longest wait first, never in an answer. */
+  waitingSince: Date | null;
 }
 
 export const INYORA_LINES = [
@@ -28,6 +43,9 @@ export const INYORA_LINES = [
   'paid', 'free_done', 'link_open', 'talking', 'quiet', 'with_team', 'said_no',
 ] as const;
 export type InyoraLine = (typeof INYORA_LINES)[number];
+/** The lists that can be opened: the tile's own lines, and the chats our team still has to answer (a number of the report only). */
+export const PEOPLE_LINES = [...INYORA_LINES, 'needs_team'] as const;
+export type PeopleLine = (typeof PEOPLE_LINES)[number];
 
 const sent = (kinds: string[]) => (p: InyoraPerson) => p.link !== null && kinds.includes(p.link);
 const both = (a: (p: InyoraPerson) => boolean, b: (p: InyoraPerson) => boolean) => (p: InyoraPerson) => a(p) && b(p);
@@ -38,7 +56,7 @@ const CONSENT = sent(['registration']);
 const PAYMENT = sent(['payment', 'hire_payment']);
 const AGREEMENT = sent(['agreement']);
 
-const TESTS: Record<InyoraLine, (p: InyoraPerson) => boolean> = {
+const TESTS: Record<PeopleLine, (p: InyoraPerson) => boolean> = {
   registered: (p) => p.registered,
   consent: CONSENT,
   consent_done: both(CONSENT, done),
@@ -56,9 +74,16 @@ const TESTS: Record<InyoraLine, (p: InyoraPerson) => boolean> = {
   quiet: at('quiet'),
   with_team: at('with_team'),
   said_no: at('said_no'),
+  needs_team: (p) => p.waitingForTeam,
 };
 
-export const filterInyora = (people: InyoraPerson[], line?: InyoraLine) => (line ? people.filter(TESTS[line]) : people);
+const longestWaitFirst = (a: InyoraPerson, b: InyoraPerson) => (a.waitingSince?.getTime() ?? 0) - (b.waitingSince?.getTime() ?? 0);
+
+export function filterInyora(people: InyoraPerson[], line?: PeopleLine): InyoraPerson[] {
+  if (!line) return people;
+  const rows = people.filter(TESTS[line]);
+  return line === 'needs_team' ? rows.sort(longestWaitFirst) : rows;
+}
 
 export function countInyora(people: InyoraPerson[]) {
   const lines = Object.fromEntries(INYORA_LINES.map((line) => [line, filterInyora(people, line).length])) as Record<InyoraLine, number>;
@@ -75,4 +100,24 @@ export function placeOf(c: { status: string; paid: boolean; link: string | null;
   if (c.link) return c.linkDone ? 'free_done' : 'link_open';
   const botSpokeLast = c.lastBotAt !== null && (c.lastInboundAt === null || c.lastBotAt >= c.lastInboundAt);
   return botSpokeLast && now.getTime() - c.lastBotAt!.getTime() >= QUIET_AFTER_MS ? 'quiet' : 'talking';
+}
+
+/** What a job seeker is asked, in missingForLink's order (a unit test fails when the two no longer agree). */
+const SEEKER_ASKS: readonly (readonly [keyof SalesDetails, StoppedKey])[] = [
+  ['name', 'name'],
+  ['work', 'work'],
+  ['yearsExperience', 'experience'],
+  ['area', 'area'],
+  ['salaryRupees', 'salary'],
+  ['dateOfBirth', 'date_of_birth'],
+];
+
+/** What she was waiting for from a person who went quiet: the first thing she would have asked next. */
+export function stoppedAtOf(c: { side: string; details: SalesDetails; hasRecord: boolean; lastInboundAt: Date | null; firstBotAt: Date }): StoppedKey {
+  if (c.lastInboundAt === null || c.lastInboundAt <= c.firstBotAt) return 'first';
+  // Somebody with a record is asked for nothing more (the bot itself works this way): only the charges and the link are left.
+  if (c.hasRecord) return 'charges';
+  if (c.side === 'job_seeker') return SEEKER_ASKS.find(([field]) => c.details[field] === undefined)?.[1] ?? 'charges';
+  if (c.side === 'business') return missingForLink(c.side as BotSide, c.details).length ? 'business_details' : 'charges';
+  return 'side';
 }
