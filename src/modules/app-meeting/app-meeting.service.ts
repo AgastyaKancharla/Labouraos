@@ -7,7 +7,7 @@ import { IdService } from '../../common/id/id.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CustomerScopeService, type ScopedProfile } from '../../common/customer-auth/customer-scope.service';
 import { CUSTOMER_ERROR_CODES, CustomerApiError, type CustomerErrorCode } from '../../common/customer-auth/customer-auth.errors';
-import { appPaymentsOn, assertAppPaymentsOn } from '../../common/customer-auth/app-payment';
+import { APP_PAYMENTS_OFF_MESSAGE, appPaymentsOn } from '../../common/customer-auth/app-payment';
 import { appInterviewsOn, businessCheckNeeded, jobSeekersFree } from '../../common/customer-auth/app-interviews';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
@@ -234,6 +234,8 @@ export class AppMeetingService {
     const openings = (await this.matching.openingsLeft([{ id: vacancy.id, headcount: vacancy.headcount }])).get(vacancy.id) ?? 0;
 
     const seekerHours = policy.appSeekerPayHours;
+    // Read before the lock: inside it a second connection would be needed, and a few taps at once freeze the pool.
+    const paymentsOn = await appPaymentsOn(this.switches);
     const made = await this.prisma.$transaction(async (tx) => {
       await this.lockVacancy(tx, vacancy.id);
       const again = await tx.appMeeting.findFirst({ where: { matchInterestId: pair.id, status: { in: LIVE_MEETING } }, include: { position: true } });
@@ -254,7 +256,7 @@ export class AppMeetingService {
         throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.POSITION_LOCKED, 'You already picked someone for this position. Finish that interview, or let that person go, and then pick the next one.');
       }
       if (!isPositionPlan(body?.plan)) throw invalid('Choose how you want to pay', 'plan');
-      await assertAppPaymentsOn(this.switches);
+      if (!paymentsOn) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.PAYMENTS_OFF, APP_PAYMENTS_OFF_MESSAGE);
       await this.assertNoUnusedFirstHire(tx, vacancy.businessId);
       const price = this.price(body.plan, vacancy, policy, agreement);
       if (price.totalPaise <= 0) throw invalid('The pay of this vacancy is missing', 'plan');

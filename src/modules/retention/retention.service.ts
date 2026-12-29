@@ -10,6 +10,7 @@ import { callbackLeadExpiredOr } from '../callback-lead/callback-lead.rules';
 import { WhatsAppRetentionResult, cleanupWhatsAppData, openDisputeSubjects } from '../whatsapp-inbox/whatsapp-retention';
 import { BUSINESS_PHOTO_STORAGE, BusinessPhotoStorage } from '../business/storefront-photo.storage';
 import { deleteExpiredOwnerCheckPhotos } from '../business/business-owner-check.service';
+import { deleteExpiredProofPhotos } from '../business/business-owner-photo.service';
 import { IdCheckPhotoService } from '../aadhaar-qr/id-check-photo.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AnonymisationService } from '../../common/anonymisation/anonymisation.service';
@@ -206,6 +207,8 @@ export class RetentionService {
 
       // 11. Small-business ID card and address proof photos the Team Lead never checked (> 30 days; rev 212, 25 Nov)
       summary.ownerCheckPhotosDeleted = await deleteExpiredOwnerCheckPhotos(this.prisma, this.visitPhotos, now, dryRun);
+      // 11b. Pictures of a business's papers sent in the Laboura app (> 30 days), and files left over from an erased business (28 Dec 2026)
+      summary.ownerCheckPhotosDeleted += await deleteExpiredProofPhotos(this.prisma, this.visitPhotos, now, dryRun);
 
       // 10. Unfinished registrations in the call agent console (> 7 days; rev 204, 21 Nov)
       await this.cleanupRegistrationDrafts(now, dryRun, summary);

@@ -725,7 +725,7 @@ export class BusinessService {
       const openOnSave = Boolean(staff) && quickOnboardingOn();
       // Paid interviews in the app: the app opens the owner's own jobs itself right after this (checked above all the same).
       for (const row of options.jobsOpenedByApp ? [] : dto.staffNeededRows ?? []) {
-        const vacancyCode = await this.idService.generateCode('vacancy');
+        const vacancyCode = await this.idService.generateCode('vacancy', tx);
         const namedBranch = row.branchName?.trim()
           ? (dto.branches ?? []).find((branch) => branch.name.trim() === row.branchName!.trim())
           : undefined;

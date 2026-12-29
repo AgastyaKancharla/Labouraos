@@ -392,7 +392,7 @@ export class PlacementService {
         const upgradeDue = upgradeFee > 0;
 
         const id = randomUUID();
-        const code = await this.idService.generateCode('placement');
+        const code = await this.idService.generateCode('placement', tx);
         const placement = await tx.placement.create({
           data: {
             id,
@@ -530,7 +530,7 @@ export class PlacementService {
         totalAmount = placementFee + gstAmount;
       }
       const id = randomUUID();
-      const code = await this.idService.generateCode('placement');
+      const code = await this.idService.generateCode('placement', tx);
       const paymentDueAt = new Date(now.getTime() + policy.placementPaymentDueHours * 60 * 60 * 1000);
       const placement = await tx.placement.create({
         data: {
@@ -1803,7 +1803,7 @@ export class PlacementService {
             (await tx.vacancy.findUniqueOrThrow({
               where: { id: claim.placement.vacancyId },
             }));
-          const replacementVacancyCode = await this.idService.generateCode('vacancy');
+          const replacementVacancyCode = await this.idService.generateCode('vacancy', tx);
           await tx.vacancy.create({
             data: {
               code: replacementVacancyCode,

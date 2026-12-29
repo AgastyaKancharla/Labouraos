@@ -1066,7 +1066,7 @@ export class JobSeekerService {
             recordedBy,
           },
           city: jobSeeker.city,
-        });
+        }, tx);
 
         if (isNowDeactivated) {
           await this.auditService.log({
@@ -1084,7 +1084,7 @@ export class JobSeekerService {
               reason: '3_hits_accumulated',
             },
             city: jobSeeker.city,
-          });
+          }, tx);
         }
       }
 
@@ -1196,7 +1196,7 @@ export class JobSeekerService {
           manual: true,
         },
         city: jobSeeker.city,
-      });
+      }, tx);
 
       if (isNowDeactivated) {
         await this.auditService.log({
@@ -1207,7 +1207,7 @@ export class JobSeekerService {
           before: { status: jobSeeker.status, hitCount: jobSeeker.hitCount },
           after: { status: updatedJobSeeker.status, hitCount: updatedJobSeeker.hitCount, reason: '3_hits_accumulated' },
           city: jobSeeker.city,
-        });
+        }, tx);
       }
 
       return {
@@ -2803,7 +2803,7 @@ export class JobSeekerService {
           status: newStatus,
         },
         city: hit.jobSeeker.city,
-      });
+      }, tx);
 
       return { updatedHit, updatedJobSeeker: withCurrentJobSeekerFields(updatedJobSeeker) };
     });

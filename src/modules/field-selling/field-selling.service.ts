@@ -352,7 +352,7 @@ export class FieldSellingService {
       });
       const created = await tx.interview.create({
         data: {
-          code: await this.ids.generateCode('interview'),
+          code: await this.ids.generateCode('interview', tx),
           vacancyId: vacancy.id,
           businessId: vacancy.businessId,
           jobSeekerId: seeker.id,

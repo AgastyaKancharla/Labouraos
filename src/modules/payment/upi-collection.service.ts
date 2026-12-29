@@ -221,7 +221,7 @@ export class UpiCollectionService {
       });
     }
 
-    const code = await this.idService.generateCode('payment');
+    const code = await this.idService.generateCode('payment', tx);
     const upiReference = `${code}-${randomBytes(4).toString('hex')}`;
     // INF-1: the pay page has its own token (only its hash is kept); upiReference is for UPI tr= and the bank.
     const id = randomUUID();

@@ -166,7 +166,8 @@ export class AuditService {
     client: Prisma.TransactionClient | PrismaService = this.prisma,
     prepared?: { code: string; device: AuditDevice },
   ) {
-    const code = prepared?.code ?? (await this.idService.generateCode('audit_log'));
+    // Inside a transaction the code comes over its own connection (a second one can freeze the pool).
+    const code = prepared?.code ?? (await (client === this.prisma ? this.idService.generateCode('audit_log') : this.idService.generateCode('audit_log', client)));
     const changedFieldsSet = new Set<string>(params.changedFields ?? []);
 
     const redactedBefore = params.before

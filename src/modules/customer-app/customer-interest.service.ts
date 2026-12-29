@@ -449,13 +449,15 @@ export class CustomerInterestService {
   /** At most PEOPLE_VIEWS_PER_HOUR lists of people an hour per account, counted like the other customer limits (rows go after a day). */
   private async claimPeopleView(accountId: string): Promise<void> {
     const now = this.clock.now();
+    // Saved first and counted after, so many lists asked at the same moment count each other.
+    const mine = await this.prisma.customerOtpAttempt.create({ data: { kind: PEOPLE_VIEW_KIND, accountId, createdAt: now }, select: { id: true } });
     const recent = await this.prisma.customerOtpAttempt.count({
       where: { kind: PEOPLE_VIEW_KIND, accountId, createdAt: { gte: new Date(now.getTime() - HOUR_MS) } },
     });
-    if (recent >= PEOPLE_VIEWS_PER_HOUR) {
+    if (recent > PEOPLE_VIEWS_PER_HOUR) {
+      await this.prisma.customerOtpAttempt.deleteMany({ where: { id: mine.id } });
       throw new CustomerApiError(HttpStatus.TOO_MANY_REQUESTS, CUSTOMER_ERROR_CODES.LIMIT_REACHED, 'You opened this list many times. Try again in an hour.');
     }
-    await this.prisma.customerOtpAttempt.create({ data: { kind: PEOPLE_VIEW_KIND, accountId, createdAt: now } });
   }
 
   /** Codes only: never a name, a number or the ref. */

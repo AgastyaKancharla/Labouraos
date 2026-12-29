@@ -467,6 +467,9 @@ export class PaymentService {
     // The money is booked on bookedAt (the open month, when the bank's month is
     // closed); the job seeker's clock still starts when the money really arrived.
     const bookedAt = confirmation.bookedAt ?? confirmedAt;
+    // Read before the locks: inside the transaction it would need a second connection.
+    const payer = this.registrationSteps ? await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { jobSeekerId: true } }) : null;
+    const idNeeded = this.registrationSteps && payer?.jobSeekerId ? await this.registrationSteps.requiredForSeeker(payer.jobSeekerId) : true;
     const transition = await this.prisma.$transaction(async (tx) => {
       // Lock order (C1): the placement (or the job seeker for a ₹499) first, then the payment — the same
       // order as cancelling an unpaid replacement (PlacementService.cancelUpgrade) and a permanent ban
@@ -526,7 +529,7 @@ export class PaymentService {
         // start now; otherwise he is "paid, waiting for ID": no matching, no hits, no clock.
         // Owner, 21 Dec 2026: on a call-centre link with the selfie and ID check off there is no ID to wait for:
         // he is active and the 30 days start from the day he paid (unless a standing under-18 stop says otherwise).
-        const idRequired = this.registrationSteps ? await this.registrationSteps.requiredForSeeker(payment.jobSeekerId) : true;
+        const idRequired = idNeeded;
         const afterPayment = await statusAfterPayment(tx, payment.jobSeekerId, confirmedAt, { idRequired });
         // A consent-only person who was selected before he paid is 'placed': paying later must not turn him back to 'active'.
         const keepPlaced = !idRequired && payment.jobSeeker?.status === 'placed';
@@ -582,7 +585,7 @@ export class PaymentService {
             : null;
           const invoiced = placementInvoiceAmounts(placement, firstHireFee);
           if (!invoiceCode && invoiced) {
-            invoiceCode = await this.idService.generateCode('invoice');
+            invoiceCode = await this.idService.generateCode('invoice', tx);
             if (tx.placement.update) {
               await tx.placement.update({
                 where: { id: placement.id },

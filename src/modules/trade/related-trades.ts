@@ -76,7 +76,20 @@ export function makeTradeResolver(trades: readonly TradeRow[]): TradeResolver {
       others.set(key, (others.get(key) ?? new Set<string>()).add(t.name));
     }
   }
+  // The same few names are asked for thousands of times in one list (load test, 28 Dec 2026): each is worked out once.
+  const resolved = new Map<string, string>();
   const resolve = (name: string): string => {
+    let found = resolved.get(name);
+    if (found === undefined) resolved.set(name, (found = resolveOnce(name)));
+    return found;
+  };
+  const keys = new Map<string, string>();
+  const key = (name: string): string => {
+    let found = keys.get(name);
+    if (found === undefined) keys.set(name, (found = norm(resolve(name))));
+    return found;
+  };
+  const resolveOnce = (name: string): string => {
     const key = norm(name);
     for (const target of SAME_WORK.get(key) ?? []) {
       const row = listed.get(norm(target));
@@ -89,7 +102,6 @@ export function makeTradeResolver(trades: readonly TradeRow[]): TradeResolver {
     if (meant && meant.size === 1) return [...meant][0];
     return own?.name ?? name;
   };
-  const key = (name: string) => norm(resolve(name));
   const namesFor = (name: string) => {
     const wanted = key(name);
     const candidates = [norm(name), wanted, ...listed.keys(), ...others.keys(), ...SAME_WORK.keys()];

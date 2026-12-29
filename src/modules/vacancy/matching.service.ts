@@ -27,6 +27,29 @@ import {
   CandidatePhotoStorage,
 } from '../job-seeker/photo-storage';
 
+/**
+ * Only what the app's job lists read (load test, 28 Dec 2026): a list goes over hundreds of vacancies, and whole rows
+ * (vacancy 60 columns, business 90) took most of the server's time. A rule that reads a new column adds it here.
+ */
+const APP_BUSINESS_SELECT = {
+  name: true, businessType: true, locality: true, storeReview: true, verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true,
+  pausedAt: true, suspendedAt: true, suspendedUntil: true, firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true,
+  autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
+} satisfies Prisma.BusinessSelect;
+const APP_VACANCY_SELECT = {
+  id: true, code: true, status: true, headcount: true, city: true, businessId: true, tradeSkill: true, salaryMinPaise: true, salaryMaxPaise: true,
+  salaryPeriod: true, latitude: true, longitude: true, experienceRequiredYears: true, languagesRequired: true, licencesRequired: true, startDate: true,
+  ageMin: true, ageMax: true, genderRequirement: true, shift: true, shiftStartTime: true, shiftEndTime: true, createdAt: true,
+  roleTitle: true, locality: true, workingHours: true, weeklyOff: true, extras: true,
+  business: { select: APP_BUSINESS_SELECT },
+} satisfies Prisma.VacancySelect;
+/** Columns of a job seeker that matching never reads; everything else of the row stays. */
+const SEEKER_UNREAD = {
+  code: true, phone: true, phoneVerified: true, preferredCallWindowStart: true, preferredCallWindowEnd: true, hitCount: true, referredById: true,
+  registeredByStaffId: true, assignedStaffId: true, assignedAt: true, termsAcceptedAt: true, termsAcceptedFloorPaise: true, termsAcceptedVersion: true,
+  termsAcceptedLanguage: true, termsAcceptedHash: true, messageLanguage: true, heardFrom: true, updatedAt: true, pausedAt: true, foundOwnJobAt: true,
+} satisfies Prisma.JobSeekerOmit;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEIGHT_KEYS = ['clock', 'distance', 'experience', 'salary', 'reliability', 'completeness', 'pastResults'] as const;
 
@@ -764,12 +787,14 @@ export class MatchingService {
     if (waiting) return { page: options.page, pageSize, total: 0, waiting, canSayInterested: false, jobs: [] };
     const hidden = new Set(options.hiddenVacancyIds ?? []);
     const waitsForHim = new Set(options.firstVacancyIds ?? []);
-    const shown = (await this.appOpenVacancies(seeker, policy, options))
+    // Both lists below ask the same trade list and the same open works: read once.
+    const works = await this.appOpenWorks(options);
+    const shown = (await this.appOpenVacancies(seeker, policy, options, works))
       .filter(({ vacancy }) => !hidden.has(vacancy.id))
       .sort((a, b) => Number(waitsForHim.has(b.vacancy.id)) - Number(waitsForHim.has(a.vacancy.id)));
     // With jobs of his own: only close work he could do today ("Store keeper" also sees "Store helper", owner 28 Dec 2026).
     const others = options.page === 1
-      ? (await this.appOpenVacancies(seeker, policy, { ...options, otherWorks: shown.length === 0 ? true : 'similar' })).filter(({ vacancy }) => !hidden.has(vacancy.id)).slice(0, OTHER_OPENINGS)
+      ? (await this.appOpenVacancies(seeker, policy, { ...options, otherWorks: shown.length === 0 ? true : 'similar' }, works)).filter(({ vacancy }) => !hidden.has(vacancy.id)).slice(0, OTHER_OPENINGS)
       : [];
     const card = ({ vacancy, distanceKm, fits, notes }: (typeof shown)[number]): AppJob => {
       const text = (value: string | null) => withoutBusinessDetails(value, vacancy.business.name);
@@ -848,11 +873,12 @@ export class MatchingService {
     const names = (await this.prisma.jobSeekerTrade.groupBy({ by: ['trade'] })).map((row) => row.trade).filter((name) => trades.key(name) === wanted);
     if (names.length === 0) return empty(null);
     const sameWork: Prisma.JobSeekerWhereInput = { trades: { some: { trade: { in: names } } } };
+    const stopped = await this.stoppedSeekerIds();
     const pool = (options.freeMatching
       // The two store review accounts meet only each other.
       ? await this.loadCandidatePool({ AND: [FREE_MATCHING_POOL, sameWork, { storeReview: loaded.business.storeReview === true }] })
       : (await this.loadCandidatePool({ AND: [await this.matchablePoolWhere(), sameWork] })).filter((seeker) => seeker.status === 'active'))
-      .filter((seeker) => !(seeker as MatchCandidate & { anonymisedAt?: Date | null }).anonymisedAt)
+      .filter((seeker) => !(seeker as MatchCandidate & { anonymisedAt?: Date | null }).anonymisedAt && !stopped.has(seeker.id))
       .map((seeker) => forApp(seeker, options));
     const stored = { ...vacancy, tradeSkill: trades.resolve(vacancy.tradeSkill) };
     const weights = this.readWeights(policy.matchingWeights);
@@ -908,6 +934,17 @@ export class MatchingService {
     };
   }
 
+  /** Never shown to a business: a standing under-18 stop, an open ban review, or a request to be erased (appSeekerWaiting's rules, for a whole list). */
+  private async stoppedSeekerIds(): Promise<Set<string>> {
+    // `?.`: unit tests hand in a partial Prisma double.
+    const [minors, reviews, erasures] = await Promise.all([
+      this.prisma.identityVerification?.findMany?.({ where: { method: 'aadhaar_qr', vendor: 'uidai_secure_qr', isAdult: false, under18LiftedAt: null }, select: { jobSeekerId: true } }) ?? [],
+      this.prisma.reviewFlag?.findMany?.({ where: { kind: 'possible_banned_person', subjectType: 'job_seeker', status: 'open' }, select: { subjectId: true } }) ?? [],
+      this.prisma.dataRequest?.findMany?.({ where: { kind: 'erasure', subjectType: 'job_seeker', status: { not: 'closed' } }, select: { subjectId: true } }) ?? [],
+    ]);
+    return new Set([...minors.map((r) => r.jobSeekerId), ...reviews.map((r) => r.subjectId), ...erasures.map((r) => r.subjectId)]);
+  }
+
   /** "Is this pair still suitable?", asked right before an interest is saved: the same rules as the two lists above. */
   async appPairCheck(vacancyId: string, jobSeekerId: string, options: AppMatchOptions = {}): Promise<AppPairCheck> {
     const policy = await this.pricingService.current();
@@ -957,29 +994,77 @@ export class MatchingService {
   }
 
   /**
+   * Every open vacancy with its placements, read once and kept while nothing in them changed (load test, 28 Dec 2026: each
+   * person who opened Jobs read them all again). One small question to the database tells whether anything changed; half a
+   * minute at most, for a change saved out of order. The rows are shared by every request: read them, never change them.
+   */
+  private openKept: { stamp: string; until: number; rows: Promise<OpenVacancies> } | null = null;
+
+  private async openVacancies(): Promise<OpenVacancies> {
+    // `?.`: unit tests hand in a partial Prisma double; without a stamp nothing is kept.
+    const [row] = (await this.prisma.$queryRaw?.<Array<{ stamp: string }>>(Prisma.sql`
+      SELECT concat_ws('|',
+        (SELECT concat(count(*), '/', max("updatedAt")) FROM "Vacancy" WHERE "status" IN ('open', 'pending_tl_check')),
+        (SELECT concat(count(*), '/', max("updatedAt")) FROM "Business"),
+        (SELECT count(*) FROM "BusinessAgreement"),
+        (SELECT concat(count(*), '/', max("updatedAt")) FROM "Placement")) AS stamp`)) ?? [];
+    if (!row) return this.readOpenVacancies();
+    if (this.openKept?.stamp === row.stamp && this.openKept.until > Date.now()) return this.openKept.rows;
+    const rows = this.readOpenVacancies();
+    const kept = { stamp: row.stamp, until: Date.now() + 30_000, rows };
+    this.openKept = kept;
+    // A read that failed is not kept.
+    rows.catch(() => { if (this.openKept === kept) this.openKept = null; });
+    return rows;
+  }
+
+  private async readOpenVacancies(): Promise<OpenVacancies> {
+    const status = { in: ['open', 'pending_tl_check'] };
+    const [vacancies, placements] = await Promise.all([
+      this.prisma.vacancy.findMany({ where: { status }, select: APP_VACANCY_SELECT }),
+      this.prisma.placement.findMany({
+        where: { vacancy: { status }, status: { notIn: ['cancelled', 'dropped_out', 'replaced'] } },
+        select: { vacancyId: true, status: true, paymentDueAt: true },
+      }),
+    ]);
+    return { vacancies, placements };
+  }
+
+  /** The trade list and the works that have an open vacancy now. */
+  private async appOpenWorks(options: AppMatchOptions) {
+    const status = options.freeMatching ? { in: ['open', 'pending_tl_check'] } : 'open';
+    const [trades, listedTrades, open] = await Promise.all([
+      loadTradeResolver(this.prisma), this.listedTradeKeys(), this.prisma.vacancy.groupBy({ by: ['tradeSkill'], where: { status } }),
+    ]);
+    return { trades, listedTrades, openNames: open.map((row) => row.tradeSkill) };
+  }
+
+  /**
    * Every open vacancy of his works (or, with `otherWorks`, of every other work, close work first; 'similar': close work only) that may be shown to him: the ones that fit
    * first (nearest, then best paid), then the others, nearest and then newest. Distance never narrows the read any more.
    */
-  private async appOpenVacancies(seeker: MatchCandidate, policy: PricingPolicy, options: AppMatchOptions & { onlyVacancyId?: string; otherWorks?: boolean | 'similar' } = {}) {
+  private async appOpenVacancies(
+    seeker: MatchCandidate, policy: PricingPolicy, options: AppMatchOptions & { onlyVacancyId?: string; otherWorks?: boolean | 'similar' } = {},
+    works?: Awaited<ReturnType<MatchingService['appOpenWorks']>>,
+  ) {
     const now = this.clock.now();
-    const trades = await loadTradeResolver(this.prisma);
-    const listedTrades = await this.listedTradeKeys();
-    const status = options.freeMatching ? { in: ['open', 'pending_tl_check'] } : 'open';
+    const { trades, listedTrades, openNames } = works ?? (await this.appOpenWorks(options));
     const his = new Set(seeker.trades.map((row) => trades.key(row.trade)));
     const other = options.otherWorks === true || options.otherWorks === 'similar';
     const similar = (name: string) => {
       const tier = tradeTier(seeker.trades, name, trades);
       return tier?.tier === 'related' && !tier.needsExperience;
     };
-    const names = (await this.prisma.vacancy.groupBy({ by: ['tradeSkill'], where: { status } })).map((row) => row.tradeSkill)
+    const names = openNames
       .filter((name) => his.has(trades.key(name)) !== other && listedTrades.has(trades.key(name)) && (options.otherWorks !== 'similar' || similar(name)));
     if (names.length === 0) return [];
-    const vacancies = await this.prisma.vacancy.findMany({
-      where: { status, tradeSkill: { in: names }, business: { storeReview: seeker.storeReview === true }, ...(options.onlyVacancyId ? { id: options.onlyVacancyId } : {}) },
-      include: { business: { include: SIGNED_AGREEMENT } },
-    });
-    const full = await this.fullVacancyIds(vacancies);
-    const removed = await loadRemovedPeople(this.prisma, { vacancyIds: vacancies.map((v) => v.id), jobSeekerIds: [seeker.id] });
+    const wanted = new Set(names);
+    const open = await this.openVacancies();
+    const vacancies = open.vacancies.filter((row) => wanted.has(row.tradeSkill) && (options.freeMatching || row.status === 'open')
+      && (row.business.storeReview === true) === (seeker.storeReview === true) && (!options.onlyVacancyId || row.id === options.onlyVacancyId));
+    const left = openingsLeftOf(vacancies, open.placements, now);
+    const full = new Set(vacancies.filter((row) => (left.get(row.id) ?? 0) <= 0).map((row) => row.id));
+    const removed = await loadRemovedPeople(this.prisma, { jobSeekerIds: [seeker.id] });
     const shown: Array<AppLook & { vacancy: (typeof vacancies)[number]; monthlyMax: number }> = [];
     for (const row of vacancies) {
       if (!names.includes(row.tradeSkill) || full.has(row.id) || removed.get(row.id)?.has(seeker.id)) continue;
@@ -992,7 +1077,9 @@ export class MatchingService {
       shown.push({ ...look, vacancy: row, monthlyMax: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth) });
     }
     const made = (at: Date | undefined) => at?.getTime() ?? 0;
-    const close = (row: (typeof shown)[number]) => Number(options.otherWorks === true && similar(row.vacancy.tradeSkill));
+    // Asked once for each work, not once for each comparison of the sort.
+    const closeWorks = new Set(options.otherWorks === true ? names.filter(similar) : []);
+    const close = (row: (typeof shown)[number]) => Number(closeWorks.has(row.vacancy.tradeSkill));
     return shown.sort((a, b) => close(b) - close(a)
       || Number(b.fits) - Number(a.fits)
       || nearestFirst(a.km, b.km)
@@ -1055,14 +1142,15 @@ export class MatchingService {
   private async readCandidatePool(seekerWhere: Prisma.JobSeekerWhereInput): Promise<MatchCandidate[]> {
     const seekers = (await this.prisma.jobSeeker.findMany({
       where: seekerWhere,
+      omit: SEEKER_UNREAD,
       include: {
-        trades: true,
-        languages: true,
+        trades: { select: { trade: true, yearsExperience: true, isPrimary: true } },
+        languages: { select: { language: true, speaks: true } },
         // Only hits of the current guarantee: paying ₹499 again supersedes earlier ones.
         hits: { where: { supersededAt: null }, select: { reason: true, reversedAt: true } },
-        placements: { include: { replacementCandidates: { select: { status: true } } } },
+        placements: { select: { businessId: true, status: true, paymentDueAt: true, replacementCandidates: { select: { status: true } } } },
         interviews: { select: { status: true, businessId: true, vacancyId: true, result: true, offerSentAt: true } },
-        replacementCandidateOffers: { include: { placement: { select: { businessId: true } } } },
+        replacementCandidateOffers: { select: { status: true, placement: { select: { businessId: true } } } },
         payments: { select: { type: true, status: true, createdAt: true } },
       },
     })) as unknown as MatchCandidate[];
@@ -1363,12 +1451,7 @@ export class MatchingService {
       where: { vacancyId: { in: vacancies.map((v) => v.id) }, status: { notIn: ['cancelled', 'dropped_out', 'replaced'] } },
       select: { vacancyId: true, status: true, paymentDueAt: true },
     });
-    const taken = new Map<string, number>();
-    for (const row of rows) {
-      if (row.status === 'awaiting_payment' && row.paymentDueAt && row.paymentDueAt <= now) continue;
-      taken.set(row.vacancyId, (taken.get(row.vacancyId) ?? 0) + 1);
-    }
-    return new Map(vacancies.map((v) => [v.id, Math.max(0, Math.max(1, v.headcount ?? 1) - (taken.get(v.id) ?? 0))]));
+    return openingsLeftOf(vacancies, rows, now);
   }
 
   private hasLiveOffer(_jobSeekerId: string, seeker: MatchCandidate): boolean {
@@ -1401,6 +1484,19 @@ export class MatchingService {
     }
     return weights;
   }
+}
+
+type PlacementSeat = { vacancyId: string; status: string; paymentDueAt: Date | null };
+type OpenVacancies = { vacancies: Array<Prisma.VacancyGetPayload<{ select: typeof APP_VACANCY_SELECT }>>; placements: PlacementSeat[] };
+
+/** The openings still free, from the placements that may hold one. */
+function openingsLeftOf(vacancies: ReadonlyArray<{ id: string; headcount?: number }>, rows: readonly PlacementSeat[], now: Date): Map<string, number> {
+  const taken = new Map<string, number>();
+  for (const row of rows) {
+    if (row.status === 'awaiting_payment' && row.paymentDueAt && row.paymentDueAt <= now) continue;
+    taken.set(row.vacancyId, (taken.get(row.vacancyId) ?? 0) + 1);
+  }
+  return new Map(vacancies.map((v) => [v.id, Math.max(0, Math.max(1, v.headcount ?? 1) - (taken.get(v.id) ?? 0))]));
 }
 
 /** Null when distance and pay both fit. Only for a booking where both said yes. */
