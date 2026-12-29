@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState, useRef } from 'react';
 import { Link, useInRouterContext, useLocation } from 'react-router-dom';
 import { useT } from '../i18n/I18nProvider';
 import { useNow } from '../lib/useNow';
@@ -9,6 +9,7 @@ import { afterCallSecondsLeft, clockText, savedOutcomeLink, quickActions, type E
 import { followCallResult, useCallResult, type NoAnswerResult } from './callResult';
 import { outcomeGateStore, useOutcomeOwed } from './outcomeOwed';
 import { usePhone } from './PhoneProvider';
+import { useDismiss } from '../lib/useDismiss';
 
 const LABELS: Record<QuickActionKey, MessageKey> = {
   jobSeeker: 'phone.qa.jobSeeker',
@@ -67,6 +68,8 @@ function Strip({ variant }: { variant: 'bar' | 'panel' }) {
   const { pathname } = useLocation();
   const narrow = useNarrowDock();
   const [open, setOpen] = useState(false);
+  const strip = useRef<HTMLDivElement>(null);
+  useDismiss(open && narrow, () => setOpen(false), strip);
   const actions = quickActions({
     ctx,
     can: (id) => portal.screens.some((s) => s.id === id),
@@ -80,7 +83,7 @@ function Strip({ variant }: { variant: 'bar' | 'panel' }) {
     </Link>
   );
   return (
-    <div className={`lb-qa lb-qa--${variant}`} role="group" aria-label={t('phone.qa.label')} data-testid="quick-actions">
+    <div ref={strip} className={`lb-qa lb-qa--${variant}`} role="group" aria-label={t('phone.qa.label')} data-testid="quick-actions">
       {narrow ? (
         <>
           <button type="button" className="btn bg lb-btn lb-qa__add" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

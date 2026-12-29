@@ -4,6 +4,7 @@ import { useT } from '../i18n/I18nProvider';
 import { isSearchable, resultPath, useSearch } from '../lib/search/searchApi';
 import { usePortal } from '../portals/PortalContext';
 import { UiIcon } from './Icon';
+import { useDismiss } from '../lib/useDismiss';
 
 /**
  * The search bar on every staff screen (guide: find anyone by name, mobile —
@@ -31,14 +32,10 @@ export function SearchBox({ initial = '' }: { initial?: string }) {
     const timer = setTimeout(() => setDebounced(q), DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [q]);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open]);
+  useDismiss(open, () => {
+    setOpen(false);
+    setActive(-1);
+  }, box);
 
   const search = useSearch(open ? debounced : '');
   const rows = (search.data?.results ?? []).slice(0, SUGGESTIONS);

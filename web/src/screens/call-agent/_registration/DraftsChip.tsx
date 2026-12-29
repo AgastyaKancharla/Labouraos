@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -12,6 +12,7 @@ import { DRAFTS_EVENT, listRecords, SCREEN_OF, type DraftKind, type DraftRecord 
 import { discardEverywhere, draftsKey, mergeDrafts, prepareResume, useConsoleDrafts, useServerDraftList } from './serverDraft';
 import { moveOldDrafts } from './useDraft';
 import './drafts.css';
+import { useDismiss } from '../../../lib/useDismiss';
 
 const KIND: Record<DraftKind, { icon: string; label: MessageKey }> = {
   job_seeker: { icon: '👤', label: 'reg.drafts.kind.job_seeker' },
@@ -48,6 +49,8 @@ export function DraftsChip({ current }: { current?: string }) {
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<DraftRecord | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const chip = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), chip);
 
   useEffect(() => {
     const refresh = () => setTick((n) => n + 1);
@@ -73,7 +76,7 @@ export function DraftsChip({ current }: { current?: string }) {
   };
 
   return (
-    <div className="lb-drafts-chip" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+    <div className="lb-drafts-chip" ref={chip}>
       <button type="button" className="lb-drafts-chip__button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span aria-hidden="true">📝</span> {t('reg.drafts.chip', { count: rows.length })}
       </button>

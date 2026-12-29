@@ -184,3 +184,41 @@ describe('Job Seekers and Businesses lists (28 Dec)', () => {
     expect(screen.getByTestId('navigated-away')).toBeInTheDocument();
   });
 });
+
+describe('Job Seekers filters shut like a drop-down (owner, 29 Dec)', () => {
+  const open = async () => {
+    mock(true);
+    show(<CeoJobSeekers />, 'ceo', '/ceo/job-seekers');
+    const steps = await screen.findByRole('group', { name: 'Where they are', hidden: true });
+    const paid = screen.getByRole('group', { name: 'Paid', hidden: true });
+    const drop = (group: HTMLElement) => group.closest('details')!;
+    const summary = (group: HTMLElement) => drop(group).querySelector('summary')!;
+    await userEvent.click(summary(steps));
+    expect(drop(steps)).toHaveAttribute('open');
+    return { steps, paid, drop, summary };
+  };
+
+  it('a press outside shuts it, a tick inside does not, and the tick stays', async () => {
+    const { steps, drop, summary } = await open();
+    const box = () => within(steps).getAllByRole('checkbox', { hidden: true })[0]!;
+    await userEvent.click(box());
+    expect(drop(steps)).toHaveAttribute('open');
+    await userEvent.click(document.body);
+    expect(drop(steps)).not.toHaveAttribute('open');
+    await userEvent.click(summary(steps));
+    expect(box()).toBeChecked();
+  });
+
+  it('Escape shuts it', async () => {
+    const { steps, drop } = await open();
+    await userEvent.keyboard('{Escape}');
+    expect(drop(steps)).not.toHaveAttribute('open');
+  });
+
+  it('opening another filter shuts the first', async () => {
+    const { steps, paid, drop, summary } = await open();
+    await userEvent.click(summary(paid));
+    expect(drop(paid)).toHaveAttribute('open');
+    expect(drop(steps)).not.toHaveAttribute('open');
+  });
+});
