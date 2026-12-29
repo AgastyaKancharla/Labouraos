@@ -49,7 +49,9 @@ export function RowMenu({ label, name, children, testId, link = false }: { label
       const vh = window.innerHeight;
       const below = r.bottom + 4;
       const top = below + height > vh - 8 && r.top - height - 4 >= 8 ? r.top - height - 4 : below;
-      setStyle({ top: Math.max(8, top), right: Math.max(16, vw - r.right), maxHeight: vh - 16 });
+      // Right-aligned to the button, but never past the left edge either.
+      const right = Math.max(8, Math.min(Math.max(16, vw - r.right), vw - menu.current!.offsetWidth - 8));
+      setStyle({ top: Math.max(8, top), right, maxHeight: vh - 16 });
     };
     place();
     window.addEventListener('resize', place);

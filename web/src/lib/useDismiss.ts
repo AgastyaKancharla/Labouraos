@@ -1,11 +1,13 @@
-import { useContext, useEffect, useRef, type RefObject } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { UNSAFE_LocationContext } from 'react-router-dom';
+import { stayOnScreen } from './stayOnScreen';
 
 /**
  * One way to shut every drop-down, pop-up list and menu (owner, 29 Dec 2026: an open filter stayed open when he tapped
  * elsewhere). While `open`, it calls `onDismiss` when: a mouse or finger goes down outside `refs` (the trigger and the
  * panel), Escape is pressed, another drop-down opens, or the page changes. A drop-down inside another one (a search
  * list inside a filter panel) does not shut its parent. It only shuts: what was ticked or picked stays.
+ * While open, the panel is also kept inside the screen (stayOnScreen).
  */
 export type DismissReason = 'outside' | 'escape' | 'other' | 'navigate';
 type Ref = RefObject<Element | null>;
@@ -26,6 +28,12 @@ export function useDismiss(open: boolean, onDismiss: (reason: DismissReason) => 
   // No router (a part drawn on its own): there is no page change to watch.
   const path = useContext(UNSAFE_LocationContext)?.location?.pathname;
   const openedOn = useRef(path);
+
+  // Before the screen is painted, so the page never jumps sideways.
+  useLayoutEffect(() => {
+    if (!open) return;
+    return stayOnScreen([latest.current.refs].flat().flatMap((r) => (r.current ? [r.current] : [])));
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
