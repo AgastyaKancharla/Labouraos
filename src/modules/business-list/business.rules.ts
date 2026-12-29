@@ -279,11 +279,12 @@ export function vacancyTile(rows: BusinessShape[]) {
 
 /** "Kinds of work businesses want": most people needed first. `key` groups two spellings of one trade. */
 export function workTable(rows: BusinessShape[], key: (trade: string) => string) {
-  const by = new Map<string, { trade: string; vacancies: number; people: number; pool: PoolCount }>();
+  const by = new Map<string, { trade: string; names: Set<string>; vacancies: number; people: number; pool: PoolCount }>();
   for (const b of rows) {
     for (const v of liveVacancies(b)) {
       const k = key(v.trade);
-      const row = by.get(k) ?? { trade: v.trade, vacancies: 0, people: 0, pool: v.pool };
+      const row = by.get(k) ?? { trade: v.trade, names: new Set<string>(), vacancies: 0, people: 0, pool: v.pool };
+      row.names.add(v.trade);
       row.vacancies += 1;
       row.people += v.headcount;
       by.set(k, row);
@@ -293,6 +294,8 @@ export function workTable(rows: BusinessShape[], key: (trade: string) => string)
     .sort((a, b) => b.people - a.people || b.vacancies - a.vacancies || a.trade.localeCompare(b.trade))
     .map((r) => ({
       trade: r.trade,
+      /** Every spelling on this line, for the `work` filter when the line is tapped. */
+      names: [...r.names],
       vacancies: r.vacancies,
       people: r.people,
       jobSeekers: r.pool.total,

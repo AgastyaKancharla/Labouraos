@@ -10,8 +10,6 @@ import { usePortal } from '../../../portals/PortalContext';
 import { useAuth } from '../../../auth/AuthProvider';
 import { escapeHtml, htmlTable, printDocument } from '../../ceo/_kit/kit';
 import './lists.css';
-import { FindList } from '../../../components/fields/FindList';
-import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** Who is looking. Rupee figures are drawn for the CEO only; downloads for the CEO (and a Manager, without money). */
 export function useViewer() {
@@ -78,58 +76,6 @@ export function DateChips({ value, onChange, note }: { value: Range; onChange: (
   );
 }
 
-export interface Option {
-  value: string;
-  label: string;
-  count?: number;
-  group?: string;
-}
-
-/** A multi-choice filter: ticks inside a drop-down. */
-export function MultiFilter({ label, any = 'All', options, value, onChange }: { label: string; any?: string; options: Option[]; value: string[]; onChange: (v: string[]) => void }) {
-  const picked = options.filter((o) => value.includes(o.value)).map((o) => o.label);
-  return (
-    <details className="flt">
-      <summary>
-        {label}: <em>{value.length === 0 ? any : value.length === 1 ? (picked[0] ?? value[0]) : `${value.length} chosen`}</em> ▾
-      </summary>
-      <div className="dd" role="group" aria-label={label}>
-        <FindList items={options} text={(o) => o.label} name={label}>
-          {(shown) =>
-            shown.map((o, i) => (
-              <div key={o.value}>
-                {o.group && o.group !== shown[i - 1]?.group && <div className="h">{o.group}</div>}
-                <label>
-                  <span>
-                    <input type="checkbox" checked={value.includes(o.value)} onChange={() => onChange(value.includes(o.value) ? value.filter((v) => v !== o.value) : [...value, o.value])} /> {o.label}
-                  </span>
-                  {o.count !== undefined && <span className="s">{o.count}</span>}
-                </label>
-              </div>
-            ))
-          }
-        </FindList>
-        {options.length === 0 && <span className="s">Nothing to choose yet</span>}
-      </div>
-    </details>
-  );
-}
-
-export function SortSelect({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: [string, string][] }) {
-  return (
-    <label className="sort">
-      Sort
-      <SearchSelect value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </SearchSelect>
-    </label>
-  );
-}
-
 export function Tile({ title, big, sub, children, check, testId }: { title: string; big: ReactNode; sub: string; children: ReactNode; check: string; testId: string }) {
   return (
     <section className="c" aria-label={title} data-testid={testId}>
@@ -180,6 +126,15 @@ export function useOpenRow() {
       navigate(path);
     },
   });
+}
+
+/** One line of a "by trade" table: tapping it shows only those cards below; tapping it again shows everyone. */
+export function TradeName({ name, on, onPick }: { name: string; on: boolean; onPick: () => void }) {
+  return (
+    <button type="button" className="tn" aria-pressed={on} onClick={(e) => { e.stopPropagation(); onPick(); }}>
+      {name}
+    </button>
+  );
 }
 
 /** Page number that goes back to 1 whenever the filters change. */

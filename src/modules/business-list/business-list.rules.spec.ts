@@ -68,5 +68,8 @@ describe('Businesses list rules', () => {
   it('adds up the work wanted, most people first', () => {
     const table = workTable([shop({ vacancies: [vacancy('open', 1, 0, 0, 'Helper'), vacancy('open', 2, 5, 0, 'Cook')] }), shop({ vacancies: [vacancy('draft', 2, 5, 0, 'Cook')] })], (t) => t);
     expect(table.map((r) => [r.trade, r.vacancies, r.people, r.hint])).toEqual([['Cook', 2, 4, 'ask_to_pay'], ['Helper', 1, 1, 'find_job_seekers']]);
+    // Two spellings on one line: the line carries both, so tapping it finds every business it counted.
+    const mixed = workTable([shop({ vacancies: [vacancy('open', 1, 0, 0, 'Cook')] }), shop({ vacancies: [vacancy('open', 1, 0, 0, 'cook')] })], (t) => t.toLowerCase());
+    expect(mixed.map((r) => [r.trade, r.names])).toEqual([['Cook', ['Cook', 'cook']]]);
   });
 });

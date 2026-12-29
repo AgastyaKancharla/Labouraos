@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { AreaPicker, areasParam } from '../../../components/AreaPicker';
+import { areasParam } from '../../../components/AreaPicker';
 import { DeleteProfileMenu } from '../../../components/DeleteProfile/DeleteProfile';
 import { ErrorState } from '../../../components/ErrorState';
+import { FilterBox } from '../../../components/filter-box/FilterBox';
+import { SALARY_BANDS, type FilterGroup, type FilterOption } from '../../../components/filter-box/suggest';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { formatDateTimeIST, formatDayMonthIST } from '../../../lib/format/date';
@@ -11,7 +13,7 @@ import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { RemoveProfileButton } from '../../ceo/JobSeekers/BannedRemove';
 import { useDebounced } from '../../ceo/_kit/kit';
-import { api, DateChips, DownloadMenu, Line, MultiFilter, Pager, price, rangeParams, salary, SortSelect, Steps, Tile, useOpenRow, usePage, useRange, useViewer, type Option } from './common';
+import { api, DateChips, DownloadMenu, Line, Pager, price, rangeParams, salary, Steps, Tile, TradeName, useOpenRow, usePage, useRange, useViewer } from './common';
 import type { Attention, SeekerFacet, SeekerFacets, SeekerRow, SeekerRows, SeekerSummary, Touch } from './types';
 
 const PAGE_SIZE = 60;
@@ -82,8 +84,8 @@ export function JobSeekersList() {
   const f = facets.data;
   const list = (k: string): SeekerFacet[] => (f?.[k] as SeekerFacet[] | undefined) ?? [];
   const count = (k: string, key: string) => list(k).find((o) => o.key === key)?.count;
-  const fixed = (k: string, pairs: [string, string, string?][]): Option[] => pairs.map(([value, label, group]) => ({ value, label, group, count: count(k, value) }));
-  const fromFacet = (k: string): Option[] => list(k).map((o) => ({ value: o.key, label: o.name ?? o.key.replace(/_/g, ' '), count: o.count }));
+  const fixed = (k: string, pairs: [string, string, string?][]): FilterOption[] => pairs.map(([value, label, group]) => ({ value, label, group, count: count(k, value) }));
+  const fromFacet = (k: string): FilterOption[] => list(k).map((o) => ({ value: o.key, label: o.name ?? o.key.replace(/_/g, ' '), count: o.count }));
 
   const banned = count('step', 'banned');
   const closeDays = count('days', '0_5') ?? 0;
@@ -119,6 +121,36 @@ export function JobSeekersList() {
     setAreas([]);
     setSearch('');
     setSort('needs_us');
+  };
+  const salaryOptions = SALARY_BANDS.map((o) => ({ ...o, count: count('salary', o.value) }));
+  const named = (k: string) => fromFacet(k).map((o) => ({ ...o, label: o.label.charAt(0).toUpperCase() + o.label.slice(1) }));
+  const groups: FilterGroup[] = [
+    { key: 'trade', label: 'Trade', words: 'trades kind of work job', options: fromFacet('trade'), value: get('trade'), onChange: set('trade') },
+    { key: 'areas', label: 'Area', words: 'place location', options: (f?.areas ?? []).map((a) => ({ value: a.name, label: a.name, count: a.count })), value: areas, onChange: setAreas },
+    { key: 'salary', label: 'Salary wanted', words: 'pay', options: salaryOptions, value: get('salary'), onChange: set('salary') },
+    { key: 'language', label: 'Language', words: 'speaks', options: named('language'), value: get('language'), onChange: set('language') },
+    { key: 'paid', label: 'Paid', options: fixed('paid', [['paid_99', `Paid ${price(ceo, 99, 'first part')}`], ['paid_499', ceo ? 'Paid full ₹499' : 'Paid in full'], ['paid_400', `Paid ${ceo ? '₹400 ' : ''}balance`], ['not_paid', 'Not paid'], ['says_paid', 'Says they paid, bank not seen yet']]), value: get('paid'), onChange: set('paid') },
+    { key: 'step', label: 'Where they are', words: 'stuck at step', options: stepOptions, value: get('step'), onChange: set('step') },
+    { key: 'contact', label: 'Contact', options: fixed('contact', [['waiting_reply', 'Waiting for our reply'], ['never_called', 'Never called'], ['last_call_not_answered', 'Last call not answered'], ['no_contact_3d', 'No contact for 3+ days'], ['called_today', 'Called today']]), value: get('contact'), onChange: set('contact') },
+    { key: 'days', label: 'Days left', words: 'refund', options: fixed('days', [['over', 'Window over'], ['0_5', 'Ends in 0 – 5 days'], ['6_15', '6 – 15 days'], ['16_30', '16 – 30 days']]), value: get('days'), onChange: set('days') },
+    { key: 'hits', label: 'Hits', options: fixed('hits', [['0', '0 hits'], ['1', '1 hit'], ['2', '2 hits (one more forfeits)'], ['forfeited', 'Forfeited']]), value: get('hits'), onChange: set('hits') },
+    ...(agent ? [] : [{ key: 'handledBy', label: 'Handled by', words: 'agent', options: fromFacet('handledBy'), value: get('handledBy'), onChange: set('handledBy') }]),
+    { key: 'gender', label: 'Gender', options: named('gender'), value: get('gender'), onChange: set('gender') },
+    { key: 'age', label: 'Age', options: fixed('age', [['18_24', '18 – 24'], ['25_34', '25 – 34'], ['35_44', '35 – 44'], ['45_plus', '45 and above'], ['unknown', 'Not known']]), value: get('age'), onChange: set('age') },
+    { key: 'travel', label: 'Will travel', words: 'distance km', options: fixed('travel', [['upto_5', 'Up to 5 km'], ['upto_10', 'Up to 10 km'], ['upto_20', 'Up to 20 km'], ['above_20', 'Above 20 km'], ['unknown', 'Not known']]), value: get('travel'), onChange: set('travel') },
+    { key: 'heardFrom', label: 'Heard from', options: fromFacet('heardFrom'), value: get('heardFrom'), onChange: set('heardFrom') },
+    { key: 'has', label: 'Also', words: 'app cv do not call', options: fixed('has', [['app', 'Has the Laboura app'], ['do_not_call', 'Do not call'], ['has_cv', 'Has CV']]), value: get('has'), onChange: set('has') },
+  ];
+  const listRef = useRef<HTMLDivElement>(null);
+  const tradeKey = (name: string) => list('trade').find((o) => o.name === name)?.key ?? name.toLowerCase();
+  const onlyTrade = (name: string) => get('trade').length === 1 && get('trade')[0] === tradeKey(name);
+  /** The trade table counts everyone in the dates, so a tap drops the other filters: the cards then match the number tapped. */
+  const showTrade = (name: string) => {
+    const off = onlyTrade(name);
+    setFilters(off ? {} : { trade: [tradeKey(name)] });
+    setAreas([]);
+    setSearch('');
+    if (!off) listRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   };
   const max = Math.max(1, ...(s?.trades ?? []).map((t) => t.jobSeekers));
 
@@ -188,7 +220,7 @@ export function JobSeekersList() {
           <section className="c" aria-label="Job seekers by trade">
             <div className="hd">
               <h2 className="t">Job seekers by trade · and the jobs businesses have for them</h2>
-              <span className="s">{s.tradeCount} trades · biggest first · scroll for the rest</span>
+              <span className="s">{s.tradeCount} trades · biggest first · tap one to see only those people</span>
             </div>
             <div className="sc trades">
               <table className="lt">
@@ -206,9 +238,9 @@ export function JobSeekersList() {
                   {s.trades.map((t) => {
                     const hint = HINT[t.hint](t.trade.toLowerCase());
                     return (
-                      <tr key={t.trade}>
+                      <tr key={t.trade} className="click" onClick={() => showTrade(t.trade)}>
                         <td>
-                          <b>{t.trade}</b>
+                          <TradeName name={t.trade} on={onlyTrade(t.trade)} onPick={() => showTrade(t.trade)} />
                         </td>
                         <td>
                           <div className="barw">
@@ -234,30 +266,16 @@ export function JobSeekersList() {
         </>
       )}
 
-      <div className="c">
-        <div className="fbar">
-          <input type="search" aria-label="Search name, phone or JS- code" placeholder="Search name, phone or JS- code" maxLength={80} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <MultiFilter label="Paid" options={fixed('paid', [['paid_99', `Paid ${price(ceo, 99, 'first part')}`], ['paid_499', ceo ? 'Paid full ₹499' : 'Paid in full'], ['paid_400', `Paid ${ceo ? '₹400 ' : ''}balance`], ['not_paid', 'Not paid'], ['says_paid', 'Says they paid, bank not seen yet']])} value={get('paid')} onChange={set('paid')} />
-          <MultiFilter label="Where they are" options={stepOptions} value={get('step')} onChange={set('step')} />
-          <MultiFilter label="Trade" options={fromFacet('trade')} value={get('trade')} onChange={set('trade')} />
-          <AreaPicker areas={f?.areas} value={areas} onChange={setAreas} />
-          {!agent && <MultiFilter label="Handled by" any="Everyone" options={fromFacet('handledBy')} value={get('handledBy')} onChange={set('handledBy')} />}
-          <MultiFilter label="Contact" any="Any" options={fixed('contact', [['waiting_reply', 'Waiting for our reply'], ['never_called', 'Never called'], ['last_call_not_answered', 'Last call not answered'], ['no_contact_3d', 'No contact for 3+ days'], ['called_today', 'Called today']])} value={get('contact')} onChange={set('contact')} />
-          <MultiFilter label="Days left" any="Any" options={fixed('days', [['over', 'Window over'], ['0_5', 'Ends in 0 – 5 days'], ['6_15', '6 – 15 days'], ['16_30', '16 – 30 days']])} value={get('days')} onChange={set('days')} />
-          <MultiFilter label="Hits" any="Any" options={fixed('hits', [['0', '0 hits'], ['1', '1 hit'], ['2', '2 hits (one more forfeits)'], ['forfeited', 'Forfeited']])} value={get('hits')} onChange={set('hits')} />
-          <MultiFilter label="Salary wanted" any="Any" options={fixed('salary', [['upto_15000', `Up to ${ceo ? '₹' : ''}15,000`], ['15000_25000', '15,000 – 25,000'], ['25000_40000', '25,000 – 40,000'], ['above_40000', 'Above 40,000']])} value={get('salary')} onChange={set('salary')} />
-          <MultiFilter label="Heard from" any="Any" options={fromFacet('heardFrom')} value={get('heardFrom')} onChange={set('heardFrom')} />
-          <MultiFilter label="Speaks" any="Any" options={fromFacet('language')} value={get('language')} onChange={set('language')} />
-          <MultiFilter label="Gender" any="Any" options={fromFacet('gender')} value={get('gender')} onChange={set('gender')} />
-          <MultiFilter label="Age" any="Any" options={fixed('age', [['18_24', '18 – 24'], ['25_34', '25 – 34'], ['35_44', '35 – 44'], ['45_plus', '45 and above'], ['unknown', 'Not known']])} value={get('age')} onChange={set('age')} />
-          <MultiFilter label="Will travel" any="Any" options={fixed('travel', [['upto_5', 'Up to 5 km'], ['upto_10', 'Up to 10 km'], ['upto_20', 'Up to 20 km'], ['above_20', 'Above 20 km'], ['unknown', 'Not known']])} value={get('travel')} onChange={set('travel')} />
-          <MultiFilter label="Also" any="Any" options={fixed('has', [['app', 'Has the Laboura app'], ['do_not_call', 'Do not call'], ['has_cv', 'Has CV']])} value={get('has')} onChange={set('has')} />
-          <SortSelect value={sort} onChange={setSort} options={[['needs_us', 'Needs us first'], ['refund_soonest', 'Refund date soonest'], ['newest', 'Newest registered'], ['oldest', 'Oldest registered'], ['name', 'Name A–Z']]} />
-          <button type="button" className="b" onClick={clear}>
-            Clear all
-          </button>
-        </div>
-        <div className="s">Choose more than one option in any filter. All filters work together with the date at the top.</div>
+      <div className="c" ref={listRef}>
+        <FilterBox
+          groups={groups}
+          search={search}
+          onSearch={setSearch}
+          searchLabel="Search name, phone or JS- code"
+          placeholder="Name, phone, trade, salary, area, language…"
+          sort={{ value: sort, onChange: setSort, options: [['needs_us', 'Needs us first'], ['refund_soonest', 'Refund date soonest'], ['newest', 'Newest registered'], ['oldest', 'Oldest registered'], ['name', 'Name A–Z']] }}
+          onClear={clear}
+        />
       </div>
 
       <div className="hd">

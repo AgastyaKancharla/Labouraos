@@ -77,6 +77,19 @@ describe('CEO Vacancies page (locked 28 Dec 2026)', () => {
   });
 });
 
+describe('CEO Vacancies filter (29 Dec 2026)', () => {
+  it('finds jobs by the pay typed in the one box', async () => {
+    mockApi({ 'GET /lists/vacancies/summary': summary, 'GET /lists/vacancies': response() });
+    signInAs('ceo');
+    renderScreen(<CeoVacancies />, { portal: 'ceo', path: '/ceo/vacancies', now: NOW });
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Search' }), '26000');
+    await userEvent.click(screen.getByRole('button', { name: /25,000 – 40,000/ }));
+    expect(screen.getByTestId('vx-count')).toHaveTextContent(/^Showing 1 of/);
+    await userEvent.click(screen.getByRole('button', { name: /^Remove Salary/ }));
+    expect(screen.getByTestId('vx-count')).not.toHaveTextContent(/^Showing 1 of/);
+  });
+});
+
 describe('Call agent Vacancies page (locked 28 Dec 2026)', () => {
   const show = (path = '/call-agent/vacancies', routes: Record<string, unknown> = {}) => {
     const api = mockApi({
