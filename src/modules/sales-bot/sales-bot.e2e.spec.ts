@@ -405,14 +405,59 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await prisma.jobSeeker.deleteMany({ where: { id: { in: made.map((m) => m.id) } } });
   });
 
-  it('the AI company is down: tried again after 2 minutes, then the team takes it', async () => {
-    const phone = newPhone();
+  it('the AI company is down: tried again for half an hour, then the team has it and the person got no empty message', async () => {
+    const [phone, lucky] = [newPhone(), newPhone()];
     await says(phone, 'driver job', 'down');
-    expect(await ours(phone)).toHaveLength(0);
-    drafts.push('down');
+    await says(lucky, 'cook job', 'down');
+    expect([...(await ours(phone)), ...(await ours(lucky))]).toHaveLength(0);
+    // It works again at the second try: the answer goes as if nothing had happened.
+    await prisma.salesBotChat.updateMany({ where: { conversation: { phone } }, data: { dueAt: new Date(clock.at.getTime() + 125_000) } });
+    drafts.push(line('Cook, okay. Which side do you stay?'));
     clock.at = new Date(clock.at.getTime() + 121_000);
     await bot.runDue(clock.at);
-    expect((await ours(phone))[0]).toContain('Our team will take this from here');
+    expect(await ours(lucky)).toEqual(['Cook, okay. Which side do you stay?']);
+    for (const minutes of [3, 5, 9, 17]) {
+      clock.at = new Date(clock.at.getTime() + minutes * 60_000);
+      await bot.runDue(clock.at);
+    }
+    expect(await ours(phone)).toHaveLength(0);
+    const row = await chatRow(phone);
+    expect(row.salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'unsure' });
+    expect(row.waitingSince).not.toBeNull();
+  });
+
+  it('waiting people: never a second message, none to one who said stop, who is too young or who is registered by now; none while the AI company is down', async () => {
+    await prisma.whatsAppConversation.updateMany({ data: { waitingSince: null } });
+    await setSwitch('sales_bot', 'off');
+    const [answered, stop, young, joined] = [newPhone(), newPhone(), newPhone(), newPhone()];
+    for (const p of [answered, young, joined]) await receive(p, 'need a job');
+    await receive(stop, 'Hi');
+    await receive(stop, 'Stop');
+    await setSwitch('sales_bot', 'on');
+    await setSwitch('sales_bot_waiting', 'on');
+    await prisma.whatsAppConversation.update({ where: { phone: young }, data: { botStep: 'under_age' } });
+    const seeker = await prisma.jobSeeker.create({ data: { code: `JS-SB${stamp}`, name: 'Joined Already', phone: joined, minSalary: 1_500_000, maxSalary: 1_500_000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '18:00' } });
+    await prisma.whatsAppConversation.update({ where: { phone: joined }, data: { subjectType: null, subjectId: null } });
+    const before = Object.fromEntries(await Promise.all([answered, stop, young, joined].map(async (p) => [p, (await ours(p)).length])));
+    clock.at = new Date(clock.at.getTime() + 10 * 60_000);
+
+    // Down for many: nobody new is begun with.
+    const broken = Array.from({ length: 5 }, () => newPhone());
+    for (const phone of broken) await prisma.whatsAppConversation.create({ data: { phone, salesBotChat: { create: { failures: 1 } } } });
+    expect(await bot.answerWaiting(clock.at)).toBe(0);
+    await prisma.salesBotChat.updateMany({ where: { conversation: { phone: { in: broken } } }, data: { status: 'finished' } });
+
+    // One of them wrote again and got the answer while the list was being worked through.
+    const { id } = await prisma.salesBotChat.create({ data: { conversationId: (await chatRow(answered)).id, lastBotAt: clock.at } });
+    expect(await bot.answer(id, clock.at, 'waiting')).toBe(false);
+    await bot.answerWaiting(clock.at);
+    for (const p of [answered, stop, young, joined]) expect([p, (await ours(p)).length]).toEqual([p, before[p]]);
+    expect((await chatRow(stop)).salesBotChat?.status).toBe('stopped');
+    expect((await chatRow(young)).salesBotChat).toBeNull();
+    expect((await chatRow(joined)).salesBotChat).toBeNull();
+    expect(asked).toHaveLength(0);
+    await prisma.jobSeeker.delete({ where: { id: seeker.id } });
+    await setSwitch('sales_bot_waiting', 'off');
   });
 
   it('the money limits: small model from $80, nothing after $95', async () => {
@@ -448,7 +493,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
       if (!String(url).includes('api.anthropic.com')) return normal(url as string, init as RequestInit);
       running += 1;
       most = Math.max(most, running);
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await new Promise((resolve) => setTimeout(resolve, 600));
       running -= 1;
       const theirs = (JSON.parse(init?.body ?? '{}') as Asked).messages[0].content.match(/job for (\d\d)/)?.[1];
       return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(line(`Sorry for the wait, number ${theirs}.`)) }], usage }), { status: 200 });
