@@ -213,13 +213,45 @@ describe('Call tab', () => {
     expect(await screen.findByLabelText('My call recording')).toHaveAttribute('src', 'https://files.example/rec.mp3');
   });
 
-  it('is one list with no tabs (owner, 28 Dec 2026)', async () => {
+  it('is one list, with one small tab beside it (owner, 28 and 29 Dec 2026)', async () => {
     mockApi({ 'GET /call-tab/recent': RECENT });
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     await screen.findByText('Ramesh Gowda', { selector: '.ct-tap strong' });
     expect(screen.getAllByTestId('call-row')).toHaveLength(5);
-    expect(screen.queryByRole('button', { name: /^(All|Missed|Received|Dialled)( \(\d+\))?$/ })).toBeNull();
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Calls', 'Assigned calls (2)']);
+  });
+
+  it('Assigned calls: only the people handed to this agent who still wait, one line each with all their rings', async () => {
+    const missed = RECENT[3]!;
+    const ring = (id: string, phone: string, at: string, calledBackAt: string | null = null) => ({ ...missed, id, phone, last4: null, at, calledBackAt });
+    const people = [ring('a1', '+919900010001', '2026-12-06T09:00:00.000Z'), ring('a2', '+919900010002', '2026-12-06T08:00:00.000Z'), ring('a3', '+919900010003', '2026-12-06T07:00:00.000Z')];
+    const api = mockApi({
+      // The second one was called back and did not pick up: off the list.
+      'GET /call-tab/recent': [{ ...RECENT[1]!, id: 'd1', phone: '+919900010002', at: '2026-12-06T10:00:00.000Z' }],
+      'GET /call-tab/missed': { rows: people, total: 3, hasMore: false },
+      'GET /call-tab/missed-log': [...people, ring('a0', '+919900010001', '2026-12-05T09:00:00.000Z')],
+      'POST /call-tab/missed/a1/call': { known: false, callRecordId: 'c8', callCode: 'CALL-8', prefill: 'ref' },
+    });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Assigned calls (2)' }));
+    expect(screen.getAllByTestId('call-row').map((r) => r.querySelector('strong')!.textContent)).toEqual(['+919900010001 (2)', '+919900010003']);
+    await user.click(within(screen.getAllByTestId('call-row')[0]!).getByRole('button', { name: 'Call +919900010001' }));
+    await waitFor(() => expect(api.calls('POST /call-tab/missed/a1/call')).toHaveLength(1));
+  });
+
+  it('Assigned calls says so when nobody is left, and counts people on pages not loaded yet', async () => {
+    mockApi({ 'GET /call-tab/recent': RECENT.filter((r) => r.kind !== 'missed'), 'GET /call-tab/missed': { rows: [], total: 0, hasMore: false } });
+    signInAs('call_agent');
+    const first = renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    await userEvent.click(await screen.findByRole('tab', { name: 'Assigned calls (0)' }));
+    expect(screen.getByText('No assigned calls left to return.')).toBeInTheDocument();
+    first.unmount();
+    mockApi({ 'GET /call-tab/recent': [], 'GET /call-tab/missed': { rows: [RECENT[3]!], total: 60, hasMore: true } });
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    expect(await screen.findByRole('tab', { name: 'Assigned calls (60)' })).toBeInTheDocument();
   });
 
   it('puts the calls under Today, Yesterday and the date', async () => {

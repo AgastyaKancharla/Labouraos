@@ -26,7 +26,8 @@
 .ct-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
 .ct-chip { border: 1px solid #c5d4ef; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; min-height: 32px; }
 .ct-chip--on { background: #0b4fbf; border-color: #0b4fbf; color: #fff; }
-.ct-scroll { max-height: calc(100vh - 230px); min-height: 320px; overflow-y: auto; }
+.ct-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ct-scroll { max-height: calc(100vh - 275px); min-height: 320px; overflow-y: auto; }
 .ct-list { list-style: none; margin: 0; padding: 0; }
 .ct-day { margin: 14px 0 4px; font-size: 13px; font-weight: 700; color: #475569; }
 .ct-item { border-bottom: 1px solid #e8edf5; }

@@ -230,6 +230,8 @@ export default function CallTab() {
 
         <CallLog
           rows={allRows}
+          assigned={missedRows}
+          assignedTotal={missedPages.data?.pages[0]?.total ?? missedRows.length}
           hasMoreMissed={Boolean(missedPages.hasNextPage)}
           loadingMore={missedPages.isFetchingNextPage}
           onMore={() => void missedPages.fetchNextPage()}
