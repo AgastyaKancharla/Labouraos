@@ -353,6 +353,19 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect(await prisma.notification.count({ where: { recipientStaffId: staffIds[0], subjectId: row.id } })).toBe(1);
   });
 
+  it('a business hears of everyone registered for the work, also those who have not paid yet (owner, 29 Dec 2026)', async () => {
+    const work = `Stilt walker ${stamp}`;
+    const made = await Promise.all((['active', 'consented', 'lead'] as const).map((status, i) => prisma.jobSeeker.create({
+      data: { code: `JS-SBW${stamp}${i}`, name: 'Pool Person', phone: `+9176${stamp}0${i}`, minSalary: 1_400_000, maxSalary: 1_600_000, preferredCallWindowStart: '10:00', preferredCallWindowEnd: '18:00', status, trades: { create: { trade: work, isPrimary: true } } },
+    })));
+    const details = { work, area: 'JP Nagar', headcount: '2' };
+    const phone = newPhone();
+    await says(phone, 'need 2 stilt walkers', line('Okay. Which salary?', { side: 'business', details }));
+    await says(phone, '15000', line('Two people do this work with us.', { side: 'business', details }));
+    expect(asked[asked.length - 1].system[1].text).toContain('People for this work: 2 registered with us');
+    await prisma.jobSeeker.deleteMany({ where: { id: { in: made.map((m) => m.id) } } });
+  });
+
   it('the AI company is down: tried again after 2 minutes, then the team takes it', async () => {
     const phone = newPhone();
     await says(phone, 'driver job', 'down');

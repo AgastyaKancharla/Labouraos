@@ -790,9 +790,13 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     }));
   }
 
+  /**
+   * Everyone registered for this work: paid ('active') and consent given but not paid yet ('consented'), who are in the pool too
+   * (owner, 21 Dec 2026). Counting only the paid ones told a business "nobody is registered" while waiters were (29 Dec 2026).
+   */
   private async peopleFor(work: string): Promise<number> {
     const trade = tradeOf(work, await this.tradeNames());
-    return this.prisma.jobSeeker.count({ where: { ...NOT_BANNED_SEEKER, AND: [{ status: 'active' }], anonymisedAt: null, trades: { some: { trade: { equals: trade, mode: 'insensitive' } } } } });
+    return this.prisma.jobSeeker.count({ where: { ...NOT_BANNED_SEEKER, AND: [{ status: { in: ['active', 'consented'] } }], anonymisedAt: null, trades: { some: { trade: { equals: trade, mode: 'insensitive' } } } } });
   }
 
   // ------------------------------------------------------------------ the CEO's numbers
