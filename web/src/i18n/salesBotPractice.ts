@@ -11,7 +11,7 @@ export const practiceEn = {
   again: 'Start again',
   writing: 'The bot is writing…',
   you: 'You (customer)',
-  bot: 'Asha (bot)',
+  bot: 'Inyora (bot)',
   notes: {
     link: 'Here the real bot sends the link.',
     to_team: 'Here the real bot stops and your team gets the chat.',
