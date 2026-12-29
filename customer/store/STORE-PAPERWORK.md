@@ -26,7 +26,7 @@ The two reviewer numbers and their PINs are never written here: this repository 
 | Email | Yes (business billing email) | No | Optional | App functionality |
 | User IDs (Laboura ID) | Yes | No | Required | Account management |
 | Address | Yes (area, PIN code, shop address) | Yes: shop address, to a job seeker with a fixed interview | Required | App functionality |
-| Phone number | Yes (also a number typed before sign-up is finished; also a person a partner refers) | No | Required | Account management, App functionality, Fraud prevention, Analytics |
+| Phone number | Yes (also a number typed before sign-up is finished; also a person a partner refers) | No | Required | Account management, App functionality, Fraud prevention, Analytics, **Advertising or marketing** (the optional "Offers and promotions" switch) |
 | Other personal info (date of birth, gender, work, experience, languages, pay wanted, result and last 4 digits of the ID check, business numbers) | Yes | Yes: age, work, experience, languages, distance, pay wanted | Required | App functionality, Fraud prevention |
 | User payment info (UPI ID or bank account for refunds and rewards; UPI reference number) | Yes | No | Optional | App functionality, Fraud prevention |
 | Purchase history | Yes | No | Optional | App functionality, Fraud prevention |
@@ -35,7 +35,7 @@ The two reviewer numbers and their PINs are never written here: this repository 
 | Photos (selfie, ID card photo, shop photo, business paper) | Yes | Yes: the selfie may be shown to a matched business | Required | App functionality, Fraud prevention |
 | Other in-app messages (chat with our team) | Yes | No | Optional | App functionality |
 | App interactions (first open, last open, sign-up step reached) | **Yes** | No | Required | **Analytics**, App functionality |
-| Device or other IDs (app installation ID, notification address) | Yes | No | Required | App functionality, Fraud prevention, Analytics |
+| Device or other IDs (app installation ID, notification address) | Yes | No | Required | App functionality, Fraud prevention, Analytics, **Advertising or marketing** |
 
 Not collected by the app: contacts, calendar, SMS, call log, audio, videos, files, web browsing, health, race, religion, political views, sexual orientation, advertising ID, crash logs (no crash or analytics SDK is in `package.json`).
 
@@ -102,14 +102,15 @@ Tracking: **No**. All types below: linked to the user.
 
 | Apple type | What | Purpose |
 | --- | --- | --- |
-| Name, Phone Number, Email Address, Physical Address | As in D2 | App Functionality (phone number: also Analytics) |
+| Name, Phone Number, Email Address, Physical Address | As in D2 | App Functionality (phone number: also Analytics and Developer's Advertising or Marketing, because of the optional "Offers and promotions" switch) |
 | Payment Info | UPI ID or bank account for refunds and rewards | App Functionality |
 | Purchase History | Fees paid | App Functionality |
 | Precise Location, Coarse Location | Shop pin and photo, home area | App Functionality |
 | Photos or Videos | Selfie, ID card, shop, business paper | App Functionality |
 | Customer Support | Chat and call-back requests | App Functionality |
 | Other User Content | Vacancy text | App Functionality |
-| User ID, Device ID | Laboura ID, installation ID, notification address | App Functionality |
+| User ID | Laboura ID | App Functionality |
+| Device ID | Installation ID, notification address | App Functionality, Analytics, Developer's Advertising or Marketing |
 | **Product Interaction** | First open, last open, sign-up step | **Analytics** |
 | Other Data Types | Date of birth, gender, work, experience, languages, pay wanted, ID check result and last 4 digits | App Functionality |
 
