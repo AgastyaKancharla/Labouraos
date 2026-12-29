@@ -102,8 +102,8 @@ export const whatsappEn = {
   'wa.auto': 'Automatic reply',
   // 16 Dec 2026: the details bot that greets a new person and asks what they need.
   'wa.bot': 'Details bot',
-  // 29 Dec 2026: the sales bot (Claude) has its own name, so nobody takes one for the other.
-  'wa.salesBot': 'Sales bot',
+  // 29 Dec 2026: the sales bot (Claude) is called Asha (owner asked for a name), so nobody takes one for the other.
+  'wa.salesBot': 'Asha (bot)',
   'wa.botCard.title': 'Details from the bot',
   'wa.botCard.asking': 'The bot is still asking its questions.',
   'wa.botCard.lookingFor': 'Looking for',
