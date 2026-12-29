@@ -651,7 +651,10 @@ export class CallWorkService {
       // Owner, 28 Dec 2026: not answered the recording question yet = still callable, as a general call (CallService.place
       // makes it the call that explains consent). The job or follow-up it was about is not sent: that needs his consent.
       const notAsked = r.type === 'job_seeker' && r.purpose !== 'consent_explain' && !consents.get(r.id)?.has('call_recording') && !recordingAnswered.has(r.id);
-      const call = notAsked ? { purpose: 'general', relatedType: null, relatedId: null } : { purpose: r.purpose, relatedType: r.relatedType, relatedId: r.relatedId };
+      // Owner, 29 Dec 2026: agreed to recorded calls but not to job matching = callable as an ordinary call, not locked.
+      const given = consents.get(r.id);
+      const noMatching = r.type === 'job_seeker' && MATCHING_PURPOSES.includes(r.purpose) && Boolean(given?.has('call_recording')) && !given?.has('job_matching');
+      const call = notAsked || noMatching ? { purpose: 'general', relatedType: null, relatedId: null } : { purpose: r.purpose, relatedType: r.relatedType, relatedId: r.relatedId };
       // Do not call / wrong number (21 Nov fixes): on the list for the record, never dialled.
       const lockedReason = blocked?.has('do_not_call')
         ? 'do_not_call'

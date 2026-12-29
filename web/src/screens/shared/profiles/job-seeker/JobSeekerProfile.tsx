@@ -15,7 +15,7 @@ import { downloadTextFile } from '../../../../lib/csv';
 import { usePortal, useScreenPath } from '../../../../portals/PortalContext';
 import { CopyLinkButton } from '../../../call-agent/_lib/CopyLinkButton';
 import { StartWhatsAppButton } from '../../../call-agent/_lib/StartWhatsApp';
-import { useCallActions } from '../../../call-agent/_lib/useCallActions';
+import { canPlaceCalls, useCallActions } from '../../../call-agent/_lib/useCallActions';
 import type { PlaceCallInput } from '../../../call-agent/_lib/api';
 import { ActionButton } from '../../../ceo/_kit/actions';
 import { AssignButton } from '../../../ceo/_kit/assign';
@@ -75,7 +75,7 @@ function Body({ profile: p, agent }: { profile: Profile; agent?: AgentContext })
   const to = useScreenPath();
   const { call, placing } = useCallActions();
   const manager = p.viewer.role === 'manager';
-  const canCall = portal.screens.some((s) => s.id === 'CA05-OnCall');
+  const canCall = canPlaceCalls(portal);
   const blocked = agent?.callBlocked ?? (p.contact.doNotCall ? 'Marked do-not-call' : null);
   const placeCall = () => call(agent?.call ?? { subjectType: 'job_seeker', subjectId: p.id, purpose: 'general', relatedType: null, relatedId: null });
   const goTo = (anchor: string) => document.getElementById(anchor)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });

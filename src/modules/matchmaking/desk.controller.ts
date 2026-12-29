@@ -10,7 +10,7 @@ import { DESK_ROLES } from './matchmaking.types';
 
 type Authed = Request & { user: JwtPayload };
 
-/** The matchmaker desk, read side (owner, 28 Dec 2026). Same scope as the Matches tab; no phone numbers and no totals in rupees. */
+/** The matchmaker desk, read side (owner, 28 Dec 2026). Same scope as the Matches tab; no phone numbers (the CEO alone sees the job seeker's) and no totals in rupees. */
 @Controller('matches/desk')
 @UseGuards(JwtAuthGuard, RbacGuard)
 @RequireRoles(...DESK_ROLES)
