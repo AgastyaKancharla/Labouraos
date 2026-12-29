@@ -49,10 +49,13 @@ const HISTORY = 24;
 const MAX_LINKS = 3;
 /** Office people who wrote in the chat this recently keep it: the bot does not start in the middle of their talk. */
 const STAFF_TALK_MS = DAY;
-/** People already waiting: written at least this long ago, inside WAITING_WINDOW_MS, and this many per 2 minutes. */
+/** People already waiting: written at least this long ago, inside WAITING_WINDOW_MS, this many per 2 minutes and this many at the same time. */
 const WAITING_FROM_MS = 5 * 60_000;
-const WAITING_PER_SWEEP = 10;
-const WAITING_LOOK = 100;
+const WAITING_PER_SWEEP = 50;
+const WAITING_AT_ONCE = 5;
+/** The same 2-minute job has other work after this one: no new person is begun after this long. */
+const WAITING_FOR_MS = 80_000;
+const WAITING_LOOK = 300;
 
 const REASON_WORDS: Record<HandoverReason, string> = {
   asked_for_person: 'wants to talk to a person',
@@ -231,11 +234,12 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   }
 
   /**
-   * Owner, 29 Dec 2026: new people who wrote in the last day and still wait for us are answered too, newest first, a few every
-   * 2 minutes. Only inside Meta's free 24 hours, 9 AM to 9 PM, and never where our staff wrote or called in the last day.
+   * Owner, 29 Dec 2026: new people who wrote in the last day and still wait for us are answered too, newest first, five at
+   * the same time ("why one by one?", 29 Dec) and at most 50 every 2 minutes. Only inside Meta's free 24 hours, day and night, and never where our staff wrote or called in the last day.
    */
   async answerWaiting(now: Date): Promise<number> {
-    if (inQuietHours(now) || (await this.switches.value(SALES_BOT_SWITCH)) !== 'on' || !(await this.switches.isOn(SALES_BOT_WAITING_SWITCH))) return 0;
+    // Day and night (owner, 29 Dec 2026: "It should work 24/7"): they wrote to us, and their free 24 hours run out while they sleep.
+    if ((await this.switches.value(SALES_BOT_SWITCH)) !== 'on' || !(await this.switches.isOn(SALES_BOT_WAITING_SWITCH))) return 0;
     const people = await this.prisma.salesBotChat.count({ where: { test: false } });
     if (people >= maxPeople(await this.switches.value(SALES_BOT_PEOPLE_SWITCH)) || !(await this.brain.mayAnswer())) return 0;
     const rows = await this.prisma.whatsAppConversation.findMany({
@@ -248,8 +252,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       take: WAITING_LOOK,
     });
     let done = 0;
+    let busy: Promise<unknown>[] = [];
+    const began = Date.now();
     for (const conversation of rows) {
-      if (done >= WAITING_PER_SWEEP) break;
+      if (done >= WAITING_PER_SWEEP || Date.now() - began > WAITING_FOR_MS) break;
       const called = await this.prisma.callRecord.count({
         where: { direction: 'outbound', createdAt: { gte: new Date(now.getTime() - STAFF_TALK_MS) }, OR: [{ customerPhoneHash: phoneProofHash(conversation.phone) }, { relatedType: 'whatsapp_conversation', relatedId: conversation.id }] },
       });
@@ -257,8 +263,13 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       const chat = await this.chatFor(conversation, now);
       if (!chat) continue;
       done += 1;
-      await this.answer(chat.id, now, 'waiting').catch((error) => this.logger.error(`Sales bot failed on waiting chat ${chat.id}: ${(error as Error).message}`));
+      busy.push(this.answer(chat.id, now, 'waiting').catch((error) => this.logger.error(`Sales bot failed on waiting chat ${chat.id}: ${(error as Error).message}`)));
+      if (busy.length >= WAITING_AT_ONCE) {
+        await Promise.all(busy);
+        busy = [];
+      }
     }
+    await Promise.all(busy);
     return done;
   }
 

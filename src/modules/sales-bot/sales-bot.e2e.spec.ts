@@ -431,6 +431,39 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await prisma.salesBotCall.deleteMany({ where: { model: 'pretend' } });
   });
 
+  it('the waiting people are answered five at the same time, each with their own answer', async () => {
+    await prisma.whatsAppConversation.updateMany({ data: { waitingSince: null } });
+    await setSwitch('sales_bot', 'off');
+    const waiting = Array.from({ length: 12 }, () => newPhone());
+    for (const p of waiting) await receive(p, `job for ${p.slice(-2)}`);
+    await setSwitch('sales_bot', 'on');
+    await setSwitch('sales_bot_waiting', 'on');
+    const [normal, earlier] = [global.fetch, clock.at];
+    // 2 AM in India: day and night.
+    const at = new Date(earlier);
+    while (at.getUTCHours() !== 20) at.setTime(at.getTime() + 3600_000);
+    clock.at = at;
+    let [running, most] = [0, 0];
+    global.fetch = (async (url: unknown, init?: { body?: string }) => {
+      if (!String(url).includes('api.anthropic.com')) return normal(url as string, init as RequestInit);
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      running -= 1;
+      const theirs = (JSON.parse(init?.body ?? '{}') as Asked).messages[0].content.match(/job for (\d\d)/)?.[1];
+      return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(line(`Sorry for the wait, number ${theirs}.`)) }], usage }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      expect(await bot.answerWaiting(at)).toBe(12);
+    } finally {
+      global.fetch = normal;
+      clock.at = earlier;
+      await setSwitch('sales_bot_waiting', 'off');
+    }
+    expect(most).toBe(5);
+    for (const p of waiting) expect((await ours(p)).at(-1)).toBe(`Sorry for the wait, number ${p.slice(-2)}.`);
+  });
+
   it('at most the allowed number of people in all', async () => {
     const people = await prisma.salesBotChat.count({ where: { test: false } });
     env({ SALES_BOT_MAX_PEOPLE: String(people) });
@@ -471,9 +504,6 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     const at = new Date(from.getTime() + 10 * 60_000);
     expect(await bot.answerWaiting(at)).toBe(0);
     await setSwitch('sales_bot_waiting', 'on');
-    const night = new Date(at);
-    while (night.getUTCHours() !== 17) night.setTime(night.getTime() + 3600_000);
-    expect(await bot.answerWaiting(night)).toBe(0);
 
     const already = (await ours(waits)).length;
     drafts.push(line('Sorry for the wait. Office work, okay. Which side do you stay?'));
