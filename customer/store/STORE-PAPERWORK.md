@@ -172,4 +172,4 @@ Checked against the live prices on 29 Dec 2026: ₹499, 15%, 30 days and 3 inter
 
 **What's new (first version):** `First release.`
 
-**Pictures (new, 28 Dec 2026):** `phone-1.jpg` to `phone-6.jpg` and `feature-graphic.png` for Google, `iphone/` for Apple; made with `make-store-images.py`, all names made up.
+**Pictures (new, 28 Dec 2026):** `phone-1.jpg` to `phone-6.jpg` and `feature-graphic.png` for Google, `iphone-medium/` (1206x2622) for Apple, which now asks for that size; `iphone/` is the large size; made with `make-store-images.py`, all names made up.
