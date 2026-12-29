@@ -115,7 +115,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
 
   afterAll(async () => {
     global.fetch = realFetch;
-    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_ask'] } } });
+    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_ask', 'sales_bot_waiting', 'sales_bot_people'] } } });
     await prisma.salesBotCall.deleteMany({});
     await prisma.whatsAppConversation.deleteMany({ where: { phone: { in: phones } } });
     for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
@@ -399,6 +399,53 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await says(phone, 'driver job');
     expect((await chatRow(phone)).salesBotChat).toBeNull();
     env({ SALES_BOT_MAX_PEOPLE: '1000' });
+  });
+
+  it('owner, 29 Dec 2026: it takes over in the middle of the details bot\'s questions, and the details bot says nothing more', async () => {
+    const phone = newPhone();
+    await setSwitch('sales_bot', 'off');
+    await says(phone, 'Hi');
+    expect((await chatRow(phone)).botStep).toBeTruthy();
+    expect((await chatRow(phone)).botDoneAt).toBeNull();
+    const before = (await ours(phone)).length;
+    await setSwitch('sales_bot', 'on');
+    await says(phone, 'Name: Shiva. Any work near Kamakshipalya', line('Okay Shiva. What work were you doing till now?'));
+    expect((await ours(phone)).slice(before)).toEqual(['Okay Shiva. What work were you doing till now?']);
+    expect(await chatRow(phone)).toMatchObject({ botStep: 'sales_bot', salesBotChat: { status: 'active' } });
+    expect((await chatRow(phone)).messages.at(-1)).toMatchObject({ kind: 'bot', templateName: 'sales_bot' });
+  });
+
+  it('owner, 29 Dec 2026: people already waiting are answered once, only with the switch on, by day, inside the 24 hours, and not where staff wrote or called', async () => {
+    await setSwitch('sales_bot', 'off');
+    const [waits, wrote, called, late] = [newPhone(), newPhone(), newPhone(), newPhone()];
+    for (const p of [waits, wrote, called, late]) await says(p, 'need office work');
+    const rows = await Promise.all([waits, wrote, called, late].map((p) => chatRow(p)));
+    const [w, s, c, l] = rows;
+    // Only these four are looked at: other tests' chats are not waiting.
+    await prisma.whatsAppConversation.updateMany({ where: { id: { notIn: rows.map((r) => r.id) } }, data: { waitingSince: null } });
+    const from = new Date(clock.at);
+    await prisma.whatsAppConversation.updateMany({ where: { id: { in: [w.id, s.id, c.id] } }, data: { waitingSince: from, lastInboundAt: from } });
+    await prisma.whatsAppConversation.update({ where: { id: l.id }, data: { waitingSince: from, lastInboundAt: new Date(from.getTime() - 24 * 3600_000) } });
+    await prisma.whatsAppMessage.create({ data: { conversationId: s.id, direction: 'out', kind: 'text', body: 'I will check', status: 'sent', sentByStaffId: staffIds[1], createdAt: from } });
+    const call = await prisma.callRecord.create({ data: { code: `CL-SB${stamp}`, provider: 'mock', providerCallId: `sb-${stamp}`, providerStatus: 'no_answer', direction: 'outbound', relatedType: 'whatsapp_conversation', relatedId: c.id, createdAt: from } });
+    await setSwitch('sales_bot', 'on');
+    const at = new Date(from.getTime() + 10 * 60_000);
+    expect(await bot.answerWaiting(at)).toBe(0);
+    await setSwitch('sales_bot_waiting', 'on');
+    const night = new Date(at);
+    while (night.getUTCHours() !== 17) night.setTime(night.getTime() + 3600_000);
+    expect(await bot.answerWaiting(night)).toBe(0);
+
+    const already = (await ours(waits)).length;
+    drafts.push(line('Sorry for the wait. Office work, okay. Which side do you stay?'));
+    clock.at = at;
+    expect(await bot.answerWaiting(at)).toBe(1);
+    expect((await ours(waits)).slice(already)).toEqual(['Sorry for the wait. Office work, okay. Which side do you stay?']);
+    expect(asked.at(-1)!.system[1].text).toContain('are still waiting');
+    expect(await bot.answerWaiting(at)).toBe(0);
+    for (const p of [wrote, called, late]) expect((await chatRow(p)).salesBotChat).toBeNull();
+    await prisma.callRecord.delete({ where: { id: call.id } });
+    await setSwitch('sales_bot_waiting', 'off');
   });
 
   it('practice chat: the CEO talks to the real brain; nothing is sent, saved or registered', async () => {

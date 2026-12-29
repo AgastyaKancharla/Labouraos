@@ -9,6 +9,12 @@ import { calculateAge } from '../job-seeker/job-seeker.validator';
  */
 export const SALES_BOT_SWITCH = 'sales_bot';
 export const SALES_BOT_ASK_SWITCH = 'sales_bot_ask';
+/** Does it also answer new people who wrote in the last day and are still waiting (owner, 29 Dec 2026)? */
+export const SALES_BOT_WAITING_SWITCH = 'sales_bot_waiting';
+/** At most how many people it takes in all. */
+export const SALES_BOT_PEOPLE_SWITCH = 'sales_bot_people';
+/** Written on its messages, so the chat page can tell it from the details bot. */
+export const SALES_BOT_MESSAGE = 'sales_bot';
 
 /** The step saved on the conversation while the sales bot has it, so the older details bot stays out. */
 export const SALES_BOT_STEP = 'sales_bot';
@@ -314,8 +320,8 @@ export function testPhones(env: NodeJS.ProcessEnv = process.env): string[] {
 export const isTestPhone = (phone: string, env: NodeJS.ProcessEnv = process.env) => testPhones(env).includes(phone.replace(/\D/g, '').slice(-10));
 
 const countFrom = (raw: string | undefined, fallback: number) => (/^\d{1,6}$/.test(raw?.trim() ?? '') ? Number(raw) : fallback);
-/** Switch "on": at most this many people in all. 50 is the owner's first test; raised by hand on the server after he approves. */
-export const maxPeople = (env: NodeJS.ProcessEnv = process.env) => countFrom(env[MAX_PEOPLE_ENV], 50);
+/** Switch "on": at most this many people in all. The CEO raises it on the System page (switch sales_bot_people); the server's own number, when set, wins. */
+export const maxPeople = (chosen = '50', env: NodeJS.ProcessEnv = process.env) => countFrom(env[MAX_PEOPLE_ENV], countFrom(chosen, 50));
 /** And at most this many new people on one India day (Meta's limit for a new number). */
 export const newPeoplePerDay = (env: NodeJS.ProcessEnv = process.env) => countFrom(env[NEW_PER_DAY_ENV], 250);
 

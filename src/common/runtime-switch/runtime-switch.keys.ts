@@ -241,7 +241,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'sales_bot',
     label: 'WhatsApp sales bot',
-    description: 'A computer (Anthropic\'s Claude) talks to people on WhatsApp like a person in the office: finds out what they need, answers doubts, tells the full charge and refund, and sends the registration or agreement link. Test: only the numbers written on the server (SALES_BOT_TEST_PHONES) get it. On: new and old chats get it when the person writes, at most 50 people until the number is raised on the server. It hands the chat to your team when someone asks for a person, has paid, is angry, or needs 5 or more staff. Off: it says nothing. It needs the key ANTHROPIC_API_KEY on the server, uses only the cheap model from $80 and stops at $95.',
+    description: 'A computer (Anthropic\'s Claude) talks to people on WhatsApp like a person in the office: finds out what they need, answers doubts, tells the full charge and refund, and sends the registration or agreement link. Test: only the numbers written on the server (SALES_BOT_TEST_PHONES) get it. On: new and old chats get it when the person writes, also in the middle of the details bot\'s questions, up to the number of people chosen below. It hands the chat to your team when someone asks for a person, has paid, is angry, or needs 5 or more staff. Off: it says nothing. It needs the key ANTHROPIC_API_KEY on the server, uses only the cheap model from $80 and stops at $95.',
     allowed: ['off', 'test', 'on'],
     default: 'off',
     changeableBy: ['ceo'],
@@ -252,6 +252,22 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     description: 'Both: half the people pay at registration and half when an interview is fixed, so you can see which half comes to interviews. Or pick one for everybody. People already talking to the bot keep the way they were told.',
     allowed: ['both', 'at_registration', 'at_interview'],
     default: 'both',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_waiting',
+    label: 'Sales bot: people already waiting',
+    description: 'Works only while the WhatsApp sales bot is on for real people. On: every 2 minutes it also answers up to 10 new people who wrote in the last 23 hours and are still waiting for us, newest first, from 9 AM to 9 PM. Not registered people, not a chat where our staff wrote or called in the last day. These messages are free and do not use Meta\'s daily limit. Off: it answers only when a person writes.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_people',
+    label: 'Sales bot: how many people in all',
+    description: 'The bot takes no new person after this many. People it is already talking to go on. Raise it after reading its chats.',
+    allowed: ['50', '250', '1000', '5000'],
+    default: '50',
     changeableBy: ['ceo'],
   },
 ];
