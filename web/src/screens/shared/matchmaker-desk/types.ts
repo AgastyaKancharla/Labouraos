@@ -133,6 +133,8 @@ export interface PersonAnswer {
 }
 
 export interface DeskPerson {
+  /** Only in the CEO's answers. */
+  phone?: string | null;
   id: string;
   code: string;
   name: string;
