@@ -1,8 +1,7 @@
 .md { display: flex; flex-direction: column; gap: 12px; }
 .md-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 12px; }
-.md-bar input[type='search'] { min-width: 260px; flex: 1; }
 .md input:not([type='radio']):not([type='checkbox']), .md select { font: inherit; font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }
-.md-filters { font-size: 12.5px; }
+.md-filters { padding: 12px 14px; }
 .md-chip { border: 1px solid var(--line-strong); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 700; background: var(--panel); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
 .md-chip.on { background: var(--royal); border-color: var(--royal); color: #fff; }
 .md-tiles { display: grid; grid-template-columns: 1.25fr 1.25fr 1.15fr 1fr; gap: 12px; }

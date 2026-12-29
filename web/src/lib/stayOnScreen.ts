@@ -8,7 +8,7 @@ const GAP = 8;
 const ROOM = 200;
 
 /** Every panel that hangs off a trigger. A new kind of drop-down adds its class here. RowMenu places itself. */
-const PANELS = '.dd, .hm-panel, .menu-list, .lb-bell__panel, .lb-search__list, .lb-combo__list, .area-picker-panel, .lb-drafts-chip__panel, .lb-att-menu, .lb-qa__sheet';
+const PANELS = '.dd, .hm-panel, .menu-list, .lb-bell__panel, .lb-search__list, .lb-combo__list, .area-picker-panel, .lb-drafts-chip__panel, .lb-att-menu, .lb-qa__sheet, .fb-found';
 
 const SET = ['left', 'right', 'top', 'bottom', 'width', 'min-width', 'max-width', 'max-height', 'overflow', 'box-sizing'];
 

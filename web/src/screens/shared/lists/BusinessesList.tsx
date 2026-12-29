@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { AreaPicker, areasParam } from '../../../components/AreaPicker';
+import { areasParam } from '../../../components/AreaPicker';
 import { DeleteProfileMenu } from '../../../components/DeleteProfile/DeleteProfile';
 import { ErrorState } from '../../../components/ErrorState';
+import { FilterBox } from '../../../components/filter-box/FilterBox';
+import { type FilterGroup, type FilterOption } from '../../../components/filter-box/suggest';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { formatDayMonthIST } from '../../../lib/format/date';
@@ -11,7 +13,7 @@ import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { useDebounced } from '../../ceo/_kit/kit';
-import { api, DateChips, DownloadMenu, Line, MultiFilter, Pager, price, rangeParams, salary, SortSelect, Steps, Tile, useOpenRow, usePage, useRange, useViewer, type Option } from './common';
+import { api, DateChips, DownloadMenu, Line, Pager, price, rangeParams, salary, Steps, Tile, TradeName, useOpenRow, usePage, useRange, useViewer } from './common';
 import type { BizFacets, BizRow, BizRows, BizSummary, NowLine, Plan, VacancyMini } from './types';
 
 const PAGE_SIZE = 60;
@@ -91,8 +93,8 @@ export function BusinessesList() {
   const s = summary.data;
   const list = (k: string) => facets.data?.facets[k] ?? [];
   const count = (k: string, v: string) => list(k).find((o) => o.value === v)?.count;
-  const fixed = (k: string, pairs: [string, string][]): Option[] => pairs.map(([value, label]) => ({ value, label, count: count(k, value) }));
-  const fromFacet = (k: string, name: (v: string) => string = (v) => v.replace(/_/g, ' ')): Option[] => list(k).map((o) => ({ value: o.value, label: o.label ?? name(o.value), count: o.count }));
+  const fixed = (k: string, pairs: [string, string][]): FilterOption[] => pairs.map(([value, label]) => ({ value, label, count: count(k, value) }));
+  const fromFacet = (k: string, name: (v: string) => string = (v) => v.replace(/_/g, ' ')): FilterOption[] => list(k).map((o) => ({ value: o.value, label: o.label ?? name(o.value), count: o.count }));
 
   const path = (b: { id: string; code: string }) => (agent ? to('PP-Business', { id: b.code }) : to('C-Business', { id: b.id }));
   const planWords = (p: Plan) => (p === 'starter' ? `${fee} first person` : p === 'guarantee' ? `${percent}, ${fee} now` : `${percent} at selection`);
@@ -104,6 +106,39 @@ export function BusinessesList() {
     setSearch('');
     setSort('needs');
     setTab('');
+  };
+  const groups: FilterGroup[] = [
+    { key: 'work', label: 'Work', words: 'trade trades kind of work job', options: fromFacet('work', (v) => v), value: get('work'), onChange: set('work') },
+    { key: 'areas', label: 'Area', words: 'place location', options: list('areas').map((a) => ({ value: a.value, label: a.label ?? a.value, count: a.count })), value: areas, onChange: setAreas },
+    { key: 'agreement', label: 'Agreement', words: 'signed', options: fixed('agreement', [['signed', 'Signed'], ['link_sent', 'Link sent, not signed'], ['not_sent', 'Not sent']]), value: get('agreement'), onChange: set('agreement') },
+    { key: 'first499', label: ceo ? '₹499' : 'First fee', words: 'money fee payment refund', options: fixed('first499', [['paid', 'Paid'], ['link_sent', 'Link sent, not paid'], ['not_asked', 'Not asked yet (no link)'], ['at_selection', `Pays ${percent} at selection`], ['refund_7d', 'Refund date within 7 days']]), value: get('first499'), onChange: set('first499') },
+    { key: 'send', label: 'Can we send people', words: 'stuck ready', options: fixed('send', [['ready', 'Ready'], ['stuck_agreement', 'Stuck: agreement not signed'], ['stuck_owner', 'Stuck: owner not confirmed'], ['stuck_check', 'Stuck: waiting for our check'], ['on_hold', 'On hold'], ['no_vacancy', 'No vacancy yet']]), value: get('send'), onChange: set('send') },
+    { key: 'contact', label: 'Contact', options: fixed('contact', [['waiting', 'Waiting for our reply'], ['never_called', 'Never called'], ['quiet_3d', 'No contact for 3+ days']]), value: get('contact'), onChange: set('contact') },
+    { key: 'openFor', label: 'Open for', options: fixed('openFor', [['d0_2', '0 – 2 days'], ['d3_4', '3 – 4 days'], ['d5_6', '5 – 6 days'], ['d7_13', '7 – 13 days'], ['d14', '14 days or more']]), value: get('openFor'), onChange: set('openFor') },
+    { key: 'interviews', label: 'Interviews', options: fixed('interviews', [['none', 'No interview yet'], ['booked', 'Booked'], ['selected', 'Selected'], ['joined', 'Joined'], ['replacement', 'Worker left (replacement)']]), value: get('interviews'), onChange: set('interviews') },
+    { key: 'region', label: 'Region', options: fixed('region', [['bengaluru', 'Bengaluru'], ['outside', 'Outside Bengaluru']]), value: get('region'), onChange: set('region') },
+    ...(agent ? [] : [
+      { key: 'handledBy', label: 'Account agent', options: fromFacet('handledBy', (v) => (v === 'none' ? 'No account agent' : v)), value: get('handledBy'), onChange: set('handledBy') },
+      { key: 'addedBy', label: 'Added by', options: fromFacet('addedBy', (v) => (v === 'none' ? 'Nobody' : v)), value: get('addedBy'), onChange: set('addedBy') },
+    ]),
+    { key: 'type', label: 'Type', words: 'shop business', options: fromFacet('type', businessTypeWords), value: get('type'), onChange: set('type') },
+    { key: 'size', label: 'Size', words: 'staff', options: fromFacet('size'), value: get('size'), onChange: set('size') },
+    { key: 'papers', label: 'Papers', words: 'licence', options: fixed('papers', [['gst', 'Has GST'], ['fssai', 'Has FSSAI']]), value: get('papers'), onChange: set('papers') },
+    { key: 'visit', label: 'Field visit', words: 'field team', options: fixed('visit', [['done', 'Done'], ['not_done', 'Not done']]), value: get('visit'), onChange: set('visit') },
+    { key: 'heard', label: 'Heard from', options: fromFacet('heard'), value: get('heard'), onChange: set('heard') },
+  ];
+  const listRef = useRef<HTMLDivElement>(null);
+  type Work = BizSummary['work'][number];
+  const spellings = (w: Work) => w.names ?? [w.trade];
+  const onlyWork = (w: Work) => get('work').length === spellings(w).length && spellings(w).every((n) => get('work').includes(n));
+  /** The work table counts every business in the dates, so a tap drops the other filters: the cards then match the line tapped. */
+  const showWork = (w: Work) => {
+    const off = onlyWork(w);
+    setFilters(off ? {} : { work: spellings(w) });
+    setAreas([]);
+    setSearch('');
+    setTab('');
+    if (!off) listRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   };
   const extras = (b: BizRow) => <DeleteProfileMenu kind="business" id={b.id} code={b.code} name={agent ? b.code : b.name} />;
   const typeName = (b: BizRow) => (b.type ? businessTypeWords(b.type) : (b.typeOther ?? 'Business'));
@@ -351,7 +386,7 @@ export function BusinessesList() {
           <section className="c" aria-label="Kinds of work">
             <div className="hd">
               <h2 className="t">Kinds of work businesses want · and our job seekers for them</h2>
-              <span className="s">{s.work.length} kinds of work · most people needed first</span>
+              <span className="s">{s.work.length} kinds of work · most people needed first · tap one to see only those businesses</span>
             </div>
             <div className="sc trades">
               <table className="lt">
@@ -364,9 +399,9 @@ export function BusinessesList() {
                 </thead>
                 <tbody>
                   {s.work.map((w) => (
-                    <tr key={w.trade}>
+                    <tr key={w.trade} className="click" onClick={() => showWork(w)}>
                       <td>
-                        <b>{w.trade}</b>
+                        <TradeName name={w.trade} on={onlyWork(w)} onPick={() => showWork(w)} />
                       </td>
                       <td>{w.vacancies}</td>
                       <td>{w.people}</td>
@@ -386,35 +421,16 @@ export function BusinessesList() {
         </>
       )}
 
-      <div className="c">
-        <div className="fbar">
-          <input type="search" aria-label="Search business, owner, phone or BZ- code" placeholder="Business, owner, phone or BZ- code" maxLength={80} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <MultiFilter label="Agreement" options={fixed('agreement', [['signed', 'Signed'], ['link_sent', 'Link sent, not signed'], ['not_sent', 'Not sent']])} value={get('agreement')} onChange={set('agreement')} />
-          <MultiFilter label={ceo ? '₹499' : 'First fee'} options={fixed('first499', [['paid', 'Paid'], ['link_sent', 'Link sent, not paid'], ['not_asked', 'Not asked yet (no link)'], ['at_selection', `Pays ${percent} at selection`], ['refund_7d', 'Refund date within 7 days']])} value={get('first499')} onChange={set('first499')} />
-          <MultiFilter label="Can we send people" options={fixed('send', [['ready', 'Ready'], ['stuck_agreement', 'Stuck: agreement not signed'], ['stuck_owner', 'Stuck: owner not confirmed'], ['stuck_check', 'Stuck: waiting for our check'], ['on_hold', 'On hold'], ['no_vacancy', 'No vacancy yet']])} value={get('send')} onChange={set('send')} />
-          <MultiFilter label="Work" options={fromFacet('work', (v) => v)} value={get('work')} onChange={set('work')} />
-          <AreaPicker areas={list('areas').map((a) => ({ name: a.value, count: a.count }))} value={areas} onChange={setAreas} />
-          <MultiFilter label="Region" options={fixed('region', [['bengaluru', 'Bengaluru'], ['outside', 'Outside Bengaluru']])} value={get('region')} onChange={set('region')} />
-          {!agent && (
-            <>
-              <MultiFilter label="Account agent" any="Everyone" options={fromFacet('handledBy', (v) => (v === 'none' ? 'No account agent' : v))} value={get('handledBy')} onChange={set('handledBy')} />
-              <MultiFilter label="Added by" any="Everyone" options={fromFacet('addedBy', (v) => (v === 'none' ? 'Nobody' : v))} value={get('addedBy')} onChange={set('addedBy')} />
-            </>
-          )}
-          <MultiFilter label="Open for" any="Any" options={fixed('openFor', [['d0_2', '0 – 2 days'], ['d3_4', '3 – 4 days'], ['d5_6', '5 – 6 days'], ['d7_13', '7 – 13 days'], ['d14', '14 days or more']])} value={get('openFor')} onChange={set('openFor')} />
-          <MultiFilter label="Interviews" any="Any" options={fixed('interviews', [['none', 'No interview yet'], ['booked', 'Booked'], ['selected', 'Selected'], ['joined', 'Joined'], ['replacement', 'Worker left (replacement)']])} value={get('interviews')} onChange={set('interviews')} />
-          <MultiFilter label="Type" any="Any" options={fromFacet('type', businessTypeWords)} value={get('type')} onChange={set('type')} />
-          <MultiFilter label="Size" any="Any" options={fromFacet('size')} value={get('size')} onChange={set('size')} />
-          <MultiFilter label="Papers" any="Any" options={fixed('papers', [['gst', 'Has GST'], ['fssai', 'Has FSSAI']])} value={get('papers')} onChange={set('papers')} />
-          <MultiFilter label="Field visit" any="Any" options={fixed('visit', [['done', 'Done'], ['not_done', 'Not done']])} value={get('visit')} onChange={set('visit')} />
-          <MultiFilter label="Contact" any="Any" options={fixed('contact', [['waiting', 'Waiting for our reply'], ['never_called', 'Never called'], ['quiet_3d', 'No contact for 3+ days']])} value={get('contact')} onChange={set('contact')} />
-          <MultiFilter label="Heard from" any="Any" options={fromFacet('heard')} value={get('heard')} onChange={set('heard')} />
-          <SortSelect value={sort} onChange={setSort} options={[['needs', 'Needs us first'], ['paid_oldest', 'Paid first, then oldest'], ['refund_soonest', `${fee} refund date soonest`], ['people', 'Most people needed'], ['newest', 'Newest'], ['name', 'Name A–Z']]} />
-          <button type="button" className="b" onClick={clear}>
-            Clear all
-          </button>
-        </div>
-        <div className="s">Choose more than one option in any filter. All filters work together with the date at the top.</div>
+      <div className="c" ref={listRef}>
+        <FilterBox
+          groups={groups}
+          search={search}
+          onSearch={setSearch}
+          searchLabel="Search business, owner, phone or BZ- code"
+          placeholder="Business, owner, phone, work, area…"
+          sort={{ value: sort, onChange: setSort, options: [['needs', 'Needs us first'], ['paid_oldest', 'Paid first, then oldest'], ['refund_soonest', `${fee} refund date soonest`], ['people', 'Most people needed'], ['newest', 'Newest'], ['name', 'Name A–Z']] }}
+          onClear={clear}
+        />
       </div>
 
       <div className="hd">

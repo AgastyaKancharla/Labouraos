@@ -41,7 +41,8 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     expect(within(c).getByRole('list', { name: 'Jobs that fit' })).toHaveTextContent('The Food Cart · Cook');
     expect(within(c).queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
     expect(within(c).getByRole('button', { name: '☎ Call' })).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Handled by: everyone' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(screen.queryByRole('button', { name: 'Handled by' })).not.toBeInTheDocument();
   });
 
   it('every Send link has its Copy beside it; the person card sends nothing (owner, 29 Dec 2026)', async () => {
@@ -232,7 +233,8 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     signInAs('ceo');
     renderScreen(<CAMatches />, at('ceo'));
     const c = await card();
-    expect(screen.getByRole('combobox', { name: 'Handled by: everyone' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(screen.getByRole('button', { name: 'Handled by' })).toBeInTheDocument();
     expect(c).toHaveTextContent('98111 00011');
     // Not a tel: link: that would ring from his own SIM, unrecorded.
     expect(c.querySelector('a[href^="tel:"]')).toBeNull();
@@ -264,7 +266,11 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
       'GET /matches/desk/by-business': { rows: [onlyCook, both] },
       'GET /matches/desk/by-business/b40': { business: { ...foodCartDesk.business, id: 'b40', code: 'BZ-00040', name: 'Udupi Grand' }, vacancies: [cook, waiter] },
     };
-    const box = () => screen.getByRole('combobox', { name: 'Kind of work' });
+    /** The choice in the Filters panel, opened again when a press outside has shut it. */
+    const choice = async (name: string) => {
+      if (!screen.queryByRole('group', { name: 'Kind of work' })) await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+      return within(screen.getByRole('group', { name: 'Kind of work' })).getByRole('checkbox', { name });
+    };
     const listed = async () => within(await screen.findByRole('list', { name: 'Businesses with open work' })).getAllByRole('listitem').map((li) => li.querySelector('b')!.textContent);
     const tab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
     const tab1 = () => tab('1 · Call job seekers · by work');
@@ -273,35 +279,37 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
       mockApi(routes);
       signInAs('call_agent');
       renderScreen(<MatchmakerDesk />, at('call-agent'));
-      await screen.findByRole('option', { name: 'Waiter' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Filters' }));
+      await screen.findByRole('checkbox', { name: 'Waiter' });
     };
 
     it('opened directly it shows all; picking a work filters the list, puts that vacancy first, and stays on tab 2', async () => {
       await open();
       await tab2();
-      expect(box()).toHaveDisplayValue('All kinds of work');
+      expect(await choice('Cook')).not.toBeChecked();
+      expect(await choice('Waiter')).not.toBeChecked();
       expect(await listed()).toEqual(['The Food Cart', 'Udupi Grand']);
-      await userEvent.selectOptions(box(), 'waiter');
+      await userEvent.click(await choice('Waiter'));
       expect(screen.getByRole('tab', { name: '2 · Call owners · by business' })).toHaveAttribute('aria-selected', 'true');
       expect(await listed()).toEqual(['Udupi Grand']);
       const first = await screen.findByRole('region', { name: 'Waiter' });
       expect(first.compareDocumentPosition(screen.getByRole('region', { name: 'Cook' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      await userEvent.selectOptions(box(), '');
+      await userEvent.click(screen.getByRole('button', { name: 'Remove Kind of work: Waiter' }));
       expect(await listed()).toEqual(['The Food Cart', 'Udupi Grand']);
       // The pick stays for tab 1.
       await tab1();
-      expect(box()).toHaveValue('waiter');
+      expect(await choice('Waiter')).toBeChecked();
     });
 
     it('the work picked in tab 1 comes along, and "N to call" goes back to tab 1 for that work', async () => {
       await open();
-      await userEvent.selectOptions(box(), 'waiter');
+      await userEvent.click(await choice('Waiter'));
       await tab2();
-      expect(box()).toHaveValue('waiter');
+      expect(await choice('Waiter')).toBeChecked();
       expect(await listed()).toEqual(['Udupi Grand']);
       await userEvent.click(await screen.findByRole('button', { name: '3 to call in Cook' }));
       expect(screen.getByRole('tab', { name: '1 · Call job seekers · by work' })).toHaveAttribute('aria-selected', 'true');
-      expect(box()).toHaveValue('cook');
+      expect(await choice('Cook')).toBeChecked();
     });
 
     it('says so when no business needs the picked work', async () => {
@@ -349,6 +357,23 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Find a business' }), 'zzz');
     expect(within(list).queryByRole('listitem')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'The Food Cart' })).toBeInTheDocument();
+  });
+
+  it('people can be found by language and by salary wanted (owner, 29 Dec 2026)', async () => {
+    mockApi({ ...deskRoutes, 'GET /matches/desk/by-work/cook/people': { ...cooks, people: [person({ languages: ['Kannada'] }), person({ id: 'p2', code: 'JS-00002', name: 'Ravi', languages: ['Hindi'], minSalaryPaise: 3_000_000, maxSalaryPaise: 3_500_000 })] } });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    await card();
+    const search = screen.getByRole('searchbox', { name: 'Search' });
+    await userEvent.type(search, 'hindi');
+    await userEvent.click(screen.getByRole('button', { name: /Language\s*Hindi/ }));
+    expect(screen.queryByRole('article', { name: 'NASEEMA' })).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Ravi' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    await userEvent.type(search, '18000');
+    await userEvent.click(screen.getByRole('button', { name: /15,000 – 25,000/ }));
+    expect(screen.getByRole('article', { name: 'NASEEMA' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Ravi' })).not.toBeInTheDocument();
   });
 
   it('a job with no known distance says so on the card', async () => {

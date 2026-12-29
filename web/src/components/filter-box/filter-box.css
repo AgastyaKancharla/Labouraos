@@ -1,0 +1,38 @@
+/* One filter look for the big lists (owner, 29 Dec 2026). Everything is under .fb. */
+.fb { display: flex; flex-direction: column; gap: 10px; min-width: 0; font-size: 13px; color: #0f1d3a; }
+.fb *, .fb *::before { box-sizing: border-box; }
+.fb button { font: inherit; color: inherit; cursor: pointer; }
+.fb-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fb-search { position: relative; flex: 1 1 260px; min-width: 0; }
+.fb .fb-search input[type='search'] { width: 100%; min-width: 0; height: 42px; padding: 0 16px; border: 1px solid #c5d4ef; border-radius: 999px; background: #f6f9ff; font: inherit; font-size: 14px; }
+.fb .fb-search input[type='search']:focus { background: #fff; border-color: #0b4fbf; outline: 2px solid #cfe0ff; }
+.fb-found { position: absolute; z-index: 40; top: 48px; left: 0; right: 0; margin: 0; padding: 6px; list-style: none; max-height: 320px; overflow-y: auto; background: #fff; border: 1px solid #e3e9f3; border-radius: 16px; box-shadow: 0 14px 34px rgba(15, 29, 58, .18); }
+.fb-found button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 10px; background: none; text-align: left; }
+.fb-found button:hover, .fb-found button:focus-visible { background: #eef4ff; }
+.fb-kind { flex: none; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; font-size: 11px; font-weight: 700; }
+.fb-n { margin-left: auto; color: #5b6884; font-size: 12px; }
+.fb .fb-open { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 16px; border: 1px solid #c5d4ef; border-radius: 999px; background: #fff; font-weight: 700; }
+.fb .fb-open.on { border-color: #0b4fbf; color: #0b4fbf; }
+.fb-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #0b4fbf; color: #fff; font-size: 11px; font-weight: 800; }
+.fb-sort { display: flex; align-items: center; gap: 6px; color: #5b6884; font-size: 12.5px; }
+.fb-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fb .fb-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 3px 12px; border: 0; border-radius: 999px; background: #dbeafe; color: #0b3f99; font-weight: 700; font-size: 12.5px; }
+.fb-chip span { font-weight: 500; opacity: .8; }
+.fb-chip i { font-style: normal; font-size: 15px; line-height: 1; }
+.fb .fb-clear { border: 0; background: none; padding: 6px; color: #0b4fbf; font-weight: 700; }
+.fb-panel { display: grid; grid-template-columns: minmax(118px, 190px) minmax(0, 1fr); border: 1px solid #e3e9f3; border-radius: 16px; overflow: hidden; }
+.fb-names { margin: 0; padding: 6px; list-style: none; max-height: 340px; overflow-y: auto; background: #f6f9ff; }
+.fb-names button { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; min-height: 38px; padding: 6px 10px; border: 0; border-radius: 10px; background: none; text-align: left; font-weight: 600; }
+.fb-names button[aria-current] { background: #fff; color: #0b4fbf; font-weight: 800; box-shadow: 0 1px 4px rgba(15, 29, 58, .1); }
+.fb-options { max-height: 340px; overflow-y: auto; padding: 8px 10px; }
+.fb-options .lb-find { width: 100%; }
+.fb-options label { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 6px; border-radius: 8px; cursor: pointer; }
+.fb-options label:hover { background: #f6f9ff; }
+.fb-options input[type='checkbox'] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: #0b4fbf; }
+.fb-head { padding: 8px 6px 2px; color: #5b6884; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.fb-none { margin: 8px 6px; color: #5b6884; }
+/* The sort choice as a pill, whichever of its two forms (native select, or the box you can type in) is drawn. */
+.fb .fb-row .fb-sort select, .fb .fb-row .fb-sort input { height: 36px; padding: 0 12px; border: 1px solid #c5d4ef; border-radius: 999px; background: #fff; font: inherit; font-weight: 600; color: #0f1d3a; }
+/* The Matches page styles every input inside it; the search box keeps the shape it has on the other lists. */
+.fb .fb-row .fb-search input[type='search']:not([type='radio']) { padding: 0 16px; border-radius: 999px; font-size: 14px; }
+@media (max-width: 600px) { .fb-panel { grid-template-columns: 118px minmax(0, 1fr); } }

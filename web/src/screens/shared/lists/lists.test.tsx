@@ -63,14 +63,14 @@ const bizRows: BizRows = {
     },
   ],
 };
-const facets = { areas: [{ name: 'Hebbal', count: 1 }], step: [{ key: 'banned', count: 3 }] };
-const mock = (money: boolean) =>
+const facets = { areas: [{ name: 'Hebbal', count: 1 }], step: [{ key: 'banned', count: 3 }], trade: [{ key: 'cook', name: 'Cook', count: 5 }], language: [{ key: 'hindi', count: 4 }, { key: 'kannada', count: 9 }] };
+const mock = (money: boolean, work: BizSummary['work'] = []) =>
   mockApi({
     'GET /lists/job-seekers': seekerRows,
     'GET /lists/job-seekers/summary': seekerSummary(money),
     'GET /lists/job-seekers/facets': facets,
     'GET /lists/businesses': bizRows,
-    'GET /lists/businesses/summary': bizSummary(money),
+    'GET /lists/businesses/summary': { ...bizSummary(money), work },
     'GET /lists/businesses/facets': { total: 1, facets: { areas: [{ value: 'Basavanagudi', label: 'Basavanagudi', count: 1 }] } },
   });
 
@@ -113,9 +113,11 @@ describe('Job Seekers and Businesses lists (28 Dec)', () => {
     const user = userEvent.setup();
     show(<CeoJobSeekers />, 'ceo', '/ceo/job-seekers');
     await screen.findByTestId('row-JS-00101');
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.click(screen.getByRole('button', { name: 'Contact' }));
     await user.click(screen.getByRole('checkbox', { name: /Never called/ }));
     await user.click(screen.getByRole('checkbox', { name: /Waiting for our reply/ }));
-    await user.click(screen.getByRole('button', { name: /^Area/ }));
+    await user.click(screen.getByRole('button', { name: 'Area' }));
     await user.click(screen.getByRole('checkbox', { name: /Hebbal/ }));
     await user.click(screen.getByRole('button', { name: 'Today' }));
     await user.type(screen.getByRole('searchbox', { name: /Search name/ }), 'ravi');
@@ -137,6 +139,8 @@ describe('Job Seekers and Businesses lists (28 Dec)', () => {
     const user = userEvent.setup();
     show(<CeoBusinesses />, 'ceo', '/ceo/businesses');
     await screen.findByTestId('row-BZ-00005');
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.click(screen.getByRole('button', { name: 'Agreement' }));
     await user.click(screen.getByRole('checkbox', { name: 'Signed' }));
     await user.click(screen.getByRole('button', { name: /Needs us now · 1/ }));
     await waitFor(() => {
@@ -144,6 +148,46 @@ describe('Job Seekers and Businesses lists (28 Dec)', () => {
       expect(last.get('agreement')).toBe('signed');
       expect(last.get('tab')).toBe('needs');
     });
+  });
+
+  it('the one box finds filter choices: trade, salary by amount, language; each becomes a chip that × takes off (owner, 29 Dec)', async () => {
+    const api = mock(true);
+    const user = userEvent.setup();
+    show(<CeoJobSeekers />, 'ceo', '/ceo/job-seekers');
+    await screen.findByTestId('row-JS-00101');
+    const box = screen.getByRole('searchbox', { name: /Search name/ });
+    const last = () => api.calls('GET /lists/job-seekers').at(-1)!.query;
+    for (const [typed, choice] of [['coo', /Trade\s*Cook/], ['20000', /15,000 – 25,000/], ['language hin', /Hindi/]] as const) {
+      await user.type(box, typed);
+      await user.click(within(screen.getByRole('list', { name: 'Matching filters' })).getByRole('button', { name: choice }));
+      expect(box).toHaveValue('');
+    }
+    await waitFor(() => expect([last().get('trade'), last().get('salary'), last().get('language'), last().get('q')]).toEqual(['cook', '15000_25000', 'hindi', null]));
+    await user.click(screen.getByRole('button', { name: 'Remove Trade: Cook' }));
+    await waitFor(() => expect(last().get('trade')).toBeNull());
+    expect(last().get('language')).toBe('hindi');
+  });
+
+  it('a tap on a trade shows only those people, without the other filters; a second tap shows everyone', async () => {
+    const api = mock(true);
+    const user = userEvent.setup();
+    show(<CeoJobSeekers />, 'ceo', '/ceo/job-seekers');
+    await screen.findByTestId('row-JS-00101');
+    const last = () => api.calls('GET /lists/job-seekers').at(-1)!.query;
+    await user.click(screen.getByRole('button', { name: /Needs us now · 1/ }));
+    await user.click(await screen.findByRole('button', { name: 'Cook' }));
+    await waitFor(() => expect([last().get('trade'), last().get('attention')]).toEqual(['cook', null]));
+    expect(screen.getByRole('button', { name: 'Cook' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Cook' }));
+    expect(screen.queryByRole('button', { name: 'Remove Trade: Cook' })).toBeNull();
+  });
+
+  it('a tap on a kind of work shows only those businesses, every spelling of it', async () => {
+    const api = mock(true, [{ trade: 'Account', names: ['Account', 'Accountant'], vacancies: 2, people: 2, jobSeekers: 15, paid: 1, hint: 'book_interviews' }]);
+    const user = userEvent.setup();
+    show(<CeoBusinesses />, 'ceo', '/ceo/businesses');
+    await user.click(await screen.findByRole('button', { name: 'Account' }));
+    await waitFor(() => expect(api.calls('GET /lists/businesses').at(-1)!.query.get('work')).toBe('Account,Accountant'));
   });
 
   it('the CEO has a download', async () => {
@@ -189,36 +233,32 @@ describe('Job Seekers filters shut like a drop-down (owner, 29 Dec)', () => {
   const open = async () => {
     mock(true);
     show(<CeoJobSeekers />, 'ceo', '/ceo/job-seekers');
-    const steps = await screen.findByRole('group', { name: 'Where they are', hidden: true });
-    const paid = screen.getByRole('group', { name: 'Paid', hidden: true });
-    const drop = (group: HTMLElement) => group.closest('details')!;
-    const summary = (group: HTMLElement) => drop(group).querySelector('summary')!;
-    await userEvent.click(summary(steps));
-    expect(drop(steps)).toHaveAttribute('open');
-    return { steps, paid, drop, summary };
+    await screen.findByTestId('row-JS-00101');
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Trade' }));
+    return () => screen.queryByRole('group', { name: 'Trade' });
   };
 
   it('a press outside shuts it, a tick inside does not, and the tick stays', async () => {
-    const { steps, drop, summary } = await open();
-    const box = () => within(steps).getAllByRole('checkbox', { hidden: true })[0]!;
-    await userEvent.click(box());
-    expect(drop(steps)).toHaveAttribute('open');
+    const panel = await open();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Cook/ }));
+    expect(panel()).toBeInTheDocument();
     await userEvent.click(document.body);
-    expect(drop(steps)).not.toHaveAttribute('open');
-    await userEvent.click(summary(steps));
-    expect(box()).toBeChecked();
+    expect(panel()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove Trade: Cook' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+    expect(screen.getByRole('checkbox', { name: /Cook/ })).toBeChecked();
   });
 
   it('Escape shuts it', async () => {
-    const { steps, drop } = await open();
+    const panel = await open();
     await userEvent.keyboard('{Escape}');
-    expect(drop(steps)).not.toHaveAttribute('open');
+    expect(panel()).toBeNull();
   });
 
-  it('opening another filter shuts the first', async () => {
-    const { steps, paid, drop, summary } = await open();
-    await userEvent.click(summary(paid));
-    expect(drop(paid)).toHaveAttribute('open');
-    expect(drop(steps)).not.toHaveAttribute('open');
+  it('opening another drop-down shuts it', async () => {
+    const panel = await open();
+    await userEvent.click(screen.getByText(/Download/));
+    expect(panel()).toBeNull();
   });
 });

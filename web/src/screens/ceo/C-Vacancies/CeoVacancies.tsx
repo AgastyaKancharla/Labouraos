@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AreaPicker } from '../../../components/AreaPicker';
 import { StatusPill } from '../../../components/Badge';
 import { Button, ButtonLink } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
+import { FilterBox } from '../../../components/filter-box/FilterBox';
+import { salaryBandsOf, salaryChoices, type FilterGroup } from '../../../components/filter-box/suggest';
 import { Modal } from '../../../components/Modal';
 import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { SkeletonCard } from '../../../components/Skeleton';
@@ -19,7 +20,6 @@ import { CAN_BOOK, STEPS, jobsText, payShort, peopleLeft, peopleText, stepInfo }
 import type { VacancyListResponse, VacancyRow, VacancyStep, VacancySummary } from '../../shared/vacancies/types';
 import { VacancyJobsList } from '../../shared/vacancies/VacancyJobsList';
 import '../../shared/vacancies/vacancies-list.css';
-import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 type DateChip = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
 const DATE_CHIPS: ReadonlyArray<[DateChip, string]> = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom']];
@@ -30,6 +30,7 @@ const VIEWS: ReadonlyArray<[View, string]> = [['group', 'By kind of work'], ['ca
 interface FilterDef {
   key: string;
   label: string;
+  words?: string;
   of: (r: VacancyRow) => string;
   fixed?: string[];
 }
@@ -43,18 +44,19 @@ const oursWords = (r: VacancyRow) => (r.ourPeople === 0 ? 'Nobody of ours' : r.o
 const openWords = (r: VacancyRow) => (r.daysOpen <= 2 ? '0 – 2 days' : r.daysOpen <= 4 ? '3 – 4 days' : r.daysOpen <= 6 ? '5 – 6 days' : r.daysOpen <= 13 ? '7 – 13 days' : '14+ days');
 const sizeWords = (r: VacancyRow) => (r.headcount <= 1 ? '1 person' : r.headcount <= 5 ? '2 – 5 people' : '6+ people');
 const FILTERS: FilterDef[] = [
+  { key: 'trade', label: 'Kind of work', words: 'trade trades job', of: (r) => r.trade },
+  { key: 'area', label: 'Area', words: 'place location', of: (r) => r.area ?? 'Area not saved' },
   { key: 'status', label: 'Status', of: (r) => STATUS_WORDS[r.status] ?? r.status, fixed: Object.values(STATUS_WORDS) },
   { key: 'step', label: 'Stuck at', of: (r) => stepInfo(r.step).short, fixed: STEPS.map((s) => s.short) },
   { key: 'plan', label: 'Plan', of: (r) => PLAN_WORDS[r.plan] ?? r.plan, fixed: Object.values(PLAN_WORDS) },
   { key: 'money', label: 'Money', of: (r) => MONEY_WORDS[r.money.kind], fixed: Object.values(MONEY_WORDS) },
   { key: 'ours', label: 'People of ours', of: oursWords, fixed: ['Some paid ₹99', 'Fit, none paid', 'Nobody of ours'] },
   { key: 'open', label: 'Open for', of: openWords, fixed: ['0 – 2 days', '3 – 4 days', '5 – 6 days', '7 – 13 days', '14+ days'] },
-  { key: 'area', label: 'Area', of: (r) => r.area ?? 'Area not saved' },
-  { key: 'trade', label: 'Kind of work', of: (r) => r.trade },
   { key: 'size', label: 'People needed', of: sizeWords, fixed: ['1 person', '2 – 5 people', '6+ people'] },
   { key: 'by', label: 'Added by', of: (r) => r.addedBy ?? 'Not recorded' },
 ];
 
+const payBands = (r: VacancyRow) => salaryBandsOf(r.salaryMinPaise, r.salaryMaxPaise, r.salaryPeriod);
 const isPaid = (r: VacancyRow) => !['not_paid', 'at_selection'].includes(r.money.kind);
 const SORTS: Record<string, { label: string; by: (a: VacancyRow, b: VacancyRow) => number }> = {
   paid: { label: 'Paid first, then oldest', by: (a, b) => Number(isPaid(b)) - Number(isPaid(a)) || a.addedAt.localeCompare(b.addedAt) },
@@ -103,9 +105,21 @@ export default function CeoVacancies() {
   const rows = dated
     .filter((r) => !text || [r.code, r.trade, r.business.name, r.business.code, r.area ?? ''].some((v) => v.toLowerCase().includes(text)))
     .filter((r) => FILTERS.every((f) => !picked[f.key]?.length || picked[f.key]!.includes(f.of(r))))
+    .filter((r) => !picked.salary?.length || payBands(r).some((b) => picked.salary!.includes(b)))
     .sort(SORTS[sort]!.by);
 
-  const filtered = Boolean(text) || Object.values(picked).some((v) => v.length);
+  const groups: FilterGroup[] = FILTERS.map((f) => {
+    const counts = new Map<string, number>((f.fixed ?? []).map((v) => [v, 0]));
+    for (const r of dated) counts.set(f.of(r), (counts.get(f.of(r)) ?? 0) + 1);
+    const options = [...counts].map(([name, count]) => ({ value: name, label: name, count }));
+    if (!f.fixed) options.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    return { key: f.key, label: f.label, words: f.words, options, value: picked[f.key] ?? [], onChange: (v) => setPicked((p) => ({ ...p, [f.key]: v })) };
+  });
+  groups.splice(2, 0, {
+    key: 'salary', label: 'Salary', words: 'pay', options: salaryChoices(dated.map(payBands)), value: picked.salary ?? [],
+    onChange: (v) => setPicked((p) => ({ ...p, salary: v })),
+  });
+
   const clear = () => {
     setSearch('');
     setPicked({});
@@ -188,32 +202,15 @@ export default function CeoVacancies() {
           <Tiles summary={summary.data} dated={range ? dated : null} onStep={showStep} />
 
           <section className="card vx-filter" aria-label="Filters" ref={listRef}>
-            <div className="vx-row">
-              <label className="field">
-                <span>Search</span>
-                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cook, waiter… or business, VC- code" />
-              </label>
-              {FILTERS.map((f) => {
-                const counts = new Map<string, number>((f.fixed ?? []).map((v) => [v, 0]));
-                for (const r of dated) counts.set(f.of(r), (counts.get(f.of(r)) ?? 0) + 1);
-                return (
-                  <AreaPicker
-                    key={f.key}
-                    areas={[...counts].map(([name, count]) => ({ name, count }))}
-                    value={picked[f.key] ?? []}
-                    onChange={(v) => setPicked((p) => ({ ...p, [f.key]: v }))}
-                    labels={{ label: f.label, all: 'All', find: `Find in ${f.label.toLowerCase()}`, clear: 'Clear', none: 'None', more: (n) => `+${n} more` }}
-                  />
-                );
-              })}
-              <label className="field">
-                <span>Sort</span>
-                <SearchSelect value={sort} onChange={(e) => setSort(e.target.value)}>
-                  {Object.entries(SORTS).map(([key, s]) => <option key={key} value={key}>{s.label}</option>)}
-                </SearchSelect>
-              </label>
-              {filtered && <button type="button" className="lb-ca-link" onClick={clear}>Clear all</button>}
-            </div>
+            <FilterBox
+              groups={groups}
+              search={search}
+              onSearch={setSearch}
+              searchLabel="Search"
+              placeholder="Work, business, VC- code, salary, area…"
+              sort={{ value: sort, onChange: setSort, options: Object.entries(SORTS).map(([key, o]) => [key, o.label] as const) }}
+              onClear={clear}
+            />
             <p className="sub" role="status" data-testid="vx-count">
               Showing {rows.length} of {jobsText(all.length)} · {peopleText(rows.reduce((s, r) => s + peopleLeft(r), 0))} wanted
             </p>

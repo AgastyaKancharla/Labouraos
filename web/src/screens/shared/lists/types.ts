@@ -171,6 +171,6 @@ export interface BizSummary {
     paidFor: { state: string; covered: number; openings: number };
     jobSeekers: { total: number; paid: number };
   })[];
-  work: { trade: string; vacancies: number; people: number; jobSeekers: number; paid: number; hint: 'find_job_seekers' | 'ask_to_pay' | 'book_interviews' }[];
+  work: { trade: string; names?: string[]; vacancies: number; people: number; jobSeekers: number; paid: number; hint: 'find_job_seekers' | 'ask_to_pay' | 'book_interviews' }[];
 }
 export type BizFacets = { total: number; facets: Record<string, { value: string; label: string | null; count: number }[]> };

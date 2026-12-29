@@ -31,7 +31,7 @@
 .ll1 .chk { font: 600 11.5px ui-monospace, Menlo, monospace; color: #33415c; background: #f1f5fb; border-radius: 10px; padding: 7px 10px; margin-top: auto; }
 .ll1 .sc { overflow: auto; max-height: 300px; }
 .ll1 .sc.tall { max-height: 420px; }
-.ll1 .rowsbox { height: 780px; overflow: auto; }
+.ll1 .rowsbox { max-height: 780px; overflow: auto; }
 .ll1 table.lt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; background: #fff; }
 .ll1 table.lt th { position: sticky; top: 0; background: #f3f6fb; text-align: left; padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #5b6884; z-index: 2; }
 .ll1 table.lt td { padding: 8px 10px; border-bottom: 1px solid #f0f3f9; vertical-align: top; }
@@ -40,8 +40,6 @@
 .ll1 .barw { display: flex; align-items: center; gap: 8px; min-width: 140px; }
 .ll1 .bar { height: 14px; max-width: none; border-radius: 5px; background: #c7d7f5; overflow: hidden; min-width: 2px; }
 .ll1 .bar span { display: block; height: 100%; background: #0b4fbf; }
-.ll1 .fbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.ll1 .fbar input[type='search'] { flex: 1; min-width: 220px; border: 1px solid #c5d4ef; border-radius: 10px; padding: 7px 11px; font: inherit; }
 .ll1 .flt { position: relative; }
 .ll1 .flt summary { list-style: none; cursor: pointer; border: 1px solid #c5d4ef; background: #fff; border-radius: 10px; padding: 7px 11px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .ll1 .flt summary::-webkit-details-marker { display: none; }
@@ -51,7 +49,6 @@
 .ll1 .dd label { display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px; cursor: pointer; }
 .ll1 .dd .h { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #5b6884; padding: 6px 8px 2px; }
 .ll1 .dd button { border: 0; background: none; text-align: left; padding: 8px; font: inherit; font-weight: 700; cursor: pointer; }
-.ll1 .sort { font-size: 12.5px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
 .ll1 .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
 .ll1 .pcard { height: 370px; overflow: auto; background: #fff; border: 1px solid #e3e9f3; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; font-size: 13px; }
 .ll1 .pcard > * { flex: none; }
@@ -82,3 +79,8 @@
 .ll1 .pcard .ft > .s { flex: 1 1 0; min-width: 44px; }
 .ll1 .pcard .ft .row-btns { justify-content: flex-end; }
 .ll1 .pcard .ft .row-btns .b, .ll1 .pcard .ft .row-btns button { padding-inline: 9px; }
+/* The trade tables (29 Dec): the name is a button, and the last column keeps a readable width so rows stay short on a phone. */
+.ll1 .tn { border: 0; background: none; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; font: inherit; font-weight: 700; color: #0b4fbf; text-align: left; cursor: pointer; }
+.ll1 .tn[aria-pressed='true'] { background: #dbeafe; outline: 0; }
+.ll1 .trades td:last-child { min-width: 260px; }
+.ll1 .c, .vx-filter { scroll-margin-top: 72px; }

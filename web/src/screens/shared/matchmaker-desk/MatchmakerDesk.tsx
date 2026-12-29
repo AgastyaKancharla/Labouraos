@@ -3,7 +3,9 @@ import { useQueries } from '@tanstack/react-query';
 import { TopBar } from '../../../components/TopBar';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
-import { AreaPicker, type AreaCount } from '../../../components/AreaPicker';
+import type { AreaCount } from '../../../components/AreaPicker';
+import { FilterBox } from '../../../components/filter-box/FilterBox';
+import { salaryChoices, type FilterGroup } from '../../../components/filter-box/suggest';
 import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { NeedsAction, useNeedsActionCount } from '../../call-agent/CA-Matches/NeedsAction';
@@ -14,12 +16,11 @@ import { ByBusiness } from './ByBusiness';
 import { ByWork } from './ByWork';
 import { CloseToRefundTab } from './CloseToRefund';
 import { DeskTiles } from './DeskTiles';
-import { NO_FILTERS, type Filters } from './filters';
+import { NO_FILTERS, wantedBands, type Filters } from './filters';
 import { InterviewsBox } from './InterviewsBox';
 import { readPlace, writePlace, type DeskPlace } from './match-call';
 import { useDeskRole } from './parts';
 import './desk.css';
-import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 type Period = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
 const PERIODS: ReadonlyArray<[Period, string]> = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom']];
@@ -38,20 +39,11 @@ export function periodDays(period: Period, now: Date, custom: { from: string; to
   return { from: today, to: today };
 }
 
-function Select({ label, value, onChange, options, empty = label }: { label: string; value: string; onChange: (v: string) => void; options: ReadonlyArray<readonly [string, string]>; empty?: string }) {
-  return (
-    <SearchSelect aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{empty}</option>
-      {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-    </SearchSelect>
-  );
-}
-
 /** The matchmaker desk (owner, 28 Dec 2026): job seekers are called by work, owners by business. One component, scoped by role. */
 export function MatchmakerDesk() {
   const now = useNow();
   const portal = usePortal();
-  const { callAgent, role } = useDeskRole();
+  const { callAgent, role, showPay } = useDeskRole();
   const [place] = useState<DeskPlace>(readPlace);
   const [tab, setTab] = useState<NonNullable<DeskPlace['tab']>>(place.tab ?? 'work');
   const [tradeKey, setTradeKey] = useState<string | null>(place.tradeKey ?? null);
@@ -124,11 +116,50 @@ export function MatchmakerDesk() {
     go('owners');
   };
 
+  /** One choice at a time, kept as '' when none. */
+  const one = (key: 'business' | 'fee' | 'signed' | 'paid499' | 'called' | 'hits' | 'handledBy', label: string, options: ReadonlyArray<readonly [string, string]>, words?: string): FilterGroup => ({
+    key, label, words, single: true, options: options.map(([value, text]) => ({ value, label: text })), value: f[key] ? [f[key]] : [],
+    onChange: (v) => set(key, (v[0] ?? '') as never),
+  });
+  const mates = people.data?.people ?? [];
+  const languages = new Map<string, number>();
+  for (const p of mates) for (const l of new Set((p.languages ?? []).map((x) => x.toLowerCase()))) languages.set(l, (languages.get(l) ?? 0) + 1);
+  const only: ReadonlyArray<readonly ['closeToRefund' | 'withinTravel' | 'payFits', string]> = tab === 'owners' ? [['closeToRefund', 'Close to refund']] : [['closeToRefund', 'Close to refund'], ['withinTravel', 'Within travel distance'], ['payFits', 'Pay fits']];
+  const onlyGroup: FilterGroup = {
+    key: 'only', label: 'Show only', options: only.map(([value, label]) => ({ value, label })), value: only.filter(([k]) => f[k]).map(([k]) => k),
+    onChange: (v) => setF((x) => ({ ...x, ...Object.fromEntries(only.map(([k]) => [k, v.includes(k)])) })),
+  };
+  const picked = tab === 'owners' ? ownerKey : selectedKey;
+  const shared: FilterGroup[] = [
+    {
+      key: 'work', label: 'Kind of work', words: 'trade trades job', single: true, required: tab === 'work',
+      options: (work.data?.rows ?? []).map((r) => ({ value: r.tradeKey, label: r.trade })), value: picked ? [picked] : [],
+      onChange: (v) => (tab === 'owners' ? pickOwnerWork(v[0] ?? '') : v[0] && toWork(v[0])),
+    },
+    { key: 'areas', label: 'Area', words: 'place location', options: areas.map((a) => ({ value: a.name, label: a.name, count: a.count })), value: f.areas, onChange: (v) => set('areas', v) },
+  ];
+  const business = one('business', 'Business', (businesses.data?.rows ?? []).map((b) => [b.id, b.name]));
+  const signed = one('signed', 'Business signed', [['yes', 'Signed'], ['no', 'Not signed']], 'agreement');
+  const firstHire = one('paid499', 'First-hire fee', [['yes', 'Paid'], ['no', 'Not paid']]);
+  // Only the filters that change the list on screen; the other two tabs have none.
+  const groups: FilterGroup[] = tab === 'owners' ? [...shared, business, onlyGroup, signed, firstHire] : tab !== 'work' ? [] : [
+    ...shared,
+    ...(showPay ? [{ key: 'salary', label: 'Salary wanted', words: 'pay', options: salaryChoices(mates.map(wantedBands)), value: f.salary, onChange: (v: string[]) => set('salary', v) }] : []),
+    { key: 'languages', label: 'Language', words: 'speaks', options: [...languages].sort((a, b) => b[1] - a[1]).map(([l, count]) => ({ value: l, label: l.charAt(0).toUpperCase() + l.slice(1), count })), value: f.languages, onChange: (v) => set('languages', v) },
+    business,
+    onlyGroup,
+    one('fee', 'Job seeker fee', [['paid', 'Paid'], ['not', 'Not paid']]),
+    signed,
+    firstHire,
+    one('called', 'Called?', [['call_back_due', 'Call back due'], ['never_called', 'Never called'], ['tried', 'No answer'], ['called', 'Spoken to']]),
+    one('hits', 'Hits', [['yes', 'With a hit'], ['no', 'No hit']]),
+    ...(role === 'ceo' || role === 'team_lead' ? [one('handledBy', 'Handled by', handlers.map((h) => [h, h]), 'agent')] : []),
+  ];
+
   return (
     <div className={`lb-page md${callAgent ? ' lb-ca' : ''}`} data-portal={portal.key}>
       <TopBar title="Matches" subtitle="Call job seekers once per kind of work and offer every job that fits. Then call each owner once about all their vacancies." />
       <div className="card md-bar">
-        <input type="search" aria-label="Search" placeholder="Search name, business or JS- / BZ- / VC- code" value={f.search} onChange={(e) => set('search', e.target.value)} />
         <div className="md-actions" role="group" aria-label="Dates for tiles A and B">
           {PERIODS.map(([key, label]) => (
             <button key={key} type="button" className={`md-chip${period === key ? ' on' : ''}`} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</button>
@@ -141,7 +172,6 @@ export function MatchmakerDesk() {
           )}
         </div>
         <span className="md-actions">
-          {(role === 'ceo' || role === 'team_lead') && <Select label="Handled by: everyone" value={f.handledBy} onChange={(v) => set('handledBy', v)} options={handlers.map((h) => [h, h])} />}
           <button type="button" className={`md-chip${f.mine ? ' on' : ''}`} aria-pressed={f.mine} onClick={() => set('mine', !f.mine)}>Mine</button>
         </span>
       </div>
@@ -150,30 +180,16 @@ export function MatchmakerDesk() {
       {!summary.data && !summary.error && <SkeletonCard height={220} />}
       {summary.data && <DeskTiles s={summary.data} onRefund={() => go('refund')} />}
 
-      <div className="card md-bar md-filters" role="group" aria-label="Filters">
-        <Select
-          label="Kind of work"
-          empty={tab === 'owners' ? 'All kinds of work' : undefined}
-          value={(tab === 'owners' ? ownerKey : selectedKey) ?? ''}
-          onChange={(v) => (tab === 'owners' ? pickOwnerWork(v) : v && toWork(v))}
-          options={(work.data?.rows ?? []).map((r) => [r.tradeKey, r.trade])}
+      <div className="card md-filters">
+        <FilterBox
+          groups={groups}
+          search={f.search}
+          onSearch={(v) => set('search', v)}
+          searchLabel="Search"
+          placeholder="Name, business, JS- / BZ- / VC- code, work, area, language…"
+          sort={tab === 'work' ? { value: f.sort, onChange: (v) => set('sort', v as Filters['sort']), options: [['best', 'Best match first'], ['nearest', 'Nearest first'], ['newest', 'Newest first']] } : undefined}
+          onClear={() => { setF((x) => ({ ...NO_FILTERS, mine: x.mine })); if (tab === 'owners') showAllOwners(true); }}
         />
-        <AreaPicker areas={areas} value={f.areas} onChange={(v) => set('areas', v)} />
-        <Select label="Business" value={f.business} onChange={(v) => set('business', v)} options={(businesses.data?.rows ?? []).map((b) => [b.id, b.name])} />
-        <label><input type="checkbox" checked={f.closeToRefund} onChange={(e) => set('closeToRefund', e.target.checked)} /> Close to refund</label>
-        <label><input type="checkbox" checked={f.withinTravel} onChange={(e) => set('withinTravel', e.target.checked)} /> Within travel distance</label>
-        <label><input type="checkbox" checked={f.payFits} onChange={(e) => set('payFits', e.target.checked)} /> Pay fits</label>
-        <Select label="Job seeker fee" value={f.fee} onChange={(v) => set('fee', v as Filters['fee'])} options={[['paid', 'Paid'], ['not', 'Not paid']]} />
-        <Select label="Business signed" value={f.signed} onChange={(v) => set('signed', v as Filters['signed'])} options={[['yes', 'Signed'], ['no', 'Not signed']]} />
-        <Select label="First-hire fee" value={f.paid499} onChange={(v) => set('paid499', v as Filters['paid499'])} options={[['yes', 'Paid'], ['no', 'Not paid']]} />
-        <Select label="Called?" value={f.called} onChange={(v) => set('called', v as Filters['called'])} options={[['call_back_due', 'Call back due'], ['never_called', 'Never called'], ['tried', 'No answer'], ['called', 'Spoken to']]} />
-        <Select label="Hits" value={f.hits} onChange={(v) => set('hits', v as Filters['hits'])} options={[['yes', 'With a hit'], ['no', 'No hit']]} />
-        <SearchSelect aria-label="Sort" value={f.sort} onChange={(e) => set('sort', e.target.value as Filters['sort'])}>
-          <option value="best">Sort: Best match first</option>
-          <option value="nearest">Sort: Nearest first</option>
-          <option value="newest">Sort: Newest first</option>
-        </SearchSelect>
-        <button type="button" className="linkbtn" onClick={() => { setF(NO_FILTERS); if (tab === 'owners') showAllOwners(true); }}>Clear all</button>
       </div>
 
       <section className="card md-section" aria-label="Calling">
