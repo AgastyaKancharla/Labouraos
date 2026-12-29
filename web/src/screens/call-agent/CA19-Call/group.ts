@@ -28,6 +28,19 @@ export function callerKey(r: GroupableCall): string {
 }
 
 /**
+ * The Assigned calls tab: one line per person, newest ring first. `people` has one row a person (his newest open ring);
+ * `toReturn` is every missed ring nobody has called back. A person called back, picked up or not, is off the list.
+ */
+export function assignedLines<T extends GroupableCall>(people: T[], toReturn: T[]): CallGroup<T>[] {
+  const rings = new Map<string, T[]>();
+  for (const r of toReturn) rings.set(callerKey(r), [...(rings.get(callerKey(r)) ?? []), r]);
+  return people
+    .filter((p) => rings.has(callerKey(p)))
+    .map((p) => ({ key: `assigned:${callerKey(p)}`, calls: rings.get(callerKey(p))!.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) }))
+    .sort((a, b) => Date.parse(b.calls[0]!.at) - Date.parse(a.calls[0]!.at));
+}
+
+/**
  * The lines of a phone's call list, newest first: calls of the same kind with the same person that come right after each
  * other on one day are one line. The key is the oldest call's, so a line stays open when a new call joins it.
  */
