@@ -488,14 +488,6 @@ export const WHATSAPP_TEMPLATES = {
     text: 'Hi {{firstName}}, here is your own Laboura registration link: {{link}} It is only for you and continues from the step you stopped at.',
     variables: ['firstName', 'link'],
   },
-  // Owner, 29 Dec 2026: the ID check is off for call-centre links, so "your ID is verified" was not true for them. Not approved yet.
-  js_days_started: {
-    name: 'js_days_started',
-    label: 'Job seeker: paid, your 30 days have started (no ID check)',
-    text: 'Hi {{firstName}}, thank you, your payment is received. Your {{days}} days have started and end on {{endDate}}. Our team is looking for a job for you and will call you when one fits. If you have a doubt, reply to this message.',
-    variables: ['firstName', 'days', 'endDate'],
-    samples: { days: '30', endDate: '25 Jan 2027' },
-  },
   // Owner, 29 Dec 2026: a business that signed heard nothing. Not approved yet.
   agreement_signed_receipt: {
     name: 'agreement_signed_receipt',
@@ -550,6 +542,14 @@ export const WHATSAPP_TEMPLATES = {
     text: 'Hi {{firstName}}, your Laboura payment is received, but your ID check is not done yet, so your {{days}} days have not started. Finish it here: {{link}} It takes two minutes.',
     variables: ['firstName', 'days', 'link'],
     samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
+  },
+  // Owner, 29 Dec 2026: the ID check is off for call-centre links, so "your ID is verified" was not true for them. Not approved yet.
+  js_days_started: {
+    name: 'js_days_started',
+    label: 'Job seeker: paid, your 30 days have started (no ID check)',
+    text: 'Hi {{firstName}}, thank you, your payment is received. Your {{days}} days have started and end on {{endDate}}. Our team is looking for a job for you and will call you when one fits. If you have a doubt, reply to this message.',
+    variables: ['firstName', 'days', 'endDate'],
+    samples: { days: '30', endDate: '25 Jan 2027' },
   },
   // ==== end of Builder A section ====
   // ---- "What is done, what is left" after 7 idle minutes (owner, 10 Dec 2026, 21:23) ----
