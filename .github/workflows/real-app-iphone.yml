@@ -13,7 +13,9 @@ permissions:
 
 jobs:
   iphone:
-    runs-on: macos-26
+    # GitHub is often short of Macs: ask for two kinds, and stop the one still waiting when the other starts.
+    strategy: { fail-fast: false, matrix: { mac: [macos-26-intel, macos-26] } }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     env:
       CI: '1'
@@ -48,7 +50,7 @@ jobs:
         working-directory: repo/customer
         run: |
           npm ci --include=dev --no-audit --no-fund && npx expo prebuild --platform ios --no-install && cd ios && pod install
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Laboura/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT.${{ strategy.job-index }}" Laboura/Info.plist
           cat Laboura/Laboura.entitlements
       - name: Build
         working-directory: repo/customer/ios
