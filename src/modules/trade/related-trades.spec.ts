@@ -38,6 +38,13 @@ describe('related trades', () => {
     expect(relatedRule('House maid', 'Ward boy / aaya (GDA)')).toBeNull();
   });
 
+  it('30 Dec 2026: every driver comes up for a Driver job, also one saved under a typed name', () => {
+    const typed = ['DRIVING', 'OFFICE CAR DRIVER', 'Driver, Restaurant Kitchen Supervisor'];
+    const live = makeTradeResolver([...TRADE_CATALOGUE, ...typed.map((name) => ({ name, alsoCalled: [], category: null }))]);
+    for (const trade of typed) expect(tradeTier([{ trade }], 'Driver', live)).toEqual({ tier: 'same' });
+    expect(tradeTier([{ trade: 'Heavy vehicle driver' }], 'Driver', live)).toMatchObject({ tier: 'related', ask: 'Will you drive a car?' });
+  });
+
   it('says same, related (and whether experience is missing) or nothing', () => {
     expect(tradeTier([{ trade: 'Security' }], 'Security guard', resolver)).toEqual({ tier: 'same' });
     expect(tradeTier([{ trade: 'Cook', yearsExperience: 2 }], 'Head chef', resolver)).toMatchObject({ tier: 'related', needsExperience: true });

@@ -46,7 +46,8 @@ const SAME_WORK: ReadonlyMap<string, readonly string[]> = new Map(
       [['Salesmanger', 'Manager business development'], ['Sales manager']],
       [['Customer care support', 'Crm roles', 'It field non voice'], ['Customer support']],
       [['Guest reealationship', 'Hospital(patient coordinator)'], ['Receptionist / front office']],
-      [['Driving'], ['Driver']],
+      // 30 Dec 2026: drivers saved under a typed name were missing from every Driver job.
+      [['Driving', 'Office car driver', 'Driver, restaurant kitchen supervisor'], ['Driver']],
     ] as Array<[string[], string[]]>
   ).flatMap(([aliases, targets]) => aliases.map((alias) => [norm(alias), targets] as const)),
 );
@@ -177,6 +178,7 @@ oneWay('Retail staff', 'Store manager', 'Have you managed a shop before?', { yea
 
 group(['Driver', 'Goods auto / tempo driver', 'Ambulance driver'], 'Do you have a driving licence for this vehicle?');
 oneWay('Driver', 'Heavy vehicle driver', 'Do you have a heavy vehicle (HMV) licence?');
+oneWay('Heavy vehicle driver', 'Driver', 'Will you drive a car?');
 oneWay('Delivery rider', 'Driver', 'Do you have a car driving licence?');
 
 group(['Customer support', 'Telecaller', 'Back office / data entry', 'Receptionist / front office'], workQuestion);
