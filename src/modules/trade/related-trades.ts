@@ -46,7 +46,26 @@ const SAME_WORK: ReadonlyMap<string, readonly string[]> = new Map(
       [['Salesmanger', 'Manager business development'], ['Sales manager']],
       [['Customer care support', 'Crm roles', 'It field non voice'], ['Customer support']],
       [['Guest reealationship', 'Hospital(patient coordinator)'], ['Receptionist / front office']],
-      [['Driving'], ['Driver']],
+      // 30 Dec 2026: drivers saved under a typed name were missing from every Driver job.
+      [['Driving', 'Office car driver', 'Driver, restaurant kitchen supervisor'], ['Driver']],
+      // 30 Dec 2026: the same check for every other kind of work. Only names that plainly mean the listed trade.
+      [['Account auditor officer', 'Tally accountant, computer operator', 'Accounts Executive, Finance Associate, Process Executive, Ba', 'Accountant, Accounts Assistant, Finance Executive, Back Offi'], ['Accountant']],
+      [['Back office executive, operation executive, accountant, data', 'Data enttry', 'Data entry; payroll assistant; factory petty cash; factory m', 'Office work (documents verification, backend team)'], ['Back office / data entry']],
+      [['Python full stack developer', 'Frontend React.JS Developer', 'Developer assistant', 'IT - developer, support', 'IT - development', 'IT jobs', 'IT fresher roles', 'IT job (software or support)'], ['Software engineer']],
+      [['IT job, software testing', 'Software testing or support'], ['Software tester']],
+      [['System engineer'], ['IT support engineer']],
+      [['Data analytics'], ['Data analyst']],
+      [['Graphics design', 'Graphic design manager'], ['Graphic designer']],
+      [['H FR Recuriter', 'Talent acquisition specialist', 'HR finance', 'Human resources, accounts and finance, administration'], ['HR executive']],
+      [['Teaching (Lecturer)'], ['College lecturer']],
+      [['School teaching (B.Sc, B.Ed)'], ['School teacher']],
+      [['Picking packing', 'Packing'], ['Warehouse packer']],
+      [['Factory helper'], ['Helper / loader']],
+      [['Production supervisor, water company'], ['Factory / shift supervisor']],
+      [['site supervisor, labour management, vehicle management, coor'], ['Site supervisor']],
+      [['Electrical technician', 'Electrical maintenance (ITI)'], ['Electrician']],
+      [['Sales or shop'], ['Retail staff']],
+      [['Office and telecalling work'], ['Telecaller']],
     ] as Array<[string[], string[]]>
   ).flatMap(([aliases, targets]) => aliases.map((alias) => [norm(alias), targets] as const)),
 );
@@ -177,6 +196,7 @@ oneWay('Retail staff', 'Store manager', 'Have you managed a shop before?', { yea
 
 group(['Driver', 'Goods auto / tempo driver', 'Ambulance driver'], 'Do you have a driving licence for this vehicle?');
 oneWay('Driver', 'Heavy vehicle driver', 'Do you have a heavy vehicle (HMV) licence?');
+oneWay('Heavy vehicle driver', 'Driver', 'Will you drive a car?');
 oneWay('Delivery rider', 'Driver', 'Do you have a car driving licence?');
 
 group(['Customer support', 'Telecaller', 'Back office / data entry', 'Receptionist / front office'], workQuestion);
@@ -212,6 +232,51 @@ group(['Promoter', 'Retail staff'], workQuestion);
 group(['Lab technician', 'Phlebotomist (blood collection)'], workQuestion);
 oneWay('Pharmacist', 'Pharmacy helper', 'Will you work as a pharmacy helper?');
 oneWay(ANM, 'Nurse', 'Do you have GNM or BSc nursing?');
+
+// ----- vague names staff typed (30 Dec 2026): shown to staff with a question, never counted as the same work -----
+
+/** Names (lower case) in the rules that staff typed and the trade list does not have: the job names here, plus every
+ *  `from` name given to `typed`. The spec holds every other name in the rules to the trade list. */
+export const TYPED_NAMES = new Set(['tassel workers', 'helper for electrical work', 'program manager', 'assistant managaer', 'traineer']);
+
+/** Every one of these typed names is worth asking about every one of these jobs. */
+function typed(names: string[], jobs: string[], ask: Ask = workQuestion) {
+  for (const from of names) {
+    TYPED_NAMES.add(norm(from));
+    for (const to of jobs) oneWay(from, to, typeof ask === 'string' ? ask : ask(to));
+  }
+}
+const BACK_OFFICE = 'Back office / data entry';
+const FRONT_OFFICE = 'Receptionist / front office';
+typed(
+  ['Office work', 'MNC office job', 'Office work - admin and front office', 'Office and field work', 'Office work, night shift, supervisor', 'Office work, packing, mobile work from home', 'Office job (PG gas and oil training)', 'Computer work', 'Computer work in a company office, plus extra work', 'Non IT', 'Non teachnical', 'School adim', 'Associate executive', 'non-IT email process, account assistant'],
+  [BACK_OFFICE, FRONT_OFFICE, 'Customer support', 'Telecaller'],
+);
+typed(['Work from home', 'Work from home, any field (was team leader in logistics)'], [BACK_OFFICE, 'Customer support', 'Telecaller'], 'This job is at a workplace. Will you come there every day?');
+typed(['Office work, packing, mobile work from home', 'Care taker / factory helper; packing, checking, liquid and t'], ['Warehouse packer', 'Helper / loader', 'Food packing staff']);
+typed(['Concentrix banking operations'], ['Customer support', BACK_OFFICE, 'Telecaller']);
+typed(['Finance', 'Finance, financial markets', 'Financial analyst', 'non-IT email process, account assistant'], ['Accountant'], 'Have you done accounts or Tally before?');
+typed(['part time, finance sales', 'Field work with NBFC companies', 'Bajaj credit work (Bajaj and KreditBee)'], ['Field collection executive', 'Field sales executive', 'Bank / insurance sales officer']);
+typed(['Sales in marking', 'IT infrastructure sales', 'Inside sales representative', 'Field manager'], ['Field sales executive', 'Retail staff', 'Telecaller']);
+typed(['Healthcare claims', 'Specialist claim examiner'], ['Hospital billing / insurance (TPA)', BACK_OFFICE]);
+typed(['Pharmacy', 'Apollo pharmacy'], ['Pharmacy helper', 'Pharmacist'], (to) => (to === 'Pharmacist' ? 'Do you have D.Pharm or B.Pharm?' : 'Will you work as a pharmacy helper?'));
+typed(['Logistics', 'Warehouse and supply chain manager'], ['Warehouse packer', 'Store keeper', 'Store helper']);
+typed(['Store', 'Store supervisor'], ['Store helper', 'Store keeper', 'Retail staff', 'Cashier / billing']);
+typed(['CCTV supervisor, Warehouse supervisor, Data entry'], ['CCTV / broadband technician', 'Store keeper', BACK_OFFICE]);
+typed(['Garments'], ['Tailor', 'Retail staff']);
+typed(['Tailor', 'Garments'], ['Tassel workers']);
+typed(['Hotel'], ['Waiter', 'Kitchen helper', 'Housekeeping', 'Cook']);
+typed(['Bar'], ['Bartender', 'Waiter']);
+typed(['Take care of house'], ['House maid', 'Housekeeping', NANNY]);
+typed(['Supervisor', 'Maintenance supervisor'], ['Housekeeping supervisor', 'Factory / shift supervisor', 'Site supervisor']);
+typed(['Permanent company job, ITI based', 'Manufacturing, production or technical roles; office work', 'Boiler attendant (1st class)', 'Technical office role in automation / PLC; also industrial a'], ['Machine operator', 'Facility maintenance technician']);
+typed(['Embedded / VLSI engineer', 'Embedded system', 'engineering internship (AI and machine learning)'], ['Software engineer']);
+typed(['Electronics engineering (core electronics or testing)'], ['Electrical engineer']);
+typed(['Journalism related work, content writing, anchoring, voice o'], ['Content writer', 'Social media / content creator']);
+typed(['Electrician', 'Helper / loader', 'Electrical engineer'], ['Helper for electrical work']);
+typed(['Project co-ordinater', 'Project manager, product manager, coordinator', 'Operations manager / education manager in overseas education'], ['Program manager']);
+typed(['Store manager', 'Gold buying company manager or assistant manager; also photo'], ['Assistant managaer']);
+typed(['Gym trainer', 'Sports coach', 'Yoga trainer', 'Dance / music teacher', 'Preschool / daycare teacher'], ['Traineer']);
 
 /** Is a person who does `from` worth asking about a `to` job? Both are resolved (listed) names. Never chained. */
 export function relatedRule(from: string, to: string): RelatedRule | null {
