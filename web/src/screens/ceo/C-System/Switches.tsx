@@ -30,13 +30,20 @@ const PLAIN_VALUES = ['on', 'off', 'shadow'];
 const hasChoices = (row: SwitchRow) => !row.allowsCodes && row.allowed.some((value) => !PLAIN_VALUES.includes(value));
 const choiceWord = (row: SwitchRow, value: string) => (value === 'on' && row.allowed.includes('test') ? w.onForPeople : word(value));
 
-/** Runtime switches (owner, 21 Dec 2026): plain words per switch, one toggle each, a reason box, the last change. CEO only. */
-export function SwitchesCard() {
-  const list = useQuery({
+/** Inyora's switches live on her own page and nowhere else (owner, 29 Dec 2026). */
+export const isInyoraSwitch = (row: Pick<SwitchRow, 'key'>) => row.key.startsWith('sales_bot');
+
+export function useSwitches() {
+  return useQuery({
     queryKey: ['runtime-switches', 'list'],
     queryFn: () => api.get<{ switches: SwitchRow[] }>('/runtime-switches'),
     refetchInterval: 30_000,
   });
+}
+
+/** Runtime switches (owner, 21 Dec 2026): plain words per switch, one toggle each, a reason box, the last change. CEO only. */
+export function SwitchesCard() {
+  const list = useSwitches();
   if (list.error) {
     return (
       <Card title={w.title}>
@@ -48,7 +55,7 @@ export function SwitchesCard() {
     <Card title={w.title}>
       <div className="ceo-note">{w.subtitle}</div>
       <div data-testid="switches">
-        {(list.data?.switches ?? []).map((row) => (
+        {(list.data?.switches ?? []).filter((row) => !isInyoraSwitch(row)).map((row) => (
           <SwitchLine key={row.key} row={row} />
         ))}
       </div>
@@ -56,7 +63,7 @@ export function SwitchesCard() {
   );
 }
 
-function SwitchLine({ row }: { row: SwitchRow }) {
+export function SwitchLine({ row }: { row: SwitchRow }) {
   const [codes, setCodes] = useState('');
   const set = (value: string) => async ({ reason }: { reason: string }) => {
     await api.put(`/runtime-switches/${row.key}`, { value, reason });

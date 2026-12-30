@@ -8,6 +8,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { MockWhatsAppProvider } from '../../common/whatsapp/mock-whatsapp.provider';
 import { WHATSAPP_PROVIDER } from '../../common/whatsapp/whatsapp.interface';
 import { phoneHash } from '../conduct/permanent-ban.check';
+import { BankStatementImportService } from '../payment/bank-statement-import.service';
+import { PaymentService } from '../payment/payment.service';
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
 import { SalesBotService } from './sales-bot.service';
 import { BIG_MODEL, SMALL_MODEL } from './sales-bot.rules';
@@ -46,8 +48,12 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   /** Answers the pretend AI gives, in order, and what it was asked. */
   let drafts: (Draft | 'down')[] = [];
   let asked: Asked[] = [];
+  /** What the pretend AI reads on a photo, in order; the photo call is known by its picture. */
+  let readings: (Record<string, unknown> | 'down')[] = [];
+  let photosAsked: string[] = [];
   const usage = { input_tokens: 500, cache_read_input_tokens: 3000, cache_creation_input_tokens: 0, output_tokens: 200 };
   let wamid = 0;
+  const photoPeople: string[] = [];
 
   const env = (values: Record<string, string>) => {
     for (const [k, v] of Object.entries(values)) {
@@ -67,11 +73,11 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   const chatRow = async (phone: string) => prisma.whatsAppConversation.findUniqueOrThrow({ where: { phone }, include: { salesBotChat: true, messages: { orderBy: { createdAt: 'asc' } } } });
   const ours = async (phone: string) => (await chatRow(phone)).messages.filter((m) => m.direction === 'out').map((m) => m.body ?? '');
 
-  async function receive(phone: string, text: string, media?: 'audio' | 'image') {
+  async function receive(phone: string, text: string, media?: 'audio' | 'image') { // with a photo, the text is its caption
     clock.at = new Date(clock.at.getTime() + 1000);
     const from = phone.slice(1);
     const base = { from, id: `wamid.SB.${stamp}.${(wamid += 1)}`, timestamp: String(Math.floor(clock.at.getTime() / 1000)) };
-    const message = media === 'image' ? { ...base, type: 'image', image: { id: `m${wamid}`, mime_type: 'image/jpeg' } } : media ? { ...base, type: 'audio', audio: { id: `m${wamid}`, mime_type: 'audio/ogg', voice: true } } : { ...base, type: 'text', text: { body: text } };
+    const message = media === 'image' ? { ...base, type: 'image', image: { id: `m${wamid}`, mime_type: 'image/jpeg', ...(text ? { caption: text } : {}) } } : media ? { ...base, type: 'audio', audio: { id: `m${wamid}`, mime_type: 'audio/ogg', voice: true } } : { ...base, type: 'text', text: { body: text } };
     const raw = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: 'W', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '918000000000', phone_number_id: '1' }, contacts: [{ profile: { name: 'Sender' }, wa_id: from }], messages: [message] } }] }] });
     const sig = `sha256=${createHmac('sha256', APP_SECRET).update(raw).digest('hex')}`;
     await request(app.getHttpServer()).post('/whatsapp/webhook').set('Content-Type', 'application/json').set('X-Hub-Signature-256', sig).send(raw).expect(200);
@@ -89,8 +95,10 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     env({ WHATSAPP_APP_SECRET: APP_SECRET, WHATSAPP_VERIFY_TOKEN: 'v', ANTHROPIC_API_KEY: 'pretend-key', NO_CODE_PROOF: 'on', SALES_BOT_MAX_PEOPLE: '1000' });
     global.fetch = (async (url: unknown, init?: { body?: string }) => {
       if (!String(url).includes('api.anthropic.com')) return realFetch(url as string, init as RequestInit);
-      asked.push(JSON.parse(init?.body ?? '{}') as Asked);
-      const next = drafts.shift();
+      const photo = (init?.body ?? '').includes('"type":"image"');
+      if (photo) photosAsked.push(init?.body ?? '');
+      else asked.push(JSON.parse(init?.body ?? '{}') as Asked);
+      const next = photo ? readings.shift() : drafts.shift();
       if (!next || next === 'down') return new Response('{}', { status: 529 });
       return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(next) }], usage }), { status: 200 });
     }) as typeof fetch;
@@ -108,6 +116,8 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   beforeEach(async () => {
     drafts = [];
     asked = [];
+    readings = [];
+    photosAsked = [];
     clock.at = new Date(START.getTime() + phones.length * 60_000);
     await setSwitch('sales_bot', 'on');
     await setSwitch('sales_bot_ask', 'at_registration');
@@ -115,8 +125,11 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
 
   afterAll(async () => {
     global.fetch = realFetch;
-    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_ask', 'sales_bot_waiting', 'sales_bot_follow_ups', 'sales_bot_people', 'auto_messages'] } } });
+    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_ask', 'sales_bot_waiting', 'sales_bot_follow_ups', 'sales_bot_photos', 'sales_bot_people', 'auto_messages'] } } });
     await prisma.salesBotCall.deleteMany({});
+    await prisma.paymentProof.deleteMany({ where: { subjectId: { in: photoPeople } } });
+    await prisma.bankCredit.deleteMany({ where: { bankUtr: { startsWith: `6${stamp}` } } });
+    await prisma.payment.deleteMany({ where: { jobSeekerId: { in: photoPeople } } });
     await prisma.whatsAppConversation.deleteMany({ where: { phone: { in: phones } } });
     for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
     await app.close();
@@ -243,6 +256,70 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect((await chatRow(phone)).salesBotChat?.status).toBe('under_age');
   });
 
+  it('owner\'s live chats, 29 Dec 2026: "3.5 yr" and a yes gets the link, not "our team will take this"', async () => {
+    const phone = newPhone();
+    const amrut = { ...RAVI, name: 'Amrut', yearsExperience: '3.5' };
+    await says(phone, 'office work, 3.5 yr', line(TERMS, { details: amrut }));
+    await giveToAgent(phone);
+    await says(phone, 'Ok', line('Good, the link is coming.', { action: 'send_link', details: amrut }));
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', linksSent: 1 });
+  });
+
+  it('a yes with one detail still missing: she asks for that one, also when the model fails twice; nobody is dropped', async () => {
+    const phone = newPhone();
+    const noDate = { ...RAVI, dateOfBirth: '' };
+    await says(phone, 'driver job', line(TERMS, { details: noDate }));
+    const send = line('It is coming.', { action: 'send_link', details: noDate });
+    await says(phone, 'yes', send, send);
+    expect((await ours(phone)).pop()).toBe('One thing before I send the link: what is your date of birth (day, month and year)?');
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', linksSent: 0 });
+  });
+
+  it('"16+" is years of work and a joining date is no birthday: the date of birth is asked, nobody is refused and no money is told', async () => {
+    const pratap = newPhone();
+    const ask = line('16 years is a lot of experience. What is your date of birth?', { details: { ...RAVI, dateOfBirth: '', yearsExperience: '16' } });
+    await says(pratap, '16 + Sir.', line('We can register only people who are 18 or above.', { action: 'under_age', details: { age: '16' } }), ask);
+    expect(asked[1].system[1].text).toContain('Do not refuse them yet');
+    expect(await ours(pratap)).toEqual([ask.messages[0]]);
+    const money = newPhone();
+    await says(money, '16', line(TERMS, { details: { ...RAVI, dateOfBirth: '', age: '16' } }), line('What is your date of birth, day, month and year?', { details: { age: '16' } }));
+    expect((await ours(money)).join(' ')).not.toContain('₹');
+    const nithin = newPhone();
+    await says(nithin, '25 October 2018', line('We can register only people who are 18 or above.', { action: 'under_age', details: { ...RAVI, dateOfBirth: '2018-10-25' } }), line('Is that your joining date? Your date of birth, please?', { details: RAVI }));
+    expect((await chatRow(nithin)).salesBotChat?.status).toBe('active');
+  });
+
+  it('"call me": first she offers to register here; if they still want it the team gets it; "I will do it here" brings her back', async () => {
+    const phone = newPhone();
+    await says(phone, 'office work', line('Which area do you stay in?', { details: { work: 'office work' } }));
+    await giveToAgent(phone);
+    const before = asked.length;
+    const offer = line("You can register right here in this chat, it's easy. If you still want to talk to someone I'll arrange a call back, it may take some time as our agents are busy with many calls. Shall we do it here?");
+    await says(phone, 'please call me', line('Our team will take it from here.', { action: 'handover', handoverReason: 'asked_for_person' }), offer);
+    expect(asked.length - before).toBe(2);
+    expect((await ours(phone)).pop()).toBe(offer.messages[0]);
+    expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+    await says(phone, 'no, I want to talk', line('Okay, the call back is arranged. It may take some time because of many calls.', { action: 'handover', handoverReason: 'asked_for_person' }));
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'asked_for_person' });
+    await says(phone, 'ok I will register here only', line('Good, let us do it here. What is your full name?'));
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', handoverReason: null });
+  });
+
+  it('"beda" to the link and then "beku": she goes on; after a real stop a new message of theirs is answered, "ok" is not', async () => {
+    const phone = newPhone();
+    await says(phone, 'office work', line('Shall I send the link?', { details: RAVI }));
+    await says(phone, 'ಬೇಡ', line('ಏನು ತೊಂದರೆ ಅಂತ ಹೇಳ್ತೀರಾ?', { details: RAVI }));
+    expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+    await says(phone, 'stop');
+    expect((await chatRow(phone)).salesBotChat?.status).toBe('stopped');
+    const before = asked.length;
+    await says(phone, 'ok');
+    expect(asked).toHaveLength(before);
+    await says(phone, 'ಬೇಕು', line('ಸರಿ, ಮುಂದುವರಿಯೋಣ.', { details: RAVI }));
+    expect((await ours(phone)).pop()).toBe('ಸರಿ, ಮುಂದುವರಿಯೋಣ.');
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', endedAt: null });
+  });
+
   it('"stop": one okay without asking the AI, and no follow-up ever', async () => {
     const phone = newPhone();
     await says(phone, 'job?', line('Which work are you looking for?'));
@@ -297,6 +374,304 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await prisma.jobSeeker.update({ where: { id: row.subjectId! }, data: { status: 'consented' } });
     await says(phone, 'when will I get the job?', line('We start looking as soon as you register.'));
     expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+  });
+
+  describe('payment photos (owner, 29 Dec 2026, switch sales_bot_photos)', () => {
+    let utrs = 0;
+    const newUtr = () => `6${stamp}${String((utrs += 1)).padStart(5, '0')}`;
+    const THANKS = 'We got your payment photo. We are checking it with our bank';
+    const screen = (more: Record<string, unknown> = {}) => ({ isPayment: true, status: 'success', amountRupees: '99', utr: '', upiLast4: '', payerName: 'RAVI K', payeeName: 'LABOURA PRIVATE LIMITED', paidAt: '', app: 'PhonePe', ...more });
+    const jwt = () => app.get(JwtService);
+    const as = (i: number, role: string) => `Bearer ${jwt().sign({ sub: staffIds[i], role, code: 'x', email: null })}`;
+    const payments = (i = 0, role = 'ceo') => request(app.getHttpServer()).get('/sales-bot/payments').set('Authorization', as(i, role));
+    const decide = (id: string, what: 'received' | 'not-received', body: object, i = 0, role = 'ceo') => request(app.getHttpServer()).post(`/sales-bot/payments/${id}/${what}`).set('Authorization', as(i, role)).send(body);
+    const seen = (utr: string, amountPaise = 9900) => ({ utr, amountPaise, receivedAt: clock.at.toISOString() });
+
+    /** Somebody the bot registered and sent the ₹99 link, who has opened the pay page. */
+    async function owes(amount = 9900) {
+      const phone = newPhone();
+      await says(phone, 'driver job, charges?', line(TERMS, { needsCare: true, details: RAVI }));
+      await giveToAgent(phone);
+      await says(phone, 'ok send', line('Coming now.', { action: 'send_link', details: RAVI }));
+      const { id: conversationId, subjectId } = await chatRow(phone);
+      photoPeople.push(subjectId!);
+      // Not a number: the next real payment code counts on from the highest one.
+      const code = `PAY-SB${stamp}-${photoPeople.length}`;
+      const payment = await prisma.payment.create({
+        data: { code, type: 'activation', status: 'pending', amount, expectedAmountPaise: amount, method: 'upi_direct', upiReference: `${code}-abcd1234`, subjectType: 'job_seeker', subjectId: subjectId!, jobSeekerId: subjectId, createdAt: clock.at },
+      });
+      return { phone, conversationId, seekerId: subjectId!, paymentId: payment.id };
+    }
+    async function sendsPhoto(phone: string, reading: Record<string, unknown> | 'down', caption = '') {
+      readings.push(reading);
+      await receive(phone, caption, 'image');
+      clock.at = new Date(clock.at.getTime() + 10_000);
+      await bot.runDue(clock.at);
+    }
+    const cardOf = async (seekerId: string) => {
+      const { body } = await payments().expect(200);
+      return { open: body.toCheck.filter((c: { person: { id: string } }) => c.person.id === seekerId), decided: body.decided.filter((c: { person: { id: string } }) => c.person.id === seekerId) };
+    };
+    const paymentNow = (id: string) => prisma.payment.findUniqueOrThrow({ where: { id } });
+
+    beforeAll(() => Object.assign(provider, { downloadMedia: async () => ({ contentType: 'image/jpeg', data: Buffer.from('pretend photo') }) }));
+    afterAll(() => Object.assign(provider, { downloadMedia: undefined }));
+    beforeEach(() => setSwitch('sales_bot_photos', 'on'));
+
+    it('switched off: no photo is sent anywhere, and it goes to the team as before', async () => {
+      await setSwitch('sales_bot_photos', 'off');
+      const { phone, seekerId, paymentId } = await owes();
+      await sendsPhoto(phone, screen());
+      await bot.sweep(clock.at);
+      // Not left for the tests below, which have the switch on.
+      await prisma.payment.update({ where: { id: paymentId }, data: { status: 'failed' } });
+      expect(photosAsked).toHaveLength(0);
+      expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'says_paid' });
+      expect(await prisma.paymentProof.count({ where: { subjectId: seekerId } })).toBe(0);
+    });
+
+    it('a payment photo: one thank-you, a card for the CEO, nobody is marked paid, and she goes on without asking for money', async () => {
+      const { phone, seekerId, paymentId, conversationId } = await owes();
+      const utr = newUtr();
+      const at = new Date(clock.at.getTime() + 330 * 60_000).toISOString().slice(0, 16);
+      await sendsPhoto(phone, screen({ utr, upiLast4: utr.slice(-4), paidAt: `${at}+05:30` }), 'paid');
+      expect((await ours(phone)).filter((m) => m.includes(THANKS))).toEqual([`Hi Ravi, thank you. ${THANKS}, and your receipt will come here on WhatsApp once it is confirmed. - Laboura`]);
+      expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active' });
+      expect((await chatRow(phone)).messages.at(-1)).toMatchObject({ kind: 'bot', templateName: 'sales_bot' });
+      expect(await paymentNow(paymentId)).toMatchObject({ status: 'pending', confirmedBy: null });
+
+      const { open } = await cardOf(seekerId);
+      const photo = (await chatRow(phone)).messages.find((m) => m.mediaType === 'image')!;
+      expect(open).toEqual([expect.objectContaining({
+        person: expect.objectContaining({ type: 'job_seeker', name: 'Ravi' }), conversationId, messageId: photo.id, amountPaise: 9900, expectedPaise: 9900, utr, utrLast4: utr.slice(-4),
+        payerName: 'RAVI K', payeeName: 'LABOURA PRIVATE LIMITED', status: 'to_check', inBank: false, warnings: [],
+      })]);
+      expect(photo.photoReadAt).not.toBeNull();
+      // The picture went to the AI company as a picture; its cost is written down; nothing of it is in the audit log.
+      expect(JSON.parse(photosAsked[0]).messages[0].content[0]).toMatchObject({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg' } });
+      const audit = JSON.stringify(await prisma.auditLog.findMany({ where: { action: 'payment_proof.saved', entityCode: open[0].person.code } }));
+      expect(audit).not.toContain(utr);
+      expect(audit).not.toContain('RAVI K');
+
+      // She knows it, and a link for the same money may not go out.
+      const link = line('Sending again.', { action: 'send_link', details: RAVI });
+      await says(phone, 'when is the interview?', link, line('We are checking your payment with our bank, then we start.', { details: RAVI }));
+      expect(asked.at(-1)!.system[1].text).toContain('They sent a photo of a payment');
+      expect(asked.at(-1)!.system[1].text).toContain('no link now');
+      expect((await ours(phone)).at(-1)).toContain('checking your payment');
+
+      // The same screen again within the day: no second thank-you, no second card, and the sweep reads nothing twice.
+      drafts.push(line('Yes, we are checking it with our bank.'));
+      await sendsPhoto(phone, screen({ utr }));
+      expect((await ours(phone)).filter((m) => m.includes(THANKS))).toHaveLength(1);
+      expect((await cardOf(seekerId)).open).toHaveLength(1);
+      const looked = photosAsked.length;
+      await bot.sweep(clock.at);
+      expect(photosAsked).toHaveLength(looked);
+    });
+
+    it('not a payment, a failed payment, or a photo that cannot be read: the team, and no thank-you', async () => {
+      for (const reading of [{ ...screen({ utr: '123412341234', payerName: 'ID CARD NAME' }), isPayment: false }, screen({ status: 'failed' }), 'down' as const]) {
+        const { phone, seekerId } = await owes();
+        await sendsPhoto(phone, reading);
+        expect(photosAsked.length).toBeGreaterThan(0);
+        expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'says_paid' });
+        expect((await ours(phone)).some((m) => m.includes(THANKS))).toBe(false);
+        const failed = typeof reading === 'object' && reading.isPayment;
+        expect((await cardOf(seekerId)).open.map((c: { warnings: string[] }) => c.warnings)).toEqual(failed ? [['no_utr', 'not_success']] : []);
+      }
+    });
+
+    it('a real question beside the photo gets its answer too', async () => {
+      const { phone } = await owes();
+      drafts.push(line('Two interviews are possible in a week, but I cannot promise a date.'));
+      await sendsPhoto(phone, screen(), 'paid. when is the interview?');
+      const last = (await ours(phone)).slice(-2);
+      expect(last[0]).toContain(THANKS);
+      expect(last[1]).toContain('cannot promise a date');
+    });
+
+    it('a chat a staff member holds: the sweep reads the photo and thanks once; the chat still waits for them; not when they wrote after the photo', async () => {
+      const [held, answeredByStaff] = [await owes(), await owes()];
+      for (const p of [held, answeredByStaff]) await prisma.salesBotChat.update({ where: { conversationId: p.conversationId }, data: { status: 'handed_over' } });
+      await receive(held.phone, '', 'image');
+      await receive(answeredByStaff.phone, '', 'image');
+      await prisma.whatsAppMessage.create({ data: { conversationId: answeredByStaff.conversationId, direction: 'out', kind: 'text', body: 'I will check', status: 'sent', sentByStaffId: staffIds[1], createdAt: new Date(clock.at.getTime() + 500) } });
+      readings.push(screen(), screen());
+      clock.at = new Date(clock.at.getTime() + 60_000);
+      expect(await bot.sweep(clock.at)).toMatchObject({ photos: 2 });
+      expect((await ours(held.phone)).at(-1)).toContain(THANKS);
+      expect((await chatRow(held.phone)).waitingSince).not.toBeNull();
+      expect((await chatRow(held.phone)).unreadCount).toBeGreaterThan(0);
+      expect((await ours(answeredByStaff.phone)).at(-1)).toBe('I will check');
+      // A photo without a readable number is still a card.
+      for (const p of [held, answeredByStaff]) expect((await cardOf(p.seekerId)).open).toEqual([expect.objectContaining({ utr: null, warnings: ['no_utr'] })]);
+      expect(await bot.sweep(clock.at)).toMatchObject({ photos: 0 });
+    });
+
+    it('nobody asked for money, or more than 3 days old: the photo is not read', async () => {
+      const [free, old] = [await owes(), await owes()];
+      await prisma.payment.update({ where: { id: free.paymentId }, data: { status: 'failed' } });
+      for (const p of [free, old]) await prisma.salesBotChat.update({ where: { conversationId: p.conversationId }, data: { status: 'handed_over' } });
+      await receive(free.phone, '', 'image');
+      await receive(old.phone, '', 'image');
+      await prisma.whatsAppMessage.updateMany({ where: { conversationId: old.conversationId, mediaType: 'image' }, data: { createdAt: new Date(clock.at.getTime() - 73 * 3600_000) } });
+      await bot.sweep(clock.at);
+      expect(photosAsked).toHaveLength(0);
+    });
+
+    it('the CEO saw the money: the payment counts through the bank line, the receipt goes, and the statement with the same number later adds nothing', async () => {
+      const { phone, seekerId, paymentId } = await owes();
+      await sendsPhoto(phone, screen({ upiLast4: '' }));
+      const [card] = (await cardOf(seekerId)).open;
+      const utr = newUtr();
+      await decide(card.id, 'received', { utr: '1234', amountPaise: 9900, receivedAt: clock.at.toISOString() }).expect(400);
+      const { body } = await decide(card.id, 'received', seen(utr)).expect(200);
+      expect(body).toEqual({ outcome: 'paid', message: expect.stringContaining('Paid.') });
+      const credit = await prisma.bankCredit.findUniqueOrThrow({ where: { bankUtr: utr } });
+      expect(credit).toMatchObject({ status: 'matched', matchedPaymentId: paymentId, amountPaise: 9900, source: 'finance_manual', enteredByStaffId: staffIds[0] });
+      expect(await paymentNow(paymentId)).toMatchObject({ status: 'succeeded', confirmedBy: 'utr_hint', bankUtr: utr });
+      expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seekerId } })).paymentReceivedAt).not.toBeNull();
+      expect(await prisma.messageLog.count({ where: { subjectId: seekerId, template: 'payment_receipt' } })).toBe(1);
+      const after = await cardOf(seekerId);
+      expect(after.open).toHaveLength(0);
+      expect(after.decided).toEqual([expect.objectContaining({ id: card.id, status: 'received', utr, inBank: true })]);
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'payment_proof.seen_in_bank', entityCode: card.person.code } });
+      expect(audit.actorId).toBe(staffIds[0]);
+      expect(JSON.stringify(audit)).not.toContain(utr);
+      expect(JSON.stringify(audit)).toContain(utr.slice(-4));
+      await decide(card.id, 'received', seen(utr)).expect(409);
+
+      const day = clock.at.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
+      const csv = ['Txn Date,Description,Chq/Ref No,Withdrawal Amt,Deposit Amt,Balance', `${day},"UPI/CR/${utr}/LABOURA/AUBL/1234567890/Paid via PhonePe",${utr},,99.00,1000.00`].join('\n');
+      const imported = await app.get(BankStatementImportService).import({ csv }, staffIds[0], clock.at);
+      expect(imported).toMatchObject({ newCredits: 0, alreadyInBooks: 1, failed: 0 });
+      expect(await prisma.bankCredit.count({ where: { OR: [{ bankUtr: utr }, { matchedPaymentId: paymentId }] } })).toBe(1);
+      expect(await prisma.payment.count({ where: { jobSeekerId: seekerId, type: { in: ['activation', 'duplicate_refund'] }, status: { not: 'failed' } } })).toBe(1);
+
+      // The bot steps out by itself, as for every paid person.
+      await bot.sweep(clock.at);
+      expect((await chatRow(phone)).salesBotChat?.status).toBe('finished');
+    });
+
+    it('the bank line came first and is in the books: the CEO\'s answer links that one, and a photo with its number is paid at once', async () => {
+      const first = await owes();
+      await sendsPhoto(first.phone, screen());
+      const [utr, other] = [newUtr(), newUtr()];
+      const credits = app.get(PaymentService);
+      for (const bankUtr of [utr, other]) await credits.recordManualBankCredit({ bankUtr, amountPaise: 9900, receivedAt: clock.at }, staffIds[0], clock.at);
+      const [card] = (await cardOf(first.seekerId)).open;
+      expect((await decide(card.id, 'received', seen(utr)).expect(200)).body.outcome).toBe('paid');
+      expect(await prisma.bankCredit.count({ where: { bankUtr: utr, matchedPaymentId: first.paymentId } })).toBe(1);
+
+      const second = await owes();
+      await sendsPhoto(second.phone, screen({ utr: other }));
+      expect(await paymentNow(second.paymentId)).toMatchObject({ status: 'succeeded', bankUtr: other });
+      expect((await ours(second.phone)).some((m) => m.includes(THANKS))).toBe(false);
+      expect((await cardOf(second.seekerId)).open).toHaveLength(0);
+    });
+
+    it('another amount, a number of another person, or no open request: Finance decides, and nobody is marked paid', async () => {
+      const wrong = await owes(49900);
+      await sendsPhoto(wrong.phone, screen());
+      const [card] = (await cardOf(wrong.seekerId)).open;
+      expect(card).toMatchObject({ amountPaise: 9900, expectedPaise: 49900, warnings: ['amount_differs', 'no_utr'] });
+      const { body } = await decide(card.id, 'received', seen(newUtr())).expect(200);
+      expect(body).toEqual({ outcome: 'needs_finance', message: expect.stringContaining('not the amount asked') });
+      expect((await paymentNow(wrong.paymentId)).status).toBe('pending');
+      expect((await cardOf(wrong.seekerId)).decided).toEqual([expect.objectContaining({ status: 'needs_finance', inBank: true, warnings: ['amount_differs', 'no_utr'] })]);
+      // The CEO saw the money: she still does not ask for it again.
+      await says(wrong.phone, 'hello', line('We are checking it with our bank.'));
+      expect(asked.at(-1)!.system[1].text).toContain('They sent a photo of a payment');
+
+      const [mine, theirs] = [await owes(), await owes()];
+      const utr = newUtr();
+      await sendsPhoto(mine.phone, screen({ utr }));
+      await decide((await cardOf(mine.seekerId)).open[0].id, 'received', seen(utr)).expect(200);
+      await sendsPhoto(theirs.phone, screen({ utr }));
+      const [used] = (await cardOf(theirs.seekerId)).open;
+      expect(used.warnings).toContain('utr_used_by_other');
+      const second = await decide(used.id, 'received', seen(utr)).expect(200);
+      expect(second.body).toEqual({ outcome: 'needs_finance', message: expect.stringContaining('another person') });
+      expect((await paymentNow(theirs.paymentId)).status).toBe('pending');
+
+      const closed = await owes();
+      await sendsPhoto(closed.phone, screen());
+      await prisma.payment.update({ where: { id: closed.paymentId }, data: { status: 'failed' } });
+      const [none] = (await cardOf(closed.seekerId)).open;
+      expect((await decide(none.id, 'received', seen(newUtr())).expect(200)).body.message).toContain('No payment is waiting');
+    });
+
+    it('a number typed in the chat before the photo: the CEO\'s answer on the photo joins both', async () => {
+      const { phone, seekerId, paymentId } = await owes();
+      const utr = newUtr();
+      await says(phone, `paid ${utr}`, line('We are checking it with our bank.'));
+      await sendsPhoto(phone, screen());
+      const { open } = await cardOf(seekerId);
+      expect(open).toHaveLength(2);
+      expect(open.map((c: { messageId: string | null }) => c.messageId !== null).sort()).toEqual([false, true]);
+      const photo = open.find((c: { messageId: string | null }) => c.messageId);
+      expect((await decide(photo.id, 'received', seen(utr)).expect(200)).body.outcome).toBe('paid');
+      expect((await paymentNow(paymentId)).status).toBe('succeeded');
+      expect((await cardOf(seekerId)).open).toHaveLength(0);
+    });
+
+    it('not received: the agent of the chat is told, the bot steps out, the person hears nothing; the same photo again is a new question', async () => {
+      const { phone, seekerId, conversationId, paymentId } = await owes();
+      const utr = newUtr();
+      await sendsPhoto(phone, screen({ utr }));
+      const [card] = (await cardOf(seekerId)).open;
+      const before = (await ours(phone)).length;
+      expect((await decide(card.id, 'not-received', { reason: 'Not in the bank till today.' }).expect(200)).body).toEqual({ outcome: 'not_received' });
+      expect(await ours(phone)).toHaveLength(before);
+      const bell = await prisma.notification.findFirstOrThrow({ where: { recipientStaffId: staffIds[1], subjectId: conversationId, clearedAt: null } });
+      expect(bell.title).toContain('Payment not found in the bank');
+      expect(bell.body).toContain('Not in the bank till today.');
+      expect(await chatRow(phone)).toMatchObject({ waitingSince: expect.any(Date), salesBotChat: { status: 'handed_over' } });
+      expect((await paymentNow(paymentId)).status).toBe('pending');
+      expect((await cardOf(seekerId)).decided).toEqual([expect.objectContaining({ status: 'not_received' })]);
+      await decide(card.id, 'received', seen(utr)).expect(409);
+
+      readings.push(screen({ utr }));
+      await receive(phone, '', 'image');
+      await bot.sweep(clock.at);
+      expect((await cardOf(seekerId)).open).toHaveLength(1);
+    });
+
+    it('a UPI number that is on another record of ours is refused and the card stays open', async () => {
+      const { phone, seekerId } = await owes();
+      await sendsPhoto(phone, screen());
+      const [card] = (await cardOf(seekerId)).open;
+      const utr = newUtr();
+      const paidOut = await prisma.payment.create({ data: { code: `PAY-X${stamp}`, type: 'referral_payout', status: 'completed', amount: 100, bankUtr: utr, subjectType: 'referral', subjectId: 'x' } });
+      await decide(card.id, 'received', seen(utr)).expect(409);
+      expect((await cardOf(seekerId)).open).toEqual([expect.objectContaining({ id: card.id, utr: null })]);
+      await prisma.payment.delete({ where: { id: paidOut.id } });
+    });
+
+    it('the CEO only, and no phone number in any answer', async () => {
+      for (const [i, role] of [[1, 'call_agent'], [2, 'team_lead']] as const) {
+        await payments(i, role).expect(403);
+        await decide('any', 'received', {}, i, role).expect(403);
+        await decide('any', 'not-received', {}, i, role).expect(403);
+      }
+      await decide('00000000-0000-0000-0000-000000000000', 'received', seen(newUtr())).expect(404);
+      const { body } = await payments().expect(200);
+      expect(body.toCheck.length + body.decided.length).toBeGreaterThan(5);
+      for (const phone of phones) expect(JSON.stringify(body)).not.toContain(phone.slice(-10));
+      expect(JSON.stringify(body)).not.toMatch(/\+91\d/);
+    });
+  });
+
+  it('a link that was sent and not finished: she is told to help with the link, not to go on with the questions', async () => {
+    const phone = newPhone();
+    await says(phone, 'driver job, charges?', line(TERMS, { needsCare: true, details: RAVI }));
+    expect(asked.at(-1)!.system[1].text).not.toContain('NOT FINISHED YET');
+    await giveToAgent(phone);
+    await says(phone, 'ok send', line('Coming now.', { action: 'send_link', details: RAVI }));
+    await says(phone, 'where is the office?', line('In Jayanagar, near Sagar Hospital. Did the link open?'));
+    expect(asked.at(-1)!.system[1].text).toContain('THE LINK IS NOT FINISHED YET');
+    expect(asked.at(-1)!.system[1].text).toContain('scrolled to the very end');
   });
 
   it('people who went quiet: nothing while both switches are off, one reminder with its own switch on', async () => {

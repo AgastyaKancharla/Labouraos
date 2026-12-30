@@ -49,6 +49,9 @@ describe('Home section 1: Inyora', () => {
     // no business agreement was sent: its lines are not there
     expect(within(t).queryByTestId('h8-inyora-agreement')).toBeNull();
     expect(t).not.toHaveTextContent('switched OFF');
+    // her own page: from the title and from the Claude money (29 Dec 2026)
+    expect(within(t).getByRole('link', { name: /Open Inyora/ })).toHaveAttribute('href', '/ceo/inyora');
+    expect(within(t).getByTestId('h8-inyora-money')).toHaveAttribute('href', '/ceo/inyora');
     expect(api.calls('GET /sales-bot/tile')[0].query.get('from')).toBe('2026-12-29');
   });
 

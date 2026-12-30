@@ -3,7 +3,7 @@ import { PaymentProof as Proof, Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { PaymentService } from '../payment/payment.service';
+import { PaymentService, UTR_LINK_BUSINESS_TYPES, UTR_LINK_SEEKER_TYPES } from '../payment/payment.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import {
   last4Of,
@@ -36,6 +36,19 @@ export interface CaptureResult {
   message: string;
   /** True when this exact number was already saved for this person (nothing new was written). */
   alreadySaved: boolean;
+}
+
+/** A payment somebody was asked for and has not paid. */
+export interface WaitingRequest {
+  personId: string;
+  amountPaise: number;
+  askedAt: Date;
+}
+
+/** What only a photo tells (owner, 29 Dec 2026). */
+export interface PhotoExtras {
+  payeeNameShown: string | null;
+  photoWarnings: string[];
 }
 
 const MESSAGES = {
@@ -120,14 +133,14 @@ export class PaymentProofService {
     subjectType: ProofSubjectType,
     subjectId: string,
     input: ProofInput,
-    meta: { source: ProofSource; mediaMessageId?: string | null },
+    meta: { source: ProofSource; mediaMessageId?: string | null; photo?: PhotoExtras },
   ): Promise<CaptureResult> {
     const person = await this.personExists(subjectType, subjectId);
     if (input.utr) {
       const mine = await this.prisma.paymentProof.findFirst({ where: { subjectType, subjectId, utr: input.utr } });
       if (mine) {
         // The same number again: nothing new is written; the link is tried again (the bank line may have arrived since).
-        const settled = await this.tryLink(mine);
+        const settled = await this.tryLink(meta.photo ? await this.addPhoto(mine, input, meta.mediaMessageId ?? null, meta.photo) : mine);
         return { proof: this.view(settled), message: this.messageFor(settled), alreadySaved: true };
       }
     }
@@ -177,6 +190,8 @@ export class PaymentProofService {
           source: meta.source,
           capturedByStaffId: staffId,
           mediaMessageId: meta.mediaMessageId ?? null,
+          payeeNameShown: meta.photo?.payeeNameShown ?? null,
+          photoWarnings: meta.photo?.photoWarnings ?? [],
           status,
           linkedBankCreditId,
           conflictReason,
@@ -214,6 +229,90 @@ export class PaymentProofService {
 
     const settled = status === 'hint' ? await this.tryLink(created) : created;
     return { proof: this.view(settled), message: this.messageFor(settled), alreadySaved: false };
+  }
+
+  /**
+   * The photo of a number that was typed before: it fills what was not known and never changes what was. Sent again after the CEO
+   * did not find the money, it is a new question for him (the bank is sometimes late): his old answer stays in the audit log.
+   */
+  private async addPhoto(mine: Proof, input: ProofInput, mediaMessageId: string | null, photo: PhotoExtras): Promise<Proof> {
+    if (mine.status === 'linked') return mine;
+    const again = mine.decision === 'not_received';
+    return this.prisma.paymentProof.update({
+      where: { id: mine.id },
+      data: {
+        payerNameShown: mine.payerNameShown ?? input.payerNameShown,
+        amountPaise: mine.amountPaise ?? input.amountPaise,
+        paidAtShown: mine.paidAtShown ?? input.paidAtShown,
+        payeeNameShown: mine.payeeNameShown ?? photo.payeeNameShown,
+        photoWarnings: photo.photoWarnings,
+        mediaMessageId: mediaMessageId ?? mine.mediaMessageId,
+        decision: again ? null : undefined,
+        decidedAt: again ? null : undefined,
+        decidedByStaffId: again ? null : undefined,
+        decisionNote: again ? null : undefined,
+      },
+    });
+  }
+
+  /**
+   * The CEO saw this money in the bank (owner, 29 Dec 2026). What he read there replaces what the photo said, the bank line goes in
+   * the books when it is not there yet, and it is linked the one normal way (autoLinkCreditByUtr). Nothing here marks a payment
+   * paid: `paid` is true only when a payment of this person really became succeeded by that bank line; `reason` says why it did not.
+   */
+  async settleSeenInBank(
+    proofId: string,
+    seen: { utr: string; amountPaise: number; receivedAt: string },
+    actorId: string,
+    now: Date,
+  ): Promise<{ paid: boolean; reason: string | null; closedDay: string | null }> {
+    const proof = await this.prisma.paymentProof.findUniqueOrThrow({ where: { id: proofId } });
+    const { subjectType, subjectId } = proof;
+    // The same number may stand on another hint of this person (typed in the chat before the photo came): one row per number.
+    const twin = await this.prisma.paymentProof.findFirst({ where: { subjectType, subjectId, utr: seen.utr, NOT: { id: proof.id } } });
+    if (twin) await this.prisma.paymentProof.update({ where: { id: twin.id }, data: { amountPaise: seen.amountPaise } });
+    await this.prisma.paymentProof.update({
+      where: { id: proof.id },
+      data: { utr: twin ? null : seen.utr, utrLast4: last4Of(seen.utr), amountPaise: seen.amountPaise },
+    });
+
+    const inBooks = await this.prisma.bankCredit.findUnique({ where: { bankUtr: seen.utr }, select: { id: true, status: true } });
+    let reason: string | null = null;
+    let closedDay: string | null = null;
+    if (!inBooks) {
+      try {
+        const added = await this.payments.recordManualBankCredit({ bankUtr: seen.utr, amountPaise: seen.amountPaise, receivedAt: seen.receivedAt }, actorId, now);
+        reason = added.match.reason;
+        closedDay = added.closedDay;
+      } catch (error) {
+        // Not taken into the books (the number is on a salary, an expense...): the hint is as it was, so the CEO can correct what he typed.
+        await this.prisma.paymentProof.update({ where: { id: proof.id }, data: { utr: proof.utr, utrLast4: proof.utrLast4, amountPaise: proof.amountPaise } });
+        if (twin) await this.prisma.paymentProof.update({ where: { id: twin.id }, data: { amountPaise: twin.amountPaise } });
+        throw error;
+      }
+    } else if (inBooks.status === 'unmatched') {
+      reason = (await this.payments.autoLinkCreditByUtr(inBooks.id, now))?.reason ?? null;
+    } else if (inBooks.status !== 'matched') {
+      reason = 'credit_set_aside';
+    }
+
+    const credit = await this.prisma.bankCredit.findUnique({
+      where: { bankUtr: seen.utr },
+      select: { id: true, status: true, matchedPayment: { select: { status: true, jobSeekerId: true, businessId: true, placement: { select: { businessId: true } } } } },
+    });
+    const payment = credit?.status === 'matched' ? credit.matchedPayment : null;
+    const theirs = payment && (subjectType === 'job_seeker' ? payment.jobSeekerId === subjectId : (payment.businessId ?? payment.placement?.businessId) === subjectId);
+    if (payment && !theirs) {
+      const marked = await this.prisma.paymentProof.update({ where: { id: proof.id }, data: { status: 'conflict', conflictReason: 'utr_already_used' } });
+      await this.raiseConflict(marked, 'utr_already_used', [{ subjectType, subjectId }]);
+      return { paid: false, reason: 'utr_already_used', closedDay };
+    }
+    if (credit && payment?.status === 'succeeded') {
+      // Also when the line was linked before, or through the other hint with this number.
+      await this.prisma.paymentProof.updateMany({ where: { id: { in: [proof.id, ...(twin ? [twin.id] : [])] } }, data: { status: 'linked', linkedBankCreditId: credit.id, conflictReason: null } });
+      return { paid: true, reason: null, closedDay };
+    }
+    return { paid: false, reason, closedDay };
   }
 
   private messageFor(proof: Proof): string {
@@ -286,6 +385,44 @@ export class PaymentProofService {
       this.prisma.business.count({ where: { anonymisedAt: null, OR: [{ phone: { in: values } }, { contactWhatsAppPhone: { in: values } }] } }),
     ]);
     return seekers + businesses > 1;
+  }
+
+  /** Somebody else with this phone also has a payment waiting: a photo from it cannot say whose payment it shows. */
+  async othersWaitOnPhone(phone: string, me: { type: ProofSubjectType; id: string }): Promise<boolean> {
+    const digits = phone.replace(/\D/g, '').slice(-10);
+    const values = [digits, `+91${digits}`, `91${digits}`];
+    const [seekers, businesses] = await Promise.all([
+      this.prisma.jobSeeker.findMany({ where: { anonymisedAt: null, OR: [{ phone: { in: values } }, { whatsappPhone: { in: values } }] }, select: { id: true } }),
+      this.prisma.business.findMany({ where: { anonymisedAt: null, OR: [{ phone: { in: values } }, { contactWhatsAppPhone: { in: values } }] }, select: { id: true } }),
+    ]);
+    const others = [
+      ...seekers.map((s) => ({ type: 'job_seeker' as const, id: s.id })),
+      ...businesses.map((b) => ({ type: 'business' as const, id: b.id })),
+    ].filter((p) => p.type !== me.type || p.id !== me.id);
+    return others.length > 0 && (await this.waitingRequests(others)).length > 0;
+  }
+
+  /** The payments these people were asked for and have not paid, newest first: only requests a bank line can be linked to. */
+  async waitingRequests(people: { type: string; id: string }[]): Promise<WaitingRequest[]> {
+    const ids = (type: ProofSubjectType) => people.filter((p) => p.type === type).map((p) => p.id);
+    const [seekers, businesses] = [ids('job_seeker'), ids('business')];
+    const rows = await this.prisma.payment.findMany({
+      where: {
+        status: 'pending',
+        method: { not: 'gateway_card' },
+        OR: [
+          { type: { in: UTR_LINK_SEEKER_TYPES }, jobSeekerId: { in: seekers } },
+          { type: { in: UTR_LINK_BUSINESS_TYPES }, OR: [{ businessId: { in: businesses } }, { placement: { businessId: { in: businesses } } }] },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { jobSeekerId: true, businessId: true, amount: true, expectedAmountPaise: true, createdAt: true, placement: { select: { businessId: true } } },
+    });
+    return rows.map((r) => ({
+      personId: (r.jobSeekerId ?? r.businessId ?? r.placement?.businessId) as string,
+      amountPaise: r.expectedAmountPaise ?? r.amount,
+      askedAt: r.createdAt,
+    }));
   }
 
   /** The pay page's typed number (the old payerUtrHint) joins the proofs, so one list shows everything said about the payment. */

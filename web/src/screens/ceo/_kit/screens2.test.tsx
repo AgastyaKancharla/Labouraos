@@ -889,6 +889,16 @@ describe('Audit, flags, privacy, system and notifications', () => {
     await waitFor(() => expect(api.calls('POST /jobs/follow-up/run')).toHaveLength(1));
   });
 
+  it('system health no longer holds Inyora\'s switches or the practice chat, only a link to her page (owner, 29 Dec 2026)', async () => {
+    const sw = (key: string) => ({ key, label: key, description: '', allowed: ['on', 'off'], allowsCodes: false, default: 'off', value: 'off', forcedOff: false, changedAt: null, changedBy: null });
+    mockApi({ ...common, 'GET /runtime-switches': { switches: [sw('flood_mode'), sw('sales_bot'), sw('sales_bot_photos')] } });
+    render(<SystemScreen />, '/ceo/system');
+    expect(await screen.findByTestId('switch-flood_mode')).toBeInTheDocument();
+    expect(screen.queryByTestId('switch-sales_bot')).toBeNull();
+    expect(screen.queryByTestId('practice-chat')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open Inyora settings' })).toHaveAttribute('href', '/ceo/inyora?tab=settings');
+  });
+
   it('system health names the test site in the Mode tile (browser test 5 Dec, NB-27)', async () => {
     mockApi({
       ...common,

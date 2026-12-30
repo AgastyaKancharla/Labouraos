@@ -3,7 +3,7 @@ import type { SidebarConfig } from './types';
 
 /*
  * The CEO's regrouped menu (owner, 23 Dec 2026; plan "CEO console regroup"): 42 items became 17 in 7 groups
- * (18 since 26 Dec 2026: "Laboura app").
+ * (18 since 26 Dec 2026: "Laboura app"; 19 since 29 Dec 2026: "Inyora").
  * The CEO's menu (the switch for it was removed on 23 Dec 2026). Nothing is removed: every old page is a tab of one of the
  * 17 items, and every old address still opens (no screen or path changed).
  *
@@ -80,6 +80,8 @@ export const CEO_HUBS: readonly Hub[] = [
     ],
   },
   { item: 'CA18-WhatsApp', tabs: [{ screen: 'CA18-WhatsApp', label: 'WhatsApp' }] },
+  // Owner, 29 Dec 2026: the WhatsApp sales bot, with every setting of hers, an item of its own.
+  { item: 'C-Inyora', tabs: [{ screen: 'C-Inyora', label: 'Inyora' }] },
   {
     // "Who is doing what": the Attendance live board, first under Team today.
     item: 'C-Att-Live',
@@ -168,6 +170,7 @@ export const ceoSidebarNew: SidebarConfig = {
       items: [
         { screen: 'C-CallCenter', label: 'nav.ceoCalls', icon: 'callCenter', badge: { tone: 'gold', source: 'callbacks-waiting' } },
         { screen: 'CA18-WhatsApp', label: 'nav.ceoWhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
+        { screen: 'C-Inyora', label: 'nav.ceoInyora', icon: 'inyora' },
       ],
     },
     {

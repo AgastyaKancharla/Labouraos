@@ -78,6 +78,8 @@ const whole = (value: unknown, min: number, max: number): number | undefined => 
   const n = Number(digits);
   return n >= min && n <= max ? n : undefined;
 };
+/** Whole years of work: "2.5" is 2 and "1.10" (one year, ten months) is 1. A half year must never stop the link (owner's live chats, 29 Dec 2026). */
+const wholeYears = (value: unknown): number | undefined => whole(typeof value === 'number' || typeof value === 'string' ? String(value).trim().replace(/^(\d{1,2})\.\d+$/, '$1') : value, 0, 60);
 const oneOf = <T extends string>(value: unknown, list: readonly T[]): T | undefined => list.find((item) => item === value);
 
 function realDate(value: unknown): string | undefined {
@@ -92,7 +94,7 @@ export function readDetails(raw: unknown): SalesDetails {
   const all: SalesDetails = {
     name: text(r.name, 80) || undefined,
     work: text(r.work, 60) || undefined,
-    yearsExperience: whole(r.yearsExperience, 0, 60),
+    yearsExperience: wholeYears(r.yearsExperience),
     dateOfBirth: realDate(r.dateOfBirth),
     age: whole(r.age, 1, 100),
     area: text(r.area, 80) || undefined,
@@ -245,7 +247,7 @@ export function replyProblem(reply: Pick<SalesReply, 'messages' | 'vacancyCode'>
   }
   if (says(all, /\b(verified|id[- ]checked|background[- ](?:checked|verified)|police[- ]verified)\b/i)) return 'Never call a person verified or ID-checked.';
   if (says(all, /\b(send|share|tell|give|type)\b.{0,30}\b(otp|upi pin|aadhaa?r|card number|cvv|password)\b/i)) return 'Never ask for an OTP, UPI PIN, Aadhaar or card number.';
-  if (!facts.paid && says(all, /\b(got|received)\b.{0,20}(₹|payment|money)|payment (is |has been )?(received|done|confirmed|successful)/i)) {
+  if (!facts.paid && says(all, /\b(got|received)\b.{0,20}(₹|payment(?! (?:photo|screenshot))|money)|payment (is |has been )?(received|done|confirmed|successful)/i)) {
     return 'The bank has not confirmed any payment: do not say it is received.';
   }
   if (reply.vacancyCode && !facts.vacancyCodes.includes(reply.vacancyCode)) return 'That vacancy is not in the list: speak only of the open vacancies given.';
@@ -296,15 +298,34 @@ export function termsWereTold(botSaid: string, t: TermsNumbers): boolean {
   return has(t.totalRupees) && has(t.firstRupees) && has(t.refundDays);
 }
 
-/** Under the adult age by the date of birth, or by the age they typed when there is no date yet. */
-export function isUnderAge(d: SalesDetails, minimumAge: number, now: Date): boolean {
-  if (d.dateOfBirth) return calculateAge(new Date(`${d.dateOfBirth}T00:00:00.000Z`), now) < minimumAge;
-  return d.age !== undefined && d.age < minimumAge;
+/** Nobody this young writes to us for work: the date is a slip (this year, or the day they joined a company). */
+const YOUNGEST_BELIEVED = 10;
+const ageOn = (dateOfBirth: string, now: Date) => calculateAge(new Date(`${dateOfBirth}T00:00:00.000Z`), now);
+
+/** A date of birth that cannot be right: in the future, a small child, or a minor with years of work behind them. It is asked again. */
+export function birthDateLooksWrong(d: SalesDetails, minimumAge: number, now: Date): boolean {
+  if (!d.dateOfBirth) return false;
+  const age = ageOn(d.dateOfBirth, now);
+  return age < YOUNGEST_BELIEVED || (age < minimumAge && age - (d.yearsExperience ?? 0) < YOUNGEST_BELIEVED);
 }
 
-/** "stop", "not interested" and the like, alone in a message. Needs no model. */
-export function saysStop(message: string): boolean {
+/** Under the adult age by a believable date of birth. A bare number is not enough to refuse anyone ("16+" was years of work, 29 Dec 2026). */
+export function isUnderAge(d: SalesDetails, minimumAge: number, now: Date): boolean {
+  return Boolean(d.dateOfBirth) && !birthDateLooksWrong(d, minimumAge, now) && ageOn(d.dateOfBirth!, now) < minimumAge;
+}
+
+/** They seem under age, but only by a number: the date of birth comes before any refusal, and before any money. */
+export function ageToConfirm(d: SalesDetails, minimumAge: number): boolean {
+  return !d.dateOfBirth && d.age !== undefined && d.age < minimumAge;
+}
+
+/**
+ * "stop", "not interested" and the like, alone in a message. Needs no model. A bare "beda" right after a question of ours is
+ * the answer to that question, not a stop (29 Dec 2026: "send the link?" "beda", then "beku" a minute later, and nobody answered).
+ */
+export function saysStop(message: string, ourLast = ''): boolean {
   const t = message.trim().toLowerCase().replace(/[.!,\s]+$/g, '').replace(/^(please|pls)\s+/, '');
+  if (/[?？]\s*$/.test(ourLast.trim()) && /^(beda|ಬೇಡ|nahi chahiye|नहीं चाहिए)$/.test(t)) return false;
   return /^(stop|unsubscribe|not interested|no interest|don'?t (message|msg|text)( me)?( again)?|do not (message|contact)( me)?|beda|interest illa|ಬೇಡ|ಆಸಕ್ತಿ ಇಲ್ಲ|nahi chahiye|नहीं चाहिए)$/.test(t);
 }
 
@@ -383,4 +404,19 @@ export function readPractice(body: unknown): { turns: { from: 'person' | 'us'; t
       needsCare: s.needsCare === true,
     },
   };
+}
+
+/** We offered the call back already (in any of her languages): only then a call request goes to the team (owner, 30 Dec 2026). */
+export function callBackWasOffered(ours: readonly string[]): boolean {
+  return ours.some((text) => /call\s*-?back|ಕಾಲ್\s*ಬ್ಯಾಕ್|कॉल\s*बैक|కాల్\s*బ్యాక్|கால்\s*பேக்/i.test(text));
+}
+
+/** They write again after a stop or an age refusal: worth answering, unless it is only "ok", "thanks" or another stop. */
+export function wantsUsAgain(message: string, endedAs: string, reason: string | null = null): boolean {
+  const t = message.trim().toLowerCase().replace(/[.!,\s]+$/g, '');
+  if (!t || saysStop(t)) return false;
+  // Waiting for the call back, and now they want to do it here after all.
+  if (endedAs === 'handed_over') return reason === 'asked_for_person' && /regist|\blink\b|here|chat|illi|illē|ಇಲ್ಲೇ|ಇಲ್ಲಿ|ರಿಜಿಸ್ಟ|ಲಿಂಕ್|ಚಾಟ್|यहीं|यहां|लिंक|रजिस्ट|yahi/i.test(t);
+  if (endedAs === 'under_age') return /\d|age|experience|born|birth|joining|ವಯಸ್ಸು|ಅನುಭವ|ವರ್ಷ|उम्र|साल/.test(t);
+  return endedAs === 'stopped' && !/^(ok|okay|k|sari|ಸರಿ|thanks|thank you|thank u|tq|ಧನ್ಯವಾದ|ಥ್ಯಾಂಕ್ಸ್|ठीक है|bye|👍|🙏)( sir| madam)?$/.test(t);
 }

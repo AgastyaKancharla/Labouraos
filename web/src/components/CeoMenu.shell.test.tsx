@@ -13,7 +13,7 @@ function menuNames(): string[] {
 }
 
 describe('CEO menu in the shell', () => {
-  it('18 items in 7 groups and the Home / People / Calls / Team bottom bar', async () => {
+  it('19 items in 7 groups and the Home / People / Calls / Team bottom bar', async () => {
     signInAs('ceo');
     mockApi({ 'GET /runtime-switches/mine': { ...MINE } });
     renderScreen(<div>page</div>, { portal: 'ceo', path: '/ceo/payments' });
@@ -22,7 +22,7 @@ describe('CEO menu in the shell', () => {
     const groups = within(nav).getAllByRole('group');
     expect(groups.map((g) => g.querySelector('.nav-label')?.textContent)).toEqual(['Today', 'People and jobs', 'Calls and chats', 'Team', 'Quality', 'Money', 'Setup']);
     const names = menuNames();
-    expect(names).toHaveLength(18);
+    expect(names).toHaveLength(19);
     expect(names).toContain('Money');
     expect(names).not.toContain('Refund Approvals');
     const bar = within(screen.getByTestId('bottom-bar'));

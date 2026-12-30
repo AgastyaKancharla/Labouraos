@@ -52,6 +52,7 @@ const STATUS_WORDS: Record<PaymentProofRow['status'], string> = {
 const SOURCE_WORDS: Record<string, string> = {
   agent_form: 'Written by staff',
   chat_text: 'Typed by the customer in the chat',
+  chat_photo: 'Read by Inyora from a photo in the chat',
   pay_page: 'Typed by the customer on the pay page',
   customer_app: 'Typed by the customer in the app',
 };

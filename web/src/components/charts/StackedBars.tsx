@@ -134,31 +134,34 @@ export function StackedBars(props: {
         ))}
       </ul>
 
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            {parts.map((p) => (
-              <th scope="col" key={p.name}>
-                {p.name}
-              </th>
-            ))}
-            <th scope="col">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.name}>
-              <th scope="row">{r.name}</th>
-              {parts.map((p, i) => (
-                <td key={p.name}>{r.parts[i] ?? 0}</td>
+      {/* The box hides, not the table: a table grows past "1px high" and left a long blank under the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              {parts.map((p) => (
+                <th scope="col" key={p.name}>
+                  {p.name}
+                </th>
               ))}
-              <td>{sum(r.parts)}</td>
+              <th scope="col">Total</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.name}>
+                <th scope="row">{r.name}</th>
+                {parts.map((p, i) => (
+                  <td key={p.name}>{r.parts[i] ?? 0}</td>
+                ))}
+                <td>{sum(r.parts)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

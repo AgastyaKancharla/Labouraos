@@ -26,7 +26,13 @@ export class SalesBotController {
     return this.inyora.tile(from, to);
   }
 
-  /** The people behind a number of the tile. */
+  /** The "Inyora" tab: the tile's numbers, and the messages, the hours or days, where people stopped and who waits for our team. */
+  @Get('report')
+  report(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.inyora.report(from, to);
+  }
+
+  /** The people behind a number of the tile or the tab. */
   @Get('people')
   people(@Query('from') from?: string, @Query('to') to?: string, @Query('line') line?: string) {
     return this.inyora.list(from, to, line);

@@ -160,8 +160,8 @@ export class AnonymisationService {
 
         // Owner, 21 Dec 2026: his extra numbers go, and the number a link was once sent to.
         await this.prisma.extraContactNumber.deleteMany({ where: { subjectType: 'job_seeker', subjectId: id } });
-        // 27 Dec 2026: the name shown on the payer's app goes; the UTR and amount stay (money records are kept).
-        if ((this.prisma as Partial<PrismaService>).paymentProof) await this.prisma.paymentProof.updateMany({ where: { subjectType: 'job_seeker', subjectId: id }, data: { payerNameShown: null } });
+        // 27 Dec 2026: the names shown on the payer's app and the CEO's own note go; the UTR and amount stay (money records are kept).
+        if ((this.prisma as Partial<PrismaService>).paymentProof) await this.prisma.paymentProof.updateMany({ where: { subjectType: 'job_seeker', subjectId: id }, data: { payerNameShown: null, payeeNameShown: null, decisionNote: null } });
         await this.prisma.otherNumberSend.updateMany({ where: { subjectType: 'job_seeker', subjectId: id }, data: { phone: null } });
 
         changedFields.push(
@@ -269,8 +269,8 @@ export class AnonymisationService {
 
         // Owner, 21 Dec 2026: its extra numbers go, and the number a link was once sent to.
         await this.prisma.extraContactNumber.deleteMany({ where: { subjectType: 'business', subjectId: id } });
-        // 27 Dec 2026: the name shown on the payer's app goes; the UTR and amount stay (money records are kept).
-        if ((this.prisma as Partial<PrismaService>).paymentProof) await this.prisma.paymentProof.updateMany({ where: { subjectType: 'business', subjectId: id }, data: { payerNameShown: null } });
+        // 27 Dec 2026: the names shown on the payer's app and the CEO's own note go; the UTR and amount stay (money records are kept).
+        if ((this.prisma as Partial<PrismaService>).paymentProof) await this.prisma.paymentProof.updateMany({ where: { subjectType: 'business', subjectId: id }, data: { payerNameShown: null, payeeNameShown: null, decisionNote: null } });
         await this.prisma.otherNumberSend.updateMany({ where: { subjectType: 'business', subjectId: id }, data: { phone: null } });
 
         changedFields.push(

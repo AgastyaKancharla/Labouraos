@@ -30,3 +30,5 @@
 .s1-tile button.s1-big { align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 28px; font-weight: 800; line-height: 1.05; color: inherit; font-variant-numeric: tabular-nums; }
 .s1-people { width: 100%; border-collapse: collapse; font-size: 13px; }
 .s1-people th, .s1-people td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+/* "Open Inyora" beside the title of her tile (29 Dec 2026). */
+.s1-tile a.s1-open { align-self: flex-start; color: var(--royal); font-weight: 700; }
