@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserPhone, type PhoneEngine } from './BrowserPhone';
 import { BREAK_AGAIN_MS, PRESENCE_RETRY_MS, PRESENCE_WAIT_MS, TeleCmiPresence } from './TeleCmiPresence';
-import { api } from '../lib/api/client';
+import { api, CALL_PLACED_EVENT } from '../lib/api/client';
 import { I18nProvider } from '../i18n/I18nProvider';
 
 vi.mock('../lib/api/client', async (orig) => {
@@ -16,9 +16,11 @@ vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQue
 
 const post = api.post as ReturnType<typeof vi.fn>;
 const handlers = new Map<string, (d: object) => void>();
+const reject = vi.fn();
 const engine = new Proxy({} as Record<string, unknown>, {
   get: (_, key) => {
     if (key === 'then') return undefined;
+    if (key === 'reject') return reject;
     if (key === 'on') return (event: string, handler: (d: object) => void) => handlers.set(event, handler);
     return () => undefined;
   },
@@ -59,6 +61,39 @@ describe('telling TeleCMI the agent is online', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
+  });
+
+  it('owner, 30 Dec 2026: only Active rings; in any other status the phone refuses the call without a sound', async () => {
+    post.mockResolvedValue({ ok: true });
+    const become = await signedIn();
+    for (const status of ['short_break', 'lunch', 'team_meeting', 'training', 'after_call_notes', 'start_of_day', 'idle']) {
+      reject.mockClear();
+      await become(status);
+      await fire('inComingCall');
+      expect(reject).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Someone is calling you')).toBeNull();
+      await fire('ended');
+    }
+    reject.mockClear();
+    await become('available');
+    await fire('inComingCall');
+    expect(reject).not.toHaveBeenCalled();
+    expect(screen.getByText('Someone is calling you')).toBeTruthy();
+    // She goes to lunch while it rings: the next agent gets it.
+    await become('lunch');
+    expect(reject).toHaveBeenCalledTimes(1);
+    await fire('ended');
+    expect(screen.queryByText('Someone is calling you')).toBeNull();
+  });
+
+  it('a call she places herself during after-call work still connects', async () => {
+    post.mockResolvedValue({ ok: true });
+    const become = await signedIn();
+    await become('after_call_notes');
+    reject.mockClear();
+    await act(async () => void window.dispatchEvent(new CustomEvent(CALL_PLACED_EVENT)));
+    await fire('inComingCall');
+    expect(reject).not.toHaveBeenCalled();
   });
 
   it('after ok:false warns, tries again in 15 seconds, and clears the warning on ok:true', async () => {

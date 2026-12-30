@@ -54,6 +54,14 @@ export function TeleCmiPresence() {
   const phone = usePhone();
   const attendance = useAttendance();
   const wanted = wantedTeleCmiStatus(phone, attendance?.status);
+  // 30 Dec 2026: TeleCMI was seen ringing agents it had been told are on a break, so the phone refuses those calls itself.
+  // Until the status is known (or attendance is not marked here) nothing is refused.
+  const takesCalls = !attendance?.status || TAKES_CALLS.has(attendance.status);
+  const setTakesCalls = phone?.actions.setTakesCalls;
+  useEffect(() => {
+    setTakesCalls?.(takesCalls);
+    return () => setTakesCalls?.(true);
+  }, [setTakesCalls, takesCalls]);
   const sent = useRef<TeleCmiStatus | null>(null);
   const qc = useQueryClient();
 

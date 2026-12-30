@@ -85,6 +85,8 @@ export interface PhoneActions {
   usePhoneHere(): void;
   /** The live channel says who is ringing (IncomingCallWatcher): the name, code and LAST 4 digits only. */
   noteIncoming(hint: IncomingHint): void;
+  /** False while this person is not Active: a call from outside is refused at once and never rings here (owner, 30 Dec 2026). */
+  setTakesCalls(takes: boolean): void;
   /** Close "Call ended · Save outcome" without saving (the agent chose to). */
   dismissEnded(): void;
 }
@@ -185,6 +187,7 @@ export function PhoneProvider({
   const transferTry = useRef(0);
   const lastPlacedAt = useRef<number | null>(null);
   const outgoingCall = useRef(false);
+  const takesCalls = useRef(true);
   const stateRef = useRef<PhoneState>(state);
   stateRef.current = state;
   const now = useNow(1000);
@@ -390,6 +393,12 @@ export function PhoneProvider({
       phone.on('error', () => setState((s) => (s.kind === 'live' || s.kind === 'ringing' ? s : { kind: 'problem', reason: 'network' })));
       phone.on('inComingCall', () => {
         const auto = shouldAutoAnswer(lastPlacedAt.current, Date.now());
+        // Owner, 30 Dec 2026: only Active agents get calls. TeleCMI rings people it was told are on a break, so the phone
+        // itself says no, without a sound; TeleCMI then goes to the next agent at once.
+        if (!auto && !takesCalls.current) {
+          phone?.reject();
+          return;
+        }
         outgoingCall.current = auto;
         setEndedCall(null);
         const hint = hintRef.current && Date.now() - hintRef.current.at <= HINT_FRESH_MS ? hintRef.current.hint : null;
@@ -545,6 +554,15 @@ export function PhoneProvider({
         hintRef.current = { hint, at: Date.now() };
         // The ring may already be on: add who it is to the incoming call (never to a call this tab placed).
         setCallContext((c) => (c && c.direction === 'inbound' ? { ...c, callbackTaskId: hint.callbackTaskId ?? c.callbackTaskId, subject: subjectFromHint(hint) } : c));
+      },
+      setTakesCalls: (takes) => {
+        takesCalls.current = takes;
+        // Went on a break while it was ringing: let the next agent have it.
+        const s = stateRef.current;
+        if (!takes && s.kind === 'ringing' && !s.auto) {
+          stopRingtone();
+          engine.current?.reject();
+        }
       },
       dismissEnded: () => setEndedCall(null),
     };
