@@ -4889,6 +4889,8 @@ model SalesBotChat {
   handoverReason String?
   /// The start of the hour she promised a call back in (owner, 30 Dec 2026).
   callBackAt     DateTime?
+  /// The welcome after the bank confirmed their payment went out (owner, 30 Dec 2026): once, ever.
+  welcomedAt     DateTime?
   endedAt        DateTime?
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt

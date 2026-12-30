@@ -1,3 +1,4 @@
+import { welcomeText } from './sales-bot-welcome';
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma, SalesBotChat, WhatsAppConversation } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
@@ -263,6 +264,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   async sweep(now: Date): Promise<Record<string, number>> {
     if (!(await this.switches.isOn(SALES_BOT_SWITCH))) return { answered: 0, followUps: 0, paid: 0 };
+    await this.welcomePaid(now).catch((error) => this.logger.error(`Welcomes after payment were not sent: ${(error as Error).name}`));
     const paid = await this.finishPaid(now);
     const answered = await this.runDue(now);
     const followUps = await this.followUps(now);
@@ -355,6 +357,46 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       answered += done.filter(Boolean).length;
     }
     return answered;
+  }
+
+  /**
+   * One welcome once the bank confirmed the payment: their ID and what we look for (owner, 30 Dec 2026). Also when the team has the
+   * chat already. Only for a payment of the last day (nobody old hears from us) and inside Meta's free 24 hours; the receipt goes anyway.
+   */
+  private async welcomePaid(now: Date): Promise<number> {
+    const dayAgo = new Date(now.getTime() - DAY);
+    const chats = await this.prisma.salesBotChat.findMany({
+      where: {
+        welcomedAt: null, linkSentAt: { not: null }, status: { in: ['active', 'finished', 'handed_over'] },
+        conversation: { subjectType: 'job_seeker', subjectId: { not: null }, lastInboundAt: { gte: new Date(dayAgo.getTime() + WINDOW_MARGIN_MS) } },
+      },
+      include: { conversation: true },
+      take: 200,
+    });
+    let sent = 0;
+    for (const chat of chats) {
+      const seeker = await this.prisma.jobSeeker.findFirst({
+        where: { AND: [NOT_BANNED_SEEKER, { id: chat.conversation.subjectId!, status: 'active', paymentReceivedAt: { gte: dayAgo } }] },
+        select: { code: true, name: true, locality: true, minSalary: true, salaryPeriod: true, trades: { where: { isPrimary: true }, take: 1, select: { trade: true, yearsExperience: true } } },
+      });
+      if (!seeker) continue;
+      // Marked first: a failed send is never repeated.
+      const took = await this.prisma.salesBotChat.updateMany({ where: { id: chat.id, welcomedAt: null }, data: { welcomedAt: now } });
+      if (!took.count) continue;
+      const theirs = await this.prisma.whatsAppMessage.findMany({ where: { conversationId: chat.conversationId, direction: 'in', body: { not: null } }, orderBy: { createdAt: 'desc' }, take: 20, select: { body: true } });
+      const words = welcomeText({
+        firstName: seeker.name.trim().split(/\s+/)[0],
+        code: seeker.code,
+        // Their own word for the work, when the record has only the general trade.
+        work: readDetails(chat.details).work ?? seeker.trades[0]?.trade ?? '',
+        salaryRupees: seeker.minSalary ? Math.round(seeker.minSalary / 100) : undefined,
+        salaryPeriod: seeker.salaryPeriod ?? undefined,
+        area: seeker.locality ?? undefined,
+        yearsExperience: seeker.trades[0]?.yearsExperience,
+      }, recentLanguage(theirs.reverse().map((m) => m.body as string)), versionOf(chat.id));
+      if (await this.say(chat.conversation, words, now, words, chat.status === 'handed_over')) sent += 1;
+    }
+    return sent;
   }
 
   private async finishPaid(now: Date): Promise<number> {

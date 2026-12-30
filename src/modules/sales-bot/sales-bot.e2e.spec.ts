@@ -405,6 +405,36 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect((await chatRow(phone)).salesBotChat?.linkKind).toBe('payment');
   });
 
+  it('the welcome after the bank confirmed the payment: once, with the ID and the wish, also when the team has the chat; never for an old payment', async () => {
+    const registered = async (paidAt: Date | null, status = 'active') => {
+      const phone = newPhone();
+      await says(phone, 'driver job, charges?', line(TERMS, { details: RAVI }));
+      await giveToAgent(phone);
+      await says(phone, 'ok send', line('Coming now.', { action: 'send_link', details: RAVI }));
+      const row = await chatRow(phone);
+      await prisma.jobSeeker.update({ where: { id: row.subjectId! }, data: { status, paymentReceivedAt: paidAt } });
+      return phone;
+    };
+    const unpaid = await registered(null, 'consented');
+    const old = await registered(new Date(clock.at.getTime() - 3 * 86_400_000));
+    const phone = await registered(clock.at);
+    const withTeam = await registered(clock.at);
+    await prisma.salesBotChat.updateMany({ where: { conversation: { phone: withTeam } }, data: { status: 'handed_over' } });
+    const before = new Map<string, number>();
+    for (const p of [unpaid, old, phone, withTeam]) before.set(p, (await ours(p)).length);
+    await bot.sweep(clock.at);
+    await bot.sweep(clock.at);
+    for (const p of [unpaid, old]) expect(await ours(p)).toHaveLength(before.get(p)!);
+    for (const p of [phone, withTeam]) {
+      const said = await ours(p);
+      expect(said).toHaveLength(before.get(p)! + 1);
+      const row = await chatRow(p);
+      const seeker = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: row.subjectId! } });
+      for (const part of ['Ravi', seeker.code, 'driver', '₹18,000', 'Jayanagar']) expect(said.at(-1)).toContain(part);
+      expect(row.salesBotChat?.welcomedAt).toEqual(clock.at);
+    }
+  });
+
   it('the profile could not be made: she does not say it was', async () => {
     const phone = newPhone();
     await says(phone, 'I am Ravi, driver, 4 years, Jayanagar, 18000, 15 Aug 1997', line('Perfect, Ravi, your profile is created. Shall I tell you how to make it active?', { details: RAVI }));
