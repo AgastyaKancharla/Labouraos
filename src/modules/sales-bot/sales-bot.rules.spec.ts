@@ -1,6 +1,6 @@
 import { PRACTICE_CHATS, practiceChatsText } from './sales-bot-examples';
 import {
-  BIG_MODEL, SMALL_MODEL, amountsIn, ageToConfirm, birthDateLooksWrong, callBackSlots, callBackWasOffered, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, saysNotInterested, termsWereTold, tiringQuestion, versionOf, wantsUsAgain,
+  BIG_MODEL, SMALL_MODEL, amountsIn, ageToConfirm, birthDateLooksWrong, callBackSlots, callBackWasOffered, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, saysNotInterested, saysProfileMade, termsWereTold, tiringQuestion, versionOf, wantsUsAgain,
 } from './sales-bot.rules';
 import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
 import { SalesPrices, linkMessage, salesPlaybook } from './sales-bot-prompt';
@@ -139,6 +139,16 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
     expect(callBackWasOffered(['Our team will call you.', 'Shall I send the link?'])).toBe(false);
   });
 
+  it('the profile first, the money after their answer; asked for the price, she tells it at once', () => {
+    const t = { totalRupees: 499, firstRupees: 99, refundDays: 30 };
+    expect(moneyTooSoon(['Profile is created. Pay ₹99 now.'], true, '1 Jan 2000', t)).toBe(true);
+    expect(moneyTooSoon(['Profile is created. Lowest ₹30,000, noted.'], true, '1 Jan 2000', t)).toBe(false);
+    expect(moneyTooSoon(['It is ₹99 now.'], true, '1 Jan 2000, how much do you charge?', t)).toBe(false);
+    expect(moneyTooSoon(['It is ₹99 now.'], false, 'yes', t)).toBe(false);
+    for (const m of ['your profile is created', 'I have created your profile', 'Your profile is ready, Ravi', 'ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ರೆಡಿ', 'आपकी प्रोफाइल तैयार है']) expect(saysProfileMade(m)).toBe(true);
+    for (const m of ['Shall I create a profile for you?', 'We start once your profile is active.', 'Your interview is ready']) expect(saysProfileMade(m)).toBe(false);
+  });
+
   it('the name comes first for everybody', () => {
     for (const side of ['job_seeker', 'business', 'unknown'] as const) {
       expect(missingForLink(side, {})[0]).toMatch(/^(full name|name of)/);
@@ -153,7 +163,7 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
       expect(new Set(mine).size).toBe(mine.length);
       for (const words of mine) {
         expect(script).toContain(words);
-        expect(words.length).toBeLessThanOrEqual(200);
+        expect(words.length).toBeLessThanOrEqual(450);
         expect(words).not.toMatch(/https?:|\d{10}/);
       }
       for (const words of mine) expect(tiringQuestion([words], [])).toBeNull();

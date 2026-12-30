@@ -11,7 +11,7 @@ import { phoneHash } from '../conduct/permanent-ban.check';
 import { BankStatementImportService } from '../payment/bank-statement-import.service';
 import { PaymentService } from '../payment/payment.service';
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
-import { CALL_BACK_TEXT } from './sales-bot-prompt';
+import { CALL_BACK_TEXT, DETAILS_READY_TEXT } from './sales-bot-prompt';
 import { CALL_BACKS_PER_HOUR, callBackSlots } from './sales-bot.rules';
 import { SalesBotService } from './sales-bot.service';
 import { BIG_MODEL, SMALL_MODEL } from './sales-bot.rules';
@@ -382,6 +382,34 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await prisma.jobSeeker.update({ where: { id: row.subjectId! }, data: { status: 'consented' } });
     await says(phone, 'when will I get the job?', line('We start looking as soon as you register.'));
     expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+  });
+
+  it('the last detail: the profile is really made before she says so, and the price waits for their answer', async () => {
+    const { dateOfBirth, ...rest } = RAVI;
+    const phone = newPhone();
+    await says(phone, 'driver, 4 years, Jayanagar, 18000, I am Ravi', line('Ravi, your date of birth?', { details: rest }));
+    await giveToAgent(phone);
+    expect((await chatRow(phone)).subjectId).toBeNull();
+    const made = line('Perfect, Ravi, I got all your details and your profile is created. Shall I tell you how to make it active?', { details: RAVI });
+    await says(phone, '15 Aug 1997', line('Your profile is created. Pay ₹99 now, total ₹499.', { details: RAVI }), made);
+    expect(asked[2].system[1].text).toContain('PROFILE READY');
+    expect((await ours(phone)).pop()).toBe(made.messages[0]);
+    const row = await chatRow(phone);
+    expect(row.subjectType).toBe('job_seeker');
+    const saved = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: row.subjectId! } });
+    expect([saved.name, saved.dateOfBirth?.toISOString().slice(0, 10)]).toEqual(['Ravi', dateOfBirth]);
+    expect(saved.paymentReceivedAt).toBeNull();
+    await says(phone, 'yes tell me', line(TERMS));
+    await says(phone, 'ok send', line('Sending it now.', { action: 'send_link' }));
+    expect((await chatRow(phone)).subjectId).toBe(saved.id);
+    expect((await chatRow(phone)).salesBotChat?.linkKind).toBe('payment');
+  });
+
+  it('the profile could not be made: she does not say it was', async () => {
+    const phone = newPhone();
+    await says(phone, 'I am Ravi, driver, 4 years, Jayanagar, 18000, 15 Aug 1997', line('Perfect, Ravi, your profile is created. Shall I tell you how to make it active?', { details: RAVI }));
+    expect((await chatRow(phone)).subjectId).toBeNull();
+    expect((await ours(phone)).pop()).toBe(DETAILS_READY_TEXT.en);
   });
 
   it('the name is asked first, and once known she is told to use it', async () => {

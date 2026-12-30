@@ -447,6 +447,22 @@ export function tiringQuestion(messages: readonly string[], missing: readonly st
   return null;
 }
 
+/** They ask what it costs: then the money is told at once, not one turn later. */
+const ASKS_MONEY = /₹|\b(rs|rupees?|fees?|charges?|pay(ment|ing)?|money|cost|price|free|duddu|paisa|paise|kitna|estu|eshtu)\b|ಹಣ|ದುಡ್ಡು|ಎಷ್ಟು|ಫೀಸ್|ಚಾರ್ಜ್|पैसा|पैसे|कितना|फीस|चार्ज/i;
+
+/**
+ * The profile first, the money after their answer (owner, 30 Dec 2026: right after "no job today" the ₹99 sounded like paying for
+ * nothing). True for the reply that has just got the last detail and already speaks of our charge. Written again once, never a refusal.
+ */
+export function moneyTooSoon(messages: readonly string[], justComplete: boolean, newWords: string, t: TermsNumbers): boolean {
+  return justComplete && !ASKS_MONEY.test(newWords) && amountsIn(messages.join('\n')).some((n) => n === t.firstRupees || n === t.totalRupees);
+}
+
+/** "Your profile is created/ready", in the words she uses: only sent once the software really made it. */
+export function saysProfileMade(text: string): boolean {
+  return /\bprofile\b[^.?!\n]{0,30}\b(created|ready|made|done|set up|ban ga(yi|ya)|ready ide|aagide|agide)\b|\b(created|made|set up)\b[^.?!\n]{0,20}\bprofile\b|(ಪ್ರೊಫೈಲ್|प्रोफ़?ाइल)[^.?!\n]{0,30}(ರೆಡಿ|ಆಗಿದೆ|ಆಯ್ತು|ಮಾಡಿದ್ದೀ|रेडी|तैयार|बन गई|बन गया|बना दी)/i.test(text);
+}
+
 /** The same meaning in five ways: each person gets one of them all through the talk. */
 export function versionOf(seed: string): number {
   let sum = 0;

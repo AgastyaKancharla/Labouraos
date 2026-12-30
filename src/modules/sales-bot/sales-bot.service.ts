@@ -32,10 +32,10 @@ import { asksSomething } from './sales-bot-photos.rules';
 import { SalesBotPhotosService } from './sales-bot-photos.service';
 import { SalesBotReviewService } from './sales-bot-review.service';
 import { SALES_BOT_CV_SWITCH } from './sales-bot-cv.rules';
-import { CALL_BACK_TEXT, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
+import { CALL_BACK_TEXT, DETAILS_READY_TEXT, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
-  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysNotInterested, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain,
+  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain,
 } from './sales-bot.rules';
 
 type LinkKind = 'registration' | 'payment' | 'agreement' | 'hire_payment';
@@ -548,8 +548,15 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     }
     if (reply.action === 'send_link') return this.sendLink(chat, conversation, as, group, details, reply, prices, language, now);
 
+    // Every detail is there: their form is filled now, so "your profile is created" is true when they read it (owner, 30 Dec 2026).
+    let words = reply.messages;
+    if (as === 'job_seeker' && !subject && !quietTurn && !missingForLink(as, details).length) {
+      const made = await this.makeProfile(conversation.id, details);
+      if (!made && saysProfileMade(words.join('\n'))) words = [DETAILS_READY_TEXT[language]];
+    }
+
     let went = 0;
-    for (const message of reply.messages) {
+    for (const message of words) {
       if (!(await this.say(conversation, message, now))) break;
       went += 1;
     }
@@ -649,7 +656,9 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       }
       const unsafe = problemOf(reply, details, as, tried.vacancies);
       // Tiring, but not wrong: written again once, and the second draft goes as it is.
-      const problem = unsafe ?? (quietTurn || reply.action !== 'none' ? null : tiringQuestion(reply.messages, subject ? [] : missingForLink(as, details)));
+      const justComplete = as === 'job_seeker' && !subject && !termsTold && missingForLink(as, saved).length > 0 && !missingForLink(as, details).length;
+      const tooSoon = moneyTooSoon(reply.messages, justComplete, newWords, this.termsOf(prices)) ? 'You just got the last detail: send only the PROFILE READY message (step 5), with no price. The money comes after their answer.' : null;
+      const problem = unsafe ?? (quietTurn || reply.action !== 'none' ? null : tooSoon ?? tiringQuestion(reply.messages, subject ? [] : missingForLink(as, details)));
       if (problem) {
         const before = { reply, details, as };
         const again = await ask(details, as, true, `${note ? `${note}\n` : ''}Your last draft could not be sent: ${problem} Write it again.`);
@@ -794,9 +803,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   private async makeLink(conversationId: string, side: BotSide, group: AskGroup | null, details: SalesDetails): Promise<{ kind: LinkKind; link: string }> {
     const conversation = await this.prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: conversationId } });
-    const agent = conversation.assignedStaffId
-      ? await this.prisma.staff.findFirst({ where: { id: conversation.assignedStaffId, status: 'active', role: 'call_agent' }, select: { id: true } })
-      : null;
+    const agent = await this.agentOf(conversation);
     if (!agent) throw new Error('no call agent has this chat yet');
     const actor = { id: agent.id, role: 'call_agent' };
     const subject = await this.subjectOf(conversation);
@@ -809,6 +816,28 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const free = group === 'at_interview';
     const { link } = await this.consentLinks.copyableLink(id, free ? 'registration' : 'first_payment', actor);
     return { kind: free ? 'registration' : 'payment', link };
+  }
+
+  /** The profile as soon as every detail is known. When it cannot be made now, the link step tries again. */
+  private async makeProfile(conversationId: string, details: SalesDetails): Promise<boolean> {
+    try {
+      const conversation = await this.prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: conversationId } });
+      if (conversation.subjectId) return true;
+      const agent = await this.agentOf(conversation);
+      if (!agent) return false;
+      await this.registerJobSeeker(conversation, details, agent.id);
+      return true;
+    } catch (error) {
+      this.logger.warn(`Sales bot profile not made on conversation ${conversationId}: ${(error as Error).message}`);
+      return false;
+    }
+  }
+
+  /** The call agent who has the chat: a registration is theirs. */
+  private async agentOf(conversation: WhatsAppConversation): Promise<{ id: string } | null> {
+    return conversation.assignedStaffId
+      ? this.prisma.staff.findFirst({ where: { id: conversation.assignedStaffId, status: 'active', role: 'call_agent' }, select: { id: true } })
+      : null;
   }
 
   /** Saved like an agent's own registration, with only what the person said. Their WhatsApp message proves the number. */

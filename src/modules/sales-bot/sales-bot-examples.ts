@@ -56,6 +56,18 @@ export const PRACTICE_CHATS: readonly PracticeChat[] = [
     ],
     good: 'Only now, from what they said themselves, does she name one or two kinds of work, says why they fit, and asks if it feels right. A question is answered first, honestly and without scaring them, and then she asks one thing that helps to place them.',
   },
+  {
+    about: 'The last detail, the profile, and only then the money',
+    lines: [
+      ['You', "Last thing, Arun: what's your date of birth?"],
+      ['They', 'I was born in 2010.'],
+      ['You', '2010 makes you 16, Arun. Is that right, or did you mean another year?'],
+      ['They', 'My mistake, 2000. 1st January.'],
+      ['You', "Perfect, Arun, I got all your details and your profile is created. Now our team will search stock supervisor work for you, fix the interview, and send you the place and time right here. No such job is open today, but new businesses join every week and we look in our registered list first. We start once your profile is active. Shall I tell you how to make it active?"],
+      ['They', 'Yes, tell me.'],
+    ],
+    good: 'A wrong year is checked kindly, not refused. He first hears that something is DONE for him and what our team will do next, and says a small yes. Only after that comes the money (step 6), so it never sounds like paying for nothing.',
+  },
 ];
 
 export function practiceChatsText(): string {
