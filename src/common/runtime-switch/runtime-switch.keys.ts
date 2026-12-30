@@ -35,6 +35,9 @@ export const APP_FREE_JOB_SEEKERS_SWITCH = 'app_job_seekers_free';
 /** Is a new business checked before it fixes and pays for an interview in the Laboura app? */
 export const APP_BUSINESS_CHECK_SWITCH = 'app_business_check';
 
+/** How many waiting people each call agent is given a day (telephony/missed-call-assigner.service.ts). */
+export const MISSED_CALLS_A_DAY_SWITCH = 'missed_calls_a_day';
+
 export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'automatic_hits',
@@ -164,6 +167,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     description: 'On: one person is one row however many times they rang. A missed call closes only when they pick up our call back, or reply on WhatsApp after a message from our staff (bot and automatic messages never count). An unanswered try stays "Tried, no answer"; a staff message with no reply is "Waiting for their reply" and comes back after 24 hours (9 AM next working day if that is outside office hours); three tries over two days with no answer closes it as "Could not reach" until they ring again. The pile is handed out by priority and score. Off: today\'s way, where any call back closes the missed call.',
     allowed: ['off', 'on'],
     default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: MISSED_CALLS_A_DAY_SWITCH,
+    label: 'Waiting calls given to each agent a day',
+    description: 'Each call agent gets at most this many people a day from the waiting pile (evening and night callers first, then older ones), so they stay free for live calls. A call missed during office hours is given at once and does not count. At the end of the shift everyone not called back goes back to the pile for the next morning, also those given by hand. Off: the old way, the whole pile is shared out every morning.',
+    allowed: ['20', '30', '40', '50', '60', 'off'],
+    default: '30',
     changeableBy: ['ceo'],
   },
   {
