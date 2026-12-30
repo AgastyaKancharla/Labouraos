@@ -1,0 +1,130 @@
+/* Inyora's page (owner, 29 Dec 2026). Phone first: everything is one column at 400 px, rows are at least 44 px to tap, red only for what is wrong. */
+.iny .h2 { margin: 0; }
+.iny .lb-tabpanel { min-width: 0; }
+.iny-text { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--text-soft); }
+.iny-h3 { margin: 18px 0 6px; font-size: 13px; font-weight: 700; color: var(--text); }
+.iny-good { color: #14633a; }
+.iny-bad { color: var(--tomato); }
+.iny .ceo-counts { display: block; margin-top: 12px; }
+.iny .iny-fill { background: var(--royal); }
+.iny-clear { margin: 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--good-bg); color: #14633a; font-weight: 600; font-size: 13.5px; }
+
+/* first look */
+.iny-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 28px; padding: 18px 20px; }
+.iny-lead { margin: 0 0 4px; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.iny-money { display: grid; gap: 6px; margin-top: 12px; }
+.iny-money__row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.iny-money__row strong { font-variant-numeric: tabular-nums; }
+.iny .iny-money .ceo-counts { margin-top: 0; }
+.iny-hero__needs { display: grid; gap: 8px; align-content: start; }
+.iny-need { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: var(--radius-md); background: var(--panel); font: inherit; font-size: 14px; color: var(--text); text-align: left; cursor: pointer; }
+.iny-need--now { border-left-color: var(--gold-raw); background: #fffbea; }
+.iny-need strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.iny-need:hover, .iny-need:focus-visible { border-color: var(--royal); }
+
+/* rows: a person and one button */
+.iny-rows { list-style: none; margin: 0; padding: 0; }
+.iny-rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.iny-rows li > a { flex: none; }
+.iny-rows__main { min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+.iny-more { min-height: 44px; }
+
+/* payments to check */
+.iny-paylist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 14px; }
+.iny-paycard { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 14px; padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-xl); }
+.iny-paycard__body { min-width: 0; font-size: 13.5px; }
+.iny-paycard__head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; overflow-wrap: anywhere; font-size: 15px; }
+.iny-amount { font-size: 19px; font-variant-numeric: tabular-nums; }
+.iny-photo { height: 210px; border-radius: var(--radius-md); background: var(--panel-2); overflow: hidden; }
+.iny-photo__empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; text-align: center; font-size: 12.5px; color: var(--text-soft); }
+.iny-warn { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--tomato-bg); color: var(--tomato); line-height: 1.4; }
+.iny-warn ul { margin: 4px 0 0; padding-left: 18px; }
+.iny-dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 10px; margin: 10px 0 0; }
+.iny-dl dt { color: var(--text-soft); }
+.iny-dl dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.iny-bank { margin: 8px 0 0; font-weight: 600; }
+.iny-actions { grid-column: 1 / -1; align-self: end; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.iny-note { margin: 0 0 12px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--sky-bg); font-weight: 600; font-size: 13.5px; }
+.iny-rule { margin: 0 0 12px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--amber-bg); font-weight: 700; }
+.iny-decided { margin-top: 12px; }
+.iny-decided summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; font-size: 13.5px; color: var(--royal); }
+.iny-decided summary::before { content: '▸'; margin-right: 8px; }
+.iny-decided[open] summary::before { content: '▾'; }
+
+/* what she did: the path */
+.iny-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.iny-step { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; width: 100%; min-height: 48px; padding: 6px 4px; border: 0; border-radius: var(--radius-sm); background: none; font: inherit; font-size: 14px; color: var(--text); text-align: left; cursor: pointer; }
+.iny-step:hover, .iny-step:focus-visible, .iny-place:hover, .iny-place:focus-visible { background: var(--panel-2); }
+.iny-step__no { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sky-bg); color: var(--royal); font-size: 12px; font-weight: 700; }
+.iny-step__n { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.iny-step__n strong { font-size: 18px; }
+.iny-step__bar { grid-column: 2 / -1; display: block; }
+.iny-links { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.iny .iny-links th, .iny .iny-links td { padding: 0; border-bottom: 1px solid var(--line); text-align: right; white-space: normal; background: none; position: static; }
+.iny .iny-links thead th { padding: 4px 8px; font-size: 12px; color: var(--text-soft); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.iny .iny-links tbody th { text-align: left; font-weight: 600; color: var(--text); font-size: 13.5px; text-transform: none; letter-spacing: 0; }
+.iny-num { width: 100%; min-height: 44px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 700; text-align: right; color: var(--text); cursor: pointer; font-variant-numeric: tabular-nums; }
+.iny-num.iny-good { color: #14633a; }
+.iny-num:hover, .iny-num:focus-visible { text-decoration: underline; }
+.iny-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.iny-fact { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-height: 60px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); font: inherit; font-size: 12.5px; color: var(--text-soft); text-align: left; text-decoration: none; cursor: pointer; }
+.iny-fact strong { font-size: 19px; color: var(--text); font-variant-numeric: tabular-nums; }
+.iny-fact:hover, .iny-fact:focus-visible { border-color: var(--royal); }
+
+/* where people are now */
+.iny-places { display: grid; margin-bottom: 10px; }
+.iny-place { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 4px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 14px; color: var(--text); text-align: left; cursor: pointer; }
+.iny-place strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.iny .s1-check { margin: 0; font-size: 12px; }
+/* One series: the title already names it, so no legend; long labels wrap instead of being cut. */
+.iny-bars .chart-legend { display: none; }
+.iny-bars .sbars-row { grid-template-columns: minmax(0, 46%) minmax(0, 1fr) auto; min-height: 44px; }
+.iny-bars .sbars-name { white-space: normal; line-height: 1.25; font-size: 13.5px; }
+
+/* her jobs */
+.iny-jobs { list-style: none; margin: 0; padding: 0; display: grid; }
+.iny-jobs li { padding: 12px 0; border-top: 1px solid var(--line); }
+.iny-jobs li:first-child { border-top: 0; padding-top: 0; }
+.iny-job__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.iny .iny-job__n { display: inline-block; padding: 6px 0; font-size: 13.5px; font-weight: 600; color: var(--royal); text-decoration: none; }
+.iny .iny-job__n strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.iny .iny-job__n--plain { color: var(--text); }
+.iny-jobs .iny-text { margin: 0; }
+
+.iny-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 28px; }
+.iny-charts .iny-h3 { margin-top: 4px; }
+
+/* people */
+.iny-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.iny-filters .field { flex: 1 1 240px; min-width: 0; }
+.iny-only { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 10px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--sky-bg); font-size: 13.5px; font-weight: 600; }
+.iny-only .ceo-linkbtn { min-height: 32px; }
+.iny-people { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.iny-person { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 13.5px; line-height: 1.4; min-width: 0; }
+.iny-person__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; font-size: 14.5px; }
+.iny-person__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 6px; }
+.iny-waits { font-weight: 700; color: var(--amber); }
+
+.iny-settings > .iny-text { margin: 0; }
+.iny-settings .btn2 { margin: 6px 6px 0 0; }
+/* Where a tapped number lands: below the bar at the top of a phone. */
+#inyora-view { scroll-margin-top: 76px; }
+#inyora-payments { scroll-margin-top: 130px; }
+
+@media (max-width: 760px) {
+  .iny-hero { grid-template-columns: 1fr; padding: 16px; }
+  /* On a phone what needs him comes before the money. */
+  .iny-hero__needs { order: -1; }
+  .iny-paycard { grid-template-columns: 1fr; grid-template-rows: none; }
+  .iny-photo { height: 180px; }
+  .iny-actions > * { flex: 1 1 45%; justify-content: center; min-height: 44px; }
+  .iny-actions > :first-child { flex-basis: 100%; }
+  .iny-rows .btn2, .iny-person .btn2 { min-height: 44px; }
+  .iny-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .iny-facts > :first-child { grid-column: 1 / -1; }
+  .iny-charts { grid-template-columns: 1fr; }
+  /* A switch reads top to bottom: its words, then its buttons. */
+  .iny-settings .kv { grid-template-columns: 1fr; }
+  .iny-settings .kv > span:nth-child(2) { border-top: 0; padding-top: 0; }
+  .iny-settings .btn2 { min-height: 44px; }
+}

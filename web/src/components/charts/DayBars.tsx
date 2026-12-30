@@ -51,8 +51,14 @@ export function DayBars(props: {
   height?: number;
   label: string;
   empty: string;
+  /**
+   * Own words for the columns, one per entry of `days` (Inyora's page: hours of one day, or days that may not end today).
+   * `full` is read in the box and the line under the chart; `short` is printed under the column ('' prints nothing). Without it
+   * the columns are days and the last one is today.
+   */
+  columns?: readonly { full: string; short: string }[];
 }) {
-  const { days, series, label, empty } = props;
+  const { days, series, label, empty, columns } = props;
   const format = props.format ?? String;
   const plotH = props.height ?? 150;
   const [picked, setPicked] = useState<number | null>(null);
@@ -80,6 +86,7 @@ export function DayBars(props: {
   const totalH = PAD_TOP + plotH + PAD_BOTTOM;
   const yOf = (v: number) => PAD_TOP + plotH - (v / top) * plotH;
   const barH = (v: number) => (v <= 0 ? 0 : Math.max(2, (v / top) * plotH));
+  const nameOf = (i: number) => columns?.[i]?.full ?? `${dayLabel(days[i])}${i === n - 1 ? ' (today so far)' : ''}`;
   const showValues = n <= 14;
   const labelStep = n <= 14 ? 2 : 5;
 
@@ -89,11 +96,10 @@ export function DayBars(props: {
   const everyOther = widest * 4.8 > slot;
 
   const lineFor = (i: number) => {
-    const isToday = i === n - 1;
     const parts = series.map((s) => `${format(valueAt(s, i))} ${s.name.toLowerCase()}`);
-    return `${dayLabel(days[i])}${isToday ? ' (today so far)' : ''}: ${parts.join(', ')}`;
+    return `${nameOf(i)}: ${parts.join(', ')}`;
   };
-  const ariaLabel = `${label}, last ${n} days. ${days.map((_, i) => lineFor(i)).join('; ')}.`;
+  const ariaLabel = `${label}${columns ? '' : `, last ${n} days`}. ${days.map((_, i) => lineFor(i)).join('; ')}.`;
 
   return (
     <div className="chart">
@@ -120,12 +126,13 @@ export function DayBars(props: {
         {days.map((day, i) => {
           const x0 = left + i * slot;
           const cx = x0 + slot / 2;
-          const isToday = i === n - 1;
-          const showLabel = (n - 1 - i) % labelStep === 0;
+          const isToday = !columns && i === n - 1;
+          const printed = columns ? (columns[i]?.short ?? '') : isToday ? 'today' : dayLabel(day);
+          const showLabel = columns ? printed !== '' : (n - 1 - i) % labelStep === 0;
           const text = lineFor(i);
           let lastLabelY = Infinity;
           const bound = tip.bind(String(i), {
-            label: `${dayLabel(day)}${isToday ? ' (today so far)' : ''}`,
+            label: nameOf(i),
             lines: series.map((s) => ({ name: s.name, value: format(valueAt(s, i)), meaning: s.meaning })),
           });
           return (
@@ -182,7 +189,7 @@ export function DayBars(props: {
                 })}
               {showLabel && (
                 <text className={isToday ? 'chart-axis today' : 'chart-axis'} x={cx} y={PAD_TOP + plotH + 13} textAnchor="middle">
-                  {isToday ? 'today' : dayLabel(day)}
+                  {printed}
                 </text>
               )}
             </g>
@@ -205,29 +212,32 @@ export function DayBars(props: {
         {picked === null ? 'Tap a bar to see its numbers.' : lineFor(picked)}
       </p>
 
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            {series.map((s) => (
-              <th scope="col" key={s.name}>
-                {s.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((day, i) => (
-            <tr key={day}>
-              <th scope="row">{`${dayLabel(day)}${i === n - 1 ? ' (today so far)' : ''}`}</th>
+      {/* The box hides, not the table: a table grows past "1px high" and left a long blank under the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{columns ? 'When' : 'Day'}</th>
               {series.map((s) => (
-                <td key={s.name}>{format(valueAt(s, i))}</td>
+                <th scope="col" key={s.name}>
+                  {s.name}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map((day, i) => (
+              <tr key={day}>
+                <th scope="row">{nameOf(i)}</th>
+                {series.map((s) => (
+                  <td key={s.name}>{format(valueAt(s, i))}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

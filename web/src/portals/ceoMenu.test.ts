@@ -33,19 +33,19 @@ describe('CEO menu now', () => {
     expect(groups.map((g) => g.label)).toEqual(['Today', 'People and jobs', 'Calls and chats', 'Team', 'Quality', 'Money', 'Setup']);
   });
 
-  it('has exactly 18 items, each once, with the agreed names', () => {
+  it('has exactly 19 items, each once, with the agreed names', () => {
     expect(groups.map((g) => g.names)).toEqual([
       ['Home', 'Reports', 'Laboura app'],
       ['Job Seekers', 'Businesses', 'Referral partners', 'Vacancies', en['screen.CA-Matches'], 'Meetings and placements'],
-      ['Calls', 'WhatsApp'],
+      ['Calls', 'WhatsApp', 'Inyora'],
       ['Team today', 'Field', 'Staff and access'],
       ['Quality'],
       ['Money'],
       ['Prices and rules', 'System'],
     ]);
     const all = groups.flatMap((g) => g.screens);
-    expect(all).toHaveLength(18);
-    expect(new Set(all).size).toBe(18);
+    expect(all).toHaveLength(19);
+    expect(new Set(all).size).toBe(19);
     const known = ceo.screens.map((s) => s.id);
     for (const id of all) expect(known).toContain(id);
   });
@@ -62,6 +62,13 @@ describe('CEO menu now', () => {
 
   it('everything about the app is one item, with App sign-in help beside it (owner, 26 Dec 2026)', () => {
     expect(CEO_HUBS.find((h) => h.item === 'C-AppSignups')!.tabs.map((t) => t.label)).toEqual(['App numbers', 'App chats', 'App sign-in help']);
+  });
+
+  it('Inyora is right under WhatsApp, with an address of its own, for the CEO only (owner, 29 Dec 2026)', () => {
+    expect(screenPath(ceo, 'C-Inyora')).toBe('/ceo/inyora');
+    expect(findScreenModulePath('ceo', 'C-Inyora')).toBe('./ceo/C-Inyora/index.tsx');
+    expect(hubForPath('/ceo/inyora', ceo.screens, '?tab=people')?.hub.item).toBe('C-Inyora');
+    for (const key of ['manager', 'team-lead', 'finance', 'call-agent'] as const) expect(portalByKey(key).screens.map((s) => s.id)).not.toContain('C-Inyora');
   });
 
   it('each menu item is the first tab of its own hub, and every hub is one menu item', () => {

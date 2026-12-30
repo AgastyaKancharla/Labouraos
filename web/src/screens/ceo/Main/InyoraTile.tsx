@@ -64,6 +64,9 @@ export function InyoraTile({ period, open, onOpen }: { period: Period; open: Iny
       <button type="button" className="s1-lab" aria-expanded={open !== null} aria-controls="h8-inyora-list" onClick={() => onOpen('all')}>
         {w.title}
       </button>
+      <Link to={to('C-Inyora')} className="s1-sub s1-open" data-testid="h8-inyora-open">
+        {w.openTab} →
+      </Link>
       <button type="button" className="s1-big" data-testid="h8-inyora-total" aria-label={`${w.everyone} ${d ? fmt(d.talkedTo) : '—'}`} onClick={() => onOpen('all')}>
         {d ? fmt(d.talkedTo) : '—'}
       </button>
@@ -108,7 +111,7 @@ export function InyoraTile({ period, open, onOpen }: { period: Period; open: Iny
               <strong>{fmt(d.backlog.tooOld)}</strong>
             </Link>
           </div>
-          <Link to={to('C-System')} className="s1-row s1-row--top" data-testid="h8-inyora-money">
+          <Link to={to('C-Inyora')} className="s1-row s1-row--top" data-testid="h8-inyora-money">
             <span>{w.money}</span>
             <strong>{w.moneyOf.replace('{spent}', d.spentUsd.toFixed(2)).replace('{limit}', String(d.stopsAtUsd))}</strong>
           </Link>

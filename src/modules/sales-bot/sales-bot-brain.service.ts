@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BusyGate } from '../../common/busy-gate';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
+import { PHOTO_INSTRUCTIONS, PHOTO_SCHEMA, PhotoReading, readPhotoAnswer, readablePhoto } from './sales-bot-photos.rules';
 import { REPLY_SCHEMA } from './sales-bot-prompt';
 import { SalesReply, costMicros, pickModel, readReply, spellOutDates, spendLimits } from './sales-bot.rules';
 
@@ -28,6 +29,8 @@ export interface BrainRequest {
 
 export type BrainAnswer = { reply: SalesReply; model: string } | { reply: null; why: 'limit' | 'no_key' | 'failed' };
 
+export type PhotoAnswer = { reading: PhotoReading } | { reading: null; why: 'limit' | 'no_key' | 'failed' };
+
 interface ApiAnswer {
   stop_reason?: string;
   content?: { type: string; text?: string }[];
@@ -36,8 +39,9 @@ interface ApiAnswer {
 
 /**
  * The only place the sales bot talks to the AI company (Anthropic). It sends the playbook, what is known about this one person
- * and the last messages (long numbers and codes removed), and gets back one answer in a fixed shape. Every call is written
- * down with its cost, and the spending limit is read from those rows before each call.
+ * and the last messages (long numbers and codes removed), and gets back one answer in a fixed shape. With the switch
+ * sales_bot_photos on it also sends a photo to be read for a payment (readPhoto). Every call is written down with its cost, and
+ * the spending limit is read from those rows before each call.
  */
 @Injectable()
 export class SalesBotBrainService {
@@ -79,37 +83,68 @@ export class SalesBotBrainService {
     }
     if (messages[messages.length - 1]?.role !== 'user') messages.push({ role: 'user', content: '(no new message)' });
 
+    const answer = await this.call(key, request.chatId, {
+      model,
+      max_tokens: MAX_TOKENS,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: REPLY_SCHEMA } },
+      system: [
+        { type: 'text', text: request.playbook, cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: `THIS PERSON\n${request.sheet}` },
+      ],
+      messages,
+    });
+    const reply = answer === null ? null : readReply(answer);
+    return reply ? { reply, model } : { reply: null, why: 'failed' };
+  }
+
+  /**
+   * One photo from a chat, read for a payment (owner, 29 Dec 2026, switch sales_bot_photos). The whole picture goes to the AI
+   * company; digits must be read right, so the careful model looks at it while the money allows. Nothing of it is logged.
+   */
+  async readPhoto(chatId: string | null, photo: { contentType: string; data: Buffer }, now: Date): Promise<PhotoAnswer> {
+    const key = this.key();
+    if (!key) return { reading: null, why: 'no_key' };
+    const type = readablePhoto(photo);
+    if (!type) return { reading: null, why: 'failed' };
+    const model = pickModel({ careful: true, spentMicros: await this.spentMicros(), limits: spendLimits() });
+    if (!model) return { reading: null, why: 'limit' };
+    const answer = await this.call(key, chatId, {
+      model,
+      max_tokens: MAX_TOKENS,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: PHOTO_SCHEMA } },
+      system: [{ type: 'text', text: PHOTO_INSTRUCTIONS }],
+      messages: [{ role: 'user', content: [
+        { type: 'image', source: { type: 'base64', media_type: type, data: photo.data.toString('base64') } },
+        { type: 'text', text: 'Read this photo.' },
+      ] }],
+    });
+    const reading = answer === null ? null : readPhotoAnswer(answer, now);
+    return reading ? { reading } : { reading: null, why: 'failed' };
+  }
+
+  /** One call to the AI company, its cost written down. The JSON it answered, or null when there is nothing to use. */
+  private async call(key: string, chatId: string | null, request: { model: string } & Record<string, unknown>): Promise<unknown> {
     try {
       const response = await this.gate.run(() => fetch(API_URL, {
         method: 'POST',
         signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': API_VERSION },
-        body: JSON.stringify({
-          model,
-          max_tokens: MAX_TOKENS,
-          output_config: { effort: 'low', format: { type: 'json_schema', schema: REPLY_SCHEMA } },
-          system: [
-            { type: 'text', text: request.playbook, cache_control: { type: 'ephemeral' } },
-            { type: 'text', text: `THIS PERSON\n${request.sheet}` },
-          ],
-          messages,
-        }),
+        body: JSON.stringify(request),
       }));
       if (!response.ok) {
         this.logger.warn(`Sales bot not answering: HTTP ${response.status}`);
-        return { reply: null, why: 'failed' };
+        return null;
       }
       const body = (await response.json()) as ApiAnswer;
-      await this.writeDown(request.chatId, model, body.usage);
+      await this.writeDown(chatId, request.model, body.usage);
       if (body.stop_reason !== 'end_turn') {
         this.logger.warn(`Sales bot answer not usable: ${body.stop_reason ?? 'no reason given'}`);
-        return { reply: null, why: 'failed' };
+        return null;
       }
-      const reply = readReply(JSON.parse((body.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('')));
-      return reply ? { reply, model } : { reply: null, why: 'failed' };
+      return JSON.parse((body.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('')) as unknown;
     } catch (error) {
       this.logger.warn(`Sales bot not answering: ${(error as Error).name}`);
-      return { reply: null, why: 'failed' };
+      return null;
     }
   }
 

@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { inyoraTab } from '../../../i18n/inyora';
 import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
@@ -10,7 +12,6 @@ import { formatDateTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../_kit/actions';
 import { SwitchesCard } from './Switches';
-import { PracticeChatCard } from './PracticeChat';
 import { humanize } from '../_kit/kit';
 
 /** System health — design C-System.dc.html. CEO only. */
@@ -161,7 +162,11 @@ export default function SystemScreen() {
         </Card>
       </div>
       <SwitchesCard />
-      <PracticeChatCard />
+      <Card title={inyoraTab.system.title}>
+        <p style={{ margin: 0 }} data-testid="system-inyora">
+          {inyoraTab.system.text} <Link to={`${to('C-Inyora')}?tab=settings`}>{inyoraTab.system.link}</Link>
+        </p>
+      </Card>
     </div>
   );
 }

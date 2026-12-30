@@ -58,7 +58,7 @@ describe('DayBars', () => {
     const table = screen.getByRole('table', { name: 'New job seekers per day' });
     expect(within(table).getAllByRole('row')).toHaveLength(15);
     expect(within(table).getByRole('rowheader', { name: '23 Dec (today so far)' })).toBeInTheDocument();
-    expect(table).toHaveClass('sr-only');
+    expect(table.closest('.sr-only')).not.toBeNull();
   });
 
   it('labels every 2nd day at 14 days with "today" last, and prints values above the bars', () => {
@@ -171,7 +171,7 @@ describe('StackedBars', () => {
     expect(legend?.textContent).toContain('Not paid yet');
     expect(legend?.textContent).toContain('Placed');
     expect(screen.getByRole('img').getAttribute('aria-label')).toContain('Electrician: 20 in all (10 not paid yet, 6 paid, looking, 4 placed)');
-    expect(screen.getByRole('table', { name: 'Job seekers by trade' })).toHaveClass('sr-only');
+    expect(screen.getByRole('table', { name: 'Job seekers by trade' }).closest('.sr-only')).not.toBeNull();
   });
 
   it('makes a row with onClick a button reachable by keyboard; other rows are not buttons', async () => {

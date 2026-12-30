@@ -5,8 +5,8 @@ import { BadRequestException } from '@nestjs/common';
  * 12-digit numbers in a WhatsApp message may be taken as a UPI transaction number. No database here.
  */
 
-/** Who recorded the proof. */
-export const PROOF_SOURCES = ['agent_form', 'chat_text', 'pay_page', 'customer_app'] as const;
+/** Who recorded the proof (chat_photo: read from a photo in the chat, owner, 29 Dec 2026). */
+export const PROOF_SOURCES = ['agent_form', 'chat_text', 'pay_page', 'customer_app', 'chat_photo'] as const;
 export type ProofSource = (typeof PROOF_SOURCES)[number];
 
 /** The people a proof can be about. */

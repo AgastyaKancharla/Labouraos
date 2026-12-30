@@ -16,6 +16,7 @@ export const ceoRegroupEn = {
   'nav.ceoInterviewsPlacements': 'Meetings and placements',
   'nav.ceoCalls': 'Calls',
   'nav.ceoWhatsApp': 'WhatsApp',
+  'nav.ceoInyora': 'Inyora',
   'nav.ceoTeamToday': 'Team today',
   'nav.ceoField': 'Field',
   'nav.ceoStaff': 'Staff and access',

@@ -42,6 +42,8 @@ export const NAV_ICONS = {
   approvalLimits: "<path d=\"M10 2.5 16 5v4.6c0 3.7-2.6 6.6-6 7.9-3.4-1.3-6-4.2-6-7.9V5l6-2.5Z\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"></path><path d=\"m7.3 10 1.9 1.9 3.6-3.8\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
   // The call agent console's WhatsApp inbox (22 Nov: its navigation moved to a left sidebar).
   chat: "<path d=\"M4 15.5V5.8A2.3 2.3 0 0 1 6.3 3.5h7.4A2.3 2.3 0 0 1 16 5.8v5.4a2.3 2.3 0 0 1-2.3 2.3H7.5L4 15.5Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"></path><path d=\"M7.3 7.8h5.4M7.3 10.5h3.4\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"></path>",
+  // Inyora, the WhatsApp sales bot (29 Dec 2026): a small robot head, so it is not taken for the WhatsApp item above it.
+  inyora: "<rect x=\"3.5\" y=\"6.5\" width=\"13\" height=\"10\" rx=\"2.5\" stroke=\"currentColor\" stroke-width=\"1.7\"></rect><path d=\"M10 6.5V3.2M7.5 13.3h5\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"></path><circle cx=\"7.4\" cy=\"10.2\" r=\"1.1\" fill=\"currentColor\"></circle><circle cx=\"12.6\" cy=\"10.2\" r=\"1.1\" fill=\"currentColor\"></circle>",
 } as const;
 
 export type NavIconName = keyof typeof NAV_ICONS;

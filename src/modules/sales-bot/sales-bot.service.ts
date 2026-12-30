@@ -13,6 +13,7 @@ import { BusinessService } from '../business/business.service';
 import type { CreateBusinessDto } from '../business/dto/create-business.dto';
 import { findBan } from '../conduct/permanent-ban.check';
 import { ConsentLinkService } from '../consent/consent-link.service';
+import { JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 import { FirstHireService } from '../first-hire/first-hire.service';
 import type { CreateJobSeekerDto } from '../job-seeker/dto/create-job-seeker.dto';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
@@ -27,10 +28,12 @@ import { OFFICE_PHONE_TEXT } from '../whatsapp-inbox/whatsapp-bot-text';
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
 import { previewOf } from '../whatsapp-inbox/whatsapp-inbox-view';
 import { ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
-import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, fixedLanguage, linkMessage, personSheet, rupeesOf, salesPlaybook } from './sales-bot-prompt';
+import { asksSomething } from './sales-bot-photos.rules';
+import { SalesBotPhotosService } from './sales-bot-photos.service';
+import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
-  isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf,
+  ageToConfirm, birthDateLooksWrong, callBackWasOffered, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf, wantsUsAgain,
 } from './sales-bot.rules';
 
 type LinkKind = 'registration' | 'payment' | 'agreement' | 'hire_payment';
@@ -81,6 +84,8 @@ interface Subject {
   id: string;
   paid: boolean;
   signed: boolean;
+  /** Consent given (job seeker). */
+  agreed: boolean;
   details: SalesDetails;
 }
 
@@ -99,6 +104,8 @@ interface ThinkInput {
   termsTold: boolean;
   linkKind: LinkKind | null;
   linksSent: number;
+  /** A payment photo of theirs is being checked with the bank. */
+  photoWaits: boolean;
   needsCare: boolean;
   whatsappName: string | null;
   adHeadline: string | null;
@@ -116,6 +123,7 @@ type Thought =
  * - The model writes words and proposes one action. Everything that matters is decided here: the prices, whether a link may go
  *   (details complete, full cost and refund told in an earlier message), what may not be said (replyProblem), who is under age.
  * - A person in the team always wins: one message from staff, and the bot is out of that chat for good.
+ * - A payment photo (switch sales_bot_photos) is read and shown to the CEO; it never marks anyone paid.
  * - Free messages only, inside Meta's 24 hours. Two follow-ups at most, never between 9 PM and 9 AM.
  * - What people tell it is personal data: on SalesBotChat, never in a log or the audit log.
  */
@@ -140,6 +148,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     private readonly leadCalls: LeadCallService,
     private readonly notifications: NotificationService,
     private readonly clock: WhatsAppInboxClock,
+    private readonly photos: SalesBotPhotosService,
     @Inject(WHATSAPP_PROVIDER) private readonly provider: WhatsAppProvider,
   ) {}
 
@@ -154,9 +163,9 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   // ------------------------------------------------------------------ a message comes in
 
-  async onInbound(conversation: WhatsAppConversation, _message: BotInboundMessage, now: Date): Promise<boolean> {
+  async onInbound(conversation: WhatsAppConversation, message: BotInboundMessage, now: Date): Promise<boolean> {
     try {
-      const chat = await this.chatFor(conversation, now);
+      const chat = (await this.chatFor(conversation, now)) ?? (await this.openedAgain(conversation, message.body, now));
       if (!chat) return false;
       await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { dueAt: new Date(now.getTime() + WAIT_FOR_MORE_MS), followUps: 0 } });
       this.runLater(chat.id, WAIT_FOR_MORE_MS);
@@ -165,6 +174,15 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       this.logger.error(`Sales bot could not take conversation ${conversation.id}: ${(error as Error).message}`);
       return false;
     }
+  }
+
+  /** They said no, or were refused for their age, and now they write a real message themselves: they are answered again (owner's live chats, 29 Dec 2026). */
+  private async openedAgain(conversation: WhatsAppConversation, words: string, now: Date): Promise<SalesBotChat | null> {
+    const ended = await this.prisma.salesBotChat.findUnique({ where: { conversationId: conversation.id } });
+    if (!ended || !wantsUsAgain(words ?? '', ended.status, ended.handoverReason)) return null;
+    if (!(await this.brain.mayAnswer()) || !(await this.stillOurs(ended, conversation, now))) return null;
+    const claimed = await this.prisma.salesBotChat.updateMany({ where: { id: ended.id, status: ended.status }, data: { status: 'active', endedAt: null, handoverReason: null, failures: 0 } });
+    return claimed.count ? { ...ended, status: 'active', endedAt: null, handoverReason: null, failures: 0 } : null;
   }
 
   /** The bot's row for this chat when it may answer it, made on the first message; null when the chat is not the bot's. */
@@ -240,7 +258,11 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const answered = await this.runDue(now);
     const followUps = await this.followUps(now);
     const waiting = await this.answerWaiting(now);
-    return { answered, followUps, paid, waiting };
+    const photos = await this.photos.readNew(now, (conversation, photoAt) => this.thankForPhoto(conversation, photoAt, now)).catch((error) => {
+      this.logger.error(`Payment photos were not read: ${(error as Error).name}`);
+      return 0;
+    });
+    return { answered, followUps, paid, waiting, photos };
   }
 
   /**
@@ -399,14 +421,13 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       where: { conversationId: conversation.id, OR: [{ direction: 'in' }, { status: { not: 'failed' } }] },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: HISTORY,
-      select: { direction: true, body: true, kind: true, mediaType: true, createdAt: true },
+      select: { id: true, direction: true, body: true, kind: true, mediaType: true, mediaId: true, createdAt: true },
     });
     rows.reverse();
     const turns: ChatTurn[] = rows.map((m) => ({ from: m.direction === 'in' ? 'person' : 'us', text: m.body?.trim() || mediaWords(m.mediaType) }));
     const lastOurs = rows.map((r) => r.direction).lastIndexOf('out');
     const newWords = turns.slice(lastOurs + 1).map((t) => t.text).join('\n');
-    const theirWords = turns.filter((t) => t.from === 'person').map((t) => t.text).join('\n');
-    const language = fixedLanguage(theirWords);
+    const language = recentLanguage(rows.filter((m) => m.direction === 'in' && m.body?.trim()).map((m) => m.body as string));
     // A first answer that is tried again (the AI company was down, a restart) is still a first answer to someone waiting.
     const followUp = asked ?? (!chat.lastBotAt && !newWords ? 'waiting' : undefined);
     // A follow-up may only say one line; the first answer to someone waiting is a normal turn with a note.
@@ -418,7 +439,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       await this.end(chat.id, 'stopped', now);
       return false;
     }
-    if (!quietTurn && (saysStop(newWords) || (Boolean(newWords) && saysStop(lastTheirs)))) {
+    const ourLast = lastOurs >= 0 ? turns[lastOurs].text : '';
+    if (!quietTurn && (saysStop(newWords, ourLast) || (Boolean(newWords) && saysStop(lastTheirs, ourLast)))) {
       await this.say(conversation, STOP_TEXT[language], now);
       await this.end(chat.id, 'stopped', now);
       return true;
@@ -432,18 +454,31 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       await this.giveToTeam(conversation, null, 'Has paid and is writing in the chat', now);
       return false;
     }
-    // A photo after the payment link is nearly always the payment screenshot, which the bot cannot see: the team checks the money at once.
-    const sentPhoto = rows.slice(lastOurs + 1).some((m) => m.direction === 'in' && m.mediaType === 'image');
-    if (!quietTurn && sentPhoto && chat.linkSentAt && (chat.linkKind === 'payment' || chat.linkKind === 'hire_payment')) {
-      return this.handOver(chat, conversation, 'says_paid', 'Sent a photo after the payment link, maybe the payment screenshot. Please check the money and tell them.', HANDOVER_TEXT[language], now);
+    const theirPhotos = rows.slice(lastOurs + 1).filter((m) => m.direction === 'in' && m.mediaType === 'image');
+    if (!quietTurn && theirPhotos.length) {
+      const seen = await this.photos.readInChat(conversation, theirPhotos, chat.id, now);
+      // The bank line was in the books already: it is paid, the receipt has gone, and the sweep ends this chat.
+      if (seen === 'paid') return true;
+      if (seen === 'payment') {
+        const thanked = await this.thankForPhoto(conversation, theirPhotos[theirPhotos.length - 1].createdAt, now);
+        if (thanked) await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { lastBotAt: now } });
+        // "Paid" with the photo is answered now; a real question, or a second photo, gets an answer of its own.
+        if (thanked && !asksSomething(rows.slice(lastOurs + 1).map((m) => m.body ?? '').join(' '))) return true;
+      } else if (chat.linkSentAt && (chat.linkKind === 'payment' || chat.linkKind === 'hire_payment')) {
+        // A photo after the payment link is nearly always the payment screenshot. Not read (the switch is off, or it could not be), or not a good payment: the team looks at once.
+        return this.handOver(chat, conversation, 'says_paid', 'Sent a photo after the payment link, maybe the payment screenshot. Please check the money and tell them.', HANDOVER_TEXT[language], now);
+      }
     }
+    const photoWaits = Boolean(subject) && (await this.photos.waitsForCheck(subject!.type, subject!.id));
+    // Nothing to remind them of: it is our turn to check the money.
+    if (quietTurn && photoWaits) return false;
     const saved: SalesDetails = { ...(subject?.details ?? {}), ...readDetails(chat.details) };
     const side: BotSide = subject?.type ?? (chat.side as BotSide);
     const group = side === 'business' ? null : await this.groupOf(chat);
 
     const thought = await this.think({
       chatId: chat.id, turns, newWords, saved, side, group, subject, prices, followUp, now,
-      termsTold: Boolean(chat.termsToldAt), linkKind: (chat.linkKind as LinkKind | null) ?? null, linksSent: chat.linksSent, needsCare: chat.needsCare,
+      termsTold: Boolean(chat.termsToldAt), linkKind: (chat.linkKind as LinkKind | null) ?? null, linksSent: chat.linksSent, photoWaits, needsCare: chat.needsCare,
       whatsappName: conversation.profileName, adHeadline: conversation.adHeadline,
     });
     if (!thought.reply) {
@@ -516,6 +551,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         peopleForWork: as === 'business' && details.work ? await this.peopleFor(details.work) : null,
         moneyAsked: linksSent > 0 || termsTold,
         linkSent: input.linkKind ?? 'none',
+        linkDone: input.linkKind === 'registration' ? subject?.agreed ?? false : input.linkKind === 'agreement' ? subject?.signed ?? false : false,
+        photoWaits: input.photoWaits,
         paid: false,
         agreementSigned: subject?.signed ?? false,
         officeOpen: isOfficeOpen(now),
@@ -542,7 +579,16 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       });
       if (wrong) return wrong;
       if (quietTurn) return reply.action === 'none' ? null : 'action must be "none" for this message.';
+      if (reply.action === 'handover' && reply.handoverReason === 'asked_for_person' && !callBackWasOffered(turns.filter((t) => t.from !== 'person').map((t) => t.text))) {
+        return 'They asked for a call for the first time: do not pass them on yet. Say they can register right here in the chat with you, it is easy; if they still want to talk to someone you will arrange a call back, which can take some time because our agents are busy with many calls. Use the words "call back". Ask which they want, and set action to "none".';
+      }
+      if (as !== 'business') {
+        // Nobody is turned away on a number that may be years of work, a joining date or a slip: the full date of birth comes first.
+        if (reply.action === 'under_age' && !isUnderAge(details, prices.adultMinimumAge, now)) return `Do not refuse them yet: a number or date in the chat can be years of work, a joining date or a slip. Ask only for their full date of birth (day, month and year), and set action to "none".`;
+        if (ageToConfirm(details, prices.adultMinimumAge) && /₹|\brs\b/i.test(reply.messages.join(' '))) return 'First be sure they are an adult: ask only for their full date of birth (day, month and year), no money talk, and set action to "none".';
+      }
       if (reply.action !== 'send_link') return null;
+      if (input.photoWaits) return 'Their payment photo is being checked with our bank: no link now. Say we are checking it, and set action to "none".';
       const missing = subject ? [] : missingForLink(as, details);
       if (missing.length) return `The link cannot go yet. Still needed: ${missing.join(', ')}. Ask for the first one and set action to "none".`;
       if (as !== 'business' && linksSent === 0 && !termsTold && !termsWereTold(saidBefore, this.termsOf(prices))) {
@@ -561,6 +607,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const take = (r: SalesReply) => {
       details = subject ? { ...r.details, ...subject.details } : { ...saved, ...r.details };
       as = subject?.type ?? (r.side === 'unknown' ? side : r.side);
+      // A date that cannot be a birthday is not kept: it is asked again.
+      if (!subject && birthDateLooksWrong(details, prices.adultMinimumAge, now)) details = { ...details, dateOfBirth: undefined };
     };
     if (reply) {
       take(reply);
@@ -579,7 +627,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
           const still = problemOf(reply, details, as, tried.vacancies);
           if (still) {
             this.logger.warn(`Sales bot draft refused twice${input.chatId ? ` on chat ${input.chatId}` : ''}`);
-            return { reply: null, refused: true, why: 'failed' };
+            // They said yes to the link and one detail is still not known: ask for it. A yes never ends in "our team will take this".
+            const [first] = as === 'job_seeker' && !subject && reply.action === 'send_link' ? missingForLink(as, details) : [];
+            if (!first) return { reply: null, refused: true, why: 'failed' };
+            reply = { ...reply, action: 'none', vacancyCode: '', messages: [oneDetailText(first, recentLanguage(turns.filter((t) => t.from === 'person').map((t) => t.text)))] };
           }
         }
       }
@@ -603,13 +654,13 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const now = this.clock.now();
     const lastOurs = talk.turns.map((t) => t.from).lastIndexOf('us');
     const newWords = talk.turns.slice(lastOurs + 1).map((t) => t.text).join('\n');
-    const language = fixedLanguage(talk.turns.filter((t) => t.from === 'person').map((t) => t.text).join('\n'));
-    if (saysStop(newWords)) return { ...talk.state, messages: [STOP_TEXT[language]], note: 'stopped' as const };
+    const language = recentLanguage(talk.turns.filter((t) => t.from === 'person').map((t) => t.text));
+    if (saysStop(newWords, lastOurs >= 0 ? talk.turns[lastOurs].text : '')) return { ...talk.state, messages: [STOP_TEXT[language]], note: 'stopped' as const };
     const prices = await this.prices();
     const { state } = talk;
     const thought = await this.think({
       chatId: null, turns: talk.turns.slice(-HISTORY), newWords, saved: state.details, side: state.side, group: state.side === 'business' ? null : state.group, subject: null, prices, now,
-      termsTold: state.termsTold, linkKind: state.linkKind, linksSent: state.linksSent, needsCare: state.needsCare, whatsappName: null, adHeadline: null,
+      termsTold: state.termsTold, linkKind: state.linkKind, linksSent: state.linksSent, photoWaits: false, needsCare: state.needsCare, whatsappName: null, adHeadline: null,
     });
     if (!thought.reply) {
       const note = thought.refused ? 'refused' as const : thought.why;
@@ -789,12 +840,13 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   // ------------------------------------------------------------------ sending
 
-  /** Sends one free message and saves it as the bot's. `kept` is what the chat shows when it differs (a link is never stored). */
-  private async say(conversation: Pick<WhatsAppConversation, 'id' | 'phone'>, body: string, now: Date, kept: string = body): Promise<boolean> {
+  /** Sends one free message and saves it as the bot's. `kept` is what the chat shows when it differs (a link is never stored). `stillWaiting`: a staff member has the chat and still has to answer it. */
+  private async say(conversation: Pick<WhatsAppConversation, 'id' | 'phone'>, body: string, now: Date, kept: string = body, stillWaiting = false): Promise<boolean> {
     const send = this.provider.sendTextMessage?.bind(this.provider);
     if (!send || !body) return false;
     const result = await runWithOutboxSubject({ subjectType: 'whatsapp_conversation', subjectId: conversation.id }, () => send(conversation.phone, body));
     const sent = result.status === 'sent';
+    const answered = sent && !stillWaiting;
     // Real time, so two messages of one answer keep their order.
     const at = new Date(Math.max(now.getTime(), (await this.lastAt(conversation.id)) + 1));
     await this.prisma.whatsAppMessage.create({
@@ -817,12 +869,12 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         lastMessagePreview: previewOf(kept),
         // Answered: the chat does not stand in the team's waiting list while the bot is talking.
         lastOutboundAt: sent ? now : undefined,
-        waitingSince: sent ? null : undefined,
-        waitCountedAt: sent ? null : undefined,
-        waitingWorkSeconds: sent ? 0 : undefined,
-        teamLeadAlertedAt: sent ? null : undefined,
-        managerAlertedAt: sent ? null : undefined,
-        unreadCount: sent ? 0 : undefined,
+        waitingSince: answered ? null : undefined,
+        waitCountedAt: answered ? null : undefined,
+        waitingWorkSeconds: answered ? 0 : undefined,
+        teamLeadAlertedAt: answered ? null : undefined,
+        managerAlertedAt: answered ? null : undefined,
+        unreadCount: answered ? 0 : undefined,
       },
     });
     return sent;
@@ -830,6 +882,34 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   private async lastAt(conversationId: string): Promise<number> {
     return (await this.prisma.whatsAppMessage.aggregate({ where: { conversationId }, _max: { createdAt: true } }))._max.createdAt?.getTime() ?? 0;
+  }
+
+  /**
+   * The one fixed answer to a payment photo (owner, 29 Dec 2026), also in a chat a staff member has: only inside Meta's 24 hours,
+   * once a day for one person, and not when a staff member wrote after the photo. True when it went.
+   */
+  private async thankForPhoto(conversation: WhatsAppConversation, photoAt: Date, now: Date): Promise<boolean> {
+    if (!conversation.lastInboundAt || now.getTime() - conversation.lastInboundAt.getTime() >= DAY - WINDOW_MARGIN_MS) return false;
+    const rows = await this.prisma.whatsAppMessage.findMany({
+      where: { conversationId: conversation.id, OR: [{ direction: 'in' }, { status: { not: 'failed' } }], createdAt: { gte: new Date(Math.min(photoAt.getTime(), now.getTime() - DAY)) } },
+      orderBy: { createdAt: 'asc' },
+      select: { direction: true, body: true, sentByStaffId: true, templateName: true, createdAt: true },
+    });
+    if (rows.some((m) => m.direction === 'out' && m.sentByStaffId && m.createdAt > photoAt)) return false;
+    if (rows.some((m) => m.templateName === SALES_BOT_MESSAGE && now.getTime() - m.createdAt.getTime() < DAY && isPhotoGotText(m.body))) return false;
+    if (await this.blocked(conversation.phone)) return false;
+    const theirs = await this.prisma.whatsAppMessage.findMany({ where: { conversationId: conversation.id, direction: 'in', body: { not: null } }, orderBy: { createdAt: 'desc' }, take: HISTORY, select: { body: true } });
+    const language = recentLanguage(theirs.reverse().map((m) => m.body as string));
+    const mine = await this.prisma.salesBotChat.count({ where: { conversationId: conversation.id, status: 'active' } });
+    return this.say(conversation, photoGotText(await this.firstNameOf(conversation), language), now, undefined, mine === 0);
+  }
+
+  private async firstNameOf(conversation: WhatsAppConversation): Promise<string | null> {
+    const where = { where: { id: conversation.subjectId ?? '' } };
+    const name = conversation.subjectType === 'business'
+      ? (await this.prisma.business.findUnique({ ...where, select: { ownerName: true } }))?.ownerName
+      : (await this.prisma.jobSeeker.findUnique({ ...where, select: { name: true } }))?.name;
+    return name?.trim().split(/\s+/)[0] || null;
   }
 
   // ------------------------------------------------------------------ what is true
@@ -877,12 +957,14 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         name: s.name, work: s.trades[0]?.trade, yearsExperience: s.trades[0]?.yearsExperience, area: s.locality, salaryPeriod: s.salaryPeriod,
         salaryRupees: s.minSalary ? Math.round(s.minSalary / 100) : undefined, dateOfBirth: s.dateOfBirth?.toISOString().slice(0, 10),
       });
-      return { type: 'job_seeker', id: s.id, paid: Boolean(s.paymentReceivedAt), signed: false, details };
+      const given = await this.prisma.consent.findMany({ where: { subjectType: 'job_seeker', subjectId: s.id, granted: true, withdrawnAt: null }, select: { purpose: true } });
+      const agreed = JOB_SEEKER_REQUIRED_CONSENT_PURPOSES.every((purpose) => given.some((c) => c.purpose === purpose));
+      return { type: 'job_seeker', id: s.id, paid: Boolean(s.paymentReceivedAt), signed: false, agreed, details };
     }
     if (conversation.subjectType === 'business') {
       const b = await this.prisma.business.findUnique({ where: { id: conversation.subjectId }, select: { id: true, name: true, locality: true, firstHirePaidAt: true, _count: { select: { agreements: true } } } });
       if (!b) return null;
-      return { type: 'business', id: b.id, paid: Boolean(b.firstHirePaidAt), signed: b._count.agreements > 0, details: readDetails({ businessName: b.name, area: b.locality }) };
+      return { type: 'business', id: b.id, paid: Boolean(b.firstHirePaidAt), signed: b._count.agreements > 0, agreed: false, details: readDetails({ businessName: b.name, area: b.locality }) };
     }
     return null;
   }
