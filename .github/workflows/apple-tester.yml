@@ -1,0 +1,33 @@
+# Puts Laboura's own Apple account in one private TestFlight group. Internal only: no public link, no review.
+name: Apple, first tester
+on:
+  push:
+    branches: [build/real-app-apk]
+    paths: [.github/workflows/apple-tester.yml]
+permissions: { contents: read }
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { P8: '${{ secrets.ASC_API_KEY_P8 }}', KID: '${{ secrets.ASC_KEY_ID }}', ISS: '${{ secrets.ASC_ISSUER_ID }}' }
+        run: |
+          cat > t.mjs <<'J'
+          import { sign } from 'node:crypto';
+          const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+          const now = Math.floor(Date.now() / 1000), e = process.env, APP = '6853683633', EMAIL = 'hello@laboura.com';
+          const h = b({ alg: 'ES256', kid: e.KID.trim(), typ: 'JWT' }) + '.' + b({ iss: e.ISS.trim(), iat: now, exp: now + 600, aud: 'appstoreconnect-v1' });
+          const jwt = h + '.' + sign('sha256', Buffer.from(h), { key: e.P8, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+          const api = async (m, p, body) => { const r = await fetch('https://api.appstoreconnect.apple.com/v1/' + p, { method: m, headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }); const t = await r.text(); const j = t ? JSON.parse(t) : {}; console.log('R', m, p.split('?')[0].split('/')[0], r.status, (j.errors ?? []).map((x) => x.code + ': ' + x.detail).join('; ')); return j; };
+          let g = (await api('GET', `apps/${APP}/betaGroups?limit=20`)).data.find((x) => x.attributes.name === 'Laboura team');
+          if (!g) g = (await api('POST', 'betaGroups', { data: { type: 'betaGroups', attributes: { name: 'Laboura team', isInternalGroup: true, hasAccessToAllBuilds: true }, relationships: { app: { data: { type: 'apps', id: APP } } } } })).data;
+          let t = (await api('GET', `betaTesters?filter[email]=${encodeURIComponent(EMAIL)}`)).data?.[0];
+          if (t) await api('POST', `betaGroups/${g.id}/relationships/betaTesters`, { data: [{ type: 'betaTesters', id: t.id }] });
+          else await api('POST', 'betaTesters', { data: { type: 'betaTesters', attributes: { email: EMAIL }, relationships: { betaGroups: { data: [{ type: 'betaGroups', id: g.id }] } } } });
+          await new Promise((r) => setTimeout(r, 8000));
+          const l = await api('GET', `betaGroups/${g.id}/betaTesters?limit=20`);
+          console.log('R group', g.attributes.isInternalGroup ? 'internal' : 'EXTERNAL', 'testers', l.data?.length, (l.data ?? []).map((x) => x.attributes.state + '/' + x.attributes.inviteType).join(','));
+          const bl = await api('GET', `builds?filter[app]=${APP}&include=buildBetaDetail`);
+          for (const x of bl.included ?? []) if (x.type === 'buildBetaDetails') console.log('R build', x.attributes.internalBuildState);
+          J
+          node t.mjs
