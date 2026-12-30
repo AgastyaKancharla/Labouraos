@@ -266,19 +266,20 @@ export function missingForLink(side: BotSide, d: SalesDetails): string[] {
   const missing: string[] = [];
   const need = (ok: unknown, what: string) => { if (ok === undefined || ok === '') missing.push(what); };
   if (side === 'job_seeker') {
-    need(d.name, 'full name');
     need(d.work, 'kind of work');
     need(d.yearsExperience, 'years of experience (0 for a fresher)');
     need(d.area, 'area they stay in');
     need(d.salaryRupees, 'lowest salary they want');
+    need(d.name, 'full name');
     need(d.dateOfBirth, 'date of birth (day, month and year)');
   } else if (side === 'business') {
-    need(d.name, 'name of the person writing');
-    need(d.contactRole, 'whether they are the owner, manager, HR or supervisor');
-    need(d.businessName, 'business name');
-    need(d.area, 'area of the business');
+    // What they came for first; who they are comes last (29 Dec 2026: a car spa with a full order stopped at "are you the owner?").
     need(d.work, 'which staff they need');
     need(d.headcount, 'how many people');
+    need(d.area, 'area of the business');
+    need(d.businessName, 'business name');
+    need(d.name, 'name of the person writing');
+    need(d.contactRole, 'whether they are the owner, manager, HR or supervisor');
   } else {
     missing.push('whether they want a job or need staff');
   }
@@ -421,4 +422,57 @@ export function wantsUsAgain(message: string, endedAs: string, reason: string | 
   if (endedAs === 'handed_over') return reason === 'asked_for_person' && /regist|\blink\b|here|chat|illi|illē|ಇಲ್ಲೇ|ಇಲ್ಲಿ|ರಿಜಿಸ್ಟ|ಲಿಂಕ್|ಚಾಟ್|यहीं|यहां|लिंक|रजिस्ट|yahi/i.test(t);
   if (endedAs === 'under_age') return /\d|age|experience|born|birth|joining|ವಯಸ್ಸು|ಅನುಭವ|ವರ್ಷ|उम्र|साल/.test(t);
   return endedAs === 'stopped' && !/^(ok|okay|k|sari|ಸರಿ|thanks|thank you|thank u|tq|ಧನ್ಯವಾದ|ಥ್ಯಾಂಕ್ಸ್|ठीक है|bye|👍|🙏)( sir| madam)?$/.test(t);
+}
+
+// ------------------------------------------------------------------ not interested, too many questions, the call back (owner, 30 Dec 2026)
+
+/** "Not interested", alone in a message. The first time she asks why; the second time it is a stop. */
+export function saysNotInterested(message: string): boolean {
+  const t = message.trim().toLowerCase().replace(/[.!,\s]+$/g, '').replace(/\s+(sir|madam|mam|bro|now|in this|thanks|thank you)$/g, '');
+  return /^(no[, ]+)?((sorry[, ]+)?(i am|i'm|im|am) )?(not interested|no interest|not intrested|interest(ed)? illa|ಆಸಕ್ತಿ ಇಲ್ಲ|ಇಂಟರೆಸ್ಟ್ ಇಲ್ಲ|interest nahi( hai)?|रुचि नहीं( है)?|इंटरेस्ट नहीं( है)?)$/.test(t);
+}
+
+/** Questions that register nobody (12 of 26 people stopped at them on 29 Dec 2026). */
+const IDLE_QUESTION = /why (did|have) (you|u) (leave|left|quit)|reason (for|of) leaving|how (are|r|have|do) (you|u)( been)? (search|look)|what (is|was|has been) the (problem|difficulty)|ಬಿಡ(ಲು|ೋಕೆ) ಕಾರಣ|(ಯಾಕೆ|ಏಕೆ) (ಕೆಲಸ )?ಬಿಟ್ಟ|ಹೇಗೆ (ಕೆಲಸ )?ಹುಡುಕ|yaake bittri|yake bitt|hege hudu?k/i;
+
+/** A draft that would tire the person: rewritten once, never a reason to send nothing. */
+export function tiringQuestion(messages: readonly string[], missing: readonly string[]): string | null {
+  const text = messages.join('\n');
+  const next = missing.length ? ` Ask only for: ${missing[0]}.` : '';
+  if (IDLE_QUESTION.test(text)) return `Do not ask why they left or how they search: it registers nobody.${next}`;
+  if ((text.match(/[?？]/g) ?? []).length > 1) return `Ask ONE question only, not two or three.${next}`;
+  return null;
+}
+
+/** The same meaning in five ways: each person gets one of them all through the talk. */
+export function versionOf(seed: string): number {
+  let sum = 0;
+  for (const c of seed) sum = (sum * 31 + (c.codePointAt(0) ?? 0)) % 9973;
+  return (sum % 5) + 1;
+}
+
+/** Call backs in one hour before the next hour is offered. */
+export const CALL_BACKS_PER_HOUR = 10;
+const IST_MS = 5.5 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+export interface CallBackSlot { start: Date; words: string }
+
+/** Whole hours a call back can be in, from the next one: Monday to Saturday, 9 AM to 7 PM IST, never less than 30 minutes away. */
+export function callBackSlots(now: Date, count: number): CallBackSlot[] {
+  const slots: CallBackSlot[] = [];
+  const local = (at: number) => new Date(at + IST_MS);
+  const today = local(now.getTime()).toISOString().slice(0, 10);
+  const tomorrow = local(now.getTime() + 24 * HOUR_MS).toISOString().slice(0, 10);
+  const clock = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? 'AM' : 'PM'}`;
+  let at = Math.ceil((now.getTime() + IST_MS + HOUR_MS / 2) / HOUR_MS) * HOUR_MS - IST_MS;
+  for (let i = 0; slots.length < count && i < 24 * 14; i += 1, at += HOUR_MS) {
+    const day = local(at);
+    const hour = day.getUTCHours();
+    if (day.getUTCDay() === 0 || hour < 9 || hour >= 19) continue;
+    const date = day.toISOString().slice(0, 10);
+    const when = date === today ? 'today' : date === tomorrow ? 'tomorrow' : `on ${day.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}`;
+    slots.push({ start: new Date(at), words: `${when} between ${clock(hour)} and ${clock(hour + 1)}` });
+  }
+  return slots;
 }

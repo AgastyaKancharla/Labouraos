@@ -1,5 +1,5 @@
 import {
-  BIG_MODEL, SMALL_MODEL, amountsIn, ageToConfirm, birthDateLooksWrong, callBackWasOffered, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, termsWereTold, wantsUsAgain,
+  BIG_MODEL, SMALL_MODEL, amountsIn, ageToConfirm, birthDateLooksWrong, callBackSlots, callBackWasOffered, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, saysNotInterested, termsWereTold, tiringQuestion, versionOf, wantsUsAgain,
 } from './sales-bot.rules';
 import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
 import { SalesPrices, linkMessage, salesPlaybook } from './sales-bot-prompt';
@@ -136,6 +136,34 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
   it('knows when the call back was already offered, in her languages', () => {
     for (const m of ['I will arrange a call back.', 'ಕಾಲ್ ಬ್ಯಾಕ್ ವ್ಯವಸ್ಥೆ ಮಾಡ್ತೀನಿ', 'call-back maadistini', 'मैं कॉल बैक करवा दूँगी']) expect(callBackWasOffered(['hi', m])).toBe(true);
     expect(callBackWasOffered(['Our team will call you.', 'Shall I send the link?'])).toBe(false);
+  });
+
+  it('"not interested" is not yet a stop; idle and double questions are written again', () => {
+    for (const m of ['Not interested', 'I am not interested sir', "No, I'm not interested", 'ಆಸಕ್ತಿ ಇಲ್ಲ', 'interest illa bro']) expect(saysNotInterested(m)).toBe(true);
+    for (const m of ['stop', 'I am interested', 'not interested in night shift', 'no']) expect(saysNotInterested(m)).toBe(false);
+    expect(tiringQuestion(['Why did you leave that job?'], ['full name'])).toContain('full name');
+    expect(tiringQuestion(['ಈಗ ನೀವು ಹೇಗೆ ಹುಡುಕುತ್ತಿದ್ದೀರಿ?'], [])).not.toBeNull();
+    expect(tiringQuestion(['Which work? Which area?'], [])).not.toBeNull();
+    expect(tiringQuestion(['Good. Your full name and date of birth?'], ['full name'])).toBeNull();
+  });
+
+  it('call back hours: at 3 PM it is 4 to 5; evenings, Sundays and the last half hour move on', () => {
+    const ist = (text: string) => new Date(`${text}+05:30`);
+    const first = (text: string) => callBackSlots(ist(text), 1)[0];
+    expect(first('2026-12-30T15:00:00')).toEqual({ start: ist('2026-12-30T16:00:00'), words: 'today between 4 PM and 5 PM' });
+    expect(first('2026-12-30T15:40:00').words).toBe('today between 5 PM and 6 PM');
+    expect(first('2026-12-30T11:10:00').words).toBe('today between 12 PM and 1 PM');
+    expect(first('2026-12-30T17:20:00').words).toBe('today between 6 PM and 7 PM');
+    expect(first('2026-12-30T18:00:00').words).toBe('tomorrow between 9 AM and 10 AM');
+    expect(first('2026-12-30T02:00:00').words).toBe('today between 9 AM and 10 AM');
+    expect(first('2027-01-02T20:00:00').words).toBe('on Monday between 9 AM and 10 AM');
+    expect(callBackSlots(ist('2026-12-30T17:20:00'), 3).map((s) => s.words)).toEqual(['today between 6 PM and 7 PM', 'tomorrow between 9 AM and 10 AM', 'tomorrow between 10 AM and 11 AM']);
+  });
+
+  it('each person has one of five versions, always the same one', () => {
+    const seen = new Set(Array.from({ length: 200 }, (_, i) => versionOf(`chat-${i}`)));
+    expect([...seen].sort()).toEqual([1, 2, 3, 4, 5]);
+    expect(versionOf('a')).toBe(versionOf('a'));
   });
 
   it('keeps only sensible details and a usable reply', () => {

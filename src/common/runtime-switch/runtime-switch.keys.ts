@@ -279,6 +279,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
+    key: 'sales_bot_cv',
+    label: 'Inyora reads CVs',
+    description: 'Works only while the WhatsApp sales bot is on. On: when a new person sends a CV (PDF, Word or photo) before registering, the file is sent to the AI company (Anthropic) to be read: name, work, years, area and date of birth. She then asks only for what is missing. What a person types always wins over the CV. Any other file or photo they send at that stage is looked at too, but nothing of it is kept. Off: no file goes to the AI company, and she asks them to type.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'sales_bot_photos',
     label: 'Inyora reads payment photos',
     description: 'Works only while the WhatsApp sales bot is on. On: when a person whose payment is waiting sends a photo on WhatsApp, the photo is sent to the AI company (Anthropic) to be read: amount, UPI number, names, date. The photo then stands in "Payments to check" for you, and the person gets one message that we are checking with our bank. A photo never marks anyone paid: only money in the bank does. An ID card, a bank card or any other photo is sent to be looked at too, but nothing on it is kept. Off: no photo goes to the AI company, and a photo after a payment link goes to your team.',

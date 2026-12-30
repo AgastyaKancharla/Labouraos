@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BusyGate } from '../../common/busy-gate';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
+import { CV_INSTRUCTIONS, CV_SCHEMA, CvReading, readCvAnswer, readableCv } from './sales-bot-cv.rules';
 import { PHOTO_INSTRUCTIONS, PHOTO_SCHEMA, PhotoReading, readPhotoAnswer, readablePhoto } from './sales-bot-photos.rules';
 import { REPLY_SCHEMA } from './sales-bot-prompt';
 import { REVIEW_SCHEMA } from './sales-bot-review.rules';
@@ -125,6 +126,24 @@ export class SalesBotBrainService {
     });
     const reading = answer === null ? null : readPhotoAnswer(answer, now);
     return reading ? { reading } : { reading: null, why: 'failed' };
+  }
+
+  /** One file from a chat, read as a CV (owner, 30 Dec 2026, switch sales_bot_cv). Null: no CV, or it could not be read. Nothing of it is logged. */
+  async readCv(chatId: string | null, file: { data: Buffer }): Promise<CvReading | null> {
+    const key = this.key();
+    const cv = readableCv(file);
+    if (!key || !cv || !pickModel({ careful: false, spentMicros: await this.spentMicros(), limits: spendLimits() })) return null;
+    const content = cv.kind === 'text'
+      ? { type: 'text', text: `THE FILE\n${cv.text}` }
+      : { type: cv.kind === 'pdf' ? 'document' : 'image', source: { type: 'base64', media_type: cv.mediaType, data: cv.data } };
+    const answer = await this.call(key, chatId, {
+      model: SMALL_MODEL,
+      max_tokens: MAX_TOKENS,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: CV_SCHEMA } },
+      system: [{ type: 'text', text: CV_INSTRUCTIONS }],
+      messages: [{ role: 'user', content: [content, { type: 'text', text: 'Read this file.' }] }],
+    });
+    return answer === null ? null : readCvAnswer(answer);
   }
 
   /** Is there money for looking back? Never the last $5: people who write now come first. */
