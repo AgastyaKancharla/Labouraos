@@ -154,6 +154,14 @@ export class WhatsAppInboxController {
     return this.inbox.close(actorOf(req), id, body?.outcome, body?.note, { reasons: body?.reasons, reason: body?.reason, followUpAt: body?.followUpAt, month: body?.month });
   }
 
+  /** "We contacted them": reached by a call or in person, so the chat no longer waits. Nothing is sent. */
+  @Post('conversations/:id/contacted')
+  @HttpCode(200)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  contacted(@Req() req: AuthRequest, @Param('id') id: string) {
+    return this.inbox.contacted(actorOf(req), id);
+  }
+
   @Post('conversations/:id/link')
   @HttpCode(200)
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')

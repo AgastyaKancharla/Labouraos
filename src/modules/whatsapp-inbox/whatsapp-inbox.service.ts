@@ -2093,6 +2093,38 @@ export class WhatsAppInboxService {
   }
 
   /**
+   * "We contacted them" (owner, 30 Dec 2026): the team reached the person another way (a call, at the office), so the chat no longer
+   * waits. Nothing is sent, the chat stays open and an unread message stays unread; when they write again it waits again.
+   */
+  async contacted(actor: InboxActor, id: string): Promise<{ contacted: true }> {
+    const conversation = await this.load(actor, id);
+    await this.assertCanAct(actor, conversation);
+    const now = this.clock.now();
+    // Pressed twice, or answered by a colleague a moment ago: nothing changes and nothing is written.
+    const { count } = await this.prisma.whatsAppConversation.updateMany({
+      where: { id: conversation.id, waitingSince: { not: null } },
+      data: { waitingSince: null, waitCountedAt: null, waitingWorkSeconds: 0, teamLeadAlertedAt: null, managerAlertedAt: null, escalatedAt: null, urgentAt: null },
+    });
+    if (!count) return { contacted: true };
+    await this.notifications.clear(
+      { kind: WAITING_NOTIFICATION_KIND, subjectType: CONVERSATION_SUBJECT, subjectId: conversation.id },
+      { byStaffId: actor.id, reason: 'contacted' },
+      now,
+    );
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'whatsapp.conversation_contacted',
+      entityType: 'whatsapp_conversation',
+      entityCode: conversation.id,
+      before: { waitingSince: conversation.waitingSince?.toISOString() ?? null },
+      after: { waitingSince: null },
+      changedFields: ['waitingSince'],
+    });
+    this.publishUpdate(conversation.assignedStaffId, conversation.id);
+    return { contacted: true };
+  }
+
+  /**
    * Chat labels (owner, 18 Dec 2026): put a label on (on: true) or take it off (on: false). Same people as a
    * reply (load + assertCanAct), on an open or a closed chat. A change that changes nothing writes nothing.
    * Audited with the labels before and after; the assigned agent's screens (and the actor's) refresh live.

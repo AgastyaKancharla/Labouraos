@@ -10,6 +10,7 @@ import type { Period } from '../../../lib/period';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { CountsLine } from '../_kit/CountsLine';
 import { SearchField, SelectFilter } from '../_kit/kit';
+import { ContactedButton, LastCallLine } from './Contacted';
 import { fill, fmt, PEOPLE_LINES, usePeople, type InyoraPersonRow, type InyoraPlace, type PeopleLine, type StoppedKey } from './data';
 import { whyText } from './Overview';
 
@@ -80,11 +81,15 @@ function Person({ p }: { p: InyoraPersonRow }) {
       {p.stoppedAt && <div>{fill(w.stoppedAt, { what: (inyoraTab.stopped[p.stoppedAt] ?? p.stoppedAt).toLowerCase() })}</div>}
       {p.place === 'with_team' && <div>{whyText(p.handoverReason)}</div>}
       {p.waitingForTeam && <div className="iny-waits">{w.waitsForTeam}</div>}
+      <LastCallLine p={p} />
       <div className="iny-person__foot">
         <span className="ceo-sub">{p.lastAt ? fill(w.last, { when: formatDateTimeIST(p.lastAt) }) : ''}</span>
-        <ButtonLink to={`${to('CA18-WhatsApp')}?c=${p.conversationId}`} aria-label={`${inyoraEn.open}: ${name}`}>
-          {inyoraEn.open}
-        </ButtonLink>
+        <div className="iny-rows__do">
+          {p.waitingForTeam && <ContactedButton p={p} />}
+          <ButtonLink to={`${to('CA18-WhatsApp')}?c=${p.conversationId}`} aria-label={`${inyoraEn.open}: ${name}`}>
+            {inyoraEn.open}
+          </ButtonLink>
+        </div>
       </div>
     </li>
   );

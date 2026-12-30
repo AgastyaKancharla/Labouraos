@@ -12,6 +12,12 @@ export type InyoraPlace = 'paid' | 'free_done' | 'link_open' | 'talking' | 'quie
 export const STOPPED_KEYS = ['first', 'side', 'name', 'work', 'experience', 'area', 'salary', 'date_of_birth', 'business_details', 'charges'] as const;
 export type StoppedKey = (typeof STOPPED_KEYS)[number];
 
+/** A call with them since the chat waits for us. answered = one of those calls was answered, not only the last one. */
+export interface LastCall {
+  at: Date;
+  answered: boolean;
+}
+
 export interface InyoraPerson {
   conversationId: string;
   name: string | null;
@@ -32,8 +38,10 @@ export interface InyoraPerson {
   /** Only for people in place 'quiet'. */
   stoppedAt: StoppedKey | null;
   handoverReason: string | null;
-  /** She handed the chat over and it still waits for our reply. */
+  /** She handed the chat over and it still waits for us (waitsForTeam). */
   waitingForTeam: boolean;
+  /** The last call with them since the chat waits, if any: so nobody calls the same person twice. */
+  lastCall?: LastCall | null;
   /** Since when the chat waits for us: only to put the longest wait first, never in an answer. */
   waitingSince: Date | null;
 }
@@ -88,6 +96,18 @@ export function filterInyora(people: InyoraPerson[], line?: PeopleLine): InyoraP
 export function countInyora(people: InyoraPerson[]) {
   const lines = Object.fromEntries(INYORA_LINES.map((line) => [line, filterInyora(people, line).length])) as Record<InyoraLine, number>;
   return { talkedTo: people.length, lines, receivedPaise: people.reduce((sum, p) => sum + p.paidPaise, 0) };
+}
+
+/**
+ * Does a chat she handed over still wait for our team (owner, 30 Dec 2026: "I have called some people but still no option to mention that
+ * we contacted them")? An answered call since they began to wait counts as contacted. Not for "the payment is done": a call does not
+ * check the money, so that one goes when the bank confirmed the payment after their last message. An answer in the chat, a saved
+ * outcome and the button "We contacted them" stop the wait itself (waitingSince).
+ */
+export function waitsForTeam(c: { status: string; waitingSince: Date | null; handoverReason: string | null; lastInboundAt: Date | null; paidAt: Date | null; call: LastCall | null }): boolean {
+  if (c.status !== 'handed_over' || c.waitingSince === null) return false;
+  if (c.handoverReason === 'says_paid') return !(c.paidAt && (c.lastInboundAt === null || c.lastInboundAt <= c.paidAt));
+  return !c.call?.answered;
 }
 
 /** No answer to the bot for this long: they went quiet. */

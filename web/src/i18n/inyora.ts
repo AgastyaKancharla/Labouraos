@@ -137,7 +137,12 @@ export const inyoraTab = {
     waitingSince: 'Last message {when}',
     more: 'See all {n}',
     none: 'Nobody is waiting for your team.',
-    counts: 'People who began with Inyora in the last 90 days, whatever days you pick at the top. A person leaves this list when your team answers in the chat.',
+    counts: 'People who began with Inyora in the last 90 days, whatever days you pick at the top. A person leaves this list when your team answers in the chat, when they answer a call made from this software, or when you press "We contacted them". Someone who says they paid stays until the payment is confirmed or you press the button. If they write again, they come back.',
+    contacted: 'We contacted them',
+    contactedDone: '{name} is off this list. They come back if they write again.',
+    contactedError: 'Could not save. Try again.',
+    calledAnswered: 'Called {when}, answered',
+    calledNoAnswer: 'Called {when}, no answer',
   },
   why: {
     asked_for_person: 'Asked to talk to a person',
