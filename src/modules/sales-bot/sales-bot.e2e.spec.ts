@@ -295,6 +295,22 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect((await chatRow(nithin)).salesBotChat?.status).toBe('active');
   });
 
+  it('"call me": first she offers to register here; if they still want it the team gets it; "I will do it here" brings her back', async () => {
+    const phone = newPhone();
+    await says(phone, 'office work', line('Which area do you stay in?', { details: { work: 'office work' } }));
+    await giveToAgent(phone);
+    const before = asked.length;
+    const offer = line("You can register right here in this chat, it's easy. If you still want to talk to someone I'll arrange a call back, it may take some time as our agents are busy with many calls. Shall we do it here?");
+    await says(phone, 'please call me', line('Our team will take it from here.', { action: 'handover', handoverReason: 'asked_for_person' }), offer);
+    expect(asked.length - before).toBe(2);
+    expect((await ours(phone)).pop()).toBe(offer.messages[0]);
+    expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+    await says(phone, 'no, I want to talk', line('Okay, the call back is arranged. It may take some time because of many calls.', { action: 'handover', handoverReason: 'asked_for_person' }));
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'asked_for_person' });
+    await says(phone, 'ok I will register here only', line('Good, let us do it here. What is your full name?'));
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', handoverReason: null });
+  });
+
   it('"beda" to the link and then "beku": she goes on; after a real stop a new message of theirs is answered, "ok" is not', async () => {
     const phone = newPhone();
     await says(phone, 'office work', line('Shall I send the link?', { details: RAVI }));

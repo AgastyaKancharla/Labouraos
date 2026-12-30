@@ -34,7 +34,7 @@ import { SalesBotReviewService } from './sales-bot-review.service';
 import { FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
-  ageToConfirm, birthDateLooksWrong, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf, wantsUsAgain,
+  ageToConfirm, birthDateLooksWrong, callBackWasOffered, isTestPhone, isUnderAge, maxPeople, missingForLink, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysStop, spendLimits, termsWereTold, tradeOf, wantsUsAgain,
 } from './sales-bot.rules';
 
 type LinkKind = 'registration' | 'payment' | 'agreement' | 'hire_payment';
@@ -181,10 +181,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   /** They said no, or were refused for their age, and now they write a real message themselves: they are answered again (owner's live chats, 29 Dec 2026). */
   private async openedAgain(conversation: WhatsAppConversation, words: string, now: Date): Promise<SalesBotChat | null> {
     const ended = await this.prisma.salesBotChat.findUnique({ where: { conversationId: conversation.id } });
-    if (!ended || !wantsUsAgain(words ?? '', ended.status)) return null;
+    if (!ended || !wantsUsAgain(words ?? '', ended.status, ended.handoverReason)) return null;
     if (!(await this.brain.mayAnswer()) || !(await this.stillOurs(ended, conversation, now))) return null;
-    const claimed = await this.prisma.salesBotChat.updateMany({ where: { id: ended.id, status: ended.status }, data: { status: 'active', endedAt: null, failures: 0 } });
-    return claimed.count ? { ...ended, status: 'active', endedAt: null, failures: 0 } : null;
+    const claimed = await this.prisma.salesBotChat.updateMany({ where: { id: ended.id, status: ended.status }, data: { status: 'active', endedAt: null, handoverReason: null, failures: 0 } });
+    return claimed.count ? { ...ended, status: 'active', endedAt: null, handoverReason: null, failures: 0 } : null;
   }
 
   /** The bot's row for this chat when it may answer it, made on the first message; null when the chat is not the bot's. */
@@ -588,6 +588,9 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       });
       if (wrong) return wrong;
       if (quietTurn) return reply.action === 'none' ? null : 'action must be "none" for this message.';
+      if (reply.action === 'handover' && reply.handoverReason === 'asked_for_person' && !callBackWasOffered(turns.filter((t) => t.from !== 'person').map((t) => t.text))) {
+        return 'They asked for a call for the first time: do not pass them on yet. Say they can register right here in the chat with you, it is easy; if they still want to talk to someone you will arrange a call back, which can take some time because our agents are busy with many calls. Use the words "call back". Ask which they want, and set action to "none".';
+      }
       if (as !== 'business') {
         // Nobody is turned away on a number that may be years of work, a joining date or a slip: the full date of birth comes first.
         if (reply.action === 'under_age' && !isUnderAge(details, prices.adultMinimumAge, now)) return `Do not refuse them yet: a number or date in the chat can be years of work, a joining date or a slip. Ask only for their full date of birth (day, month and year), and set action to "none".`;

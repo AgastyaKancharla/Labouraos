@@ -408,10 +408,17 @@ export function readPractice(body: unknown): { turns: { from: 'person' | 'us'; t
   };
 }
 
+/** We offered the call back already (in any of her languages): only then a call request goes to the team (owner, 30 Dec 2026). */
+export function callBackWasOffered(ours: readonly string[]): boolean {
+  return ours.some((text) => /call\s*-?back|ಕಾಲ್\s*ಬ್ಯಾಕ್|कॉल\s*बैक|కాల్\s*బ్యాక్|கால்\s*பேக்/i.test(text));
+}
+
 /** They write again after a stop or an age refusal: worth answering, unless it is only "ok", "thanks" or another stop. */
-export function wantsUsAgain(message: string, endedAs: string): boolean {
+export function wantsUsAgain(message: string, endedAs: string, reason: string | null = null): boolean {
   const t = message.trim().toLowerCase().replace(/[.!,\s]+$/g, '');
   if (!t || saysStop(t)) return false;
+  // Waiting for the call back, and now they want to do it here after all.
+  if (endedAs === 'handed_over') return reason === 'asked_for_person' && /regist|\blink\b|here|chat|illi|illē|ಇಲ್ಲೇ|ಇಲ್ಲಿ|ರಿಜಿಸ್ಟ|ಲಿಂಕ್|ಚಾಟ್|यहीं|यहां|लिंक|रजिस्ट|yahi/i.test(t);
   if (endedAs === 'under_age') return /\d|age|experience|born|birth|joining|ವಯಸ್ಸು|ಅನುಭವ|ವರ್ಷ|उम्र|साल/.test(t);
   return endedAs === 'stopped' && !/^(ok|okay|k|sari|ಸರಿ|thanks|thank you|thank u|tq|ಧನ್ಯವಾದ|ಥ್ಯಾಂಕ್ಸ್|ठीक है|bye|👍|🙏)( sir| madam)?$/.test(t);
 }
