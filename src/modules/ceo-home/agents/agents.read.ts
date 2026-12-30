@@ -102,7 +102,16 @@ export async function agentFacts(prisma: PrismaService, range: AgentsRange, sinc
   ]);
 
   const rings = await prisma.agentRing.findMany({ where: { staffId: { in: ids }, rangAt: inRange }, orderBy: { rangAt: 'asc' }, select: { staffId: true, rangAt: true, outcome: true } });
+  // Owner, 30 Dec 2026: only an Active agent takes calls, so a ring in a meeting or on a break is not a call she missed.
+  const away = rings.length
+    ? await prisma.attendanceSegment.findMany({
+        where: { staffId: { in: ids }, status: { notIn: ['available', 'on_call'] }, startedAt: { lt: range.to }, OR: [{ endedAt: null }, { endedAt: { gt: range.from } }] },
+        select: { staffId: true, startedAt: true, endedAt: true },
+      })
+    : [];
+  const wasAway = (staffId: string, at: Date) => away.some((a) => a.staffId === staffId && a.startedAt <= at && (a.endedAt === null || a.endedAt > at));
   for (const r of rings) {
+    if (r.outcome !== 'answered' && wasAway(r.staffId, r.rangAt)) continue;
     const item = { code: null, name: null, last4: null, at: r.rangAt.toISOString() };
     add(r.staffId, 'rang', item);
     if (r.outcome === 'missed' || r.outcome === 'rejected') add(r.staffId, 'ring_missed', item);

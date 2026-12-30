@@ -136,6 +136,8 @@ describe('CEO Home sections 2, 3, 7 and 8', () => {
     for (const [i, outcome] of ['answered', 'missed', 'unknown'].entries()) {
       await prisma.agentRing.create({ data: { staffId: a.id, providerCallId: `h_${tag}_ring_${i}`, rangAt: at('11:00'), outcome } });
     }
+    // Owner, 30 Dec 2026: a ring while she was at lunch is no ring to her and no call she missed.
+    await prisma.agentRing.create({ data: { staffId: a.id, providerCallId: `h_${tag}_ring_lunch`, rangAt: at('15:00'), outcome: 'missed' } });
     // Block 3 and 4: the seeker above, one business; the Rs 99 and Rs 400 of one person count once.
     const shop = await business({ leadCreatedByStaffId: a.id });
     for (const [type, amount, subject] of [['activation', 9900, { jobSeekerId: reached.id }], ['activation_balance', 40000, { jobSeekerId: reached.id }], ['first_hire_fee', 49900, { businessId: shop.id }]] as const) {
