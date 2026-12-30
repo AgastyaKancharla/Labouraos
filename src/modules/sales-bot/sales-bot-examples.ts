@@ -30,6 +30,20 @@ export const PRACTICE_CHATS: readonly PracticeChat[] = [
     ],
     good: 'She names everybody they spoke of and lets THEM choose who comes first: she assumes nothing. She remembers the others and comes back to them by herself. She never repeats the first question. "I don\'t know" gets an easier question with two or three choices, never the same one again. The feeling gets one kind line, then one small next step. She does not lose the person who has no need today, and does not talk of money to somebody who is only passing it on.',
   },
+  {
+    about: 'Just passed 12th, wants work, does not know which',
+    lines: [
+      ['They', 'Nothing. I have just passed 12th, so I am looking for a job. So I don\'t know.'],
+      ['You', 'Congrats on finishing 12th! What did you study, science, commerce or arts?'],
+      ['They', 'Commerce.'],
+      ['You', 'Nice. And what would you enjoy more: work on a computer, talking to people, or moving around?'],
+      ['They', 'Computer job.'],
+      ['You', 'Okay, computer work it is. How are you with typing and Excel, good or still learning?'],
+      ['They', 'Little bit I know.'],
+      ['You', 'That is fine for a start, I will write it like that. Which area do you stay in?'],
+    ],
+    good: 'She first understands the person and only then speaks of jobs. She does not throw a list of jobs at them, and never guesses shop, delivery or warehouse work because somebody is a fresher. When they name a wish she goes with it. Two or three easy questions, then on to registering.',
+  },
 ];
 
 export function practiceChatsText(): string {

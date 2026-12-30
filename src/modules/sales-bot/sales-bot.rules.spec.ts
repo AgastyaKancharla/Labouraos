@@ -149,7 +149,7 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
         expect(words.length).toBeLessThanOrEqual(200);
         expect(words).not.toMatch(/https?:|\d{10}/);
       }
-      for (const words of mine.slice(2)) expect(tiringQuestion([words], [])).toBeNull();
+      for (const words of mine.filter((w) => !w.startsWith('Namaskara') && !w.startsWith('Oh, okay'))) expect(tiringQuestion([words], [])).toBeNull();
     }
   });
 
