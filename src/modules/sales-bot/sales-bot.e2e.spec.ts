@@ -456,6 +456,25 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect((await chatRow(young)).salesBotChat?.status).toBe('under_age');
   });
 
+  it('pays at registration: a draft that says "free today" never goes out', async () => {
+    const phone = newPhone();
+    await says(phone, 'driver job, charges?', line('Registering is free for you today, nothing is paid now.', { details: RAVI }), line(TERMS, { details: RAVI }));
+    expect(asked[1].system[1].text).toContain('Registering is NOT free for this person');
+    expect((await ours(phone)).join(' ')).not.toMatch(/free/i);
+  });
+
+  it('a chat that got a link and is not tied to its record is tied by its number', async () => {
+    const phone = newPhone();
+    await says(phone, 'driver job, charges?', line(TERMS, { details: RAVI }));
+    await giveToAgent(phone);
+    await says(phone, 'ok send', line('Coming now.', { action: 'send_link', details: RAVI }));
+    const row = await chatRow(phone);
+    expect(row.subjectType).toBe('job_seeker');
+    await prisma.whatsAppConversation.update({ where: { id: row.id }, data: { subjectType: null, subjectId: null } });
+    await bot.sweep(clock.at);
+    expect((await chatRow(phone)).subjectId).toBe(row.subjectId);
+  });
+
   it('the profile could not be made: she does not say it was', async () => {
     const phone = newPhone();
     await says(phone, 'I am Ravi, driver, 4 years, Jayanagar, 18000, 15 Aug 1997', line('Perfect, Ravi, your profile is created. Shall I tell you how to make it active?', { details: RAVI }));

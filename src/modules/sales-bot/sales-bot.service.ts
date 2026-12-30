@@ -37,7 +37,7 @@ import { SALES_BOT_CV_SWITCH } from './sales-bot-cv.rules';
 import { CALL_BACK_TEXT, DETAILS_READY_TEXT, QUIET_AFTER_MONEY_NOTE, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
-  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, correctedDetails, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain,
+  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, correctedDetails, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysFreeToday, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain,
 } from './sales-bot.rules';
 
 type LinkKind = 'registration' | 'payment' | 'agreement' | 'hire_payment';
@@ -267,6 +267,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   async sweep(now: Date): Promise<Record<string, number>> {
     if (!(await this.switches.isOn(SALES_BOT_SWITCH))) return { answered: 0, followUps: 0, paid: 0 };
+    await this.tieOld().catch((error) => this.logger.error(`Chats were not tied to their records: ${(error as Error).name}`));
     await this.welcomePaid(now).catch((error) => this.logger.error(`Welcomes after payment were not sent: ${(error as Error).name}`));
     const paid = await this.finishPaid(now);
     const answered = await this.runDue(now);
@@ -685,6 +686,9 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         ownPhone: OFFICE_PHONE_TEXT,
       });
       if (wrong) return wrong;
+      if (as !== 'business' && group === 'at_registration' && saysFreeToday(reply.messages.join('\n'))) {
+        return `Registering is NOT free for this person: ₹${rupeesOf(prices.firstPaymentPaise)} is paid now. Never say "free" or "nothing is paid now".`;
+      }
       if (quietTurn) return reply.action === 'none' ? null : 'action must be "none" for this message.';
       if (input.whyNot && reply.action !== 'none') return 'They said "not interested" for the first time: do not end the talk. Ask ONE kind question about the reason, and set action to "none".';
       if (reply.action === 'handover' && reply.handoverReason === 'asked_for_person' && !callBackWasOffered(turns.filter((t) => t.from !== 'person').map((t) => t.text))) {
@@ -946,7 +950,29 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       salaryPeriod: d.salaryPeriod ?? 'monthly',
       ...(d.shift ? { shiftPreference: d.shift } : {}),
     };
-    return (await this.jobSeekers.create(form as CreateJobSeekerDto, agentId)).id;
+    const { id } = await this.jobSeekers.create(form as CreateJobSeekerDto, agentId);
+    await this.tie(conversation.id, 'job_seeker', id);
+    return id;
+  }
+
+  /**
+   * The chat belongs to the new record at once. (With the number check off nothing else ties them until a person opens the chat:
+   * on 30 Dec 2026 half of the people with a link were not tied, so she could not see that they had opened it or paid.)
+   */
+  private async tie(conversationId: string, subjectType: 'job_seeker' | 'business', subjectId: string): Promise<void> {
+    await this.prisma.whatsAppConversation.updateMany({ where: { id: conversationId, subjectId: null }, data: { subjectType, subjectId } });
+  }
+
+  /** People who got a link before that was done: tied to the record with the same number. */
+  private async tieOld(): Promise<void> {
+    const loose = await this.prisma.salesBotChat.findMany({ where: { linkSentAt: { not: null }, conversation: { subjectId: null } }, take: 200, select: { side: true, conversation: { select: { id: true, phone: true } } } });
+    for (const { side, conversation } of loose) {
+      const where = { phone: conversation.phone };
+      const record = side === 'business'
+        ? await this.prisma.business.findFirst({ where, select: { id: true }, orderBy: { createdAt: 'desc' } })
+        : await this.prisma.jobSeeker.findFirst({ where, select: { id: true } });
+      if (record) await this.tie(conversation.id, side === 'business' ? 'business' : 'job_seeker', record.id);
+    }
   }
 
   private async registerBusiness(conversation: WhatsAppConversation, d: SalesDetails, agentId: string): Promise<string> {
@@ -960,7 +986,9 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       heardFrom: conversation.adSourceId ? 'ad' : 'whatsapp',
       staffNeeded: [tradeOf(d.work ?? '', await this.tradeNames())],
     };
-    return (await this.businesses.create(form, agentId)).id;
+    const { id } = await this.businesses.create(form, agentId);
+    await this.tie(conversation.id, 'business', id);
+    return id;
   }
 
   // ------------------------------------------------------------------ handing over and ending

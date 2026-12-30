@@ -475,6 +475,20 @@ export function correctedDetails(record: SalesDetails, saved: SalesDetails, now:
   return out;
 }
 
+/**
+ * "Registering is free today, nothing is paid now", to somebody who pays at registration. On 30 Dec 2026 she said it to about twenty
+ * people and took it back a minute later. "It is not free" and "earlier we registered people for free" are fine.
+ */
+export function saysFreeToday(text: string): boolean {
+  const free = /\bfree\b|\bfre\b|ಉಚಿತ|ಫ್ರೀ|मुफ़?्त|फ्री|नि:शुल्क/i;
+  const about = /regist|join|link|list|profile|today|\bnow\b|charge|ರಿಜಿಸ್ಟ|ನೋಂದಣಿ|ಲಿಂಕ್|ಇವತ್ತು|ಈಗ|रजिस्|लिंक|आज|अभी/i;
+  const notFree = /\b(not|isn'?t|never|wrong|tappu|alla)\b[^.?!\n]{0,40}\bfree\b|\bfree\b[^.?!\n]{0,20}\b(alla|nahi)\b|\bfree\b[^.?!\n]{0,40}\b(tappu|wrong)\b|(ಉಚಿತ|ಫ್ರೀ)[^.?!\n]{0,12}(ಅಲ್ಲ|ತಪ್ಪು)|(मुफ़?्त|फ्री)[^.?!\n]{0,12}नहीं/i;
+  const before = /\b(earlier|before|used to|registered|modalu|munche|pehle)\b|ಮೊದಲು|ಮುಂಚೆ|पहले/i;
+  const other = /\b(replacement|call|toll|visit|reply)s?\b/i;
+  const nothingNow = /\bnothing (is |has |needs? )?(to be |to )?(paid|pay)\b[^.?!\n]{0,20}\b(now|today)\b|\b(no|any) (money|payment)\b[^.?!\n]{0,15}\b(now|today)\b|ಈಗ (ಯಾವ |ಏನೂ )?(ಹಣ|ದುಡ್ಡು)[^.?!\n]{0,14}(ಬೇಡ|ಬೇಕಾಗಿಲ್ಲ|ಕಟ್ಟಬೇಕಾಗಿಲ್ಲ)|अभी (कोई |कुछ )?(पैसा|पैसे)[^.?!\n]{0,12}नहीं/i;
+  return sentences(text).some((one) => nothingNow.test(one) || (free.test(one) && about.test(one) && !notFree.test(one) && !before.test(one) && !other.test(one)));
+}
+
 /** Our words already said that there is a charge. */
 export function saysCharge(ours: string): boolean {
   return /\b(charges?|fees?)\b|₹|ಚಾರ್ಜ್|ಫೀ|चार्ज|फीस/i.test(ours);
