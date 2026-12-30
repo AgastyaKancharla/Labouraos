@@ -440,7 +440,9 @@ export function tiringQuestion(messages: readonly string[], missing: readonly st
   const text = messages.join('\n');
   const next = missing.length ? ` Ask only for: ${missing[0]}.` : '';
   if (IDLE_QUESTION.test(text)) return `Do not ask why they left or how they search: it registers nobody.${next}`;
-  if ((text.match(/[?？]/g) ?? []).length > 1) return `Ask ONE question only, not two or three.${next}`;
+  // "Which business is it? A shop, a hotel, a factory?" is one question with its choices.
+  const asked = text.replace(/\?\s+(an?|like|or)\s[^?.!\n]{1,60}\?/gi, '?');
+  if ((asked.match(/[?？]/g) ?? []).length > 1) return `Ask ONE question only, not two or three.${next}`;
   return null;
 }
 
