@@ -4,7 +4,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import { formatDayMonthIST, formatTimeIST, hhmmTo12h, hoursTextTo12h } from '../../../lib/format/date';
 import { VACANCY_EXTRAS, WEEKLY_OFF } from '../../call-agent/_registration/options';
 import { FIT_TAG, byFit, distanceLine, jobName, payLine, personPay } from './fit';
-import { Hints, useDeskRole } from './parts';
+import { BusinessName, Hints, useDeskRole } from './parts';
 import type { Badge } from './fit';
 import type { PersonFit, PersonFacts, VacancyWork } from './types';
 
@@ -47,7 +47,7 @@ export function FitLines({ fits, travelKm, label = 'Jobs that fit' }: { fits: Pe
         const pay = payLine(f, showPay);
         return (
           <li key={f.vacancyId}>
-            <span><b>{f.business.name}</b>{jobName(f) ? ` · ${jobName(f)}` : ''}{f.area ? ` · ${f.area}` : ''} <span className={`md-pill md-${FIT_TAG[f.label].tone}`}>{FIT_TAG[f.label].text}</span></span>
+            <span><b><BusinessName business={f.business} /></b>{jobName(f) ? ` · ${jobName(f)}` : ''}{f.area ? ` · ${f.area}` : ''} <span className={`md-pill md-${FIT_TAG[f.label].tone}`}>{FIT_TAG[f.label].text}</span></span>
             <span><span className={`md-t-${d.tone}`}>{d.text}</span> · <span className={`md-t-${pay.tone}`}>{pay.text}</span></span>
           </li>
         );

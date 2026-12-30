@@ -11,7 +11,7 @@ import { formatDayMonthIST, formatTimeIST } from '../../../lib/format/date';
 import { ResultDialog } from '../../call-agent/CA20-Matchmaker/ResultDialog';
 import type { WaitingResultRow } from '../../call-agent/CA20-Matchmaker/api';
 import { useInterviews } from './api';
-import { MatchCallButton, ProfileLink, SendFee, useDeskRole, useRecordLinks } from './parts';
+import { BusinessName, MatchCallButton, ProfileLink, SendFee, useDeskRole, useRecordLinks } from './parts';
 import { INTERVIEW_TABS, type InterviewRow, type InterviewTab, type NoShowRow } from './types';
 
 const TAB_LABEL: Record<InterviewTab, string> = { today: 'Today', upcoming: 'Upcoming', waiting: 'Waiting for went / result', selected: 'Selected · pay and join', noshows: 'No-shows' };
@@ -116,7 +116,7 @@ function Row({ r, tab }: { r: InterviewRow; tab: InterviewTab }) {
         </div>
       </div>
       <div>
-        {r.vacancy.trade} · {r.business.name}
+        {r.vacancy.trade} · <BusinessName business={r.business} />
         <div className="sub">{r.interviewType === 'phone' ? 'Phone' : 'In person'} · {when(r.startsAt)}</div>
       </div>
       <div className="sub">

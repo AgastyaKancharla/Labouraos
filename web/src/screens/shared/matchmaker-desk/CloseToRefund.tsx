@@ -5,7 +5,7 @@ import { formatDayMonthIST } from '../../../lib/format/date';
 import { useCloseToRefund } from './api';
 import { matchesText, type Filters } from './filters';
 import { FindBox } from './FindBox';
-import { Chat, MatchCallButton, ProfileLink, useRecordLinks } from './parts';
+import { BusinessName, Chat, MatchCallButton, ProfileLink, useRecordLinks } from './parts';
 
 const left = (n: number) => (n === 1 ? '1 day left' : `${n} days left`);
 
@@ -29,7 +29,7 @@ export function CloseToRefundTab({ filters, onBusiness }: { filters: Filters; on
         {businesses.length === 0 && <p className="sub">None.</p>}
         {businesses.map((b) => (
           <article key={b.id} className="md-card" aria-label={b.name}>
-            <div className="md-head"><b>{b.name}</b><span className={`md-pill md-${b.daysLeft <= 7 ? 'r' : 'a'}`}>{left(b.daysLeft)}</span></div>
+            <div className="md-head"><b><BusinessName business={b} /></b><span className={`md-pill md-${b.daysLeft <= 7 ? 'r' : 'a'}`}>{left(b.daysLeft)}</span></div>
             <p className="sub">{b.code} · paid {formatDayMonthIST(b.paidAt)} · {b.work.length ? b.work.map((w) => `${w.trade} ×${w.headcount}${w.confirmed ? '' : ' (not confirmed)'}`).join(', ') : 'no open vacancy'}</p>
             <div className="md-actions">
               {b.openVacancies > 0 ? (

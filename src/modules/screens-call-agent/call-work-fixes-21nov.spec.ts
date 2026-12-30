@@ -308,7 +308,7 @@ describe('21 Nov fixes: call work and leads', () => {
     expect(await openBells([lead1.id, manager.id])).toEqual([]);
   });
 
-  it('owner, 20 Dec 2026: after shift hours a missed call waits in the pile, even with agents still logged in (forgot to log out); one handed out and not called back goes back at shift end; a Take stays', async () => {
+  it('owner, 20 Dec 2026: after shift hours a missed call waits in the pile, even with agents still logged in (forgot to log out); one handed out and not called back goes back at shift end, one the agent took too (owner, 30 Dec 2026)', async () => {
     await onlyOurMissedCalls();
     const assigner = app.get(MissedCallAssigner);
     // 15:00 IST, inside the company shift (09:30–18:30): handed out in turn.
@@ -323,9 +323,9 @@ describe('21 Nov fixes: call work and leads', () => {
     const late = await missedCall(`+91${digits(95)}`, 5);
     await assigner.sweep(night);
     expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: late.id } })).toMatchObject({ status: 'pending', assignedToStaffId: null });
-    // Not called back by the end of the shift: back to the pile. One the agent took himself stays with him.
+    // Not called back by the end of the shift: back to the pile, also one the agent took himself (owner, 30 Dec 2026).
     expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: given.id } })).toMatchObject({ status: 'pending', assignedToStaffId: null, assignmentReason: null });
-    expect((await prisma.callbackTask.findUniqueOrThrow({ where: { id: taken.id } })).assignedToStaffId).not.toBeNull();
+    expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: taken.id } })).toMatchObject({ status: 'pending', assignedToStaffId: null });
     expect(await prisma.auditLog.count({ where: { action: 'missed_call.back_to_waiting', actorId: 'system' } })).toBeGreaterThan(0);
     // Everybody logged out: still nothing handed out.
     await prisma.attendanceDay.updateMany({ where: { staffId: { in: [agentA.id, agentB.id, agentD.id] } }, data: { logoutAt: NOW } });

@@ -63,6 +63,7 @@ import { keepLiveEventShape, listLiveEventShapes } from '../telephony/live-event
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
 import { controlTeleCmiTransfer, isTransferCallId, isTransferTarget, startTeleCmiTransfer, type TransferAnswer } from '../telephony/telecmi-transfer';
 import { statusForQueue } from './work-queue-presence';
+import { TeleCmiStatusKeeper } from './telecmi-status-keeper.service';
 import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
@@ -119,6 +120,8 @@ export class CallService {
     @Optional() private readonly contactOutcomes?: ContactOutcomeService,
     // 25 Dec 2026: the chat of a person an agent talked to follows that agent; optional only for specs built by hand.
     @Optional() private readonly live?: LiveEventsService,
+    // 30 Dec 2026: only an Active agent is rung; optional only for specs built by hand.
+    @Optional() private readonly statusKeeper?: TeleCmiStatusKeeper,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -292,6 +295,8 @@ export class CallService {
    */
   private async onTeleCmiRinging(report: Extract<TeleCmiReport, { kind: 'ringing' }>) {
     let rang = false;
+    // A new call, nobody rung yet: whoever is not Active is held on `break` now. Never waited for, never throws.
+    if (report.leg === 'caller') void this.statusKeeper?.holdEveryoneNotActive();
     try {
       const nowMs = this.clock.now().getTime();
       for (const [key, entry] of this.ringingCallers) if (nowMs - entry.at > TELECMI_RING_MEMORY_MS) this.ringingCallers.delete(key);
@@ -1528,7 +1533,8 @@ export class CallService {
 
   /**
    * The agent's TeleCMI status from his own console (17 Dec 2026): `online` makes calls to the company number ring his
-   * browser phone, `break` and `offline` stop them. Only his own TeleCMI user; a field agent or a setup without the
+   * browser phone, `break` and `offline` stop them. `online` is refused (sent as `break`) while his saved attendance status
+   * is not Active (30 Dec 2026, TeleCmiStatusKeeper). Only his own TeleCMI user; a field agent or a setup without the
    * browser phone has nothing to change.
    */
   async browserPhoneStatus(actor: { id: string; role: string }, status: unknown): Promise<{ ok: boolean }> {
@@ -1541,7 +1547,8 @@ export class CallService {
     if (!agentId) return { ok: false };
     // Work queues (21 Dec 2026): a person whose queue takes no calls is held as `break`, whatever his screen asks
     // (only with WORK_QUEUE_TELECMI_ENFORCE=true; see work-queue.ts).
-    return { ok: await setTeleCmiUserStatus(agentId, statusForQueue(status, actor.role, caller.workQueue)) };
+    const wanted = statusForQueue(status, actor.role, caller.workQueue);
+    return { ok: this.statusKeeper ? await this.statusKeeper.say(actor.id, agentId, wanted) : await setTeleCmiUserStatus(agentId, wanted) };
   }
 
   /** The signed-in person's own TeleCMI user, for a hand-over on his own call. */
