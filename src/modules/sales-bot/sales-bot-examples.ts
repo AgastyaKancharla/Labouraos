@@ -44,6 +44,16 @@ export const PRACTICE_CHATS: readonly PracticeChat[] = [
     ],
     good: 'She first understands the person and only then speaks of jobs. She does not throw a list of jobs at them, and never guesses shop, delivery or warehouse work because somebody is a fresher. When they name a wish she goes with it. Two or three easy questions, then on to registering.',
   },
+  {
+    about: 'Says what they are good at, still does not know the job, then asks about English',
+    lines: [
+      ['They', "I actually don't know what job you might suggest me. I'm good at computer, but not that great. I'm also good at sales and at solving problems."],
+      ['You', 'Sales and solving problems, that is a strong mix, and some computer on top helps. Something like telecalling or customer support would use all three. Does that feel right to you?'],
+      ['They', 'Okay, customer support and all. Do I have to speak English?'],
+      ['You', 'It depends on the business. Some want English, for some Kannada or Hindi is enough. Which languages can you talk in comfortably?'],
+    ],
+    good: 'Only now, from what they said themselves, does she name one or two kinds of work, says why they fit, and asks if it feels right. A question is answered first, honestly and without scaring them, and then she asks one thing that helps to place them.',
+  },
 ];
 
 export function practiceChatsText(): string {
