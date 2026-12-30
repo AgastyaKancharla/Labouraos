@@ -23,12 +23,12 @@ on:
         required: true
         default: main
       setup:
-        description: "test = pretend setup (codes on screen). live = real people. Live also needs the sentence below."
+        description: "Leave it on live: this server serves real people and refuses test. Live also needs the sentence below."
         type: choice
         options:
-          - test
           - live
-        default: test
+          - test
+        default: live
       live_confirmation:
         description: "Only for setup = live: type GO LIVE (capital letters) to confirm. Otherwise leave empty."
         required: false
