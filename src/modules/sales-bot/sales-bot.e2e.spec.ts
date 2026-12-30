@@ -13,6 +13,7 @@ import { PaymentService } from '../payment/payment.service';
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
 import { SalesBotService } from './sales-bot.service';
 import { BIG_MODEL, SMALL_MODEL } from './sales-bot.rules';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const APP_SECRET = 'whatsapp_app_secret_for_sales_bot_tests_32';
 /** Wednesday 3 March 2027, 11:00 IST. */
@@ -92,6 +93,11 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   const line = (text: string, more: Partial<Draft> = {}): Draft => ({ messages: [text], side: 'job_seeker', action: 'none', handoverReason: 'unsure', needsCare: false, vacancyCode: '', details: {}, summary: 'pretend', ...more });
 
   beforeAll(async () => {
+    // The old form bot is off since 30 Dec 2026 (switch old_form_bot, default off): its flow stays tested until it is removed.
+    const isOn = RuntimeSwitchService.prototype.isOn;
+    jest.spyOn(RuntimeSwitchService.prototype, 'isOn').mockImplementation(function (this: RuntimeSwitchService, key: string) {
+      return key === 'old_form_bot' ? Promise.resolve(true) : isOn.call(this, key);
+    });
     env({ WHATSAPP_APP_SECRET: APP_SECRET, WHATSAPP_VERIFY_TOKEN: 'v', ANTHROPIC_API_KEY: 'pretend-key', NO_CODE_PROOF: 'on', SALES_BOT_MAX_PEOPLE: '1000' });
     global.fetch = (async (url: unknown, init?: { body?: string }) => {
       if (!String(url).includes('api.anthropic.com')) return realFetch(url as string, init as RequestInit);

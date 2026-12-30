@@ -97,6 +97,15 @@ export class WhatsAppBotService {
       if (conversation.botStep && !conversation.botDoneAt) await this.stop(conversation.id, now);
       return false;
     }
+    // Owner, 30 Dec 2026: the old form bot is off (switch old_form_bot). Nothing is asked or promised; a form in the middle ends,
+    // and "call me" still marks the chat. True: no "we will call you" off-shift reply goes in its place either.
+    if (!conversation.botDoneAt && !(await this.switches.isOn('old_form_bot'))) {
+      if (conversation.botStep) await this.stop(conversation.id, now);
+      if (message.kind === 'text' && !conversation.urgentAt && asksForCall(message.body)) {
+        await this.prisma.whatsAppConversation.updateMany({ where: { id: conversation.id, urgentAt: null }, data: { urgentAt: now } });
+      }
+      return true;
+    }
     if (conversation.botDoneAt) {
       // After the bot's own end, "call me" still marks the chat (no message: the agent takes it from here).
       if (message.kind === 'text' && !conversation.urgentAt && (conversation.botStep === 'done' || conversation.botStep === 'under_age') && asksForCall(message.body)) {
@@ -218,6 +227,7 @@ export class WhatsAppBotService {
    * chat it asks only for the items still missing.
    */
   async sweepNudges(now: Date): Promise<{ nudged: number; quietHours?: true }> {
+    if (!(await this.switches.isOn('old_form_bot'))) return { nudged: 0 };
     if (inQuietHours(now)) return { nudged: 0, quietHours: true };
     const quietSince = new Date(now.getTime() - BOT_NUDGE_AFTER_MS);
     const windowFrom = new Date(now.getTime() - FREE_WINDOW_MS + NUDGE_WINDOW_MARGIN_MS);

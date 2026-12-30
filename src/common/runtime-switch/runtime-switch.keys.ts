@@ -126,6 +126,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
+    key: 'old_form_bot',
+    label: 'Old form bot (before Inyora)',
+    description: 'Owner, 30 Dec 2026: turned off, to be removed later. Off: the old question list ("send these in one message", "our team will call you") goes to nobody, also when Inyora is off; the chat simply waits for the agent. On: a new person gets the old list again when Inyora does not answer them.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'bot_one_message',
     label: 'WhatsApp bot asks everything in one message',
     description: 'On: a new person gets all the questions in one WhatsApp message (fewer messages to pay for). Off: the old way, one question at a time. Chats already started carry on the way they began.',
