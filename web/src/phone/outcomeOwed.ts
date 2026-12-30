@@ -21,14 +21,16 @@ interface Snapshot {
   /** The gate is mounted and switched on (so a 409 is answered by the gate, not by opening the old call's page). */
   active: boolean;
   intent: CallIntent | null;
+  /** An answered call whose outcome box was asked for on this page (never a navigation). */
+  box: string | null;
 }
 
-let snap: Snapshot = { owed: false, active: false, intent: null };
+let snap: Snapshot = { owed: false, active: false, intent: null, box: null };
 const listeners = new Set<() => void>();
 
 function set(next: Partial<Snapshot>) {
   const merged = { ...snap, ...next };
-  if (merged.owed === snap.owed && merged.active === snap.active && merged.intent === snap.intent) return;
+  if (merged.owed === snap.owed && merged.active === snap.active && merged.intent === snap.intent && merged.box === snap.box) return;
   snap = merged;
   listeners.forEach((l) => l());
 }
@@ -38,8 +40,10 @@ export const outcomeGateStore = {
   setOwed: (owed: boolean) => set({ owed }),
   setActive: (active: boolean) => set({ active, ...(active ? {} : { owed: false }) }),
   rememberIntent: (intent: CallIntent | null) => set({ intent }),
+  openBox: (callRecordId: string) => set({ box: callRecordId }),
+  closeBox: () => set({ box: null }),
   reset: () => {
-    snap = { owed: false, active: false, intent: null };
+    snap = { owed: false, active: false, intent: null, box: null };
     listeners.forEach((l) => l());
   },
 };

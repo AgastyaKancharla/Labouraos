@@ -6,6 +6,7 @@ import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
@@ -68,10 +69,10 @@ export default function LoginCodes() {
         onPeriodChange={setPeriod}
       />
       <StatGrid>
-        <StatTile label="Waiting for a code" value={pending.data?.length ?? a?.summary.waiting ?? '—'} tone="gold" loading={pending.isPending} />
-        <StatTile label="Codes given today" value={a?.summary.codesToday ?? '—'} tone="royal" loading={access.isPending} />
-        <StatTile label="Accounts locked" value={a?.summary.locked ?? '—'} tone="red" loading={access.isPending} />
-        <StatTile label={t('access.state.notSignedIn')} value={a?.summary.invitesPending ?? '—'} tone="orange" loading={access.isPending} />
+        <StatTile counts={OTHER_COUNTS.lcWaiting} label="Waiting for a code" value={pending.data?.length ?? a?.summary.waiting ?? '—'} tone="gold" loading={pending.isPending} />
+        <StatTile counts={OTHER_COUNTS.lcToday} label="Codes given today" value={a?.summary.codesToday ?? '—'} tone="royal" loading={access.isPending} />
+        <StatTile counts={OTHER_COUNTS.lcLocked} label="Accounts locked" value={a?.summary.locked ?? '—'} tone="red" loading={access.isPending} />
+        <StatTile counts={OTHER_COUNTS.lcInvites} label={t('access.state.notSignedIn')} value={a?.summary.invitesPending ?? '—'} tone="orange" loading={access.isPending} />
       </StatGrid>
       <PendingResetCards />
       {pending.error ? (

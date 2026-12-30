@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -114,10 +115,10 @@ export default function TeamLeave() {
       <TopBar back={{ to: to('C-Team-Attendance'), label: 'Attendance' }} title="Leave & corrections" subtitle="Requests, decisions and balances across the company." />
       <AttendanceTabs />
       <StatGrid>
-        <StatTile label="Waiting for a decision" value={rows ? pending.length : '—'} tone="gold" loading={requests.isPending} />
-        <StatTile label="Waiting with you" value={rows ? pending.filter((r) => r.canDecide).length : '—'} tone="orange" loading={requests.isPending} />
-        <StatTile label="Approved (30 days)" value={rows ? rows.filter((r) => r.status === 'approved').length : '—'} tone="good" loading={requests.isPending} />
-        <StatTile label="Refused (30 days)" value={rows ? rows.filter((r) => r.status === 'rejected').length : '—'} tone="red" loading={requests.isPending} />
+        <StatTile counts={OTHER_COUNTS.lvWaiting} label="Waiting for a decision" value={rows ? pending.length : '—'} tone="gold" loading={requests.isPending} />
+        <StatTile counts={OTHER_COUNTS.lvWithYou} label="Waiting with you" value={rows ? pending.filter((r) => r.canDecide).length : '—'} tone="orange" loading={requests.isPending} />
+        <StatTile counts={OTHER_COUNTS.lvApproved} label="Approved (30 days)" value={rows ? rows.filter((r) => r.status === 'approved').length : '—'} tone="good" loading={requests.isPending} />
+        <StatTile counts={OTHER_COUNTS.lvRefused} label="Refused (30 days)" value={rows ? rows.filter((r) => r.status === 'rejected').length : '—'} tone="red" loading={requests.isPending} />
       </StatGrid>
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable columns={columns} rows={rows} rowKey={(r) => `${r.kind}-${r.id}`} caption="Leave and corrections" loading={requests.isPending} error={requests.error} onRetry={() => void requests.refetch()} download="leave-and-corrections" emptyTitle="No leave or correction requests in the last 30 days." />

@@ -10,6 +10,7 @@ import { enrolledLogin } from '../../test-support/enrolled-login-spec';
 import { completeJobSeekerRegistration } from '../../test-support/job-seeker-registration';
 import { JobSeekerService } from './job-seeker.service';
 import { giveVerifiedId } from '../../test-support/verified-id';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => {
   let app: INestApplication;
@@ -42,6 +43,8 @@ describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => 
     return requestId;
   };
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -49,6 +52,8 @@ describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => 
 
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
 
     prisma = app.get<PrismaService>(PrismaService);
     otpService = app.get<OtpService>(OtpService);
@@ -159,6 +164,7 @@ describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => 
   });
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (cleanJobSeekerIds.length > 0) {
       await prisma.jobSeekerHit.deleteMany({
         where: { jobSeekerId: { in: cleanJobSeekerIds } },
@@ -481,8 +487,11 @@ describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => 
     });
 
     describe('Explicit Reason vs Role Matrix Tests', () => {
+      // Counted, not random: every candidate in a run gets its own phone.
+      let matrixCandidates = 0;
       const createActiveCandidateWithQualifyingAttempts = async (suffix: string) => {
-        const phone = `91${(timestamp + Math.floor(Math.random() * 100000)).toString().slice(-8)}`;
+        matrixCandidates += 1;
+        const phone = `91${(timestamp + matrixCandidates).toString().slice(-8)}`;
         const seeker = await prisma.jobSeeker.create({
           data: {
             code: `JS-MTRX-${suffix}-${Date.now().toString().slice(-5)}`,

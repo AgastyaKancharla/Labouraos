@@ -62,6 +62,9 @@ function setup(overrides: Record<string, unknown> = {}) {
   return { service, prisma: withTx, audit, business, messaging, notifications, flags };
 }
 
+// These tests are for the earlier rules (the business is checked). The rule with no check: no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 describe('D6 business suspension (CEO only, 30–90 days or permanent)', () => {
   it('only the CEO suspends; a Manager or Team Lead is refused', async () => {
     const { service } = setup();
@@ -95,10 +98,10 @@ describe('D6 business suspension (CEO only, 30–90 days or permanent)', () => {
 
   it('while suspended: no candidates, no bookings (business-candidate-access); it ends by itself on the date', () => {
     const verified = { verificationStatus: 'verified', firstHirePlan: null, suspendedAt: NOW, suspendedUntil: new Date(NOW.getTime() + 30 * DAY) };
-    const access = businessCandidateAccess(verified, new Date(NOW.getTime() + DAY));
+    const access = businessCandidateAccess({ agreements: [], ...verified }, new Date(NOW.getTime() + DAY));
     expect(access).toEqual({ allowed: false, reason: 'suspended' });
     expect(businessAccessMessage(access, 'x')).toBe(BUSINESS_SUSPENDED_MESSAGE);
-    expect(businessCandidateAccess(verified, new Date(NOW.getTime() + 31 * DAY)).allowed).toBe(true);
+    expect(businessCandidateAccess({ agreements: [], ...verified }, new Date(NOW.getTime() + 31 * DAY)).allowed).toBe(true);
     expect(isBusinessSuspended({ suspendedAt: NOW, suspendedUntil: null }, new Date(NOW.getTime() + 400 * DAY))).toBe(true);
     expect(isBusinessSuspended({ suspendedAt: null, suspendedUntil: null })).toBe(false);
   });

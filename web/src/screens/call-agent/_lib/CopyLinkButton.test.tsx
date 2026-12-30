@@ -1,12 +1,12 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import type { SeekerProfile } from './api';
 import { CopyLinkButton } from './CopyLinkButton';
 import { TermsUpdateBox } from './TermsUpdateBox';
 
-// 23 Dec 2026: a Copy link button sits beside every Send-link button. A copy sends nothing and says "Copied", never "sent".
+// A Copy link button sits beside every Send-link button (owner, 28 Dec 2026). A copy sends nothing and says "Copied", never "sent".
 describe('Copy link beside Send (23 Dec 2026)', () => {
   it('the generic button posts to the copy route, shows Copied and the link, sends nothing', async () => {
     const user = userEvent.setup();
@@ -37,5 +37,22 @@ describe('Copy link beside Send (23 Dec 2026)', () => {
     renderScreen(<TermsUpdateBox profile={profile} />, { portal: 'call-agent', path: '/call-agent/people/JS-00011' });
     expect(screen.getByRole('button', { name: 'Send terms link' })).toBeInTheDocument();
     expect(screen.getByTestId('terms-copy-link')).toBeInTheDocument();
+  });
+});
+
+describe('Copy says "Copied" only when it was (28 Dec 2026)', () => {
+  it('puts the text on the clipboard; if the browser refuses, says so and shows the text', async () => {
+    const user = userEvent.setup();
+    mockApi({ 'POST /x/copy': { text: 'Open https://x/l' } });
+    signInAs('call_agent');
+    const write = vi.spyOn(navigator.clipboard, 'writeText');
+    renderScreen(<CopyLinkButton quiet copyPath="/x/copy" testId="q" />, { portal: 'call-agent', path: '/call-agent' });
+    await user.click(screen.getByTestId('q'));
+    await waitFor(() => expect(screen.getByTestId('q')).toHaveTextContent('Copied'));
+    expect(write).toHaveBeenCalledWith('Open https://x/l');
+    write.mockRejectedValue(new Error('refused'));
+    await user.click(screen.getByTestId('q'));
+    await waitFor(() => expect(screen.getByTestId('q')).toHaveTextContent('Not copied'));
+    expect(screen.getByText('Open https://x/l')).toBeInTheDocument();
   });
 });

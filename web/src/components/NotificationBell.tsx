@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n/I18nProvider';
 import type { DoneReason, NotificationItem } from '../portals/notifications';
 import { UiIcon } from './Icon';
+import { useDismiss } from '../lib/useDismiss';
 
 /** Three or more of the same kind in a tab fold into one row ("and 4 more like it"). */
 export const GROUP_AT = 3;
@@ -60,24 +61,10 @@ export function NotificationBell({
   const cleared = items.filter((i) => i.state === 'cleared');
   const [tab, setTab] = useState<Tab>('todo');
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        button.current?.focus();
-      }
-    };
-    const onClick = (e: MouseEvent) => {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onClick);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onClick);
-    };
-  }, [open]);
+  useDismiss(open, (reason) => {
+    setOpen(false);
+    if (reason === 'escape') button.current?.focus();
+  }, wrap);
 
   const shown = tab === 'todo' ? todo : info;
 

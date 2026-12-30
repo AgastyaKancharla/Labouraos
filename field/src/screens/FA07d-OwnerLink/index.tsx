@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBusinessCheckRequired } from '../../api/serverFeatures';
 import { StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -96,6 +97,7 @@ export default function OwnerLinkScreen() {
 
 function OwnerLink({ agreement: a, page: b, journey, businessId, linkFailed }: { agreement: AgreementStatus; page: BusinessPage; journey: BusinessJourney | null; businessId: string; linkFailed: boolean }) {
   const { t } = useI18n();
+  const checkRequired = useBusinessCheckRequired();
   const { redesign, legal } = useEndpoints();
   const sr = useSellingRoutes();
   const queue = useOfflineQueue();
@@ -219,7 +221,7 @@ function OwnerLink({ agreement: a, page: b, journey, businessId, linkFailed }: {
       ) : null}
 
       {signed && !canShow ? (
-        <Banner tone="info" message={t(HIDDEN_KEYS[b.status.candidatesHiddenReason ?? 'agreement_not_signed'] ?? 'biz.hidden.not_verified')} testID="ol-hidden" />
+        <Banner tone="info" message={t(!checkRequired && b.status.candidatesHiddenReason === 'not_verified' ? 'biz.hidden.not_shown' : HIDDEN_KEYS[b.status.candidatesHiddenReason ?? 'agreement_not_signed'] ?? 'biz.hidden.not_verified')} testID="ol-hidden" />
       ) : null}
       {canShow && open.length === 0 && signed ? <Banner tone="info" message={t('ol.noOpenVacancy')} testID="ol-no-open" /> : null}
       {canShow

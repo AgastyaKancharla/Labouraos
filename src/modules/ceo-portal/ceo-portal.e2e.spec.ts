@@ -139,6 +139,25 @@ describe('CEO portal endpoints', () => {
     }
   }, 120000);
 
+  it('Revenue by week and Joined by week: six real weeks, Monday to Sunday, the last one running (27 Dec 2026)', async () => {
+    const res = await request(server()).get('/ceo/command-center/insights').set('Authorization', `Bearer ${tokens.ceo}`);
+    expect(res.status).toBe(200);
+    for (const key of ['revenueByWeek', 'joinedByWeek'] as const) {
+      const weeks = res.body[key] as Array<{ week: string; weekEnd: string; running: boolean }>;
+      expect(weeks).toHaveLength(6);
+      for (const w of weeks) {
+        expect(new Date(`${w.week}T00:00:00Z`).getUTCDay()).toBe(1); // a Monday
+        expect(new Date(`${w.weekEnd}T00:00:00Z`).getUTCDay()).toBe(0); // a Sunday
+        expect(new Date(`${w.weekEnd}T00:00:00Z`).getTime() - new Date(`${w.week}T00:00:00Z`).getTime()).toBe(6 * 24 * 3600 * 1000);
+      }
+      weeks.slice(1).forEach((w, i) => expect(new Date(`${w.week}T00:00:00Z`).getTime() - new Date(`${weeks[i].week}T00:00:00Z`).getTime()).toBe(7 * 24 * 3600 * 1000));
+      expect(weeks.map((w) => w.running)).toEqual([false, false, false, false, false, true]);
+    }
+    // the old fields are still there for older screens: `week` and the number
+    expect(res.body.revenueByWeek[0]).toHaveProperty('netPaise');
+    expect(res.body.joinedByWeek[0]).toHaveProperty('count');
+  }, 60000);
+
   it('refuses Managers, Finance, Team Leads and agents', async () => {
     for (const role of ['manager', 'finance', 'team_lead', 'call_agent']) {
       for (const path of ['/ceo/command-center/money', '/ceo/job-seekers', '/ceo/refunds', '/ceo/payments/in']) {

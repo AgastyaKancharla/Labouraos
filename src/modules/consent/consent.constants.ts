@@ -38,5 +38,8 @@ export type ConsentMethod = (typeof CONSENT_METHODS)[number];
  * government ID is verified. Until then your registration is paused."
  * (GUARANTEE_START_NOTICE). Consents given under an older notice stay valid
  * until the person accepts 1.3 (re-consent).
+ * 1.4 (26 Dec 2026): the same six purposes in short words. Nobody on 1.3 is asked again.
  */
-export const DEFAULT_NOTICE_VERSION = '1.3';
+export const DEFAULT_NOTICE_VERSION = '1.4';
+/** Notices whose consents count exactly like the current one: the words changed, what is asked did not. */
+export const STILL_GOOD_NOTICE_VERSIONS: readonly string[] = [DEFAULT_NOTICE_VERSION, '1.3'];

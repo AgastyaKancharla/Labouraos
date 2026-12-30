@@ -5,6 +5,7 @@ import { Card } from '../../../components/Card';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { MONEY_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -130,10 +131,10 @@ export default function RefundApprovals() {
         subtitle="Refunds above Finance's limit or outside the rules, with the evidence and the software's check. Approve, reject with a reason, or open the record."
       />
       <StatGrid>
-        <StatTile label={`Waiting for you · ${s ? formatINR(s.waitingPaise) : ''}`} value={s?.waitingCount ?? '—'} tone="orange" loading={loading} />
-        <StatTile label={`Business · ${s ? formatINR(s.businessPaise) : ''}`} value={s?.businessCount ?? '—'} tone="royal" loading={loading} />
-        <StatTile label={`Job seeker · ${s ? formatINR(s.jobSeekerPaise) : ''}`} value={s?.jobSeekerCount ?? '—'} tone="cyan" loading={loading} />
-        <StatTile label="Finance paying within its limits" value={s ? formatINR(s.financeWithinLimitsPaise) : '—'} tone="good" loading={loading} to={to('C-Payments-Out')} />
+        <StatTile label={`Waiting for you · ${s ? formatINR(s.waitingPaise) : ''}`} value={s?.waitingCount ?? '—'} tone="orange" loading={loading} counts={MONEY_COUNTS.refWaiting} />
+        <StatTile label={`Business · ${s ? formatINR(s.businessPaise) : ''}`} value={s?.businessCount ?? '—'} tone="royal" loading={loading} counts={MONEY_COUNTS.refBusiness} />
+        <StatTile label={`Job seeker · ${s ? formatINR(s.jobSeekerPaise) : ''}`} value={s?.jobSeekerCount ?? '—'} tone="cyan" loading={loading} counts={MONEY_COUNTS.refJobSeeker} />
+        <StatTile label="Finance paying within its limits" value={s ? formatINR(s.financeWithinLimitsPaise) : '—'} tone="good" loading={loading} to={to('C-Payments-Out')} counts={MONEY_COUNTS.refFinanceWithin} />
       </StatGrid>
       {loading ? (
         <div className="two-col">

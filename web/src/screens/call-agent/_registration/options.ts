@@ -208,6 +208,10 @@ export const VACANCY_EXTRAS: readonly Choice[] = [
   { value: 'uniform', label: 'reg.extra.uniform' },
   { value: 'pf_esi', label: 'reg.extra.pf_esi' },
   { value: 'incentives', label: 'reg.extra.incentives' },
+  { value: 'health_insurance', label: 'reg.extra.health_insurance' },
+  { value: 'yearly_bonus', label: 'reg.extra.yearly_bonus' },
+  { value: 'paid_leave', label: 'reg.extra.paid_leave' },
+  { value: 'salary_advance', label: 'reg.extra.salary_advance' },
 ];
 
 export const OTHER_TRADE = '__other__';

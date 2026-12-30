@@ -11,8 +11,6 @@
 
 const norm = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-IN');
 
-/** Software work has no catalogue trade: the first of these that is on the list is the one name for the group. */
-const IT_GROUP = ['Software engineer', 'Support engineer', 'IT Field', 'IT job'];
 
 /** Other name (lower case) -> listed trades it means, first listed one wins. */
 const SAME_WORK: ReadonlyMap<string, readonly string[]> = new Map(
@@ -28,8 +26,27 @@ const SAME_WORK: ReadonlyMap<string, readonly string[]> = new Map(
       [['Forum mall ticket counter'], ['Cashier / billing']],
       [['Manufacturing'], ['Machine operator']],
       [['Nurshing home helper', 'Nursing home helper'], ['Ward boy / aaya (GDA)']],
-      [['Associate manager HR and admin', 'Assoiciate manager HR and admin', 'HR manager'], ['HR']],
-      [IT_GROUP, IT_GROUP],
+      [['HR', 'Associate manager HR and admin', 'Assoiciate manager HR and admin', 'HR manager'], ['HR executive']],
+      [['IT Field', 'IT job', 'Backend', 'Training developer'], ['Software engineer']],
+      [['Support engineer', 'Tecnical support engineer', 'Technical support engineer', 'Application support', 'System adim', 'System admin'], ['IT support engineer']],
+      [['Automation testing', 'Softtware testing', 'Software testing'], ['Software tester']],
+      [['Busiess analyst', 'Business analyst'], ['Data analyst']],
+      // Other spellings staff typed before these trades were on the list (26 Dec 2026).
+      [['Civil Engineerrig', 'Civil engineering'], ['Civil / site engineer']],
+      [['Site Supervisor / In-charge', 'Site supervisor / incharge'], ['Site supervisor']],
+      [['Sefty officer'], ['Safety officer']],
+      [['Field electrical engineering'], ['Electrical engineer']],
+      [['Incoming quality controller', 'ITA quality officer'], ['Quality checker']],
+      [['Digital marketing', 'Marketing'], ['Digital marketing executive']],
+      [['Lecturer or teacher'], ['School teacher']],
+      [['Lady security'], ['Security guard']],
+      [['Warden'], ['Hostel warden']],
+      [['Valuet', 'Valet'], ['Valet parking driver']],
+      [['Promotor'], ['Promoter']],
+      [['Salesmanger', 'Manager business development'], ['Sales manager']],
+      [['Customer care support', 'Crm roles', 'It field non voice'], ['Customer support']],
+      [['Guest reealationship', 'Hospital(patient coordinator)'], ['Receptionist / front office']],
+      [['Driving'], ['Driver']],
     ] as Array<[string[], string[]]>
   ).flatMap(([aliases, targets]) => aliases.map((alias) => [norm(alias), targets] as const)),
 );
@@ -59,7 +76,20 @@ export function makeTradeResolver(trades: readonly TradeRow[]): TradeResolver {
       others.set(key, (others.get(key) ?? new Set<string>()).add(t.name));
     }
   }
+  // The same few names are asked for thousands of times in one list (load test, 28 Dec 2026): each is worked out once.
+  const resolved = new Map<string, string>();
   const resolve = (name: string): string => {
+    let found = resolved.get(name);
+    if (found === undefined) resolved.set(name, (found = resolveOnce(name)));
+    return found;
+  };
+  const keys = new Map<string, string>();
+  const key = (name: string): string => {
+    let found = keys.get(name);
+    if (found === undefined) keys.set(name, (found = norm(resolve(name))));
+    return found;
+  };
+  const resolveOnce = (name: string): string => {
     const key = norm(name);
     for (const target of SAME_WORK.get(key) ?? []) {
       const row = listed.get(norm(target));
@@ -72,7 +102,6 @@ export function makeTradeResolver(trades: readonly TradeRow[]): TradeResolver {
     if (meant && meant.size === 1) return [...meant][0];
     return own?.name ?? name;
   };
-  const key = (name: string) => norm(resolve(name));
   const namesFor = (name: string) => {
     const wanted = key(name);
     const candidates = [norm(name), wanted, ...listed.keys(), ...others.keys(), ...SAME_WORK.keys()];
@@ -166,7 +195,19 @@ group(['Carpenter', 'Aluminium / glass fitter'], workQuestion);
 group(['Machine operator', 'Welder'], workQuestion);
 
 group(['Beautician', 'Hair stylist / barber', 'Spa therapist'], workQuestion);
-group(['Security guard', 'Warden'], workQuestion);
+group(['Security guard', 'Hostel warden', 'Bouncer'], workQuestion);
+oneWay('Security guard', 'Security supervisor', 'Have you led guards before?', { years: 2 });
+
+group(['Video editor', 'Graphic designer', 'Social media / content creator'], workQuestion);
+group(['Social media / content creator', 'Content writer', 'Digital marketing executive'], workQuestion);
+group(['Preschool / daycare teacher', 'School teacher', 'Tutor / home tuition'], workQuestion);
+group(['Site supervisor', 'Civil / site engineer'], workQuestion);
+oneWay('Mason', 'Site supervisor', 'Have you run a site before?', { years: 3 });
+oneWay('Machine operator', 'Factory / shift supervisor', 'Have you run a shift before?', { years: 2 });
+group(['Quality checker', 'Machine operator'], workQuestion);
+group(['Field collection executive', 'Field sales executive'], workQuestion);
+group(['Valet parking driver', 'Driver'], workQuestion);
+group(['Promoter', 'Retail staff'], workQuestion);
 
 group(['Lab technician', 'Phlebotomist (blood collection)'], workQuestion);
 oneWay('Pharmacist', 'Pharmacy helper', 'Will you work as a pharmacy helper?');

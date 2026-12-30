@@ -19,6 +19,7 @@
     "clear:test-data": "sh scripts/clear-test-data.sh",
     "reset:to-ceo": "sh scripts/reset-to-ceo-only.sh",
     "whatsapp:sheet": "ts-node src/scripts/whatsapp-sheet.ts",
+    "whatsapp:status": "ts-node src/scripts/whatsapp-status.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
@@ -42,11 +43,11 @@
     "seed": "ts-node prisma/seed.ts"
   },
   "dependencies": {
-    "@nestjs/common": "11.2.7",
-    "@nestjs/core": "11.2.7",
+    "@nestjs/common": "11.2.15",
+    "@nestjs/core": "11.2.15",
     "@nestjs/jwt": "11.0.2",
     "@nestjs/passport": "11.0.5",
-    "@nestjs/platform-express": "11.2.7",
+    "@nestjs/platform-express": "11.2.15",
     "@nestjs/throttler": "^6.7.1",
     "@prisma/client": "6.19.3",
     "bcrypt": "6.0.0",
@@ -57,6 +58,7 @@
     "otplib": "^12.0.1",
     "passport": "0.7.0",
     "passport-jwt": "4.0.1",
+    "pdfjs-dist": "6.4.299",
     "qrcode-generator": "2.0.4",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
@@ -64,7 +66,7 @@
   "devDependencies": {
     "@nestjs/cli": "11.0.16",
     "@nestjs/schematics": "11.0.5",
-    "@nestjs/testing": "11.2.7",
+    "@nestjs/testing": "11.2.15",
     "@types/bcrypt": "6.0.0",
     "@types/express": "5.0.0",
     "@types/ioredis": "^4.28.10",

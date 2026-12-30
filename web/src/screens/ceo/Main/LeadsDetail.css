@@ -21,3 +21,6 @@
 .ld-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .ld-list li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line, #dde3ea); padding: 4px 0; }
 .ld-section h4 { margin: 0; font-size: 0.95rem; }
+
+/* The Leads tile on Home (27 Dec 2026) has its own file: LeadsTile.css. The Could-not-close tile still sits in this wrapper. */
+.ceo-tile-with-split { display: grid; gap: 8px; align-content: start; }

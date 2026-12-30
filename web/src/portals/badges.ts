@@ -56,6 +56,8 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
     sessionStore.get()?.staff.role === 'manager'
       ? (await api.get<{ callbacksWaiting: number }>('/manager/nav-counts')).callbacksWaiting
       : (await api.get<{ callbacksWaiting: number }>('/ceo/nav-counts')).callbacksWaiting,
+  // Laboura app's Contact page: chats that wait for a person (27 Dec 2026).
+  'app-chats-waiting': async () => (await api.get<{ waiting: number }>('/app-chats/waiting')).waiting,
   // WhatsApp (owner decision 1 Dec): chats waiting for an answer. A call agent counts the
   // open chats he can see (his own and the unassigned); seniors get their scope's total.
   // WhatsApp inbox v2 (18 Dec 2026): unread messages from GET /whatsapp/unread; the waiting count below

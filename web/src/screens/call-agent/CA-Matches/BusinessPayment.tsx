@@ -4,8 +4,8 @@ import { formatINR } from '../../../lib/format/money';
 /**
  * Business payment on top of each job (owner, 23 Dec 2026, "per vacancy"): did the business pay, how many payments and
  * how much, and each of its vacancies with its own state. The server decides everything and which figures a role may
- * see (GET /matches/today and /matches/vacancies, `businessPayment`): an amount that is not sent is simply not shown, so
- * a Manager sees words and counts only and a Team Lead or agent never sees a business total.
+ * see (GET /matches/today and /matches/vacancies, `businessPayment`): an amount that is not sent is simply not shown. Since
+ * 26 Dec 2026 only the CEO is sent a rupee figure; agents, Team Leads and Managers see words and counts only.
  */
 export interface BusinessPaymentVacancy {
   id: string;
@@ -13,6 +13,12 @@ export interface BusinessPaymentVacancy {
   trade: string;
   needs: number;
   paid: boolean;
+  /** Owner, 26 Dec 2026: openings, people chosen and people whose fee is in (counts), and the payment in words. Older servers leave them out. */
+  openings?: number;
+  chosen?: number;
+  paidPeople?: number;
+  words?: string;
+  /** CEO only: the server sends no amount to anyone else. */
   amountPaise?: number;
 }
 export interface BusinessPayment {

@@ -33,7 +33,7 @@ describe('Follow-up task: both said Interested', () => {
     const { prisma, complete } = setup();
     await complete(answer);
     expect(prisma.followUpTask.update.mock.calls[0]![0].data).toMatchObject({ status: 'done', answer });
-    expect(prisma.matchInterest.updateMany).toHaveBeenCalledWith({ where: { followUpTaskId: 'task-1', status: 'both_yes' }, data: { status } });
+    expect(prisma.matchInterest.updateMany).toHaveBeenCalledWith({ where: { followUpTaskId: 'task-1', status: { in: ['open', 'both_yes'] } }, data: { status } });
   });
 
   it('any other answer is refused and nothing changes', async () => {

@@ -242,6 +242,27 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
     }
   });
 
+  it('does not lock a row for a recording question nobody has asked yet, and locks it once refused (owner, 28 Dec 2026)', async () => {
+    const person = await makeSeeker(8, { name: 'Unasked Workqueue' });
+    await prisma.consent.deleteMany({ where: { subjectId: person.id } });
+    await prisma.callTask.create({
+      data: { staffId: agent.id, subjectType: 'job_seeker', subjectId: person.id, kind: 'callback', dueAt: new Date(NOON_ISH.getTime() - 60 * 60 * 1000) },
+    });
+    const row = async () => {
+      const queue = await request(app.getHttpServer()).get('/call-work/queue').set('Authorization', `Bearer ${tokenFor(agent)}`).expect(200);
+      return (queue.body.items as Array<{ subjectId: string }>).find((i) => i.subjectId === person.id);
+    };
+    try {
+      expect(await row()).toMatchObject({ callable: true, lockedReason: null, call: { purpose: 'general', relatedType: null, relatedId: null } });
+      await prisma.consent.create({
+        data: { subjectType: 'job_seeker', subjectId: person.id, purpose: 'call_recording', noticeVersion: 'call-work-test', granted: false, language: 'en', method: 'sms_link' },
+      });
+      expect(await row()).toMatchObject({ callable: false, lockedReason: 'no_call_consent' });
+    } finally {
+      await prisma.callTask.deleteMany({ where: { subjectId: person.id } });
+    }
+  });
+
   it('search finds a person by last 4 digits, full number, unpadded ID and name, masked, scoped for Team Leads', async () => {
     const last4 = nearRefund.phone.slice(-4);
     const auth = { Authorization: `Bearer ${tokenFor(agent)}` };

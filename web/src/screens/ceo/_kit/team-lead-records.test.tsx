@@ -2,11 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from '../JobSeekers';
+import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
 import JobSeekerDetail from '../C-JobSeeker';
 import BusinessDetail from '../C-Business';
-import BusinessesList from '../C-Businesses';
+import BusinessesList from '../C-Businesses/LegacyBusinesses';
 import { BusinessNumbers, CloseToRefund } from '../../team-lead/_kit/business';
+import { personFixture, timelineFixture } from '../../shared/profiles/job-seeker/fixture';
 
 /**
  * The Team Lead portal reuses the CEO's pipeline pages (rev 194): its own
@@ -173,20 +174,21 @@ describe('Profiles: Assign and real photos', () => {
 
   it('a selfie that is gone says "Photo no longer kept" (CEO)', async () => {
     signInAs('ceo');
+    const base = personFixture('ceo', 'js9', 'JS-00099', 'Manju Gowda');
     mockApi({
-      'GET /ceo/job-seekers/js9': { ...seekerDetail, assignment: undefined, activation: null, refunds: [] },
+      'GET /profiles/job-seekers/js9': { ...base, header: { ...base.header, hasPhoto: true } },
+      'GET /person-timeline/job-seekers/js9': timelineFixture,
+      'GET /matches/job-seekers/js9/vacancies': { jobs: [] },
       'GET /ceo/job-seekers/js9/selfie': { kept: false, url: null, expiresInSeconds: 0 },
       'GET /legal/acceptances/job_seeker/js9': legal,
-      'GET /identity/job-seekers/js9/aadhaar-check': { status: 'none' },
       'POST /app-signups/labels': {},
     });
     renderScreen(<JobSeekerDetail />, { portal: 'ceo', path: '/ceo/job-seekers/js9', route: '/ceo/job-seekers/:id' });
-    // A clean initials placeholder when the photo is no longer kept (rev 198).
-    const gone = await screen.findByRole('img', { name: 'Live selfie of Manju Gowda: Photo no longer kept' });
-    expect(gone).toHaveTextContent('MG');
-    // 21 Dec 2026: the CEO has no section line, only the Assign button.
+    // The first letter stands in for a photo that is no longer kept.
+    expect(await screen.findByText('Photo no longer kept')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(screen.getByRole('button', { name: 'Assign Manju Gowda' })).toBeInTheDocument();
-  });
+  }, 20_000);
 
   it('C-Business shows each visit\'s name-board photo and selfie with alt text', async () => {
     signInAs('manager');

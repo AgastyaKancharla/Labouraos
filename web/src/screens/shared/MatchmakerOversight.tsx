@@ -3,6 +3,7 @@ import { DataTable, type Column } from '../../components/DataTable';
 import { StatusPill } from '../../components/Badge';
 import { StatGrid, StatTile } from '../../components/StatTile';
 import { formatDateTimeIST } from '../../lib/format/date';
+import { useRuntimeSwitches } from './useRuntimeSwitches';
 
 /**
  * What a Team Lead or Manager sees of the matchmaker's work (owner decision 12 Dec 2026): results waiting and fees unpaid
@@ -49,10 +50,11 @@ export function sourceLabel(source: string | null | undefined): string {
 }
 
 export function MatchmakerOversight({ view, loading }: { view: MatchmakerView | undefined; loading: boolean }) {
+  const { automaticHits } = useRuntimeSwitches();
   const c = view?.counts;
   const columns: Column<RecentResult>[] = [
     { key: 'when', header: 'Recorded', cell: (r) => formatDateTimeIST(r.recordedAt), sortValue: (r) => r.recordedAt },
-    { key: 'iv', header: 'Interview', cell: (r) => `${r.interviewCode} · ${r.candidateFirstName} · ${r.businessName}` },
+    { key: 'iv', header: 'Meeting', cell: (r) => `${r.interviewCode} · ${r.candidateFirstName} · ${r.businessName}` },
     { key: 'res', header: 'Result', cell: (r) => <StatusPill tone={r.result === 'selected' ? 'good' : 'muted'}>{RESULT_LABEL[r.result] ?? r.result}</StatusPill> },
     { key: 'how', header: 'How', cell: (r) => sourceLabel(r.source) },
     { key: 'by', header: 'By', cell: (r) => r.recordedBy?.name ?? 'The owner' },
@@ -72,7 +74,7 @@ export function MatchmakerOversight({ view, loading }: { view: MatchmakerView | 
       {view?.noShowReview && (
         <Card title={`No-shows an agent recorded without the owner's code (${view.noShowReview.length})`} flush>
           <DataTable columns={reviewColumns} rows={view.noShowReview} rowKey={(r) => r.interviewId} caption="No-shows to review" loading={loading} emptyTitle="No agent-recorded no-shows to review." />
-          <div className="tl-note" style={{ padding: '0 18px 14px' }}>A no-show costs the job seeker a hit and his refund. Check the agent's note and call before you accept it.</div>
+          <div className="tl-note" style={{ padding: '0 18px 14px' }}>{automaticHits ? 'A no-show costs the job seeker a hit and his refund. Check the agent\'s note and call before you accept it.' : 'Hits are paused for now, so a no-show costs no hit. Check the agent\'s note and call before you accept it.'}</div>
         </Card>
       )}
       <Card title="Results recorded in the last 7 days" flush>

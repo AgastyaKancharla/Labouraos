@@ -8,6 +8,7 @@ import { ApiError } from '../../lib/api/errors';
 import { formatDayMonthIST, formatTimeIST, hhmmTo12h, istMinutesOfDay } from '../../lib/format/date';
 import { useClock } from '../../lib/useNow';
 import { PayGate, payBlocked } from './payGate';
+import { SearchSelect } from '../../components/fields/SearchSelect';
 
 /**
  * Book an interview from Matches (owner, 21 Dec 2026). Works for a call agent, a Team Lead, a Manager and the CEO: it reads
@@ -117,12 +118,12 @@ function BookForm({ o, onClose }: { o: BookOptions; onClose: () => void }) {
       {o.canPickAgent && (
         <label className="mt-book__field">
           <span className="lbl">Agent who follows up</span>
-          <select aria-label="Agent who follows up" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+          <SearchSelect aria-label="Agent who follows up" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
             <option value="">Pick an agent…</option>
             {(agents.data ?? []).map((a) => (
               <option key={a.id} value={a.id}>{a.name} · {a.role === 'field_agent' ? 'field agent' : 'call agent'}</option>
             ))}
-          </select>
+          </SearchSelect>
           <span className="sub">This agent gets the credit and calls him after the booking.</span>
         </label>
       )}

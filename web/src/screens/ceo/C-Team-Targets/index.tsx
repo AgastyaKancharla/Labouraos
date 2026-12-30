@@ -12,6 +12,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { ChartTip, useChartTip } from '../../../components/charts/ChartTip';
 import { ActionButton } from '../_kit/actions';
 import { MonthPicker, monthName, shiftMonth } from '../_kit/month';
 import { TargetTabs } from '../_kit/tabs';
@@ -20,6 +21,26 @@ import { CompanyPlan } from './CompanyPlan';
 import { ScorecardPoints, TeamScorecards, scorecardPointsText } from '../../../scorecards/Scorecards';
 
 /** Targets — design C-Team-Targets.dc.html, with the CEO's monthly company plan on top (GET/PUT /plans/company). */
+/** The progress bar of one agent in the Targets table, with the shared hover and tap box. */
+function TargetProgress({ name, percent, behind }: { name: string; percent: number; behind: boolean }) {
+  const tip = useChartTip();
+  return (
+    <>
+      <div
+        className="hbar-row"
+        style={{ gridTemplateColumns: '1fr 40px', minWidth: 120 }}
+        {...tip.bind(name, { label: name, lines: [{ name: 'Progress', value: `${percent}%`, meaning: 'How much of this month\'s main target is done so far.' }], note: behind ? 'Behind the pace for this point in the month.' : undefined }, { at: 'pointer' })}
+      >
+        <div className="track">
+          <div className={behind ? 'fill warm' : 'fill'} style={{ width: `${Math.min(100, percent)}%` }} />
+        </div>
+        <b>{percent}%</b>
+      </div>
+      <ChartTip tip={tip.shown} />
+    </>
+  );
+}
+
 export default function Targets() {
   const to = useScreenPath();
   const thisMonth = istDateKey(useNow()).slice(0, 7);
@@ -45,12 +66,7 @@ export default function Targets() {
       header: 'Progress',
       cell: (r) =>
         r.progressPercent === null ? '—' : (
-          <div className="hbar-row" style={{ gridTemplateColumns: '1fr 40px', minWidth: 120 }}>
-            <div className="track">
-              <div className={r.pace === 'behind' ? 'fill warm' : 'fill'} style={{ width: `${Math.min(100, r.progressPercent)}%` }} />
-            </div>
-            <b>{r.progressPercent}%</b>
-          </div>
+          <TargetProgress name={r.staff.name} percent={r.progressPercent} behind={r.pace === 'behind'} />
         ),
       sortValue: (r) => r.progressPercent ?? -1,
       csv: (r) => r.progressPercent,

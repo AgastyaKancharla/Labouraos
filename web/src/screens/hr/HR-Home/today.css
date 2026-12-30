@@ -24,3 +24,10 @@
 .hr-today-roles { width: 100%; border-collapse: collapse; font-size: 13px; }
 .hr-today-roles th, .hr-today-roles td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line); }
 .hr-today-roles th:not(:first-child), .hr-today-roles td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+/* Sizing pass: both columns end level, the list scrolls inside, and the small tiles wrap so their words are not squeezed. */
+@media (min-width: 960px) {
+  .hr-today { align-items: stretch; }
+  .hr-today__main > :last-child { flex: 1; }
+  .hr-today-list { max-height: 720px; overflow-y: auto; }
+  .hr-today__side .lb-stat-grid > * { flex: 1 1 130px; }
+}

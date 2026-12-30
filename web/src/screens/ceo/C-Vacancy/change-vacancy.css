@@ -1,0 +1,4 @@
+.ceo-vac-change { display: grid; gap: 10px; justify-items: start; margin-top: 12px; }
+.ceo-vac-change .lb-vb-edit { justify-self: stretch; }
+.ceo-vac-change .mt-check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+.ceo-vac-change__saved { margin: 0; color: #166534; font-weight: 600; }

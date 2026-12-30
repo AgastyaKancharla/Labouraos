@@ -16,7 +16,6 @@ import {
   jobSeekerTwoPartSource,
 } from './content/two-part-terms.en';
 import { BUSINESS_APP_CHANGES, JOB_SEEKER_APP_CHANGES } from './content/app-terms.en';
-import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 
 /**
  * The three legal documents (Master Guide rev 176, decided 15 Nov), as
@@ -38,7 +37,8 @@ export const LEGAL_DOCUMENT_VERSIONS: Record<LegalDocumentKey, string> = {
   // 1.3 (owner, 1 Dec 2026): no joining reward for job seekers (clause 10).
   // 1.4 (owner, 15 Dec 2026): the joining reward clause is removed
   // (old clause 10 is gone; old clauses 11-19 are now 10-18).
-  job_seeker_terms: '1.4',
+  // 1.5 (owner, 26 Dec 2026): sentences corrected to match the software, short permission words. Nobody on 1.4 is asked again.
+  job_seeker_terms: '1.5',
   // 1.2 (rev 211, 25 Nov): clauses 3.2–3.4, automatic verification.
   // 1.3 (owner, 1 Dec 2026): the first hire ₹499 or the percentage fee with the guarantee (clauses 7, 8, 10).
   // 1.4 (owner, 2 Dec 2026): the no-bypass charge is one percent of the first month's salary in total
@@ -47,6 +47,12 @@ export const LEGAL_DOCUMENT_VERSIONS: Record<LegalDocumentKey, string> = {
   business_agreement: '1.4',
   referral_terms: '1.0',
 };
+
+/** Older versions that count as accepting the current one: nothing in the deal changed, only wrong or long sentences. */
+const STILL_ACCEPTED: Partial<Record<LegalDocumentKey, readonly string[]>> = { job_seeker_terms: ['1.4'] };
+export function acceptsCurrent(key: LegalDocumentKey, version: string | null | undefined): boolean {
+  return !!version && (version === LEGAL_DOCUMENT_VERSIONS[key] || (STILL_ACCEPTED[key] ?? []).includes(version));
+}
 
 /** Who accepts which document. */
 export const LEGAL_DOCUMENT_FOR_SUBJECT: Record<'job_seeker' | 'business' | 'referral', LegalDocumentKey> = {
@@ -106,7 +112,7 @@ export interface LegalNumbers {
   noBypassPenaltyPercent: number;
   referralPayoutPaise: number;
   payoutDetailsCoolingHours: number;
-  /** Switch terms_two_part: the first part of the two-part payment (₹99). Absent: FIRST_PAYMENT_PAISE. */
+  /** Switch terms_two_part: the first part of the two-part payment (PricingPolicy.firstPaymentPaise, ₹99), from legalNumbersFrom. */
   firstPartPaise?: number;
   /** Paid interviews in the app (the app's own wording only). Absent: the Settings defaults. */
   appSeekerInterviews?: number;
@@ -164,8 +170,9 @@ function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, 
     grievance: grievanceContact(company, language),
     fee: money(numbers.activationFeePaise),
     // Switch terms_two_part only (the normal texts never use these two): ₹99 now and the rest (₹400) when the job is finalised.
-    firstPart: money(numbers.firstPartPaise ?? FIRST_PAYMENT_PAISE),
-    secondPart: money(Math.max(0, numbers.activationFeePaise - (numbers.firstPartPaise ?? FIRST_PAYMENT_PAISE))),
+    ...(typeof numbers.firstPartPaise === 'number'
+      ? { firstPart: money(numbers.firstPartPaise), secondPart: money(Math.max(0, numbers.activationFeePaise - numbers.firstPartPaise)) }
+      : {}),
     seekerInterviews: String(numbers.appSeekerInterviews ?? 3),
     seekerPayHours: String(numbers.appSeekerPayHours ?? 24),
     fullPlanPeople: String(numbers.appFullPlanPeople ?? 3),

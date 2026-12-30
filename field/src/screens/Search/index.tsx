@@ -1,3 +1,4 @@
+import { useBusinessCheckRequired } from '../../api/serverFeatures';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
@@ -200,6 +201,7 @@ const TYPE_LOOK: Record<SearchRow['type'], { icon: IconName; accent: Accent }> =
 
 function ResultRow({ row }: { row: SearchRow }) {
   const { t, tn } = useI18n();
+  const checkRequired = useBusinessCheckRequired();
   const href = resultHref(row);
   const detail = row.type === 'business' ? row.locality : row.trade ?? row.locality;
   const sub = [t(TYPE_KEY[row.type]), row.code, row.maskedPhone, detail].filter(Boolean).join(' · ');
@@ -212,7 +214,9 @@ function ResultRow({ row }: { row: SearchRow }) {
     // 18 Dec 2026 (owner): a vacancy still waiting for the owner's yes or the check is not "No vacancy".
     const waitingForOwner = Number(row.extra.vacanciesWaitingForOwner ?? 0);
     const waitingForCheck = Number(row.extra.vacanciesWaitingForCheck ?? 0);
-    const status = BUSINESS_STATUS[row.status ?? ''];
+    // 27 Dec 2026: with the business check off nobody is waiting for a visit or a check.
+    const unchecked = !checkRequired && (row.status === 'pending_visit' || row.status === 'pending_tl_check');
+    const status = unchecked ? 'vstatus.saved' : BUSINESS_STATUS[row.status ?? ''];
     const vacancyWords = [
       open > 0 ? tn('selling.openCount', open) : null,
       waitingForOwner > 0 ? t('lists.biz.waitingOwner', { count: waitingForOwner }) : null,

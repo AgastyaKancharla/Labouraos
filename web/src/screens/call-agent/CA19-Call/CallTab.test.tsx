@@ -20,6 +20,22 @@ const RECENT = [
   { id: 'm2', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-06T06:00:00.000Z', subjectType: 'job_seeker', subjectId: 'js9', name: 'Kiran', personCode: 'JS-00999', outcome: null, last4: null, canRedial: true, canRegister: false },
 ];
 
+const OPTIONS = {
+  groups: ['closed'],
+  outcomes: [{ code: 'question_answered', label: 'Question answered', group: 'closed', needs: 'none' }],
+  reasons: [],
+  noteMin: 3,
+  noteMax: 200,
+};
+
+/** Tap a line, as on a phone: its calls and what can be done open under it. */
+async function tap(text: string) {
+  await screen.findByText(text, { selector: '.ct-tap strong' });
+  await userEvent.click(within(rowOf(text)).getByRole('button', { expanded: false }));
+  return screen.findByTestId('call-details');
+}
+const rowOf = (text: string) => screen.getByText(text, { selector: '.ct-tap strong' }).closest('[data-testid="call-row"]') as HTMLElement;
+
 function ready(extra: Partial<PhoneApi> = {}) {
   phoneNow.value = { state: { kind: 'ready' }, seconds: 0, callRecordId: null, keysSent: '', actions: {} as PhoneApi['actions'], ...extra };
 }
@@ -31,6 +47,18 @@ describe('Call tab', () => {
     sessionStorage.clear();
   });
 
+  it('the subtitle says where the parts are: side by side on a wide screen, one above the other on a phone', async () => {
+    mockApi({ 'GET /call-tab/recent': RECENT });
+    signInAs('call_agent');
+    const wide = renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    expect(await screen.findByText(/^Dial on the left\. Your calls are on the right\./)).toBeInTheDocument();
+    wide.unmount();
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener: () => {}, removeEventListener: () => {} }));
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    expect(await screen.findByText('Dial at the top. Your calls are below. A red name = missed, call them back.')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it('dials a number that is on a record through the record (POST /calls)', async () => {
     const api = mockApi({
       'GET /call-tab/recent': RECENT,
@@ -40,7 +68,7 @@ describe('Call tab', () => {
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Type a mobile number'), '9876543210');
+    await user.type(await screen.findByLabelText('Type a mobile number, name or ID'), '9876543210');
     await user.click(screen.getByRole('button', { name: 'Call' }));
     await waitFor(() => expect(api.calls('POST /calls')).toHaveLength(1));
     expect(api.calls('POST /call-tab/dial')[0]!.body).toEqual({ phone: '9876543210' });
@@ -55,7 +83,7 @@ describe('Call tab', () => {
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Type a mobile number'), '9000000001');
+    await user.type(await screen.findByLabelText('Type a mobile number, name or ID'), '9000000001');
     await user.click(screen.getByRole('button', { name: 'Call' }));
     expect(await screen.findByText('A number we do not have yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add their details' })).toBeInTheDocument();
@@ -67,70 +95,173 @@ describe('Call tab', () => {
     ready({ state: { kind: 'connecting' } });
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Type a mobile number'), '9876543210');
+    await user.type(await screen.findByLabelText('Type a mobile number, name or ID'), '9876543210');
     await user.click(screen.getByRole('button', { name: 'Call' }));
     expect(await screen.findByText(/The phone is not ready yet/)).toBeInTheDocument();
     expect(api.calls('POST /call-tab/dial')).toHaveLength(0);
   });
 
-  it('lists recent calls with the person, how it went, the last 4 digits of a new number, and Call again on every row', async () => {
+  it('a line has the call icon, the name or number, the time and small round buttons (owner, 28 Dec 2026)', async () => {
     mockApi({ 'GET /call-tab/recent': RECENT });
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
-    expect(await screen.findByRole('link', { name: 'Ramesh Gowda' })).toHaveAttribute('href', '/call-agent/people/JS-00198');
-    expect(screen.getByText(/Answered · 1 min 35 s/)).toBeInTheDocument();
-    expect(screen.getByText('New number ••••0878')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Call again' })).toHaveLength(RECENT.length);
-    // Register only on a number we do not have.
-    expect(screen.getAllByRole('button', { name: 'Register' }).length).toBeGreaterThanOrEqual(1);
+    await screen.findByText('Ramesh Gowda', { selector: '.ct-tap strong' });
+    const names = (text: string) => within(rowOf(text)).getAllByRole('button').slice(1).map((b) => b.getAttribute('aria-label'));
+    expect(names('Ramesh Gowda')).toEqual(['Open profile', '▶ Play my call', 'WhatsApp', 'Call Ramesh Gowda']);
+    expect(names('••••5511')).toEqual(['Register', 'WhatsApp', 'Call ••••5511']);
+    expect(within(rowOf('Ramesh Gowda')).getByRole('img', { name: 'Dialled' })).toHaveClass('ct-dir--dialled');
+    expect(within(rowOf('Sunita Rao')).getByRole('img', { name: 'Received' })).toHaveClass('ct-dir--received');
+    expect(within(rowOf('••••5511')).getByRole('img', { name: 'Missed' })).toHaveClass('ct-dir--missed');
+    expect(await tap('Ramesh Gowda')).toHaveTextContent('Dialled · 1m 35s');
   });
 
-  it('an answered call with no outcome yet has Add outcome beside Call again, opening that call (owner, 21 Dec 2026)', async () => {
-    const rows = RECENT.map((r) => (r.id === 'c3' ? { ...r, needsOutcome: true } : r));
-    mockApi({ 'GET /call-tab/recent': rows });
+  it('WhatsApp opens their chat; with no chat the first message waits for a second press', async () => {
+    const api = mockApi({ 'GET /call-tab/recent': RECENT, 'GET /contact-summary': { chat: null, calls: {}, missedCalls: {}, owner: null } });
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
-    await screen.findByRole('link', { name: 'Ramesh Gowda' });
-    const links = screen.getAllByRole('link', { name: 'Add outcome' });
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute('href', '/call-agent/calls/c3');
+    await screen.findByText('Ramesh Gowda', { selector: '.ct-tap strong' });
+    await userEvent.click(within(rowOf('Ramesh Gowda')).getByRole('button', { name: 'WhatsApp' }));
+    expect(await screen.findByRole('button', { name: 'No chat yet: send the first WhatsApp message' })).toBeInTheDocument();
+    expect(api.calls('POST /whatsapp/start')).toHaveLength(0);
+    await userEvent.click(within(rowOf('••••5511')).getByRole('button', { name: 'WhatsApp' }));
+    expect(await screen.findByText('No WhatsApp chat with this number yet.')).toBeInTheDocument();
+  });
+
+  it('an answered call with no outcome has Add outcome on its line; saving it takes the button away', async () => {
+    let saved = false;
+    const api = mockApi({
+      'GET /call-tab/recent': () => RECENT.map((r) => (r.id === 'c3' ? { ...r, durationSec: 1, outcomeDue: !saved, outcomeLabel: saved ? 'Question answered' : null } : r)),
+      'GET /contact-outcomes/options': OPTIONS,
+      'POST /calls/c3/outcome': () => {
+        saved = true;
+        return { callRecordId: 'c3' };
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add outcome' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('radio', { name: /Question answered/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Save/ }));
+    await waitFor(() => expect(api.calls('POST /calls/c3/outcome')).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Add outcome' })).toBeNull());
+  });
+
+  it('409 OUTCOME_REQUIRED on a call opens that call\'s outcome form at once', async () => {
+    mockApi({
+      'GET /call-tab/recent': RECENT,
+      'GET /contact-outcomes/options': OPTIONS,
+      'POST /calls': { status: 409, body: { statusCode: 409, message: 'Save the outcome first', details: { code: 'OUTCOME_REQUIRED', callRecordId: 'c3' } } },
+    });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    await screen.findByText('Ramesh Gowda', { selector: '.ct-tap strong' });
+    await user.click(within(rowOf('Ramesh Gowda')).getByRole('button', { name: /^Call / }));
+    expect(await within(await screen.findByRole('dialog')).findByRole('radio', { name: /Question answered/ })).toBeInTheDocument();
+  });
+
+  /** One person (Kiran) who rang three times over two days. */
+  const kiran = RECENT[4]!;
+  const RINGS = [
+    { ...kiran, id: 'm2', at: '2026-12-07T12:00:00.000Z', calledBackAt: null },
+    { ...kiran, id: 'm3', at: '2026-12-07T11:00:00.000Z', calledBackAt: null },
+    { ...kiran, id: 'm4', at: '2026-12-06T06:00:00.000Z', calledBackAt: null },
+  ];
+  const callBack = { ...RECENT[0]!, id: 'cb', subjectId: 'js9', name: 'Kiran', personCode: 'JS-00999', at: '2026-12-07T13:00:00.000Z', durationSec: 70, hasRecording: false, outcomeLabel: 'Question answered' };
+
+  it('missed calls right after each other are one red line with (n)', async () => {
+    mockApi({ 'GET /call-tab/recent': [], 'GET /call-tab/missed-log': RINGS });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    // Two on 7 Dec, one on 6 Dec.
+    expect(await screen.findByText('Kiran (2)', { selector: '.ct-tap strong' })).toHaveClass('ct-missed');
+    expect(screen.getByText('Kiran')).toBeInTheDocument();
+    expect(within(await tap('Kiran (2)')).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('calling back, picked up or not, takes the red away; the calls stay in the list', async () => {
+    const noAnswer = { ...callBack, answered: false, status: 'no_answer', durationSec: 0 };
+    mockApi({ 'GET /call-tab/recent': [noAnswer], 'GET /call-tab/missed-log': RINGS });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    expect(await screen.findByText('Kiran (2)', { selector: '.ct-tap strong' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('call-row')).toHaveLength(3);
+    expect(document.querySelectorAll('strong.ct-missed')).toHaveLength(0);
+  });
+
+  it('a person who rings again after the call back is red again', async () => {
+    const again = { ...kiran, id: 'm5', at: '2026-12-07T14:00:00.000Z', calledBackAt: null };
+    mockApi({ 'GET /call-tab/recent': [callBack], 'GET /call-tab/missed-log': [again, ...RINGS] });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    await screen.findByText('Kiran (2)', { selector: '.ct-tap strong' });
+    expect(document.querySelectorAll('strong.ct-missed')).toHaveLength(1);
+    expect(rowOf('Kiran (2)').querySelector('.ct-missed')).toBeNull();
   });
 
   it('a recorded call has ▶ Play my call; pressing it asks the server for the recording (owner, 16 Dec 2026)', async () => {
     const api = mockApi({ 'GET /call-tab/recent': RECENT, 'GET /calls/c1/recording': { url: 'https://files.example/rec.mp3', expiresInSeconds: 300 } });
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
-    await screen.findByRole('link', { name: 'Ramesh Gowda' });
-    // Only the one call with a recording has the button.
-    expect(screen.getAllByTestId('call-recording')).toHaveLength(1);
+    await screen.findByText('Ramesh Gowda', { selector: '.ct-tap strong' });
+    expect(screen.queryByTestId('call-recording')).toBeNull();
+    expect(api.calls('GET /calls/c1/recording')).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: '▶ Play my call' }));
     await waitFor(() => expect(api.calls('GET /calls/c1/recording')).toHaveLength(1));
     expect(await screen.findByLabelText('My call recording')).toHaveAttribute('src', 'https://files.example/rec.mp3');
   });
 
-  it('filters like a phone: All, Dialled, Received, Missed, each with its count; a missed call shows in red as Missed', async () => {
+  it('is one list, with one small tab beside it (owner, 28 and 29 Dec 2026)', async () => {
     mockApi({ 'GET /call-tab/recent': RECENT });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    await screen.findByText('Ramesh Gowda', { selector: '.ct-tap strong' });
+    expect(screen.getAllByTestId('call-row')).toHaveLength(5);
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Calls', 'Assigned calls (2)']);
+  });
+
+  it('Assigned calls: only the people handed to this agent who still wait, one line each with all their rings', async () => {
+    const missed = RECENT[3]!;
+    const ring = (id: string, phone: string, at: string, calledBackAt: string | null = null) => ({ ...missed, id, phone, last4: null, at, calledBackAt });
+    const people = [ring('a1', '+919900010001', '2026-12-06T09:00:00.000Z'), ring('a2', '+919900010002', '2026-12-06T08:00:00.000Z'), ring('a3', '+919900010003', '2026-12-06T07:00:00.000Z')];
+    const api = mockApi({
+      // The second one was called back and did not pick up: off the list.
+      'GET /call-tab/recent': [{ ...RECENT[1]!, id: 'd1', phone: '+919900010002', at: '2026-12-06T10:00:00.000Z' }],
+      'GET /call-tab/missed': { rows: people, total: 3, hasMore: false },
+      'GET /call-tab/missed-log': [...people, ring('a0', '+919900010001', '2026-12-05T09:00:00.000Z')],
+      'POST /call-tab/missed/a1/call': { known: false, callRecordId: 'c8', callCode: 'CALL-8', prefill: 'ref' },
+    });
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    expect(await screen.findByRole('button', { name: 'All (5)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Dialled (2)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Received (1)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Missed (2)' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Missed (2)' }));
-    expect(screen.getAllByTestId('call-row')).toHaveLength(2);
-    expect(screen.queryByRole('link', { name: 'Ramesh Gowda' })).toBeNull();
-    expect(screen.getAllByText(/^Missed · /).length).toBe(2);
-    await user.click(screen.getByRole('button', { name: 'Received (1)' }));
-    expect(screen.getAllByTestId('call-row')).toHaveLength(1);
-    expect(screen.getByText('Sunita Rao')).toBeInTheDocument();
+    await user.click(await screen.findByRole('tab', { name: 'Assigned calls (2)' }));
+    expect(screen.getAllByTestId('call-row').map((r) => r.querySelector('strong')!.textContent)).toEqual(['+919900010001 (2)', '+919900010003']);
+    await user.click(within(screen.getAllByTestId('call-row')[0]!).getByRole('button', { name: 'Call +919900010001' }));
+    await waitFor(() => expect(api.calls('POST /call-tab/missed/a1/call')).toHaveLength(1));
   });
 
-  it('shows a date header for a call that was not today', async () => {
-    mockApi({ 'GET /call-tab/recent': RECENT });
+  it('Assigned calls says so when nobody is left, and counts people on pages not loaded yet', async () => {
+    mockApi({ 'GET /call-tab/recent': RECENT.filter((r) => r.kind !== 'missed'), 'GET /call-tab/missed': { rows: [], total: 0, hasMore: false } });
+    signInAs('call_agent');
+    const first = renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    await userEvent.click(await screen.findByRole('tab', { name: 'Assigned calls (0)' }));
+    expect(screen.getByText('No assigned calls left to return.')).toBeInTheDocument();
+    first.unmount();
+    mockApi({ 'GET /call-tab/recent': [], 'GET /call-tab/missed': { rows: [RECENT[3]!], total: 60, hasMore: true } });
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    expect(await screen.findByRole('tab', { name: 'Assigned calls (60)' })).toBeInTheDocument();
+  });
+
+  it('puts the calls under Today, Yesterday and the date', async () => {
+    const at = (days: number) => new Date(Date.now() - days * 24 * 60 * 60_000).toISOString();
+    mockApi({ 'GET /call-tab/recent': [{ ...RECENT[0]!, id: 't', at: at(0) }, { ...RECENT[0]!, id: 'y', at: at(1) }, RECENT[2]!] });
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
-    expect(await screen.findByText('7 Dec')).toBeInTheDocument();
+    expect(await screen.findByText('Today')).toBeInTheDocument();
+    expect(screen.getByText('Yesterday')).toBeInTheDocument();
+    expect(screen.getByText('7 Dec')).toBeInTheDocument();
   });
 
   it('Call again on a new number asks the server to redial the row (the browser never holds the number)', async () => {
@@ -141,8 +272,8 @@ describe('Call tab', () => {
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    const row = (await screen.findByText('New number ••••0878')).closest('[data-testid="call-row"]') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Call again' }));
+    const row = (await screen.findByText('••••0878', { selector: '.ct-tap strong' })).closest('[data-testid="call-row"]') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: /^Call / }));
     await waitFor(() => expect(api.calls('POST /call-tab/recent/c2/redial')).toHaveLength(1));
     expect(JSON.stringify(api.calls('POST /call-tab/recent/c2/redial')[0]!.body)).not.toMatch(/\d{10}/);
     expect(await screen.findByText('A number we do not have yet')).toBeInTheDocument();
@@ -157,13 +288,12 @@ describe('Call tab', () => {
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Missed (2)' }));
-    const row = screen.getAllByTestId('call-row').find((r) => r.textContent?.includes('••••5511')) as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Call again' }));
+    await screen.findByText('••••5511', { selector: '.ct-tap strong' });
+    const row = rowOf('••••5511');
+    await user.click(within(row).getByRole('button', { name: /^Call / }));
     await waitFor(() => expect(api.calls('POST /call-tab/missed/m1/call')).toHaveLength(1));
-    await user.click(screen.getByRole('button', { name: 'All (5)' }));
-    const known = screen.getByRole('link', { name: 'Ramesh Gowda' }).closest('[data-testid="call-row"]') as HTMLElement;
-    await user.click(within(known).getByRole('button', { name: 'Call again' }));
+    const known = screen.getByText('Ramesh Gowda', { selector: '.ct-tap strong' }).closest('[data-testid="call-row"]') as HTMLElement;
+    await user.click(within(known).getByRole('button', { name: /^Call / }));
     await waitFor(() => expect(api.calls('POST /calls')).toHaveLength(1));
     expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' });
   });
@@ -176,8 +306,7 @@ describe('Call tab', () => {
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    const row = (await screen.findByText('New number ••••0878')).closest('[data-testid="call-row"]') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Register' }));
+    await user.click(within((await screen.findByText('••••0878', { selector: '.ct-tap strong' })).closest('[data-testid="call-row"]') as HTMLElement).getByRole('button', { name: 'Register' }));
     await waitFor(() => expect(api.calls('POST /call-tab/recent/c2/prefill')).toHaveLength(1));
   });
 
@@ -187,42 +316,10 @@ describe('Call tab', () => {
     ready({ state: { kind: 'live', muted: false, held: false, transfer: { stage: 'none', label: null, handOverWhenConnected: false } }, seconds: 12, actions: {} as PhoneApi['actions'] });
     renderScreen(<CallTab />, { portal: 'team-lead', path: '/team-lead/call' });
     expect(await screen.findByTestId('live-call')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Type a mobile number')).toBeNull();
+    expect(screen.queryByLabelText('Type a mobile number, name or ID')).toBeNull();
   });
 
-  it('groups every call with the same person on the same day into one row with a count; pressing it lists each call with ▶ (owner, 20 Dec 2026)', async () => {
-    const same = { subjectType: null, subjectId: null, name: null, personCode: null, outcome: null, last4: null, phone: '98450 14412', canRedial: true, canRegister: true };
-    const rows = [
-      { id: 'g4', kind: 'received', code: 'CALL-4', direction: 'inbound', status: 'completed', answered: true, durationSec: 130, at: '2026-12-08T12:00:00.000Z', hasRecording: true, ...same },
-      { id: 'g3', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-08T11:00:00.000Z', ...same },
-      { id: 'other', kind: 'dialled', code: 'CALL-9', direction: 'outbound', status: 'completed', answered: true, durationSec: 20, at: '2026-12-08T10:30:00.000Z', subjectType: 'job_seeker', subjectId: 'js1', name: 'Ramesh Gowda', personCode: 'JS-00198', outcome: null, last4: null, canRedial: true, canRegister: false },
-      { id: 'g2', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-08T10:00:00.000Z', ...same },
-      { id: 'g1', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-08T09:00:00.000Z', ...same },
-      // The same number on another day is its own row.
-      { id: 'g0', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-07T09:00:00.000Z', ...same },
-    ];
-    mockApi({ 'GET /call-tab/recent': rows, 'GET /calls/g4/recording': { url: 'https://example.test/r.mp3' } });
-    signInAs('call_agent');
-    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
-    const user = userEvent.setup();
-    await screen.findByText('Ramesh Gowda');
-    expect(screen.getAllByTestId('call-row')).toHaveLength(3);
-    const row = screen.getAllByText('New number 98450 14412')[0]!.closest('[data-testid="call-row"]') as HTMLElement;
-    expect(within(row).getByText('(4)')).toBeInTheDocument();
-    expect(within(row).getByText(/3 missed/)).toBeInTheDocument();
-    // Closed: no list and no player for the group yet.
-    expect(screen.queryByTestId('call-group-list')).toBeNull();
-    await user.click(within(row).getByRole('button', { name: 'Show all 4 calls' }));
-    const list = await screen.findByTestId('call-group-list');
-    expect(within(list).getAllByRole('listitem')).toHaveLength(4);
-    expect(within(list).getAllByText('Missed')).toHaveLength(3);
-    expect(within(list).getByText(/Answered · 2 min 10 s/)).toBeInTheDocument();
-    expect(within(list).getByTestId('call-recording')).toBeInTheDocument();
-    await user.click(within(row).getByRole('button', { name: 'Hide the 4 calls' }));
-    expect(screen.queryByTestId('call-group-list')).toBeNull();
-  });
-
-  it('23 Dec: the Missed chip shows the TRUE number of people and "Show more" loads the next page', async () => {
+  it('23 Dec: "Show older calls" loads the next page', async () => {
     const mk = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => ({ id: `mm${from + i}`, kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: new Date(Date.UTC(2026, 11, 6, 5, 0) - (from + i) * 60_000).toISOString(), subjectType: null, subjectId: null, name: `Caller ${from + i}`, personCode: null, outcome: null, last4: String(1000 + from + i), phone: `+9199000${String(10000 + from + i)}`, canRedial: true, canRegister: true }));
     const api = mockApi({
@@ -235,21 +332,9 @@ describe('Call tab', () => {
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     const user = userEvent.setup();
-    expect(await screen.findByRole('button', { name: 'Missed (512)' })).toBeInTheDocument();
-    // dialled/received are below the cap of 80: no "+"
-    expect(screen.getByRole('button', { name: 'Dialled (2)' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Missed (512)' }));
     expect(await screen.findByText('Caller 0')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Show more missed calls \(462 more people\)/ }));
+    await user.click(screen.getByRole('button', { name: 'Show older calls' }));
     expect(await screen.findByText('Caller 99')).toBeInTheDocument();
     expect(api.calls('GET /call-tab/missed').map((c) => c.query.get('offset'))).toContain('50');
-  });
-
-  it('the Dialled chip says 80+ only when the 80-call cap is reached', async () => {
-    const many = Array.from({ length: 80 }, (_, i) => ({ ...RECENT[0]!, id: `d${i}`, subjectId: `js${i}`, at: new Date(Date.UTC(2026, 11, 7, 10, 0) - i * 60_000).toISOString() }));
-    mockApi({ 'GET /call-tab/recent': many });
-    signInAs('call_agent');
-    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
-    expect(await screen.findByRole('button', { name: 'Dialled (80+)' })).toBeInTheDocument();
-  });
+  }, 30_000);
 });

@@ -115,7 +115,7 @@ export class RecordPhotosService {
     const sign = async (kind: string) => {
       const row = rows.find((r) => (kind === 'shop' ? SHOP_KINDS.includes(r.kind) : r.kind === kind));
       if (!row) return { kept: false, url: null, expiresInSeconds: 0, takenAt: null, takenVia: null, locationStatus: null, kind };
-      const url = this.businessPhotos.signedUrl ? await this.businessPhotos.signedUrl(row.storagePath, BUSINESS_PHOTO_LINK_TTL_SECONDS) : null;
+      const url = this.businessPhotos.signedUrl && row.storagePath ? await this.businessPhotos.signedUrl(row.storagePath, BUSINESS_PHOTO_LINK_TTL_SECONDS) : null;
       return {
         kept: Boolean(url), url: url ?? null, expiresInSeconds: url ? BUSINESS_PHOTO_LINK_TTL_SECONDS : 0,
         takenAt: row.takenAt.toISOString(), takenVia: row.takenVia, locationStatus: row.locationStatus, kind: row.kind,

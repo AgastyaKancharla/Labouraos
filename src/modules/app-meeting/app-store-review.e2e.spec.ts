@@ -7,6 +7,7 @@ import { CustomerTokenService } from '../../common/customer-auth/customer-token.
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { tradeKey } from '../vacancy/matching.service';
 import { AppMeetingService } from './app-meeting.service';
+import { RegistrationJourneyService } from '../job-seeker/registration-journey.service';
 
 jest.setTimeout(120000);
 
@@ -136,6 +137,13 @@ describe('Laboura app: store review accounts (API and database)', () => {
       await post(a, `/suitable-jobs/${ids[b].vacancy}/interest`).expect(200);
     }
     await post('reviewSeeker', `/suitable-jobs/${ids.realOwner.vacancy}/interest`).expect((res) => expect([404, 409]).toContain(res.status));
+  });
+
+  it('a reviewer is never stopped at the Indian ID: the check counts as done for them, and only for them', async () => {
+    const steps = async (who: Who) => (await app.get(RegistrationJourneyService).status(ids[who].subject, true)) as { steps: { idCheck: boolean } };
+    expect((await steps('reviewSeeker')).steps.idCheck).toBe(true);
+    expect((await steps('realSeeker')).steps.idCheck).toBe(false);
+    expect((await get('reviewSeeker', '/home').expect(200)).body.steps.idCheck).toBe(true);
   });
 
   it('the payment step is the usual one; a typed reference opens the example of what follows, and no money or staff work is made', async () => {

@@ -1,6 +1,6 @@
 import { noCodeProofOn } from '../../common/number-proof/no-code-proof';
 import { linkTargetPhone } from '../../common/number-proof/link-target-phone';
-import { smsCodesAvailable } from '../../common/otp/sms-availability';
+import { SmsNotAvailableException, smsCodesAvailable } from '../../common/otp/sms-availability';
 import { OwnTeam } from '../../common/rbac/own-team';
 import {
   ForbiddenException,
@@ -30,7 +30,8 @@ import { whatsappProblemOf } from './whatsapp-problem';
 import { NotificationService } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
-import { renderTemplate } from './whatsapp-templates';
+import { renderTemplate, TEMPLATES_AWAITING_APPROVAL } from './whatsapp-templates';
+import { TEMPLATE_FALLBACKS, templateApproved, whatsappTemplateFor } from './template-approval';
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
 
 export interface SendMessageInput {
@@ -61,6 +62,7 @@ export interface SendMessageInput {
 /** The link messages that go as a chat message when the switch link_chat_only is on. */
 export const CHAT_ONLY_LINK_TEMPLATES: ReadonlySet<string> = new Set([
   'consent_link', 'first_payment_link', 'agreement_link', 'referral_terms_link', 'payment_request', 'payment_only_link',
+  'js_consent_link', 'js_pay_first', 'js_pay_full', 'js_pay_balance', 'biz_pay_link',
 ]);
 
 /**
@@ -87,7 +89,15 @@ export interface PreferWhatsAppResult {
   smsMessageId: string | null;
   /** The message-log row that carried it (else the last one tried), or null when nothing was logged. */
   id: string | null;
+  /** Meta's error code when nothing went and SMS is off (there is no other channel to try). */
+  errorCode?: string | null;
 }
+
+/** Meta refuses the Rs 99 template itself: it does not exist, has other details, or is paused or switched off. */
+const TEMPLATE_UNUSABLE_CODES: ReadonlySet<string> = new Set(['132000', '132001', '132015', '132016']);
+
+/** When Meta refuses a template as unusable, the same link goes once in an approved one. */
+const STAND_IN_TEMPLATES: Readonly<Record<string, string>> = { first_payment_link: 'consent_link', ...TEMPLATE_FALLBACKS };
 
 /**
  * The exceptions that always go on both WhatsApp and SMS (Master Guide rev 211):
@@ -153,7 +163,7 @@ export type MessageBlockKind = ContactBlockKind;
  */
 export const MESSAGE_BLOCK_EXEMPT_TEMPLATES: Record<MessageBlockKind, readonly string[]> = {
   wrong_number: [],
-  do_not_call: ['payment_receipt', 'refund_notice', 'refund_paid'],
+  do_not_call: ['payment_receipt', 'payment_active', 'refund_notice', 'refund_paid'],
 };
 
 /** SHA-256 of the 10 national digits (ContactBlock.phoneHash). */
@@ -170,7 +180,7 @@ export interface MessageActor {
  * Payout, other-payer, interview and invoice links are not here: they keep going to the main phone.
  */
 export const ONBOARDING_LINK_TEMPLATES: ReadonlySet<string> = new Set([
-  'consent_link', 'agreement_link', 'referral_terms_link', 'vacancy_confirm_link',
+  'consent_link', 'js_consent_link', 'js_pay_first', 'js_pay_full', 'agreement_link', 'referral_terms_link', 'vacancy_confirm_link',
   'registration_stopped', 'payment_stuck', 'details_saved_pay_next', 'payment_received_id_left', 'id_check_reminder',
   'js_steps_left_details', 'js_steps_left_pay', 'biz_steps_left_agreement',
   'rp_steps_left_terms', 'rp_steps_left_selfie', 'rp_steps_left_id', 'rp_steps_left_upi',
@@ -187,12 +197,12 @@ export class MessagingService {
   ) {}
 
   /**
-   * Owner, 22 Dec 2026: Meta lets us start only about 250 conversations a day, so a link sent as a template mostly fails.
-   * With the switch link_chat_only on (the default), these links go as a normal WhatsApp message in the person's chat, and
-   * only while the 24-hour window is open (they wrote to us in the last 24 hours). With the window closed nothing is sent
-   * (errorCode WINDOW_CLOSED): the agent asks them to message us first.
+   * Owner, 22 Dec 2026: Meta lets us start only about 250 conversations a day. With the switch link_chat_only on (the
+   * default), these links go as a normal WhatsApp message in the person's chat while the 24-hour window is open (they wrote
+   * to us in the last 24 hours). Owner, 28 Dec 2026: with the window closed, or when the chat message is refused, the link
+   * still goes, as the approved template ('not_chat').
    */
-  private async linkSentAsChat(phone: string, template: string, variables: Record<string, string>): Promise<'sent' | 'window_closed' | 'not_chat'> {
+  private async linkSentAsChat(phone: string, template: string, variables: Record<string, string>): Promise<{ messageId: string | null } | 'not_chat'> {
     if (!CHAT_ONLY_LINK_TEMPLATES.has(template) || !this.switches || !this.whatsapp.sendTextMessage) return 'not_chat';
     if (!(await this.switches.isOn('link_chat_only'))) return 'not_chat';
     const conversation = await this.prisma.whatsAppConversation.findFirst({
@@ -201,10 +211,10 @@ export class MessagingService {
       orderBy: { lastInboundAt: 'desc' },
     });
     const windowOpen = Boolean(conversation?.lastInboundAt && conversation.lastInboundAt.getTime() + 24 * 60 * 60 * 1000 > Date.now());
-    if (!conversation || !windowOpen) return 'window_closed';
+    if (!conversation || !windowOpen) return 'not_chat';
     const text = renderTemplate(template, variables);
     const result = await this.whatsapp.sendTextMessage(conversation.phone, text);
-    return result.status === 'failed' ? 'window_closed' : 'sent';
+    return result.status === 'failed' ? 'not_chat' : { messageId: result.messageId || null };
   }
 
   /**
@@ -235,6 +245,7 @@ export class MessagingService {
 
   /**
    * The one sending rule (Master Guide rev 211): WhatsApp first, SMS as backup.
+   * - SMS off (SMS_PROVIDER_MODE=off): no SMS is tried or logged; the answer carries WhatsApp's error code.
    * - Nothing goes to a person with a live "wrong number" or "do not call" block
    *   (contactBlocksFor), unless the template is exempt (MESSAGE_BLOCK_EXEMPT_TEMPLATES).
    * - A number marked "No WhatsApp" gets the SMS straight away.
@@ -257,7 +268,15 @@ export class MessagingService {
     const phone = normaliseIndianMobile(input.recipientPhone ?? (await this.defaultPhoneFor(input.template, input.subjectType, input.subjectId)));
     const withPhone = { ...input, ...(phone ? { recipientPhone: phone } : {}) };
     if (phone && (await isNoWhatsApp(this.prisma, phone))) {
-      return this.smsOnly(withPhone, null);
+      if (smsCodesAvailable()) return this.smsOnly(withPhone, null);
+      // SMS off: nothing can reach this number. One failed row keeps the record of the try.
+      const row = await this.prisma.messageLog.create({
+        data: {
+          channel: 'whatsapp', template: input.template, subjectType: input.subjectType, subjectId: input.subjectId,
+          relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null, status: 'failed', errorCode: '131026', failedAt: now,
+        },
+      });
+      return { channel: null, status: 'failed', whatsappMessageId: row.id, smsMessageId: null, id: row.id, errorCode: '131026' };
     }
     // Every message goes through send() (one row per channel), so callers and tests see each send.
     const waRow = await this.send({ ...withPhone, channel: 'whatsapp' });
@@ -279,6 +298,10 @@ export class MessagingService {
     if (phone && isNoWhatsAppError(errorCode)) {
       await markNoWhatsApp(this.prisma, phone, { source: 'meta', errorCode });
     }
+    if (!smsCodesAvailable()) {
+      const status = waRow?.status === 'blocked' ? 'blocked' : 'failed';
+      return { channel: null, status, whatsappMessageId: waRow?.id ?? null, smsMessageId: null, id: waRow?.id ?? null, errorCode };
+    }
     return this.smsOnly(withPhone, waRow?.id ?? null);
   }
 
@@ -287,6 +310,7 @@ export class MessagingService {
    * SMS, so no WhatsApp is tried. Same blocks as every message.
    */
   async sendBySms(input: Omit<SendMessageInput, 'channel'>): Promise<PreferWhatsAppResult> {
+    if (!smsCodesAvailable()) throw new SmsNotAvailableException();
     if (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template))) {
       return { channel: null, status: 'blocked', whatsappMessageId: null, smsMessageId: null, id: null };
     }
@@ -364,6 +388,39 @@ export class MessagingService {
     return (await this.deliver(input)).row;
   }
 
+  /**
+   * Matches desk messages (owner, 28 Dec 2026). The order: a chat message while the person's 24-hour window is open; else the
+   * template, only when Meta has approved it (TEMPLATES_AWAITING_APPROVAL); else nothing is sent and the caller makes a call
+   * task with the text as the script (`call_task`). No SMS. Never a contact attempt, so it can never count towards a hit.
+   */
+  async sendChatFirst(input: Omit<SendMessageInput, 'channel' | 'contactAttempt'>): Promise<{ status: 'sent' | 'call_task' | 'blocked'; messageLogId: string | null }> {
+    if (await this.messagingBlocked(input.subjectType, input.subjectId, input.template)) return { status: 'blocked', messageLogId: null };
+    const phone = normaliseIndianMobile(input.recipientPhone ?? (await this.defaultPhoneFor(input.template, input.subjectType, input.subjectId)));
+    if (!phone) return { status: 'call_task', messageLogId: null };
+    const conversation = this.whatsapp.sendTextMessage
+      ? await this.prisma.whatsAppConversation.findFirst({
+          where: { phone: { in: mobileLookupValues(phone) } },
+          select: { phone: true, lastInboundAt: true },
+          orderBy: { lastInboundAt: 'desc' },
+        })
+      : null;
+    if (conversation?.lastInboundAt && conversation.lastInboundAt.getTime() + 24 * 60 * 60 * 1000 > Date.now()) {
+      const row = await this.prisma.messageLog.create({
+        data: {
+          channel: 'whatsapp', template: input.template, subjectType: input.subjectType, subjectId: input.subjectId,
+          relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null, status: 'queued',
+        },
+      });
+      const result = await this.whatsapp.sendTextMessage!(conversation.phone, renderTemplate(input.template, input.variables ?? {}));
+      const status = result.status === 'failed' ? 'failed' : 'sent';
+      await this.mark(row.id, status, null, false);
+      if (status === 'sent') return { status: 'sent', messageLogId: row.id };
+    }
+    if (TEMPLATES_AWAITING_APPROVAL.has(input.template) && !templateApproved(input.template)) return { status: 'call_task', messageLogId: null };
+    const row = await this.send({ ...input, channel: 'whatsapp', contactAttempt: false });
+    return row?.status === 'sent' ? { status: 'sent', messageLogId: row.id } : { status: 'call_task', messageLogId: row?.id ?? null };
+  }
+
   /** True when the switch `auto_messages` is off and this is one of the messages the software sends by itself. */
   async automaticStopped(input: { template: string; agentReply?: boolean }): Promise<boolean> {
     if (input.agentReply || !AUTOMATIC_TEMPLATES.has(input.template) || !this.switches) return false;
@@ -389,10 +446,12 @@ export class MessagingService {
     }
     // Test site only (pretend SMS): the request that sent a link answers with it (DEPLOY.md F12).
     recordTestModeLink(input.template, input.variables?.link);
+    // SMS uses the approved fallback name: the new templates have no DLT template.
+    const loggedAs = input.channel === 'sms' ? TEMPLATE_FALLBACKS[input.template] ?? input.template : input.template;
     const row = await this.prisma.messageLog.create({
       data: {
         channel: input.channel,
-        template: input.template,
+        template: loggedAs,
         subjectType: input.subjectType,
         subjectId: input.subjectId,
         relatedType: input.relatedType ?? null,
@@ -414,29 +473,38 @@ export class MessagingService {
     try {
       if (input.channel === 'whatsapp') {
         const asChat = await runWithOutboxSubject(subject, () => this.linkSentAsChat(phone, input.template, variables));
-        if (asChat === 'window_closed') return { row: await this.mark(row.id, 'failed', null, attempt, 'WINDOW_CLOSED'), errorCode: 'WINDOW_CLOSED' };
-        if (asChat === 'sent') return { row: await this.mark(row.id, 'sent', null, attempt), errorCode: null };
-        const result = await runWithOutboxSubject(subject, () => this.whatsapp.sendTemplateMessage(phone, input.template, variables));
+        // Meta's id is kept for a chat message too, so it gets its ticks from the status webhook.
+        if (asChat !== 'not_chat') return { row: await this.mark(row.id, 'sent', asChat.messageId, attempt), errorCode: null };
+        // Outside the chat window only an approved template may go; the log says which one did.
+        const template = whatsappTemplateFor(input.template);
+        if (template !== input.template) await this.prisma.messageLog.update({ where: { id: row.id }, data: { template } });
+        const result = await runWithOutboxSubject(subject, () => this.whatsapp.sendTemplateMessage(phone, template, variables));
         if (result.status === 'failed') {
           const errorCode = result.errorCode ?? null;
-          await this.raiseWhatsAppProblem(errorCode, input.template);
+          const standIn = STAND_IN_TEMPLATES[template];
+          if (standIn && errorCode && TEMPLATE_UNUSABLE_CODES.has(String(errorCode))) {
+            // The first try stays in the log with Meta's code; no "WhatsApp problem" bell for it. One retry only.
+            await this.mark(row.id, 'failed', result.messageId || null, attempt, errorCode);
+            return this.deliver({ ...input, template: standIn, recipientPhone: phone });
+          }
+          await this.raiseWhatsAppProblem(errorCode, template);
           return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt, errorCode), errorCode };
         }
         // A held message is already on the Test messages screen (safety list).
-        if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, input, phone);
+        if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, { ...input, template }, phone);
         return { row: await this.mark(row.id, 'sent', result.messageId || null, attempt), errorCode: null };
       }
       const result = await runWithOutboxSubject(subject, () => this.sms.sendTemplate(
         phone,
-        input.template,
-        dltTemplateId(input.template),
+        loggedAs,
+        dltTemplateId(loggedAs),
         variables,
       ));
       if (result.status === 'failed') {
         return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt), errorCode: null };
       }
       // Test site only (pretend vendors): kept for the CEO's "Test messages" screen (test-outbox.ts).
-      if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, input, phone);
+      if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, { ...input, template: loggedAs }, phone);
       return { row: await this.mark(row.id, 'sent', result.messageId || null, attempt), errorCode: null };
     } catch {
       return { row: await this.mark(row.id, 'failed', null, attempt), errorCode: null };
@@ -483,7 +551,7 @@ export class MessagingService {
     status: string,
     errorCode?: string | null,
     now: Date = new Date(),
-  ): Promise<{ id: string; unchanged: boolean; backupHandled?: boolean } | null> {
+  ): Promise<{ id: string; unchanged: boolean; backupHandled?: boolean; /** A sign-in code: its own sender handles a failure. */ isCode?: boolean } | null> {
     if (!['delivered', 'read', 'failed'].includes(status)) return null;
     const existing = await this.prisma.messageLog.findUnique({ where: { providerMessageId } });
     if (!existing) {
@@ -491,7 +559,7 @@ export class MessagingService {
     }
     const backupHandled = existing.smsBackup !== null && existing.smsBackup !== undefined;
     if (!canAdvanceMessageStatus(existing.status, status)) {
-      return { id: existing.id, unchanged: true, backupHandled };
+      return { id: existing.id, unchanged: true, backupHandled, ...(existing.subjectType === 'otp' ? { isCode: true } : {}) };
     }
     await this.prisma.messageLog.update({
       where: { id: existing.id },
@@ -508,6 +576,7 @@ export class MessagingService {
         data: { smsBackup: SMS_BACKUP.notNeeded, smsBackupPayload: null },
       });
     }
+    if (existing.subjectType === 'otp') return { id: existing.id, unchanged: false, backupHandled, isCode: true };
     if (status === 'failed' && existing.channel === 'whatsapp') {
       if (isNoWhatsAppError(errorCode)) {
         const phone = openBackupPayload(existing.smsBackupPayload)?.p

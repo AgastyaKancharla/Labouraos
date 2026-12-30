@@ -285,6 +285,9 @@ export const redesignEn = {
   'biz.hidden.agreement_not_signed': 'Candidates show once the owner signs the agreement.',
   'biz.hidden.visit_outside_area': 'Signed, but no visit with a selfie was inside the shop’s area. Record a visit at the shop so candidates can show.',
   'biz.hidden.not_verified': 'Candidates show after the Team Lead verifies the business.',
+  'biz.hidden.not_shown': 'Candidates are not shown for this business. Ask your Team Lead.',
+  'biz.google.not_picked': 'Not matched to a Google listing',
+  'biz.google.name_differs': 'Not matched to a Google listing (the name differs)',
   'selling.backToBusiness': 'Back to the business',
 
   // Job seekers

@@ -37,6 +37,7 @@ const OWNER_EDIT_FIELDS: Record<string, string> = {
   startDate: 'startDate',
   experienceYears: 'experienceRequiredYears',
   description: 'description',
+  extras: 'extras',
 };
 const OWNER_EDIT_LABELS: Record<string, string> = {
   headcount: 'openings',
@@ -47,6 +48,7 @@ const OWNER_EDIT_LABELS: Record<string, string> = {
   startDate: 'start date',
   experienceRequiredYears: 'experience',
   description: 'description',
+  extras: 'what they give',
 };
 
 /** Why the owner closes a vacancy in the app, and the interview cancel reason that follows from it. */
@@ -218,7 +220,7 @@ export class CustomerHiringService {
       select: {
         id: true, code: true, tradeSkill: true, roleTitle: true, headcount: true, experienceRequiredYears: true,
         salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, shift: true, businessShiftId: true,
-        shiftStartTime: true, shiftEndTime: true, startDate: true, description: true, status: true,
+        shiftStartTime: true, shiftEndTime: true, startDate: true, description: true, extras: true, status: true,
         belowLegalMinimum: true, legalMinimumPaise: true,
         placements: {
           where: { status: { not: 'cancelled' } },
@@ -319,6 +321,7 @@ export class CustomerHiringService {
       shift: v.shift || v.businessShiftId ? { id: v.businessShiftId, name: v.shift, startTime: v.shiftStartTime, endTime: v.shiftEndTime } : null,
       startDate: v.startDate ? istDayOf(v.startDate) : null,
       description: v.description,
+      extras: v.extras,
       status: v.status,
       belowLegalMinimum: v.belowLegalMinimum,
       legalMinimumPaise: v.belowLegalMinimum ? v.legalMinimumPaise : null,

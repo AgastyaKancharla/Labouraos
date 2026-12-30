@@ -2,8 +2,8 @@ import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
-import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES, REQUIRED_CONSENT_PURPOSES_BY_SUBJECT } from '../consent/consent.constants';
-import { LEGAL_DOCUMENT_FOR_SUBJECT, LEGAL_DOCUMENT_VERSIONS, LegalDocumentKey } from './legal-documents';
+import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES, REQUIRED_CONSENT_PURPOSES_BY_SUBJECT, STILL_GOOD_NOTICE_VERSIONS } from '../consent/consent.constants';
+import { LEGAL_DOCUMENT_FOR_SUBJECT, LEGAL_DOCUMENT_VERSIONS, LegalDocumentKey, acceptsCurrent } from './legal-documents';
 
 type Reader = Pick<PrismaService | Prisma.TransactionClient, 'legalAcceptance' | 'businessAgreement' | 'consent'>;
 export type LegalSubjectType = 'job_seeker' | 'business' | 'referral';
@@ -68,8 +68,8 @@ export async function legalStatusOf(prisma: Reader, subjectType: LegalSubjectTyp
   }
 
   if (latest) {
-    const versionOk = latest.version === currentVersion;
-    const noticeOk = subjectType !== 'job_seeker' || latest.noticeVersion === currentNoticeVersion;
+    const versionOk = acceptsCurrent(documentKey, latest.version);
+    const noticeOk = subjectType !== 'job_seeker' || STILL_GOOD_NOTICE_VERSIONS.includes(latest.noticeVersion ?? '');
     return { ...base, needsReconsent: !(versionOk && noticeOk) };
   }
 

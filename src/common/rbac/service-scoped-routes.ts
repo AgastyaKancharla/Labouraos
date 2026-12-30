@@ -14,6 +14,63 @@ export interface ServiceScopedRoute {
 }
 
 export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
+  // ---------------------------------------------------------------- Matchmaker desk (28 Dec 2026)
+  'DeskController.peopleOfWork': {
+    reason: "Team Lead: DeskBoardService loads only the team's own vacancies and people (the Matches pool), so another team's work has no vacancy here: 404. Agents city-wide as on the Matches tab. Read-only, no phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope peopleOfWork: another team is 404',
+  },
+  'DeskController.business': {
+    reason: "MatchDeskService.business looks the business up inside the viewer's desk scope (deskScope): another team's business is 404. Read-only, no phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope business: another team is 404',
+  },
+  'MatchmakingController.callQuestions': {
+    reason: "MatchCallService.questions answers only for the viewer's own call (or the CEO): anyone else's is 404. No phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope callQuestions: another team is 404',
+  },
+  'MatchmakingController.arrived': {
+    reason: "MatchActionsService.scoped looks the interview up inside the viewer's desk scope: another team's is 404.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope arrived: another team is 404',
+  },
+  'MatchmakingController.noShow': {
+    reason: "MatchActionsService.scoped looks the interview up inside the viewer's desk scope: another team's is 404. The result itself keeps the staff-result rules.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope noShow: another team is 404',
+  },
+  'MatchmakingController.opinion': {
+    reason: "MatchActionsService.scoped looks the interview up inside the viewer's desk scope: another team's is 404.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope opinion: another team is 404',
+  },
+  'MatchmakingController.followUpMessage': {
+    reason: "MatchActionsService looks the hit up only among job seekers in the viewer's desk scope: another team's is 404.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// desk scope followUpMessage: another team is 404',
+  },
+  // ---------------------------------------------------------------- App chats (27 Dec 2026)
+  'AppChatDeskController.one': {
+    reason: "AppChatDeskService.visible: a chat nobody has taken, the viewer's own, and for a Team Lead or Manager their people's; the CEO all. Anything else is 404. No phone number is shown.",
+    test: 'modules/app-chat/app-chat.spec.ts',
+    proof: 'desk.one(other, id)).rejects',
+  },
+  'AppChatDeskController.take': {
+    reason: "AppChatDeskService.visible: a chat nobody has taken, the viewer's own, and for a Team Lead or Manager their people's; the CEO all. Anything else is 404. No phone number is shown.",
+    test: 'modules/app-chat/app-chat.spec.ts',
+    proof: 'desk.take(other, id)).rejects',
+  },
+  'AppChatDeskController.reply': {
+    reason: "AppChatDeskService.visible: a chat nobody has taken, the viewer's own, and for a Team Lead or Manager their people's; the CEO all. Anything else is 404. No phone number is shown.",
+    test: 'modules/app-chat/app-chat.spec.ts',
+    proof: "desk.reply(other, id, { text: 'x' })).rejects",
+  },
+  'AppChatDeskController.close': {
+    reason: "AppChatDeskService.visible: a chat nobody has taken, the viewer's own, and for a Team Lead or Manager their people's; the CEO all. Anything else is 404. No phone number is shown.",
+    test: 'modules/app-chat/app-chat.spec.ts',
+    proof: 'desk.close(other, id, {})).rejects',
+  },
   // ---------------------------------------------------------------- Ask call team to ring (22 Dec 2026)
   'CallRequestController.call': {
     reason: "CallRequestService looks the request up only inside the viewer's own list (agents: the shared pile; Team Lead: own team's chats and askers; Manager: tree + owner accounts; CEO: all): anything else is 404 before a call is placed. The call itself goes through the dial pad's rules (do not call, recorded-call notice, Available, outcome owed).",
@@ -35,6 +92,18 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     reason: "MatchesBookingService looks the vacancy and the job seeker up inside the viewer's own scope (Team Lead: own team; Manager: tree + no owner; agents city-wide, as AGENTS.md §7): another team's record is 404. Read-only; the booking itself is POST /interviews, guarded as before.",
     test: 'modules/matches/matches-booking.e2e.spec.ts',
     proof: "// book options: another team's vacancy or job seeker is 404 for a Team Lead",
+  },
+  // ---------------------------------------------------------------- Vacancy work card results (26 Dec 2026)
+  'VacancyMarksController.undo': {
+    reason: "VacancyMarksService.undo reads the mark, then looks its vacancy and job seeker up inside the viewer's own scope (Team Lead: own team; Manager: tree) so another team's record is 404, and mayUndo allows only the agent who made it on the same India day, or a Team Lead, Manager or CEO: anyone else is 403.",
+    test: 'modules/vacancy-marks/vacancy-marks.e2e.spec.ts',
+    proof: '// vacancy mark undo: a Team Lead of another team is 404, another agent is 403',
+  },
+  // ---------------------------------------------------------------- Vacancies pages (28 Dec 2026)
+  'VacancyListController.interest': {
+    reason: "Only the CEO and call agents are admitted, and both work city-wide (AGENTS.md §7: call agents read all vacancies). The record is written by VacancyMarksService.record, which checks the actor's scope; Team Lead, Manager, field agent and Finance are refused.",
+    test: 'modules/vacancy-list/vacancy-list.e2e.spec.ts',
+    proof: '// vacancy interest route: every other role is 403',
   },
   // ---------------------------------------------------------------- Karnataka PIN codes (19 Dec 2026)
   'ScreensCallRegistrationController.pincode': {
@@ -732,6 +801,23 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/person-timeline/person-timeline.e2e.spec.ts',
     proof: '// scope: a Team Lead cannot open another team business',
   },
+  // ---------------------------------------------------------------- One-page business profile (28 Dec 2026)
+  'ProfileBusinessController.business': {
+    reason: "ProfileBusinessService asks PersonTimelineService.mayOpen: a call agent opens every business, a Team Lead or Manager only his team's or tree's or an unowned one (404 otherwise), the CEO everyone. A Manager gets no amount and no fee percentage; agents and Team Leads one link's price, never a total.",
+    test: 'modules/profile-business/profile-business.e2e.spec.ts',
+    proof: '// scope: a Team Lead cannot open another team business profile',
+  },
+  // ---------------------------------------------------------------- One-page job seeker profile (28 Dec 2026)
+  'ProfileJobSeekerController.profile': {
+    reason: "ProfileJobSeekerService.open applies the person timeline's own scope (PersonTimelineService.mayOpen): a Team Lead or Manager only his team's or tree's or an unowned person, a call agent every job seeker unless in the matchmaker lane, the CEO everyone. Outside it is 404 on reading and on editing. No rupee amount to a Manager, no totals to agents or Team Leads.",
+    test: 'modules/profile-job-seeker/profiles-job-seeker.e2e.spec.ts',
+    proof: '// scope: another team cannot open this job seeker',
+  },
+  'ProfileJobSeekerController.update': {
+    reason: "ProfileJobSeekerService.open applies the person timeline's own scope (PersonTimelineService.mayOpen): a Team Lead or Manager only his team's or tree's or an unowned person, a call agent every job seeker unless in the matchmaker lane, the CEO everyone. Outside it is 404 on reading and on editing. No rupee amount to a Manager, no totals to agents or Team Leads.",
+    test: 'modules/profile-job-seeker/profiles-job-seeker.e2e.spec.ts',
+    proof: '// scope: another team cannot edit this job seeker',
+  },
   // ---------------------------------------------------------------- Agent day (21 Dec 2026)
   'StaffDayController.day': {
     reason: "StaffDayService opens only a call or field agent the viewer may see (AttendanceDaysService.canSee: the CEO everyone, a Manager their tree, a Team Lead their own team); another team's agent, a Team Lead or a made-up id is 404. Counts only, no rupee amount.",
@@ -945,6 +1031,16 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
  * Keyed 'Controller.handler query:name' (or 'body:name'); same fields as above.
  */
 export const SERVICE_SCOPED_INPUTS: Record<string, ServiceScopedRoute> = {
+  'MatchmakingController.linkPreview query:vacancyId': {
+    reason: "Owner, 28 Dec 2026: the manual link is for the CEO and call agents only, and both work city-wide (AGENTS.md §7). Team Lead, Manager, HR and Finance are 403. Read-only warnings, no phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// manual link preview: only the CEO and call agents',
+  },
+  'MatchmakingController.linkPreview query:jobSeekerId': {
+    reason: "Owner, 28 Dec 2026: the manual link is for the CEO and call agents only, and both work city-wide (AGENTS.md §7). Team Lead, Manager, HR and Finance are 403. Read-only warnings, no phone numbers.",
+    test: 'modules/matchmaking/matchmaking.e2e.spec.ts',
+    proof: '// manual link preview: only the CEO and call agents',
+  },
   // 22 Dec 2026: "Ask call team to ring". The chat id is opened with the same sight as opening the chat.
   'CallRequestController.ask body:conversationId': {
     reason: "CallRequestService opens the chat through WhatsAppInboxService.visibleConversation: a call agent only his own or an unassigned chat, a Team Lead his team's, a Manager his tree's, the CEO any; another agent's chat is 404 before anything is written. Nothing is sent to the person.",

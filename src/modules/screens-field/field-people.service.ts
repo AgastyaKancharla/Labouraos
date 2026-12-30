@@ -1,3 +1,4 @@
+import { businessCheckRequired } from '../business/business-check-switch';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { businessAreaFacets, businessAreaWhere, jobSeekerAreaFacets, jobSeekerAreaWhere } from '../area/area-filter';
@@ -41,6 +42,8 @@ export type BusinessRowStatus =
   | 'waiting_tl'
   | 'visit_outside_area'
   | 'not_verified'
+  /** 27 Dec 2026, business check off: turned down or possibly banned. Nothing to record. */
+  | 'not_shown'
   | 'no_shifts'
   | 'no_vacancy'
   | 'ready'
@@ -172,6 +175,7 @@ export function businessRowState(step: BusinessNextStep, ctx: { canAct: boolean;
     case 'first_hire_unpaid':
       return act('first_hire_unpaid', 'first_hire_link');
     case 'candidates_hidden':
+      if (!businessCheckRequired()) return { ...base, status: 'not_shown', action: null, group: 'active' };
       return act(step.reason === 'visit_outside_area' ? 'visit_outside_area' : 'not_verified', 'record_visit');
     case 'add_vacancy':
       return ctx.shifts === 0 ? act('no_shifts', 'add_shifts') : act('no_vacancy', 'add_vacancy');

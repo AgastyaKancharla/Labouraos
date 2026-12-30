@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -6,6 +6,7 @@ import { jobs, NOW, seekerProfile } from '../_lib/fixtures';
 import { outcomeOptionsFixture } from '../../shared/ContactOutcome/fixtures';
 import NoAnswer from '../CA05n-NoAnswer/index';
 import OnCall from './index';
+import { callQuestions, cooks } from '../../shared/matchmaker-desk/fixtures';
 
 const call = (over: Record<string, unknown> = {}) => ({
   id: 'c1',
@@ -33,6 +34,24 @@ const opts = { portal: 'call-agent' as const, path: '/call-agent/calls/c1', rout
 const base = { 'GET /call-work/people/js1': seekerProfile(), 'GET /call-work/people/JS-00198/jobs': jobs, 'GET /contact-outcomes/options': outcomeOptionsFixture };
 
 describe('On a call (CA05)', () => {
+  it('28 Dec: after Save on a call from Matches it goes back to Matches, with no "call next"', async () => {
+    mockApi({
+      ...base,
+      'GET /call-work/calls/c1': call({ purpose: 'match_call', relatedType: 'vacancy-match', subjectId: 'js79', final: true }),
+      'GET /call-work/people/js79': seekerProfile(),
+      'GET /matchmaking/call-questions/c1': callQuestions,
+      'GET /matches/desk/by-work/cook/people': cooks,
+      'POST /matchmaking/seeker-answers': { ok: true },
+    });
+    signInAs('call_agent');
+    renderScreen(<OnCall />, opts);
+    const cart = await screen.findByRole('group', { name: 'The Food Cart · Cook' });
+    expect(screen.queryByRole('button', { name: /call next/i })).not.toBeInTheDocument();
+    await userEvent.click(within(cart).getByLabelText('Yes'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+  });
+
   it('9 Dec: an outgoing call shows "Say first: This call is recorded…"; an incoming one and an ended call do not', async () => {
     mockApi({ ...base, 'GET /call-work/calls/c1': call({ direction: 'outbound' }) });
     signInAs('call_agent');
@@ -181,11 +200,16 @@ describe('On a call (CA05)', () => {
     expect(api.calls('POST /interviews/i1/call-reply')[0]!.body).toEqual({ callRecordId: 'c1', answer: 'rejected_offer', reason: 'Night shift' });
   });
 
-  it('moves to the No answer screen when the call ends unanswered', async () => {
-    mockApi({ ...base, 'GET /call-work/calls/c1': call({ status: 'no_answer', answered: false, answeredAt: null, final: true }) });
+  it('28 Dec: an unanswered call is said here, with Call next: nothing moves the agent on', async () => {
+    mockApi({
+      ...base,
+      'GET /call-work/calls/c1': call({ status: 'no_answer', answered: false, answeredAt: null, final: true, next: { name: 'Suresh Patil', subjectId: 'js2' } }),
+    });
     signInAs('call_agent');
     renderScreen(<OnCall />, opts);
-    await waitFor(() => expect(screen.getByTestId('navigated-away')).toBeInTheDocument());
+    expect(await screen.findByText('No answer — logged.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '☎ Call next · Suresh Patil' })).toBeInTheDocument();
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
   });
 });
 

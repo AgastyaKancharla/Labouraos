@@ -224,8 +224,8 @@ export class BypassChargeService {
         await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`bypass:${business.id}:${seeker.id}`}))`);
         const open = await tx.bypassCharge.count({ where: { businessId: business.id, jobSeekerId: seeker.id, status: 'raised' } });
         if (open) throw new ConflictException('A bypass charge for this person is already raised');
-        const code = await this.ids.generateCode('BYP');
-        const invoiceCode = await this.ids.generateCode('invoice');
+        const code = await this.ids.generateCode('BYP', tx);
+        const invoiceCode = await this.ids.generateCode('invoice', tx);
         const charge = await tx.bypassCharge.create({
           data: {
             code,

@@ -94,7 +94,7 @@ describe('CEO businesses (18 Dec): live vacancies and the stage', () => {
     const rows = (await list()).rows;
     const by = (id: string) => rows.find((r) => r.id === id)!;
     expect(by(vital.id)).toMatchObject({ status: 'lead', stage: { code: 'visited_waiting_sign', label: 'Visited · waiting for owner to sign' } });
-    expect(by(fresh.id)).toMatchObject({ status: 'lead', stage: { code: 'lead_visit_needed', label: 'Lead · visit needed' } });
+    expect(by(fresh.id)).toMatchObject({ status: 'lead', stage: { code: 'lead_visit_needed', label: 'Saved by phone · agreement not signed' } });
     expect(by(signed.id)).toMatchObject({ status: 'lead', stage: { code: 'signed_not_verified' } });
     const leads = (await list('lead')).rows.map((r) => r.id);
     expect(leads).toEqual(expect.arrayContaining([vital.id, fresh.id, signed.id, tumbledry.id]));

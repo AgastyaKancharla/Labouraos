@@ -207,6 +207,34 @@ describe('Call tab (dial pad, recent calls, team)', () => {
       expect(theirs.body.total).toBe(1);
     });
 
+    it('the log says which outcome an answered call has, or that it is due; every missed ring is listed for its owner only', async () => {
+      const me = await makeStaff('call_agent');
+      const mk = (code: string, extra: Record<string, unknown> = {}) =>
+        prisma.callRecord.create({ data: { code: `${code}-${stamp}`, provider: 'telecmi', providerCallId: `${code}-${stamp}`, direction: 'outbound', staffId: me.id, providerStatus: 'completed', answered: true, durationSec: 1, endedAt: new Date(), ...extra } });
+      const due = await mk('OD1');
+      const done = await mk('OD2');
+      const missedOut = await mk('OD3', { providerStatus: 'no_answer', answered: false });
+      await prisma.contactOutcome.create({ data: { channel: 'call', callRecordId: done.id, staffId: me.id, outcome: 'question_answered' } });
+      const returned = newPhone();
+      const task = await prisma.callbackTask.create({ data: { callId: `ct-${stamp}-cb`, phone: returned, status: 'completed', completedAt: new Date(), assignedToStaffId: me.id, assignedAt: new Date(), createdAt: new Date(Date.now() - 60_000) } });
+      const again = await prisma.callbackTask.create({ data: { callId: `ct-${stamp}-cb2`, phone: returned, status: 'assigned', assignedToStaffId: me.id, assignedAt: new Date() } });
+      const log = await api().get('/call-tab/recent').set('Authorization', bearer(me)).expect(200);
+      const row = (id: string) => log.body.find((r: { id: string }) => r.id === id);
+      expect(row(due.id)).toMatchObject({ outcomeDue: true, outcomeLabel: null, retryAt: null });
+      expect(row(done.id)).toMatchObject({ outcomeDue: false, outcomeLabel: 'Question answered' });
+      expect(row(missedOut.id).outcomeDue).toBe(false);
+      expect(row(missedOut.id).retryAt).toBeTruthy();
+      const rings = await api().get('/call-tab/missed-log').set('Authorization', bearer(me)).expect(200);
+      expect(rings.body.map((r: { id: string }) => r.id)).toEqual([again.id, task.id]);
+      expect(rings.body[0]).toMatchObject({ kind: 'missed', last4: returned.slice(-4), calledBackAt: null });
+      expect(rings.body[1].calledBackAt).toBeTruthy();
+      expect(noTenDigits(rings.body)).not.toContain(returned.slice(-10));
+      const other = await api().get('/call-tab/missed-log').set('Authorization', bearer(lead)).expect(200);
+      expect(other.body.map((r: { id: string }) => r.id)).not.toContain(task.id);
+      await api().get('/call-tab/missed-log').set('Authorization', bearer(field)).expect(403);
+      await prisma.contactOutcome.deleteMany({ where: { staffId: me.id } });
+    });
+
     it('answered incoming calls are "received"; an unanswered incoming record is not listed twice', async () => {
       await prisma.callRecord.create({
         data: { code: `CT-IN-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-in1`, direction: 'inbound', staffId: agent.id, providerStatus: 'completed', answered: true, agentOutcome: 'other', durationSec: 15, startedAt: new Date(), dialledPhoneLast4: '0878', dialledPhoneEncrypted: null },

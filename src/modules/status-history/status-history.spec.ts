@@ -11,6 +11,7 @@ import { MockOtpProvider } from '../../common/otp/mock-otp.provider';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
 import { completeJobSeekerRegistration } from '../../test-support/job-seeker-registration';
 import { giveVerifiedId } from '../../test-support/verified-id';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 describe('Phase 9 Task 7: Status History', () => {
   let app: INestApplication;
@@ -44,6 +45,8 @@ describe('Phase 9 Task 7: Status History', () => {
     });
   }
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -51,6 +54,8 @@ describe('Phase 9 Task 7: Status History', () => {
 
     app = moduleFixture.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
 
     prisma = app.get(PrismaService);
     jwtService = app.get(JwtService);
@@ -126,6 +131,7 @@ describe('Phase 9 Task 7: Status History', () => {
   });
 
   afterAll(async () => {
+    restoreAutomaticHits();
     await app.close();
   });
 
@@ -270,7 +276,7 @@ describe('Phase 9 Task 7: Status History', () => {
       expect(historyRes.body).toHaveLength(3);
       expect(historyRes.body[2].fromStatus).toBe('active');
       expect(historyRes.body[2].toStatus).toBe('deactivated');
-      expect(historyRes.body[2].reason).toBe('hit_limit_reached');
+      expect(historyRes.body[2].reason).toBe('forfeited_three_hits');
 
       // 4. Reactivate via reactivation payment
       const reactivateRes = await request(app.getHttpServer())

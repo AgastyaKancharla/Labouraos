@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -50,11 +51,11 @@ export default function CheckinsScreen() {
       <TopBar back={{ to: to('C-Placements'), label: 'Placements' }} title="Joining & check-ins" subtitle="Joining confirmations and the day-7 and day-30 check-in calls." period={period} onPeriodChange={setPeriod} />
       <PlacementTabs />
       <StatGrid>
-        <StatTile label="Joining due" value={s?.joinings ?? '—'} tone="navy" loading={q.isPending} />
-        <StatTile label="Joined (both calls answered)" value={s?.joined ?? '—'} tone="good" loading={q.isPending} />
-        <StatTile label="Check-ins due" value={s?.checkInsDue ?? '—'} tone="cyan" loading={q.isPending} />
-        <StatTile label="Check-ins done" value={s?.checkInsDone ?? '—'} tone="royal" loading={q.isPending} />
-        <StatTile label="Overdue" value={s?.overdue ?? '—'} tone="red" loading={q.isPending} />
+        <StatTile counts={OTHER_COUNTS.ckJoiningDue} label="Joining due" value={s?.joinings ?? '—'} tone="navy" loading={q.isPending} />
+        <StatTile counts={OTHER_COUNTS.ckJoined} label="Joined (both calls answered)" value={s?.joined ?? '—'} tone="good" loading={q.isPending} />
+        <StatTile counts={OTHER_COUNTS.ckCheckInsDue} label="Check-ins due" value={s?.checkInsDue ?? '—'} tone="cyan" loading={q.isPending} />
+        <StatTile counts={OTHER_COUNTS.ckCheckInsDone} label="Check-ins done" value={s?.checkInsDone ?? '—'} tone="royal" loading={q.isPending} />
+        <StatTile counts={OTHER_COUNTS.ckOverdue} label="Overdue" value={s?.overdue ?? '—'} tone="red" loading={q.isPending} />
       </StatGrid>
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable columns={columns} rows={q.data?.rows} rowKey={(r) => r.id} caption="Joining and check-ins" loading={q.isPending} error={q.error} onRetry={() => void q.refetch()} download={`check-ins-${period.from}-${period.to}`} emptyTitle="No joinings or check-ins in this period." onRowClick={(r) => r.placement && navigate(to('C-Placement', { id: r.placement.id }))} />

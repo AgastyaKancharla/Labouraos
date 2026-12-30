@@ -1,5 +1,6 @@
 import { TradeResolver, tradeTier } from '../trade/related-trades';
-import { distanceLabel, nearestTravelOrigin, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
+import { businessCheckRequired } from '../business/business-check-switch';
+import { anywhereApplies, distanceLabel, travelReach, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import { businessCandidateAccess, BusinessCandidateAccessInput } from '../business/business-candidate-access';
 
@@ -56,6 +57,9 @@ export interface PreviewSeeker {
   travelDistanceKm: number | null;
   /** Owner, 21 Dec 2026: centres of his preferred work areas (an area without a centre is left out). */
   preferredAreas?: PreferredAreaCentre[];
+  /** Owner, 28 Dec 2026: his city and "anywhere in the city". */
+  city?: string;
+  anywhereInCity?: boolean;
   pincode: string | null;
   locality: string | null;
   dateOfBirth: Date | null;
@@ -74,6 +78,7 @@ export interface PreviewSeeker {
 }
 
 export interface PreviewVacancy {
+  city?: string;
   id: string;
   status: string;
   businessId: string;
@@ -141,6 +146,11 @@ const FAR_EXTRA_KM = 3;
 const RAISE_FLOOR = 0.7;
 
 const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
+
+/** The vacancy readiness words. 27 Dec 2026: with the business check off, what is left of it is the owner's signature. */
+export function vacancyLabels(): typeof VACANCY_LABEL {
+  return businessCheckRequired() ? VACANCY_LABEL : { ...VACANCY_LABEL, business_check_left: { label: 'Agreement not signed', next: 'Owner signs' } };
+}
 
 export function seekerReadiness(s: Pick<PreviewSeeker, 'status' | 'liveOffers'>): SeekerReadiness {
   if ((PAST_SEEKER_STATUSES as readonly string[]).includes(s.status)) return 'past';
@@ -218,12 +228,13 @@ export function assessFit(
   let distanceFromArea: string | null = null;
   let farAway = false;
   const origins = travelOrigins(s, s.preferredAreas);
-  const nearest = v.latitude !== null && v.longitude !== null ? nearestTravelOrigin(origins, v.latitude, v.longitude) : null;
+  const anywhere = anywhereApplies(s, v.city);
+  const nearest = v.latitude !== null && v.longitude !== null ? travelReach(origins, v.latitude, v.longitude, s.travelDistanceKm, anywhere) : null;
   if (nearest) {
     distanceKm = Math.round(nearest.distanceKm * 10) / 10;
-    const limit = s.travelDistanceKm;
+    const limit = nearest.limitKm;
     if (limit === null) missing.push('travel distance');
-    else if (distanceKm > limit) {
+    else if (!anywhere && distanceKm > limit) {
       if (v.extras?.includes('accommodation') && (s.willingToRelocate || s.needsAccommodation)) {
         ask.push('Outstation with stay, will you move?');
       } else if (distanceKm <= Math.max(limit * FAR_TIMES, limit + FAR_EXTRA_KM)) {
@@ -287,8 +298,9 @@ export function previewFit(s: PreviewSeeker, v: PreviewVacancy, policy: Policy, 
 }
 
 /** The group a person is listed under for one vacancy, in the order shown. */
-export type MatchGroup = 'ready' | 'not_paid' | 'related' | 'short';
-export const GROUP_ORDER: readonly MatchGroup[] = ['ready', 'not_paid', 'related', 'short'];
+/** `hard_to_reach` (owner, 26 Dec 2026): 3 tries on 3 different days with no answer; shown last, whoever else fits. */
+export type MatchGroup = 'ready' | 'not_paid' | 'related' | 'short' | 'hard_to_reach';
+export const GROUP_ORDER: readonly MatchGroup[] = ['ready', 'not_paid', 'related', 'short', 'hard_to_reach'];
 
 export function matchGroup(seeker: SeekerReadiness, fit: Pick<Fit, 'tier' | 'ask'>): MatchGroup {
   if (fit.tier === 'related') return 'related';

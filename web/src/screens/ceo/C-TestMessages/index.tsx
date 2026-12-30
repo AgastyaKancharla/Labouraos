@@ -6,6 +6,7 @@ import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST } from '../../../lib/format/date';
 import { humanize } from '../_kit/kit';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Test messages (test site only, 4 Dec 2026): every message the pretend WhatsApp / SMS sender
@@ -115,12 +116,12 @@ export default function TestMessages() {
             emptyTitle="No test messages match."
             toolbar={
               <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
-                <select aria-label="Message template" value={template} onChange={(e) => setTemplate(e.target.value)}>
+                <SearchSelect aria-label="Message template" value={template} onChange={(e) => setTemplate(e.target.value)}>
                   <option value="">All messages</option>
                   {(query.data?.templates ?? []).map((name) => (
                     <option key={name} value={name}>{name}</option>
                   ))}
-                </select>
+                </SearchSelect>
                 <input aria-label="Record code" placeholder="JS-, BZ- or interview code" value={code} onChange={(e) => setCode(e.target.value)} />
               </span>
             }

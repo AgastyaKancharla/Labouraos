@@ -394,6 +394,116 @@ export const WHATSAPP_TEMPLATES = {
     samples: { month: 'February' },
     notes: 'NEEDS META APPROVAL before it can send. Until it is approved the send is skipped and logged; nothing fails.',
   },
+  // ---- Matches desk (owner, 28 Dec 2026). NOT approved by Meta yet: TEMPLATES_AWAITING_APPROVAL below. ----
+  interview_in_person_js: {
+    name: 'interview_in_person_js',
+    label: 'Matches: in-person interview booked (job seeker)',
+    text: 'Hi {{firstName}}, your Laboura interview is booked. Job: {{job}} at {{shopName}}, {{address}}. Map: {{mapLink}} Time: {{interviewTime}}. Owner: {{ownerName}}, phone {{ownerPhone}}. Please reach 10 minutes early and keep this message. If you cannot come, call Laboura before the time.',
+    variables: ['firstName', 'job', 'shopName', 'address', 'mapLink', 'interviewTime', 'ownerName', 'ownerPhone'],
+  },
+  interview_phone_js: {
+    name: 'interview_phone_js',
+    label: 'Matches: phone interview booked (job seeker)',
+    text: 'Hi {{firstName}}, your Laboura phone interview for {{job}} is booked on {{interviewTime}}. Laboura will call you and connect the owner. Please keep your phone free. If you cannot attend, call Laboura before the time.',
+    variables: ['firstName', 'job', 'interviewTime'],
+  },
+  interview_in_person_owner: {
+    name: 'interview_in_person_owner',
+    label: 'Matches: in-person interview booked (owner)',
+    text: 'Hello {{ownerName}}, Laboura has booked an interview for your {{job}} vacancy. Candidate: {{candidateName}}, phone {{candidatePhone}}, coming on {{interviewTime}}. Photo: {{photoLink}} Please tell Laboura the result on our call or in the Laboura app.',
+    variables: ['ownerName', 'job', 'candidateName', 'candidatePhone', 'interviewTime', 'photoLink'],
+  },
+  interview_phone_owner: {
+    name: 'interview_phone_owner',
+    label: 'Matches: phone interview booked (owner)',
+    text: 'Hello {{ownerName}}, Laboura has booked a phone interview with {{candidateName}} for your {{job}} vacancy on {{interviewTime}}. Laboura will call you and connect the candidate. Please tell us the result on the call or in the Laboura app.',
+    variables: ['ownerName', 'candidateName', 'job', 'interviewTime'],
+  },
+  interview_reminder_js: {
+    name: 'interview_reminder_js',
+    label: 'Matches: interview reminder (job seeker)',
+    text: 'Reminder from Laboura: your {{job}} interview is on {{interviewTime}}, {{place}}. Reply YES if you are coming, or call Laboura now if you cannot come.',
+    variables: ['job', 'interviewTime', 'place'],
+  },
+  interview_reminder_owner: {
+    name: 'interview_reminder_owner',
+    label: 'Matches: interview reminder (owner)',
+    text: 'Reminder from Laboura: {{candidateName}} has an interview with you for {{job}} on {{interviewTime}}. Please tell Laboura if this time no longer works.',
+    variables: ['candidateName', 'job', 'interviewTime'],
+  },
+  backout_warning: {
+    name: 'backout_warning',
+    label: 'Warning: told us they will not go (no hit)',
+    text: 'Laboura note for {{firstName}}: you told us you will not go to the {{job}} interview on {{interviewTime}}. This time it is not a hit. Next time, backing out after saying yes will count as a hit.',
+    variables: ['firstName', 'job', 'interviewTime'],
+  },
+  hit_recorded: {
+    name: 'hit_recorded',
+    label: 'Hit notice (first hit)',
+    text: 'Laboura notice for {{firstName}}: a hit was added to your account on {{hitDate}}. Reason: {{reason}}. You now have {{hitCount}} of 3 hits. At 3 hits your account is forfeited and any fee paid is not refunded. If this is wrong, reply here or call Laboura within 7 days.',
+    variables: ['firstName', 'hitDate', 'reason', 'hitCount'],
+  },
+  hit_final_warning: {
+    name: 'hit_final_warning',
+    label: 'Hit notice: final warning (second hit)',
+    text: 'Laboura final warning for {{firstName}}: a second hit was added on {{hitDate}}. Reason: {{reason}}. One more hit and your account is forfeited: no more job offers and any fee paid is not refunded. If this is wrong, reply here or call Laboura within 7 days.',
+    variables: ['firstName', 'hitDate', 'reason'],
+  },
+  account_forfeited: {
+    name: 'account_forfeited',
+    label: 'Hit notice: account forfeited (third hit)',
+    text: 'Laboura notice for {{firstName}}: a third hit was added on {{hitDate}}, reason {{reason}}, so your account is forfeited from today. You will not get job offers and any fee paid is not refunded. If this is wrong, reply here or call Laboura within 7 days.',
+    variables: ['firstName', 'hitDate', 'reason'],
+  },
+  // ---- 28 Dec 2026: each money link says what it is for. Sent once listed in WHATSAPP_APPROVED_TEMPLATES (template-approval.ts) ----
+  js_pay_first: {
+    name: 'js_pay_first',
+    label: 'First payment link',
+    text: 'Hi {{firstName}}, here is your own Laboura registration link with the first payment of Rs {{amount}}: {{link}} It is only for you and continues from the step you stopped at.',
+    variables: ['firstName', 'amount', 'link'],
+  },
+  js_pay_full: {
+    name: 'js_pay_full',
+    label: 'Full registration fee link',
+    text: 'Hi {{firstName}}, your Laboura registration is waiting for the payment of Rs {{amount}}. Complete it here: {{link}} This link is only for you.',
+    notes: 'Reworded on 28 Dec 2026: Meta wanted to class the first wording as Marketing.',
+    variables: ['firstName', 'amount', 'link'],
+  },
+  js_pay_balance: {
+    name: 'js_pay_balance',
+    label: 'Registration balance link',
+    text: 'Hi {{firstName}}, your job is final. Please pay the remaining Rs {{amount}} of your Laboura registration fee here: {{link}} This link is only for you.',
+    variables: ['firstName', 'amount', 'link'],
+  },
+  biz_pay_link: {
+    name: 'biz_pay_link',
+    label: 'Business payment link',
+    text: 'Laboura payment request for {{businessName}}: Rs {{amount}} for {{whatFor}}. Pay safely by UPI here: {{link}} Pay only through this link.',
+    variables: ['businessName', 'amount', 'whatFor', 'link'],
+    samples: { whatFor: 'your first hire' },
+  },
+  js_consent_link: {
+    name: 'js_consent_link',
+    label: 'Registration link with name (optional)',
+    text: 'Hi {{firstName}}, here is your own Laboura registration link: {{link}} It is only for you and continues from the step you stopped at.',
+    variables: ['firstName', 'link'],
+  },
+  // Owner, 30 Dec 2026: for a payment confirmed when the chat is older than 24 hours. Used once listed in WHATSAPP_APPROVED_TEMPLATES, till then payment_receipt.
+  payment_active: {
+    name: 'payment_active',
+    label: 'Job seeker: payment received, ID and receipt',
+    text: 'Hi {{firstName}}, Laboura received your payment and your registration {{code}} is active. Our team is now looking for work for you. Your receipt: {{link}} Our office is at FFK Tower, Jayanagar, Bengaluru. Reply here if you want to change any detail.',
+    variables: ['firstName', 'code', 'link'],
+    samples: { code: 'JS-00123', link: 'https://app.laboura.com/payments/receipt/k7m4q2px' },
+  },
+  // Owner, 29 Dec 2026: a business that signed heard nothing. Not approved yet.
+  agreement_signed_receipt: {
+    name: 'agreement_signed_receipt',
+    label: 'Business: agreement signed, what happens next',
+    text: 'Hi {{firstName}}, thank you. The Laboura agreement for {{businessName}} ({{code}}) is signed on {{date}}. Next, our team looks for people who fit your vacancy and calls you before any interview. If you did not sign this, reply NO and we will call you.',
+    variables: ['firstName', 'businessName', 'code', 'date'],
+    samples: { code: 'BZ-00042', date: '29 Dec 2026, 11:30 AM' },
+  },
   // ==== Builder A (25 Nov, Master Guide rev 211): job seeker order Consent → Selfie → Payment → ID check ====
   // Sent by src/modules/job-seeker/job-seeker-flow.service.ts with sendPreferWhatsApp (WhatsApp first, SMS
   // backup). None starts or ends with a variable. registration_done is no longer sent to job seekers
@@ -441,6 +551,14 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['firstName', 'days', 'link'],
     samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
   },
+  // Owner, 29 Dec 2026: the ID check is off for call-centre links, so "your ID is verified" was not true for them. Not approved yet.
+  js_days_started: {
+    name: 'js_days_started',
+    label: 'Job seeker: paid, your 30 days have started (no ID check)',
+    text: 'Hi {{firstName}}, thank you, your payment is received. Your {{days}} days have started and end on {{endDate}}. Our team is looking for a job for you and will call you when one fits. If you have a doubt, reply to this message.',
+    variables: ['firstName', 'days', 'endDate'],
+    samples: { days: '30', endDate: '25 Jan 2027' },
+  },
   // ==== end of Builder A section ====
   // ---- "What is done, what is left" after 7 idle minutes (owner, 10 Dec 2026, 21:23) ----
   // One message per stage, once: "we will send a message telling that your basic details are saved,
@@ -463,6 +581,26 @@ export const WHATSAPP_TEMPLATES = {
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 
 export type WhatsAppTemplateName = keyof typeof WHATSAPP_TEMPLATES;
+
+/**
+ * Templates Meta has not approved (`npm run whatsapp:status` shows where each stands). One of these is never sent as a
+ * template: it goes as a chat message inside the open 24-hour window, else it becomes a call task for staff. When Meta
+ * shows it APPROVED, take the name out of this list, or add it to WHATSAPP_APPROVED_TEMPLATES (no new build needed).
+ */
+export const TEMPLATES_AWAITING_APPROVAL: ReadonlySet<string> = new Set([
+  'interview_in_person_js',
+  'interview_phone_js',
+  'interview_in_person_owner',
+  'interview_phone_owner',
+  'interview_reminder_js',
+  'interview_reminder_owner',
+  'backout_warning',
+  'hit_recorded',
+  'hit_final_warning',
+  'account_forfeited',
+  'js_days_started',
+  'agreement_signed_receipt',
+]);
 
 export const NEW_WHATSAPP_TEMPLATE_NAMES = Object.keys(WHATSAPP_TEMPLATES) as WhatsAppTemplateName[];
 
@@ -529,6 +667,16 @@ export const SAMPLE_VALUES: Record<string, string> = {
   decision: 'approved',
   photoLink: 'https://app.laboura.com/photo/k7m4q2px',
   result: 'selected, salary ₹15,000, joining 1 Dec 2026',
+  job: 'Cook',
+  shopName: 'Sri Ganesh Hotel',
+  mapLink: 'https://maps.google.com/?q=12.9063,77.5857',
+  ownerName: 'Prakash',
+  ownerPhone: '98765 43210',
+  candidatePhone: '98765 43210',
+  place: 'by phone, Laboura will call you',
+  hitDate: '27 Dec 2026',
+  reason: 'you did not come to the interview',
+  hitCount: '1',
 };
 
 /** The example value for one variable of one template. */

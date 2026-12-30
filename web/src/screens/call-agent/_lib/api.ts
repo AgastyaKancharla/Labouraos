@@ -2,6 +2,7 @@ import type { PartlyVerified } from '../../shared/PartlyVerifiedBox';
 import './console.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
+import { LIVE_REFRESH } from '../../../lib/liveRefresh';
 
 /**
  * Data for the call agent console's daily-work screens. Everything comes
@@ -75,6 +76,8 @@ export interface NewCallerRow {
   maskedPhone: string;
   firstCalledAt: string;
   lastCalledAt: string;
+  /** He has already rung them back at least once. */
+  tried?: boolean;
 }
 
 export interface MetricView {
@@ -130,6 +133,8 @@ export interface HomeData {
     teamAverage: { agents: number; callsAnswered: number; callsDialled?: number; talkSeconds: number; registrations: number; interviewsBooked: number };
   };
   work: { items: WorkItem[]; counts: Record<'all' | WorkCategory, number> };
+  /** 28 Dec 2026: every number to ring today (missed, promised, asked), one row per person. Older answers leave it out. */
+  callBack?: WorkItem[];
   month: MonthTargets;
   stuck: StuckRow[];
   /** Older answers leave it out. */
@@ -242,6 +247,7 @@ export interface SeekerProfile extends ProfileBase {
     consentsGiven: number;
     consentsRequired: number;
     callRecordingConsent: boolean;
+    callRecordingAnswered?: boolean;
     paid: boolean;
     guaranteeDay: number | null;
     guaranteeDays: number;
@@ -405,7 +411,7 @@ export const callWorkKeys = {
 };
 
 export function useHome() {
-  return useQuery({ queryKey: callWorkKeys.home, queryFn: () => api.get<HomeData>('/call-work/home'), refetchInterval: 60_000 });
+  return useQuery({ queryKey: callWorkKeys.home, queryFn: () => api.get<HomeData>('/call-work/home'), ...LIVE_REFRESH });
 }
 
 export function useProfile(ref: string) {

@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AppModule } from '../../app.module';
 import { NoPickupEvaluationJob } from '../../jobs/no-pickup-evaluation.job';
 import * as bcrypt from 'bcrypt';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 describe('WhatsApp Business API Provider (Phase 7 Task 3)', () => {
   let app: INestApplication;
@@ -17,6 +18,8 @@ describe('WhatsApp Business API Provider (Phase 7 Task 3)', () => {
   let mockProvider: MockWhatsAppProvider;
   let testStaffId: string;
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -24,6 +27,8 @@ describe('WhatsApp Business API Provider (Phase 7 Task 3)', () => {
 
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
 
     prisma = app.get(PrismaService);
     whatsAppService = app.get(WhatsAppService);
@@ -46,6 +51,7 @@ describe('WhatsApp Business API Provider (Phase 7 Task 3)', () => {
   });
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (jobService) {
       await jobService.close();
     }

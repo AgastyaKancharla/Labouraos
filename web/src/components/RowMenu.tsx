@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useDismiss } from '../lib/useDismiss';
 
 /**
  * True inside an open-able row menu: a Button there renders as a menu item
@@ -20,7 +21,7 @@ const ITEMS = '[role="menuitem"]:not([disabled])';
  * Placed with fixed positioning so a scrolling table never clips it; items
  * and the button are at least 44 px tall (comfortable to tap).
  */
-export function RowMenu({ label, name, children, testId }: { label: string; /** Whose menu it is, for screen readers: "Edit · Deepa Nair". */ name: string; children: ReactNode; testId?: string }) {
+export function RowMenu({ label, name, children, testId, link = false }: { label: string; /** Whose menu it is, for screen readers: "Edit · Deepa Nair". */ name: string; children: ReactNode; testId?: string; /** A small text link instead of a button (the Reports bar's "Saved weekly reports"). */ link?: boolean }) {
   const [open, setOpen] = useState(false);
   const [style, setStyle] = useState<CSSProperties>({});
   const id = useId();
@@ -48,7 +49,9 @@ export function RowMenu({ label, name, children, testId }: { label: string; /** 
       const vh = window.innerHeight;
       const below = r.bottom + 4;
       const top = below + height > vh - 8 && r.top - height - 4 >= 8 ? r.top - height - 4 : below;
-      setStyle({ top: Math.max(8, top), right: Math.max(16, vw - r.right), maxHeight: vh - 16 });
+      // Right-aligned to the button, but never past the left edge either.
+      const right = Math.max(8, Math.min(Math.max(16, vw - r.right), vw - menu.current!.offsetWidth - 8));
+      setStyle({ top: Math.max(8, top), right, maxHeight: vh - 16 });
     };
     place();
     window.addEventListener('resize', place);
@@ -65,17 +68,9 @@ export function RowMenu({ label, name, children, testId }: { label: string; /** 
     const target = focusOnOpen.current === 'last' ? list[list.length - 1] : list[0];
     focusOnOpen.current = null;
     target?.focus();
-    const outside = (e: Event) => {
-      const node = e.target as Node;
-      if (!menu.current?.contains(node) && !button.current?.contains(node)) close(false);
-    };
-    document.addEventListener('mousedown', outside);
-    document.addEventListener('touchstart', outside);
-    return () => {
-      document.removeEventListener('mousedown', outside);
-      document.removeEventListener('touchstart', outside);
-    };
-  }, [open, close]);
+  }, [open]);
+
+  useDismiss(open, (reason) => close(reason === 'escape'), [button, menu]);
 
   const onButtonKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
@@ -127,7 +122,7 @@ export function RowMenu({ label, name, children, testId }: { label: string; /** 
       <button
         ref={button}
         type="button"
-        className="btn2 lb-btn lb-menu__button"
+        className={link ? 'lb-menu__button lb-menu__button--link' : 'btn2 lb-btn lb-menu__button'}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={id}

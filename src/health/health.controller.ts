@@ -1,5 +1,6 @@
 import { Controller, Get, Header, HttpException, HttpStatus, Req, UseGuards } from '@nestjs/common';
 import { feePlanAtSelectionOn } from '../modules/first-hire/fee-plan-switch';
+import { businessCheckRequired } from '../modules/business/business-check-switch';
 import { quickOnboardingOn } from '../modules/business/quick-onboarding';
 import { Request } from 'express';
 import { HealthService, ScheduleCheckStatus, WorkerHeartbeatStatus } from './health.service';
@@ -25,6 +26,8 @@ export class HealthController {
     upiCollection: string;
     smsCodes: boolean;
     cardPayments: boolean;
+    /** BUSINESS_CHECK_REQUIRED (27 Dec 2026): false = no business is checked; the screens hide the check words. */
+    businessCheckRequired: boolean;
     noCodeProof?: boolean;
     noCodeGates?: string[];
     /** NUMBER_CHECK=off (17 Dec 2026): no number check at all; the screens hide the check. */
@@ -56,6 +59,7 @@ export class HealthController {
       // screens only while SMS is on, and "Pay by card" only while a card gateway is set up.
       smsCodes: smsCodesAvailable(),
       cardPayments: cardPaymentsEnabled(),
+      businessCheckRequired: businessCheckRequired(),
       // Number proof instead of codes (NO_CODE_PROOF; noCodeGates empty = every gate) and Laboura's WhatsApp number for "Send Hi".
       // Present only while the setting is on (absent = off), so with NO_CODE_PROOF=off the answer is exactly what it was.
       ...(noCodeProofOn() ? { noCodeProof: true, noCodeGates: noCodeGatesSetting(), ...(numberCheckOff() ? { numberCheck: false as const } : {}) } : {}),

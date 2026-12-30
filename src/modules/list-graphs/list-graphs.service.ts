@@ -21,6 +21,7 @@ import {
   graphRange,
   leaveOutPhones,
 } from './list-graphs.rules';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
 
 const MAX_SEEKERS = 50000;
 const MAX_ROWS = 20000;
@@ -133,6 +134,7 @@ export class ListGraphsService {
         tradeRows,
         seekers: seekers.map((s) => ({ id: s.id, status: s.status, createdAt: s.createdAt, trades: s.trades.map((t) => t.trade) })),
         payments: payments.map((p) => ({ type: p.type, amount: p.amount, expectedAmountPaise: p.expectedAmountPaise, at: p.confirmedAt ?? p.paidAt, jobSeekerId: p.jobSeekerId })),
+        firstPaymentPrices: await firstPaymentPrices(this.prisma),
         joinedSeekerIds: placements.map((p) => p.jobSeekerId),
       });
       if (seekers.length >= MAX_SEEKERS || payments.length >= MAX_ROWS || placements.length >= MAX_ROWS) {

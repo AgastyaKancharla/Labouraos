@@ -6,7 +6,7 @@
  */
 const TILE = 256;
 
-function project(lat: number, lng: number, zoom: number) {
+export function project(lat: number, lng: number, zoom: number) {
   const scale = TILE * 2 ** zoom;
   const x = ((lng + 180) / 360) * scale;
   const sin = Math.sin((lat * Math.PI) / 180);

@@ -27,6 +27,8 @@ export interface ServerFeatures {
   googlePlaces?: boolean;
   /** false (FEE_PLAN_AT_SELECTION off, from builder S1): hide the third fee plan. Absent = shown. */
   feePlanAtSelection?: boolean;
+  /** false (BUSINESS_CHECK_REQUIRED off, 27 Dec 2026): no business is checked; the check words are hidden. */
+  businessCheckRequired?: boolean;
   /** Laboura's WhatsApp number (91 and 10 digits) for "Send Hi"; absent when it is not set. */
   whatsappNumber?: string;
 }
@@ -99,4 +101,13 @@ export function useGooglePlaces(): boolean {
 export function useFeePlanAtSelection(): boolean {
   const features = useServerFeatures();
   return !(features.isSuccess && features.data?.feePlanAtSelection === false);
+}
+
+/**
+ * Owner, 27 Dec 2026: false only when the server said no business is checked (`businessCheckRequired: false`); the screens then
+ * hide the check words. A missing flag (an older server, or still loading) counts as required, so the old words show.
+ */
+export function useBusinessCheckRequired(): boolean {
+  const features = useServerFeatures();
+  return !(features.isSuccess && features.data?.businessCheckRequired === false);
 }

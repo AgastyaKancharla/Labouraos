@@ -6,6 +6,7 @@ import {
   buildJobSeekerGraphs,
   businessPaymentKind,
   cacheSeconds,
+  displaySpelling,
   firstSignatures,
   graphRange,
   leaveOutPhones,
@@ -58,7 +59,7 @@ describe('list graphs: days', () => {
   });
 
   it('sends days with nothing as zero', () => {
-    const a = buildJobSeekerGraphs({ now: NOW, days: 14, money: true, tradeRows: TRADES, seekers: [], payments: [], joinedSeekerIds: [] });
+    const a = buildJobSeekerGraphs({ now: NOW, days: 14, money: true, tradeRows: TRADES, seekers: [], payments: [], firstPaymentPrices: [9900], joinedSeekerIds: [] });
     expect(a.daily).toHaveLength(14);
     expect(a.daily.every((d) => d.registered === 0 && d.paidPeople === 0 && d.paymentsCount === 0 && d.receivedPaise === 0)).toBe(true);
     const b = buildBusinessGraphs({ now: NOW, days: 30, money: true, tradeRows: TRADES, addedAt: [], firstSignedAt: [], vacancies: [], payments: [] });
@@ -120,6 +121,41 @@ describe('list graphs: job seekers by trade', () => {
     expect(r.byTrade.every((b) => !b.listed)).toBe(true);
   });
 
+  it('allTrades has every trade by name, biggest first, with no "Other" lump; the old fields stay', () => {
+    const names = Array.from({ length: 12 }, (_, i) => `Typed trade ${String.fromCharCode(97 + i)}`);
+    const seekers = names.map((n, i) => seeker(String(i), i % 2 ? 'lead' : 'active', [n]));
+    seekers.push(seeker('x1', 'active', ['Typed trade c']), seeker('x2', 'active', ['Typed trade c']));
+    const r = seekerTradeBars(seekers, TRADES);
+    expect(r.allTrades).toHaveLength(12);
+    expect(r.allTrades[0]).toMatchObject({ trade: 'Typed trade c', people: 3 });
+    expect(r.allTrades.map((b) => b.people)).toEqual([...r.allTrades.map((b) => b.people)].sort((a, b) => b - a));
+    expect(r.allTrades.reduce((s, b) => s + b.people, 0)).toBe(14);
+    expect(r.allTrades.map((b) => b.trade)).not.toContain('Other trades');
+    // older screens still get the top 8 and the lump
+    expect(r.byTrade).toHaveLength(8);
+    expect(r.otherTrades).toMatchObject({ trades: 4 });
+    expect(r.byTrade).toEqual(r.allTrades.slice(0, 8));
+  });
+
+  it('a typed trade written with different capitals or spaces is one row, shown as typed most often', () => {
+    const r = seekerTradeBars(
+      [seeker('1', 'active', ['plumber']), seeker('2', 'active', ['Plumber ']), seeker('3', 'lead', ['Plumber']), seeker('4', 'lead', ['PLUMBER']), seeker('5', 'active', ['Tile   fitter'])],
+      TRADES,
+    );
+    expect(r.allTrades.map((b) => [b.trade, b.people, b.listed])).toEqual([
+      ['Plumber', 4, false],
+      ['Tile fitter', 1, false],
+    ]);
+  });
+
+  it('displaySpelling picks the most typed spelling, then a capital letter, then A to Z', () => {
+    expect(displaySpelling(new Map([['plumber', 1], ['Plumber', 2]]))).toBe('Plumber');
+    expect(displaySpelling(new Map([['plumber', 2], ['Plumber', 1]]))).toBe('plumber');
+    expect(displaySpelling(new Map([['plumber', 1], ['Plumber', 1]]))).toBe('Plumber');
+    expect(displaySpelling(new Map([['B shop', 1], ['A shop', 1]]))).toBe('A shop');
+    expect(displaySpelling(new Map())).toBe('');
+  });
+
   it('a trade not on the list is not listed; a listed one is', () => {
     const r = seekerTradeBars([seeker('1', 'active', ['Cook']), seeker('2', 'active', ['Zumba coach'])], TRADES);
     expect(r.byTrade.find((b) => b.trade === 'Cook')?.listed).toBe(true);
@@ -140,13 +176,13 @@ describe('list graphs: job seekers by trade', () => {
 
 describe('list graphs: payments', () => {
   it('names the kind of every job seeker payment', () => {
-    expect(seekerPaymentKind({ type: 'activation', amount: 9900 })).toBe('first_part');
-    expect(seekerPaymentKind({ type: 'activation', amount: 49900, expectedAmountPaise: 9900 })).toBe('first_part');
-    expect(seekerPaymentKind({ type: 'activation', amount: 49900 })).toBe('full');
-    expect(seekerPaymentKind({ type: 'activation_balance', amount: 40000 })).toBe('balance');
-    expect(seekerPaymentKind({ type: 'reactivation', amount: 49900 })).toBe('again');
-    expect(seekerPaymentKind({ type: 'activation', amount: 0 })).toBeNull();
-    expect(seekerPaymentKind({ type: 'refund', amount: 49900 })).toBeNull();
+    expect(seekerPaymentKind({ type: 'activation', amount: 9900 }, [9900])).toBe('first_part');
+    expect(seekerPaymentKind({ type: 'activation', amount: 49900, expectedAmountPaise: 9900 }, [9900])).toBe('first_part');
+    expect(seekerPaymentKind({ type: 'activation', amount: 49900 }, [9900])).toBe('full');
+    expect(seekerPaymentKind({ type: 'activation_balance', amount: 40000 }, [9900])).toBe('balance');
+    expect(seekerPaymentKind({ type: 'reactivation', amount: 49900 }, [9900])).toBe('again');
+    expect(seekerPaymentKind({ type: 'activation', amount: 0 }, [9900])).toBeNull();
+    expect(seekerPaymentKind({ type: 'refund', amount: 49900 }, [9900])).toBeNull();
   });
 
   it('names the kind of every business payment; a Rs 0 row is not counted', () => {
@@ -166,6 +202,7 @@ describe('list graphs: payments', () => {
       money: true,
       tradeRows: TRADES,
       seekers: [],
+      firstPaymentPrices: [9900],
       joinedSeekerIds: ['x', 'x', 'y'],
       payments: [
         { type: 'activation', amount: 9900, expectedAmountPaise: 9900, at, jobSeekerId: 'a' },
@@ -184,7 +221,7 @@ describe('list graphs: payments', () => {
 
   it('puts a payment on the IST day it was received', () => {
     const a = buildJobSeekerGraphs({
-      now: NOW, days: 14, money: false, tradeRows: [], seekers: [], joinedSeekerIds: [],
+      now: NOW, days: 14, money: false, tradeRows: [], seekers: [], joinedSeekerIds: [], firstPaymentPrices: [9900],
       payments: [{ type: 'activation', amount: 9900, expectedAmountPaise: null, at: day('2026-12-22T18:30:00.000Z'), jobSeekerId: 'a' }],
     });
     expect(a.daily.find((d) => d.day === '2026-12-23')?.paymentsCount).toBe(1);
@@ -217,6 +254,21 @@ describe('list graphs: businesses', () => {
     expect(g.vacanciesByTrade).toEqual([{ trade: 'Cook', vacancies: 3, openings: 9, openOpenings: 7, waitingOpenings: 2 }]);
   });
 
+  it('lists every trade that has a live vacancy by name, with no "Other" lump, merging only spelling twins', () => {
+    const v = (trade: string, headcount: number) => ({ createdAt: day('2026-12-23T05:00:00.000Z'), status: 'open', headcount, tradeSkill: trade, replacementForPlacementId: null });
+    const typed = Array.from({ length: 10 }, (_, i) => v(`Odd job ${String.fromCharCode(97 + i)}`, 1));
+    const g = buildBusinessGraphs({
+      now: NOW, days: 14, money: false, tradeRows: TRADES, addedAt: [], firstSignedAt: [], payments: [],
+      vacancies: [v('Cook', 5), v('cook ', 2), v('tile fitter', 3), v('Tile Fitter', 1), v('Tile Fitter', 1), ...typed],
+    });
+    expect(g.allVacanciesByTrade).toHaveLength(12);
+    expect(g.allVacanciesByTrade[0]).toMatchObject({ trade: 'Cook', vacancies: 2, openings: 7 });
+    expect(g.allVacanciesByTrade[1]).toMatchObject({ trade: 'Tile Fitter', vacancies: 3, openings: 5 });
+    expect(g.allVacanciesByTrade.map((b) => b.trade)).not.toContain('Other trades');
+    expect(g.vacanciesByTrade).toHaveLength(8);
+    expect(g.otherTrades).toMatchObject({ trades: 4 });
+  });
+
   it('counts businesses that paid once and ignores a Rs 0 row', () => {
     const at = day('2026-12-23T05:00:00.000Z');
     const g = buildBusinessGraphs({
@@ -235,7 +287,7 @@ describe('list graphs: businesses', () => {
 describe('list graphs: no money for anyone but the CEO', () => {
   const at = day('2026-12-23T05:00:00.000Z');
   const seekerAnswer: JobSeekerGraphs = buildJobSeekerGraphs({
-    now: NOW, days: 14, money: false, tradeRows: TRADES, seekers: [seeker('1', 'active', ['Cook'])], joinedSeekerIds: [],
+    now: NOW, days: 14, money: false, tradeRows: TRADES, seekers: [seeker('1', 'active', ['Cook'])], joinedSeekerIds: [], firstPaymentPrices: [9900],
     payments: [{ type: 'activation', amount: 9900, expectedAmountPaise: 9900, at, jobSeekerId: '1' }],
   });
   const businessAnswer: BusinessGraphs = buildBusinessGraphs({
@@ -254,7 +306,7 @@ describe('list graphs: no money for anyone but the CEO', () => {
 
   it('with money true the keys are there', () => {
     const a = buildJobSeekerGraphs({
-      now: NOW, days: 14, money: true, tradeRows: [], seekers: [], joinedSeekerIds: [],
+      now: NOW, days: 14, money: true, tradeRows: [], seekers: [], joinedSeekerIds: [], firstPaymentPrices: [9900],
       payments: [{ type: 'activation', amount: 9900, expectedAmountPaise: 9900, at, jobSeekerId: '1' }],
     });
     expect(a.showsMoney).toBe(true);

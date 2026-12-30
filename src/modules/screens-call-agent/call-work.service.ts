@@ -61,7 +61,7 @@ type SubjectType = 'job_seeker' | 'business' | 'referral';
 const REQUIRED_CONSENTS = ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'job_updates'];
 // S10 (rev 176): the legacy offer_rejected is offer_declined everywhere.
 const REFUND_ENDING_HITS = [...REFUND_FORFEITING_HIT_REASONS];
-const MATCHING_PURPOSES = ['offer', 'follow_up', 'interview_result', 'joining_confirmation'];
+const MATCHING_PURPOSES = ['offer', 'follow_up', 'interview_result', 'joining_confirmation', 'match_call'];
 
 
 /** No refund to come: the one shared list (refunded included). */
@@ -142,6 +142,9 @@ function withinClock(minute: number, start: string, end: string): boolean {
  * history (Phase 21 Task 7: agents see their own people near a refund as
  * counts, without rupees).
  */
+/** The queue kinds that are a number to ring today (Home's "Call back" box). */
+const CALL_BACK_KINDS: readonly WorkKind[] = ['chat_request', 'callback', 'missed_call', 'refund_check', 'follow_up', 'retry'];
+
 @Injectable()
 export class CallWorkService {
   constructor(
@@ -297,10 +300,21 @@ export class CallWorkService {
     return map;
   }
 
+  /** Who has any row for the recording question, given or not: the rule CallService.place uses. */
+  private async recordingAnswered(seekerIds: string[]): Promise<Set<string>> {
+    if (seekerIds.length === 0) return new Set();
+    const rows = await this.prisma.consent.findMany({
+      where: { subjectType: 'job_seeker', subjectId: { in: [...new Set(seekerIds)] }, purpose: 'call_recording' },
+      select: { subjectId: true },
+    });
+    return new Set(rows.map((r) => r.subjectId));
+  }
+
   private lockedReason(
     subject: Subject,
     purpose: string,
     consents: Map<string, Set<string>>,
+    recordingAnswered: Set<string>,
     ctx: QueueContext,
     dueAt: Date,
   ): string | null {
@@ -308,7 +322,8 @@ export class CallWorkService {
     if (dueAt.getTime() > ctx.now.getTime()) return 'due_later';
     if (subject.type === 'job_seeker') {
       const given = consents.get(subject.id) ?? new Set<string>();
-      if (purpose !== 'consent_explain' && !given.has('call_recording')) return 'no_call_consent';
+      // Answered and not given (refused or taken back): no call. No answer at all does not lock.
+      if (purpose !== 'consent_explain' && !given.has('call_recording') && recordingAnswered.has(subject.id)) return 'no_call_consent';
       if (MATCHING_PURPOSES.includes(purpose) && !given.has('job_matching')) return 'no_matching_consent';
     }
     return null;
@@ -317,7 +332,7 @@ export class CallWorkService {
   // ---------------------------------------------------------------- queue
 
   /** Today's work for one call agent, in priority order, one row per person. */
-  async queue(staffId: string): Promise<{ ctx: QueueContext; items: WorkItem[]; stuck: StuckRow[]; newCallers: NewCallerRow[] }> {
+  async queue(staffId: string): Promise<{ ctx: QueueContext; items: WorkItem[]; stuck: StuckRow[]; newCallers: NewCallerRow[]; callBack: WorkItem[] }> {
     const ctx = await this.context();
     // 12 Dec 2026: the call lane decides which work he sees (call-lane-scope.ts); no lane sees everything.
     const lane = await callLaneOf(this.prisma, staffId);
@@ -441,6 +456,7 @@ export class CallWorkService {
           maskedPhone: shownNumber(first.phone),
           firstCalledAt: first.createdAt.toISOString(),
           lastCalledAt: last.createdAt.toISOString(),
+          tried: group.some((g) => g.firstAttemptAt),
         });
         continue;
       }
@@ -453,7 +469,7 @@ export class CallWorkService {
         purpose: 'general',
         relatedType: null,
         relatedId: null,
-        detail: { callbackTaskId: first.id, calledAt: first.createdAt.toISOString(), lastCalledAt: last.createdAt.toISOString(), count: group.length },
+        detail: { callbackTaskId: first.id, calledAt: first.createdAt.toISOString(), lastCalledAt: last.createdAt.toISOString(), count: group.length, tried: group.some((g) => g.firstAttemptAt) ? 1 : 0 },
       });
     }
     // 22 Dec 2026 ("Ask call team to ring"): people a chat handler handed to the call team are at the top of the pile for every
@@ -618,8 +634,9 @@ export class CallWorkService {
 
     const subjects = await this.loadSubjects(raw.map((r) => ({ type: r.type, id: r.id })));
     const seekers = [...subjects.values()].filter((s) => s.seeker).map((s) => s.seeker!);
-    const [consents, refunds, blocks] = await Promise.all([
+    const [consents, recordingAnswered, refunds, blocks] = await Promise.all([
       this.consentMap(seekers.map((s) => s.id)),
+      this.recordingAnswered(seekers.map((s) => s.id)),
       this.refundInfo(seekers, ctx),
       liveBlocks(this.prisma, [...subjects.values()].map((x) => ({ subjectType: x.type, subjectId: x.id }))),
     ]);
@@ -631,12 +648,19 @@ export class CallWorkService {
       const refund = r.type === 'job_seeker' ? refunds.get(r.id) : undefined;
       if (r.kind === 'close_to_refund' && !refund?.priority) continue;
       const blocked = blocks.get(`${r.type}:${r.id}`);
+      // Owner, 28 Dec 2026: not answered the recording question yet = still callable, as a general call (CallService.place
+      // makes it the call that explains consent). The job or follow-up it was about is not sent: that needs his consent.
+      const notAsked = r.type === 'job_seeker' && r.purpose !== 'consent_explain' && !consents.get(r.id)?.has('call_recording') && !recordingAnswered.has(r.id);
+      // Owner, 29 Dec 2026: agreed to recorded calls but not to job matching = callable as an ordinary call, not locked.
+      const given = consents.get(r.id);
+      const noMatching = r.type === 'job_seeker' && MATCHING_PURPOSES.includes(r.purpose) && Boolean(given?.has('call_recording')) && !given?.has('job_matching');
+      const call = notAsked || noMatching ? { purpose: 'general', relatedType: null, relatedId: null } : { purpose: r.purpose, relatedType: r.relatedType, relatedId: r.relatedId };
       // Do not call / wrong number (21 Nov fixes): on the list for the record, never dialled.
       const lockedReason = blocked?.has('do_not_call')
         ? 'do_not_call'
         : blocked?.has('wrong_number')
           ? 'wrong_number'
-          : this.lockedReason(subject, r.purpose, consents, ctx, r.dueAt);
+          : this.lockedReason(subject, call.purpose, consents, recordingAnswered, ctx, r.dueAt);
       items.push({
         key: r.key,
         kind: r.kind,
@@ -653,12 +677,14 @@ export class CallWorkService {
         guaranteeDay: refund ? refund.day : null,
         guaranteeDays: refund ? ctx.guaranteeDays : null,
         detail: r.detail,
-        call: { purpose: r.purpose, relatedType: r.relatedType, relatedId: r.relatedId },
+        call,
         callable: lockedReason === null,
         lockedReason,
       });
     }
-    return { ctx, items: orderWorkItems(items), stuck, newCallers };
+    // Home's one "Call back" list keeps a person's missed call or promised call even when another reason wins their queue row.
+    const callBack = orderWorkItems(items.filter((i) => (CALL_BACK_KINDS as readonly string[]).includes(i.kind)));
+    return { ctx, items: orderWorkItems(items), stuck, newCallers, callBack };
   }
 
   /**
@@ -829,7 +855,7 @@ export class CallWorkService {
   async home(user: JwtPayload) {
     const staffId = user.sub;
     const lane = await callLaneOf(this.prisma, staffId);
-    const { ctx, items, stuck, newCallers } = await this.queue(staffId);
+    const { ctx, items, stuck, newCallers, callBack } = await this.queue(staffId);
     const [numbers, team, today, month, done, me, whatsapp] = await Promise.all([
       this.todaysNumbers([staffId], ctx),
       this.teamAverages(staffId, ctx),
@@ -871,6 +897,7 @@ export class CallWorkService {
       month,
       stuck,
       newCallers,
+      callBack,
       whatsapp,
       // Counts only: agents see their own people near a refund, without rupees (Phase 21 Task 7).
       nearRefund: {
@@ -1290,6 +1317,8 @@ export class CallWorkService {
         consentsGiven: consentCount,
         consentsRequired: REQUIRED_CONSENTS.length,
         callRecordingConsent: given.has('call_recording'),
+        // Any row for the recording question, given or not: the rule CallService.place uses.
+        callRecordingAnswered: (await this.prisma.consent.count({ where: { subjectType: 'job_seeker', subjectId: s.id, purpose: 'call_recording' } })) > 0,
         paid: Boolean(s.paymentReceivedAt),
         /** Rev 211: paid, waiting for the ID check — not active, the 30 days have not started. */
         paidWaitingForId: s.status === PAID_WAITING_ID,
@@ -1490,7 +1519,7 @@ export class CallWorkService {
       const [whatsapp, retry, followUp, missedToday] = await Promise.all([
         call.subjectType === 'job_seeker'
           ? this.prisma.messageLog.findFirst({
-              where: { subjectType: 'job_seeker', subjectId: call.subjectId!, template: 'call_attempt_notice', createdAt: { gte: ctx.todayStart } },
+              where: { subjectType: 'job_seeker', subjectId: call.subjectId!, template: 'call_attempt_notice', channel: 'whatsapp', createdAt: { gte: ctx.todayStart } },
               orderBy: { createdAt: 'desc' },
               select: { status: true, sentAt: true, createdAt: true },
             })
@@ -1775,6 +1804,8 @@ export interface NewCallerRow {
   maskedPhone: string;
   firstCalledAt: string;
   lastCalledAt: string;
+  /** He has already rung them back at least once. */
+  tried?: boolean;
 }
 
 interface DayNumbers {

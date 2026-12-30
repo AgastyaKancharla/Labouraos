@@ -9,6 +9,7 @@ import { RefundModule } from '../refund/refund.module';
 import { TargetModule } from '../target/target.module';
 import { AttendanceModule } from '../attendance/attendance.module';
 import { JobSeekerModule } from '../job-seeker/job-seeker.module';
+import { MissedCallRuleModule } from '../missed-call-rule/missed-call-rule.module';
 import { CeoPortalController } from './ceo-portal.controller';
 import { CeoCommandCenterService } from './ceo-command-center.service';
 import { CeoJobSeekersService } from './ceo-job-seekers.service';
@@ -24,7 +25,7 @@ import { RecordPhotosService } from './record-photos.service';
 import { BUSINESS_PHOTO_STORAGE, MemoryBusinessPhotoStorage, SupabaseBusinessPhotoStorage } from '../business/storefront-photo.storage';
 
 @Module({
-  imports: [PrismaModule, AuditModule, IdModule, PricingModule, RefundModule, TargetModule, AttendanceModule, JobSeekerModule, StaffPhotoModule],
+  imports: [PrismaModule, AuditModule, IdModule, PricingModule, RefundModule, TargetModule, AttendanceModule, JobSeekerModule, StaffPhotoModule, MissedCallRuleModule],
   controllers: [CeoPortalController],
   providers: [
     // 25 Nov (rev 211): the Team Lead's check queue (businesses and vacancies), also the CEO's and the Manager's.

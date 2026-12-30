@@ -30,6 +30,7 @@ export const knBusiness = {
   'form.select.noMatchFor': '"{text}" ಗೆ ಏನೂ ಸಿಗಲಿಲ್ಲ',
   'form.select.placeholder': 'ಆರಿಸಿ…',
   'form.select.search': 'ಹುಡುಕಲು ಟೈಪ್ ಮಾಡಿ…',
+  'form.select.searchIn': '{name} ಹುಡುಕಿ',
   'form.select.useTyped': '"{text}" ಬಳಸಿ (ಹೊಸದು)',
   'otp.sendBySms': 'SMS ನಲ್ಲಿ ಕಳಿಸಿ',
   'otp.sentBySms': 'ಹೊಸ ಕೋಡ್ SMS ನಲ್ಲಿ ಕಳಿಸಲಾಗಿದೆ.',

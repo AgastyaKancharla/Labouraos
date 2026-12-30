@@ -7,10 +7,11 @@ import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatINR } from '../../../lib/format/money';
-import { istDateKey, istMinutesOfDay } from '../../../lib/format/date';
+import { formatDateIST, istDateKey, istMinutesOfDay, istStartOfDay } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useT } from '../../../i18n/I18nProvider';
 import { FormAction, utrWarning } from './kit';
+import { postForm } from './upload';
 
 /**
  * "Add from statement" — Finance types one credit from the bank statement
@@ -183,14 +184,32 @@ interface StatementPreviewRow {
   receivedAt: string | null;
   amountPaise: number | null;
   utr: string | null;
-  status: 'new' | 'already_in_books' | 'repeated_in_file' | 'money_out' | 'unreadable';
+  status: 'new' | 'already_in_books' | 'repeated_in_file' | 'money_out' | 'money_out_already' | 'unreadable';
   note: string | null;
+  /** The app the customer paid with ("Paid via PhonePe"). */
+  paidViaApp?: string | null;
+}
+interface BalanceCheck {
+  status: 'ok' | 'differs' | 'not_checked';
+  words: string;
+}
+/** What the server found out about the whole statement (28 Dec 2026): the days it covers, its own balances, the check, the gaps. */
+interface StatementFacts {
+  fileKind: 'pdf' | 'csv';
+  fromDay: string | null;
+  toDay: string | null;
+  openingPaise: number | null;
+  closingPaise: number | null;
+  balance: BalanceCheck;
+  missingDays: string[];
+  missingDaysWords: string | null;
 }
 interface StatementPreview {
   rows: StatementPreviewRow[];
   columns: string[];
-  counts: Record<StatementPreviewRow['status'], number>;
+  counts: Partial<Record<StatementPreviewRow['status'], number>>;
   newTotalPaise: number;
+  statement?: StatementFacts;
 }
 interface StatementImportResult {
   added: number;
@@ -198,6 +217,10 @@ interface StatementImportResult {
   alreadyInBooks: number;
   failed: number;
   rows: { line: number; utr: string; result: string; note: string | null }[];
+  /** "40 lines: 17 new, 9 linked by themselves, 14 still waiting", written by the server. */
+  summary?: string;
+  newMoneyOut?: number;
+  statement?: StatementFacts;
 }
 
 /** The file's text (FileReader, so it also works where File.text() is missing). */
@@ -214,38 +237,81 @@ const STATUS_WORDS: Record<StatementPreviewRow['status'], string> = {
   new: 'Will be added',
   already_in_books: 'Already in the books',
   repeated_in_file: 'Repeated in this file',
-  money_out: 'Money out (skipped)',
+  money_out: 'Money out (will be kept)',
+  money_out_already: 'Money out (already kept)',
   unreadable: 'Cannot read',
 };
 
+const isPdfFile = (file: File) => /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+
+/** The balance check and the missing days, in the server's own words: green when the statement adds up, red when it does not. */
+function StatementWarnings({ facts }: { facts: StatementFacts | undefined }) {
+  if (!facts) return null;
+  const tone = facts.balance.status === 'ok' ? 'var(--good, #1c9a6c)' : facts.balance.status === 'differs' ? 'var(--tomato, #c0392b)' : 'var(--amber, #b7791f)';
+  return (
+    <div data-testid="statement-facts" style={{ margin: '8px 0', fontSize: 13 }}>
+      {facts.fromDay && facts.toDay && (
+        <p style={{ margin: '2px 0' }}>
+          The statement covers <strong>{formatDateIST(istStartOfDay(facts.fromDay))}</strong> to <strong>{formatDateIST(istStartOfDay(facts.toDay))}</strong>
+          {facts.openingPaise !== null && facts.closingPaise !== null ? <> · opening {formatINR(facts.openingPaise)}, closing {formatINR(facts.closingPaise)}</> : null}.
+        </p>
+      )}
+      <p role={facts.balance.status === 'differs' ? 'alert' : undefined} style={{ margin: '2px 0', color: tone, fontWeight: facts.balance.status === 'ok' ? 400 : 600 }} data-testid="statement-balance">
+        {facts.balance.words}
+      </p>
+      {facts.missingDaysWords && (
+        <p role="alert" style={{ margin: '2px 0', color: 'var(--amber, #b7791f)', fontWeight: 600 }} data-testid="statement-missing-days">
+          {facts.missingDaysWords}. Download the statement for {facts.missingDays.length === 1 ? 'that day' : 'those days'} too and upload it.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
- * "Upload statement" (10 Dec 2026): Finance picks the bank's CSV, sees every line and what would happen to it, then adds
- * all the new credits at once. Each credit goes through the same checks and automatic matching as one typed with
- * "Add from statement" (POST /payments/bank-credits/statement/preview, then /import). Nothing is added at the preview.
+ * "Upload statement" (10 Dec 2026; the AU PDF added 28 Dec 2026): Finance picks the statement exactly as the bank gives it (the PDF, or
+ * a CSV), sees every line and what would happen to it, then adds all the new lines at once. The PDF is read on our own server.
+ * Each credit goes through the same checks and automatic matching as one typed with "Add from statement"
+ * (POST /payments/bank-credits/statement/preview, then /import). Nothing is added at the preview. A statement whose balance does not
+ * add up is added only after Finance ticks that they saw the warning. Uploading the same file again adds nothing.
  */
 export function UploadStatement({ variant = 'secondary' }: { variant?: 'primary' | 'secondary' }) {
   const [open, setOpen] = useState(false);
   const [csv, setCsv] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<File | null>(null);
+  const [password, setPassword] = useState('');
   const [fileName, setFileName] = useState('');
   const [preview, setPreview] = useState<StatementPreview | null>(null);
   const [done, setDone] = useState<StatementImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [acceptDifference, setAcceptDifference] = useState(false);
   const toast = useToast();
   const queryClient = useQueryClient();
   const reset = () => {
     setCsv(null);
+    setPdf(null);
     setFileName('');
     setPreview(null);
     setDone(null);
     setError(null);
+    setAcceptDifference(false);
   };
   const close = () => {
     setOpen(false);
     reset();
+    setPassword('');
   };
   const messageOf = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+  const pdfForm = (file: File, extra: Record<string, string> = {}) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (password) form.append('password', password);
+    for (const [k, v] of Object.entries(extra)) form.append(k, v);
+    return form;
+  };
   const check = useMutation({
-    mutationFn: (text: string) => api.post<StatementPreview>('/payments/bank-credits/statement/preview', { csv: text }),
+    mutationFn: (input: { text?: string; file?: File }) =>
+      input.file ? postForm<StatementPreview>('/payments/bank-credits/statement/preview', pdfForm(input.file)) : api.post<StatementPreview>('/payments/bank-credits/statement/preview', { csv: input.text }),
     onSuccess: (res) => {
       setPreview(res);
       setError(null);
@@ -256,11 +322,14 @@ export function UploadStatement({ variant = 'secondary' }: { variant?: 'primary'
     },
   });
   const add = useMutation({
-    mutationFn: () => api.post<StatementImportResult>('/payments/bank-credits/statement/import', { csv }),
+    mutationFn: () => {
+      if (pdf) return postForm<StatementImportResult>('/payments/bank-credits/statement/import', pdfForm(pdf, acceptDifference ? { acceptDifference: 'true' } : {}));
+      return api.post<StatementImportResult>('/payments/bank-credits/statement/import', acceptDifference ? { csv, acceptDifference: true } : { csv });
+    },
     onSuccess: (res) => {
       setDone(res);
       setPreview(null);
-      toast.success(`${res.added} ${res.added === 1 ? 'credit' : 'credits'} added from the statement${res.matched ? ` · ${res.matched} matched by reference` : ''}`);
+      toast.success(res.summary ?? `${res.added} ${res.added === 1 ? 'credit' : 'credits'} added from the statement${res.matched ? ` · ${res.matched} matched by reference` : ''}`);
       void queryClient.invalidateQueries();
     },
     onError: (e) => setError(messageOf(e)),
@@ -269,15 +338,23 @@ export function UploadStatement({ variant = 'secondary' }: { variant?: 'primary'
     reset();
     if (!file) return;
     setFileName(file.name);
+    if (isPdfFile(file)) {
+      setPdf(file);
+      check.mutate({ file });
+      return;
+    }
     try {
       const text = await readFileText(file);
       setCsv(text);
-      check.mutate(text);
+      check.mutate({ text });
     } catch {
-      setError('Could not read that file. Choose the CSV downloaded from the bank.');
+      setError('Could not read that file. Choose the PDF or CSV downloaded from the bank.');
     }
   };
   const newCount = preview?.counts.new ?? 0;
+  const moneyOutNew = preview?.counts.money_out ?? 0;
+  const nothingToAdd = newCount === 0 && moneyOutNew === 0;
+  const differs = preview?.statement?.balance.status === 'differs';
   return (
     <>
       <Button variant={variant} onClick={() => setOpen(true)}>
@@ -292,23 +369,35 @@ export function UploadStatement({ variant = 'secondary' }: { variant?: 'primary'
           <>
             <Button onClick={close} disabled={add.isPending}>{done ? 'Close' : 'Cancel'}</Button>
             {!done && (
-              <Button variant="primary" onClick={() => { setError(null); add.mutate(); }} loading={add.isPending} disabled={!preview || newCount === 0}>
-                {newCount > 0 ? `Add ${newCount} ${newCount === 1 ? 'credit' : 'credits'} (${formatINR(preview?.newTotalPaise ?? 0)})` : 'Nothing new to add'}
+              <Button variant="primary" onClick={() => { setError(null); add.mutate(); }} loading={add.isPending} disabled={!preview || nothingToAdd || (differs && !acceptDifference)}>
+                {newCount > 0 ? `Add ${newCount} ${newCount === 1 ? 'credit' : 'credits'} (${formatINR(preview?.newTotalPaise ?? 0)})${moneyOutNew > 0 ? ` and keep ${moneyOutNew} money out` : ''}` : moneyOutNew > 0 ? `Keep ${moneyOutNew} money out ${moneyOutNew === 1 ? 'line' : 'lines'}` : 'Nothing new to add'}
               </Button>
             )}
           </>
         }
       >
         <div style={{ marginTop: 0, marginBottom: 12, fontSize: 13.5 }}>
-          Choose the CSV file downloaded from the bank. Money-in lines are added one by one, each matched by the payment reference in its note when there is one.
-          Lines already in the books are skipped, so uploading an overlapping file is safe. Up to about 800 lines at a time.
+          Choose the statement exactly as the bank gives it: the PDF, or a CSV. Money-in lines are added one by one and linked by themselves when a customer or an agent has given the UPI number (UTR) and the amount is the same.
+          Money-out lines are kept. Lines already in the books are skipped, so uploading an overlapping file, or the same file again, is safe. Up to about 800 lines at a time.
         </div>
         {!done && (
-          <FieldShell label="Statement file (CSV)">
-            {({ inputId, describedBy }) => (
-              <input id={inputId} type="file" accept=".csv,.txt,text/csv" aria-describedby={describedBy} onChange={(e) => void pick(e.target.files?.[0])} />
+          <>
+            <FieldShell label="Statement file (PDF or CSV)">
+              {({ inputId, describedBy }) => (
+                <input id={inputId} type="file" accept=".pdf,.csv,.txt,application/pdf,text/csv" aria-describedby={describedBy} onChange={(e) => void pick(e.target.files?.[0])} />
+              )}
+            </FieldShell>
+            <FieldShell label="PDF password" hint="Only if the PDF is locked. It is used once to open the file and is not kept.">
+              {({ inputId, describedBy }) => (
+                <input id={inputId} type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby={describedBy} />
+              )}
+            </FieldShell>
+            {pdf && error && (
+              <div style={{ margin: '6px 0' }}>
+                <Button onClick={() => { setError(null); check.mutate({ file: pdf }); }} disabled={check.isPending}>Read the PDF again</Button>
+              </div>
             )}
-          </FieldShell>
+          </>
         )}
         {check.isPending && <p style={{ margin: '8px 0' }}>Reading {fileName}…</p>}
         {error && (
@@ -318,10 +407,18 @@ export function UploadStatement({ variant = 'secondary' }: { variant?: 'primary'
         )}
         {preview && (
           <div data-testid="statement-preview">
+            <StatementWarnings facts={preview.statement} />
             <p style={{ margin: '10px 0' }}>
-              <strong>{preview.counts.new}</strong> new · {preview.counts.already_in_books + preview.counts.repeated_in_file} already in the books · {preview.counts.money_out} money out skipped
-              {preview.counts.unreadable > 0 ? <> · <strong style={{ color: 'var(--tomato, #c0392b)' }}>{preview.counts.unreadable} cannot be read</strong></> : null}
+              <strong>{preview.counts.new ?? 0}</strong> new · {(preview.counts.already_in_books ?? 0) + (preview.counts.repeated_in_file ?? 0)} already in the books · {preview.counts.money_out ?? 0} money out to keep
+              {preview.counts.money_out_already ? <> · {preview.counts.money_out_already} money out already kept</> : null}
+              {(preview.counts.unreadable ?? 0) > 0 ? <> · <strong style={{ color: 'var(--tomato, #c0392b)' }}>{preview.counts.unreadable} cannot be read</strong></> : null}
             </p>
+            {differs && (
+              <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '8px 0', fontSize: 13 }}>
+                <input type="checkbox" checked={acceptDifference} onChange={(e) => setAcceptDifference(e.target.checked)} />
+                <span>I have read the warning above and still want to add these lines.</span>
+              </label>
+            )}
             <div style={{ maxHeight: 280, overflow: 'auto' }}>
               <table style={{ width: '100%', fontSize: 13 }}>
                 <caption className="sr-only">Lines of the statement and what will happen to each</caption>
@@ -336,13 +433,14 @@ export function UploadStatement({ variant = 'secondary' }: { variant?: 'primary'
                 </thead>
                 <tbody>
                   {preview.rows.map((r) => (
-                    <tr key={r.line} style={r.status === 'unreadable' ? { color: 'var(--tomato, #c0392b)' } : r.status === 'new' ? undefined : { opacity: 0.65 }}>
+                    <tr key={r.line} style={r.status === 'unreadable' ? { color: 'var(--tomato, #c0392b)' } : r.status === 'new' || r.status === 'money_out' ? undefined : { opacity: 0.65 }}>
                       <td>{r.line}</td>
                       <td>{r.receivedAt?.slice(0, 10) ?? '—'}</td>
                       <td align="right">{r.amountPaise !== null ? formatINR(r.amountPaise) : '—'}</td>
                       <td>{r.utr ?? '—'}</td>
                       <td>
                         {STATUS_WORDS[r.status]}
+                        {r.paidViaApp ? <div style={{ fontSize: 12 }}>Paid via {r.paidViaApp}</div> : null}
                         {r.note ? <div style={{ fontSize: 12 }}>{r.note}</div> : null}
                       </td>
                     </tr>
@@ -354,13 +452,19 @@ export function UploadStatement({ variant = 'secondary' }: { variant?: 'primary'
         )}
         {done && (
           <div data-testid="statement-done">
-            <p style={{ margin: '10px 0' }}>
-              <strong>{done.added}</strong> added{done.matched ? ` (${done.matched} matched to a payment)` : ''} · {done.alreadyInBooks} already in the books
-              {done.failed > 0 ? <> · <strong style={{ color: 'var(--tomato, #c0392b)' }}>{done.failed} failed</strong></> : null}. The credits that did not match wait under Money in.
+            <p style={{ margin: '10px 0', fontWeight: 600 }} data-testid="statement-summary">
+              {done.summary ?? `${done.added} added${done.matched ? ` (${done.matched} matched to a payment)` : ''} · ${done.alreadyInBooks} already in the books`}
             </p>
+            {done.summary && (
+              <p style={{ margin: '10px 0' }}>
+                <strong>{done.added}</strong> added{done.matched ? ` (${done.matched} matched to a payment)` : ''} · {done.alreadyInBooks} already in the books
+                {done.failed > 0 ? <> · <strong style={{ color: 'var(--tomato, #c0392b)' }}>{done.failed} failed</strong></> : null}. The credits that did not match wait under Money in.
+              </p>
+            )}
+            <StatementWarnings facts={done.statement} />
             {done.rows.filter((r) => r.result === 'failed').map((r) => (
               <p key={r.line} className="vno" role="alert" style={{ margin: '4px 0' }}>
-                Line {r.line} (UTR {r.utr}): {r.note}
+                Line {r.line} (UTR …{r.utr.slice(-4)}): {r.note}
               </p>
             ))}
           </div>

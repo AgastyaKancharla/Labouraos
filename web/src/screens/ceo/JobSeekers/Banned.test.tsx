@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from './index';
+import JobSeekersList from './LegacyJobSeekers';
 
 /**
  * Owner, 23 Dec 2026: banned people are in no list; the "Banned (N)" chip on the Job Seekers list shows only them.
@@ -138,5 +138,20 @@ describe('Remove profile completely (CEO only)', () => {
     await userEvent.type(within(await screen.findByRole('dialog')).getByLabelText(/Why are you removing it/), 'Wrong person');
     await userEvent.click(screen.getByRole('button', { name: 'Remove for good' }));
     expect(await screen.findByText('Only a permanently banned profile can be removed this way')).toBeInTheDocument();
+  });
+});
+
+describe('Job Seekers list: Delete profile menu (26 Dec 2026)', () => {
+  it('the CEO has a More menu on a row with Delete profile; banned rows are untouched', async () => {
+    signInAs('ceo');
+    mockApi(listFor('/ceo'));
+    renderScreen(<JobSeekersList />, { portal: 'ceo', path: '/ceo/job-seekers' });
+    await screen.findByText('Ravi Kumar');
+    const menu = screen.getByTestId('delete-menu-JS-00001');
+    await userEvent.click(within(menu).getByRole('button', { name: /More/ }));
+    expect(within(menu).getByRole('menuitem', { name: 'Delete profile' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Banned (2)' }));
+    await screen.findByText('JS-00007');
+    expect(screen.queryByTestId('delete-menu-JS-00007')).toBeNull();
   });
 });

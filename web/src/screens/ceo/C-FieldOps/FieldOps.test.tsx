@@ -72,7 +72,7 @@ describe('C-FieldOps: every shop visit of the period (18 Dec)', () => {
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByRole('link', { name: 'BZ-0101' })).toHaveAttribute('href', '/ceo/businesses/b1');
-    expect(within(rows[0]).getByText('Signed up')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('Registered on the visit')).toBeInTheDocument();
     expect(within(rows[0]).getByText('15 min')).toBeInTheDocument();
     expect(within(rows[1]).getByText('Sri Ganesh Stores')).toBeInTheDocument();
     expect(within(rows[1]).getByText('Not registered')).toBeInTheDocument();
@@ -89,20 +89,49 @@ describe('C-FieldOps: every shop visit of the period (18 Dec)', () => {
     render();
     await screen.findByText('Not interested (fee too high)');
     const table = screen.getByRole('table', { name: 'Shop visits' });
-    await userEvent.click(screen.getByRole('button', { name: /Geofence mismatch/ }));
+    await userEvent.click(screen.getByRole('button', { name: /GPS far from the shop/ }));
     expect(within(table).getAllByRole('row').slice(1)).toHaveLength(1);
     expect(within(table).getByText('Sri Ganesh Stores')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Show every visit' }));
     expect(within(table).getAllByRole('row').slice(1)).toHaveLength(3);
   });
 
-  it('Shop visits is a button, Onboarded and Vacancies follow the chosen period', async () => {
+  it('Shop visits and Onboarded are buttons that filter the table (27 Dec 2026: Onboarded counts the visits that ended onboarded, and lists them); Vacancies follows the chosen period', async () => {
     mockApi({ ...common, 'GET /ceo/field-ops': answer });
     render();
     expect(await screen.findByRole('button', { name: /Shop visits today/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Onboarded today/ }).getAttribute('href')).toMatch(/\/ceo\/businesses\?from=2026-12-18&to=2026-12-18$/);
+    expect(screen.getByRole('button', { name: /Registered on a visit today/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Vacancies today/ })).toBeInTheDocument();
     expect(screen.queryByText('Vacancies this week')).toBeNull();
+  });
+
+  it('27 Dec 2026: the Onboarded tile equals the visits that ended onboarded, whoever the agent; clicking it lists exactly those; a deactivated agent still has a row', async () => {
+    const gone = { id: 'fa9', name: 'Left Agent' };
+    const withGone = {
+      ...answer,
+      summary: { ...answer.summary, visits: 4, onboarded: 2, visitToOnboardPercent: 50 },
+      visits: [...visits, visit({ id: 'v9', agent: gone, shopName: 'Old Bakery', outcome: 'onboarded', business: { id: 'b9', code: 'BZ-0109', name: 'Old Bakery', locality: null } })],
+      visitsTotal: 4,
+      rows: [
+        ...answer.rows,
+        { staff: { id: 'fa9', name: 'Left Agent', team: null, ended: true }, now: null, lastVisit: null, visits: 1, onboarded: 1, vacancies: 0, shown: 0, interviews: 0, geofenceMismatches: 0, openFlags: [], avgVisitSeconds: 600 },
+      ],
+    };
+    mockApi({ ...common, 'GET /ceo/field-ops': withGone });
+    render();
+    await screen.findByText('Old Bakery');
+    const tile = screen.getByRole('button', { name: /Registered on a visit today/ });
+    expect(tile).toHaveTextContent('2');
+    // The agents table counts the same two, one of them for the agent who has left.
+    const agents = screen.getByRole('table', { name: 'Field agents' });
+    expect(within(agents).getByText(/Left Agent/)).toBeInTheDocument();
+    await userEvent.click(tile);
+    const table = screen.getByRole('table', { name: 'Shop visits' });
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(2);
+    expect(within(table).getByText('Old Bakery')).toBeInTheDocument();
+    expect(within(table).queryByText('Sri Ganesh Stores')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show every visit' }));
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(4);
   });
 
   it('visit proof shows an unregistered shop by its board name; revisits link the business and say the outcome in words', async () => {

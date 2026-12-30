@@ -170,7 +170,8 @@ export function moneyInStatus(input: {
   if (input.creditStatus === 'matched') {
     if (input.matchedType === 'duplicate_refund') return 'duplicate';
     if (input.hasTds) return 'tds_recorded';
-    return input.confirmedBy === 'bank_feed' ? 'matched_auto' : 'matched_finance';
+    // A bank feed, or a UTR the customer gave that equals the bank line (27 Dec 2026): matched by itself.
+    return input.confirmedBy === 'bank_feed' || input.confirmedBy === 'utr_hint' ? 'matched_auto' : 'matched_finance';
   }
   if (input.flagReason === 'short_possible_tds') return 'less';
   if (input.flagReason === 'amount_mismatch') return 'wrong_amount';
@@ -255,7 +256,7 @@ export function matchHints(input: {
 }
 
 /** The payment code as a whole word of the (upper case) note: PAY-0001 is not found inside PAY-00012. */
-function noteHasCode(remark: string, code: string): boolean {
+export function noteHasCode(remark: string, code: string): boolean {
   const wanted = code.toUpperCase();
   for (let at = remark.indexOf(wanted); at >= 0; at = remark.indexOf(wanted, at + 1)) {
     if (!/[A-Z0-9]/.test(remark[at - 1] ?? ' ') && !/[A-Z0-9]/.test(remark[at + wanted.length] ?? ' ')) return true;

@@ -1,6 +1,6 @@
 import { istDateKey } from '../../../lib/format/date';
 
-/** The fields the grouping needs from a row of GET /call-tab/recent. */
+/** The fields the grouping needs from a row of the call log. */
 export interface GroupableCall {
   id: string;
   at: string;
@@ -12,9 +12,7 @@ export interface GroupableCall {
 
 export interface CallGroup<T extends GroupableCall> {
   key: string;
-  /** IST day of the calls in the group (one group never spans two days). */
-  day: string;
-  /** Newest first; calls[0] is the one the row shows. */
+  /** The calls of this line, newest first. */
   calls: T[];
 }
 
@@ -30,24 +28,30 @@ export function callerKey(r: GroupableCall): string {
 }
 
 /**
- * Owner, 20 Dec 2026: like a phone's call log, every call with the same person on the same day is ONE row with a count
- * ("Ravi (4)"); pressing it lists each call (missed, received, dialled), its time, length and recording. The row sits
- * where the person's newest call is. `rows` must be newest first (as the server sends them).
+ * The Assigned calls tab: one line per person, newest ring first. `people` has one row a person (his newest open ring);
+ * `toReturn` is every missed ring nobody has called back. A person called back, picked up or not, is off the list.
  */
-export function groupCalls<T extends GroupableCall>(rows: T[]): CallGroup<T>[] {
-  const groups: CallGroup<T>[] = [];
-  const byKey = new Map<string, CallGroup<T>>();
-  for (const r of rows) {
-    const day = istDateKey(r.at);
-    const key = `${day}|${callerKey(r)}`;
-    const found = byKey.get(key);
-    if (found) {
-      found.calls.push(r);
-      continue;
-    }
-    const group: CallGroup<T> = { key, day, calls: [r] };
-    byKey.set(key, group);
-    groups.push(group);
+export function assignedLines<T extends GroupableCall>(people: T[], toReturn: T[]): CallGroup<T>[] {
+  const rings = new Map<string, T[]>();
+  for (const r of toReturn) rings.set(callerKey(r), [...(rings.get(callerKey(r)) ?? []), r]);
+  return people
+    .filter((p) => rings.has(callerKey(p)))
+    .map((p) => ({ key: `assigned:${callerKey(p)}`, calls: rings.get(callerKey(p))!.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) }))
+    .sort((a, b) => Date.parse(b.calls[0]!.at) - Date.parse(a.calls[0]!.at));
+}
+
+/**
+ * The lines of a phone's call list, newest first: calls of the same kind with the same person that come right after each
+ * other on one day are one line. The key is the oldest call's, so a line stays open when a new call joins it.
+ */
+export function phoneLines<T extends GroupableCall & { kind?: string; direction: string }>(rows: T[]): CallGroup<T>[] {
+  const lines: CallGroup<T>[] = [];
+  let prev = '';
+  for (const r of [...rows].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
+    const same = `${callerKey(r)}|${r.kind ?? r.direction}|${istDateKey(r.at)}`;
+    if (same === prev) lines.at(-1)!.calls.push(r);
+    else lines.push({ key: '', calls: [r] });
+    prev = same;
   }
-  return groups;
+  return lines.map((l) => ({ ...l, key: `${l.calls.at(-1)!.kind ?? ''}:${l.calls.at(-1)!.id}` }));
 }

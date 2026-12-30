@@ -23,7 +23,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
     vacancyId: 'vac-1', trade: 'Electrician', roleTitle: null, businessKind: 'Shop', area: 'Jayanagar', salaryMinPaise: 1_600_000, salaryMaxPaise: 1_900_000,
     shift: 'day', workingHours: null, weeklyOff: 'Sunday', extras: ['food'], distanceKm: 3,
   };
-  const PERSON = { jobSeekerId: 'js-1', firstName: 'Ravi', age: 32, trade: 'Electrician', yearsExperience: 4, languages: ['Kannada'], distanceKm: 3, shift: 'day' };
+  const PERSON = { jobSeekerId: 'js-1', firstName: 'Ravi', age: 32, trade: 'Electrician', yearsExperience: 4, languages: ['Kannada'], distanceKm: 3, shift: 'day', availableFrom: '2027-02-05', fits: false, notes: [{ code: 'start', date: '2027-02-05' }] };
 
   function setup(opts: { on?: boolean; pair?: string; views?: number; branchId?: string | null; accountStatus?: string; seeker?: Record<string, unknown>; vacancyBranch?: string | null } = {}) {
     const rows: Row[] = [];
@@ -38,7 +38,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
     const copy = (r: Row | null) => (r ? { ...r } : null);
     const prisma = {
       customerAccount: { findUniqueOrThrow: jest.fn().mockResolvedValue({ status: opts.accountStatus ?? 'active' }) },
-      customerOtpAttempt: { count: jest.fn().mockResolvedValue(opts.views ?? 0), create: jest.fn().mockResolvedValue({}) },
+      customerOtpAttempt: { count: jest.fn().mockResolvedValue(opts.views ?? 0), create: jest.fn().mockResolvedValue({ id: 'view-1' }), deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       vacancy: {
         findUnique: jest.fn(async ({ where }: { where: { id: string } }) => (where.id === vacancy.id ? vacancy : null)),
         findFirst: jest.fn(async ({ where }: { where: { AND: [{ OR: Array<{ id?: string; code?: string }> }, { businessId: string; branchId?: string }] } }) => {
@@ -148,9 +148,9 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
     it('jobs: exactly the contract\'s keys, whatever the matcher hands over', async () => {
       const { service } = setup();
       const answer = await service.suitableJobs('acc-js', 'prof-js', undefined);
-      expect(Object.keys(answer).sort()).toEqual(['canSayInterested', 'jobs', 'page', 'pageSize', 'total', 'waiting']);
+      expect(Object.keys(answer).sort()).toEqual(['almost', 'canSayInterested', 'jobs', 'otherOpenings', 'page', 'pageSize', 'total', 'waiting']);
       expect(Object.keys(answer.jobs[0]!).sort()).toEqual([
-        'area', 'businessKind', 'distanceKm', 'extras', 'id', 'interest', 'roleTitle', 'salaryMaxPaise', 'salaryMinPaise', 'shift', 'trade', 'weeklyOff', 'workingHours',
+        'area', 'businessKind', 'distanceKm', 'extras', 'fits', 'id', 'interest', 'notes', 'roleTitle', 'salaryMaxPaise', 'salaryMinPaise', 'shift', 'trade', 'weeklyOff', 'workingHours',
       ]);
       expect(answer.jobs[0]).toMatchObject({ id: 'vac-1', interest: 'none' });
       expect(JSON.stringify(answer)).not.toMatch(/Green Leaf|VC-|biz-1/);
@@ -160,7 +160,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       const { service, rows } = setup();
       const answer = await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', '1');
       expect(Object.keys(answer).sort()).toEqual(['page', 'pageSize', 'people', 'total', 'waiting']);
-      expect(Object.keys(answer.people[0]!).sort()).toEqual(['age', 'distanceKm', 'firstName', 'interest', 'languages', 'ref', 'shift', 'trade', 'yearsExperience']);
+      expect(Object.keys(answer.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'notes', 'ref', 'shift', 'trade', 'wants', 'yearsExperience']);
       expect(JSON.stringify({ ...answer.people[0], ref: '' })).not.toMatch(/Kumar|js-1|JS-|score/);
       expect(answer.people[0]!.ref).not.toContain('js-1');
       const again = await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', '1');
@@ -176,11 +176,11 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
         await expect(service.suitableJobs('acc-js', 'prof-js', page)).rejects.toMatchObject(refused('VALIDATION_FAILED', 400));
       }
       await service.suitableJobs('acc-js', 'prof-js', '3');
-      expect(matching.appJobsForSeeker).toHaveBeenCalledWith('js-1', { page: 3, freeMatching: false, hiddenVacancyIds: [] });
+      expect(matching.appJobsForSeeker).toHaveBeenCalledWith('js-1', { page: 3, freeMatching: false, hiddenVacancyIds: [], firstVacancyIds: [] });
     });
 
     it('the list of people is limited per account and hour', async () => {
-      const { service, prisma, matching } = setup({ views: PEOPLE_VIEWS_PER_HOUR });
+      const { service, prisma, matching } = setup({ views: PEOPLE_VIEWS_PER_HOUR + 1 });
       await expect(service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', undefined)).rejects.toMatchObject(refused('LIMIT_REACHED', 429));
       expect(prisma.customerOtpAttempt.count.mock.calls[0][0]).toMatchObject({ where: { kind: 'suitable_people_view', accountId: 'acc-biz' } });
       expect(matching.appPeopleForVacancy).not.toHaveBeenCalled();
@@ -193,7 +193,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       expect((await service.suitableJobs('acc-js', 'prof-js', undefined)).jobs[0]!.interest).toBe('you');
       rows[0]!.status = 'closed';
       await service.suitableJobs('acc-js', 'prof-js', undefined);
-      expect(matching.appJobsForSeeker).toHaveBeenLastCalledWith('js-1', { page: 1, freeMatching: false, hiddenVacancyIds: ['vac-1'] });
+      expect(matching.appJobsForSeeker).toHaveBeenLastCalledWith('js-1', { page: 1, freeMatching: false, hiddenVacancyIds: ['vac-1'], firstVacancyIds: [] });
       await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', undefined);
       expect(matching.appPeopleForVacancy).toHaveBeenLastCalledWith('vac-1', { page: 1, freeMatching: false, hiddenJobSeekerIds: ['js-1'] });
       await expect(seekerSays()).rejects.toMatchObject(refused('NO_LONGER_SUITABLE', 409));
@@ -245,6 +245,15 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       const { businessSays, notifications } = setup();
       expect(await businessSays()).toEqual({ interest: 'you' });
       expect(notifications.notifySafely).toHaveBeenCalledWith({ jobSeekerId: 'js-1' }, 'interest_from_business', {}, { dedupeKey: 'interest-one:mi-1:job_seeker', data: { vacancyId: 'vac-1' } });
+    });
+
+    it('the business taps a person who has no app: one task for his agent to call him', async () => {
+      const { businessSays, rows, tasks } = setup({ seeker: { customerProfiles: [] } });
+      expect(await businessSays()).toEqual({ interest: 'you' });
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0]).toMatchObject({ kind: 'mutual_interest', assignedStaffId: 'ca-1' });
+      expect(tasks[0]!.notes).toMatch(/does not use the app: call and ask/);
+      expect(rows[0]).toMatchObject({ status: 'open', followUpTaskId: 'task-1' });
     });
 
     it('both: one task for his agent, both told, and saying it again changes nothing', async () => {

@@ -1,0 +1,134 @@
+.md { display: flex; flex-direction: column; gap: 12px; }
+.md-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 12px; }
+.md input:not([type='radio']):not([type='checkbox']), .md select { font: inherit; font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }
+.md-filters { padding: 12px 14px; }
+.md-chip { border: 1px solid var(--line-strong); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 700; background: var(--panel); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+.md-chip.on { background: var(--royal); border-color: var(--royal); color: #fff; }
+.md-tiles { display: grid; grid-template-columns: 1.25fr 1.25fr 1.15fr 1fr; gap: 12px; }
+.md-tile { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.md-tile h2 { margin: 0; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.md-tile--blue h2 { color: var(--royal); }
+.md-tile--violet h2 { color: #7c3aed; }
+.md-tile--red h2 { color: var(--tomato); }
+.md-tile--green h2 { color: var(--good); }
+.md-big { margin: 0; font-size: 30px; font-weight: 900; line-height: 1; }
+.md-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
+.md-steps > div { background: var(--panel-2); border-radius: 8px; padding: 6px 2px; text-align: center; display: flex; flex-direction: column; }
+.md-steps dd { margin: 0; font-size: 18px; font-weight: 900; }
+.md-steps dt { font-size: 10.5px; color: var(--text-soft); }
+.md-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.md-row--red b { color: var(--tomato); }
+.md-section { display: flex; flex-direction: column; gap: 10px; }
+.md-h2 { margin: 0; font-size: 16px; }
+.md-h3 { margin: 0; font-size: 15px; }
+.md-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.md-tabs button { border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 800; background: var(--panel); cursor: pointer; }
+.md-tabs button.on { background: var(--royal); border-color: var(--royal); color: #fff; }
+.md-tabs button.md-red { color: var(--tomato); }
+.md-tabs button.md-red.on { background: var(--tomato); border-color: var(--tomato); color: #fff; }
+.md .md-split > .md-box { height: auto; max-height: max(520px, calc(100vh - 110px)); }
+.md-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; }
+.md-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.md-box { height: 900px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.md-list > div { flex: none; }
+.md-wrow { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 12.5px; }
+.md-wrow.on { border: 2px solid var(--royal); background: var(--sky-bg); }
+.md-wrow.none { background: var(--tomato-bg); }
+.md-vstrip { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.md-h4 { margin: 4px 0 0; font-size: 13px; }
+.md-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: 8px; align-items: stretch; flex: none; }
+.md-people > div:not(.md-person) { display: flex; flex-direction: column; min-width: 0; }
+.md-people > div > .md-card { flex: 1; }
+.md-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--panel); font-size: 12.5px; flex: none; }
+.md-card p { margin: 0; }
+.md .md-vac { background: var(--panel-2); flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; }
+.md .md-vac .lb-btn { margin-left: auto; padding: 2px 8px; font-size: 11.5px; min-height: 0; }
+/* Cards grow to their content (equal height along a row); the buttons stay at the bottom. */
+.md .md-seeker, .md .md-fit { padding: 8px 9px; gap: 4px; }
+.md-body { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.md .md-body > * { flex: none; }
+/* Tab 1 cards are wide enough for Call, Chat, Send, SMS and Copy in one row. Tab 2 fit cards go 3 or more to a row, so their buttons wrap, never clip. */
+.md .md-people:has(> div > .md-seeker) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.md .md-people:has(> .md-fit) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); }
+/* Everyone is listed; a long list scrolls inside this box. */
+.md .md-scrollbox { max-height: max(640px, 80vh); overflow-y: auto; grid-auto-rows: max-content; align-content: start; }
+.md .md-foot { flex-wrap: wrap; gap: 3px; align-items: flex-start; }
+.md .md-foot .btn, .md .md-foot .btn2 { padding: 5px 5px; font-size: 11px; height: 28px; line-height: 16px; }
+.md .md-foot .md-send { border: 0; padding: 0; gap: 3px; flex: 0 0 auto; max-width: 100%; }
+.md .md-foot .lb-send__row { gap: 0; }
+.md .md-foot .md-send > div:last-child { margin-top: 0; }
+.md-card--done { opacity: 0.65; }
+.md-card--next { border: 2px solid var(--royal); }
+.md-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.md-badges { display: flex; gap: 4px; flex-wrap: wrap; }
+.md-pill { border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; display: inline-block; }
+.md-g { background: var(--good-bg); color: #11704d; }
+.md-a { background: var(--amber-bg); color: #6d4c05; }
+.md-r { background: var(--tomato-bg); color: var(--tomato); }
+.md-gy { background: var(--panel-2); color: var(--text-soft); }
+.md-bl { background: var(--sky-bg); color: var(--royal); }
+.md-t-g { color: #11704d; }
+.md-t-a { color: var(--critical); }
+.md-t-r { color: var(--tomato); }
+.md-hints { list-style: none; margin: 0; padding: 5px 8px; background: var(--amber-bg); border-radius: 8px; font-size: 11.5px; }
+.md-result { background: var(--good-bg); border-radius: 8px; padding: 6px 8px; font-weight: 700; }
+.md-fits { list-style: none; margin: 0; padding: 0; }
+.md .md-biz { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+.md-fits li { border-top: 1px dashed var(--line); padding: 5px 0; display: flex; flex-direction: column; gap: 2px; }
+.md-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.md-send { display: inline-flex; gap: 4px; border: 1px dashed var(--line-strong); border-radius: 10px; padding: 3px 5px; align-items: flex-start; max-width: 100%; }
+.md-send > div:last-child { margin-top: 17px; }
+.md .md-send .lb-send { gap: 2px; min-width: 0; }
+.md .md-send .lbl { margin: 0; font-size: 10.5px; line-height: 15px; font-weight: 800; }
+.md .md-send .lb-send__row { gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
+.md .md-send .lb-send__result, .md .md-send .lb-send__wait { font-size: 11px; max-width: 170px; }
+.md .md-actions .btn, .md .md-actions .btn2 { padding: 5px 8px; font-size: 11.5px; min-height: 0; height: auto; white-space: nowrap; }
+.md .md-ownerbar { align-items: stretch; flex: none; gap: 5px; }
+.md .md-ownerbar > .btn { min-height: 44px; }
+.md .md-ownerbar > .btn { display: inline-flex; align-items: center; }
+.md .md-vsteps { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.md .md-vsteps dd { font-size: 14px; }
+.md-full { flex-basis: 100%; }
+.md-findhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; flex: none; }
+.md-find { display: inline-flex; align-items: center; gap: 4px; flex: none; width: 220px; max-width: 100%; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--text-soft); }
+.md.md .md-find input[type='search'] { flex: 1; min-width: 0; width: 100%; border: 0; background: none; padding: 5px 0; font-size: 12px; outline: none; }
+.md-find:focus-within { border-color: var(--royal); box-shadow: 0 0 0 2px var(--sky-bg); }
+.md.md .md-find input[type='search']:focus-visible { outline: none; box-shadow: none; }
+.md-find input::-webkit-search-cancel-button { display: none; }
+.md-find button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; color: inherit; }
+.md-list > .md-find { width: auto; }
+.md-facts { display: flex; flex-direction: column; gap: 2px; }
+.md-bizhead { border-color: var(--royal); background: var(--sky-bg); }
+.md-vtable { width: 100%; border-collapse: collapse; background: var(--panel); font-size: 11.5px; }
+.md-vtable th, .md-vtable td { border: 1px solid var(--line); padding: 3px 4px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.md-vtable th { font-size: 10.5px; color: var(--text-soft); }
+.md .md-hiring { max-height: 330px; overflow-y: auto; }
+.md-hiring > * { flex: none; }
+.md-trades { font-weight: 700; font-size: 12px; color: var(--royal); }
+.md-person { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.md-book { border: 1px solid var(--line-strong); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; background: var(--panel-2); align-self: stretch; align-items: flex-start; }
+.md-nobody { color: var(--tomato); font-weight: 700; }
+.md-rows { height: 300px; overflow-y: auto; }
+.md-irow { display: grid; grid-template-columns: 1.1fr 1.2fr 0.9fr 1.8fr; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+@media (max-width: 1100px) {
+  .md-tiles { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  .md .md-vsteps { grid-template-columns: repeat(4, 1fr); }
+  .md-tiles, .md-split, .md-two, .md-irow { grid-template-columns: 1fr; }
+  .md-list { height: 260px; }
+}
+/* Both said yes: the distance or pay gap, shown above Book (a warning, never a block). */
+.md-gap { margin: 0; padding: 3px 8px; border-radius: 8px; background: var(--amber-bg); color: #6d4c05; font-weight: 700; }
+/* Four buttons (Call, Chat, Send ₹99, Copy) fit inside the card at 1366: Copy ran 9px past the edge. */
+.md.md .md-foot button { padding-left: 5px; padding-right: 5px; }
+/* A long list of fits scrolls inside the card. */
+@media (min-width: 901px) { .md .md-fits { max-height: 420px; overflow-y: auto; } }
+/* Owner, 29 Dec 2026: calm cards. Only what needs action is red; a full match is the only green; the rest is plain. */
+.md .md-card .md-badges .md-g, .md .md-card .md-badges .md-a, .md .md-card .md-badges .md-bl, .md .md-fits .md-a { background: var(--panel-2); color: var(--text-soft); }
+.md .md-fits .md-t-g, .md .md-fits .md-t-a, .md .md-fits .md-t-r { color: var(--text-soft); }
+.md .md-body .md-hints { background: var(--panel-2); }
+.md-fold { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+/* Call and Chat are the big ones: they share the row and are easy to press with a thumb. */
+.md.md .md-foot > .btn, .md.md .md-foot > .btn2 { flex: 1 1 auto; justify-content: center; height: auto; min-height: 40px; padding: 8px 10px; font-size: 12.5px; }
+.md .md-foot { gap: 6px; }

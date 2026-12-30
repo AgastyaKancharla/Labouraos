@@ -1,6 +1,7 @@
 import './charts.css';
 import { useState } from 'react';
 import { formatDayMonthIST } from '../../lib/format/date';
+import { ChartTip, useChartTip } from './ChartTip';
 
 export type DayTone = 'light' | 'royal' | 'cyan' | 'orange';
 
@@ -8,6 +9,8 @@ export interface DaySeries {
   name: string;
   values: readonly number[];
   tone: DayTone;
+  /** Plain words for what the number counts, shown in the hover and tap box ("Job seekers saved that day."). */
+  meaning?: string;
 }
 
 /** A yyyy-mm-dd IST day as "23 Dec". */
@@ -38,21 +41,28 @@ const PAD_RIGHT = 6;
 
 /**
  * Vertical bars, one column per day. One or two series; the second is drawn narrower, on top of the first.
- * Plain SVG. Each day is a focusable column with a <title>; tapping or focusing it shows its line of text under
- * the chart. The numbers are also in a visually hidden table.
+ * Plain SVG. Each day is a focusable column: hovering, tapping or focusing it shows the shared ChartTip (the day, each
+ * number and what it counts) and its line of text under the chart. The numbers are also in a visually hidden table.
  */
 export function DayBars(props: {
   days: readonly string[];
-  series: readonly { name: string; values: readonly number[]; tone: DayTone }[];
+  series: readonly { name: string; values: readonly number[]; tone: DayTone; meaning?: string }[];
   format?: (value: number) => string;
   height?: number;
   label: string;
   empty: string;
+  /**
+   * Own words for the columns, one per entry of `days` (Inyora's page: hours of one day, or days that may not end today).
+   * `full` is read in the box and the line under the chart; `short` is printed under the column ('' prints nothing). Without it
+   * the columns are days and the last one is today.
+   */
+  columns?: readonly { full: string; short: string }[];
 }) {
-  const { days, series, label, empty } = props;
+  const { days, series, label, empty, columns } = props;
   const format = props.format ?? String;
   const plotH = props.height ?? 150;
   const [picked, setPicked] = useState<number | null>(null);
+  const tip = useChartTip();
 
   const n = days.length;
   const valueAt = (s: DaySeries, i: number) => s.values[i] ?? 0;
@@ -76,6 +86,7 @@ export function DayBars(props: {
   const totalH = PAD_TOP + plotH + PAD_BOTTOM;
   const yOf = (v: number) => PAD_TOP + plotH - (v / top) * plotH;
   const barH = (v: number) => (v <= 0 ? 0 : Math.max(2, (v / top) * plotH));
+  const nameOf = (i: number) => columns?.[i]?.full ?? `${dayLabel(days[i])}${i === n - 1 ? ' (today so far)' : ''}`;
   const showValues = n <= 14;
   const labelStep = n <= 14 ? 2 : 5;
 
@@ -85,11 +96,10 @@ export function DayBars(props: {
   const everyOther = widest * 4.8 > slot;
 
   const lineFor = (i: number) => {
-    const isToday = i === n - 1;
     const parts = series.map((s) => `${format(valueAt(s, i))} ${s.name.toLowerCase()}`);
-    return `${dayLabel(days[i])}${isToday ? ' (today so far)' : ''}: ${parts.join(', ')}`;
+    return `${nameOf(i)}: ${parts.join(', ')}`;
   };
-  const ariaLabel = `${label}, last ${n} days. ${days.map((_, i) => lineFor(i)).join('; ')}.`;
+  const ariaLabel = `${label}${columns ? '' : `, last ${n} days`}. ${days.map((_, i) => lineFor(i)).join('; ')}.`;
 
   return (
     <div className="chart">
@@ -116,21 +126,35 @@ export function DayBars(props: {
         {days.map((day, i) => {
           const x0 = left + i * slot;
           const cx = x0 + slot / 2;
-          const isToday = i === n - 1;
-          const showLabel = (n - 1 - i) % labelStep === 0;
+          const isToday = !columns && i === n - 1;
+          const printed = columns ? (columns[i]?.short ?? '') : isToday ? 'today' : dayLabel(day);
+          const showLabel = columns ? printed !== '' : (n - 1 - i) % labelStep === 0;
           const text = lineFor(i);
           let lastLabelY = Infinity;
+          const bound = tip.bind(String(i), {
+            label: nameOf(i),
+            lines: series.map((s) => ({ name: s.name, value: format(valueAt(s, i)), meaning: s.meaning })),
+          });
           return (
             <g
               key={day}
               className={picked === i ? 'cbar on' : 'cbar'}
               tabIndex={0}
               aria-label={text}
-              onClick={() => setPicked(i)}
-              onFocus={() => setPicked(i)}
-              onMouseEnter={() => setPicked(i)}
+              {...bound}
+              onClick={(e) => {
+                setPicked(i);
+                bound.onClick(e);
+              }}
+              onFocus={(e) => {
+                setPicked(i);
+                bound.onFocus(e);
+              }}
+              onMouseEnter={(e) => {
+                setPicked(i);
+                bound.onMouseEnter(e);
+              }}
             >
-              <title>{text}</title>
               <rect className="cbar-hit" x={x0} y={PAD_TOP} width={slot} height={plotH + 2} />
               {series.map((s, si) => {
                 const v = valueAt(s, i);
@@ -165,13 +189,14 @@ export function DayBars(props: {
                 })}
               {showLabel && (
                 <text className={isToday ? 'chart-axis today' : 'chart-axis'} x={cx} y={PAD_TOP + plotH + 13} textAnchor="middle">
-                  {isToday ? 'today' : dayLabel(day)}
+                  {printed}
                 </text>
               )}
             </g>
           );
         })}
       </svg>
+      <ChartTip tip={tip.shown} />
 
       {series.length > 1 && (
         <ul className="chart-legend">
@@ -187,29 +212,32 @@ export function DayBars(props: {
         {picked === null ? 'Tap a bar to see its numbers.' : lineFor(picked)}
       </p>
 
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            {series.map((s) => (
-              <th scope="col" key={s.name}>
-                {s.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((day, i) => (
-            <tr key={day}>
-              <th scope="row">{`${dayLabel(day)}${i === n - 1 ? ' (today so far)' : ''}`}</th>
+      {/* The box hides, not the table: a table grows past "1px high" and left a long blank under the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{columns ? 'When' : 'Day'}</th>
               {series.map((s) => (
-                <td key={s.name}>{format(valueAt(s, i))}</td>
+                <th scope="col" key={s.name}>
+                  {s.name}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map((day, i) => (
+              <tr key={day}>
+                <th scope="row">{nameOf(i)}</th>
+                {series.map((s) => (
+                  <td key={s.name}>{format(valueAt(s, i))}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

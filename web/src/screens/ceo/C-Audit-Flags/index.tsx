@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -83,10 +84,10 @@ export default function Flags() {
       <TopBar back={{ to: to('C-Audit'), label: 'Audit log' }} title="Flags" subtitle="Possible fraud, bypass and quality problems, most serious first." />
       <AuditTabs />
       <StatGrid>
-        <StatTile label="Open flags" value={s?.open ?? '—'} tone="orange" loading={list.query.isPending} />
-        <StatTile label="High" value={s?.high ?? '—'} tone="red" loading={list.query.isPending} />
-        <StatTile label="Medium" value={s?.medium ?? '—'} tone="gold" loading={list.query.isPending} />
-        <StatTile label="Closed this month" value={s?.closedThisMonth ?? '—'} tone="good" loading={list.query.isPending} />
+        <StatTile counts={OTHER_COUNTS.flOpen} label="Open flags" value={s?.open ?? '—'} tone="orange" loading={list.query.isPending} />
+        <StatTile counts={OTHER_COUNTS.flHigh} label="High" value={s?.high ?? '—'} tone="red" loading={list.query.isPending} />
+        <StatTile counts={OTHER_COUNTS.flMedium} label="Medium" value={s?.medium ?? '—'} tone="gold" loading={list.query.isPending} />
+        <StatTile counts={OTHER_COUNTS.flClosed} label="Closed this month" value={s?.closedThisMonth ?? '—'} tone="good" loading={list.query.isPending} />
       </StatGrid>
       <OtherIdWaiting />
       <FilterPanel>

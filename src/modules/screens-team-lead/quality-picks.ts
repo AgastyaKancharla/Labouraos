@@ -14,7 +14,7 @@ export const SHORT_PICK_UNDER_SEC = 30;
 /** The `agentOutcome` value for "not interested" (CallRecord.agentOutcome, same list as the audit filters). */
 export const NOT_INTERESTED_OUTCOME = 'not_interested';
 /** Messages that carry a payment link to a person (MessageLog.template). Reminders such as payment_stuck are not counted. */
-export const PAYMENT_LINK_TEMPLATES = ['first_payment_link', 'payment_request', 'payment_only_link'];
+export const PAYMENT_LINK_TEMPLATES = ['first_payment_link', 'js_pay_first', 'js_pay_full', 'js_pay_balance', 'biz_pay_link', 'payment_request', 'payment_only_link'];
 
 export type PickKind = 'long' | 'short' | 'not_interested' | 'payment_link' | 'random';
 

@@ -1,16 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { businessCheckRequired } from '../business/business-check-switch';
 import { TIME_CHANGE_TASK_KIND } from '../vacancy/interview-change';
 import { customerMayAskTimeChange } from './customer-interview-change.service';
 import { customerInterviewType } from './customer-interview-type';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
-import { isBusinessSuspended } from '../business/business-candidate-access';
+import { isBusinessSuspended, noCheckLeft } from '../business/business-candidate-access';
 import { Optional } from '@nestjs/common';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CustomerScopeService, ScopedProfile } from '../../common/customer-auth/customer-scope.service';
 import { refundGuaranteeDeadline } from '../../common/money/money';
+import { seekerMoneyView } from '../../common/money/seeker-money';
+import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { ensureShareSlug, shareLinkUrl } from '../referral/referral-share-link';
 import { VacancyConfirmationService } from '../vacancy/vacancy-confirmation.service';
@@ -87,13 +90,17 @@ export class CustomerHomeService {
   async jobSeekerHome(profile: ScopedProfile) {
     const id = profile.jobSeekerId!;
     const now = this.clock.now();
-    const [seeker, policy, journey] = await Promise.all([
+    const [seeker, policy, journey, payments] = await Promise.all([
       this.prisma.jobSeeker.findUniqueOrThrow({
         where: { id },
-        select: { code: true, name: true, status: true, hitCount: true, paymentReceivedAt: true, guaranteeStartsAt: true },
+        select: { code: true, name: true, status: true, hitCount: true, paymentReceivedAt: true, guaranteeStartsAt: true, photoStoragePath: true },
       }),
       this.pricing.current(),
       this.journey.status(id, true),
+      this.prisma.payment.findMany({
+        where: { jobSeekerId: id, type: { in: ['activation', 'reactivation', BALANCE_PAYMENT_TYPE, 'refund'] } },
+        select: { id: true, type: true, status: true, amount: true, expectedAmountPaise: true, createdAt: true, confirmedAt: true, refundsPaymentId: true },
+      }),
     ]);
     const status = journey as Exclude<typeof journey, { otpRequired: true }>;
     const paidAt = seeker.paymentReceivedAt;
@@ -163,6 +170,11 @@ export class CustomerHomeService {
         }
       : null;
 
+    // Their own selfie, for their own ID card: a private link that ends by itself, only in their own signed-in home.
+    const photoUrl = seeker.photoStoragePath && this.candidatePhotos
+      ? await this.candidatePhotos.signedUrl(seeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS).catch(() => null)
+      : null;
+
     const hits = { count: seeker.hitCount, max: 3 };
     let nextAction = 'none';
     if (status.stopped) nextAction = 'none';
@@ -185,6 +197,7 @@ export class CustomerHomeService {
       profileId: profile.id,
       code: seeker.code,
       firstName: firstName(seeker.name),
+      photoUrl,
       status: seeker.status,
       steps: {
         phone: true,
@@ -212,6 +225,8 @@ export class CustomerHomeService {
         /** Rev 211: paid, waiting for the ID check — the 30 days have not started. */
         paidWaitingForId: seeker.status === PAID_WAITING_ID,
       },
+      /** What was received and what is left of the fee; the app shows these figures and works none out. */
+      money: seekerMoneyView(seeker, payments, policy.activationFeePaise, { paise: policy.firstPaymentPaise, prices: await this.pricing.firstPaymentPrices() }),
       hits,
       interview: interviewOut,
       refund,
@@ -228,7 +243,7 @@ export class CustomerHomeService {
     const [business, branch, agreement, visit, doneVisit, vacancies, drafts, workersPlaced, interviewRows] = await Promise.all([
       this.prisma.business.findUniqueOrThrow({
         where: { id: businessId },
-        select: { code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true, suspendedAt: true, suspendedUntil: true, suspensionReason: true, businessType: true, pausedAt: true },
+        select: { code: true, name: true, verificationStatus: true, verifiedAt: true, inPersonOnboardedAt: true, suspendedAt: true, suspendedUntil: true, suspensionReason: true, businessType: true, pausedAt: true, autoCheckReasons: true, appCheckStatus: true },
       }),
       branchId ? this.prisma.businessBranch.findUnique({ where: { id: branchId }, select: { name: true } }) : null,
       this.prisma.businessAgreement.findFirst({ where: { businessId }, select: { signedAt: true } }),
@@ -287,7 +302,8 @@ export class CustomerHomeService {
         },
       }),
     ]);
-    const verified = business.verificationStatus === 'verified' || Boolean(business.verifiedAt);
+    // 27 Dec 2026: with the business check off a signed business is approved: no visit, no wait.
+    const verified = business.verificationStatus === 'verified' || Boolean(business.verifiedAt) || noCheckLeft(business, Boolean(agreement));
     const visitDone = visit?.status === 'done' || Boolean(doneVisit) || Boolean(business.inPersonOnboardedAt);
     const vacancyRows = vacancies.map((v) => ({
       code: v.code,
@@ -343,7 +359,7 @@ export class CustomerHomeService {
       };
     }));
     // 25 Nov (rev 211, B5): only households wait for a visit; others are checked automatically after signing.
-    const needsVisit = isHouseholdBusiness(business.businessType);
+    const needsVisit = businessCheckRequired() && isHouseholdBusiness(business.businessType);
     const nextAction = !agreement
       ? (profile.role === 'owner' && !branchId ? 'sign_agreement' : 'wait_for_approval')
       : needsVisit && !visitDone

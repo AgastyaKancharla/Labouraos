@@ -5,6 +5,7 @@ import {
   Body,
   Controller,
   Get,
+  Logger,
   Param,
   Patch,
   Post,
@@ -25,18 +26,22 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { MatchingService } from './matching.service';
 import { CandidateIntroductionService } from './candidate-introduction.service';
 import { VacancyConfirmationService } from './vacancy-confirmation.service';
+import { InterviewChangeService } from './interview-change.service';
 import { RegisterForAgentService } from '../register-for-agent/register-for-agent.service';
 
 @Controller('vacancies')
 @UseGuards(JwtAuthGuard, RbacGuard)
 @UseInterceptors(PiiMaskingInterceptor)
 export class VacancyController {
+  private readonly logger = new Logger(VacancyController.name);
+
   constructor(
     private readonly vacancyService: VacancyService,
     private readonly matchingService: MatchingService,
     private readonly candidateIntroductionService: CandidateIntroductionService,
     private readonly confirmationService: VacancyConfirmationService,
     private readonly registerFor: RegisterForAgentService,
+    private readonly interviewChanges: InterviewChangeService,
   ) {}
 
   @Post()
@@ -249,19 +254,28 @@ export class VacancyController {
     return this.confirmationService.decideTeamLeadCheck(id, { id: req.user.sub, role: req.user.role }, body?.decision as 'approve' | 'reject', body?.reason);
   }
 
+  /** Owner, 28 Dec 2026: agents close too (the service applies each role's rule). */
   @Post(':id/close')
-  @RequireRoles('manager', 'ceo', 'team_lead')
+  @RequireRoles('field_agent', 'call_agent', 'manager', 'ceo', 'team_lead')
   @RequirePermission('vacancy', 'write')
   async close(
     @Param('id') id: string,
     @Body() body: { reason?: string },
     @Req() req: Request & { user: JwtPayload },
   ) {
-    return this.vacancyService.close(
+    const closed = await this.vacancyService.close(
       id,
       { id: req.user.sub, role: req.user.role, teamLeadId: req.user.teamLeadId },
       body?.reason,
     );
+    // The close is saved: an error from here on would show "failed", and a second press is refused.
+    let interviewsCancelled = 0;
+    try {
+      interviewsCancelled = await this.interviewChanges.cancelForClosedVacancy(req.user.sub, closed.id);
+    } catch (error) {
+      this.logger.error(`Vacancy ${closed.id} closed, but its interviews could not be cancelled`, error instanceof Error ? error.stack : String(error));
+    }
+    return { ...closed, interviewsCancelled };
   }
 
   @Patch(':id')

@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { inyoraTab } from '../../../i18n/inyora';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -69,11 +72,11 @@ export default function SystemScreen() {
         }
       />
       <StatGrid>
-        <StatTile label="Services connected" value={st ? `${comps.filter((c) => c.status !== 'unhealthy').length} of ${comps.length}` : '—'} tone="good" loading={status.isPending} />
-        <StatTile label="Running slow" value={st ? comps.filter((c) => c.status === 'degraded').length : '—'} tone="gold" loading={status.isPending} />
-        <StatTile label="OTPs sent today" value={x?.otps.sent ?? '—'} tone="royal" loading={extras.isPending} />
-        <StatTile label="Messages delivered" value={x ? pct(x.messages.delivered, x.messages.sent) : '—'} tone="cyan" loading={extras.isPending} />
-        <StatTile label="Mode" value={st ? (MODE[st.environment] ?? humanize(st.environment)) : '—'} tone="navy" detail={st ? `Up ${st.uptimeFormatted} · v${st.version}` : undefined} loading={status.isPending} />
+        <StatTile counts={OTHER_COUNTS.syConnected} label="Services connected" value={st ? `${comps.filter((c) => c.status !== 'unhealthy').length} of ${comps.length}` : '—'} tone="good" loading={status.isPending} />
+        <StatTile counts={OTHER_COUNTS.sySlow} label="Running slow" value={st ? comps.filter((c) => c.status === 'degraded').length : '—'} tone="gold" loading={status.isPending} />
+        <StatTile counts={OTHER_COUNTS.syCodes} label="OTPs sent today" value={x?.otps.sent ?? '—'} tone="royal" loading={extras.isPending} />
+        <StatTile counts={OTHER_COUNTS.syMessages} label="Messages delivered" value={x ? pct(x.messages.delivered, x.messages.sent) : '—'} tone="cyan" loading={extras.isPending} />
+        <StatTile counts={OTHER_COUNTS.syMode} label="Mode" value={st ? (MODE[st.environment] ?? humanize(st.environment)) : '—'} tone="navy" detail={st ? `Up ${st.uptimeFormatted} · v${st.version}` : undefined} loading={status.isPending} />
       </StatGrid>
       {missingSchedules.length > 0 && (
         <Card title="Job schedules missing">
@@ -159,6 +162,11 @@ export default function SystemScreen() {
         </Card>
       </div>
       <SwitchesCard />
+      <Card title={inyoraTab.system.title}>
+        <p style={{ margin: 0 }} data-testid="system-inyora">
+          {inyoraTab.system.text} <Link to={`${to('C-Inyora')}?tab=settings`}>{inyoraTab.system.link}</Link>
+        </p>
+      </Card>
     </div>
   );
 }

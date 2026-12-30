@@ -36,9 +36,11 @@ import {
 } from './bank-feed-provider.interface';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
+import { closeOtherActivationRequests, CLOSED_OTHER_PAID_REASON } from './close-other-requests';
 import { assertIdReadyForPayment, PAYMENT_STOPPED_MESSAGE, stopActivationIfIdGateFails } from '../job-seeker/id-payment-gate';
 import { assertNoOpenBanReview, openBanReview } from '../conduct/permanent-ban.check';
 import { announceUpgradeCancelled, cancelUpgradeInTx, UPGRADE_TO_CANCEL_SELECT, UpgradeToCancel } from '../placement/cancel-upgrade';
+import { templateApproved } from '../message/template-approval';
 import { MessagingService } from '../message/messaging.service';
 import { publicPageLink } from '../../common/public-pages';
 import { receiptLink } from './receipt-link';
@@ -47,7 +49,7 @@ import { invoiceLink } from '../placement/invoice-link';
 import { placementInvoiceAmounts } from '../placement/placement-invoice';
 import { mockPaymentToolsAllowed, paymentProviderMode } from './payment-mode';
 import { MonthLockService } from '../month-lock/month-lock.service';
-import { istDay, istDayBounds } from '../finance/finance-rules';
+import { istDay, istDayBounds, noteHasCode } from '../finance/finance-rules';
 import { assertUtrUnused, isUniqueViolation, normaliseUtr, utrUsed } from '../../common/money/utr-registry';
 import { assertBankDayOpen, parsePaidOn } from '../finance/money-dates';
 import { relinkToVoidedPayment, waitingForRealLine } from '../finance/voided-credit-relink';
@@ -57,6 +59,11 @@ import { markJobSeekerRefunded } from '../job-seeker/job-seeker-refunded';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
 import { loadStandingWithdrawals } from '../consent/consent-withdrawal-state';
 import { PAID_WAITING_ID_REASON, statusAfterPayment } from '../job-seeker/guarantee-start';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { payPageTokenFor, payPageTokenHash } from './pay-page-token';
+import { allowedSeekerKinds, firstHireDuePaise, linkAmounts } from '../finance/credit-suggest';
+import { FIRST_HIRE_PAYMENT_TYPE } from '../first-hire/first-hire.rules';
+import { UPI_UTR_12 } from '../payment-proof/payment-proof.rules';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { JobSeekerFlowEvents } from '../job-seeker/job-seeker-flow-events';
 
@@ -69,6 +76,32 @@ export interface BankFeedWebhookResult {
   paymentId?: string;
   refundPaymentId?: string;
   bankCreditId?: string;
+}
+
+/** A module-level logger: specs that build the service by hand have no `this.logger`. */
+const proofLogger = new Logger('PaymentProofLink');
+
+/** What a job seeker pays (the first part, the balance, a later start) and what a business pays: the requests a UTR may link. */
+export const UTR_LINK_SEEKER_TYPES = ['activation', 'reactivation', 'activation_balance'];
+export const UTR_LINK_BUSINESS_TYPES = ['placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'];
+
+/** The person a payment is for: a job seeker, or a business (its own, or through its placement). */
+function personOfPayment(p: { jobSeekerId: string | null; businessId: string | null; placement?: { businessId: string } | null }): { type: 'job_seeker' | 'business'; id: string } | null {
+  if (p.jobSeekerId) return { type: 'job_seeker', id: p.jobSeekerId };
+  const businessId = p.businessId ?? p.placement?.businessId ?? null;
+  return businessId ? { type: 'business', id: businessId } : null;
+}
+
+/** JS-00012 / BZ-00003 for the flag's text: so Finance sees whose number it is without opening anything. */
+async function personCodes(prisma: PrismaService, people: { type: 'job_seeker' | 'business'; id: string }[]): Promise<string[]> {
+  const rows = await Promise.all(
+    people.map((p) =>
+      p.type === 'job_seeker'
+        ? prisma.jobSeeker.findUnique({ where: { id: p.id }, select: { code: true } })
+        : prisma.business.findUnique({ where: { id: p.id }, select: { code: true } }),
+    ),
+  );
+  return rows.filter((r): r is { code: string } => Boolean(r)).map((r) => r.code);
 }
 
 /** Flags Finance may close from the Finance screens (POST /payments/review-flags/:id/resolve). */
@@ -435,6 +468,9 @@ export class PaymentService {
     // The money is booked on bookedAt (the open month, when the bank's month is
     // closed); the job seeker's clock still starts when the money really arrived.
     const bookedAt = confirmation.bookedAt ?? confirmedAt;
+    // Read before the locks: inside the transaction it would need a second connection.
+    const payer = this.registrationSteps ? await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { jobSeekerId: true } }) : null;
+    const idNeeded = this.registrationSteps && payer?.jobSeekerId ? await this.registrationSteps.requiredForSeeker(payer.jobSeekerId) : true;
     const transition = await this.prisma.$transaction(async (tx) => {
       // Lock order (C1): the placement (or the job seeker for a ₹499) first, then the payment — the same
       // order as cancelling an unpaid replacement (PlacementService.cancelUpgrade) and a permanent ban
@@ -474,6 +510,10 @@ export class PaymentService {
         subjectType: 'payment', subjectId: paymentId, fromStatus: payment.status, toStatus: 'succeeded',
         changedByStaffId: confirmedByStaffId ?? null, reason: `payment_confirmed_${confirmedBy}`, changedAt: confirmedAt,
       });
+      // Owner, 28 Dec 2026: his Rs 99 and Rs 499 requests can both be open; the one he paid closes the other.
+      const closedRequestIds = payment.type === 'activation' && payment.jobSeekerId
+        ? await closeOtherActivationRequests(tx, { id: paymentId, jobSeekerId: payment.jobSeekerId }, confirmedAt, confirmedByStaffId ?? null)
+        : [];
 
       let updatedSeeker: Awaited<ReturnType<typeof tx.jobSeeker.update>> | null = null;
       // D11 (rev 176): money for a ₹499 that arrives after a permanent ban never reactivates him; the
@@ -490,7 +530,7 @@ export class PaymentService {
         // start now; otherwise he is "paid, waiting for ID": no matching, no hits, no clock.
         // Owner, 21 Dec 2026: on a call-centre link with the selfie and ID check off there is no ID to wait for:
         // he is active and the 30 days start from the day he paid (unless a standing under-18 stop says otherwise).
-        const idRequired = this.registrationSteps ? await this.registrationSteps.requiredForSeeker(payment.jobSeekerId) : true;
+        const idRequired = idNeeded;
         const afterPayment = await statusAfterPayment(tx, payment.jobSeekerId, confirmedAt, { idRequired });
         // A consent-only person who was selected before he paid is 'placed': paying later must not turn him back to 'active'.
         const keepPlaced = !idRequired && payment.jobSeeker?.status === 'placed';
@@ -546,7 +586,7 @@ export class PaymentService {
             : null;
           const invoiced = placementInvoiceAmounts(placement, firstHireFee);
           if (!invoiceCode && invoiced) {
-            invoiceCode = await this.idService.generateCode('invoice');
+            invoiceCode = await this.idService.generateCode('invoice', tx);
             if (tx.placement.update) {
               await tx.placement.update({
                 where: { id: placement.id },
@@ -582,7 +622,7 @@ export class PaymentService {
       const balanceSeeker = payment.type === BALANCE_PAYMENT_TYPE && payment.jobSeekerId && payment.jobSeeker
         ? { id: payment.jobSeekerId, code: payment.jobSeeker.code, city: payment.jobSeeker.city, status: payment.jobSeeker.status }
         : null;
-      return { alreadyProcessed: false as const, payment, updatedSeeker, placementTransition, bannedActivation, placementNotWaiting, reviewFlagId: reviewActivation?.id ?? null, balanceSeeker };
+      return { alreadyProcessed: false as const, payment, updatedSeeker, placementTransition, bannedActivation, placementNotWaiting, reviewFlagId: reviewActivation?.id ?? null, balanceSeeker, closedRequestIds };
     });
 
     if ('alreadyProcessed' in transition && transition.alreadyProcessed) {
@@ -614,6 +654,13 @@ export class PaymentService {
         },
       });
       return { received: true, confirmed: false, amountMismatch: true, paymentId };
+    }
+    if (transition.closedRequestIds?.length && transition.payment.jobSeeker) {
+      const actorId = await this.fallbackActorId();
+      if (actorId) await this.auditService.log({
+        actorId, action: `payment.${CLOSED_OTHER_PAID_REASON}`, entityType: 'job_seeker', entityCode: transition.payment.jobSeeker.code,
+        before: null, after: { paidPaymentId: paymentId, closedPaymentIds: transition.closedRequestIds }, city: transition.payment.jobSeeker.city,
+      });
     }
     if (transition.placementNotWaiting) {
       await this.flagPaidAfterClosed(paymentId, { confirmedBy, bankUtr: bankUtr ?? null, placementStatus: 'not_awaiting_payment' });
@@ -681,11 +728,16 @@ export class PaymentService {
         }, city: transition.updatedSeeker.city,
       });
       const paymentReceiptLink = receiptLink(paymentId);
-      // WhatsApp first, SMS as backup (rev 211).
-      await this.messagingService.sendPreferWhatsApp({
-        template: 'payment_receipt', subjectType: 'job_seeker',
-        subjectId: transition.updatedSeeker!.id, relatedType: 'payment', relatedId: paymentId,
-        variables: { link: paymentReceiptLink },
+      // Owner, 30 Dec 2026: one message with the confirmation, the ID, a trust line and the receipt, from Inyora in the open chat.
+      // Outside the 24 hours (or with her off): the template, WhatsApp first, SMS as backup (rev 211).
+      const seeker = transition.updatedSeeker;
+      const active = seeker.status === 'active';
+      const told = active && await this.flowEvents?.paidMessage({ jobSeekerId: seeker.id, amountPaise: transition.payment.amount, receiptLink: paymentReceiptLink });
+      const withId = active && templateApproved('payment_active');
+      if (!told) await this.messagingService.sendPreferWhatsApp({
+        template: withId ? 'payment_active' : 'payment_receipt', subjectType: 'job_seeker',
+        subjectId: seeker.id, relatedType: 'payment', relatedId: paymentId,
+        variables: { link: paymentReceiptLink, ...(withId ? { firstName: seeker.name.trim().split(/\s+/)[0], code: seeker.code } : {}) },
       });
       // Customer app notification (Agent C): extra to the SMS/WhatsApp above; never a contact attempt.
       await this.customerNotifications?.jobSeekerPaymentConfirmed(paymentId);      await this.flagPaidPastIdGate(paymentId, transition.updatedSeeker);
@@ -833,6 +885,11 @@ export class PaymentService {
   ): Promise<BankFeedWebhookResult> {
     const credit = { id: creditId };
     const { bankUtr, amountPaise, receivedAt, remark } = event;
+    // 27 Dec 2026 (money build 1): the bank line carries only a 12-digit UTR, never a payer or a note, so the first thing tried
+    // is a UTR the customer or an agent already gave (a payment proof) with the same amount. Linked only by a real bank credit.
+    // When someone claimed this UTR but it could not be linked (two people, another amount...), Finance has the flag: nothing else is tried.
+    const byUtr = await this.autoLinkCreditByUtr(credit.id);
+    if (byUtr) return byUtr;
     if (!remark || !remark.trim()) {
       await this.reviewFlagService.raise({
         kind: 'payment_mismatch',
@@ -849,9 +906,19 @@ export class PaymentService {
       },
     });
 
-    const matchedPayment = candidatePayments.find(
-      (p) => p.upiReference && remark.toUpperCase().includes(p.upiReference.toUpperCase()),
-    );
+    const note = remark.toUpperCase();
+    // The full reference (code and its random suffix) first, as before.
+    let found = candidatePayments.find((p) => p.upiReference && note.includes(p.upiReference.toUpperCase()));
+    if (!found) {
+      // 27 Dec 2026: the company's merchant UPI link carries only the payment code (PAY-00036) as its note, never the full
+      // reference, so the code as a whole word counts too (PAY-0003 inside PAY-00036 does not). The Finance match list already did.
+      const codes = [...new Set(note.match(/[A-Z]{2,}-\d+/g) ?? [])];
+      if (codes.length) {
+        const byCode = await this.prisma.payment.findMany({ where: { code: { in: codes }, upiReference: { not: null } } });
+        found = byCode.find((p) => noteHasCode(note, p.code));
+      }
+    }
+    const matchedPayment = found;
 
     if (!matchedPayment) {
       await this.reviewFlagService.raise({
@@ -997,12 +1064,135 @@ export class PaymentService {
       return { received: true, status: 'unmatched', reason: 'request_closed', bankCreditId: credit.id, paymentId: matchedPayment.id };
     }
 
+    await this.markProofsLinked(bankUtr, credit.id, matchedPayment);
     return {
       received: true,
       status: 'succeeded',
       paymentId: matchedPayment.id,
       bankCreditId: credit.id,
     };
+  }
+
+  /**
+   * 27 Dec 2026 (owner, money build 1): links an unmatched bank credit by the 12-digit UTR a customer or an agent gave
+   * (a PaymentProof, or the old Payment.payerUtrHint), when the amount is the same. The proof alone never changes a payment:
+   * the bank credit is the proof, the typed number only says whose it is. Works in both orders (the credit comes after the
+   * number is typed: matchNewCredit; the number is typed after the credit is in the books: PaymentProofService).
+   *
+   * Never linked, and a payment_mismatch flag for Finance instead: the same UTR on two people; the amount on the screenshot
+   * or the amount owed is not the amount in the bank (a ₹99 credit against a ₹499 request is Finance's decision); more than
+   * one open request of that amount; no open request. Returns null when nobody claimed this UTR. Never throws: a fault here
+   * must not stop a credit from being recorded.
+   */
+  async autoLinkCreditByUtr(creditId: string, now: Date = new Date()): Promise<BankFeedWebhookResult | null> {
+    try {
+      return await this.linkCreditByProof(creditId, now);
+    } catch (error) {
+      proofLogger.warn(`Automatic link by UTR for credit ${creditId} did not run: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+  }
+
+  private async linkCreditByProof(creditId: string, now: Date): Promise<BankFeedWebhookResult | null> {
+    const credit = await this.prisma.bankCredit.findUnique({ where: { id: creditId } });
+    if (!credit || credit.status !== 'unmatched' || !UPI_UTR_12.test(credit.bankUtr)) return null;
+    const utr = credit.bankUtr;
+    const [proofs, hinted] = await Promise.all([
+      this.prisma.paymentProof.findMany({ where: { utr, status: { in: ['hint', 'conflict'] } } }),
+      this.prisma.payment.findMany({
+        where: { payerUtrHint: utr, status: 'pending' },
+        select: { jobSeekerId: true, businessId: true, placement: { select: { businessId: true } } },
+      }),
+    ]);
+    const persons = new Map<string, { type: 'job_seeker' | 'business'; id: string }>();
+    for (const proof of proofs) persons.set(`${proof.subjectType}:${proof.subjectId}`, { type: proof.subjectType as 'job_seeker' | 'business', id: proof.subjectId });
+    for (const payment of hinted) {
+      const person = personOfPayment(payment);
+      if (person) persons.set(`${person.type}:${person.id}`, person);
+    }
+    if (persons.size === 0) return null;
+
+    const refuse = async (reason: string, details: Record<string, unknown>, onPayment?: string): Promise<BankFeedWebhookResult> => {
+      const markConflict = ['utr_two_people', 'utr_amount_differs', 'amount_mismatch'].includes(reason);
+      if (markConflict && proofs.length) {
+        await this.prisma.paymentProof.updateMany({
+          where: { utr, status: { in: ['hint', 'conflict'] } },
+          data: { status: 'conflict', conflictReason: reason === 'amount_mismatch' ? 'utr_amount_differs' : reason },
+        });
+      }
+      await this.reviewFlagService.raise({
+        kind: 'payment_mismatch',
+        subjectType: onPayment ? 'payment' : 'bank_credit',
+        subjectId: onPayment ?? credit.id,
+        details: { bankCreditId: credit.id, bankUtr: utr, amountPaise: credit.amountPaise, by: 'utr', reason, ...details },
+      });
+      return { received: true, status: 'unmatched', reason, bankCreditId: credit.id };
+    };
+
+    if (persons.size > 1) {
+      return refuse('utr_two_people', { people: await personCodes(this.prisma, [...persons.values()]) });
+    }
+    const person = [...persons.values()][0];
+    // The amount read from the screenshot must be the amount in the bank (a mistyped UTR that happens to be another line).
+    const shown = proofs.find((proof) => proof.amountPaise !== null && proof.amountPaise !== credit.amountPaise);
+    if (shown) {
+      return refuse('utr_amount_differs', { amountShownPaise: shown.amountPaise, receivedAmountPaise: credit.amountPaise, people: await personCodes(this.prisma, [person]) });
+    }
+
+    const pending = await this.prisma.payment.findMany({
+      where: {
+        status: 'pending',
+        method: { not: 'gateway_card' },
+        ...(person.type === 'job_seeker'
+          ? { type: { in: UTR_LINK_SEEKER_TYPES }, jobSeekerId: person.id }
+          : { type: { in: UTR_LINK_BUSINESS_TYPES }, OR: [{ businessId: person.id }, { placement: { businessId: person.id } }] }),
+      },
+      select: { id: true, code: true, amount: true, expectedAmountPaise: true },
+    });
+    const owed = (p: { amount: number; expectedAmountPaise: number | null }) => p.expectedAmountPaise ?? p.amount;
+    const exact = pending.filter((p) => owed(p) === credit.amountPaise);
+    if (exact.length > 1) return refuse('utr_more_than_one_request', { paymentCodes: exact.map((p) => p.code), people: await personCodes(this.prisma, [person]) });
+    if (exact.length === 0) {
+      if (pending.length === 1) {
+        // The same flag as a reference match with another amount (Money in shows "wrong amount"): Finance decides.
+        const only = pending[0];
+        return refuse('amount_mismatch', { expectedAmountPaise: owed(only), receivedAmountPaise: credit.amountPaise, shortByPaise: Math.max(0, owed(only) - credit.amountPaise) }, only.id);
+      }
+      return refuse(pending.length ? 'utr_amount_differs' : 'utr_no_open_request', { receivedAmountPaise: credit.amountPaise, people: await personCodes(this.prisma, [person]) });
+    }
+
+    const payment = exact[0];
+    try {
+      await this.confirmPaymentWithBankCredit(payment.id, credit.id, SYSTEM_ACTOR_ID, undefined, now, { confirmedBy: 'utr_hint' });
+    } catch (error) {
+      // Another save or another credit linked it at the same moment: it is linked, nothing to flag.
+      const fresh = await this.prisma.bankCredit.findUnique({ where: { id: credit.id }, select: { status: true, matchedPaymentId: true } });
+      if (fresh?.status === 'matched' && fresh.matchedPaymentId === payment.id) {
+        return { received: true, status: 'succeeded', reason: 'utr_hint', paymentId: payment.id, bankCreditId: credit.id };
+      }
+      // The credit and the request stay as they were (the confirm releases the credit); Finance sees why.
+      return refuse('utr_link_refused', { paymentCode: payment.code, message: error instanceof Error ? error.message.slice(0, 200) : 'refused' });
+    }
+    return { received: true, status: 'succeeded', reason: 'utr_hint', paymentId: payment.id, bankCreditId: credit.id };
+  }
+
+  /** The proofs of the person the payment is for, for this UTR, are now linked to the bank credit (any way it was linked). */
+  private async markProofsLinked(
+    utr: string,
+    bankCreditId: string,
+    payment: { jobSeekerId: string | null; businessId: string | null; placementId?: string | null },
+  ): Promise<void> {
+    try {
+      const businessId = payment.businessId ?? (payment.placementId ? (await this.prisma.placement.findUnique({ where: { id: payment.placementId }, select: { businessId: true } }))?.businessId ?? null : null);
+      const person = personOfPayment({ jobSeekerId: payment.jobSeekerId, businessId, placement: null });
+      if (!person) return;
+      await this.prisma.paymentProof.updateMany({
+        where: { utr, subjectType: person.type, subjectId: person.id, status: { in: ['hint', 'conflict'] } },
+        data: { status: 'linked', linkedBankCreditId: bankCreditId, conflictReason: null },
+      });
+    } catch (error) {
+      proofLogger.warn(`Marking the payment proofs of a linked credit did not run: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /**
@@ -1073,6 +1263,8 @@ export class PaymentService {
       payerName?: string;
       payerVpaMasked?: string;
       remark?: string;
+      /** 28 Dec 2026 (B08): the app the customer paid with ("Paid via PhonePe"), read from an AU statement line. */
+      paidViaApp?: string;
     },
     actorId: string,
     now = new Date(),
@@ -1112,6 +1304,7 @@ export class PaymentService {
         payerName: dto.payerName?.trim() || null,
         payerVpaMasked: dto.payerVpaMasked?.trim() || null,
         remark,
+        paidViaApp: typeof dto.paidViaApp === 'string' ? dto.paidViaApp.trim().slice(0, 40) || null : null,
         source: 'finance_manual',
         enteredByStaffId: actorId,
         status: 'unmatched',
@@ -1158,6 +1351,11 @@ export class PaymentService {
     actorId: string,
     tds?: { tdsDeductedPaise?: number; tdsNote?: string },
     now = new Date(),
+    /**
+     * 27 Dec 2026 (money build 1): set only by the automatic link by UTR (autoLinkCreditByUtr): the same confirmation as
+     * Finance's, recorded as confirmedBy 'utr_hint' with no staff member as the confirmer (nobody pressed a button).
+     */
+    auto?: { confirmedBy: 'utr_hint' },
   ) {
     if (!bankCreditId) {
       throw new BadRequestException('bankCreditId is required');
@@ -1225,8 +1423,8 @@ export class PaymentService {
     try {
       confirmed = await this.onPaymentSucceeded(payment.id, {
         confirmedAt: manualCreditEventAt(credit),
-        confirmedBy: 'finance_manual',
-        confirmedByStaffId: actorId,
+        confirmedBy: auto?.confirmedBy ?? 'finance_manual',
+        ...(auto ? {} : { confirmedByStaffId: actorId }),
         bankUtr: credit.bankUtr,
         bookedAt: booking.at,
         bookingNote: booking.note,
@@ -1298,24 +1496,30 @@ export class PaymentService {
       },
       data: {
         status: 'resolved',
-        resolution: tdsRecord ? 'Matched by Finance; short amount recorded as TDS deducted' : 'Matched manually by Finance',
+        resolution: auto
+          ? 'Linked by itself: the UTR the customer gave equals the bank line, and the amount is the same'
+          : tdsRecord ? 'Matched by Finance; short amount recorded as TDS deducted' : 'Matched manually by Finance',
         resolvedAt: new Date(),
-        resolvedByStaffId: actorId,
+        resolvedByStaffId: auto ? null : actorId,
       },
     });
 
     await this.auditService.log({
       actorId,
-      action: 'payment.confirmed_manual',
+      action: auto ? 'payment.confirmed_by_utr' : 'payment.confirmed_manual',
       entityType: 'Payment',
       entityCode: payment.code,
       after: {
         paymentId: payment.id,
         bankCreditId: credit.id,
-        bankUtr: credit.bankUtr,
-        confirmedBy: 'finance_manual',
+        // The audit log keeps only the last 4 digits of a UTR typed by a customer or an agent.
+        ...(auto ? { utrLast4: credit.bankUtr.slice(-4) } : { bankUtr: credit.bankUtr }),
+        confirmedBy: auto?.confirmedBy ?? 'finance_manual',
       },
+      ...(auto ? { reason: 'A UTR given by the customer or an agent equals this bank credit, and the amount is the same' } : {}),
     });
+    // The proofs for this UTR are now linked (also when Finance matched it by hand).
+    await this.markProofsLinked(credit.bankUtr, credit.id, payment);
 
     return {
       success: true,
@@ -1323,6 +1527,129 @@ export class PaymentService {
       bankCreditId: credit.id,
       ...(tdsReceivable ? { tdsDeductedPaise: tdsReceivable.amountPaise, tdsReceivableId: tdsReceivable.id } : {}),
     };
+  }
+
+  /**
+   * 28 Dec 2026 (owner): CEO or Finance says a bank credit is this person's payment although no waiting request has its
+   * amount (a ₹99 paid while the open request asks ₹499, or the other way round). Under a lock on the person, the waiting
+   * request of the other amount is closed, one for the credit's own amount is made and confirmed with the credit. The
+   * amount always comes from the credit and must be one the person may still pay (Pricing). Never automatic.
+   */
+  async linkCreditAsOtherAmount(
+    creditId: string,
+    person: { jobSeekerId?: string; businessId?: string },
+    kind: 'first' | 'full' | 'balance' | 'first_hire',
+    actorId: string,
+    reason: string | null,
+    now = new Date(),
+  ) {
+    const credit = await this.prisma.bankCredit.findUnique({ where: { id: creditId } });
+    if (!credit) throw new NotFoundException(`Bank credit '${creditId}' not found`);
+    if (credit.status !== 'unmatched') throw new ConflictException(`This credit is ${credit.status}; only an unmatched credit is linked`);
+    await assertUtrUnused(this.prisma, credit.bankUtr, { bankCreditId: credit.id });
+    const policy = await this.pricingService.current();
+    const code = await this.idService.generateCode('payment');
+    const refuse = () => new ConflictException({ message: 'They cannot pay this now: already paid, or their record takes no payment. Reload and check.', reason: 'not_allowed' });
+
+    const made = await this.prisma.$transaction(async (tx) => {
+      if (person.jobSeekerId) await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "JobSeeker" WHERE "id" = ${person.jobSeekerId} FOR UPDATE`);
+      else await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Business" WHERE "id" = ${person.businessId} FOR UPDATE`);
+      const fresh = await tx.bankCredit.findUnique({ where: { id: credit.id }, select: { status: true } });
+      if (fresh?.status !== 'unmatched') throw new ConflictException('This credit changed meanwhile; reload');
+
+      let type: string;
+      let amountPaise: number | null;
+      let city: string;
+      let personCode: string;
+      let scope: Prisma.PaymentWhereInput;
+      if (person.jobSeekerId) {
+        const seeker = await tx.jobSeeker.findUnique({ where: { id: person.jobSeekerId } });
+        if (!seeker) throw new NotFoundException(`Job seeker '${person.jobSeekerId}' not found`);
+        const payments = await tx.payment.findMany({ where: { jobSeekerId: seeker.id } });
+        const amounts = linkAmounts(policy);
+        if (kind === 'first_hire' || !allowedSeekerKinds(seeker, payments, amounts).includes(kind)) throw refuse();
+        if (kind !== 'balance') await assertIdReadyForPayment(tx, seeker, policy.adultMinimumAge, now);
+        type = kind === 'balance' ? BALANCE_PAYMENT_TYPE : 'activation';
+        amountPaise = amounts[kind];
+        city = seeker.city;
+        personCode = seeker.code;
+        scope = { jobSeekerId: seeker.id, type: { in: ['activation', BALANCE_PAYMENT_TYPE] } };
+      } else {
+        const business = await tx.business.findUnique({ where: { id: person.businessId } });
+        if (!business) throw new NotFoundException(`Business '${person.businessId}' not found`);
+        amountPaise = kind === 'first_hire' ? await firstHireDuePaise(tx, business, policy) : null;
+        if (amountPaise === null) throw refuse();
+        type = FIRST_HIRE_PAYMENT_TYPE;
+        city = business.city;
+        personCode = business.code;
+        scope = { businessId: business.id, type: FIRST_HIRE_PAYMENT_TYPE };
+      }
+      if (credit.amountPaise !== amountPaise) throw new BadRequestException('The bank credit is not this amount');
+
+      const pending = await tx.payment.findMany({ where: { AND: [scope, { status: 'pending' }] }, orderBy: { createdAt: 'desc' } });
+      const reuse = pending.find((p) => p.type === type && p.method === 'upi_direct' && (p.expectedAmountPaise ?? p.amount) === amountPaise);
+      const closed = pending.filter((p) => p.id !== reuse?.id);
+      for (const old of closed) {
+        await tx.payment.update({ where: { id: old.id }, data: { status: 'failed' } });
+        await recordStatusChange(tx, { subjectType: 'payment', subjectId: old.id, fromStatus: 'pending', toStatus: 'failed', changedByStaffId: actorId, reason: 'replaced_on_bank_match' });
+      }
+      let payment = reuse;
+      if (!payment) {
+        const id = randomUUID();
+        payment = await tx.payment.create({
+          data: {
+            id,
+            pageTokenHash: payPageTokenHash(payPageTokenFor(id)),
+            code,
+            city,
+            type,
+            amount: amountPaise,
+            expectedAmountPaise: amountPaise,
+            status: 'pending',
+            method: 'upi_direct',
+            upiReference: `${code}-${randomBytes(4).toString('hex')}`,
+            subjectType: person.jobSeekerId ? 'job_seeker' : 'business',
+            subjectId: (person.jobSeekerId ?? person.businessId)!,
+            jobSeekerId: person.jobSeekerId ?? null,
+            businessId: person.businessId ?? null,
+          },
+        });
+        await recordStatusChange(tx, { subjectType: 'payment', subjectId: id, fromStatus: null, toStatus: 'pending', changedByStaffId: actorId, reason: 'request_made_for_bank_credit' });
+      }
+      return { payment, created: !reuse, closed, amountPaise, personCode, city };
+    });
+
+    try {
+      await this.confirmPaymentWithBankCredit(made.payment.id, credit.id, actorId, undefined, now);
+    } catch (error) {
+      // Nothing was paid with this credit: the requests go back to how they were.
+      await this.prisma.$transaction(async (tx) => {
+        const current = await tx.payment.findUnique({ where: { id: made.payment.id }, select: { status: true } });
+        if (current?.status !== 'pending') return;
+        if (made.created) {
+          await tx.payment.update({ where: { id: made.payment.id }, data: { status: 'failed' } });
+          await recordStatusChange(tx, { subjectType: 'payment', subjectId: made.payment.id, fromStatus: 'pending', toStatus: 'failed', changedByStaffId: actorId, reason: 'bank_match_undone' });
+        }
+        for (const old of made.closed) {
+          await tx.payment.update({ where: { id: old.id }, data: { status: 'pending' } });
+          await recordStatusChange(tx, { subjectType: 'payment', subjectId: old.id, fromStatus: 'failed', toStatus: 'pending', changedByStaffId: actorId, reason: 'bank_match_undone' });
+        }
+      });
+      throw error;
+    }
+
+    await this.auditService.log({
+      actorId,
+      action: 'bank_credit.linked_other_amount',
+      entityType: 'BankCredit',
+      entityCode: credit.bankUtr,
+      city: made.city,
+      before: { status: 'unmatched', closedRequests: made.closed.map((p) => ({ code: p.code, amountPaise: p.expectedAmountPaise ?? p.amount })) },
+      after: { status: 'matched', paymentCode: made.payment.code, personCode: made.personCode, kind, amountPaise: made.amountPaise },
+      changedFields: ['status', 'matchedPaymentId'],
+      reason,
+    });
+    return { success: true, paymentId: made.payment.id, paymentCode: made.payment.code };
   }
 
   /**

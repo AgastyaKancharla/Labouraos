@@ -313,7 +313,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 .lb-att-stat.card {
   display: flex;
@@ -561,3 +561,4 @@
   margin: 0;
   padding: 0;
 }
+.lb-att-grid3 > .card { margin: 0; }

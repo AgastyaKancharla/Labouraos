@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Headers,
   Param,
   Patch,
@@ -45,6 +46,15 @@ export class CallController {
     return this.calls.applyTeleCmiReport(key, body);
   }
 
+  /** What TeleCMI's live events looked like (no numbers, no payloads), to check on the live system what arrives. CEO only. */
+  @Get('telephony/live-event-shapes')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('ceo')
+  @Header('Cache-Control', 'no-store')
+  liveEventShapes() {
+    return this.calls.liveEventShapes();
+  }
+
   /** The browser phone's own sign-in (office staff only, only their own TeleCMI user, never cached). */
   @Get('telephony/browser-phone')
   @UseGuards(JwtAuthGuard, RbacGuard)
@@ -60,6 +70,24 @@ export class CallController {
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   browserPhoneStatus(@Req() req: AuthenticatedRequest, @Body() body: { status?: unknown }) {
     return this.calls.browserPhoneStatus({ id: req.user.sub, role: req.user.role }, body?.status);
+  }
+
+  /** 28 Dec 2026: from his own live call, call a second person (the first waits on hold). */
+  @Post('telephony/browser-phone/transfer')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  transferCall(@Req() req: AuthenticatedRequest, @Body() body: { callId?: unknown; to?: unknown }) {
+    return this.calls.transferCall({ id: req.user.sub, role: req.user.role }, body);
+  }
+
+  /** Join all three (`merge`), or go back to the first person (`cancel`). */
+  @Post('telephony/browser-phone/transfer/control')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  transferControl(@Req() req: AuthenticatedRequest, @Body() body: { callId?: unknown; action?: unknown }) {
+    return this.calls.transferControl({ id: req.user.sub, role: req.user.role }, body);
   }
 
   @Get('calls/:id/recording')
@@ -113,7 +141,7 @@ export class CallController {
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
   outcome(
     @Param('id') id: string,
-    @Body() body: { agentOutcome?: string; reason?: string; callbackAt?: string; outcome?: string; reasons?: string[]; note?: string; followUpAt?: string; month?: string },
+    @Body() body: { agentOutcome?: string; reason?: string; callbackAt?: string; outcome?: string; reasons?: string[]; note?: string; followUpAt?: string; month?: string; days?: number },
     @Req() req: AuthenticatedRequest,
   ) {
     return this.calls.recordOutcome({ id: req.user.sub, role: req.user.role }, id, body);

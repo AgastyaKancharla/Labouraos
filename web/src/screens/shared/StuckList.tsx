@@ -21,8 +21,8 @@ export interface StuckListRow extends StuckView {
 
 export const STUCK_LIST_KEY = ['profile-stuck', 'list'] as const;
 
-export function useStuckList() {
-  return useQuery({ queryKey: STUCK_LIST_KEY, queryFn: () => api.get<{ rows: StuckListRow[] }>('/profile-stuck/list') });
+export function useStuckList(live?: { refetchInterval: number; refetchOnWindowFocus: 'always' }) {
+  return useQuery({ queryKey: STUCK_LIST_KEY, queryFn: () => api.get<{ rows: StuckListRow[] }>('/profile-stuck/list'), ...live });
 }
 
 const KIND_KEY: Record<StuckKind, 'stuck.kind.job_seeker' | 'stuck.kind.business' | 'stuck.kind.referral'> = {

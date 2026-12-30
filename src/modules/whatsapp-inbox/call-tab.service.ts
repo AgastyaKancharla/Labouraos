@@ -16,11 +16,16 @@ import { LeadCallActor, LeadCallService } from './lead-call.service';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { shownNumber } from '../../common/phone/shown-number';
 import { pendingOutcomeCalls } from '../contact-outcome/pending-outcome';
+import { CONTACT_OUTCOMES } from '../contact-outcome/contact-outcomes';
+import { FINAL_CALL_STATUSES } from '../call/call-status';
+import { nextRetryAt } from '../call/call-retry-time';
 
 /** Dialled/received calls kept in the list (last 14 days); the filter chips say "80+" when this is reached. */
-export const RECENT_CALLS_CAP = 80;
+export const RECENT_CALLS_CAP = 200;
 /** People per page of missed calls. */
 export const MISSED_PAGE = 50;
+/** Missed rings read for the Call page's per-person history. */
+export const MISSED_LOG_CAP = 300;
 
 /** The 10 digits of a stored calling phone (same rule as the TELECMI_AGENTS map). */
 const tenDigits = (phone: string): string => phone.replace(/\D/g, '').slice(-10);
@@ -142,6 +147,7 @@ export class CallTabService {
           id: true, code: true, direction: true, providerStatus: true, answered: true, durationSec: true,
           startedAt: true, createdAt: true, subjectType: true, subjectId: true, agentOutcome: true,
           dialledPhoneEncrypted: true, dialledPhoneLast4: true, recordingStoragePath: true, recordingDeletedAt: true,
+          purpose: true, endedAt: true,
         },
       }),
       withMissed ? this.missedPeople(actor, 0, MISSED_PAGE) : Promise.resolve({ rows: [], total: 0, hasMore: false }),
@@ -149,6 +155,12 @@ export class CallTabService {
     // Owner, 21 Dec 2026: answered calls that still owe an outcome get an "Add outcome" button in the history, so an agent who
     // missed the outcome box can save it later (the same rule as the next-call block, so the button clears the block).
     const owed = new Set((await pendingOutcomeCalls(this.prisma, [actor.id])).map((c) => c.callRecordId));
+    // The Call page (28 Dec 2026): every answered call says which outcome it has, or that it has none yet.
+    const saved = await this.prisma.contactOutcome.findMany({
+      where: { callRecordId: { in: rows.map((r) => r.id) } },
+      select: { callRecordId: true, outcome: true },
+    });
+    const savedLabel = new Map(saved.map((o) => [o.callRecordId, CONTACT_OUTCOMES.find((c) => c.code === o.outcome)?.label ?? o.outcome]));
     const ids = (type: string) => [...new Set(rows.filter((r) => r.subjectType === type && r.subjectId).map((r) => r.subjectId as string))];
     const pick = async (model: 'jobSeeker' | 'business' | 'referral', type: string) => {
       const found = ids(type);
@@ -165,6 +177,12 @@ export class CallTabService {
       pick('referral', 'referral'),
     ]);
     const lookup: Record<string, Map<string, { name: string; code: string; phone: string | null }>> = { job_seeker: seekers, business: businesses, referral: partners };
+    // The same number is looked up once, however often it was called.
+    const people = new Map<string, ReturnType<LeadCallService['personOnNumber']>>();
+    const personOn = (number: string) => {
+      if (!people.has(number)) people.set(number, this.leadCalls.personOnNumber(number));
+      return people.get(number)!;
+    };
     const calls = await Promise.all(rows.map(async (r) => {
       const who = r.subjectType && r.subjectId ? lookup[r.subjectType]?.get(r.subjectId) ?? null : null;
       const inbound = r.direction === 'inbound';
@@ -182,7 +200,7 @@ export class CallTabService {
       let found: Awaited<ReturnType<LeadCallService['personOnNumber']>> = null;
       if (noRecord && r.dialledPhoneEncrypted) {
         try {
-          found = keptNumber ? await this.leadCalls.personOnNumber(keptNumber) : null;
+          found = keptNumber ? await personOn(keptNumber) : null;
         } catch {
           found = null;
         }
@@ -210,6 +228,17 @@ export class CallTabService {
         // Owner, 16 Dec 2026: a ▶ Play button on every recorded call in the agent's own history.
         hasRecording: Boolean(r.recordingStoragePath) && !r.recordingDeletedAt,
         needsOutcome: owed.has(r.id),
+        // An offer call keeps its own answer on the call row (no ContactOutcome): that counts as added too.
+        outcomeLabel: savedLabel.get(r.id) ?? (r.agentOutcome ? r.agentOutcome.replace(/_/g, ' ') : null),
+        // Answered and over, with nothing saved. A phone interview has its own result screen.
+        outcomeDue:
+          r.answered &&
+          !savedLabel.has(r.id) &&
+          !r.agentOutcome &&
+          r.purpose !== 'phone_interview' &&
+          (Boolean(r.endedAt) || (FINAL_CALL_STATUSES as readonly string[]).includes(r.providerStatus)),
+        // When an unanswered dialled call is due again (the calling system's own rule).
+        retryAt: !inbound && !r.answered ? nextRetryAt(r.startedAt ?? r.createdAt).toISOString() : null,
       };
     }));
     return [...calls, ...missedPage.rows]
@@ -240,6 +269,31 @@ export class CallTabService {
     const start = Math.max(0, Math.floor(offset) || 0);
     const size = Math.min(Math.max(1, Math.floor(limit) || MISSED_PAGE), 100);
     const page = people.slice(start, start + size);
+    const rows = await this.missedRows(page);
+    return { rows, total: people.length, hasMore: start + size < people.length };
+  }
+
+  /**
+   * The Call page's history of a person (28 Dec 2026): EVERY missed ring of the last 14 days handed to this person, one row
+   * per ring, newest first, each with when it was returned (null = still waiting). Own tasks only.
+   */
+  async missedLog(actor: LeadCallActor) {
+    const since = new Date(this.clock.now().getTime() - 14 * 24 * 60 * 60_000);
+    const tasks = await this.prisma.callbackTask.findMany({
+      where: { assignedToStaffId: actor.id, createdAt: { gte: since }, ...(await notBannedCaller(this.prisma)) },
+      orderBy: { createdAt: 'desc' },
+      take: MISSED_LOG_CAP,
+      select: { id: true, phone: true, status: true, createdAt: true, completedAt: true, jobSeeker: { select: { id: true, name: true, code: true } } },
+    });
+    const rows = await this.missedRows(tasks);
+    return rows.map((row, i) => ({
+      ...row,
+      calledBackAt: tasks[i].status === 'completed' ? (tasks[i].completedAt ?? tasks[i].createdAt).toISOString() : null,
+    }));
+  }
+
+  /** Call-log rows for missed-call tasks: who it is, and the number as this viewer may see it. */
+  private async missedRows(page: { id: string; phone: string; createdAt: Date; jobSeeker: { id: string; name: string; code: string } | null }[]) {
     const callers = new Map<string, Awaited<ReturnType<InboundCallRouter['identify']>>>();
     const rows = [];
     for (const m of page) {
@@ -269,7 +323,7 @@ export class CallTabService {
         hasRecording: false,
       });
     }
-    return { rows, total: people.length, hasMore: start + size < people.length };
+    return rows;
   }
 
   /** The call-log row's number, only for the person who owns the call (anyone else gets 404, as for a row that does not exist). */

@@ -1,0 +1,86 @@
+/* The Job Seekers and Businesses lists (owner, 28 Dec 2026): the look of the approved designs. Everything is under .ll1. */
+.ll1 { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ll1 *, .ll1 *::before { box-sizing: border-box; }
+.ll1 .c { background: #fff; border: 1px solid #e3e9f3; border-radius: 18px; box-shadow: 0 1px 2px rgba(15, 29, 58, .04), 0 8px 24px rgba(15, 29, 58, .05); padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.ll1 .hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ll1 .t { margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #3b4a68; }
+.ll1 .s { font-size: 12px; color: #5b6884; margin: 0; }
+.ll1 .row-btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ll1 .p { border: 0; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 11.5px; font-weight: 800; white-space: nowrap; display: inline-flex; align-items: center; }
+.ll1 button.p { cursor: pointer; padding: 5px 12px; }
+.ll1 button[aria-pressed='true'] { outline: 2px solid #0b4fbf; }
+.ll1 .p.wrap { white-space: normal; border-radius: 8px; line-height: 1.3; }
+.ll1 .g { background: #dcfce7; color: #15803d; }
+.ll1 .a { background: #fef3c7; color: #b45309; }
+.ll1 .r { background: #fee2e2; color: #b91c1c; }
+.ll1 .bl { background: #dbeafe; color: #1d4ed8; }
+.ll1 .gy { background: #eef2f8; color: #5b6884; }
+.ll1 .b { border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: #fff; color: #0f1d3a; border: 1px solid #c5d4ef; cursor: pointer; text-decoration: none; }
+.ll1 .b.pr { background: #0b4fbf; color: #fff; border-color: #0b4fbf; }
+.ll1 .b.danger { color: #b91c1c; border-color: #fecaca; }
+.ll1 .b:disabled { color: #9aa6bd; cursor: default; }
+.ll1 .dc { background: #fff; border: 1px solid #c5d4ef; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ll1 .dc.on { background: #0b4fbf; color: #fff; border-color: #0b4fbf; }
+.ll1 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ll1 .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ll1 .big { font-size: 32px; font-weight: 800; line-height: 1; }
+.ll1 .ln { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; border-bottom: 1px dashed #e6ebf3; }
+.ll1 .ln.in { padding-left: 10px; }
+.ll1 .ln.grn { color: #0f7a3f; }
+.ll1 .ln.red { color: #c0261b; }
+.ll1 .chk { font: 600 11.5px ui-monospace, Menlo, monospace; color: #33415c; background: #f1f5fb; border-radius: 10px; padding: 7px 10px; margin-top: auto; }
+.ll1 .sc { overflow: auto; max-height: 300px; }
+.ll1 .sc.tall { max-height: 420px; }
+.ll1 .rowsbox { max-height: 780px; overflow: auto; }
+.ll1 table.lt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; background: #fff; }
+.ll1 table.lt th { position: sticky; top: 0; background: #f3f6fb; text-align: left; padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #5b6884; z-index: 2; }
+.ll1 table.lt td { padding: 8px 10px; border-bottom: 1px solid #f0f3f9; vertical-align: top; }
+.ll1 tr.click { cursor: pointer; }
+.ll1 tr.click:hover td { background: #f7faff; }
+.ll1 .barw { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+.ll1 .bar { height: 14px; max-width: none; border-radius: 5px; background: #c7d7f5; overflow: hidden; min-width: 2px; }
+.ll1 .bar span { display: block; height: 100%; background: #0b4fbf; }
+.ll1 .flt { position: relative; }
+.ll1 .flt summary { list-style: none; cursor: pointer; border: 1px solid #c5d4ef; background: #fff; border-radius: 10px; padding: 7px 11px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.ll1 .flt summary::-webkit-details-marker { display: none; }
+.ll1 .flt summary em { font-style: normal; color: #5b6884; font-weight: 600; }
+.ll1 .dd { position: absolute; top: 38px; left: 0; z-index: 30; background: #fff; border: 1px solid #e3e9f3; border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 29, 58, .18); padding: 8px; min-width: 250px; max-height: 320px; overflow: auto; font-size: 13px; }
+.ll1 .dl .dd { left: auto; right: 0; display: flex; flex-direction: column; gap: 6px; }
+.ll1 .dd label { display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px; cursor: pointer; }
+.ll1 .dd .h { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #5b6884; padding: 6px 8px 2px; }
+.ll1 .dd button { border: 0; background: none; text-align: left; padding: 8px; font: inherit; font-weight: 700; cursor: pointer; }
+.ll1 .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.ll1 .pcard { height: 370px; overflow: auto; background: #fff; border: 1px solid #e3e9f3; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; font-size: 13px; }
+.ll1 .pcard > * { flex: none; }
+.ll1 .pcard:hover { box-shadow: 0 14px 34px rgba(11, 79, 191, .18); }
+.ll1 .pcard .top { display: flex; gap: 10px; align-items: center; }
+.ll1 .pcard .who { flex: 1; min-width: 0; }
+.ll1 .pcard .st { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.ll1 .av { width: 38px; height: 38px; border-radius: 12px; background: #dbeafe; color: #1d4ed8; display: flex; align-items: center; justify-content: center; font-weight: 900; flex: none; }
+.ll1 .steps { display: grid; gap: 4px; }
+.ll1 .steps div { font-size: 10px; font-weight: 700; color: #5b6884; text-align: center; }
+.ll1 .steps i { display: block; height: 6px; border-radius: 99px; margin-bottom: 3px; background: #dbe3ef; }
+.ll1 .steps i.st-done { background: #16a34a; }
+.ll1 .steps i.st-current, .ll1 .steps i.st-waiting { background: #f59e0b; }
+.ll1 .steps i.st-problem, .ll1 .steps i.st-blocked { background: #dc2626; }
+.ll1 .stc { min-width: 220px; }
+.ll1 .now { border-radius: 10px; padding: 7px 10px; font-weight: 700; line-height: 1.35; }
+.ll1 .lc { font-size: 12px; color: #5b6884; line-height: 1.5; }
+.ll1 .lc b { color: #0f1d3a; }
+.ll1 .ft { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid #f0f3f9; padding-top: 8px; margin-top: auto; }
+.ll1 .pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12.5px; }
+@media (max-width: 1000px) { .ll1 .tiles, .ll1 .tiles.two { grid-template-columns: minmax(0, 1fr); } }
+/* 28 Dec deploy fix: the tiles are <section class="c tile">, and the app-wide icon rule `.tile` (design.css: 34×34px, centred)
+   squeezed every tile to a 34px strip that spilled over the title and tables. Undo it inside these lists only. */
+.ll1 .c.tile { width: auto; height: auto; flex-shrink: 1; align-items: stretch; justify-content: flex-start; }
+/* `.wrap` is also the app-wide page wrapper (components.css: padding, column, gap 18px); keep the wrapping pill a pill. */
+.ll1 .p.wrap { flex-direction: row; gap: 0; }
+/* Card foot at 1366: the name wraps, so More, Add vacancy and Open stay on one line. */
+.ll1 .pcard .ft > .s { flex: 1 1 0; min-width: 44px; }
+.ll1 .pcard .ft .row-btns { justify-content: flex-end; }
+.ll1 .pcard .ft .row-btns .b, .ll1 .pcard .ft .row-btns button { padding-inline: 9px; }
+/* The trade tables (29 Dec): the name is a button, and the last column keeps a readable width so rows stay short on a phone. */
+.ll1 .tn { border: 0; background: none; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; font: inherit; font-weight: 700; color: #0b4fbf; text-align: left; cursor: pointer; }
+.ll1 .tn[aria-pressed='true'] { background: #dbeafe; outline: 0; }
+.ll1 .trades td:last-child { min-width: 260px; }
+.ll1 .c, .vx-filter { scroll-margin-top: 72px; }

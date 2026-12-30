@@ -14,6 +14,8 @@ afterEach(() => {
 });
 
 afterEach(() => clearShownCodes());
+// Imported when it runs: a static import here would load the real API client before a test's mock of it.
+afterEach(async () => (await import('../phone/callResult')).forgetCallResults());
 // Sends are remembered per person for the page's life (owner, 20 Dec 2026); each test starts fresh.
 afterEach(() => forgetSentLinks());
 

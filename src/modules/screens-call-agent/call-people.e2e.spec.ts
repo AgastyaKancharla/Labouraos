@@ -34,7 +34,14 @@ describe('Call agent console lists (23 Nov): the row state for the call agent', 
     const ready = businessRowState({ kind: 'ready_show_candidates', vacancyId: 'v1' }, { canAct: true, shifts: 1, freshVacancy: true });
     expect(callAgentBusinessRow(ready, { canSendAgreement: true })).toMatchObject({ status: 'ready', action: null, vacancyId: null, group: 'active' });
     const visit = businessRowState({ kind: 'candidates_hidden', reason: 'not_verified' }, { canAct: true, shifts: 1, freshVacancy: true });
-    expect(callAgentBusinessRow(visit, { canSendAgreement: true })).toMatchObject({ status: 'not_verified', action: null, group: 'active' });
+    // Owner, 27 Dec 2026 (no business check gate): a signed business is never hidden for want of a check, so only a
+    // turned-down or possibly banned one reaches this row, and nothing says it waits for a visit.
+    expect(callAgentBusinessRow(visit, { canSendAgreement: true })).toMatchObject({ status: 'not_shown', action: null, group: 'active' });
+    // With the business check on, the earlier words.
+    process.env.BUSINESS_CHECK_REQUIRED = 'on';
+    const checked = businessRowState({ kind: 'candidates_hidden', reason: 'not_verified' }, { canAct: true, shifts: 1, freshVacancy: true });
+    delete process.env.BUSINESS_CHECK_REQUIRED;
+    expect(callAgentBusinessRow(checked, { canSendAgreement: true })).toMatchObject({ status: 'not_verified', action: null, group: 'active' });
     // No shifts: Add vacancy (the form adds the shift).
     const noShifts = businessRowState({ kind: 'add_vacancy' }, { canAct: true, shifts: 0, freshVacancy: false });
     expect(callAgentBusinessRow(noShifts, { canSendAgreement: false })).toMatchObject({ status: 'no_shifts', action: 'add_vacancy', group: 'needs_action' });

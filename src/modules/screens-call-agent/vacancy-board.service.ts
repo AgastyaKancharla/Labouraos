@@ -144,6 +144,8 @@ export class VacancyBoardService {
               verificationStatus: true,
               inPersonOnboardedAt: true,
               fieldVerifiedAt: true,
+              autoCheckReasons: true,
+              appCheckStatus: true,
               pausedAt: true,
               suspendedAt: true,
               suspendedUntil: true,

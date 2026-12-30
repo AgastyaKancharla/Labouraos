@@ -4,11 +4,15 @@
  * the API masks them, and maskMobile() is the display form.
  */
 
-/** Keeps digits only and drops a pasted +91 / 0 prefix; never more than 10 digits. */
+/**
+ * Keeps digits only and drops a +91 / 91 / 0 / 0091 prefix, however it is spaced or dashed; never more than 10 digits.
+ * Ten digits that happen to start with 91 are a number, not a prefix (28 Dec 2026).
+ */
 export function cleanMobileInput(input: string): string {
   let digits = input.replace(/\D/g, '');
+  if (digits.length > 10) digits = digits.replace(/^0+/, '');
   if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
-  if (digits.length > 10 && digits.startsWith('0')) digits = digits.slice(1);
+  if (digits.length > 10) digits = digits.replace(/^0+/, '');
   return digits.slice(0, 10);
 }
 

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { DayBars } from '../../../components/charts/DayBars';
 import { GraphPanel, GraphStrip, useGraphStripState } from '../../../components/charts/GraphStrip';
-import { StackedBars } from '../../../components/charts/StackedBars';
+import { ScrollBars } from '../../../components/charts/ScrollBars';
 import { api as client } from '../../../lib/api/client';
 import { formatINRCompact } from '../../../lib/format/money';
 import { sectionQuery, type RecordSection } from '../_kit/assign';
@@ -25,6 +25,8 @@ export interface JobSeekerGraphsAnswer {
   daily: Array<{ day: string; registered: number; paidPeople: number; paymentsCount: number; receivedPaise?: number }>;
   byTrade: Array<{ trade: string; listed: boolean; people: number; notPaid: number; paid: number; placed: number; ended: number }>;
   otherTrades: { trades: number; people: number; notPaid: number; paid: number; placed: number; ended: number } | null;
+  /** Every trade by name, biggest first (27 Dec 2026). A server that does not send it still gets the top 8 and "Other trades". */
+  allTrades?: Array<{ trade: string; listed: boolean; people: number; notPaid: number; paid: number; placed: number; ended: number }>;
   /** The "No trade set" bar, split like the others (an addition by the server; null or absent when nobody is without a trade). */
   noTradeBar?: { people: number; notPaid: number; paid: number; placed: number; ended: number } | null;
   paymentKinds: Array<{ kind: 'first_part' | 'full' | 'balance' | 'again'; paymentsCount: number; receivedPaise?: number }>;
@@ -38,10 +40,10 @@ const KIND_LABEL: Record<JobSeekerGraphsAnswer['paymentKinds'][number]['kind'], 
 };
 
 const STAGES = [
-  { name: 'Not paid yet', tone: 'light' },
-  { name: 'Paid, looking', tone: 'royal' },
-  { name: 'Placed', tone: 'green' },
-  { name: 'Ended', tone: 'grey' },
+  { name: 'Registered, not paid', tone: 'light', meaning: 'Registered, and the first payment has not been received.' },
+  { name: 'Paid, not placed yet', tone: 'royal', meaning: 'Paid the first part, and not placed in a job yet.' },
+  { name: 'Placed', tone: 'green', meaning: 'Has been placed in a job.' },
+  { name: 'Ended', tone: 'grey', meaning: 'Switched off, closed or refunded.' },
 ] as const;
 
 type Days = 14 | 30;
@@ -111,13 +113,14 @@ export function JobSeekerGraphs(props: { api: string; ceo: boolean; sections: bo
 
   const tradeRows = (() => {
     if (!data) return [];
-    const rows: { name: string; parts: number[]; right?: string; onClick?: () => void }[] = data.byTrade.map((t) => ({
+    // Every trade by name; an older server that sends only the top 8 still gets its "Other trades" row.
+    const rows: { name: string; parts: number[]; right?: string; onClick?: () => void }[] = (data.allTrades ?? data.byTrade).map((t) => ({
       name: t.trade,
       parts: parts(t),
       // A listed trade is a button: it sets the list's Trade filter. Anything else (not on the trade list) is plain.
       ...(t.listed ? { onClick: () => onPickTrade(t.trade) } : {}),
     }));
-    if (data.otherTrades && data.otherTrades.people > 0) rows.push({ name: 'Other trades', parts: parts(data.otherTrades) });
+    if (!data.allTrades && data.otherTrades && data.otherTrades.people > 0) rows.push({ name: 'Other trades', parts: parts(data.otherTrades) });
     if (data.noTradeBar && data.noTradeBar.people > 0) rows.push({ name: 'No trade set', parts: parts(data.noTradeBar) });
     return rows;
   })();
@@ -140,8 +143,8 @@ export function JobSeekerGraphs(props: { api: string; ceo: boolean; sections: bo
         <DayBars
           days={data?.daily.map((d) => d.day) ?? []}
           series={[
-            { name: 'Registered', values: data?.daily.map((d) => d.registered) ?? [], tone: 'light' },
-            { name: 'Paid that day', values: data?.daily.map((d) => d.paidPeople) ?? [], tone: 'royal' },
+            { name: 'Registered', values: data?.daily.map((d) => d.registered) ?? [], tone: 'light', meaning: 'Job seekers whose record was saved that day.' },
+            { name: 'Paid that day', values: data?.daily.map((d) => d.paidPeople) ?? [], tone: 'royal', meaning: 'People whose first payment was received that day.' },
           ]}
           label="New job seekers per day"
           empty={`Nobody registered in the last ${days} days.`}
@@ -149,11 +152,14 @@ export function JobSeekerGraphs(props: { api: string; ceo: boolean; sections: bo
       </GraphPanel>
 
       <GraphPanel title="Job seekers by trade" aside="right now">
-        <StackedBars
+        <ScrollBars
           rows={tradeRows}
           parts={STAGES}
           label="Job seekers by trade"
           empty="No job seekers yet."
+          noun="trades"
+          totalName="People"
+          totalMeaning="Job seekers who have this trade. A person with two trades is counted in each."
         />
         {data && (
           <p className="gp-aside" style={{ margin: '6px 0 0' }}>
@@ -177,8 +183,8 @@ export function JobSeekerGraphs(props: { api: string; ceo: boolean; sections: bo
           days={data?.daily.map((d) => d.day) ?? []}
           series={[
             rupeeMode
-              ? { name: 'Received (before refunds)', values: data?.daily.map((d) => d.receivedPaise ?? 0) ?? [], tone: 'orange' }
-              : { name: 'Payments', values: data?.daily.map((d) => d.paymentsCount) ?? [], tone: 'orange' },
+              ? { name: 'Received (before refunds)', values: data?.daily.map((d) => d.receivedPaise ?? 0) ?? [], tone: 'orange', meaning: 'Money received from job seekers that day, by the day it reached the bank, before refunds.' }
+              : { name: 'Payments', values: data?.daily.map((d) => d.paymentsCount) ?? [], tone: 'orange', meaning: 'Payments received from job seekers that day, by the day the money reached the bank.' },
           ]}
           format={rupeeMode ? formatINRCompact : undefined}
           height={90}

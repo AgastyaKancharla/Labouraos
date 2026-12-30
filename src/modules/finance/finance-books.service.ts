@@ -11,16 +11,19 @@ import { bypassInvoicePath } from '../bypass-charge/bypass-invoice-link';
 import { invoicedOnPlacement, owedOnPlacement, placementInvoiceAmounts } from '../placement/placement-invoice';
 import { receiptToken } from '../payment/receipt-link';
 import { paymentInvoicePath } from '../payment/payment-invoice-link';
+import { describeMissingDays, missingDaysOverall } from '../payment/bank-statement-checks';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { assertUtrUnused, isUniqueViolation, utrUsed } from '../../common/money/utr-registry';
 import { FIRST_HIRE_OUTSIDE_CONFIRMED_BY } from '../first-hire/first-hire.rules';
+import { PaymentService } from '../payment/payment.service';
+import { PricingService } from '../pricing/pricing.service';
+import { PAID_OUTSIDE_LINK_DAYS, probablyCounted } from '../ceo-portal/bank-not-linked';
+import { CLOSE_CALL_POINTS, LinkKind, suggestForCredit } from './credit-suggest';
 import { MONEY_IN_NEEDS_YOU, MoneyInStatus, bankDay, istDay, istDayBounds, matchHints, matchedByReference, moneyInStatus, parsePaise } from './finance-rules';
 
 const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout'];
 const MAX_BANK_DAYS = 62;
-/** A statement credit is offered for a ₹499 recorded outside the app within this many days either side. */
-const PAID_OUTSIDE_LINK_DAYS = 45;
 
 interface FlagInfo {
   reason: string | null;
@@ -62,11 +65,13 @@ export class FinanceBooksService {
     private readonly audit: AuditService,
     @Optional() private readonly locks?: MonthLockService,
     @Optional() private readonly flags?: ReviewFlagService,
+    @Optional() private readonly pricing?: PricingService,
+    @Optional() private readonly payments?: PaymentService,
   ) {}
 
   // ------------------------------------------------------------ money in
 
-  async moneyIn(range: DateRange, filters: { status?: string; type?: string; search?: string }, now = new Date()) {
+  async moneyIn(range: DateRange, filters: { status?: string; type?: string; search?: string; /** 'statement': only the bank lines of the period (the tile "Lines in the statement"). */ lines?: string }, now = new Date()) {
     const creditWhere: Prisma.BankCreditWhereInput = {
       AND: [
         { OR: [{ receivedAt: { gte: range.from, lte: range.to } }, { status: 'unmatched' }] },
@@ -155,6 +160,7 @@ export class FinanceBooksService {
             who: p.jobSeeker ? { code: p.jobSeeker.code, name: p.jobSeeker.name } : (p.business ?? p.placement?.business) ? { code: (p.business ?? p.placement?.business)!.code, name: (p.business ?? p.placement?.business)!.name } : null,
           }
         : null;
+    const counted = await probablyCounted(this.prisma);
     const creditRows = credits.map((c) => {
       const flag = flagMap.get(c.id) ?? null;
       const pay = c.matchedPayment ?? (flag?.paymentId ? expectedById.get(flag.paymentId) : undefined) ?? null;
@@ -172,8 +178,10 @@ export class FinanceBooksService {
         kind: 'bank_credit' as const,
         at: c.receivedAt.toISOString(),
         utr: c.bankUtr,
+        probablyCounted: counted.get(c.id) ?? null,
         payerName: c.payerName,
         payerVpaMasked: c.payerVpaMasked,
+        paidViaApp: c.paidViaApp,
         remark: c.remark,
         source: c.source,
         for: forOf(pay),
@@ -209,8 +217,10 @@ export class FinanceBooksService {
       kind: 'card' as const,
       at: (p.confirmedAt ?? p.createdAt).toISOString(),
       utr: p.gatewayReference,
+      probablyCounted: null,
       payerName: null,
       payerVpaMasked: null,
+      paidViaApp: null,
       remark: null,
       source: 'gateway',
       for: forOf(p),
@@ -228,7 +238,13 @@ export class FinanceBooksService {
     }));
     const all = [...creditRows, ...cardRows].sort((a, b) => b.at.localeCompare(a.at));
     const inRange = all.filter((r) => r.at >= range.from.toISOString() && r.at <= range.to.toISOString());
+    const fromIso = range.from.toISOString();
+    const toIso = range.to.toISOString();
+    const isStatementLine = (r: { kind: string; at: string }) => r.kind === 'bank_credit' && r.at >= fromIso && r.at <= toIso;
+    // 28 Dec 2026 (B08): the money-out lines of the same period that statement uploads kept (a count only; they are not money in).
+    const moneyOut = this.prisma.bankDebit ? await this.prisma.bankDebit.aggregate({ where: { paidAt: { gte: range.from, lte: range.to } }, _count: { _all: true }, _sum: { amountPaise: true } }) : null;
     const rows = all.filter((r) => {
+      if (filters.lines === 'statement' && !isStatementLine(r)) return false;
       if (filters.type === 'placement_fee' && r.for?.type !== 'placement_fee') return false;
       if (filters.type === 'bypass_charge' && r.for?.type !== 'bypass_charge') return false;
       // S7 (5 Dec 2026): the business's ₹499 first hire and a guarantee added later.
@@ -254,8 +270,50 @@ export class FinanceBooksService {
         setAsideCount: inRange.filter((r) => r.status === 'ignored').length,
         matchedAutoCount: inRange.filter((r) => r.status === 'matched_auto').length,
         needYouCount: all.filter((r) => MONEY_IN_NEEDS_YOU.includes(r.status)).length,
+        // 28 Dec 2026 (B08): every bank line of the period, whatever happened to it (matched, waiting, set aside, returned), and
+        // the same rows come back with `lines=statement`: the tile and its list are one count. Money out is kept beside it.
+        statementLinesCount: inRange.filter((r) => isStatementLine(r)).length,
+        statementMoneyOutCount: moneyOut?._count._all ?? 0,
+        statementMoneyOutPaise: moneyOut?._sum.amountPaise ?? 0,
         tdsThisMonthPaise: sumPaise(tdsMonth.map((t) => t.amountPaise)),
       },
+    };
+  }
+
+  /**
+   * 28 Dec 2026 (B08): the bank statements uploaded so far, newest first: the days each covers, its own opening and closing balance,
+   * whether opening + in - out = closing held, what the matching did, and the days no statement covers yet (shown on Bank).
+   */
+  async statementUploads() {
+    const uploads = await this.prisma.bankStatementUpload.findMany({ orderBy: { createdAt: 'desc' }, take: 30 });
+    const everyRange = await this.prisma.bankStatementUpload.findMany({ select: { fromDay: true, toDay: true } });
+    const staff = uploads.length ? await this.prisma.staff.findMany({ where: { id: { in: [...new Set(uploads.map((u) => u.uploadedByStaffId))] } }, select: { id: true, name: true } }) : [];
+    const names = new Map(staff.map((m) => [m.id, m.name]));
+    const missing = missingDaysOverall(everyRange);
+    return {
+      uploads: uploads.map((u) => ({
+        id: u.id,
+        at: u.createdAt.toISOString(),
+        by: names.get(u.uploadedByStaffId) ?? null,
+        fileKind: u.fileKind,
+        fromDay: u.fromDay,
+        toDay: u.toDay,
+        openingPaise: u.openingPaise,
+        closingPaise: u.closingPaise,
+        creditsPaise: u.creditsPaise,
+        debitsPaise: u.debitsPaise,
+        balanceStatus: u.balanceStatus,
+        balanceDifferencePaise: u.balanceDifferencePaise,
+        lineCount: u.lineCount,
+        newCredits: u.newCredits,
+        newDebits: u.newDebits,
+        alreadyInBooks: u.alreadyInBooks,
+        linkedByThemselves: u.linkedByThemselves,
+        stillWaiting: u.stillWaiting,
+        unreadable: u.unreadable,
+      })),
+      missingDays: missing,
+      missingDaysWords: missing.length ? describeMissingDays(missing) : null,
     };
   }
 
@@ -348,7 +406,10 @@ export class FinanceBooksService {
           include: { business: { select: { id: true, code: true, name: true } } },
         })
       : [];
+    // 28 Dec 2026: the three most likely people, with why. Suggestions only; CEO or Finance presses "Link to".
+    const suggestions = credit.status === 'unmatched' && this.pricing ? (await suggestForCredit(this.prisma, credit, await this.pricing.current())).slice(0, 3) : [];
     return {
+      suggestions,
       credit: {
         id: credit.id,
         // P2-13: a voided credit shows the UTR as typed, not its internal VOID- placeholder.
@@ -430,6 +491,47 @@ export class FinanceBooksService {
     return this.prisma.bankCredit.findUniqueOrThrow({ where: { id: credit.id } });
   }
 
+  /**
+   * "Link to <name>" on Match a payment (owner, 28 Dec 2026): CEO or Finance says whose money a credit is. A waiting
+   * request is confirmed with it; when the amount is one of the person's other link amounts, that request is made first
+   * (PaymentService.linkCreditAsOtherAmount). A reason is needed when the amount differs from what was asked, when the
+   * person is not the clear first suggestion, or the first two are within 10 points. Never automatic.
+   */
+  async linkPerson(creditId: string, input: { jobSeekerId?: unknown; businessId?: unknown; kind?: unknown; reason?: unknown }, actorId: string, now = new Date()) {
+    await this.assertMoneyRole(actorId);
+    const jobSeekerId = typeof input.jobSeekerId === 'string' ? input.jobSeekerId.trim() : '';
+    const businessId = typeof input.businessId === 'string' ? input.businessId.trim() : '';
+    if (Boolean(jobSeekerId) === Boolean(businessId)) throw new BadRequestException('Choose one job seeker or one business');
+    const kinds: LinkKind[] = jobSeekerId ? ['first', 'full', 'balance'] : ['first_hire', 'open_request'];
+    const kind = input.kind as LinkKind;
+    if (!kinds.includes(kind)) throw new BadRequestException(`kind is one of: ${kinds.join(', ')}`);
+    const reason = typeof input.reason === 'string' && input.reason.trim() ? input.reason.trim().slice(0, 300) : null;
+    const credit = await this.prisma.bankCredit.findUnique({ where: { id: creditId } });
+    if (!credit) throw new NotFoundException(`Bank credit '${creditId}' not found`);
+    if (credit.status !== 'unmatched') throw new ConflictException(`This credit is ${credit.status}; only an unmatched credit is linked`);
+    if (!this.pricing || !this.payments) throw new BadRequestException('Linking is not available');
+    const ranked = await suggestForCredit(this.prisma, credit, await this.pricing.current());
+    const mine = ranked.find((s) => s.subjectId === (jobSeekerId || businessId) && s.kind === kind);
+    // Someone the rules did not suggest is linked only with a reason.
+    if ((mine?.needsReason ?? true) && !reason) {
+      throw new BadRequestException({
+        message: `Write why this is their money: the amount differs from what was asked, or another person is within ${CLOSE_CALL_POINTS} points.`,
+        reason: 'reason_needed',
+      });
+    }
+    if (kind === 'open_request') {
+      if (!mine?.paymentId) throw new ConflictException('That request is not waiting any more; reload');
+      await this.payments.confirmPaymentWithBankCredit(mine.paymentId, credit.id, actorId, undefined, now);
+      await this.audit.log({
+        actorId, action: 'bank_credit.linked_suggestion', entityType: 'BankCredit', entityCode: credit.bankUtr,
+        after: { paymentId: mine.paymentId, personCode: mine.code, amountPaise: credit.amountPaise, score: mine.score },
+        reason,
+      });
+      return { success: true, paymentId: mine.paymentId };
+    }
+    return this.payments.linkCreditAsOtherAmount(credit.id, jobSeekerId ? { jobSeekerId } : { businessId }, kind, actorId, reason, now);
+  }
+
   /** "Return the money": unclaimed money goes back to the same UPI ID, with the UTR recorded. */
   async returnCredit(creditId: string, input: { utr?: unknown; reason?: unknown }, actorId: string, now = new Date()) {
     const typed = typeof input.utr === 'string' ? input.utr.trim() : '';
@@ -494,13 +596,15 @@ export class FinanceBooksService {
       // Salaries paid from the company account (Phase 22 Part B).
       this.prisma.payrollLine.findMany({ where: { status: 'paid', paidAt: { gte: from, lte: to }, netPaise: { gt: 0 }, NOT: { paidFrom: 'cash' } }, select: { id: true, staffCode: true, name: true, netPaise: true, paidAt: true, utr: true, run: { select: { month: true } } } }),
     ]);
-    type Line = { id: string; at: string; direction: 'credit' | 'debit'; amountPaise: number; what: string; status: string; reference: string | null; source: string };
+    type Line = { id: string; at: string; direction: 'credit' | 'debit'; amountPaise: number; what: string; status: string; reference: string | null; source: string; probablyCounted?: { paymentId: string; paymentCode: string; businessCode: string | null } };
+    const counted = await probablyCounted(this.prisma);
     const lines: Line[] = [
       ...credits.map((c) => {
         const p = c.matchedPayment;
         const who = p ? (p.jobSeeker ? `${p.jobSeeker.code} · ${p.jobSeeker.name}` : (p.business?.name ?? p.placement?.business?.name ?? p.code)) : (c.payerName ?? 'Unknown payer');
         return {
           id: `bc-${c.id}`,
+          ...(counted.has(c.id) ? { probablyCounted: counted.get(c.id) } : {}),
           at: c.receivedAt.toISOString(),
           direction: 'credit' as const,
           amountPaise: c.amountPaise,

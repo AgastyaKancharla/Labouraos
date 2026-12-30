@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then Meta refuses it, and on the live setup (SMS off) that message does not reach the person.
 
-Templates: 57.
+Templates: 75.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -57,12 +57,30 @@ Templates: 57.
 | `rp_steps_left_id` | Utility | en | 3 |
 | `rp_steps_left_upi` | Utility | en | 4 |
 | `future_follow_up` | Utility | en | 2 |
+| `interview_in_person_js` | Utility | en | 8 |
+| `interview_phone_js` | Utility | en | 3 |
+| `interview_in_person_owner` | Utility | en | 6 |
+| `interview_phone_owner` | Utility | en | 4 |
+| `interview_reminder_js` | Utility | en | 3 |
+| `interview_reminder_owner` | Utility | en | 3 |
+| `backout_warning` | Utility | en | 3 |
+| `hit_recorded` | Utility | en | 4 |
+| `hit_final_warning` | Utility | en | 3 |
+| `account_forfeited` | Utility | en | 3 |
+| `js_pay_first` | Utility | en | 3 |
+| `js_pay_full` | Utility | en | 3 |
+| `js_pay_balance` | Utility | en | 3 |
+| `biz_pay_link` | Utility | en | 4 |
+| `js_consent_link` | Utility | en | 2 |
+| `payment_active` | Utility | en | 3 |
+| `agreement_signed_receipt` | Utility | en | 4 |
 | `details_saved_pay_next` | Utility | en | 5 |
 | `payment_received_id_left` | Utility | en | 4 |
 | `registration_successful` | Utility | en | 2 |
 | `guarantee_started` | Utility | en | 3 |
 | `id_check_failed_refund` | Utility | en | 4 |
 | `id_check_reminder` | Utility | en | 3 |
+| `js_days_started` | Utility | en | 3 |
 | `js_steps_left_details` | Utility | en | 4 |
 | `js_steps_left_pay` | Utility | en | 5 |
 
@@ -993,6 +1011,341 @@ Hi {{first_name}}, this is Laboura. You asked us to contact you in {{month}}. Re
 | `{{first_name}}` | Ravi |
 | `{{month}}` | February |
 
+## interview_in_person_js
+
+- **Name:** `interview_in_person_js`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Matches: in-person interview booked (job seeker)
+
+**Body**
+
+```text
+Hi {{first_name}}, your Laboura interview is booked. Job: {{job}} at {{shop_name}}, {{address}}. Map: {{map_link}} Time: {{interview_time}}. Owner: {{owner_name}}, phone {{owner_phone}}. Please reach 10 minutes early and keep this message. If you cannot come, call Laboura before the time.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{job}}` | Cook |
+| `{{shop_name}}` | Sri Ganesh Hotel |
+| `{{address}}` | 12, 15th Cross, JP Nagar |
+| `{{map_link}}` | https://maps.google.com/?q=12.9063,77.5857 |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
+| `{{owner_name}}` | Prakash |
+| `{{owner_phone}}` | 98765 43210 |
+
+## interview_phone_js
+
+- **Name:** `interview_phone_js`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Matches: phone interview booked (job seeker)
+
+**Body**
+
+```text
+Hi {{first_name}}, your Laboura phone interview for {{job}} is booked on {{interview_time}}. Laboura will call you and connect the owner. Please keep your phone free. If you cannot attend, call Laboura before the time.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{job}}` | Cook |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
+
+## interview_in_person_owner
+
+- **Name:** `interview_in_person_owner`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Matches: in-person interview booked (owner)
+
+**Body**
+
+```text
+Hello {{owner_name}}, Laboura has booked an interview for your {{job}} vacancy. Candidate: {{candidate_name}}, phone {{candidate_phone}}, coming on {{interview_time}}. Photo: {{photo_link}} Please tell Laboura the result on our call or in the Laboura app.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{owner_name}}` | Prakash |
+| `{{job}}` | Cook |
+| `{{candidate_name}}` | Ravi Kumar |
+| `{{candidate_phone}}` | 98765 43210 |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
+| `{{photo_link}}` | https://app.laboura.com/photo/k7m4q2px |
+
+## interview_phone_owner
+
+- **Name:** `interview_phone_owner`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Matches: phone interview booked (owner)
+
+**Body**
+
+```text
+Hello {{owner_name}}, Laboura has booked a phone interview with {{candidate_name}} for your {{job}} vacancy on {{interview_time}}. Laboura will call you and connect the candidate. Please tell us the result on the call or in the Laboura app.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{owner_name}}` | Prakash |
+| `{{candidate_name}}` | Ravi Kumar |
+| `{{job}}` | Cook |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
+
+## interview_reminder_js
+
+- **Name:** `interview_reminder_js`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Matches: interview reminder (job seeker)
+
+**Body**
+
+```text
+Reminder from Laboura: your {{job}} interview is on {{interview_time}}, {{place}}. Reply YES if you are coming, or call Laboura now if you cannot come.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{job}}` | Cook |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
+| `{{place}}` | by phone, Laboura will call you |
+
+## interview_reminder_owner
+
+- **Name:** `interview_reminder_owner`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Matches: interview reminder (owner)
+
+**Body**
+
+```text
+Reminder from Laboura: {{candidate_name}} has an interview with you for {{job}} on {{interview_time}}. Please tell Laboura if this time no longer works.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{candidate_name}}` | Ravi Kumar |
+| `{{job}}` | Cook |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
+
+## backout_warning
+
+- **Name:** `backout_warning`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Warning: told us they will not go (no hit)
+
+**Body**
+
+```text
+Laboura note for {{first_name}}: you told us you will not go to the {{job}} interview on {{interview_time}}. This time it is not a hit. Next time, backing out after saying yes will count as a hit.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{job}}` | Cook |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 AM |
+
+## hit_recorded
+
+- **Name:** `hit_recorded`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Hit notice (first hit)
+
+**Body**
+
+```text
+Laboura notice for {{first_name}}: a hit was added to your account on {{hit_date}}. Reason: {{reason}}. You now have {{hit_count}} of 3 hits. At 3 hits your account is forfeited and any fee paid is not refunded. If this is wrong, reply here or call Laboura within 7 days.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{hit_date}}` | 27 Dec 2026 |
+| `{{reason}}` | you did not come to the interview |
+| `{{hit_count}}` | 1 |
+
+## hit_final_warning
+
+- **Name:** `hit_final_warning`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Hit notice: final warning (second hit)
+
+**Body**
+
+```text
+Laboura final warning for {{first_name}}: a second hit was added on {{hit_date}}. Reason: {{reason}}. One more hit and your account is forfeited: no more job offers and any fee paid is not refunded. If this is wrong, reply here or call Laboura within 7 days.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{hit_date}}` | 27 Dec 2026 |
+| `{{reason}}` | you did not come to the interview |
+
+## account_forfeited
+
+- **Name:** `account_forfeited`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Hit notice: account forfeited (third hit)
+
+**Body**
+
+```text
+Laboura notice for {{first_name}}: a third hit was added on {{hit_date}}, reason {{reason}}, so your account is forfeited from today. You will not get job offers and any fee paid is not refunded. If this is wrong, reply here or call Laboura within 7 days.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{hit_date}}` | 27 Dec 2026 |
+| `{{reason}}` | you did not come to the interview |
+
+## js_pay_first
+
+- **Name:** `js_pay_first`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** First payment link
+
+**Body**
+
+```text
+Hi {{first_name}}, here is your own Laboura registration link with the first payment of Rs {{amount}}: {{link}} It is only for you and continues from the step you stopped at.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{amount}}` | 499.00 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_pay_full
+
+- **Name:** `js_pay_full`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Full registration fee link
+- **Notes:** Reworded on 28 Dec 2026: Meta wanted to class the first wording as Marketing.
+
+**Body**
+
+```text
+Hi {{first_name}}, your Laboura registration is waiting for the payment of Rs {{amount}}. Complete it here: {{link}} This link is only for you.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{amount}}` | 499.00 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_pay_balance
+
+- **Name:** `js_pay_balance`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Registration balance link
+
+**Body**
+
+```text
+Hi {{first_name}}, your job is final. Please pay the remaining Rs {{amount}} of your Laboura registration fee here: {{link}} This link is only for you.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{amount}}` | 499.00 |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## biz_pay_link
+
+- **Name:** `biz_pay_link`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Business payment link
+
+**Body**
+
+```text
+Laboura payment request for {{business_name}}: Rs {{amount}} for {{what_for}}. Pay safely by UPI here: {{link}} Pay only through this link.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{business_name}}` | Sri Ganesh Hotel |
+| `{{amount}}` | 499.00 |
+| `{{what_for}}` | your first hire |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_consent_link
+
+- **Name:** `js_consent_link`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Registration link with name (optional)
+
+**Body**
+
+```text
+Hi {{first_name}}, here is your own Laboura registration link: {{link}} It is only for you and continues from the step you stopped at.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## payment_active
+
+- **Name:** `payment_active`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: payment received, ID and receipt
+
+**Body**
+
+```text
+Hi {{first_name}}, Laboura received your payment and your registration {{code}} is active. Our team is now looking for work for you. Your receipt: {{link}} Our office is at FFK Tower, Jayanagar, Bengaluru. Reply here if you want to change any detail.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{code}}` | JS-00123 |
+| `{{link}}` | https://app.laboura.com/payments/receipt/k7m4q2px |
+
+## agreement_signed_receipt
+
+- **Name:** `agreement_signed_receipt`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Business: agreement signed, what happens next
+
+**Body**
+
+```text
+Hi {{first_name}}, thank you. The Laboura agreement for {{business_name}} ({{code}}) is signed on {{date}}. Next, our team looks for people who fit your vacancy and calls you before any interview. If you did not sign this, reply NO and we will call you.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{business_name}}` | Sri Ganesh Hotel |
+| `{{code}}` | BZ-00042 |
+| `{{date}}` | 29 Dec 2026, 11:30 AM |
+
 ## details_saved_pay_next
 
 - **Name:** `details_saved_pay_next`
@@ -1109,6 +1462,25 @@ Hi {{first_name}}, your Laboura payment is received, but your ID check is not do
 | `{{first_name}}` | Ravi |
 | `{{days}}` | 30 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## js_days_started
+
+- **Name:** `js_days_started`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: paid, your 30 days have started (no ID check)
+
+**Body**
+
+```text
+Hi {{first_name}}, thank you, your payment is received. Your {{days}} days have started and end on {{end_date}}. Our team is looking for a job for you and will call you when one fits. If you have a doubt, reply to this message.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{days}}` | 30 |
+| `{{end_date}}` | 25 Jan 2027 |
 
 ## js_steps_left_details
 

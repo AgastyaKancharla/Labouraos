@@ -1,12 +1,14 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import type { PhoneApi } from '../../../phone/PhoneProvider';
+import { followCallResult } from '../../../phone/callResult';
 import { outcomeGateStore } from '../../../phone/outcomeOwed';
 import { EndedCallNotice } from '../../../phone/QuickActions';
 import { outcomeOptionsFixture } from '../../shared/ContactOutcome/fixtures';
 import { NOW } from './fixtures';
+import { callQuestions, cooks } from '../../shared/matchmaker-desk/fixtures';
 
 const phoneNow: { value: Partial<PhoneApi> } = { value: {} };
 vi.mock('../../../phone/PhoneProvider', async (orig) => {
@@ -148,5 +150,58 @@ describe('Outcome gate (owner, 21 Dec 2026)', () => {
     outcomeGateStore.setOwed(true);
     renderScreen(<EndedCallNotice ended={ended} time="1:00" onDismiss={() => undefined} />, { now: NOW });
     expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('Outcome gate for a match call (owner, 28 Dec 2026)', () => {
+  it('asks the same job questions as the call page, and saves them once', async () => {
+    const api = routes({
+      'GET /call-work/calls/c1': { id: 'c1', subjectType: 'job_seeker', subjectId: 'js79', direction: 'outbound', purpose: 'match_call', relatedType: 'vacancy-match', final: true, agentOutcome: null },
+      'GET /matchmaking/call-questions/c1': callQuestions,
+      'GET /matches/desk/by-work/cook/people': cooks,
+      'POST /matchmaking/seeker-answers': () => {
+        owed = null;
+        return { ok: true };
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<p>Some page</p>, opts);
+    const cart = await screen.findByRole('group', { name: 'The Food Cart · Cook' });
+    await userEvent.click(within(cart).getByLabelText('Yes'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByTestId('outcome-gate')).not.toBeInTheDocument());
+    expect(api.calls('POST /matchmaking/seeker-answers')).toHaveLength(1);
+    expect(api.calls('POST /calls/c1/outcome')).toHaveLength(0);
+  });
+});
+
+describe('The box opens where the agent is (owner, 28 Dec 2026)', () => {
+  const answered = { id: 'c1', subjectType: 'job_seeker', subjectId: 'js1', direction: 'outbound', purpose: 'general', relatedType: null, final: true, answered: true, agentOutcome: null };
+  const endedPhone = () => {
+    phoneNow.value = { ...phoneNow.value, endedCall: { callRecordId: 'c1', direction: 'outbound', subject: null, endedAt: Date.now(), seconds: 30, callbackTaskId: null }, actions: { dismissEnded: vi.fn() } as unknown as PhoneApi['actions'] };
+  };
+
+  it('switch off: an answered call still opens the box on the page, and it can be closed', async () => {
+    endedPhone();
+    routes({ 'GET /call-work/calls/c1': answered }, false);
+    signInAs('call_agent');
+    followCallResult('c1');
+    renderScreen(<p>Some page</p>, opts);
+    expect(await screen.findByTestId('outcome-gate')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('outcome-gate')).not.toBeInTheDocument();
+    expect(screen.getByText('Some page')).toBeInTheDocument();
+  });
+
+  it('asked for from the phone bar or a 409: the box opens, saves and stays on the page', async () => {
+    const api = routes({ 'GET /call-work/calls/c1': answered }, false);
+    signInAs('call_agent');
+    renderScreen(<p>Some page</p>, opts);
+    act(() => outcomeGateStore.openBox('c1'));
+    await userEvent.click(await screen.findByLabelText('Question answered'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByTestId('outcome-gate')).not.toBeInTheDocument());
+    expect(api.calls('POST /calls/c1/outcome')).toHaveLength(1);
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
   });
 });

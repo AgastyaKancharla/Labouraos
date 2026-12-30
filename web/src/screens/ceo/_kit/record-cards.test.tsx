@@ -3,8 +3,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from '../JobSeekers';
-import BusinessesList from '../C-Businesses';
+import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
+import BusinessesList from '../C-Businesses/LegacyBusinesses';
 import VacanciesList from '../C-Vacancies';
 
 /** Owner, 20 Dec 2026: Businesses, Job seekers and Vacancies open as cards with a details panel; Table is one click away. */
@@ -82,20 +82,20 @@ describe('Record cards (owner, 20 Dec 2026)', () => {
     expect(within(await screen.findByTestId('record-panel')).getByRole('link', { name: 'Open full page →' })).toHaveAttribute('href', '/ceo/person/js1');
   });
 
-  it('Vacancies: the card shows the funnel (in trade → shown → interviews → filled)', async () => {
+  it('Vacancies (Manager register; the CEO has a new page): the card shows the funnel (in trade → shown → meetings → filled)', async () => {
     const row = {
       id: 'v1', code: 'VC-00087', trade: 'Cook', role: 'Cook', headcount: 2, filled: 1, business: { id: 'b1', name: 'Sri Sai Tea Stall', locality: 'JP Nagar' }, area: 'JP Nagar',
       salaryMinPaise: 1400000, salaryMaxPaise: 1600000, belowLegalMinimum: false, replacement: false, openDays: 17, matches: 14, shown: 4, interviews: 2, status: 'open',
     };
     mockApi({
       ...common,
-      'GET /ceo/vacancies': { rows: [row], total: 1, page: 1, pageSize: 25, summary: {}, whyOpen: { shortTrades: [], slowOwners: [], slowOwnerCount: 0 }, timeToFillByTrade: [], facets: { trades: [], areas: [] } },
+      'GET /manager/vacancies': { rows: [row], total: 1, page: 1, pageSize: 25, summary: {}, whyOpen: { shortTrades: [], slowOwners: [], slowOwnerCount: 0 }, timeToFillByTrade: [], facets: { trades: [], areas: [] } },
     });
-    signInAs('ceo');
-    renderScreen(<VacanciesList />, { portal: 'ceo', path: '/ceo/vacancies', now: NOW });
+    signInAs('manager');
+    renderScreen(<VacanciesList />, { portal: 'manager', path: '/manager/vacancies', now: NOW });
     const [card] = await screen.findAllByTestId('record-card');
     expect(card).toHaveTextContent('Cook × 2');
-    expect(card).toHaveTextContent('In trade 14 → Shown 4 → Interviews 2 → Filled 1 of 2');
+    expect(card).toHaveTextContent('In trade 14 → Shown 4 → Meetings 2 → Filled 1 of 2');
     expect(card).toHaveTextContent('Open · 17 days (over 15)');
   });
 });

@@ -209,6 +209,7 @@ Render now asks for every setting that has no value in the file. Fill them in no
 | `TELECMI_WEBHOOK_KEY` | A new random password of 40 letters and numbers | Same |
 | `TOLL_FREE_NUMBER` | Laboura's TeleCMI number | Same |
 | `GOOGLE_PLACES_API_KEY` | Optional: address search through Google | Yes (OpenStreetMap is used) |
+| `GOOGLE_TILES_DAILY_CAP` | Optional: Google map pictures a day in the app | Yes (3000) |
 | `EXPO_ACCESS_TOKEN` | Only if "enhanced push security" is on in the Expo account | Yes |
 
 > [!IMPORTANT]

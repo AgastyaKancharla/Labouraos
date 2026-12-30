@@ -1,22 +1,24 @@
 import { ContactLines } from './ContactLines';
 import type { LastContact } from '../../../lib/lastContact';
 import { useState } from 'react';
-import { CopyLinkButton } from '../_lib/CopyLinkButton';
+import { JobSeekerPayLinks } from '../../shared/PayLinks/JobSeekerPayLinks';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState } from '../../../components/ErrorState';
-import { SendLinkButtons } from '../../../components/SendLinkButtons';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { api } from '../../../lib/api/client';
-import { formatINR } from '../../../lib/format/money';
 import { formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { useCallActions } from '../_lib/useCallActions';
 import { BookInterviewBox } from '../../shared/BookInterviewBox';
 import { DisabledBook, PayGate, UnpaidChip, payBlocked } from '../../shared/payGate';
-import { useNumberChoice } from '../../shared/NumberPicker';
-import { BusinessPaymentBlock, type BusinessPayment } from './BusinessPayment';
-import { cleanFit, FitLine, Grouped, NobodyYet, type Fit, type MatchGroup } from './fitBits';
+import { BusinessPaymentBlock } from './BusinessPayment';
+import { PersonContactButtons, PersonWorkLines } from '../../shared/VacancyWorkCard/PersonWork';
+import { WorkHeader } from '../../shared/VacancyWorkCard/WorkHeader';
+import type { WorkMark, WorkTries, WorkVacancy } from '../../shared/VacancyWorkCard/types';
+import { CLOSERS } from '../../shared/VacancyWorkCard/VacancyWorkCard';
+import { useAuth } from '../../../auth/AuthProvider';
+import { cleanFit, FitLine, Grouped, NobodyYet, type Distance, type Fit, type MatchGroup } from './fitBits';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Today's matches (owner, 20 Dec 2026): for every Ready job in the viewer's scope, the people who fit it, paid or not,
@@ -41,30 +43,22 @@ export interface TodayPerson {
   salaryPeriod: string | null;
   readiness: Readiness;
   fit: Fit;
+  /** Owner, 26 Dec 2026: the distance in words; older servers leave it out. */
+  distance?: Distance;
   group?: MatchGroup;
   paid: boolean;
   /** Switch pay_before_interview: null while it is off. */
   payGate?: PayGate | null;
   idVerified?: boolean;
   bookable: boolean;
+  /** Owner, 26 Dec 2026 (vacancy work card): languages, the shift he wants, interviews he already has, our tries, and live results. */
+  languages?: string[];
+  shiftPreference?: string | null;
+  liveInterviews?: number;
+  tries?: WorkTries | null;
+  marks?: WorkMark[];
 }
-export interface TodayJob {
-  id: string;
-  code: string;
-  trade: string;
-  roleTitle: string | null;
-  business: { id: string; code: string; name: string };
-  area: string | null;
-  pincode: string | null;
-  salaryMinPaise: number | null;
-  salaryMaxPaise: number | null;
-  salaryPeriod: string | null;
-  shift: string | null;
-  openings: number;
-  /** Ready only because the shop paid: its field visit is not done yet (owner, 21 Dec 2026). */
-  notFieldChecked?: boolean;
-  /** Owner, 23 Dec 2026: did the business pay, and each of its vacancies; older servers leave it out. */
-  businessPayment?: BusinessPayment | null;
+export interface TodayJob extends WorkVacancy {
   people: TodayPerson[];
   total: number;
   bookableCount: number;
@@ -80,12 +74,6 @@ export interface TodayAnswer {
   total: number;
   rows: TodayJob[];
   noneFit: Array<{ id: string; code: string; trade: string; roleTitle: string | null; business: { id: string; code: string; name: string }; area: string | null; why?: string[] }>;
-}
-
-function money(min: number | null, max: number | null, period: string | null) {
-  if (min === null) return '—';
-  const per = period === 'daily' ? 'a day' : 'a month';
-  return max !== null && max !== min ? `${formatINR(min)}–${formatINR(max)} ${per}` : `${formatINR(min)} ${per}`;
 }
 
 export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; trade?: string; area?: string }) {
@@ -113,11 +101,11 @@ export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; t
         <span className="mt-today__tools">
           <label className="mt-check">
             Show
-            <select aria-label="People per job" value={perJob} onChange={(e) => setPerJob(Number(e.target.value))}>
+            <SearchSelect aria-label="People per job" value={perJob} onChange={(e) => setPerJob(Number(e.target.value))}>
               {[3, 5, 10].map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
-            </select>
+            </SearchSelect>
             per job
           </label>
           <button type="button" className="btn bs" onClick={() => void q.refetch()} disabled={q.isFetching} aria-label="Refresh Today's matches">⟳</button>
@@ -152,18 +140,15 @@ export function TodaysMatches({ portalKey, trade, area }: { portalKey: string; t
 
 function TodayJobCard({ job, callAgent, onMore }: { job: TodayJob; callAgent: boolean; onMore: () => void }) {
   const to = useScreenPath();
+  const role = useAuth().session?.staff.role;
   const jobLink = callAgent ? to('PP-Business', { id: job.business.code }) : to('C-Vacancy', { id: job.code });
   return (
     <article className="mt-job" aria-label={`${job.roleTitle || job.trade} at ${job.business.name}`}>
       <BusinessPaymentBlock pay={job.businessPayment} currentId={job.id} />
-      <header className="mt-job__head">
-        <span>
-          <b>{job.roleTitle || job.trade}{job.openings > 1 ? ` × ${job.openings}` : ''}</b> · {job.business.name}
-          <span className="sub"> · 📍 {[job.area, job.pincode].filter(Boolean).join(' · ') || 'Area not set'} · {money(job.salaryMinPaise, job.salaryMaxPaise, job.salaryPeriod)}{job.shift ? ` · ${job.shift}` : ''} · {job.code}</span>
-        </span>
-        {job.notFieldChecked && <span className="mt-pill mt-warn">Not field-checked yet</span>}
+      <div className="mt-job__head">
+        <WorkHeader v={job} callAgent={callAgent} canClose={Boolean(role && CLOSERS.includes(role))} showPayment={false} />
         <Link to={jobLink} className="sub">Open job →</Link>
-      </header>
+      </div>
       <Grouped people={job.people}>
         {(p, i) => (
           <ol className="mt-job__people" start={i + 1}>
@@ -182,11 +167,8 @@ function TodayJobCard({ job, callAgent, onMore }: { job: TodayJob; callAgent: bo
 
 function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPerson; job: TodayJob; callAgent: boolean }) {
   const to = useScreenPath();
-  const { call, placing } = useCallActions();
-  // Owner, 21 Dec 2026: a person with several numbers is asked which one; the number marked for it is preselected.
+  // The link buttons (and their one request) open only when asked for.
   const [sending, setSending] = useState(false);
-  const callNumber = useNumberChoice('job_seeker', p.id, 'call', callAgent);
-  const waNumber = useNumberChoice('job_seeker', p.id, 'whatsapp', callAgent && sending);
   const [booking, setBooking] = useState(false);
   const seekerLink = to('PP-Person', { id: p.code });
   const facts = [
@@ -194,7 +176,6 @@ function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPer
     p.code,
     p.trade ? `${p.trade}${p.yearsExperience !== null ? ` ${p.yearsExperience} yrs` : ''}` : null,
     p.area,
-    `wants ${money(p.minSalaryPaise, p.maxSalaryPaise, p.salaryPeriod)}`,
   ].filter(Boolean).join(' · ');
   // Not paid: the next step is a link, never a booking (owner, 19 and 20 Dec 2026).
   const unpaidGate = payBlocked(p.payGate);
@@ -209,16 +190,14 @@ function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPer
           <span className={`mt-pill ${p.idVerified ? 'mt-good' : 'mt-warn'}`}>{p.idVerified ? 'ID ✓' : 'ID left'}</span>{' '}
           {!p.bookable && p.readiness.key !== 'ready' && <span className="mt-pill mt-grey">{p.readiness.label}</span>}
         </span>
-        <FitLine fit={p.fit} />
+        <FitLine fit={p.fit} distance={p.distance} />
+        <PersonWorkLines p={p} job={job} />
         <ContactLines c={p.lastContact} />
       </span>
       <span className="mt-person__act">
         {callAgent ? (
           <>
-            {callNumber.picker}
-            <button type="button" className="btn bs" disabled={placing} onClick={() => call({ subjectType: 'job_seeker', subjectId: p.id, purpose: 'general', ...(callNumber.extraNumberId ? { extraNumberId: callNumber.extraNumberId } : {}) })}>
-              ☎ Call
-            </button>
+            <PersonContactButtons p={p} job={job} callAgent />
             {unpaidGate && <DisabledBook gate={p.payGate} />}
             {p.bookable && job.notFieldChecked ? (
               <button type="button" className="btn bp" aria-expanded={booking} onClick={() => setBooking(!booking)}>Book interview</button>
@@ -228,22 +207,10 @@ function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPer
               </Link>
             ) : linkKind ? (
               sending ? (
-                <>
-                {waNumber.picker}
-                <SendLinkButtons
-                  label={linkKind === 'payment' ? 'Send ₹99 payment link' : 'Send consent link'}
-                  run={(channel) =>
-                    waNumber.extraNumberId
-                      ? // A picked non-main number: the same link once, through #532's "send to another number" (same refusals).
-                        api.post(`/job-seekers/${encodeURIComponent(p.id)}/send-to-other-number`, { purpose: linkKind, extraNumberId: waNumber.extraNumberId, channel })
-                      : api.post('/consent/links', { jobSeekerId: p.id, channel, kind: linkKind === 'payment' ? 'first_payment' : linkKind })}
-                  memoryKey={`${linkKind}:${p.id}`}
-                />
-                <CopyLinkButton jobSeekerId={p.id} kind={linkKind === 'payment' ? 'first_payment' : 'registration'} testId={`copy-${linkKind}-${p.code}`} />
-                </>
+                <JobSeekerPayLinks jobSeekerId={p.id} only={linkKind === 'payment' ? ['first', 'full'] : ['consent']} fallback={<Link className="btn bs" to={seekerLink}>{p.readiness.next}</Link>} />
               ) : (
                 <button type="button" className="btn bp" onClick={() => setSending(true)}>
-                  {linkKind === 'payment' ? 'Send ₹99 payment link' : 'Send consent link'}
+                  {linkKind === 'payment' ? 'Send payment link' : 'Send consent link'}
                 </button>
               )
             ) : (
@@ -252,6 +219,7 @@ function TodayPersonRow({ rank, p, job, callAgent }: { rank: number; p: TodayPer
           </>
         ) : (
           <>
+            <PersonContactButtons p={p} job={job} callAgent={false} />
             {unpaidGate && <DisabledBook gate={p.payGate} />}
             {p.bookable && (
               <button type="button" className="btn bp" aria-expanded={booking} onClick={() => setBooking(!booking)}>Book interview</button>

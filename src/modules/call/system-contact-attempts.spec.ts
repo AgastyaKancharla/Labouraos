@@ -11,6 +11,7 @@ import { NoPickupEvaluationJob } from '../../jobs/no-pickup-evaluation.job';
 import { CallClock } from './call-clock';
 import { CallStatusEvent } from './call-status.event';
 import { CallStatus } from './call-status';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 class FrozenCallClock extends CallClock {
   at = new Date('2026-11-04T08:00:00.000Z');
@@ -86,6 +87,8 @@ describe('Phase 11 Task 5: system contact attempts', () => {
     return staff;
   }
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     process.env.CALL_ROUTING_KEY = 'click_to_call_routing_key_32_characters';
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -96,6 +99,8 @@ describe('Phase 11 Task 5: system contact attempts', () => {
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
     callService = app.get(CallService);
@@ -104,6 +109,7 @@ describe('Phase 11 Task 5: system contact attempts', () => {
   }, 120000);
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (!prisma) return;
     await prisma.jobSeekerHit.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
     await prisma.contactAttempt.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });

@@ -11,6 +11,7 @@ import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import type { HrChecklistItem, HrPersonResponse } from './people';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 const GROUP_NAME: Record<HrChecklistItem['group'], string> = { identity: 'Identity, address, bank', education: 'Education and past jobs', statutory: 'PF, ESI, gratuity and tax papers', agreements: 'Agreements and policies' };
 const DOC_STATUS = [
@@ -171,14 +172,14 @@ export function JoiningFileCard({ personId, data, onData }: { personId: string; 
         r.source === 'profile' ? (
           <span>Fill in the profile above</span>
         ) : (
-          <select aria-label={`Mark ${r.label}`} value="" onChange={(e) => e.target.value && askFor(r, e.target.value)} disabled={mark.isPending}>
+          <SearchSelect aria-label={`Mark ${r.label}`} value="" onChange={(e) => e.target.value && askFor(r, e.target.value)} disabled={mark.isPending}>
             <option value="">Change…</option>
             {DOC_STATUS.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         ),
     },
   ];

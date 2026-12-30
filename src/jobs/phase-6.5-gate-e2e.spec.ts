@@ -12,6 +12,7 @@ import {
   NO_PICKUP_EVALUATION_QUEUE,
 } from './no-pickup-evaluation.job';
 import { evaluateJobSeekerRefundEligibility } from '../modules/job-seeker/job-seeker-refund-eligibility';
+import { turnAutomaticHitsOn } from '../test-support/automatic-hits-spec';
 
 describe('Phase 6.5 Gate: End-to-End Proof for Daily No-Pickup Sweep', () => {
   let app: INestApplication;
@@ -35,6 +36,8 @@ describe('Phase 6.5 Gate: End-to-End Proof for Daily No-Pickup Sweep', () => {
   const plainPassword = 'Password123!Secure';
   const originalProcessRole = process.env.PROCESS_ROLE;
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     // Process role must be worker so BullMQ Worker is constructed to process jobs from queue
     process.env.PROCESS_ROLE = 'worker';
@@ -45,6 +48,8 @@ describe('Phase 6.5 Gate: End-to-End Proof for Daily No-Pickup Sweep', () => {
 
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
 
     prisma = app.get<PrismaService>(PrismaService);
     idService = app.get<IdService>(IdService);
@@ -100,6 +105,7 @@ describe('Phase 6.5 Gate: End-to-End Proof for Daily No-Pickup Sweep', () => {
   });
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (originalProcessRole === undefined) {
       delete process.env.PROCESS_ROLE;
     } else {

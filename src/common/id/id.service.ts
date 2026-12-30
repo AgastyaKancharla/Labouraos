@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -163,10 +164,15 @@ export class IdService implements OnModuleInit {
    * Generates next sequential human-readable code for the given entity type or prefix.
    * e.g. generateCode('job_seeker') or generateCode('JS') -> 'JS-00001'
    */
-  async generateCode(entityOrPrefix: EntityType | string): Promise<string> {
+  /** Inside a transaction pass its `client`: asking the pool for a second connection there can freeze the whole server. */
+  async generateCode(entityOrPrefix: EntityType | string, client?: Pick<PrismaService, '$queryRaw'>): Promise<string> {
     const prefix =
       (ENTITY_PREFIXES as Record<string, string>)[entityOrPrefix] ?? entityOrPrefix;
     const seqName = this.getSequenceName(prefix);
+    if (client) {
+      const [row] = await client.$queryRaw<{ nextval: bigint }[]>(Prisma.sql`SELECT nextval(${`"${seqName}"`}::text::regclass) AS nextval`);
+      return formatCode(prefix, Number(row.nextval));
+    }
 
     try {
       const result = await this.prisma.$queryRawUnsafe<

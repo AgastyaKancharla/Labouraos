@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
+import { isApiError } from '../lib/api/errors';
 import { setCallInProgress } from '../lib/staleBuild';
 import { useNow } from '../lib/useNow';
+import { incomingLabel, markTabRinging, notifyIncoming } from './incomingAlert';
+import { startRingtone, stopRingtone, unlockRingtone } from './ringtone';
 import { askForPhoneHere, claimPhoneTab, hasTabLock, onPhoneWanted, phoneLockName } from './tabLock';
 import { sessionStore } from '../auth/session';
 import {
@@ -39,10 +42,9 @@ export interface PhoneEngine {
   hold(): void;
   unHold(): void;
   sendDtmf(tone: string): void;
-  transfer(target: string): void;
-  merge(): void;
-  cancel(): void;
-  on(event: string, handler: (data: { code?: number; status?: string; state?: string }) => void): void;
+  /** The live call's id, for a hand-over through our server. */
+  getCallId?(): string | false;
+  on(event: string, handler: (data: { code?: number; status?: string; state?: string; reason?: string }) => void): void;
 }
 
 export type PhoneEngineFactory = (displayName: string) => Promise<PhoneEngine>;
@@ -87,9 +89,10 @@ export interface PhoneActions {
   dismissEnded(): void;
 }
 
-/** What the server tells the console about a call that is ringing: never the full number. */
+/** What the server tells the console about a call that is ringing (the number as office staff may see it, 17 Dec 2026). */
 export interface IncomingHint {
-  callbackTaskId: string;
+  /** Null while the call is only ringing (26 Dec 2026: TeleCMI's live event has no callback task yet). */
+  callbackTaskId: string | null;
   known: boolean;
   name: string | null;
   code: string | null;
@@ -178,6 +181,8 @@ export function PhoneProvider({
   liveSinceRef.current = liveSince;
   const hintRef = useRef<{ hint: IncomingHint; at: number } | null>(null);
   const engine = useRef<PhoneEngine | null>(null);
+  /** The newest hand-over: a late answer to an older one is dropped. */
+  const transferTry = useRef(0);
   const lastPlacedAt = useRef<number | null>(null);
   const outgoingCall = useRef(false);
   const stateRef = useRef<PhoneState>(state);
@@ -266,6 +271,40 @@ export function PhoneProvider({
   }, [inCall]);
   useEffect(() => () => setCallInProgress(false), []);
 
+  // The first click or key press lets the browser ring later (browsers keep sound locked until then).
+  useEffect(() => {
+    const remove = () => {
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+    };
+    const unlock = () => {
+      remove();
+      unlockRingtone();
+    };
+    window.addEventListener('pointerdown', unlock, true);
+    window.addEventListener('keydown', unlock, true);
+    return remove;
+  }, []);
+
+  // Owner, 28 Dec 2026: a real incoming call RINGS (never the leg of a call this tab placed), until it is answered,
+  // refused or given up by the caller.
+  const ringingIn = state.kind === 'ringing' && !state.auto;
+  useEffect(() => {
+    if (!ringingIn) return;
+    startRingtone();
+    const unmark = markTabRinging();
+    return () => {
+      stopRingtone();
+      unmark();
+    };
+  }, [ringingIn]);
+  // Apart from the sound: who it is may arrive a moment after the ring starts.
+  const callerLabel = ringingIn ? incomingLabel(callContext) : null;
+  useEffect(() => {
+    if (!ringingIn) return;
+    return notifyIncoming(callerLabel);
+  }, [ringingIn, callerLabel]);
+
   // One tab has the phone. Another tab's "Use the phone here" takes it over: this tab lets go at once, or right after the
   // call it is on, and gets back in line behind the asking tab.
   const ownsRef = useRef<boolean | null>(ownsPhone);
@@ -332,7 +371,21 @@ export function PhoneProvider({
       }
       if (cancelled) return;
       engine.current = phone;
-      phone.on('login', () => setState((s) => (s.kind === 'connecting' || s.kind === 'problem' ? { kind: 'ready' } : s)));
+      // 28 Dec 2026: the phone lost its sign-in (line dropped, or TeleCMI signed it out): calls cannot ring here, so the
+      // bar must not go on saying "Phone ready". A call that is on is left alone.
+      let lost = false;
+      const signedOut = () => {
+        if (cancelled) return;
+        lost = true;
+        setState((s) => (s.kind === 'connecting' || s.kind === 'ready' ? { kind: 'problem', reason: 'network' } : s));
+      };
+      phone.on('disconnected', signedOut);
+      phone.on('logout', signedOut);
+      phone.on('sbc_logout', signedOut);
+      phone.on('login', () => {
+        lost = false;
+        setState((s) => (s.kind === 'connecting' || s.kind === 'problem' ? { kind: 'ready' } : s));
+      });
       phone.on('loginFailed', () => setState({ kind: 'problem', reason: 'login' }));
       phone.on('error', () => setState((s) => (s.kind === 'live' || s.kind === 'ringing' ? s : { kind: 'problem', reason: 'network' })));
       phone.on('inComingCall', () => {
@@ -358,7 +411,7 @@ export function PhoneProvider({
       phone.on('transfer', (data) => {
         setState((s) => {
           if (s.kind !== 'live') return s;
-          const next = nextTransfer(s.transfer, data?.state ?? data?.status);
+          const next = nextTransfer(s.transfer, data?.state ?? data?.status, data?.reason);
           // A cold transfer: they answered, so our side leaves and the two of them talk.
           if (next.stage === 'talking' && next.handOverWhenConnected) {
             window.setTimeout(() => phone?.terminate(), 0);
@@ -383,7 +436,7 @@ export function PhoneProvider({
         setCallContext(null);
         setLiveSince(null);
         setKeysSent('');
-        setState((s) => (s.kind === 'problem' ? s : { kind: 'ready' }));
+        setState((s) => (s.kind === 'problem' ? s : lost ? { kind: 'problem', reason: 'network' } : { kind: 'ready' }));
       };
       phone.on('ended', finished);
       phone.on('hangup', finished);
@@ -403,9 +456,31 @@ export function PhoneProvider({
   const actions = useMemo<PhoneActions>(() => {
     const live = (change: (s: Extract<PhoneState, { kind: 'live' }>) => PhoneState) =>
       setState((s) => (s.kind === 'live' ? change(s) : s));
+    /**
+     * One step of a hand-over, through our server (28 Dec 2026). `reason` is null when TeleCMI took it; `unsure` when no
+     * clear answer came, so the second person may be ringing and the buttons must stay.
+     */
+    const transferStep = async (path: '' | '/control', body: { to?: string; action?: 'merge' | 'cancel' }): Promise<{ reason: string | null; unsure: boolean }> => {
+      const callId = engine.current?.getCallId?.();
+      if (!callId) return { reason: 'the phone does not know this call', unsure: false };
+      try {
+        const answer = await api.post<{ ok: boolean; reason: string | null; maybeCalling?: boolean }>(`/telephony/browser-phone/transfer${path}`, { callId, ...body });
+        return answer?.ok ? { reason: null, unsure: false } : { reason: answer?.reason || 'no reason given', unsure: answer?.maybeCalling === true };
+      } catch (e) {
+        const refused = isApiError(e) && e.status >= 400 && e.status < 500;
+        return { reason: isApiError(e) ? e.message : 'our server did not answer', unsure: !refused };
+      }
+    };
     return {
-      answer: () => engine.current?.answer(),
-      reject: () => engine.current?.reject(),
+      // The ring stops on the press itself, without waiting for the calling system.
+      answer: () => {
+        stopRingtone();
+        engine.current?.answer();
+      },
+      reject: () => {
+        stopRingtone();
+        engine.current?.reject();
+      },
       hangUp: () => engine.current?.terminate(),
       toggleMute: () => {
         const s = stateRef.current;
@@ -428,18 +503,40 @@ export function PhoneProvider({
       },
       transferTo: (target, label, handOver) => {
         if (stateRef.current.kind !== 'live') return;
-        engine.current?.transfer(target);
-        live((cur) => ({ ...cur, transfer: { stage: 'calling', label, handOverWhenConnected: handOver } }));
+        const mine = (transferTry.current += 1);
+        const mobile = /^91\d{10}$/.test(target);
+        live((cur) => ({ ...cur, transfer: { stage: 'calling', label, handOverWhenConnected: handOver, mobile, busy: true } }));
+        void transferStep('', { to: target }).then(({ reason, unsure }) => {
+          if (mine !== transferTry.current) return;
+          live((cur) => {
+            if (cur.transfer.stage !== 'calling') return { ...cur, transfer: { ...cur.transfer, busy: false } };
+            if (!reason) return { ...cur, transfer: { ...cur.transfer, busy: false } };
+            return { ...cur, transfer: unsure ? { ...cur.transfer, busy: false, failed: reason } : { ...NO_TRANSFER, label, failed: reason } };
+          });
+        });
       },
       merge: () => {
         if (stateRef.current.kind !== 'live') return;
-        engine.current?.merge();
-        live((cur) => ({ ...cur, transfer: { ...cur.transfer, stage: 'merged', handOverWhenConnected: false } }));
+        const mine = transferTry.current;
+        live((cur) => ({ ...cur, transfer: { ...cur.transfer, handOverWhenConnected: false, failed: null, busy: true } }));
+        void transferStep('/control', { action: 'merge' }).then(({ reason }) => {
+          if (mine !== transferTry.current) return;
+          live((cur) => {
+            if (cur.transfer.stage === 'none' || cur.transfer.stage === 'merged') return { ...cur, transfer: { ...cur.transfer, busy: false } };
+            return { ...cur, transfer: { ...cur.transfer, busy: false, ...(reason ? { failed: reason } : { stage: 'merged' as const, failed: null }) } };
+          });
+        });
       },
       cancelTransfer: () => {
         if (stateRef.current.kind !== 'live') return;
-        engine.current?.cancel();
-        live((cur) => ({ ...cur, transfer: NO_TRANSFER }));
+        const mine = (transferTry.current += 1);
+        live((cur) => ({ ...cur, transfer: { ...cur.transfer, failed: null, busy: true } }));
+        void transferStep('/control', { action: 'cancel' }).then(({ reason }) => {
+          if (mine !== transferTry.current) return;
+          // "No active transfer": the second person is already gone, so he is back with the first.
+          const gone = !reason || /no active transfer/i.test(reason);
+          live((cur) => (cur.transfer.stage === 'none' ? cur : { ...cur, transfer: gone ? NO_TRANSFER : { ...cur.transfer, busy: false, failed: reason } }));
+        });
       },
       handOverNow: () => engine.current?.terminate(),
       retry: () => setAttempt((n) => n + 1),
@@ -447,7 +544,7 @@ export function PhoneProvider({
       noteIncoming: (hint) => {
         hintRef.current = { hint, at: Date.now() };
         // The ring may already be on: add who it is to the incoming call (never to a call this tab placed).
-        setCallContext((c) => (c && c.direction === 'inbound' ? { ...c, callbackTaskId: hint.callbackTaskId, subject: subjectFromHint(hint) } : c));
+        setCallContext((c) => (c && c.direction === 'inbound' ? { ...c, callbackTaskId: hint.callbackTaskId ?? c.callbackTaskId, subject: subjectFromHint(hint) } : c));
       },
       dismissEnded: () => setEndedCall(null),
     };

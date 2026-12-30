@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ButtonLink } from '../../../components/Button';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { TEAM_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -70,17 +71,17 @@ export default function TeamAttendance() {
     team,
     { key: 'login', header: 'Login', cell: (r) => timeOrDash(r.loginAt), sortValue: (r) => r.loginAt ?? '', csv: (r) => r.loginAt },
     { key: 'logout', header: 'Logout', cell: (r) => timeOrDash(r.logoutAt), csv: (r) => r.logoutAt, hideOnPhone: true },
-    { key: 'prod', header: 'Production', cell: (r) => (r.loginAt ? hm(r.productionSeconds) : '—'), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds) },
+    { key: 'prod', header: 'Hours worked', cell: (r) => (r.loginAt ? hm(r.productionSeconds) : '—'), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds) },
     { key: 'breaks', header: 'Breaks', cell: (r) => (r.loginAt ? hm(r.breakSeconds) : '—'), csv: (r) => hm(r.breakSeconds), hideOnPhone: true },
-    { key: 'startOfDay', header: 'Start of day', cell: (r) => (r.loginAt ? <StatusPill tone="start">{hm(r.startOfDaySeconds ?? 0)}</StatusPill> : '—'), csv: (r) => Math.round((r.startOfDaySeconds ?? 0) / 60), hideOnPhone: true },
+    { key: 'startOfDay', header: 'Getting ready', cell: (r) => (r.loginAt ? <StatusPill tone="start">{hm(r.startOfDaySeconds ?? 0)}</StatusPill> : '—'), csv: (r) => Math.round((r.startOfDaySeconds ?? 0) / 60), hideOnPhone: true },
     { key: 'late', header: 'Late login', cell: (r) => (r.lateMinutes ? formatLateMinutes(r.lateMinutes) : '—'), sortValue: (r) => r.lateMinutes, csv: (r) => r.lateMinutes },
-    { key: 'counts', header: 'Counts as', cell: (r) => <StatusPill tone={countsTone(r.countsAs)}>{r.countsAs ?? '—'}</StatusPill>, filter: 'select', filterValue: (r) => r.countsAs ?? '—', csv: (r) => r.countsAs },
+    { key: 'counts', header: 'Day counted as', cell: (r) => <StatusPill tone={countsTone(r.countsAs)}>{r.countsAs ?? '—'}</StatusPill>, filter: 'select', filterValue: (r) => r.countsAs ?? '—', csv: (r) => r.countsAs },
   ];
   const rangeColumns: Column<Row>[] = [
     name,
     team,
     { key: 'days', header: 'Full · half', cell: (r) => `${r.fullDays} · ${r.halfDays}`, sortValue: (r) => r.fullDays + r.halfDays / 2, csv: (r) => `${r.fullDays} full, ${r.halfDays} half` },
-    { key: 'prod', header: 'Production', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds) },
+    { key: 'prod', header: 'Hours worked', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds) },
     { key: 'late', header: 'Late logins', cell: (r) => (r.lateDays ? `${r.lateDays} · ${formatLateMinutes(r.lateMinutes)}` : '—'), sortValue: (r) => r.lateMinutes, csv: (r) => r.lateMinutes },
     { key: 'short', header: 'Shortfall owed', cell: (r) => (r.shortfallSeconds ? hm(r.shortfallSeconds) : '—'), sortValue: (r) => r.shortfallSeconds, csv: (r) => hm(r.shortfallSeconds) },
     { key: 'leave', header: 'Leave', cell: (r) => r.leaveDays || '—', csv: (r) => r.leaveDays, hideOnPhone: true },
@@ -89,14 +90,15 @@ export default function TeamAttendance() {
   const p = d?.policy;
   return (
     <div className="lb-page">
-      <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Attendance" subtitle="Everyone's day: login, production, breaks, late logins — and production lost." period={period} onPeriodChange={setPeriod} />
+      <TopBar back={{ to: to('Main'), label: 'Command Center' }} title="Attendance" subtitle="Everyone's day: login, hours worked, breaks, late logins — and hours short." period={period} onPeriodChange={setPeriod} />
       <AttendanceTabs />
       <StatGrid>
-        <StatTile label="Logged in today" value={s ? `${s.loggedInToday} / ${s.people}` : '—'} tone="royal" loading={att.isPending} to={to('C-Att-Live')} />
-        <StatTile label="Late logins" value={s?.lateLogins ?? '—'} tone="gold" loading={att.isPending} />
-        <StatTile label="Absent" value={s?.absent ?? '—'} tone="red" loading={att.isPending} />
-        <StatTile label="Make-up owed (this month)" value={s ? hm(s.makeUpOwedSeconds) : '—'} tone="orange" loading={att.isPending} />
-        <StatTile label="Production vs. target" value={s?.productionPercent === null || !s ? '—' : `${s.productionPercent}%`} tone="good" loading={att.isPending} />
+        {/* 27 Dec 2026: before anybody has started the day it says so, not "0 / 0". */}
+        <StatTile label="Logged in today" value={s ? (s.loggedInToday === 0 ? 'Day not started yet' : `${s.loggedInToday} / ${s.people}`) : '—'} tone="royal" loading={att.isPending} counts={TEAM_COUNTS.loggedIn} to={to('C-Att-Live')} detail={s && s.loggedInToday === 0 && s.people > 0 ? `${s.people} expected` : undefined} />
+        <StatTile label="Late logins" value={s?.lateLogins ?? '—'} tone="gold" loading={att.isPending} counts={TEAM_COUNTS.lateLogins} />
+        <StatTile label="Absent" value={s?.absent ?? '—'} tone="red" loading={att.isPending} counts={TEAM_COUNTS.absent} />
+        <StatTile label="Make-up owed (this month)" value={s ? hm(s.makeUpOwedSeconds) : '—'} tone="orange" loading={att.isPending} counts={TEAM_COUNTS.makeUp} />
+        <StatTile label="Hours worked vs. target" value={s?.productionPercent === null || !s ? '—' : `${s.productionPercent}%`} tone="good" loading={att.isPending} counts={TEAM_COUNTS.hoursVsTarget} />
       </StatGrid>
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable
@@ -113,7 +115,7 @@ export default function TeamAttendance() {
           onRowClick={(r) => navigate(to('C-Att-Person', { staffId: r.staff.id }))}
         />
         <div className="ceo-note">
-          Times come from Laboura's server · {p ? `${p.productionHoursFullDay} production hours = full day, under ${p.halfDayBelowHours} = half day, ${p.dayToleranceMinutes}-minute tolerance, late after ${settingClock(p.shiftStart)} + ${p.lateGraceMinutes} min` : '8 production hours = full day'} · Team Leads and Managers can change a day with a reason · settings are on Pricing &amp; policy
+          Times come from Laboura's server · {p ? `${p.productionHoursFullDay} hours worked = full day, under ${p.halfDayBelowHours} = half day, ${p.dayToleranceMinutes}-minute tolerance, late after ${settingClock(p.shiftStart)} + ${p.lateGraceMinutes} min` : '8 hours worked = full day'} · Team Leads and Managers can change a day with a reason · settings are on Pricing &amp; policy
         </div>
         <div className="ceo-actions" style={{ marginTop: 12 }}>
           {d?.rows[0] && <ButtonLink to={to('C-Att-Person', { staffId: d.rows[0].staff.id })}>One person's report</ButtonLink>}

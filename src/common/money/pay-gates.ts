@@ -40,7 +40,7 @@ export interface PayGatePayment {
  * until a Rs 400 balance received after it makes it `full`; any other received activation amount is the full fee. A refund of that
  * payment (or a refunded account) puts him back to `unpaid`. A record with a payment date but no payment row at all counts as `full`.
  */
-export function seekerPayState(seeker: { status?: string | null; paymentReceivedAt?: Date | null }, payments: readonly PayGatePayment[], firstPaymentPaise = 9900): SeekerPayState {
+export function seekerPayState(seeker: { status?: string | null; paymentReceivedAt?: Date | null }, payments: readonly PayGatePayment[], firstPaymentPrices: readonly number[]): SeekerPayState {
   if (seeker.status === 'refunded') return 'unpaid';
   const activations = payments
     .filter((p) => ACTIVATION_TYPES.includes(p.type) && RECEIVED.includes(p.status))
@@ -51,7 +51,7 @@ export function seekerPayState(seeker: { status?: string | null; paymentReceived
   const refunded = payments.some((p) => p.type === 'refund' && !['rejected', 'cancelled', 'failed'].includes(p.status)
     && (p.refundsPaymentId ? p.refundsPaymentId === latest.id : p.createdAt.getTime() >= latest.createdAt.getTime()));
   if (refunded) return 'unpaid';
-  if (latest.amount !== firstPaymentPaise) return 'full';
+  if (!firstPaymentPrices.includes(latest.amount)) return 'full';
   const balance = payments.some((p) => p.type === BALANCE_PAYMENT_TYPE && RECEIVED.includes(p.status) && p.createdAt.getTime() >= latest.createdAt.getTime());
   return balance ? 'full' : 'first';
 }

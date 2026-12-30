@@ -56,6 +56,15 @@ describe('Switches card (owner, 21 Dec 2026)', () => {
     expect(api.calls('PUT /runtime-switches/flood_mode')[0].body).toEqual({ value: 'on', reason: 'Many leads today' });
   });
 
+  it('Inyora\'s switches are not here: they live on her own page only (owner, 29 Dec 2026)', async () => {
+    signInAs('ceo');
+    mockApi({ 'GET /runtime-switches': { switches: [row({}), row({ key: 'sales_bot', label: 'Inyora' }), row({ key: 'sales_bot_photos', label: 'Photos' })] } });
+    renderScreen(<SwitchesCard />);
+    expect(await screen.findByTestId('switch-flood_mode')).toBeInTheDocument();
+    expect(screen.queryByTestId('switch-sales_bot')).toBeNull();
+    expect(screen.queryByTestId('switch-sales_bot_photos')).toBeNull();
+  });
+
   it('a switch that is only watching shows "Watching only" and offers Turn off', async () => {
     signInAs('ceo');
     mockApi({

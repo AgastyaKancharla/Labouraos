@@ -24,7 +24,7 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     jobSeeker: { findUniqueOrThrow: jest.fn().mockResolvedValue({ code: 'JS-00001', name: 'Ravi Kumar', status: 'active', hitCount: 1, paymentReceivedAt: new Date('2026-11-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-11-20T06:00:00.000Z') }) },
     jobSeekerHit: { findFirst: jest.fn().mockResolvedValue(null) },
     consent: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
-    payment: { findFirst: jest.fn().mockResolvedValue(null) },
+    payment: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     interview: { findFirst: jest.fn() },
     followUpTask: { count: jest.fn().mockResolvedValue(0) },
   };
@@ -43,7 +43,7 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     prisma as never,
     { now: () => now } as never,
     {} as never,
-    { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY) } as never,
+    { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY), firstPaymentPrices: jest.fn().mockResolvedValue([9900]) } as never,
     journey as never,
   );
   const profile = { id: 'p1', accountId: 'a1', kind: 'job_seeker' as const, role: 'self', jobSeekerId: 'js1', businessId: null, branchId: null, referralId: null };
@@ -58,12 +58,48 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     expect(home.hits).toEqual({ count: 1, max: 3 });
   });
 
+  it('the money is his own: what was received, what is left, the open request', async () => {
+    prisma.interview.findFirst.mockResolvedValue(null);
+    prisma.payment.findMany.mockResolvedValueOnce([
+      { id: 'pay-1', type: 'activation', status: 'succeeded', amount: 9900, expectedAmountPaise: 9900, createdAt: new Date('2026-11-20T06:00:00.000Z'), confirmedAt: new Date('2026-11-20T06:00:00.000Z'), refundsPaymentId: null },
+      { id: 'pay-2', type: 'activation_balance', status: 'pending', amount: 40000, expectedAmountPaise: 40000, createdAt: new Date('2026-11-25T06:00:00.000Z'), confirmedAt: null, refundsPaymentId: null },
+    ]);
+    const home = await service.jobSeekerHome(profile);
+    expect(home.money).toEqual({
+      state: 'first', feePaise: SEEDED_PRICING_POLICY.activationFeePaise, paidPaise: 9900, leftPaise: 40000,
+      paidAt: new Date('2026-11-20T06:00:00.000Z'), balanceRequest: { paymentId: 'pay-2', amountPaise: 40000 },
+    });
+    expect(prisma.payment.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: expect.objectContaining({ jobSeekerId: 'js1' }) }));
+  });
+
   it('5 Dec: he said yes but the details have not gone out — "accepted", no reply deadline, still no business', async () => {
     prisma.interview.findFirst.mockResolvedValue({ ...interview, status: 'confirmed', businessDetailsSentAt: null });
     const home = await service.jobSeekerHome(profile);
     expect(home.interview).toEqual(expect.objectContaining({ state: 'accepted', replyBy: null, businessName: null, address: null }));
     expect(JSON.stringify(home)).not.toContain('Sri Sai Bakery');
     expect(home.nextAction).toBe('wait_for_interview_details');
+  });
+
+  it('his own selfie comes as a short private link; none, or storage not answering, is null and Home still opens', async () => {
+    const signedUrl = jest.fn().mockResolvedValue('https://files.test/selfie?token=x');
+    const withPhotos = new CustomerHomeService(
+      prisma as never,
+      { now: () => now } as never,
+      {} as never,
+      { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY), firstPaymentPrices: jest.fn().mockResolvedValue([9900]) } as never,
+      journey as never,
+    );
+    (withPhotos as unknown as { candidatePhotos: unknown }).candidatePhotos = { signedUrl };
+    prisma.interview.findFirst.mockResolvedValue(null);
+    const seeker = await prisma.jobSeeker.findUniqueOrThrow();
+    expect((await withPhotos.jobSeekerHome(profile)).photoUrl).toBeNull();
+    expect(signedUrl).not.toHaveBeenCalled();
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ ...seeker, photoStoragePath: 'job-seekers/js1/profile-photo' });
+    expect((await withPhotos.jobSeekerHome(profile)).photoUrl).toBe('https://files.test/selfie?token=x');
+    expect(signedUrl).toHaveBeenCalledWith('job-seekers/js1/profile-photo', 300);
+    signedUrl.mockRejectedValue(new Error('storage down'));
+    prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ ...seeker, photoStoragePath: 'job-seekers/js1/profile-photo' });
+    expect((await withPhotos.jobSeekerHome(profile)).photoUrl).toBeNull();
   });
 
   it('a booked interview shows the business and address', async () => {
@@ -184,7 +220,7 @@ describe('Referral partner Home: the financial year starts at midnight IST on 1 
       prisma as never,
       { now: () => now } as never,
       {} as never,
-      { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY) } as never,
+      { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY), firstPaymentPrices: jest.fn().mockResolvedValue([9900]) } as never,
       {} as never,
     );
     const profile = { id: 'p2', accountId: 'a2', kind: 'referral' as const, role: 'self', jobSeekerId: null, businessId: null, branchId: null, referralId: 'rf1' };

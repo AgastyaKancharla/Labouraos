@@ -1,28 +1,27 @@
-import { RecordingPlayer } from '../_quality/RecordingPlayer';
 import '../_lib/console.css';
 import './call.css';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TopBar } from '../../../components/TopBar';
-import { Tabs } from '../../../components/Tabs';
+import { Modal } from '../../../components/Modal';
 import { useToast } from '../../../components/Toast';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
-import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
-import { isSearchable, useSearch } from '../../../lib/search/searchApi';
+import { usePhoneLayout } from '../../../lib/usePhoneLayout';
 import { LiveCallPanel } from '../../../phone/LiveCallPanel';
+import { outcomeGateStore } from '../../../phone/outcomeOwed';
 import { usePhone } from '../../../phone/PhoneProvider';
-import { RowStrip } from '../../../components/SamePersonStrip';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
+import { CallOutcomeForm } from '../../shared/ContactOutcome/CallOutcomeForm';
+import { outcomeKeys } from '../../shared/ContactOutcome/api';
 import { seedRegistrationDraft } from '../CA18-WhatsApp/api';
-import { groupCalls } from './group';
 import { outcomeOwedBy } from '../_lib/useCallActions';
-
-type SubjectType = 'job_seeker' | 'business' | 'referral';
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'] as const;
+import { CallLog } from './CallLog';
+import { Dialler } from './Dialler';
+import { kindOf, type RecentCall, type SubjectType } from './log';
 
 interface DialKnown {
   known: true;
@@ -37,53 +36,6 @@ interface DialUnknown {
   prefill: string;
 }
 type DialResult = DialKnown | DialUnknown;
-
-type CallKind = 'dialled' | 'received' | 'missed';
-type LogFilter = 'all' | CallKind;
-
-interface RecentCall {
-  id: string;
-  /** Older answers leave it out: then the direction says it. */
-  kind?: CallKind;
-  direction: 'inbound' | 'outbound';
-  status: string;
-  answered: boolean;
-  durationSec: number | null;
-  at: string;
-  subjectType: SubjectType | null;
-  subjectId: string | null;
-  name: string | null;
-  personCode: string | null;
-  /** The last 4 digits of a number we do not have; never the number. */
-  last4?: string | null;
-  /** The whole number (owner, 17 Dec 2026). */
-  phone?: string | null;
-  canRedial?: boolean;
-  canRegister?: boolean;
-  /** A recording of this call is kept: the agent can play it (owner, 16 Dec 2026). */
-  hasRecording?: boolean;
-  /** Answered, but no outcome saved yet: show "Add outcome" so it can be done later (owner, 21 Dec 2026). */
-  needsOutcome?: boolean;
-}
-
-const kindOf = (r: RecentCall): CallKind => r.kind ?? (r.direction === 'inbound' ? 'received' : 'dialled');
-
-const lenText = (sec: number | null): string => {
-  const s = Math.max(0, Math.round(sec ?? 0));
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
-};
-
-type T = ReturnType<typeof useT>;
-const dirIcon = (kind: CallKind) => (kind === 'dialled' ? '↗' : '↙');
-const dirLabel = (t: T, kind: CallKind) => (kind === 'missed' ? t('call.recent.missed') : kind === 'received' ? t('call.recent.in') : t('call.recent.out'));
-/** What happened on one call: Missed, Answered · 2 min, No answer, … */
-function stateText(t: T, r: RecentCall): string {
-  if (kindOf(r) === 'missed') return t('call.recent.missed');
-  if (r.answered) return t('call.recent.answered', { len: lenText(r.durationSec) });
-  if (r.status === 'failed') return t('call.recent.failed');
-  if (['initiated', 'ringing', 'in_progress', 'answered'].includes(r.status)) return t('call.recent.ringing');
-  return t('call.recent.noAnswer');
-}
 
 /** Place a call to someone who is on a record: the same request as Call on their profile. */
 function usePlaceKnown() {
@@ -100,6 +52,8 @@ function usePlaceKnown() {
  */
 export default function CallTab() {
   const t = useT();
+  // At this width the dial pad and the call list are one above the other (call.css).
+  const stacked = usePhoneLayout();
   const toast = useToast();
   const navigate = useNavigate();
   const to = useScreenPath();
@@ -107,10 +61,8 @@ export default function CallTab() {
   const { session } = useAuth();
   const phone = usePhone();
   const qc = useQueryClient();
-  const [digits, setDigits] = useState('');
-  const [tab, setTab] = useState<'recent' | 'people'>('recent');
+  const [owed, setOwed] = useState<{ callId: string; who: string; code: string | null } | null>(null);
   const [unknown, setUnknown] = useState<DialUnknown | null>(null);
-  const [filter, setFilter] = useState<LogFilter>('all');
   const placeKnown = usePlaceKnown();
   const can = (id: string) => portal.screens.some((s) => s.id === id);
 
@@ -128,16 +80,32 @@ export default function CallTab() {
     refetchInterval: 15_000,
     retry: false,
   });
+  // Every missed ring, returned or not: the history behind each person's line.
+  const rings = useQuery({
+    queryKey: ['call-tab', 'missed-log'],
+    queryFn: () => api.get<RecentCall[]>('/call-tab/missed-log'),
+    refetchInterval: 60_000,
+    retry: false,
+  });
   const fromList = (recent.data ?? []).filter((r) => kindOf(r) !== 'missed');
   const missedRows = missedPages.data ? missedPages.data.pages.flatMap((p) => p.rows) : (recent.data ?? []).filter((r) => kindOf(r) === 'missed');
-  const allRows = [...fromList, ...missedRows].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const missedTotal = missedPages.data ? missedPages.data.pages[0]!.total : missedRows.length;
+  const ringRows = Array.isArray(rings.data) ? rings.data : [];
+  const ringIds = new Set(ringRows.map((r) => r.id));
+  // The paged list also holds people who have waited longer than the 14 days of the history.
+  const allRows = [...fromList, ...ringRows, ...missedRows.filter((r) => !ringIds.has(r.id))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   const fail = (e: unknown) => {
     toast.error(isApiError(e) ? e.message : t('call.dial.failed'));
-    // 21 Dec 2026: blocked because the last answered call has no outcome: open that call's outcome box.
-    const owed = outcomeOwedBy(e);
-    if (owed && can('CA05-OnCall')) navigate(to('CA05-OnCall', { id: owed }));
+    // 21 Dec 2026: blocked because an answered call has no outcome. Open that call's outcome box right here.
+    const callId = outcomeOwedBy(e);
+    if (!callId) return;
+    // With the outcome gate on, the gate opens its own box; do not put a second one under it.
+    if (outcomeGateStore.get().active) {
+      void qc.invalidateQueries({ queryKey: outcomeKeys.pending });
+      return;
+    }
+    const row = allRows.find((r) => r.id === callId);
+    setOwed({ callId, who: row?.name ?? row?.phone ?? '', code: row?.subjectType === 'job_seeker' ? row.personCode : null });
   };
   const notReady = phone?.state.kind !== 'ready';
   const refreshSoon = () => void qc.invalidateQueries({ queryKey: ['call-tab'] });
@@ -192,8 +160,7 @@ export default function CallTab() {
     redial.mutate(row);
   };
 
-  const press = (k: string) => setDigits((d) => (d + k).replace(/[^\d]/g, '').slice(0, 13));
-  const startDial = () => {
+  const startDial = (digits: string) => {
     if (notReady) {
       toast.error(t('call.dial.notReady'));
       return;
@@ -226,43 +193,10 @@ export default function CallTab() {
 
   return (
     <div className="lb-page lb-ca">
-      <TopBar icon="callCenter" iconTone="navy" title={t('call.title')} subtitle={t('call.sub')} />
+      <TopBar icon="callCenter" iconTone="navy" title={t('call.title')} subtitle={t(stacked ? 'call.sub.stacked' : 'call.sub')} />
       <div className="ct-grid">
         <div className="ct-left">
-          {inCall ? (
-            <LiveCallPanel />
-          ) : (
-            <section className="card ct-dial" aria-label={t('call.dial.title')}>
-              <h2 className="ct-h">{t('call.dial.title')}</h2>
-              <input
-                className="ct-number"
-                inputMode="tel"
-                value={digits}
-                placeholder={t('call.dial.placeholder')}
-                aria-label={t('call.dial.placeholder')}
-                onChange={(e) => setDigits(e.target.value.replace(/[^\d]/g, '').slice(0, 13))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') startDial();
-                }}
-              />
-              <div className="ct-keys">
-                {KEYS.map((k) => (
-                  <button key={k} type="button" className="ct-key" onClick={() => press(k)} aria-label={`dial ${k}`}>
-                    {k}
-                  </button>
-                ))}
-              </div>
-              <div className="ct-actions">
-                <button type="button" className="btn bs" onClick={() => setDigits((d) => d.slice(0, -1))} aria-label={t('call.dial.back')}>
-                  ⌫
-                </button>
-                <button type="button" className="btn bg ct-call" onClick={startDial} disabled={dial.isPending || placeKnown.isPending}>
-                  {t('call.dial.call')}
-                </button>
-              </div>
-              <p className="ct-help">{t('call.dial.help')}</p>
-            </section>
-          )}
+          {inCall ? <LiveCallPanel /> : <Dialler recent={allRows} busy={dial.isPending || placeKnown.isPending} onDial={startDial} onCallPerson={callPerson} />}
 
           {unknown && (
             <section className="card ct-note" role="status">
@@ -291,255 +225,45 @@ export default function CallTab() {
               </div>
             </section>
           )}
-        </div>
-
-        <div className="ct-right">
-          <Tabs
-            label={t('call.title')}
-            value={tab}
-            onChange={setTab}
-            items={[
-              { key: 'recent', label: t('call.tab.recent') },
-              { key: 'people', label: t('call.tab.people') },
-            ]}
-          >
-            {tab === 'recent' ? (
-              <Recent
-                rows={allRows}
-                missedTotal={missedTotal}
-                hasMoreMissed={Boolean(missedPages.hasNextPage)}
-                loadingMore={missedPages.isFetchingNextPage}
-                onMore={() => void missedPages.fetchNextPage()}
-                filter={filter}
-                onFilter={setFilter}
-                onCall={callRow}
-                onRegister={(row) => registerRow.mutate(row)}
-                canRegister={canRegister}
-                busy={redial.isPending || placeKnown.isPending || registerRow.isPending}
-                to={to}
-                can={can}
-              />
-            ) : (
-              <People onCall={callPerson} />
-            )}
-          </Tabs>
           <TodayLinks can={can} to={to} />
         </div>
+
+        <CallLog
+          rows={allRows}
+          assigned={missedRows}
+          assignedTotal={missedPages.data?.pages[0]?.total ?? missedRows.length}
+          hasMoreMissed={Boolean(missedPages.hasNextPage)}
+          loadingMore={missedPages.isFetchingNextPage}
+          onMore={() => void missedPages.fetchNextPage()}
+          onCall={callRow}
+          onRegister={(row) => registerRow.mutate(row)}
+          onAddOutcome={(row, who) => setOwed({ callId: row.id, who, code: row.subjectType === 'job_seeker' ? row.personCode : null })}
+          canRegister={canRegister}
+          busy={redial.isPending || placeKnown.isPending || registerRow.isPending}
+        />
       </div>
+      <Modal open={Boolean(owed)} onClose={() => setOwed(null)} title={owed?.who || t('call.recent.addOutcome')} width={640}>
+        {owed && (
+          <CallOutcomeForm
+            callId={owed.callId}
+            profileCode={owed.code}
+            showLinks={false}
+            onSaved={() => {
+              setOwed(null);
+              refreshSoon();
+            }}
+          />
+        )}
+      </Modal>
     </div>
   );
 }
 
 const MISSED_PAGE = 50;
-/** The server keeps this many dialled/received calls (last 14 days). */
-const RECENT_CALLS_CAP = 80;
 interface MissedPage {
   rows: RecentCall[];
   total: number;
   hasMore: boolean;
-}
-
-const FILTERS: LogFilter[] = ['all', 'dialled', 'received', 'missed'];
-
-function Recent({
-  rows,
-  missedTotal,
-  hasMoreMissed,
-  loadingMore,
-  onMore,
-  filter,
-  onFilter,
-  onCall,
-  onRegister,
-  canRegister,
-  busy,
-  to,
-  can,
-}: {
-  rows: RecentCall[];
-  /** The true number of people with an open missed call (the list may hold only the first pages). */
-  missedTotal: number;
-  hasMoreMissed: boolean;
-  loadingMore: boolean;
-  onMore: () => void;
-  filter: LogFilter;
-  onFilter: (f: LogFilter) => void;
-  onCall: (row: RecentCall) => void;
-  onRegister: (row: RecentCall) => void;
-  canRegister: boolean;
-  busy: boolean;
-  to: ReturnType<typeof useScreenPath>;
-  can: (id: string) => boolean;
-}) {
-  const t = useT();
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  if (rows.length === 0) return <p className="ct-help">{t('call.recent.empty')}</p>;
-  // Dialled / received are the last RECENT_CALLS_CAP calls: say "80+" only when that cap was reached. Missed is the true count.
-  const capped = (f: 'dialled' | 'received') => rows.filter((r) => kindOf(r) === f).length;
-  const callsShown = rows.filter((r) => kindOf(r) !== 'missed').length;
-  const count = (f: LogFilter): string => {
-    if (f === 'missed') return String(missedTotal);
-    if (f === 'all') return `${callsShown + missedTotal}${callsShown >= RECENT_CALLS_CAP ? '+' : ''}`;
-    const n = capped(f);
-    return callsShown >= RECENT_CALLS_CAP ? `${n}+` : String(n);
-  };
-  const shown = filter === 'all' ? rows : rows.filter((r) => kindOf(r) === filter);
-  const today = istDateKey(new Date());
-  let lastDay = '';
-  return (
-    <>
-      <div className="ct-chips" role="group" aria-label={t('call.filter.label')}>
-        {FILTERS.map((f) => (
-          <button key={f} type="button" className={`ct-chip${filter === f ? ' ct-chip--on' : ''}`} aria-pressed={filter === f} onClick={() => onFilter(f)}>
-            {t(`call.filter.${f}`)} ({count(f)})
-          </button>
-        ))}
-      </div>
-      {shown.length === 0 && <p className="ct-help">{t('call.recent.emptyFilter')}</p>}
-      <ul className="ct-list">
-        {groupCalls(shown).map((g) => {
-          const r = g.calls[0];
-          const kind = kindOf(r);
-          const day = g.day;
-          const header = day !== lastDay && day !== today ? formatDayMonthIST(r.at) : null;
-          const firstOfDay = day !== lastDay;
-          lastDay = day;
-          const many = g.calls.length > 1;
-          const open = many && openKey === g.key;
-          const profile = r.personCode && r.subjectType === 'job_seeker' && can('CA04-Profile') ? to('CA04-Profile', { id: r.personCode }) : null;
-          const who = r.name ?? (r.phone ? t('call.recent.newNumber', { number: r.phone }) : r.last4 ? t('call.recent.unknownLast4', { last4: r.last4 }) : t('call.recent.unknown'));
-          const canCall = Boolean(r.subjectType && r.subjectId) || r.canRedial !== false;
-          const newNumber = !(r.subjectType && r.subjectId);
-          const missedCount = g.calls.filter((c) => kindOf(c) === 'missed').length;
-          // The oldest answered call in this group that still owes an outcome (the one the next-call block points at).
-          const owedCall = [...g.calls].reverse().find((c) => c.needsOutcome && kindOf(c) !== 'missed') ?? null;
-          return (
-            <li key={`${kind}:${r.id}`} className="ct-li">
-              {firstOfDay && header && <div className="ct-day">{header}</div>}
-              <div data-testid="call-row" className={`ct-row${kind === 'missed' ? ' ct-row--missed' : ''}`}>
-                <span className={`ct-dir ct-dir--${kind}`} role="img" aria-label={dirLabel(t, kind)}>
-                  {dirIcon(kind)}
-                </span>
-                <span className="ct-who">
-                  <strong className={kind === 'missed' ? 'ct-missed' : undefined}>
-                    {profile ? <Link to={profile}>{r.name}</Link> : who}
-                    {many && <span className="ct-count"> ({g.calls.length})</span>}
-                  </strong>
-                  <span className="ct-sub">
-                    {r.name && r.phone ? `${r.phone} · ` : ''}
-                    {many && missedCount > 0 ? `${t('call.group.missed', { count: missedCount })} · ` : ''}
-                    {stateText(t, r)} · {formatTimeIST(r.at)}
-                  </span>
-                </span>
-                {many && (
-                  <button
-                    type="button"
-                    className="btn bs lb-btn"
-                    aria-expanded={open}
-                    aria-label={t(open ? 'call.group.hide' : 'call.group.show', { count: g.calls.length })}
-                    onClick={() => setOpenKey(open ? null : g.key)}
-                  >
-                    {open ? '▴' : '▾'} {g.calls.length}
-                  </button>
-                )}
-                {owedCall && can('CA05-OnCall') && (
-                  <Link
-                    className="btn bg lb-btn"
-                    data-testid="add-outcome"
-                    title={t('call.recent.addOutcomeHint')}
-                    to={to('CA05-OnCall', { id: owedCall.id })}
-                  >
-                    {t('call.recent.addOutcome')}
-                  </Link>
-                )}
-                {newNumber && canRegister && r.canRegister && (
-                  <button type="button" className="btn bs lb-btn" disabled={busy} onClick={() => onRegister(r)}>
-                    {t('call.recent.register')}
-                  </button>
-                )}
-                {canCall && (
-                  <button type="button" className="btn bs lb-btn" disabled={busy} onClick={() => onCall(r)}>
-                    {t('call.recent.callAgain')}
-                  </button>
-                )}
-              </div>
-              {can('CA18-WhatsApp') && <RowStrip source={kind === 'missed' ? { callbackTaskId: r.id } : { callRecordId: r.id }} />}
-              {!many && kind !== 'missed' && r.hasRecording && (
-                <div className="ct-rec" data-testid="call-recording">
-                  <RecordingPlayer callId={r.id} compact />
-                </div>
-              )}
-              {open && (
-                <ul className="ct-calls" data-testid="call-group-list" aria-label={t('call.group.list', { name: r.name ?? who })}>
-                  {g.calls.map((c) => {
-                    const k = kindOf(c);
-                    return (
-                      <li key={`${k}:${c.id}`} className="ct-call-item">
-                        <div className="ct-call-line">
-                          <span className={`ct-dir ct-dir--${k}`} role="img" aria-label={dirLabel(t, k)}>
-                            {dirIcon(k)}
-                          </span>
-                          <span className={k === 'missed' ? 'ct-missed' : undefined}>{dirLabel(t, k)}</span>
-                          <span className="ct-sub">
-                            {k === 'missed' ? '' : `${stateText(t, c)} · `}
-                            {formatTimeIST(c.at)}
-                          </span>
-                        </div>
-                        {k !== 'missed' && c.needsOutcome && can('CA05-OnCall') && (
-                          <Link className="btn bg lb-btn" data-testid="add-outcome-item" to={to('CA05-OnCall', { id: c.id })}>
-                            {t('call.recent.addOutcome')}
-                          </Link>
-                        )}
-                        {k !== 'missed' && c.hasRecording && (
-                          <div className="ct-rec" data-testid="call-recording">
-                            <RecordingPlayer callId={c.id} compact />
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {hasMoreMissed && (filter === 'all' || filter === 'missed') && (
-        <button type="button" className="btn bs" disabled={loadingMore} onClick={onMore}>
-          {loadingMore ? t('call.recent.loadingMore') : t('call.recent.showMore', { left: Math.max(0, missedTotal - rows.filter((r) => kindOf(r) === 'missed').length) })}
-        </button>
-      )}
-    </>
-  );
-}
-
-function People({ onCall }: { onCall: (type: SubjectType, id: string) => void }) {
-  const t = useT();
-  const [q, setQ] = useState('');
-  const search = useSearch(q, null);
-  const rows = (search.data?.results ?? []).filter((r) => r.type === 'job_seeker' || r.type === 'business' || r.type === 'referral');
-  return (
-    <div className="ct-people">
-      <input className="ct-number" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('call.people.placeholder')} aria-label={t('call.people.placeholder')} />
-      <p className="ct-help">{t('call.people.help')}</p>
-      {isSearchable(q) && !search.isLoading && rows.length === 0 && <p className="ct-help">{t('call.people.none')}</p>}
-      <ul className="ct-list">
-        {rows.map((r) => (
-          <li key={`${r.type}:${r.id}`} className="ct-row">
-            <span className="ct-who">
-              <strong>{r.name}</strong>
-              <span className="ct-sub">
-                {r.code} · {r.maskedPhone ?? ''}
-              </span>
-            </span>
-            <button type="button" className="btn bg lb-btn" onClick={() => onCall(r.type as SubjectType, r.id)}>
-              {t('call.people.call')}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function TodayLinks({ can, to }: { can: (id: string) => boolean; to: ReturnType<typeof useScreenPath> }) {

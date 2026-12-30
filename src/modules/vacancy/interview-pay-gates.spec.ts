@@ -6,6 +6,7 @@ import { SEEKER_UNPAID_REASON } from '../../common/money/pay-gates';
 describe('Pay gates in interviews (switch pay_before_interview)', () => {
   type Mock = jest.Mock;
   type TxMock = {
+  pricingPolicy: { findMany: jest.Mock };
     $queryRaw: Mock;
     vacancyInterviewSlot: { findUnique: Mock };
     interview: { findFirst: Mock; findUnique: Mock; findMany: Mock; count: Mock; create: Mock; update: Mock; updateMany: Mock };
@@ -14,6 +15,7 @@ describe('Pay gates in interviews (switch pay_before_interview)', () => {
     statusHistory: { create: Mock };
   };
   type PrismaMock = {
+  pricingPolicy: { findMany: jest.Mock };
     staff: { findUnique: Mock; findFirst: Mock; findMany: Mock };
     vacancy: { findFirst: Mock };
     jobSeeker: { findFirst: Mock };
@@ -22,6 +24,7 @@ describe('Pay gates in interviews (switch pay_before_interview)', () => {
     callRecord: { findUnique: Mock; findFirst: Mock };
     messageLog: { findMany: Mock };
     reviewFlag: { findFirst: Mock };
+    matchInterest: { findUnique: Mock };
     businessBranch: { findUnique: Mock };
     $transaction: Mock;
   };
@@ -79,6 +82,7 @@ describe('Pay gates in interviews (switch pay_before_interview)', () => {
   let businessFirstFeePaid = false;
   let placementPaid = false;
   const payDb = {
+    pricingPolicy: { findMany: jest.fn().mockResolvedValue([{ firstPaymentPaise: 9900 }]) },
     jobSeeker: { findMany: jest.fn().mockImplementation(({ where }) => Promise.resolve(where.id.in.map((id: string) => ({ id, status: 'active', paymentReceivedAt: null })))) },
     payment: { findMany: jest.fn().mockImplementation(() => Promise.resolve(payments.map((p) => ({ ...p, jobSeekerId: 'seeker-id' })))) },
     runtimeSwitch: { findUnique: jest.fn().mockImplementation(() => Promise.resolve(switchChangedAt ? { updatedAt: switchChangedAt } : null)) },
@@ -102,6 +106,7 @@ describe('Pay gates in interviews (switch pay_before_interview)', () => {
     process.env.PUBLIC_APP_URL = 'https://app.laboura.example';
     tx = {
       $queryRaw: jest.fn(),
+      pricingPolicy: { findMany: jest.fn().mockResolvedValue([{ firstPaymentPaise: 9900 }]) },
       vacancyInterviewSlot: { findUnique: jest.fn().mockResolvedValue(slot) },
       interview: {
         findFirst: jest.fn().mockResolvedValue(null), findUnique: jest.fn(), findMany: jest.fn(),
@@ -115,6 +120,7 @@ describe('Pay gates in interviews (switch pay_before_interview)', () => {
     };
     prisma = {
       staff: { findUnique: jest.fn().mockResolvedValue({ id: 'call-1', role: 'call_agent' }), findFirst: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+      pricingPolicy: { findMany: jest.fn().mockResolvedValue([{ firstPaymentPaise: 9900 }]) },
       vacancy: { findFirst: jest.fn().mockResolvedValue(vacancy) },
       jobSeeker: { findFirst: jest.fn().mockResolvedValue(seeker) },
       vacancyInterviewSlot: { findUnique: jest.fn().mockResolvedValue(slot), findMany: jest.fn().mockResolvedValue([]) },
@@ -122,6 +128,8 @@ describe('Pay gates in interviews (switch pay_before_interview)', () => {
       callRecord: { findUnique: jest.fn(), findFirst: jest.fn() },
       messageLog: { findMany: jest.fn().mockResolvedValue([{ channel: 'sms' }, { channel: 'whatsapp' }]) },
       reviewFlag: { findFirst: jest.fn().mockResolvedValue(null) },
+      // No yes from the matchmaker desk: the booking sends the offer as before.
+      matchInterest: { findUnique: jest.fn().mockResolvedValue(null) },
       businessBranch: { findUnique: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn().mockImplementation((callback: (client: TxMock) => unknown) => callback(tx)),
     };

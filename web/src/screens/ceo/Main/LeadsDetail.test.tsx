@@ -43,7 +43,7 @@ const board = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const q = <T,>(data: T) => ({ data, isPending: false, isError: false });
-const verticals = q({ callCenter: { callsToday: 4, connectPercent: 50, missedToReturn: 1 } } as never);
+const verticals = q({ callCenter: { callsMade: 4, madePickedUp: 2, connectPercent: 50, incomingPickedUp: 1, missedPeople: 3, missedRings: 5, missedWaiting: 1, missedWaitingRings: 2 } } as never);
 const today = { hr: q({ attendance: { signedIn: 3, onLeave: 0, notIn: 1 } } as never) };
 
 function renderEight(period = periodFor('month', NOW), over: Record<string, unknown> = {}) {
@@ -53,14 +53,11 @@ function renderEight(period = periodFor('month', NOW), over: Record<string, unkn
   return api;
 }
 
-describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
-  it('asks for the chosen range, names it in the title, and says touched / not touched on the cards', async () => {
+describe('CEO Home: the Leads full picture (owner, 23 Dec 2026)', () => {
+  it('asks for the chosen range and names it in the title', async () => {
     const api = renderEight();
-    const leads = await screen.findByTestId('h8-leads');
-    expect(await within(leads).findByText('12')).toBeInTheDocument();
-    expect(leads).toHaveTextContent('5 touched · 7 not touched');
-    expect(screen.getByTestId('h8-not-closed')).toHaveTextContent('Did not pay · 6 not touched');
-    expect(screen.getByText('This month in eight numbers · 1–23 Dec')).toBeInTheDocument();
+    expect(await screen.findByText('This month at a glance · 1–23 Dec')).toBeInTheDocument();
+    await screen.findByTestId('h8-leads-total');
     const call = api.calls('GET /ceo/scoreboard')[0];
     expect(call.query.get('from')).toBe('2026-12-01');
     expect(call.query.get('to')).toBe('2026-12-23');
@@ -68,30 +65,40 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
 
   it('today keeps its old title', async () => {
     renderEight(periodFor('today', NOW));
-    expect(await screen.findByText('Today in eight numbers')).toBeInTheDocument();
+    expect(await screen.findByText('Today at a glance')).toBeInTheDocument();
   });
 
   it('week title names the days', async () => {
     renderEight(periodFor('week', NOW));
-    expect(await screen.findByText('This week in eight numbers · 17–23 Dec')).toBeInTheDocument();
+    expect(await screen.findByText('This week at a glance · 17–23 Dec')).toBeInTheDocument();
   });
 
   it('a custom range is named by its days', async () => {
     renderEight(customPeriod('2026-12-05', '2026-12-09'));
-    expect(await screen.findByText('Eight numbers · 5–9 Dec')).toBeInTheDocument();
+    expect(await screen.findByText('At a glance · 5–9 Dec')).toBeInTheDocument();
   });
 
   it('tapping Leads opens the box: bar, needs us now, age, how they came, job seeker or business, trade; each split adds up', async () => {
     renderEight();
-    const tile = await screen.findByTestId('h8-leads');
+    const tile = await screen.findByRole('button', { name: 'Leads' });
     expect(tile).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(tile);
     expect(tile).toHaveAttribute('aria-expanded', 'true');
     const box = await screen.findByTestId('h8-detail-leads');
-    const bar = within(box).getByRole('img', { name: 'Touched and not touched' });
+    const bar = within(box).getByRole('img', { name: 'Answered and not answered' });
     expect(bar).toHaveAttribute('data-touched', '5');
     expect(bar).toHaveAttribute('data-not-touched', '7');
-    expect(within(box).getByTestId('ld-needs')).toHaveTextContent('7 not touched yet. The longest wait is 9 days, so start from the oldest.');
+    // hovering the bar shows how many people each part is and what it means
+    const touchedPart = bar.querySelector('.ld-bar__touched') as HTMLElement;
+    await userEvent.hover(touchedPart);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Answered');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('5');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('A team member replied to their chat or closed it, called them back, or picked up their call. A bot or an automatic message never counts.');
+    await userEvent.unhover(touchedPart);
+    await userEvent.hover(bar.querySelector('.ld-bar__not') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('They wrote and no team member has replied after their last message, or they rang, nobody picked up and nobody has called back.');
+    await userEvent.unhover(bar.querySelector('.ld-bar__not') as HTMLElement);
+    expect(within(box).getByTestId('ld-needs')).toHaveTextContent('7 not answered. The longest wait is 9 days, so start from the oldest.');
     const rows = within(within(box).getByTestId('ld-age')).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.textContent)).toEqual(['Today101', 'Yesterday532', '2 to 7 days ago523', 'Older101']);
     const sum = (key: string) => rows.reduce((n, r) => n + Number(r.querySelectorAll('td')[key === 'people' ? 0 : key === 'touched' ? 1 : 2].textContent), 0);
@@ -101,36 +108,23 @@ describe('CEO Home: Leads and Could not close (owner, 23 Dec 2026)', () => {
     expect(count('ld-type', 'data-type')).toEqual([3, 2, 7]);
     expect(count('ld-trade', 'data-trade')).toEqual([2, 1, 9]);
     expect(within(box).getByTestId('ld-trade')).toHaveTextContent('Cook');
-    expect(within(box).getByTestId('ld-open-list')).toHaveAttribute('href', '/ceo/leads-today');
-    // The other six cards are still links; Calls and Staff say they show today.
-    expect(document.querySelectorAll('a.stage')).toHaveLength(6);
-    expect(screen.getByText('Calls and Staff always show today.')).toBeInTheDocument();
+    expect(within(box).getByTestId('ld-open-list')).toHaveAttribute('href', '/ceo/contacted?from=2026-12-01&to=2026-12-23');
+    expect(screen.queryByText('Calls and Staff always show today.')).toBeNull();
     // Tapping again, or Close, shuts it.
     await userEvent.click(within(box).getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('h8-detail-leads')).toBeNull();
   });
 
-  it('Could not close opens its own numbers, and opening one closes the other', async () => {
-    renderEight();
-    await userEvent.click(await screen.findByTestId('h8-leads'));
-    await userEvent.click(screen.getByTestId('h8-not-closed'));
-    expect(screen.queryByTestId('h8-detail-leads')).toBeNull();
-    const box = await screen.findByTestId('h8-detail-not-closed');
-    expect(box).toHaveTextContent('Could not close · 1–23 Dec');
-    expect(within(box).getByRole('img', { name: 'Touched and not touched' })).toHaveAttribute('data-not-touched', '6');
-  });
-
   it('nobody waiting: says so plainly', async () => {
     renderEight(periodFor('month', NOW), { leadsDetail: detail({ notTouched: 0, touched: 12, needsUsNow: { count: 0, oldestWaitingSince: null } }) });
-    await userEvent.click(await screen.findByTestId('h8-leads'));
-    expect(await screen.findByTestId('ld-needs')).toHaveTextContent('Nobody is waiting. Every lead has been touched.');
+    await userEvent.click(await screen.findByRole('button', { name: 'Leads' }));
+    expect(await screen.findByTestId('ld-needs')).toHaveTextContent('Nobody is waiting. Every lead of these days has been answered.');
   });
 
-  it('an older server without the breakdown: the old card text, and a note instead of a box', async () => {
+  it('an older server without the breakdown: a note instead of the full picture', async () => {
     renderEight(periodFor('month', NOW), { leadsDetail: undefined, couldNotCloseDetail: undefined });
-    const tile = await screen.findByTestId('h8-leads');
-    expect(await within(tile).findByText(/9 new/)).toBeInTheDocument();
-    await userEvent.click(tile);
+    await screen.findByText('This month at a glance · 1–23 Dec');
+    await userEvent.click(await screen.findByRole('button', { name: 'Leads' }));
     expect(await screen.findByText(/breakdown is not available/)).toBeInTheDocument();
   });
 });

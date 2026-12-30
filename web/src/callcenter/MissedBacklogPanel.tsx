@@ -29,7 +29,7 @@ export interface Backlog {
 }
 
 const STATE_WORD: Record<BacklogRow['state'], string> = {
-  open: 'Not touched',
+  open: 'Waiting for us',
   tried: 'Tried, no answer',
   waiting: 'Waiting for their reply',
   done: 'Done',

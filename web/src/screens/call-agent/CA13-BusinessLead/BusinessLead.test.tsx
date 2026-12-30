@@ -338,3 +338,32 @@ describe('Register a new business (CA13)', () => {
     });
   });
 });
+
+describe('Save never silently blocks (owner, 28 Dec 2026)', () => {
+  it('an empty form: Save can be pressed, missing fields are red and say "Needed", counted, the first gets the cursor', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(routes());
+    signInAs('call_agent');
+    renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+    const save = await screen.findByRole('button', { name: 'Save business' });
+    expect(save).toBeEnabled();
+    await user.click(save);
+    expect(await screen.findByTestId('fields-needed')).toHaveTextContent(/^\d+ fields needed$/);
+    const name = screen.getAllByLabelText(/^Name/)[0]!;
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription(/Needed/);
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(screen.getByLabelText(/^Mobile/)).toHaveAttribute('aria-invalid', 'true');
+    expect(api.calls('POST /businesses')).toHaveLength(0);
+  });
+
+  it('a mobile typed with +91 and spaces is kept as its 10 digits', async () => {
+    const user = userEvent.setup();
+    mockApi(routes());
+    signInAs('call_agent');
+    renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
+    const mobile = await screen.findByLabelText(/^Mobile/);
+    await user.type(mobile, '+91 99000-54321');
+    expect(mobile).toHaveValue('9900054321');
+  });
+});

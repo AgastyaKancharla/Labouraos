@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { VACANCY_EXTRAS, wantedExtrasFrom } from '../vacancy/vacancy.constants';
 import { CreateJobSeekerDto } from './dto/create-job-seeker.dto';
 import { isIndianMobile, requireIndianMobile } from '../../common/phone/indian-mobile';
 import { candidateAge } from '../vacancy/interview-result-window';
@@ -43,8 +44,9 @@ export type ValidatedJobSeekerRegistration = {
   preferredCallWindowStart: string;
   preferredCallWindowEnd: string;
   dateOfBirth: Date;
-  availableFrom: Date;
+  availableFrom: Date | null;
   lookingSince: Date | null;
+  wantedExtras: string[];
   trades: Array<{ trade: string; yearsExperience: number }>;
   spokenLanguages: string[];
 };
@@ -53,13 +55,19 @@ export function validateJobSeekerRegistration(
   dto: CreateJobSeekerDto,
   adultMinimumAge: number,
   now: Date,
-  options: { otpRequired?: boolean } = {},
+  /**
+   * `staffForm` (owner, 28 Dec 2026, "nothing should block onboarding"): a staff registration needs only the name,
+   * mobile, date of birth, area, trade and the lowest pay. Anything else left empty is saved as not given.
+   */
+  options: { otpRequired?: boolean; staffForm?: boolean } = {},
 ): ValidatedJobSeekerRegistration {
   // PIN sign-in (owner, 10 Dec 2026): the customer app's own sign-up sends no code.
   const otpRequired = options.otpRequired !== false;
+  const staff = options.staffForm === true;
+  const given = (value: unknown) => !staff || (value !== undefined && value !== null && value !== '');
   const requiredText: Array<[string, unknown]> = [
     ['name', dto.name], ['phone', dto.phone], ...(otpRequired ? [['otpRequestId', dto.otpRequestId] as [string, unknown]] : []),
-    ['gender', dto.gender], ['locality', dto.locality], ['pincode', dto.pincode],
+    ['locality', dto.locality], ...(staff ? [] : [['gender', dto.gender], ['pincode', dto.pincode]] as Array<[string, unknown]>),
   ];
   for (const [field, value] of requiredText) {
     if (typeof value !== 'string' || !value.trim()) {
@@ -71,13 +79,13 @@ export function validateJobSeekerRegistration(
   // he can be called any time.
   const window = REGISTRATION_WINDOWS[dto.bestTimeToCall ?? '09-21'];
   if (!window) throw new BadRequestException('bestTimeToCall is invalid');
-  if (!HEARD_FROM_VALUES.includes(dto.heardFrom)) {
+  if (given(dto.heardFrom) && !HEARD_FROM_VALUES.includes(dto.heardFrom)) {
     throw new BadRequestException('heardFrom is invalid');
   }
-  if (!SHIFT_PREFERENCES.includes(dto.shiftPreference)) {
+  if (given(dto.shiftPreference) && !SHIFT_PREFERENCES.includes(dto.shiftPreference)) {
     throw new BadRequestException('shiftPreference is invalid');
   }
-  if (!JOB_TYPES.includes(dto.jobType)) {
+  if (given(dto.jobType) && !JOB_TYPES.includes(dto.jobType)) {
     throw new BadRequestException('jobType is invalid');
   }
   if (!['monthly', 'daily'].includes(dto.salaryPeriod)) {
@@ -91,7 +99,7 @@ export function validateJobSeekerRegistration(
   if (dto.longitude != null && (!Number.isFinite(dto.longitude) || dto.longitude < -180 || dto.longitude > 180)) {
     throw new BadRequestException('longitude must be between -180 and 180');
   }
-  if (!Number.isSafeInteger(dto.travelDistanceKm) || dto.travelDistanceKm <= 0) {
+  if (given(dto.travelDistanceKm) && (!Number.isSafeInteger(dto.travelDistanceKm) || dto.travelDistanceKm <= 0)) {
     throw new BadRequestException('travelDistanceKm must be a positive integer');
   }
 
@@ -99,12 +107,12 @@ export function validateJobSeekerRegistration(
   if (calculateAge(dob, now) < adultMinimumAge) {
     throw new BadRequestException(`Job seeker must be at least ${adultMinimumAge} years old`);
   }
-  const availableFrom = parseRegistrationDate(dto.availableFrom, 'availableFrom');
+  const availableFrom = given(dto.availableFrom) ? parseRegistrationDate(dto.availableFrom, 'availableFrom') : null;
   // Optional since 26 Nov: the field app no longer asks it.
   const lookingSince = dto.lookingSince === undefined || dto.lookingSince === null || dto.lookingSince === ''
     ? null
     : parseRegistrationDate(dto.lookingSince, 'lookingSince');
-  validateSalaryRange(dto.minSalary, dto.maxSalary);
+  validateSalaryRange(dto.minSalary, given(dto.maxSalary) ? dto.maxSalary : dto.minSalary);
 
   if (!Array.isArray(dto.trades) || dto.trades.length < 1 || dto.trades.length > 3) {
     throw new BadRequestException('One to three trades are required');
@@ -125,10 +133,11 @@ export function validateJobSeekerRegistration(
     throw new BadRequestException('A trade cannot be listed more than once');
   }
 
-  if (!Array.isArray(dto.spokenLanguages) || dto.spokenLanguages.length === 0) {
+  const languages = staff ? dto.spokenLanguages ?? [] : dto.spokenLanguages;
+  if (!Array.isArray(languages) || (!staff && languages.length === 0)) {
     throw new BadRequestException('At least one spoken language is required');
   }
-  const spokenLanguages = dto.spokenLanguages.map((language, index) => {
+  const spokenLanguages = languages.map((language, index) => {
     if (typeof language !== 'string' || !language.trim()) {
       throw new BadRequestException(`spokenLanguages[${index}] is required`);
     }
@@ -138,7 +147,11 @@ export function validateJobSeekerRegistration(
     throw new BadRequestException('A spoken language cannot be listed more than once');
   }
 
+  const wantedExtras = wantedExtrasFrom(dto.wantedExtras);
+  if (!wantedExtras) throw new BadRequestException(`wantedExtras must be from: ${VACANCY_EXTRAS.join(', ')}`);
+
   return {
+    wantedExtras,
     name: dto.name.trim(),
     phone,
     preferredCallWindowStart: window[0],

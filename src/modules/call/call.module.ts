@@ -7,6 +7,7 @@ import { ConsentModule } from '../consent/consent.module';
 import { CallController } from './call.controller';
 import { CallService } from './call.service';
 import { CallClock } from './call-clock';
+import { TeleCmiStatusKeeper } from './telecmi-status-keeper.service';
 import { AttendanceModule } from '../attendance/attendance.module';
 import { RecordingCopyJob } from './recording-copy.job';
 import { CallFollowThroughService } from './call-follow-through.service';
@@ -26,6 +27,7 @@ import {
   providers: [
     CallService,
     CallClock,
+    TeleCmiStatusKeeper,
     CallFollowThroughService,
     RecordingCopyJob,
     {

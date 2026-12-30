@@ -1,5 +1,9 @@
 import { businessStage, type BusinessStageFacts } from './business-stage';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /** 18 Dec 2026 (owner): the business list's status pill says what is really happening. */
 describe('businessStage', () => {
   const facts = (over: Partial<BusinessStageFacts>): BusinessStageFacts => ({
@@ -12,8 +16,8 @@ describe('businessStage', () => {
     expect(businessStage(facts({ verificationStatus: null, visited: true, visitAssigned: true }))).toMatchObject({ code: 'visited_waiting_sign' });
   });
 
-  it('not visited: "Lead · visit needed", "Visit needed", or "Visit assigned" once a field agent has it', () => {
-    expect(businessStage(facts({}))).toEqual({ code: 'lead_visit_needed', label: 'Lead · visit needed' });
+  it('not visited: "Saved by phone · agreement not signed", "Visit needed", or "Visit assigned" once a field agent has it', () => {
+    expect(businessStage(facts({}))).toEqual({ code: 'lead_visit_needed', label: 'Saved by phone · agreement not signed' });
     expect(businessStage(facts({ verificationStatus: 'pending_visit' }))).toEqual({ code: 'visit_needed', label: 'Visit needed' });
     expect(businessStage(facts({ verificationStatus: 'pending_visit', visitAssigned: true }))).toEqual({ code: 'visit_assigned', label: 'Visit assigned' });
     expect(businessStage(facts({ visitAssigned: true }))).toMatchObject({ code: 'visit_assigned' });

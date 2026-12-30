@@ -27,6 +27,7 @@ import { isMinimumWageZone } from '../trade/minimum-wage';
 import { recheckVacancyWageFlags } from '../vacancy/wage-recheck';
 import { ownerVisitOtpPurpose } from '../../common/otp/bound-otp-purposes';
 import { onApprovedLeave } from '../field-visit/field-handover.service';
+import { businessCheckRequired } from './business-check-switch';
 import { AUTO_CHECK_FLAG, BusinessAutoCheckService, isHouseholdBusiness } from './business-auto-check.service';
 import { findFieldAgentShopProof } from './business-field-proof';
 import { codedError } from '../../common/http/coded-error';
@@ -226,7 +227,8 @@ export class BusinessVerificationService {
         },
         include: { suggestedStaff: { select: { id: true, code: true, name: true } } },
       });
-      if (dto.purpose === 'verification' && !visitWhileChecking) {
+      // 27 Dec 2026: with the business check off a visit someone books anyway does not move the business to "visit needed".
+      if (dto.purpose === 'verification' && !visitWhileChecking && businessCheckRequired()) {
         await tx.business.update({
           where: { id: businessId },
           data: { verificationStatus: 'pending_visit' },
@@ -388,6 +390,8 @@ export class BusinessVerificationService {
     const assignment = await this.prisma.visitAssignment.findUnique({ where: { id: assignmentId }, include: { business: true } });
     if (!assignment || assignment.purpose !== 'business_signup' || assignment.status !== 'pending') return null;
     const business = assignment.business;
+    // 27 Dec 2026: with the business check off nobody is sent to check it, and its status does not move.
+    if (!businessCheckRequired()) return null;
     if (business.verificationStatus === 'lead') {
       await this.prisma.$transaction(async (tx) => {
         const moved = await tx.business.updateMany({ where: { id: business.id, verificationStatus: 'lead' }, data: { verificationStatus: 'pending_visit' } });
@@ -560,6 +564,8 @@ export class BusinessVerificationService {
    * open verification visit request (an app sign-up's own request counts; a second is never made).
    */
   private async sendForFieldVisit(businessId: string, changedByStaffId?: string | null) {
+    // 27 Dec 2026: with the business check off no visit is asked for and the signed business is usable as it is.
+    if (!businessCheckRequired()) return null;
     const business = await this.prisma.business.findUnique({ where: { id: businessId } });
     if (!business || !FIELD_VERIFY_STATUSES.includes(business.verificationStatus ?? 'lead')) return null;
     const suggestedStaffId = await this.suggestFieldAgent(business);

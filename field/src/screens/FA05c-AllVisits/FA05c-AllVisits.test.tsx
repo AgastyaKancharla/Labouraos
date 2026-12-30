@@ -50,7 +50,8 @@ describe('FA05c All visits', () => {
     await fireEvent.changeText(screen.getByTestId('all-visits-search'), 'tiff');
     await waitFor(() => expect(asked.some((a) => a.includes('q=tiff'))).toBe(true));
     await waitFor(() => expect(screen.queryByTestId('all-visit-v-1')).toBeNull());
-    expect(screen.getByTestId('all-visit-v-2')).toBeTruthy();
+    // v-1 also goes while the search is still loading, so wait for the answer to arrive.
+    await waitFor(() => expect(screen.getByTestId('all-visit-v-2')).toBeTruthy());
   });
 
   it('says so when nothing matches', async () => {

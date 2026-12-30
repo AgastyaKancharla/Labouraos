@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { TEAM_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatTimeIST } from '../../../lib/format/date';
@@ -43,7 +44,7 @@ export default function AttendanceLive() {
       csv: (r) => `${rightNow(r, now)}${r.atBusiness ? ` · at ${r.atBusiness.name}` : ''}`,
     },
     { key: 'login', header: 'Login', cell: (r) => (r.loginAt ? <span>{formatTimeIST(r.loginAt)}{r.lateMinutes > 0 ? <span className="ceo-cell-sub"> · {formatLateMinutes(r.lateMinutes)} late</span> : null}</span> : '—'), csv: (r) => r.loginAt, hideOnPhone: true },
-    { key: 'prod', header: 'Production today', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds), hideOnPhone: true },
+    { key: 'prod', header: 'Hours worked today', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds), hideOnPhone: true },
     { key: 'breaks', header: 'Breaks', cell: (r) => `${hm(r.breakSeconds)}${r.breakOverSeconds ? ` (${hm(r.breakOverSeconds)} over)` : ''}`, csv: (r) => hm(r.breakSeconds), hideOnPhone: true },
     { key: 'logout', header: '', cell: (r) => <LogOutPersonButton staffId={r.staff.id} name={r.staff.name} status={r.status} />, csv: () => '' },
   ];
@@ -53,17 +54,17 @@ export default function AttendanceLive() {
       <TopBar back={{ to: to('C-Team-Attendance'), label: 'Attendance' }} title="Attendance · live board" subtitle="Who is working right now, across every team." />
       <AttendanceTabs />
       <StatGrid>
-        <StatTile label="Active" value={count((r) => r.status === 'available')} tone="good" loading={board.isPending} />
-        <StatTile label="Start of day" value={count((r) => r.status === 'start_of_day')} tone="violet" loading={board.isPending} />
-        <StatTile label="On calls / visits" value={count((r) => BUSY.includes(r.status))} tone="royal" loading={board.isPending} />
-        <StatTile label="On break" value={count((r) => BREAKS.includes(r.status) && !r.overBreak)} tone="cyan" loading={board.isPending} />
-        <StatTile label="Over break time" value={count((r) => r.overBreak)} tone="orange" loading={board.isPending} />
-        <StatTile label="Idle" value={count((r) => r.status === 'idle')} tone="gold" loading={board.isPending} />
-        <StatTile label="Missing" value={count((r) => r.status === 'not_logged_in')} tone="red" loading={board.isPending} />
+        <StatTile label="Active" value={count((r) => r.status === 'available')} tone="good" loading={board.isPending} counts={TEAM_COUNTS.active} />
+        <StatTile label="Getting ready" value={count((r) => r.status === 'start_of_day')} tone="violet" loading={board.isPending} counts={TEAM_COUNTS.gettingReady} />
+        <StatTile label="On calls / visits" value={count((r) => BUSY.includes(r.status))} tone="royal" loading={board.isPending} counts={TEAM_COUNTS.onCalls} />
+        <StatTile label="On break" value={count((r) => BREAKS.includes(r.status) && !r.overBreak)} tone="cyan" loading={board.isPending} counts={TEAM_COUNTS.onBreak} />
+        <StatTile label="Over break time" value={count((r) => r.overBreak)} tone="orange" loading={board.isPending} counts={TEAM_COUNTS.overBreak} />
+        <StatTile label="Idle" value={count((r) => r.status === 'idle')} tone="gold" loading={board.isPending} counts={TEAM_COUNTS.idle} />
+        <StatTile label="Not logged in" value={count((r) => r.status === 'not_logged_in')} tone="red" loading={board.isPending} counts={TEAM_COUNTS.notIn} />
       </StatGrid>
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable columns={columns} rows={people} rowKey={(r) => r.staff.id} caption="Live board" loading={board.isPending} error={board.error} onRetry={() => void board.refetch()} download="attendance-live" emptyTitle="Nobody marks attendance yet." onRowClick={(r) => navigate(to('C-Att-Person', { staffId: r.staff.id }))} />
-        <div className="ceo-note">Updates every few seconds · calls go only to people who are Active · Start of day counts as unproductive</div>
+        <div className="ceo-note">Updates every few seconds · calls go only to people who are Active · Getting ready (not yet taking calls) does not count as hours worked</div>
       </div>
     </div>
   );

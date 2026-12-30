@@ -879,6 +879,16 @@ a.lb-sidebar__brand,
 .lb-stat--link {
   color: var(--text);
 }
+/* The grey "what this counts" line under a number tile (27 Dec 2026, owner: plain words). One style for every tile. */
+.ceo-counts {
+  display: block;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-soft);
+  white-space: normal;
+  text-align: left;
+  font-weight: 400;
+}
 .lb-stat--link:hover {
   border-color: var(--royal);
   color: var(--text);
@@ -1688,6 +1698,8 @@ img.lb-staffphoto {
 /* Row menus ("Edit ▾", "Access ▾") on Team & access and Staff & access (17 Nov): RowMenu.tsx */
 .lb-menu { position: relative; display: inline-flex; }
 .lb-menu__button { min-height: 44px; gap: 6px; white-space: nowrap; }
+.lb-menu__button--link { min-height: 32px; padding: 4px 6px; background: none; border: 0; color: var(--royal); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; }
+.lb-menu__note { margin: 0; padding: 8px 12px; font-size: 12px; color: var(--text-soft); max-width: 280px; }
 .lb-menu__list {
   position: fixed;
   z-index: 90;
@@ -1873,25 +1885,6 @@ img.lb-staffphoto {
 }
 .lb-upi-app--other {
   grid-column: 1 / -1;
-}
-
-/* ---------- unfinished registrations banner (21 Nov) ---------- */
-.lb-drafts {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.lb-drafts__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.lb-drafts__actions {
-  display: flex;
-  gap: 8px;
 }
 
 /* ---------- "Where they're stuck" (21 Nov) ---------- */
@@ -2159,18 +2152,23 @@ img.lb-staffphoto {
 .lb-combo { position: relative; margin-bottom: 6px; }
 .lb-combo .lb-select-search { width: 100%; padding-right: 32px; cursor: pointer; }
 .lb-combo .lb-select-search:focus { cursor: text; }
-.lb-combo__chevron { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-soft); }
+.lb-combo::after { content: '▾'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-soft); }
+/* The box that stands in for a plain dropdown in a filter bar or a table row. */
+.lb-combo.lb-combo--inline { display: inline-block; vertical-align: middle; margin-bottom: 0; min-width: 130px; max-width: 100%; text-transform: none; letter-spacing: normal; }
 .lb-combo__none { padding: 10px 12px; color: var(--text-soft); font-style: italic; }
 .lb-combo__add { color: var(--navy); font-weight: 600; border-top: 1px solid var(--line); }
 /* The native dropdown kept under a typeable box: out of sight, still there for the form and screen readers. */
 .lb-native-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; border: 0 !important; }
 .lb-combo__list {
   position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 30;
-  margin: 0; padding: 4px 0; list-style: none;
-  max-height: 280px; overflow-y: auto;
+  margin: 0; padding: 4px 0; list-style: none; text-align: left; font-weight: 400;
+  max-height: 360px; overflow-y: auto; overscroll-behavior: contain;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-pop);
 }
-.lb-combo__opt { padding: 10px 12px; min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text); }
+.lb-combo__opt { padding: 6px 12px; min-height: 36px; display: flex; align-items: center; cursor: pointer; color: var(--text); }
+@media (pointer: coarse), (max-width: 700px) { .lb-combo__opt { min-height: 44px; } }
+.lb-find { position: sticky; top: 0; z-index: 1; width: 100%; box-sizing: border-box; flex: none; margin-bottom: 4px; padding: 8px 10px; font: inherit; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--text); }
+.lb-find__none { padding: 8px; color: var(--text-soft); font-style: italic; }
 .lb-combo__opt.on { background: var(--sky-bg); color: var(--navy); font-weight: 600; }
 
 /* "Show code": the code stays until it expires or × is tapped (owner, 17 Dec 2026). */
@@ -2263,4 +2261,74 @@ img.lb-staffphoto {
   .lb-shell--bottombar .lb-shell__content {
     padding-bottom: 84px;
   }
+}
+
+/* ---------- sizing pass (owner, 28 Dec 2026: fixed-size boxes that scroll inside) ---------- */
+/* A long table scrolls inside its own box, with its headings staying on top. */
+.lb-table__scroll,
+.lb-shell__main .scrollx,
+.lb-console .scrollx {
+  max-height: max(360px, calc(100vh - 240px));
+  overflow: auto;
+}
+.lb-table__scroll thead th,
+.lb-shell__main .scrollx thead th,
+.lb-console .scrollx thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+/* Columns fit the box before it scrolls sideways: headings (and, on a laptop, cells) may take two lines. */
+.lb-shell__main table th,
+.lb-console table th {
+  white-space: normal;
+}
+@media (min-width: 901px) and (max-width: 1500px) {
+  .lb-shell__main :is(.panel, .card, .scrollx) table th,
+  .lb-console :is(.panel, .card, .scrollx) table th {
+    padding-left: 9px;
+    padding-right: 9px;
+    letter-spacing: 0.02em;
+  }
+  .lb-shell__main :is(.panel, .card, .scrollx) table td,
+  .lb-console :is(.panel, .card, .scrollx) table td {
+    white-space: normal;
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+  .lb-shell__main table td :is(button, .btn2, .btn, .pill),
+  .lb-console table td :is(button, .btn2, .btn, .pill) {
+    white-space: nowrap;
+  }
+}
+/* A row of number tiles always fills the width: equal heights, and a short last row stretches. */
+.lb-stat-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+.lb-stat-grid > * {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+@media (min-width: 1280px) {
+  /* up to 8 tiles: one row; 9 or 10: five a row; 11 or more: six a row */
+  .lb-stat-grid > * { flex: 1 1 0; }
+  .lb-stat-grid:has(> :nth-child(9)) > * { flex: 1 1 calc(20% - 10px); }
+  .lb-stat-grid:has(> :nth-child(11)) > * { flex: 1 1 calc(16.66% - 10px); }
+}
+@media print {
+  .lb-table__scroll,
+  .lb-shell__main .scrollx,
+  .lb-console .scrollx { max-height: none; overflow: visible; }
+}
+@media (min-width: 901px) {
+  .lb-shell__main .lb-table__scroll td { white-space: normal; overflow-wrap: break-word; }
+  .lb-shell__main .lb-page > * { min-width: 0; }
+}
+/* The call agent tables sit in .scroll: the same fixed box, headings on top. */
+@media (min-width: 901px) {
+  .lb-console .lb-page .card > .scroll, .lb-console .lb-page > .card.scroll { max-height: max(360px, calc(100vh - 240px)); overflow: auto; }
+  .lb-console .lb-page .card > .scroll thead th, .lb-console .lb-page > .card.scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+  .lb-shell__main .two-col .scrollx td { white-space: normal; }
 }

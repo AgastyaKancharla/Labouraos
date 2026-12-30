@@ -8,6 +8,7 @@ const bypassLogger = new Logger('BypassChargeTotals');
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
+import { bankNotLinked } from './bank-not-linked';
 import { evaluatePlacementRefundEligibility } from '../placement/placement-refund-eligibility';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import {
@@ -245,7 +246,7 @@ export class CeoMoneyService {
           : []),
       ],
     };
-    const [total, payments, totals, unmatched, unmatchedCount, mismatches, duplicates, unpaid, setAside] = await Promise.all([
+    const [total, payments, totals, unmatched, notLinked, mismatches, duplicates, unpaid, setAside] = await Promise.all([
       this.prisma.payment.count({ where }),
       this.prisma.payment.findMany({
         where,
@@ -260,8 +261,9 @@ export class CeoMoneyService {
       }),
       this.totals(range),
       this.prisma.bankCredit.findMany({ where: { status: 'unmatched' }, orderBy: { receivedAt: 'desc' }, take: 50 }),
-      // The tile counts every unmatched credit; the list under it shows the latest 50 (screen test 4 Dec).
-      this.prisma.bankCredit.count({ where: { status: 'unmatched' } }),
+      // The tile counts every unmatched credit; the list under it shows the latest 50 (screen test 4 Dec). One count and one rupee
+      // figure, the same ones Home and Finance's Money today show (27 Dec 2026).
+      bankNotLinked(this.prisma),
       this.prisma.reviewFlag.count({ where: { kind: 'payment_mismatch', status: 'open' } }),
       this.prisma.payment.count({ where: { type: 'duplicate_refund', status: { in: ['pending', 'approved'] } } }),
       this.prisma.placement.findMany({
@@ -297,7 +299,13 @@ export class CeoMoneyService {
       summary: {
         receivedInclGstPaise: totals.receivedInclGstPaise,
         matched: total,
-        unmatchedCredits: unmatchedCount,
+        unmatchedCredits: notLinked.count,
+        unmatchedPaise: notLinked.paise,
+        // 28 Dec 2026: of the unlinked money, what is probably in Received already (paid outside), and the bank total.
+        probablyCountedPaise: notLinked.probablyCountedPaise,
+        probablyCountedCount: notLinked.probablyCountedCount,
+        linkedPaise: notLinked.linkedPaise,
+        bankTotalPaise: notLinked.totalPaise,
         amountMismatches: mismatches,
         duplicatesToRefund: duplicates,
       },

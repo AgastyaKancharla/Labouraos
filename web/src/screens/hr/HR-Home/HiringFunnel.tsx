@@ -27,7 +27,7 @@ export function HiringFunnel({ hiring }: { hiring: HrToday['hiring'] }) {
       ) : (
         <div role="group" aria-label="Hiring stages">
           {stages.map((s) => (
-            <HBar key={s.key} label={s.label} value={s.n} max={max} right={s.n} />
+            <HBar key={s.key} label={s.label} value={s.n} max={max} right={s.n} name="Candidates" meaning="Candidates at this stage of hiring right now." />
           ))}
         </div>
       )}

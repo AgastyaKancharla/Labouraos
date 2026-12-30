@@ -74,7 +74,7 @@ export class FirstHireService {
    * vacancy confirmation link, by phone), a field agent only for his own account (or a lead he
    * created that is still waiting for its visit), the CEO for any.
    */
-  private async assertMaySend(businessId: string, actor: Actor): Promise<void> {
+  async assertMaySend(businessId: string, actor: Actor): Promise<void> {
     if (actor.role !== 'field_agent') return;
     const b = await this.prisma.business.findUnique({
       where: { id: businessId },
@@ -281,6 +281,7 @@ export class FirstHireService {
     });
     return {
       sentBy: request.sentBy,
+      ...(request.notSentReason ? { notSentReason: request.notSentReason, metaCode: request.metaCode } : {}),
       paymentCode: request.paymentCode,
       amountPaise: request.amountPaise,
       upiUri: request.upiUri,

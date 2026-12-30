@@ -1,6 +1,10 @@
 import { makeTradeResolver } from '../trade/related-trades';
 import { assessFit, bookable, matchGroup, PreviewSeeker, PreviewVacancy, previewFit, seekerReadiness, vacancyNotFieldChecked, vacancyReadiness } from './match-preview.rules';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /** Matches tab (owner, 19 Dec 2026): preview fit and readiness labels. */
 describe('match preview rules', () => {
   const NOW = new Date('2026-12-19T08:00:00Z');
@@ -16,7 +20,7 @@ describe('match preview rules', () => {
   const vacancy = (over: Partial<PreviewVacancy> = {}): PreviewVacancy => ({
     id: 'v', status: 'open', businessId: 'b', tradeSkill: ' cook ', salaryMinPaise: 14_000_00, salaryMaxPaise: 18_000_00, salaryPeriod: 'monthly',
     latitude: 12.91, longitude: 77.59, locality: null, ageMin: null, ageMax: null, genderRequirement: null, languagesRequired: [], licencesRequired: [],
-    shift: 'day', business: { verificationStatus: 'verified', firstHireRequired: true, firstHirePaidAt: NOW, firstHirePlan: 'starter', pincode: '560078', locality: 'JP Nagar' }, ...over,
+    shift: 'day', business: { agreements: [], verificationStatus: 'verified', firstHireRequired: true, firstHirePaidAt: NOW, firstHirePlan: 'starter', pincode: '560078', locality: 'JP Nagar' }, ...over,
   });
 
   it('fits on trade, salary, distance and shift, and says why', () => {
@@ -45,7 +49,7 @@ describe('match preview rules', () => {
     expect(previewFit(seeker(far), vacancy(near), policy, NOW, trades)).toBeNull();
     const fit = previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy(near), policy, NOW, trades)!;
     expect(fit.distanceFromArea).toBe('Banashankari');
-    expect(fit.why.find((w) => w.includes('km'))).toMatch(/km from Banashankari \(preferred\)$/);
+    expect(fit.why.find((w) => w.includes('km'))).toMatch(/km from Banashankari \(work place\)$/);
     expect(fit.distanceKm).toBeLessThan(1);
     expect(previewFit(seeker({ ...far, preferredAreas: [banashankari] }), vacancy({ latitude: 13.3, longitude: 77.2 }), policy, NOW, trades)).toBeNull();
     // An area with no centre never counts; no preferred areas is the old result (home, no area named).

@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { CustomerNotificationSetting, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { DEFAULT_NOTICE_VERSION } from '../consent/consent.constants';
+import { DEFAULT_NOTICE_VERSION, STILL_GOOD_NOTICE_VERSIONS } from '../consent/consent.constants';
 import { CustomerNotificationClock } from './customer-notification.clock';
 import { notificationError, validationFailed } from './customer-notification.errors';
 
@@ -218,7 +218,7 @@ export class CustomerNotificationSettingsService {
    * it again through a consent link, as the withdrawal SMS tells them.
    */
   private async grant(subject: ProfileSubject, purpose: 'promotions' | 'job_updates', language: string): Promise<void> {
-    const where = { subjectType: subject.subjectType, subjectId: subject.subjectId, purpose, noticeVersion: DEFAULT_NOTICE_VERSION };
+    const where = { subjectType: subject.subjectType, subjectId: subject.subjectId, purpose, noticeVersion: { in: [...STILL_GOOD_NOTICE_VERSIONS] } };
     const latest = await this.prisma.consent.findFirst({ where, orderBy: { createdAt: 'desc' } });
     if (latest?.withdrawnByStaffId) return;
     // Already given and not withdrawn: not stored again. Given again after a withdrawal: a new row (17 Nov).

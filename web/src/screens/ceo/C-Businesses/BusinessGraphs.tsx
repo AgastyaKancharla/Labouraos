@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { DayBars } from '../../../components/charts/DayBars';
 import { GraphPanel, GraphStrip, useGraphStripState } from '../../../components/charts/GraphStrip';
-import { StackedBars } from '../../../components/charts/StackedBars';
+import { ScrollBars } from '../../../components/charts/ScrollBars';
 import { api as http } from '../../../lib/api/client';
 import { formatINR, formatINRCompact } from '../../../lib/format/money';
 import { useRecordsPortal } from '../_kit/records';
@@ -32,6 +32,8 @@ export interface BusinessGraphsAnswer {
   daily: Array<{ day: string; added: number; signed: number; vacancies: number; openings: number; paymentsCount: number; receivedPaise?: number }>;
   vacanciesByTrade: Array<TradeRow & { trade: string }>;
   otherTrades: (TradeRow & { trades: number }) | null;
+  /** Every trade that has a live vacancy, by name, biggest first (27 Dec 2026). A server that does not send it still gets the top 8 and "Other trades". */
+  allVacanciesByTrade?: Array<TradeRow & { trade: string }>;
   paymentKinds: Array<{ kind: PaymentKind; paymentsCount: number; receivedPaise?: number }>;
 }
 
@@ -46,6 +48,8 @@ const SUB: CSSProperties = { margin: '6px 0 2px', fontSize: 11.5, color: 'var(--
 const KINDS: CSSProperties = { margin: '8px 0 0', padding: 0, listStyle: 'none', fontSize: 12.5, color: 'var(--text)', display: 'grid', gap: 2 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** "People needed" is the dictionary word for a vacancy's headcount (27 Dec 2026); one person reads "1 person needed". */
+const needed = (n: number) => (n === 1 ? '1 person needed' : `${n} people needed`);
 
 export default function BusinessGraphs(props: { api: string; ceo: boolean; sections: boolean; section: RecordSection }) {
   const { api, ceo, sections, section } = props;
@@ -68,8 +72,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
 
   const summary = d ? (
     <>
-      Last {d.days} days: <b>{d.inRange.added}</b> {d.inRange.added === 1 ? 'business' : 'businesses'} added · <b>{d.inRange.signed}</b> signed · <b>{d.inRange.openings}</b>{' '}
-      {d.inRange.openings === 1 ? 'opening' : 'openings'} added · <b>{d.inRange.paymentsCount}</b> {d.inRange.paymentsCount === 1 ? 'payment' : 'payments'}
+      Last {d.days} days: <b>{d.inRange.added}</b> {d.inRange.added === 1 ? 'business' : 'businesses'} added · <b>{d.inRange.signed}</b> signed · <b>{d.inRange.openings}</b> {d.inRange.openings === 1 ? 'person' : 'people'} needed on new vacancies · <b>{d.inRange.paymentsCount}</b> {d.inRange.paymentsCount === 1 ? 'payment' : 'payments'}
       {receivedTotal !== undefined && (
         <>
           {' '}
@@ -88,7 +91,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
     <>
       All businesses you can see. The filters below do not change these graphs. “Signed” is the first time a business signed the agreement, and a business that
       was added and signed the same day counts in both.
-      {money && ' Rupees are what was received, before refunds, with GST where there is any. Payments > Money in shows revenue without GST and after refunds, so its figures differ.'}
+      {money && ' Rupees are what was received, before refunds, with GST where there is any. Payments > Money in shows money earned (without GST, after refunds), so its figures differ.'}
       {ceo && payments && (
         <>
           {' '}
@@ -98,15 +101,17 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
     </>
   );
 
-  const other = d?.otherTrades ?? null;
+  // Every trade by name; an older server that sends only the top 8 still gets its "Other trades" row.
+  const other = d?.allVacanciesByTrade ? null : (d?.otherTrades ?? null);
   const tradeRows = d
     ? [
-        ...d.vacanciesByTrade.map((t) => ({ name: t.trade, ...t })),
+        ...(d.allVacanciesByTrade ?? d.vacanciesByTrade).map((t) => ({ name: t.trade, ...t })),
         ...(other ? [{ name: 'Other trades', ...other }] : []),
       ].map((t) => ({
         name: t.name,
         parts: [t.openOpenings, t.waitingOpenings],
-        right: `${plural(t.openings, 'opening', 'openings')} · ${plural(t.vacancies, 'vacancy', 'vacancies')}`,
+        right: `${plural(t.vacancies, 'vacancy', 'vacancies')} · ${needed(t.openings)}`,
+        lines: [{ name: 'Vacancies', value: String(t.vacancies), meaning: 'One vacancy is one job at one business.' }],
       }))
     : [];
 
@@ -129,8 +134,8 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
           <DayBars
             days={d.daily.map((x) => x.day)}
             series={[
-              { name: 'Added', values: d.daily.map((x) => x.added), tone: 'light' },
-              { name: 'Signed the agreement', values: d.daily.map((x) => x.signed), tone: 'royal' },
+              { name: 'Added', values: d.daily.map((x) => x.added), tone: 'light', meaning: 'Businesses saved that day.' },
+              { name: 'Signed the agreement', values: d.daily.map((x) => x.signed), tone: 'royal', meaning: 'Businesses that signed the agreement for the first time that day.' },
             ]}
             label="New businesses per day"
             empty={`No business was added in the last ${d.days} days.`}
@@ -138,29 +143,33 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
         )}
       </GraphPanel>
 
-      <GraphPanel title="Vacancies" aside="openings">
+      <GraphPanel title="Vacancies" aside="people needed">
         {d && (
           <>
             <p style={SUB}>Added per day</p>
             <DayBars
               days={d.daily.map((x) => x.day)}
-              series={[{ name: 'Openings added', values: d.daily.map((x) => x.openings), tone: 'cyan' }]}
+              series={[{ name: 'People needed (new vacancies)', values: d.daily.map((x) => x.openings), tone: 'cyan', meaning: 'People needed on the vacancies added that day. Replacements and cancelled vacancies are left out.' }]}
               height={90}
-              label="Openings added per day"
+              label="People needed on new vacancies per day"
               empty={`No vacancies were added in the last ${d.days} days.`}
             />
             <p style={SUB}>
-              Last {d.days} days: {plural(d.inRange.openings, 'opening', 'openings')} in {plural(d.inRange.vacancies, 'vacancy', 'vacancies')}.
+              Last {d.days} days: {plural(d.inRange.vacancies, 'vacancy', 'vacancies')} · {needed(d.inRange.openings)}.
             </p>
             <p style={SUB}>By trade, right now</p>
-            <StackedBars
+            <ScrollBars
               rows={tradeRows}
               parts={[
-                { name: 'Open', tone: 'royal' },
-                { name: 'Waiting for the owner or a check', tone: 'grey' },
+                { name: 'Open', tone: 'royal', meaning: 'People needed on vacancies the owner has confirmed.' },
+                { name: 'Waiting for the owner or a check', tone: 'grey', meaning: 'People needed on vacancies not confirmed yet.' },
               ]}
               label="Vacancies by trade"
               empty="No vacancies yet."
+              noun="trades"
+              totalName="People needed"
+              totalMeaning="People needed on the vacancies in this trade right now."
+              maxHeight={200}
             />
           </>
         )}
@@ -182,7 +191,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
             {showRupees ? (
               <DayBars
                 days={d.daily.map((x) => x.day)}
-                series={[{ name: 'Received before refunds', values: d.daily.map((x) => x.receivedPaise ?? 0), tone: 'orange' }]}
+                series={[{ name: 'Received before refunds', values: d.daily.map((x) => x.receivedPaise ?? 0), tone: 'orange', meaning: 'Money received from businesses that day, before refunds.' }]}
                 format={formatINRCompact}
                 height={90}
                 label="Rupees received per day, before refunds"
@@ -191,7 +200,7 @@ export default function BusinessGraphs(props: { api: string; ceo: boolean; secti
             ) : (
               <DayBars
                 days={d.daily.map((x) => x.day)}
-                series={[{ name: 'Payments', values: d.daily.map((x) => x.paymentsCount), tone: 'orange' }]}
+                series={[{ name: 'Payments', values: d.daily.map((x) => x.paymentsCount), tone: 'orange', meaning: 'Payments received from businesses that day, by the day the money reached the bank.' }]}
                 height={90}
                 label="Payments per day"
                 empty={`No payments in the last ${d.days} days.`}

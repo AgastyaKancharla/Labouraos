@@ -14,6 +14,7 @@ import {
   refundBucket,
   sumPaise,
   weekBuckets,
+  mondayWeekBuckets,
   countBy,
   median,
 } from './ceo-common';
@@ -77,6 +78,40 @@ describe('CEO portal helpers', () => {
     const months = monthBuckets(now, 5);
     expect(months.map((m) => m.month)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
     expect(monthBuckets(new Date('2026-01-15T00:00:00Z'), 2).map((m) => m.month)).toEqual(['2025-12', '2026-01']);
+  });
+
+  it('builds real weeks, Monday to Sunday in IST, the running one marked', () => {
+    // Wednesday 11 Nov 2026, 12:00 IST: this week is Mon 9 to Sun 15 Nov and is still running.
+    const weeks = mondayWeekBuckets(now, 6);
+    expect(weeks).toHaveLength(6);
+    expect(weeks.map((w) => w.start)).toEqual(['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09']);
+    expect(weeks.map((w) => w.end)).toEqual(['2026-10-11', '2026-10-18', '2026-10-25', '2026-11-01', '2026-11-08', '2026-11-15']);
+    expect(weeks.map((w) => w.running)).toEqual([false, false, false, false, false, true]);
+    // whole weeks run from 00:00 IST Monday to 23:59:59.999 IST Sunday; the running one stops at "now"
+    expect(weeks[4].from.toISOString()).toBe('2026-11-01T18:30:00.000Z');
+    expect(weeks[4].to.toISOString()).toBe('2026-11-08T18:29:59.999Z');
+    expect(weeks[5].to.toISOString()).toBe(now.toISOString());
+  });
+
+  it('puts a Sunday in the week that ends on it and starts a new week at midnight IST on Monday', () => {
+    const sundayNight = new Date('2026-12-27T17:00:00.000Z'); // Sun 27 Dec, 10:30 PM IST
+    const sun = mondayWeekBuckets(sundayNight, 2);
+    expect(sun.map((w) => [w.start, w.end, w.running])).toEqual([
+      ['2026-12-14', '2026-12-20', false],
+      ['2026-12-21', '2026-12-27', true],
+    ]);
+    const mondayAfterMidnight = new Date('2026-12-27T18:45:00.000Z'); // Mon 28 Dec, 00:15 IST
+    const mon = mondayWeekBuckets(mondayAfterMidnight, 2);
+    expect(mon.map((w) => [w.start, w.end, w.running])).toEqual([
+      ['2026-12-21', '2026-12-27', false],
+      ['2026-12-28', '2027-01-03', true],
+    ]);
+  });
+
+  it('does not call a week running when the period ended in a finished week', () => {
+    const past = new Date('2026-11-12T06:30:00.000Z');
+    const weeks = mondayWeekBuckets(past, 1, new Date('2026-12-27T00:00:00.000Z'));
+    expect(weeks[0].running).toBe(false);
   });
 
   it('adds money only as integer paise', () => {
