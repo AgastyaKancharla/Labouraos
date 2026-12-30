@@ -13,6 +13,8 @@ export const SALES_BOT_ASK_SWITCH = 'sales_bot_ask';
 export const SALES_BOT_WAITING_SWITCH = 'sales_bot_waiting';
 /** Does it write to people who went quiet (owner, 29 Dec 2026: "what is happening with the people who are not responding")? */
 export const SALES_BOT_FOLLOW_UPS_SWITCH = 'sales_bot_follow_ups';
+/** Does the small model read her finished chats and say what to improve (owner, 29 Dec 2026)? */
+export const SALES_BOT_REVIEWS_SWITCH = 'sales_bot_reviews';
 /** People still waiting can be answered free until 23 hours after their last message (Meta: 24). */
 export const WAITING_WINDOW_MS = 23 * 60 * 60_000;
 /** At most how many people it takes in all. */
@@ -264,20 +266,22 @@ export function missingForLink(side: BotSide, d: SalesDetails): string[] {
   const missing: string[] = [];
   const need = (ok: unknown, what: string) => { if (ok === undefined || ok === '') missing.push(what); };
   if (side === 'job_seeker') {
-    need(d.name, 'full name');
+    need(d.name, 'full name'); // first, so she can call them by it (owner, 30 Dec 2026)
     need(d.work, 'kind of work');
     need(d.yearsExperience, 'years of experience (0 for a fresher)');
     need(d.area, 'area they stay in');
     need(d.salaryRupees, 'lowest salary they want');
     need(d.dateOfBirth, 'date of birth (day, month and year)');
   } else if (side === 'business') {
+    // Their name, then what they came for; the role comes last (29 Dec 2026: a car spa with a full order stopped at "are you the owner?").
     need(d.name, 'name of the person writing');
-    need(d.contactRole, 'whether they are the owner, manager, HR or supervisor');
-    need(d.businessName, 'business name');
-    need(d.area, 'area of the business');
     need(d.work, 'which staff they need');
     need(d.headcount, 'how many people');
+    need(d.area, 'area of the business');
+    need(d.businessName, 'business name');
+    need(d.contactRole, 'whether they are the owner, manager, HR or supervisor');
   } else {
+    need(d.name, 'full name');
     missing.push('whether they want a job or need staff');
   }
   return missing;
@@ -419,4 +423,97 @@ export function wantsUsAgain(message: string, endedAs: string, reason: string | 
   if (endedAs === 'handed_over') return reason === 'asked_for_person' && /regist|\blink\b|here|chat|illi|illē|ಇಲ್ಲೇ|ಇಲ್ಲಿ|ರಿಜಿಸ್ಟ|ಲಿಂಕ್|ಚಾಟ್|यहीं|यहां|लिंक|रजिस्ट|yahi/i.test(t);
   if (endedAs === 'under_age') return /\d|age|experience|born|birth|joining|ವಯಸ್ಸು|ಅನುಭವ|ವರ್ಷ|उम्र|साल/.test(t);
   return endedAs === 'stopped' && !/^(ok|okay|k|sari|ಸರಿ|thanks|thank you|thank u|tq|ಧನ್ಯವಾದ|ಥ್ಯಾಂಕ್ಸ್|ठीक है|bye|👍|🙏)( sir| madam)?$/.test(t);
+}
+
+// ------------------------------------------------------------------ not interested, too many questions, the call back (owner, 30 Dec 2026)
+
+/** "Not interested", alone in a message. The first time she asks why; the second time it is a stop. */
+export function saysNotInterested(message: string): boolean {
+  const t = message.trim().toLowerCase().replace(/[.!,\s]+$/g, '').replace(/\s+(sir|madam|mam|bro|now|in this|thanks|thank you)$/g, '');
+  return /^(no[, ]+)?((sorry[, ]+)?(i am|i'm|im|am) )?(not interested|no interest|not intrested|interest(ed)? illa|ಆಸಕ್ತಿ ಇಲ್ಲ|ಇಂಟರೆಸ್ಟ್ ಇಲ್ಲ|interest nahi( hai)?|रुचि नहीं( है)?|इंटरेस्ट नहीं( है)?)$/.test(t);
+}
+
+/** Questions that register nobody (12 of 26 people stopped at them on 29 Dec 2026). */
+const IDLE_QUESTION = /why (did|have) (you|u) (leave|left|quit)|reason (for|of) leaving|how (are|r|have|do) (you|u)( been)? (search|look)|what (is|was|has been) the (problem|difficulty)|ಬಿಡ(ಲು|ೋಕೆ) ಕಾರಣ|(ಯಾಕೆ|ಏಕೆ) (ಕೆಲಸ )?ಬಿಟ್ಟ|ಹೇಗೆ (ಕೆಲಸ )?ಹುಡುಕ|yaake bittri|yake bitt|hege hudu?k/i;
+
+/** A draft that would tire the person: rewritten once, never a reason to send nothing. */
+export function tiringQuestion(messages: readonly string[], missing: readonly string[]): string | null {
+  const text = messages.join('\n');
+  const next = missing.length ? ' Ask only what the line NEXT QUESTION says.' : '';
+  if (IDLE_QUESTION.test(text)) return `Do not ask why they left or how they search: it registers nobody.${next}`;
+  // "Which business is it? A shop, a hotel, a factory?" is one question with its choices.
+  const asked = text.replace(/\?\s+(an?|like|or)\s[^?.!\n]{1,60}\?/gi, '?');
+  if ((asked.match(/[?？]/g) ?? []).length > 1) return `Ask ONE question only, not two or three.${next}`;
+  return null;
+}
+
+/** They ask what it costs: then the money is told at once, not one turn later. */
+const ASKS_MONEY = /₹|\b(rs|rupees?|fees?|charges?|pay(ment|ing)?|money|cost|price|free|duddu|paisa|paise|kitna|estu|eshtu)\b|ಹಣ|ದುಡ್ಡು|ಎಷ್ಟು|ಫೀಸ್|ಚಾರ್ಜ್|पैसा|पैसे|कितना|फीस|चार्ज/i;
+
+/**
+ * The profile first, the money after their answer (owner, 30 Dec 2026: right after "no job today" the ₹99 sounded like paying for
+ * nothing). True for the reply that has just got the last detail and already speaks of our charge. Written again once, never a refusal.
+ */
+export function moneyTooSoon(messages: readonly string[], justComplete: boolean, newWords: string, t: TermsNumbers): boolean {
+  return justComplete && !ASKS_MONEY.test(newWords) && amountsIn(messages.join('\n')).some((n) => n === t.firstRupees || n === t.totalRupees);
+}
+
+/**
+ * Their profile is made, and now they correct a detail ("sorry, 25000", another date of birth). Only what they typed just now and
+ * what we had saved before: a small difference in how the model writes an old detail never changes the record.
+ */
+export function correctedDetails(record: SalesDetails, saved: SalesDetails, now: SalesDetails, newWords: string): Partial<Pick<SalesDetails, 'name' | 'area' | 'salaryRupees' | 'dateOfBirth'>> {
+  const out: ReturnType<typeof correctedDetails> = {};
+  const known = <K extends 'name' | 'area' | 'salaryRupees' | 'dateOfBirth'>(key: K) => now[key] !== undefined && saved[key] === record[key] && now[key] !== record[key];
+  const typed = newWords.toLowerCase();
+  if (known('name') && typed.includes(now.name!.toLowerCase())) out.name = now.name;
+  if (known('area') && typed.includes(now.area!.toLowerCase())) out.area = now.area;
+  if (/\d/.test(newWords)) {
+    if (known('salaryRupees')) out.salaryRupees = now.salaryRupees;
+    if (known('dateOfBirth')) out.dateOfBirth = now.dateOfBirth;
+  }
+  return out;
+}
+
+/** Our words already said that there is a charge. */
+export function saysCharge(ours: string): boolean {
+  return /\b(charges?|fees?)\b|₹|ಚಾರ್ಜ್|ಫೀ|चार्ज|फीस/i.test(ours);
+}
+
+/** "Your profile is created/ready", in the words she uses: only sent once the software really made it. */
+export function saysProfileMade(text: string): boolean {
+  return /\bprofile\b[^.?!\n]{0,30}\b(created|ready|made|done|set up|ban ga(yi|ya)|ready ide|aagide|agide)\b|\b(created|made|set up)\b[^.?!\n]{0,20}\bprofile\b|(ಪ್ರೊಫೈಲ್|प्रोफ़?ाइल)[^.?!\n]{0,30}(ರೆಡಿ|ಆಗಿದೆ|ಆಯ್ತು|ಮಾಡಿದ್ದೀ|रेडी|तैयार|बन गई|बन गया|बना दी)/i.test(text);
+}
+
+/** The same meaning in five ways: each person gets one of them all through the talk. */
+export function versionOf(seed: string): number {
+  let sum = 0;
+  for (const c of seed) sum = (sum * 31 + (c.codePointAt(0) ?? 0)) % 9973;
+  return (sum % 5) + 1;
+}
+
+/** Call backs in one hour before the next hour is offered. */
+export const CALL_BACKS_PER_HOUR = 10;
+const IST_MS = 5.5 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+export interface CallBackSlot { start: Date; words: string }
+
+/** Whole hours a call back can be in, from the next one: Monday to Saturday, 9 AM to 7 PM IST, never less than 30 minutes away. */
+export function callBackSlots(now: Date, count: number): CallBackSlot[] {
+  const slots: CallBackSlot[] = [];
+  const local = (at: number) => new Date(at + IST_MS);
+  const today = local(now.getTime()).toISOString().slice(0, 10);
+  const tomorrow = local(now.getTime() + 24 * HOUR_MS).toISOString().slice(0, 10);
+  const clock = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? 'AM' : 'PM'}`;
+  let at = Math.ceil((now.getTime() + IST_MS + HOUR_MS / 2) / HOUR_MS) * HOUR_MS - IST_MS;
+  for (let i = 0; slots.length < count && i < 24 * 14; i += 1, at += HOUR_MS) {
+    const day = local(at);
+    const hour = day.getUTCHours();
+    if (day.getUTCDay() === 0 || hour < 9 || hour >= 19) continue;
+    const date = day.toISOString().slice(0, 10);
+    const when = date === today ? 'today' : date === tomorrow ? 'tomorrow' : `on ${day.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}`;
+    slots.push({ start: new Date(at), words: `${when} between ${clock(hour)} and ${clock(hour + 1)}` });
+  }
+  return slots;
 }

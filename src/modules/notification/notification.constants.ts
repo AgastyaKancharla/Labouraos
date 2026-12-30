@@ -128,6 +128,8 @@ export const NOTIFICATION_KINDS = [
   'quality_review_decided',
   'quality_review_tiebreak',
   'quality_review_waiting',
+  // Owner, 29 Dec 2026: once a day after 9 AM, what the WhatsApp sales bot Inyora did yesterday (the CEO; for info, counts only).
+  'inyora_yesterday',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -136,7 +138,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * Kinds that tell someone something rather than ask them to do something.
  * Reading them is the work: marking one as seen clears it.
  */
-export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message', 'quality_review_opened', 'quality_review_decided', 'quality_weekly_summary', 'quality_monthly_summary', 'team_lead_day_note', 'app_account_deleted'];
+export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message', 'quality_review_opened', 'quality_review_decided', 'quality_weekly_summary', 'quality_monthly_summary', 'team_lead_day_note', 'app_account_deleted', 'inyora_yesterday'];
 
 /**
  * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
@@ -355,6 +357,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   quality_review_decided: { call_agent: 'quality/:id', team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: '?review=:id', ceo: '' },
   quality_review_tiebreak: { manager: 'quality?review=:id', ceo: '' },
   quality_review_waiting: { quality_auditor: '?review=:id', manager: 'quality?review=:id', ceo: '' },
+  inyora_yesterday: { ceo: 'inyora?tab=improve&p=custom&from=:day&to=:day' },
 };
 
 /**

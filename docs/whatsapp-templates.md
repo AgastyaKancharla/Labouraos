@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then Meta refuses it, and on the live setup (SMS off) that message does not reach the person.
 
-Templates: 74.
+Templates: 75.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -72,6 +72,7 @@ Templates: 74.
 | `js_pay_balance` | Utility | en | 3 |
 | `biz_pay_link` | Utility | en | 4 |
 | `js_consent_link` | Utility | en | 2 |
+| `payment_active` | Utility | en | 3 |
 | `agreement_signed_receipt` | Utility | en | 4 |
 | `details_saved_pay_next` | Utility | en | 5 |
 | `payment_received_id_left` | Utility | en | 4 |
@@ -1305,6 +1306,25 @@ Hi {{first_name}}, here is your own Laboura registration link: {{link}} It is on
 | --- | --- |
 | `{{first_name}}` | Ravi |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## payment_active
+
+- **Name:** `payment_active`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Job seeker: payment received, ID and receipt
+
+**Body**
+
+```text
+Hi {{first_name}}, Laboura received your payment and your registration {{code}} is active. Our team is now looking for work for you. Your receipt: {{link}} Our office is at FFK Tower, Jayanagar, Bengaluru. Reply here if you want to change any detail.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{code}}` | JS-00123 |
+| `{{link}}` | https://app.laboura.com/payments/receipt/k7m4q2px |
 
 ## agreement_signed_receipt
 

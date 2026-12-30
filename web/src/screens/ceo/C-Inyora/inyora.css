@@ -105,6 +105,21 @@
 .iny-person__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 6px; }
 .iny-waits { font-weight: 700; color: var(--amber); }
 
+/* what to improve */
+.iny-gap { margin: 12px 0 0; }
+.iny-nowrap { white-space: nowrap; }
+.iny-mistake { padding: 14px 0 4px; border-top: 1px solid var(--line); }
+.iny-mistake:first-child { border-top: 0; padding-top: 0; }
+.iny-mistake__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.iny-mistake__head h3 { margin: 0; font-size: 14.5px; }
+.iny-mistake__head strong { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.iny-rows--numbered li { justify-content: flex-start; }
+.iny-rows--numbered .iny-step__no { flex: none; }
+.iny-rows--numbered .iny-rows__main { flex: 1; }
+.iny-byday { max-width: 460px; }
+.iny-found { padding: 6px 10px; border-left: 3px solid var(--gold-raw); background: var(--panel-2); overflow-wrap: anywhere; }
+.iny-found--good { border-left-color: var(--royal); }
+
 .iny-settings > .iny-text { margin: 0; }
 .iny-settings .btn2 { margin: 6px 6px 0 0; }
 /* Where a tapped number lands: below the bar at the top of a phone. */
@@ -119,7 +134,7 @@
   .iny-photo { height: 180px; }
   .iny-actions > * { flex: 1 1 45%; justify-content: center; min-height: 44px; }
   .iny-actions > :first-child { flex-basis: 100%; }
-  .iny-rows .btn2, .iny-person .btn2 { min-height: 44px; }
+  .iny-rows .btn2, .iny-person .btn2, .iny .iny-tap { min-height: 44px; }
   .iny-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .iny-facts > :first-child { grid-column: 1 / -1; }
   .iny-charts { grid-template-columns: 1fr; }

@@ -4887,14 +4887,51 @@ model SalesBotChat {
   linkSentAt     DateTime?
   linksSent      Int                  @default(0)
   handoverReason String?
+  /// The start of the hour she promised a call back in (owner, 30 Dec 2026).
+  callBackAt     DateTime?
+  /// The welcome after the bank confirmed their payment went out (owner, 30 Dec 2026): once, ever.
+  welcomedAt     DateTime?
   endedAt        DateTime?
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   calls          SalesBotCall[]
+  review         SalesBotReview?
 
   @@index([status, dueAt])
   @@index([status, lastBotAt])
   @@index([createdAt])
+  @@index([callBackAt])
+}
+
+/// Owner, 29 Dec 2026 ("whenever Inyora is texting, we should save them so that we have the analysis and can improve it"): what the
+/// small model found when it read one finished chat of hers. One row per bot chat, written again when the chat went on. Personal data
+/// (wanted, summary, suggestion, mistakes): never in a log or the audit log, cleared with the conversation (whatsapp-retention.ts, contact-traces.ts).
+model SalesBotReview {
+  id                  String       @id @default(uuid())
+  chatId              String       @unique
+  chat                SalesBotChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  /// registered_paid, registered_link_open, registered_done_free, stopped_answering, said_no, with_team, talking or other: from our own
+  /// records at the time of the review, never from the model. The reports work it out again, so a later payment counts.
+  outcome             String
+  /// What the person wanted, in a few words.
+  wanted              String?
+  /// One of REASONS in sales-bot-review.rules.ts; none when registered or still talking.
+  reasonNotRegistered String       @default("none")
+  /// From the fixed list DOUBTS.
+  doubts              String[]     @default([])
+  /// [{ kind, what }]: kind from MISTAKES, what = one short line.
+  mistakes            Json         @default("[]")
+  /// good, neutral, upset
+  mood                String       @default("neutral")
+  /// At most two plain lines, no phone number.
+  summary             String?
+  /// One line: what could have been better.
+  suggestion          String?
+  /// The newest message of the chat when it was read: a later one makes the review old.
+  lastMessageAt       DateTime
+  model               String
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
 }
 
 /// What each answer of the sales bot cost (millionths of a dollar): the spending limit reads this. Written by the bot only.

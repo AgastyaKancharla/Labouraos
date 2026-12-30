@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
-import type { InyoraPersonRow, InyoraReport, PaymentCard } from './data';
+import type { InyoraPersonRow, InyoraReport, PaymentCard, ReviewReport, ReviewRow } from './data';
 import { waitingLeft } from './Overview';
 import InyoraScreen from './index';
 
@@ -247,6 +247,112 @@ describe('Inyora: everyone', () => {
     const list = await screen.findByTestId('inyora-people');
     expect(list).toHaveTextContent('3 of 3 people');
     expect(api.calls('GET /sales-bot/people').map((c) => c.query.get('line'))).toEqual(expect.arrayContaining(['consent', 'payment', 'agreement']));
+  });
+});
+
+describe('Inyora: what to improve', () => {
+  const found = (over: Partial<ReviewReport> = {}): ReviewReport => ({
+    talkedTo: 60, reviewed: 48, notReviewed: 12,
+    outcomes: [{ key: 'stopped_answering', count: 40 }, { key: 'registered_paid', count: 8 }],
+    reasons: [{ key: 'does_not_trust', count: 22 }, { key: 'no_money_now', count: 17 }, { key: 'other', count: 1 }],
+    doubts: [{ key: 'is_it_real', count: 19 }, { key: 'refund', count: 6 }],
+    mistakes: [
+      { kind: 'asked_what_was_told', count: 9, examples: ['a', 'b', 'c'].map((x) => ({ what: `She asked the area again (${x}).`, conversationId: `m-${x}`, name: `Test Mistake ${x}` })) },
+      { kind: 'too_long', count: 1, examples: [{ what: 'She wrote six lines.', conversationId: 'm-d', name: null }] },
+    ],
+    suggestions: [{ text: 'Offer the office visit when they fear a cheat.', count: 3, conversationId: 's1', name: 'Test Suggestion' }],
+    days: [{ day: '2026-12-28', talkedTo: 20, registered: 5 }, { day: '2026-12-29', talkedTo: 40, registered: 3 }],
+    ...over,
+  });
+  const row: ReviewRow = {
+    conversationId: 'r1', name: 'Test Reviewed', code: 'JS-90009', outcome: 'stopped_answering', reason: 'does_not_trust', wanted: 'A driver job', doubts: ['is_it_real', 'refund'], mistakes: [{ kind: 'too_long', what: 'She wrote six lines.' }],
+    mood: 'upset', summary: 'He feared a cheat and stopped.', suggestion: 'Offer the office visit.',
+  };
+  const on = { switches: [sw('sales_bot', 'on', ['off', 'test', 'on']), sw('sales_bot_reviews', 'on')] };
+  const routes = { 'GET /sales-bot/reviews/report': found(), 'GET /sales-bot/reviews': { count: 1, rows: [row] }, 'GET /runtime-switches': on };
+
+  it('stands between People and Settings and says the main finding first, with how many chats were read', async () => {
+    open(routes);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'People', 'What to improve', 'Settings']);
+    await userEvent.click(screen.getByRole('tab', { name: 'What to improve' }));
+    const main = await screen.findByTestId('improve-main');
+    expect(main).toHaveTextContent('The biggest reason people did not register: they do not trust us yet. That is 22 of 40 people.');
+    expect(main).toHaveTextContent('Her most common mistake: she asks what they had already told. It is in 9 chats.');
+    expect(within(main).getByTestId('improve-reviewed')).toHaveTextContent('48 of 60 chats read');
+    expect(main).not.toHaveTextContent('Only a few chats');
+    expect(screen.getByText('Nothing changes by itself. Tell Claude which ones to use.')).toBeInTheDocument();
+    expect(screen.queryByText('Reading her chats is switched off')).toBeNull();
+  });
+
+  it('a reason opens exactly those people, each with what was found and the chat, and back', async () => {
+    const api = open(routes, '/ceo/inyora?tab=improve');
+    const bars = await screen.findByTestId('improve-reasons');
+    await userEvent.click(bars.querySelector<HTMLElement>('button[aria-label^="Does not trust us yet"]')!);
+    const list = await screen.findByTestId('improve-people');
+    const asked = api.calls('GET /sales-bot/reviews').at(-1)!.query;
+    expect([asked.get('reason'), asked.get('from'), asked.get('to')]).toEqual(['does_not_trust', '2026-12-29', '2026-12-29']);
+    for (const text of ['1 person', 'Test Reviewed', 'JS-90009', 'Stopped answering', 'He feared a cheat and stopped.', 'Asked or doubted: is it real or a cheat, will the money come back', 'She wrote six lines.', 'Better: Offer the office visit.', 'Upset at the end']) expect(list).toHaveTextContent(text);
+    expect(within(list).getByRole('link', { name: 'Open chat: Test Reviewed' })).toHaveAttribute('href', '/ceo/whatsapp?c=r1');
+    await userEvent.click(screen.getByRole('button', { name: 'Back to all' }));
+    expect(await screen.findByTestId('improve-main')).toBeInTheDocument();
+  });
+
+  it('mistakes: two examples with their chats, and all of them on a tap; doubts open their people too', async () => {
+    const api = open(routes, '/ceo/inyora?tab=improve');
+    const told = await screen.findByTestId('improve-mistake-asked_what_was_told');
+    expect(told).toHaveTextContent('in 9 chats');
+    expect(within(told).getAllByRole('link')).toHaveLength(2);
+    expect(within(told).getByRole('link', { name: 'Open chat: Test Mistake a' })).toHaveAttribute('href', '/ceo/whatsapp?c=m-a');
+    expect(within(screen.getByTestId('improve-mistake-too_long')).queryByRole('button')).toBeNull();
+    await userEvent.click(within(told).getByRole('button', { name: 'See all 9: Asked what they had already told' }));
+    await screen.findByTestId('improve-people');
+    expect(api.calls('GET /sales-bot/reviews').at(-1)!.query.get('mistake')).toBe('asked_what_was_told');
+    await userEvent.click(screen.getByRole('button', { name: 'Back to all' }));
+    await userEvent.click((await screen.findByTestId('improve-doubts')).querySelector<HTMLElement>('button[aria-label^="Will the money come back"]')!);
+    await waitFor(() => expect(api.calls('GET /sales-bot/reviews').at(-1)!.query.get('doubt')).toBe('refund'));
+  });
+
+  it('switched off: says what it does and leads to Settings, where the switch has its own heading', async () => {
+    open({ ...routes, 'GET /sales-bot/reviews/report': found({ reviewed: 0, notReviewed: 60, reasons: [], doubts: [], mistakes: [], suggestions: [] }), 'GET /runtime-switches': { switches: [sw('sales_bot', 'on', ['off', 'test', 'on']), sw('sales_bot_reviews', 'off')] } }, '/ceo/inyora?tab=improve');
+    expect(await screen.findByText('Reading her chats is switched off')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Download all chats' });
+    expect(screen.queryByTestId('improve-main')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Turn it on in Settings' }));
+    expect(await screen.findByTestId('switch-sales_bot_reviews')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How she gets better' })).toBeInTheDocument();
+  });
+
+  it('on, but nothing read yet; and only a few read: it says so instead of a finding', async () => {
+    open({ ...routes, 'GET /sales-bot/reviews/report': found({ reviewed: 0, notReviewed: 60, reasons: [], doubts: [], mistakes: [], suggestions: [] }) }, '/ceo/inyora?tab=improve');
+    expect(await screen.findByTestId('improve-main')).toHaveTextContent('No chat of these days has been read yet.');
+    expect(screen.queryByTestId('improve-mistakes')).toBeNull();
+  });
+
+  it('few chats read: the finding is marked as one that can still change', async () => {
+    open({ ...routes, 'GET /sales-bot/reviews/report': found({ talkedTo: 4, reviewed: 3, notReviewed: 1, reasons: [{ key: 'no_money_now', count: 2 }], mistakes: [] }) }, '/ceo/inyora?tab=improve');
+    const main = await screen.findByTestId('improve-main');
+    expect(main).toHaveTextContent('Only a few chats are read so far, so this can still change.');
+    expect(main).toHaveTextContent('No mistake was found in these chats.');
+  });
+
+  it('downloads the chosen days, and asks for fewer when there are more than 31', async () => {
+    const api = open({ ...routes, 'GET /sales-bot/reviews/download': 'Name,Code' }, '/ceo/inyora?tab=improve&p=custom&from=2026-12-01&to=2026-12-29');
+    await userEvent.click(await screen.findByRole('button', { name: 'Download all chats' }));
+    await waitFor(() => expect(api.calls('GET /sales-bot/reviews/download')).toHaveLength(1));
+    const asked = api.calls('GET /sales-bot/reviews/download')[0].query;
+    expect([asked.get('from'), asked.get('to')]).toEqual(['2026-12-01', '2026-12-29']);
+  });
+
+  it('more than 31 days: the download is closed and says why', async () => {
+    open(routes, '/ceo/inyora?tab=improve&p=custom&from=2026-11-01&to=2026-12-29');
+    expect(await screen.findByRole('button', { name: 'Download all chats' })).toBeDisabled();
+    expect(screen.getByText('Pick 31 days or less at the top for a download.')).toBeInTheDocument();
+  });
+
+  it('the findings failing leaves the page and the download in place', async () => {
+    open({ ...routes, 'GET /sales-bot/reviews/report': apiError(500, 'x') }, '/ceo/inyora?tab=improve');
+    expect(await screen.findByRole('button', { name: 'Download all chats' })).toBeInTheDocument();
+    expect((await screen.findAllByRole('alert')).length).toBe(1);
   });
 });
 

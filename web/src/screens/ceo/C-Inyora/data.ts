@@ -67,6 +67,42 @@ export interface PaymentCard {
   warnings: Warning[];
 }
 
+/** GET /sales-bot/reviews/report: what was found in her finished chats. Every count is the length of the list it opens. */
+export interface ReviewReport {
+  talkedTo: number;
+  reviewed: number;
+  notReviewed: number;
+  outcomes: { key: string; count: number }[];
+  reasons: { key: string; count: number }[];
+  doubts: { key: string; count: number }[];
+  mistakes: { kind: string; count: number; examples: { what: string; conversationId: string; name: string | null }[] }[];
+  suggestions: { text: string; count: number; conversationId: string; name: string | null }[];
+  days: { day: string; talkedTo: number; registered: number }[];
+}
+/** One row of GET /sales-bot/reviews. No phone number: the chat opens from the row. */
+export interface ReviewRow {
+  conversationId: string;
+  name: string | null;
+  code: string | null;
+  outcome: string;
+  reason: string;
+  wanted: string | null;
+  doubts: string[];
+  mistakes: { kind: string; what: string }[];
+  mood: 'good' | 'neutral' | 'upset';
+  summary: string | null;
+  suggestion: string | null;
+}
+/** Which people of the reviews are shown: one reason, one doubt or one mistake. In the address as `only=reason:no_money_now`. */
+export interface ReviewPick {
+  by: 'reason' | 'doubt' | 'mistake';
+  key: string;
+}
+export function readPick(value: string | null): ReviewPick | null {
+  const m = /^(reason|doubt|mistake):([a-z_]{1,40})$/.exec(value ?? '');
+  return m ? { by: m[1] as ReviewPick['by'], key: m[2] } : null;
+}
+
 const KEY = 'sales-bot';
 /** Someone handed over yesterday still needs an answer today, so this list does not follow the days at the top. */
 const TEAM_DAYS = 90;
@@ -98,6 +134,22 @@ export function usePeople(line: PeopleLine, period: Pick<Period, 'from' | 'to'>)
         people: lists.flatMap((l) => l.people).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
       };
     },
+    ...LIVE_REFRESH,
+  });
+}
+
+export function useReviewReport(period: Pick<Period, 'from' | 'to'>) {
+  return useQuery({
+    queryKey: [KEY, 'reviews', 'report', period.from, period.to],
+    queryFn: () => api.get<ReviewReport>('/sales-bot/reviews/report', { query: { from: period.from, to: period.to } }),
+    ...LIVE_REFRESH,
+  });
+}
+
+export function useReviews(pick: ReviewPick, period: Pick<Period, 'from' | 'to'>) {
+  return useQuery({
+    queryKey: [KEY, 'reviews', pick.by, pick.key, period.from, period.to],
+    queryFn: () => api.get<{ count: number; rows: ReviewRow[] }>('/sales-bot/reviews', { query: { from: period.from, to: period.to, [pick.by]: pick.key } }),
     ...LIVE_REFRESH,
   });
 }

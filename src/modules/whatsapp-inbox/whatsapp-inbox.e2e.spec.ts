@@ -15,6 +15,7 @@ import { ConsentLinkService } from '../consent/consent-link.service';
 import { WhatsAppInboxJob } from '../../jobs/whatsapp-inbox.job';
 import { MessagingService } from '../message/messaging.service';
 import { liveKeyOf, phoneHash } from '../call/contact-block';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const APP_SECRET = 'whatsapp_app_secret_for_e2e_tests_32ch';
 const VERIFY_TOKEN = 'verify-token-for-e2e-tests';
@@ -128,6 +129,11 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
   }
 
   beforeAll(async () => {
+    // The old form bot is off since 30 Dec 2026 (switch old_form_bot, default off): its flow stays tested until it is removed.
+    const isOn = RuntimeSwitchService.prototype.isOn;
+    jest.spyOn(RuntimeSwitchService.prototype, 'isOn').mockImplementation(function (this: RuntimeSwitchService, key: string) {
+      return key === 'old_form_bot' ? Promise.resolve(true) : isOn.call(this, key);
+    });
     process.env.WHATSAPP_APP_SECRET = APP_SECRET;
     process.env.WHATSAPP_VERIFY_TOKEN = VERIFY_TOKEN;
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })

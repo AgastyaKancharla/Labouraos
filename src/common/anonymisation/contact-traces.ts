@@ -64,6 +64,7 @@ export async function wipeContactTraces(
       });
       if (has(prisma, 'inboxItem')) await prisma.inboxItem.deleteMany({ where: { conversationId: { in: chatIds } } });
       if (has(prisma, 'salesBotChat')) await prisma.salesBotChat.updateMany({ where: { conversationId: { in: chatIds } }, data: { details: Prisma.DbNull, status: 'stopped', dueAt: null } });
+      if (has(prisma, 'salesBotReview')) await prisma.salesBotReview.updateMany({ where: { chat: { conversationId: { in: chatIds } } }, data: { wanted: null, summary: null, suggestion: null, mistakes: [] } });
       await prisma.$executeRaw`
         UPDATE "WhatsAppConversation"
         SET "phone" = 'anon:' || "id", "profileName" = NULL, "botAnswers" = NULL, "lastMessagePreview" = NULL, "adCtwaClid" = NULL, "outcomeNote" = NULL, "labels" = ARRAY[]::TEXT[], "status" = 'closed', "waitingSince" = NULL, "updatedAt" = NOW()

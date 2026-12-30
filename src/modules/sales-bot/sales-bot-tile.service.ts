@@ -37,8 +37,13 @@ export class SalesBotTileService {
   ) {}
 
   /** The people the bot began to talk to in these days (IST, both included), each as they stand now. */
-  private async people(range: Days, now: Date): Promise<InyoraPerson[]> {
-    const chosen = { test: false, createdAt: { gte: range.from, lt: range.to } };
+  people(range: Days, now: Date): Promise<InyoraPerson[]> {
+    return this.peopleWhere({ createdAt: { gte: range.from, lt: range.to } }, now);
+  }
+
+  /** The people of these chats, newest first, each as they stand now. Test numbers are always left out. */
+  async peopleWhere(where: Prisma.SalesBotChatWhereInput, now: Date): Promise<InyoraPerson[]> {
+    const chosen: Prisma.SalesBotChatWhereInput = { ...where, test: false };
     const [chats, firstMessages] = await Promise.all([
       this.prisma.salesBotChat.findMany({
         where: chosen,

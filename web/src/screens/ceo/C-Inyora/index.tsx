@@ -8,15 +8,16 @@ import { TopBar } from '../../../components/TopBar';
 import { inyoraTab as w } from '../../../i18n/inyora';
 import { customPeriod, periodFor, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
-import { PEOPLE_LINES, usePayments, usePeople, useReport, type PeopleLine, type StoppedKey } from './data';
+import { PEOPLE_LINES, readPick, usePayments, usePeople, useReport, type PeopleLine, type StoppedKey } from './data';
 import { Hero } from './Hero';
+import { Improve } from './Improve';
 import { Overview } from './Overview';
 import { People } from './People';
 import { Settings } from './Settings';
 import './inyora.css';
 
-type View = 'overview' | 'people' | 'settings';
-const VIEWS: readonly View[] = ['overview', 'people', 'settings'];
+type View = 'overview' | 'people' | 'improve' | 'settings';
+const VIEWS: readonly View[] = ['overview', 'people', 'improve', 'settings'];
 const TONE = { on: 'good', test: 'warn', off: 'danger' } as const;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -51,10 +52,14 @@ export default function InyoraScreen() {
   /** What was tapped sits below the first look on a phone: bring the part it opened into sight. */
   const goTo = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 60);
   const show = (next: PeopleLine, at?: StoppedKey) => {
-    change({ tab: 'people', line: next === 'all' ? null : next, stop: at ?? null });
+    change({ tab: 'people', line: next === 'all' ? null : next, stop: at ?? null, only: null });
     goTo('inyora-view');
   };
-  const open = (next: View) => change({ tab: next === 'overview' ? null : next, line: null, stop: null });
+  const open = (next: View) => change({ tab: next === 'overview' ? null : next, line: null, stop: null, only: null });
+  const pickReviews = (only: string | null) => {
+    change({ only });
+    goTo('inyora-view');
+  };
   const openSettings = () => {
     open('settings');
     goTo('inyora-view');
@@ -88,6 +93,7 @@ export default function InyoraScreen() {
         <div id="inyora-view">
           {view === 'overview' && <Overview report={report} payments={payments} team={team} period={period} onShow={show} onSettings={openSettings} />}
           {view === 'people' && <People line={line} stop={stop} period={period} onLine={(l) => change({ line: l === 'all' ? null : l, stop: null }, true)} />}
+          {view === 'improve' && <Improve period={period} pick={readPick(params.get('only'))} onPick={pickReviews} onSettings={openSettings} />}
           {view === 'settings' && <Settings />}
         </div>
       </Tabs>

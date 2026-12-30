@@ -10,6 +10,12 @@ import { Global, Injectable, Logger, Module } from '@nestjs/common';
  * A module with no imports, so the payment and ID-check modules can raise events without a
  * dependency cycle on the job seeker module.
  */
+export interface JobSeekerPaidMessageEvent {
+  jobSeekerId: string;
+  amountPaise: number;
+  receiptLink: string;
+}
+
 export interface JobSeekerPaidEvent {
   jobSeekerId: string;
   paymentId: string;
@@ -50,6 +56,7 @@ type Listener<T> = (event: T) => Promise<void>;
 export class JobSeekerFlowEvents {
   private readonly logger = new Logger(JobSeekerFlowEvents.name);
   private paidListener: Listener<JobSeekerPaidEvent> | null = null;
+  private paidMessageSender: ((event: JobSeekerPaidMessageEvent) => Promise<boolean>) | null = null;
   private idPassedListener: Listener<JobSeekerIdPassedEvent> | null = null;
   private idFailedListener: Listener<JobSeekerIdFailedEvent> | null = null;
   private selfieListener: Listener<JobSeekerSelfieSavedEvent> | null = null;
@@ -74,6 +81,21 @@ export class JobSeekerFlowEvents {
 
   onPaid(run: Listener<JobSeekerPaidEvent>): void {
     this.paidListener = run;
+  }
+
+  /** Who sends the one message after a confirmed payment, with the receipt in it (Inyora; owner, 30 Dec 2026). */
+  onPaidMessage(run: (event: JobSeekerPaidMessageEvent) => Promise<boolean>): void {
+    this.paidMessageSender = run;
+  }
+
+  /** True when that message went out: then the plain receipt message is not needed. */
+  async paidMessage(event: JobSeekerPaidMessageEvent): Promise<boolean> {
+    try {
+      return (await this.paidMessageSender?.(event)) ?? false;
+    } catch (error) {
+      this.logger.warn(`Message after a payment failed: ${(error as Error).name}`);
+      return false;
+    }
   }
 
   onIdPassed(run: Listener<JobSeekerIdPassedEvent>): void {

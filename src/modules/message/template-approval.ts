@@ -10,6 +10,7 @@ export const TEMPLATE_FALLBACKS: Readonly<Record<string, string>> = {
   js_consent_link: 'consent_link',
   js_pay_balance: 'payment_request',
   biz_pay_link: 'payment_request',
+  payment_active: 'payment_receipt',
 };
 
 export function templateApproved(name: string): boolean {

@@ -11,6 +11,7 @@ import { MockWhatsAppProvider } from '../../common/whatsapp/mock-whatsapp.provid
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { WhatsAppBotService } from './whatsapp-bot.service';
 import { BOT_BUTTONS, BOT_WORDS, render } from './whatsapp-bot-text';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const APP_SECRET = 'whatsapp_app_secret_for_bot_tests_32chars';
 const VERIFY_TOKEN = 'verify-token-for-bot-tests';
@@ -114,6 +115,11 @@ describe('WhatsApp details bot in one message through the webhook (owner, 22 Dec
   }
 
   beforeAll(async () => {
+    // The old form bot is off since 30 Dec 2026 (switch old_form_bot, default off): its flow stays tested until it is removed.
+    const isOn = RuntimeSwitchService.prototype.isOn;
+    jest.spyOn(RuntimeSwitchService.prototype, 'isOn').mockImplementation(function (this: RuntimeSwitchService, key: string) {
+      return key === 'old_form_bot' ? Promise.resolve(true) : isOn.call(this, key);
+    });
     process.env.WHATSAPP_APP_SECRET = APP_SECRET;
     process.env.WHATSAPP_VERIFY_TOKEN = VERIFY_TOKEN;
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
@@ -203,6 +209,29 @@ describe('WhatsApp details bot in one message through the webhook (owner, 22 Dec
     await prisma.whatsAppConversation.create({ data: { phone, status: 'open', openedAt: clock.now(), lastInboundAt: clock.now(), botStep: 'name', botAnswers: { v: 2, kind: 'job', work: 'Cook' } } });
     await say(phone, 'Ravi');
     expect(await conversation(phone)).toMatchObject({ botStep: 'age', botAnswers: { v: 2, name: 'Ravi' } });
+  });
+
+  it('old form bot off (the default since 30 Dec 2026): no question, no "we will call you", a form in the middle ends, "call me" still marks the chat', async () => {
+    const begun = newPhone();
+    await say(begun, 'hi');
+    const before = (await botSaid(begun)).length;
+    expect(before).toBeGreaterThan(0);
+    const switched = jest.spyOn(RuntimeSwitchService.prototype, 'isOn');
+    const withFormBot = switched.getMockImplementation()!;
+    switched.mockImplementation((key: string) => Promise.resolve(key !== 'old_form_bot'));
+    try {
+      await say(begun, 'driver');
+      expect(await botSaid(begun)).toHaveLength(before);
+      expect((await conversation(begun)).botDoneAt).not.toBeNull();
+      const fresh = newPhone();
+      await say(fresh, 'please call me');
+      expect(await botSaid(fresh)).toEqual([]);
+      const row = await conversation(fresh);
+      expect(row).toMatchObject({ botStep: null, autoReplyAt: null });
+      expect(row.urgentAt).not.toBeNull();
+    } finally {
+      switched.mockImplementation(withFormBot);
+    }
   });
 
   it('switch off: a new chat gets one question at a time', async () => {
