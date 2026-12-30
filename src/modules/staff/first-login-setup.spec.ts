@@ -9,7 +9,7 @@ import { applyTrustProxy } from '../../common/http/trust-proxy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { AUTHENTICATOR_NOT_SET_UP, TEMP_PASSWORD_EXPIRED } from '../../common/auth/auth.service';
-import { freshTotpWindow } from '../../test-support/enrolled-login-spec';
+import { freshTotpWindow, stableTotpCode } from '../../test-support/enrolled-login-spec';
 import { takeSetupSelfie } from '../../test-support/setup-selfie';
 import { SETUP_REQUESTS_PER_IP_PER_MINUTE } from './staff-setup.controller';
 
@@ -209,8 +209,7 @@ describe('First login with a temporary password', () => {
     expect(reasonOf(wrong.body)).toBe('totp_invalid');
     let row = await prisma.staff.findUniqueOrThrow({ where: { id: made.body.staff.id } });
     expect(row).toMatchObject({ status: 'pending_invite', totpEnabled: false, failedLoginCount: 1 });
-    await freshTotpWindow(qr.body.secret);
-    await post('/auth/setup/complete', { ...ticket, newPassword: 'Lead-Pass-1', totpCode: authenticator.generate(qr.body.secret) }).expect(200);
+    await post('/auth/setup/complete', { ...ticket, newPassword: 'Lead-Pass-1', totpCode: await stableTotpCode(qr.body.secret) }).expect(200);
     row = await prisma.staff.findUniqueOrThrow({ where: { id: made.body.staff.id } });
     expect(row).toMatchObject({ status: 'active', totpEnabled: true, totpSecret: qr.body.secret, tempPasswordHash: null });
     const history = await prisma.statusHistory.findMany({ where: { subjectType: 'staff', subjectId: made.body.staff.id }, orderBy: { changedAt: 'asc' } });
@@ -218,8 +217,7 @@ describe('First login with a temporary password', () => {
     // Normal sign-in: password, then their own authenticator (device waits for a Manager or the CEO).
     const needCode = await login(made.body.staff.code, 'Lead-Pass-1', `dev-tl-${ts}`);
     expect(messageOf(needCode.body)).toBe('TOTP 2FA code is required');
-    await freshTotpWindow(qr.body.secret);
-    const device = await login(made.body.staff.code, 'Lead-Pass-1', `dev-tl-${ts}`, { totpCode: authenticator.generate(qr.body.secret) });
+    const device = await login(made.body.staff.code, 'Lead-Pass-1', `dev-tl-${ts}`, { totpCode: await stableTotpCode(qr.body.secret) });
     expect(messageOf(device.body)).toBe('This device is waiting for approval by a Manager or the CEO');
     expect(await prisma.loginCodeRequest.count({ where: { staffId: made.body.staff.id } })).toBe(0);
   });

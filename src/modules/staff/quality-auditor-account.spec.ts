@@ -2,7 +2,6 @@ import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
-import { authenticator } from 'otplib';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { applyTrustProxy } from '../../common/http/trust-proxy';
@@ -11,7 +10,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { usesAuthenticator, usesLoginCode } from '../../common/auth/sign-in-roles';
 import { OFFICE_APP_ROLES, appForRole } from '../../common/auth/staff-app';
 import { ALL_STAFF_ROLES, RBAC_MATRIX, SESSION_ROLES } from '../../common/rbac/rbac.types';
-import { freshTotpWindow } from '../../test-support/enrolled-login-spec';
+import { stableTotpCode } from '../../test-support/enrolled-login-spec';
 import { takeSetupSelfie } from '../../test-support/setup-selfie';
 
 function messageOf(body: { message?: unknown }): string {
@@ -194,13 +193,11 @@ describe('Quality Auditor account and access', () => {
     const ticket = { setupTicket: start.body.setupTicket, deviceId: device };
     const qr = await anon('/auth/setup/authenticator', ticket);
     expect(qr.status).toBe(200);
-    await freshTotpWindow(qr.body.secret);
-    await anon('/auth/setup/complete', { ...ticket, newPassword: 'Auditor-Pass-1', totpCode: authenticator.generate(qr.body.secret) }).then((r) => expect(r.status).toBe(200));
+    await anon('/auth/setup/complete', { ...ticket, newPassword: 'Auditor-Pass-1', totpCode: await stableTotpCode(qr.body.secret) }).then((r) => expect(r.status).toBe(200));
     expect(await prisma.staff.findUniqueOrThrow({ where: { id: staffIds.aud1 } })).toMatchObject({ status: 'active', totpEnabled: true });
     // no login code: the authenticator is asked for, then the device waits for his Manager or the CEO
     expect(messageOf((await anon('/auth/login', { staffCode: code, password: 'Auditor-Pass-1', deviceId: device, app: 'office' })).body)).toBe('TOTP 2FA code is required');
-    await freshTotpWindow(qr.body.secret);
-    const waiting = await anon('/auth/login', { staffCode: code, password: 'Auditor-Pass-1', deviceId: device, app: 'office', totpCode: authenticator.generate(qr.body.secret) });
+    const waiting = await anon('/auth/login', { staffCode: code, password: 'Auditor-Pass-1', deviceId: device, app: 'office', totpCode: await stableTotpCode(qr.body.secret) });
     expect(messageOf(waiting.body)).toBe('This device is waiting for approval by a Manager or the CEO');
     expect(await prisma.loginCodeRequest.count({ where: { staffId: staffIds.aud1 } })).toBe(0);
     // the pending device shows to his Manager (and the CEO), not to another Manager or a Team Lead
@@ -214,8 +211,7 @@ describe('Quality Auditor account and access', () => {
     expect((await post('m1', `/staff/devices/${row!.id}/approve`)).status).toBe(200);
     // the Manager is rung when the device asked
     expect(await prisma.notification.count({ where: { recipientStaffId: staffIds.m1, kind: 'device_approval_request' } })).toBeGreaterThan(0);
-    await freshTotpWindow(qr.body.secret);
-    const signedIn = await anon('/auth/login', { staffCode: code, password: 'Auditor-Pass-1', deviceId: device, app: 'office', totpCode: authenticator.generate(qr.body.secret) });
+    const signedIn = await anon('/auth/login', { staffCode: code, password: 'Auditor-Pass-1', deviceId: device, app: 'office', totpCode: await stableTotpCode(qr.body.secret) });
     expect(signedIn.status).toBe(200);
     expect(signedIn.body.accessToken).toBeTruthy();
     tokens.aud1real = signedIn.body.accessToken as string;
