@@ -266,21 +266,22 @@ export function missingForLink(side: BotSide, d: SalesDetails): string[] {
   const missing: string[] = [];
   const need = (ok: unknown, what: string) => { if (ok === undefined || ok === '') missing.push(what); };
   if (side === 'job_seeker') {
+    need(d.name, 'full name'); // first, so she can call them by it (owner, 30 Dec 2026)
     need(d.work, 'kind of work');
     need(d.yearsExperience, 'years of experience (0 for a fresher)');
     need(d.area, 'area they stay in');
     need(d.salaryRupees, 'lowest salary they want');
-    need(d.name, 'full name');
     need(d.dateOfBirth, 'date of birth (day, month and year)');
   } else if (side === 'business') {
-    // What they came for first; who they are comes last (29 Dec 2026: a car spa with a full order stopped at "are you the owner?").
+    // Their name, then what they came for; the role comes last (29 Dec 2026: a car spa with a full order stopped at "are you the owner?").
+    need(d.name, 'name of the person writing');
     need(d.work, 'which staff they need');
     need(d.headcount, 'how many people');
     need(d.area, 'area of the business');
     need(d.businessName, 'business name');
-    need(d.name, 'name of the person writing');
     need(d.contactRole, 'whether they are the owner, manager, HR or supervisor');
   } else {
+    need(d.name, 'full name');
     missing.push('whether they want a job or need staff');
   }
   return missing;
@@ -438,7 +439,7 @@ const IDLE_QUESTION = /why (did|have) (you|u) (leave|left|quit)|reason (for|of) 
 /** A draft that would tire the person: rewritten once, never a reason to send nothing. */
 export function tiringQuestion(messages: readonly string[], missing: readonly string[]): string | null {
   const text = messages.join('\n');
-  const next = missing.length ? ` Ask only for: ${missing[0]}.` : '';
+  const next = missing.length ? ' Ask only what the line NEXT QUESTION says.' : '';
   if (IDLE_QUESTION.test(text)) return `Do not ask why they left or how they search: it registers nobody.${next}`;
   // "Which business is it? A shop, a hotel, a factory?" is one question with its choices.
   const asked = text.replace(/\?\s+(an?|like|or)\s[^?.!\n]{1,60}\?/gi, '?');

@@ -139,6 +139,13 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
     expect(callBackWasOffered(['Our team will call you.', 'Shall I send the link?'])).toBe(false);
   });
 
+  it('the name comes first for everybody', () => {
+    for (const side of ['job_seeker', 'business', 'unknown'] as const) {
+      expect(missingForLink(side, {})[0]).toMatch(/^(full name|name of)/);
+      expect(missingForLink(side, { name: 'Ravi' }).some((m) => /^(full name|name of)/.test(m))).toBe(false);
+    }
+  });
+
   it("the owner's practice chats are in her script, and her own lines there keep her own rules", () => {
     const script = practiceChatsText();
     for (const chat of PRACTICE_CHATS) {
@@ -149,14 +156,14 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
         expect(words.length).toBeLessThanOrEqual(200);
         expect(words).not.toMatch(/https?:|\d{10}/);
       }
-      for (const words of mine.filter((w) => !w.startsWith('Namaskara') && !w.startsWith('Oh, okay'))) expect(tiringQuestion([words], [])).toBeNull();
+      for (const words of mine) expect(tiringQuestion([words], [])).toBeNull();
     }
   });
 
   it('"not interested" is not yet a stop; idle and double questions are written again', () => {
     for (const m of ['Not interested', 'I am not interested sir', "No, I'm not interested", 'ಆಸಕ್ತಿ ಇಲ್ಲ', 'interest illa bro']) expect(saysNotInterested(m)).toBe(true);
     for (const m of ['stop', 'I am interested', 'not interested in night shift', 'no']) expect(saysNotInterested(m)).toBe(false);
-    expect(tiringQuestion(['Why did you leave that job?'], ['full name'])).toContain('full name');
+    expect(tiringQuestion(['Why did you leave that job?'], ['full name'])).toContain('NEXT QUESTION');
     expect(tiringQuestion(['ಈಗ ನೀವು ಹೇಗೆ ಹುಡುಕುತ್ತಿದ್ದೀರಿ?'], [])).not.toBeNull();
     expect(tiringQuestion(['Which work? Which area?'], [])).not.toBeNull();
     expect(tiringQuestion(['Do you know what kind of business they run? A shop, a hotel, a factory? That is enough.'], [])).toBeNull();

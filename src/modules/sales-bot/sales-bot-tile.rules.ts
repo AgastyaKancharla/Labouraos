@@ -104,11 +104,11 @@ export function placeOf(c: { status: string; paid: boolean; link: string | null;
 
 /** What a job seeker is asked, in missingForLink's order (a unit test fails when the two no longer agree). */
 const SEEKER_ASKS: readonly (readonly [keyof SalesDetails, StoppedKey])[] = [
+  ['name', 'name'],
   ['work', 'work'],
   ['yearsExperience', 'experience'],
   ['area', 'area'],
   ['salaryRupees', 'salary'],
-  ['name', 'name'],
   ['dateOfBirth', 'date_of_birth'],
 ];
 

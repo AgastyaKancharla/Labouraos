@@ -384,6 +384,16 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
   });
 
+  it('the name is asked first, and once known she is told to use it', async () => {
+    const phone = newPhone();
+    await says(phone, 'hi, good morning', line('Namaskara! May I know your name?', { side: 'unknown' }));
+    expect(asked[0].system[1].text).toContain('NEXT QUESTION: their name');
+    await says(phone, 'Ravi Kumar', line('Nice to meet you, Ravi. Job, or staff?', { side: 'unknown', details: { name: 'Ravi Kumar' } }));
+    await says(phone, 'job', line('Which work, Ravi?'));
+    expect(asked[2].system[1].text).toContain('Call them Ravi, in this reply too.');
+    expect(asked[2].system[1].text).not.toContain('NEXT QUESTION: their name');
+  });
+
   it('"not interested": she asks why once; the second time she lets them go', async () => {
     const phone = newPhone();
     await says(phone, 'office work', line('Which area do you stay in?', { details: { work: 'office work' } }));
@@ -401,7 +411,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     const good = line('Okay, office work. How many years have you done it?', { details: { work: 'office work' } });
     await says(phone, 'office work', line('Why did you leave the last job, and how are you searching now?', { details: { work: 'office work' } }), good);
     expect(await ours(phone)).toEqual(good.messages);
-    expect(asked[1].system[1].text).toContain('Ask only for: years of experience');
+    expect(asked[1].system[1].text).toContain('Ask only what the line NEXT QUESTION says');
     const other = newPhone();
     const two = line('What work do you want? Which area do you stay in?');
     await says(other, 'hi, job', two, 'down');

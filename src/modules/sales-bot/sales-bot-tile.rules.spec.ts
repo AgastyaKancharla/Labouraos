@@ -41,11 +41,11 @@ describe('what she was waiting for when a person went quiet', () => {
   const stopped = (over: Partial<Parameters<typeof stoppedAtOf>[0]> = {}) => stoppedAtOf({ side: 'job_seeker', details: seeker, hasRecord: false, lastInboundAt: ago(4), firstBotAt: ago(5), ...over });
   /** Each thing a job seeker is asked, with missingForLink's own words for it. */
   const ASKS: [keyof SalesDetails, StoppedKey, string][] = [
+    ['name', 'name', 'full name'],
     ['work', 'work', 'kind of work'],
     ['yearsExperience', 'experience', 'years of experience (0 for a fresher)'],
     ['area', 'area', 'area they stay in'],
     ['salaryRupees', 'salary', 'lowest salary they want'],
-    ['name', 'name', 'full name'],
     ['dateOfBirth', 'date_of_birth', 'date of birth (day, month and year)'],
   ];
 
