@@ -29,7 +29,7 @@ const card: Record<FixedLanguage, (code: string, wish: string) => string> = {
 export const TRUST: Record<FixedLanguage, readonly string[]> = {
   en: [
     'Want to meet us? Our office is at FFK Tower, Jayanagar, Monday to Saturday. The refund rule you agreed to stays as it is.',
-    'We are real people in Jayanagar (FFK Tower), you can walk in Monday to Saturday. And your refund rule stays exactly as you agreed.',
+    'Our team sits in Jayanagar (FFK Tower), you can walk in Monday to Saturday. And your refund rule stays exactly as you agreed.',
     'You are always welcome at our office, FFK Tower, Jayanagar, Monday to Saturday. The refund rule in your terms stands.',
     'Our door is open Monday to Saturday at FFK Tower, Jayanagar. The refund rule you agreed to has not changed.',
     'Any doubt, come and see us at FFK Tower, Jayanagar, Monday to Saturday. The refund rule in your terms holds.',
