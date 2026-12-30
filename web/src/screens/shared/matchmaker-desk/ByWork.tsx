@@ -14,7 +14,7 @@ import { ManualLinkButton } from '../manual-link/ManualLink';
 import { filterPeople, matchesText, type Filters } from './filters';
 import { FindBox } from './FindBox';
 import { readPlace, writePlace } from './match-call';
-import { Badges, ProfileLink, SeekerActions, Toggle, useDeskRole, useRecordLinks } from './parts';
+import { Badges, BusinessName, ProfileLink, SeekerActions, Toggle, useDeskRole, useRecordLinks } from './parts';
 import type { DeskPerson, WorkPeople, WorkVacancyInfo } from './types';
 
 /** Tab 1: job seekers are called by WORK, so each person is called once and hears every job that fits. */
@@ -106,7 +106,7 @@ export function VacancyBox({ v }: { v: WorkVacancyInfo }) {
   const facts = [work.hours, work.weeklyOff && `Weekly off ${work.weeklyOff}`, work.foodStay].filter(Boolean).join(' · ');
   return (
     <article className="md-card md-vac" aria-label={v.business.name}>
-      <b>{v.business.name}</b>
+      <b><BusinessName business={v.business} /></b>
       {jobName(v) && <b>· {jobName(v)}</b>}
       <span className="sub">📍 {v.area ?? 'area not set'} · needs {v.openings}{showPay && pay ? ` · ${pay}` : ''}{facts ? ` · ${facts}` : ''}</span>
       <Badges list={badges} />

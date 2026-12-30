@@ -45,6 +45,16 @@ describe('Matchmaker desk (owner, 28 Dec 2026)', () => {
     expect(screen.queryByRole('button', { name: 'Handled by' })).not.toBeInTheDocument();
   });
 
+  it.each([['ceo', '/ceo/business-page'], ['call-agent', '/call-agent/people']] as const)('a business name opens the business page with the Call button (%s; owner, 30 Dec 2026)', async (portal, page) => {
+    mockApi(deskRoutes);
+    signInAs(portal === 'ceo' ? 'ceo' : 'call_agent');
+    renderScreen(<MatchmakerDesk />, at(portal));
+    const c = await card();
+    await userEvent.click(within(c).getByRole('button', { name: /jobs fit/ }));
+    expect(within(c).getAllByRole('link', { name: 'The Food Cart' })[0]).toHaveAttribute('href', `${page}/BZ-00032`);
+    expect(within(c).getByRole('link', { name: 'Royal classic' })).toHaveAttribute('href', `${page}/BZ-00012`);
+  });
+
   it('every Send link has its Copy beside it; the person card sends nothing (owner, 29 Dec 2026)', async () => {
     mockApi(deskRoutes);
     signInAs('call_agent');

@@ -18,7 +18,7 @@ import { ManualLinkButton } from '../manual-link/ManualLink';
 import { matchesText, type Filters } from './filters';
 import { FindBox } from './FindBox';
 import { writePlace } from './match-call';
-import { Badges, Chat, Hints, MatchCallButton, ProfileLink, SeekerActions, SendBusiness, SendFee, useDeskRole, useRecordLinks } from './parts';
+import { Badges, BusinessName, Chat, Hints, MatchCallButton, ProfileLink, SeekerActions, SendBusiness, SendFee, useDeskRole, useRecordLinks } from './parts';
 import { VACANCY_COUNT_KEYS, type BusinessDesk, type BusinessRow, type BusinessVacancy, type DeskPerson, type PersonFit, type WaitingPerson, type WorkPeople } from './types';
 import { SearchSelect } from '../../../components/fields/SearchSelect';
 
@@ -92,7 +92,7 @@ function OwnerPanel({ desk, onWork, tradeKey }: { desk: BusinessDesk; onWork: (t
     <>
       <section className="md-card md-bizhead" aria-label="Business details">
         <div className="md-head">
-          <h3 className="md-h3">{b.name}</h3>
+          <h3 className="md-h3"><BusinessName business={b} /></h3>
           <FindBox label="Find a person" placeholder="Find a person — name or JS code" value={find} onChange={setFind} />
           <span className="sub">{b.code}</span>
         </div>
