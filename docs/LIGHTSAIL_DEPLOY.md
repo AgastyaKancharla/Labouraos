@@ -232,7 +232,7 @@ Then:
    ```
 
    Add `TELECMI_APP_ID`, `TELECMI_SECRET`, `TELECMI_AGENTS`, `TELECMI_WEBHOOK_KEY`, `TOLL_FREE_NUMBER` and `ALERT_WEBHOOK_URL` when you have them. `JWT_SECRET`, `LOGIN_CODE_SECRET`, `CALL_ROUTING_KEY` and `CUSTOMER_JWT_SECRET` are made by the server unless you add them. Keep every key in your password manager as well: a key that lives only on the server is lost with the server.
-2. **Actions**, **Deploy to Lightsail**, **Run workflow**: **setup** = **live**, **live_confirmation** = `GO LIVE` (capital letters), the rest as before. Run, **Approve**.
+2. **Actions**, **Deploy to Lightsail**, **Run workflow**: **setup** = **live** (the form starts on it since 30 Dec 2026), **live_confirmation** = `GO LIVE` (capital letters), the rest as before. Run, **Approve**.
 3. **What it does differently:** it counts the records first, empties the job queue, writes a lock file, then starts. **From that moment this server can never run the test setup again** (codes on screen next to real data would be dangerous). If you ever need to test something, use the Render test server `app.laboura.com`.
 4. Then follow `docs/PRODUCTION_SETUP.md`: **Part E** (first CEO, using your `STAFF_BOOTSTRAP_SECRET`), **Part H** (the visitor-address check: on this server it should say 1 forwarded entry, because only Caddy is in front), and the **go-live checklist**.
 
