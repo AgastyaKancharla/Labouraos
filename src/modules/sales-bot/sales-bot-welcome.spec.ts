@@ -1,4 +1,4 @@
-import { WELCOME, welcomeText, wishLine } from './sales-bot-welcome';
+import { TRUST, WELCOME, welcomeText, wishLine } from './sales-bot-welcome';
 
 const DISH = { firstName: 'Dish', code: 'JS-00001', work: 'stock supervisor', salaryRupees: 30000, salaryPeriod: 'monthly', area: 'Tumkur', yearsExperience: 2 };
 
@@ -11,7 +11,13 @@ describe('Welcome after the payment', () => {
       for (const text of texts) {
         for (const part of ['Dish', 'JS-00001', 'stock supervisor', '₹30,000', 'Tumkur']) expect(text).toContain(part);
         expect(text).not.toMatch(/guarantee|promise|₹(99|499|400)\b|https?:/i);
+        expect(text).toContain('FFK Tower');
       }
+      expect(new Set(TRUST[language]).size).toBe(5);
+      const paid = welcomeText({ ...DISH, amountRupees: 99, receiptLink: 'https://x.in/r' }, language, 3);
+      expect(paid.endsWith('https://x.in/r')).toBe(true);
+      expect(paid).toContain('₹99');
+      expect(paid.length).toBeLessThan(900);
     }
   });
 

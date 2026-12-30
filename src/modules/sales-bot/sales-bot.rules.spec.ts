@@ -1,6 +1,6 @@
 import { PRACTICE_CHATS, practiceChatsText } from './sales-bot-examples';
 import {
-  BIG_MODEL, SMALL_MODEL, amountsIn, ageToConfirm, birthDateLooksWrong, callBackSlots, callBackWasOffered, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, saysNotInterested, saysProfileMade, termsWereTold, tiringQuestion, versionOf, wantsUsAgain,
+  BIG_MODEL, SMALL_MODEL, amountsIn, ageToConfirm, birthDateLooksWrong, callBackSlots, callBackWasOffered, correctedDetails, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, saysNotInterested, saysProfileMade, termsWereTold, tiringQuestion, versionOf, wantsUsAgain,
 } from './sales-bot.rules';
 import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
 import { SalesPrices, linkMessage, salesPlaybook } from './sales-bot-prompt';
@@ -147,6 +147,14 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
     expect(moneyTooSoon(['It is ₹99 now.'], false, 'yes', t)).toBe(false);
     for (const m of ['your profile is created', 'I have created your profile', 'Your profile is ready, Ravi', 'ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ರೆಡಿ', 'आपकी प्रोफाइल तैयार है']) expect(saysProfileMade(m)).toBe(true);
     for (const m of ['Shall I create a profile for you?', 'We start once your profile is active.', 'Your interview is ready']) expect(saysProfileMade(m)).toBe(false);
+  });
+
+  it('a correction after the profile is made: only what they typed now, never a different spelling of the old', () => {
+    const had = { name: 'Dish', area: 'Tumkur', salaryRupees: 80000, dateOfBirth: '2000-01-01', work: 'driver' };
+    expect(correctedDetails(had, had, { ...had, salaryRupees: 30000 }, 'no, 30000 is ok')).toEqual({ salaryRupees: 30000 });
+    expect(correctedDetails(had, had, { ...had, dateOfBirth: '2010-01-01' }, 'sorry 1 jan 2010')).toEqual({ dateOfBirth: '2010-01-01' });
+    expect(correctedDetails(had, had, { ...had, area: 'Tumakuru', name: 'Dish K' }, 'ok send')).toEqual({});
+    expect(correctedDetails(had, {}, { ...had, salaryRupees: 1 }, '5')).toEqual({});
   });
 
   it('the name comes first for everybody', () => {

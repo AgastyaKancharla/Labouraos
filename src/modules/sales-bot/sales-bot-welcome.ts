@@ -13,6 +13,9 @@ export interface WelcomeFacts {
   salaryPeriod?: string;
   area?: string;
   yearsExperience?: number;
+  /** The payment just confirmed: its amount and receipt link go into the message. */
+  amountRupees?: number;
+  receiptLink?: string;
 }
 
 type Words = (name: string, code: string, wish: string) => string;
@@ -20,6 +23,37 @@ const card: Record<FixedLanguage, (code: string, wish: string) => string> = {
   en: (code, wish) => `Your Laboura ID: ${code}\nLooking for: ${wish}`,
   kn: (code, wish) => `ನಿಮ್ಮ Laboura ID: ${code}\nಹುಡುಕ್ತಿರೋದು: ${wish}`,
   hi: (code, wish) => `आपकी Laboura ID: ${code}\nतलाश: ${wish}`,
+};
+
+/** One line to trust us, one meaning: our office is real and can be visited, and the refund rule they agreed to stands. */
+export const TRUST: Record<FixedLanguage, readonly string[]> = {
+  en: [
+    'Want to meet us? Our office is at FFK Tower, Jayanagar, Monday to Saturday. The refund rule you agreed to stays as it is.',
+    'We are real people in Jayanagar (FFK Tower), you can walk in Monday to Saturday. And your refund rule stays exactly as you agreed.',
+    'You are always welcome at our office, FFK Tower, Jayanagar, Monday to Saturday. The refund rule in your terms stands.',
+    'Our door is open Monday to Saturday at FFK Tower, Jayanagar. The refund rule you agreed to has not changed.',
+    'Any doubt, come and see us at FFK Tower, Jayanagar, Monday to Saturday. The refund rule in your terms holds.',
+  ],
+  kn: [
+    'ನಮ್ಮನ್ನ ಭೇಟಿ ಮಾಡ್ಬೇಕಾ? ಆಫೀಸ್ ಜಯನಗರದ FFK Tower ನಲ್ಲಿದೆ, ಸೋಮವಾರದಿಂದ ಶನಿವಾರ. ನೀವು ಒಪ್ಪಿದ ರಿಫಂಡ್ ನಿಯಮ ಹಾಗೇ ಇದೆ.',
+    'ನಾವು ಜಯನಗರದಲ್ಲೇ (FFK Tower) ಇದ್ದೀವಿ, ಸೋಮವಾರದಿಂದ ಶನಿವಾರ ಯಾವಾಗ ಬೇಕಾದ್ರೂ ಬನ್ನಿ. ರಿಫಂಡ್ ನಿಯಮ ನೀವು ಒಪ್ಪಿದ ಹಾಗೇ ಇರುತ್ತೆ.',
+    'ನಮ್ಮ ಆಫೀಸ್‌ಗೆ ಯಾವಾಗ್ಲೂ ಸ್ವಾಗತ: FFK Tower, ಜಯನಗರ, ಸೋಮವಾರದಿಂದ ಶನಿವಾರ. ನಿಮ್ಮ ರಿಫಂಡ್ ನಿಯಮ ಬದಲಾಗಲ್ಲ.',
+    'ಸೋಮವಾರದಿಂದ ಶನಿವಾರ ಜಯನಗರದ FFK Tower ನಲ್ಲಿ ನಮ್ಮ ಆಫೀಸ್ ತೆರೆದಿರುತ್ತೆ. ನೀವು ಒಪ್ಪಿದ ರಿಫಂಡ್ ನಿಯಮ ಅದೇ ಇದೆ.',
+    'ಏನಾದ್ರೂ ಡೌಟ್ ಇದ್ರೆ ಜಯನಗರದ FFK Tower ಗೆ ಬಂದು ನೋಡಿ, ಸೋಮವಾರದಿಂದ ಶನಿವಾರ. ನಿಮ್ಮ ರಿಫಂಡ್ ನಿಯಮ ಹಾಗೇ ಇರುತ್ತೆ.',
+  ],
+  hi: [
+    'हमसे मिलना है? ऑफिस जयनगर के FFK Tower में है, सोमवार से शनिवार। आपने जो रिफंड नियम माना, वह वैसा ही है।',
+    'हम जयनगर (FFK Tower) में ही हैं, सोमवार से शनिवार कभी भी आइए। रिफंड का नियम वैसा ही रहेगा जैसा आपने माना।',
+    'हमारे ऑफिस में आपका स्वागत है: FFK Tower, जयनगर, सोमवार से शनिवार। आपकी शर्तों का रिफंड नियम कायम है।',
+    'सोमवार से शनिवार जयनगर के FFK Tower में हमारा ऑफिस खुला है। आपने जो रिफंड नियम माना, वह बदला नहीं है।',
+    'कोई शंका हो तो जयनगर के FFK Tower आकर मिलिए, सोमवार से शनिवार। शर्तों का रिफंड नियम वही रहेगा।',
+  ],
+};
+
+const RECEIPT: Record<FixedLanguage, (link: string, rupees?: number) => string> = {
+  en: (link, r) => `Your receipt${r ? ` for ₹${r}` : ''}: ${link}`,
+  kn: (link, r) => `ನಿಮ್ಮ ${r ? `₹${r} ` : ''}ರಸೀದಿ: ${link}`,
+  hi: (link, r) => `आपकी ${r ? `₹${r} की ` : ''}रसीद: ${link}`,
 };
 
 export const WELCOME: Record<FixedLanguage, readonly Words[]> = {
@@ -66,6 +100,8 @@ export function wishLine(f: WelcomeFacts, language: FixedLanguage): string {
 }
 
 export function welcomeText(f: WelcomeFacts, language: FixedLanguage, version: number): string {
-  const all = WELCOME[language];
-  return all[(Math.max(1, version) - 1) % all.length](f.firstName, f.code, wishLine(f, language));
+  const at = (Math.max(1, version) - 1) % WELCOME[language].length;
+  const parts = [WELCOME[language][at](f.firstName, f.code, wishLine(f, language)), TRUST[language][at]];
+  if (f.receiptLink) parts.push(RECEIPT[language](f.receiptLink, f.amountRupees));
+  return parts.join('\n\n');
 }

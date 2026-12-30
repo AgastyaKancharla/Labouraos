@@ -40,6 +40,7 @@ import { closeOtherActivationRequests, CLOSED_OTHER_PAID_REASON } from './close-
 import { assertIdReadyForPayment, PAYMENT_STOPPED_MESSAGE, stopActivationIfIdGateFails } from '../job-seeker/id-payment-gate';
 import { assertNoOpenBanReview, openBanReview } from '../conduct/permanent-ban.check';
 import { announceUpgradeCancelled, cancelUpgradeInTx, UPGRADE_TO_CANCEL_SELECT, UpgradeToCancel } from '../placement/cancel-upgrade';
+import { templateApproved } from '../message/template-approval';
 import { MessagingService } from '../message/messaging.service';
 import { publicPageLink } from '../../common/public-pages';
 import { receiptLink } from './receipt-link';
@@ -727,11 +728,16 @@ export class PaymentService {
         }, city: transition.updatedSeeker.city,
       });
       const paymentReceiptLink = receiptLink(paymentId);
-      // WhatsApp first, SMS as backup (rev 211).
-      await this.messagingService.sendPreferWhatsApp({
-        template: 'payment_receipt', subjectType: 'job_seeker',
-        subjectId: transition.updatedSeeker!.id, relatedType: 'payment', relatedId: paymentId,
-        variables: { link: paymentReceiptLink },
+      // Owner, 30 Dec 2026: one message with the confirmation, the ID, a trust line and the receipt, from Inyora in the open chat.
+      // Outside the 24 hours (or with her off): the template, WhatsApp first, SMS as backup (rev 211).
+      const seeker = transition.updatedSeeker;
+      const active = seeker.status === 'active';
+      const told = active && await this.flowEvents?.paidMessage({ jobSeekerId: seeker.id, amountPaise: transition.payment.amount, receiptLink: paymentReceiptLink });
+      const withId = active && templateApproved('payment_active');
+      if (!told) await this.messagingService.sendPreferWhatsApp({
+        template: withId ? 'payment_active' : 'payment_receipt', subjectType: 'job_seeker',
+        subjectId: seeker.id, relatedType: 'payment', relatedId: paymentId,
+        variables: { link: paymentReceiptLink, ...(withId ? { firstName: seeker.name.trim().split(/\s+/)[0], code: seeker.code } : {}) },
       });
       // Customer app notification (Agent C): extra to the SMS/WhatsApp above; never a contact attempt.
       await this.customerNotifications?.jobSeekerPaymentConfirmed(paymentId);      await this.flagPaidPastIdGate(paymentId, transition.updatedSeeker);

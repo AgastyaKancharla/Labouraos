@@ -488,6 +488,14 @@ export const WHATSAPP_TEMPLATES = {
     text: 'Hi {{firstName}}, here is your own Laboura registration link: {{link}} It is only for you and continues from the step you stopped at.',
     variables: ['firstName', 'link'],
   },
+  // Owner, 30 Dec 2026: for a payment confirmed when the chat is older than 24 hours. Used once listed in WHATSAPP_APPROVED_TEMPLATES, till then payment_receipt.
+  payment_active: {
+    name: 'payment_active',
+    label: 'Job seeker: payment received, ID and receipt',
+    text: 'Hi {{firstName}}, Laboura received your payment and your registration {{code}} is active. Our team is now looking for work for you. Your receipt: {{link}} Our office is at FFK Tower, Jayanagar, Bengaluru. Reply here if you want to change any detail.',
+    variables: ['firstName', 'code', 'link'],
+    samples: { code: 'JS-00123', link: 'https://app.laboura.com/payments/receipt/k7m4q2px' },
+  },
   // Owner, 29 Dec 2026: a business that signed heard nothing. Not approved yet.
   agreement_signed_receipt: {
     name: 'agreement_signed_receipt',

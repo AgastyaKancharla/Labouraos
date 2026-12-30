@@ -458,6 +458,23 @@ export function moneyTooSoon(messages: readonly string[], justComplete: boolean,
   return justComplete && !ASKS_MONEY.test(newWords) && amountsIn(messages.join('\n')).some((n) => n === t.firstRupees || n === t.totalRupees);
 }
 
+/**
+ * Their profile is made, and now they correct a detail ("sorry, 25000", another date of birth). Only what they typed just now and
+ * what we had saved before: a small difference in how the model writes an old detail never changes the record.
+ */
+export function correctedDetails(record: SalesDetails, saved: SalesDetails, now: SalesDetails, newWords: string): Partial<Pick<SalesDetails, 'name' | 'area' | 'salaryRupees' | 'dateOfBirth'>> {
+  const out: ReturnType<typeof correctedDetails> = {};
+  const known = <K extends 'name' | 'area' | 'salaryRupees' | 'dateOfBirth'>(key: K) => now[key] !== undefined && saved[key] === record[key] && now[key] !== record[key];
+  const typed = newWords.toLowerCase();
+  if (known('name') && typed.includes(now.name!.toLowerCase())) out.name = now.name;
+  if (known('area') && typed.includes(now.area!.toLowerCase())) out.area = now.area;
+  if (/\d/.test(newWords)) {
+    if (known('salaryRupees')) out.salaryRupees = now.salaryRupees;
+    if (known('dateOfBirth')) out.dateOfBirth = now.dateOfBirth;
+  }
+  return out;
+}
+
 /** Our words already said that there is a charge. */
 export function saysCharge(ours: string): boolean {
   return /\b(charges?|fees?)\b|₹|ಚಾರ್ಜ್|ಫೀ|चार्ज|फीस/i.test(ours);

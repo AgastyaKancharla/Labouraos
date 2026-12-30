@@ -438,6 +438,24 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     }
   });
 
+  it('after the profile: a corrected salary is saved on the record, and a corrected birth date under 18 ends it kindly', async () => {
+    const start = async () => {
+      const rest = { ...RAVI, dateOfBirth: '' };
+      const phone = newPhone();
+      await says(phone, 'driver, 4 years, Jayanagar, 18000, I am Ravi', line('Ravi, your date of birth?', { details: rest }));
+      await giveToAgent(phone);
+      await says(phone, '15 Aug 1997', line('Perfect, Ravi, your profile is created. Shall I tell you how to make it active?', { details: RAVI }));
+      return phone;
+    };
+    const phone = await start();
+    await says(phone, 'sorry, salary 25000', line('Okay Ravi, 25000 it is. Shall I tell you how to make it active?', { details: { ...RAVI, salaryRupees: '25000' } }));
+    const row = await chatRow(phone);
+    expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: row.subjectId! } })).minSalary).toBe(2_500_000);
+    const young = await start();
+    await says(young, 'wrong, it is 15 Aug 2010', line('Okay Ravi.', { details: { ...RAVI, dateOfBirth: '2010-08-15' } }));
+    expect((await chatRow(young)).salesBotChat?.status).toBe('under_age');
+  });
+
   it('the profile could not be made: she does not say it was', async () => {
     const phone = newPhone();
     await says(phone, 'I am Ravi, driver, 4 years, Jayanagar, 18000, 15 Aug 1997', line('Perfect, Ravi, your profile is created. Shall I tell you how to make it active?', { details: RAVI }));
@@ -705,7 +723,14 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
       expect(credit).toMatchObject({ status: 'matched', matchedPaymentId: paymentId, amountPaise: 9900, source: 'finance_manual', enteredByStaffId: staffIds[0] });
       expect(await paymentNow(paymentId)).toMatchObject({ status: 'succeeded', confirmedBy: 'utr_hint', bankUtr: utr });
       expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seekerId } })).paymentReceivedAt).not.toBeNull();
-      expect(await prisma.messageLog.count({ where: { subjectId: seekerId, template: 'payment_receipt' } })).toBe(1);
+      // One message, at once: the ID, a line to trust us and the receipt; the plain receipt does not go too.
+      const told = (await ours(phone)).at(-1)!;
+      const paidSeeker = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seekerId } });
+      for (const part of [paidSeeker.code, 'FFK Tower', '₹99', '[link]']) expect(told).toContain(part);
+      expect(await prisma.messageLog.count({ where: { subjectId: seekerId, template: 'payment_receipt' } })).toBe(0);
+      const messagesNow = (await ours(phone)).length;
+      await bot.sweep(clock.at);
+      expect(await ours(phone)).toHaveLength(messagesNow);
       const after = await cardOf(seekerId);
       expect(after.open).toHaveLength(0);
       expect(after.decided).toEqual([expect.objectContaining({ id: card.id, status: 'received', utr, inBank: true })]);

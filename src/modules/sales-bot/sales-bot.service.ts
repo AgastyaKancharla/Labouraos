@@ -1,5 +1,6 @@
+import { JobSeekerFlowEvents, JobSeekerPaidMessageEvent } from '../job-seeker/job-seeker-flow-events';
 import { welcomeText } from './sales-bot-welcome';
-import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { Prisma, SalesBotChat, WhatsAppConversation } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
@@ -36,7 +37,7 @@ import { SALES_BOT_CV_SWITCH } from './sales-bot-cv.rules';
 import { CALL_BACK_TEXT, DETAILS_READY_TEXT, QUIET_AFTER_MONEY_NOTE, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
-  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain,
+  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, correctedDetails, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain,
 } from './sales-bot.rules';
 
 type LinkKind = 'registration' | 'payment' | 'agreement' | 'hire_payment';
@@ -120,7 +121,7 @@ interface ThinkInput {
   cv?: string | null;
 }
 type Thought =
-  | { reply: SalesReply; details: SalesDetails; as: BotSide; underAge: boolean; termsTold: boolean; bigOrder: boolean }
+  | { reply: SalesReply; details: SalesDetails; as: BotSide; underAge: boolean; termsTold: boolean; bigOrder: boolean; corrected: ReturnType<typeof correctedDetails> }
   | { reply: null; refused: boolean; why: 'limit' | 'no_key' | 'failed' };
 
 /**
@@ -160,10 +161,12 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     private readonly photos: SalesBotPhotosService,
     private readonly reviews: SalesBotReviewService,
     @Inject(WHATSAPP_PROVIDER) private readonly provider: WhatsAppProvider,
+    @Optional() private readonly flowEvents?: JobSeekerFlowEvents,
   ) {}
 
   onModuleInit() {
     this.hook.register(this);
+    this.flowEvents?.onPaidMessage((event) => this.paidMessage(event));
   }
 
   onModuleDestroy() {
@@ -375,28 +378,52 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     });
     let sent = 0;
     for (const chat of chats) {
-      const seeker = await this.prisma.jobSeeker.findFirst({
-        where: { AND: [NOT_BANNED_SEEKER, { id: chat.conversation.subjectId!, status: 'active', paymentReceivedAt: { gte: dayAgo } }] },
-        select: { code: true, name: true, locality: true, minSalary: true, salaryPeriod: true, trades: { where: { isPrimary: true }, take: 1, select: { trade: true, yearsExperience: true } } },
-      });
-      if (!seeker) continue;
-      // Marked first: a failed send is never repeated.
-      const took = await this.prisma.salesBotChat.updateMany({ where: { id: chat.id, welcomedAt: null }, data: { welcomedAt: now } });
-      if (!took.count) continue;
-      const theirs = await this.prisma.whatsAppMessage.findMany({ where: { conversationId: chat.conversationId, direction: 'in', body: { not: null } }, orderBy: { createdAt: 'desc' }, take: 20, select: { body: true } });
-      const words = welcomeText({
-        firstName: seeker.name.trim().split(/\s+/)[0],
-        code: seeker.code,
-        // Their own word for the work, when the record has only the general trade.
-        work: readDetails(chat.details).work ?? seeker.trades[0]?.trade ?? '',
-        salaryRupees: seeker.minSalary ? Math.round(seeker.minSalary / 100) : undefined,
-        salaryPeriod: seeker.salaryPeriod ?? undefined,
-        area: seeker.locality ?? undefined,
-        yearsExperience: seeker.trades[0]?.yearsExperience,
-      }, recentLanguage(theirs.reverse().map((m) => m.body as string)), versionOf(chat.id));
-      if (await this.say(chat.conversation, words, now, words, chat.status === 'handed_over')) sent += 1;
+      if (await this.welcome(chat.conversation, chat, now, { gte: dayAgo })) sent += 1;
     }
     return sent;
+  }
+
+  /** The payment was confirmed a moment ago (bank, statement or the CEO's button): one message with the receipt in it. False: the plain receipt goes. */
+  private async paidMessage(event: JobSeekerPaidMessageEvent): Promise<boolean> {
+    const now = this.clock.now();
+    if (!(await this.switches.isOn(SALES_BOT_SWITCH))) return false;
+    const conversation = await this.prisma.whatsAppConversation.findFirst({
+      where: { subjectType: 'job_seeker', subjectId: event.jobSeekerId, lastInboundAt: { gte: new Date(now.getTime() - DAY + WINDOW_MARGIN_MS) } },
+      orderBy: { lastInboundAt: 'desc' },
+    });
+    if (!conversation) return false;
+    const chat = await this.prisma.salesBotChat.findUnique({ where: { conversationId: conversation.id } });
+    return this.welcome(conversation, chat, now, { not: null }, { receiptLink: event.receiptLink, amountRupees: Math.round(event.amountPaise / 100) });
+  }
+
+  private async welcome(conversation: WhatsAppConversation, chat: SalesBotChat | null, now: Date, paidAt: Prisma.DateTimeNullableFilter, receipt?: { receiptLink: string; amountRupees: number }): Promise<boolean> {
+    const seeker = await this.prisma.jobSeeker.findFirst({
+      where: { AND: [NOT_BANNED_SEEKER, { id: conversation.subjectId!, status: 'active', paymentReceivedAt: paidAt }] },
+      select: { code: true, name: true, locality: true, minSalary: true, salaryPeriod: true, trades: { where: { isPrimary: true }, take: 1, select: { trade: true, yearsExperience: true } } },
+    });
+    if (!seeker) return false;
+    // Marked first: a failed send is never repeated.
+    if (chat) {
+      const took = await this.prisma.salesBotChat.updateMany({ where: { id: chat.id, welcomedAt: null }, data: { welcomedAt: now } });
+      if (!took.count) return false;
+    }
+    const theirs = await this.prisma.whatsAppMessage.findMany({ where: { conversationId: conversation.id, direction: 'in', body: { not: null } }, orderBy: { createdAt: 'desc' }, take: 20, select: { body: true } });
+    const facts = {
+      firstName: seeker.name.trim().split(/\s+/)[0],
+      code: seeker.code,
+      // Their own word for the work, when the record has only the general trade.
+      work: (chat && readDetails(chat.details).work) || (seeker.trades[0]?.trade ?? ''),
+      salaryRupees: seeker.minSalary ? Math.round(seeker.minSalary / 100) : undefined,
+      salaryPeriod: seeker.salaryPeriod ?? undefined,
+      area: seeker.locality ?? undefined,
+      yearsExperience: seeker.trades[0]?.yearsExperience,
+      ...receipt,
+    };
+    const language = recentLanguage(theirs.reverse().map((m) => m.body as string));
+    const version = versionOf(chat?.id ?? conversation.id);
+    // A link is never kept in the chat.
+    const kept = welcomeText(receipt ? { ...facts, receiptLink: '[link]' } : facts, language, version);
+    return this.say(conversation, welcomeText(facts, language, version), now, kept, chat?.status !== 'active' && conversation.waitingSince !== null);
   }
 
   private async finishPaid(now: Date): Promise<number> {
@@ -568,6 +595,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         termsToldAt: chat.termsToldAt ?? (thought.termsTold ? now : null),
       },
     });
+    if (subject && Object.keys(thought.corrected).length) await this.correctRecord(conversation, subject.id, thought.corrected);
     await this.showToAgents(conversation.id, as, details, underAge, reply.action === 'handover' && reply.handoverReason === 'asked_for_person');
 
     if (underAge || reply.action === 'under_age') {
@@ -684,8 +712,12 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     let reply = tried.answer.reply;
     let details = saved;
     let as = side;
+    let corrected: ReturnType<typeof correctedDetails> = {};
     const take = (r: SalesReply) => {
-      details = subject ? { ...r.details, ...subject.details } : { ...saved, ...r.details };
+      // Before the link goes, what they correct changes the record too; after it, the team does that.
+      corrected = subject?.type === 'job_seeker' && !subject.paid && linksSent === 0 ? correctedDetails(subject.details, saved, r.details, newWords) : {};
+      if (corrected.dateOfBirth && birthDateLooksWrong({ ...r.details, ...corrected }, prices.adultMinimumAge, now)) delete corrected.dateOfBirth;
+      details = subject ? { ...r.details, ...subject.details, ...corrected } : { ...saved, ...r.details };
       as = subject?.type ?? (r.side === 'unknown' ? side : r.side);
       // A date that cannot be a birthday is not kept: it is asked again.
       if (!subject && birthDateLooksWrong(details, prices.adultMinimumAge, now)) details = { ...details, dateOfBirth: undefined };
@@ -728,6 +760,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       underAge: as !== 'business' && isUnderAge(details, prices.adultMinimumAge, now),
       termsTold: termsTold || (as !== 'business' && termsWereTold([saidBefore, ...reply.messages].join('\n'), this.termsOf(prices))),
       bigOrder: as === 'business' && (details.headcount ?? 0) >= BIG_ORDER && reply.action !== 'handover',
+      corrected,
     };
   }
 
@@ -873,6 +906,19 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     } catch (error) {
       this.logger.warn(`Sales bot profile not made on conversation ${conversationId}: ${(error as Error).message}`);
       return false;
+    }
+  }
+
+  private async correctRecord(conversation: WhatsAppConversation, jobSeekerId: string, d: ReturnType<typeof correctedDetails>): Promise<void> {
+    const agent = await this.agentOf(conversation);
+    if (!agent) return;
+    const salary = d.salaryRupees ? d.salaryRupees * 100 : undefined;
+    try {
+      await this.jobSeekers.update(jobSeekerId, {
+        name: d.name, locality: d.area, dateOfBirth: d.dateOfBirth, minSalary: salary, maxSalary: salary, reason: 'Corrected by the person in the WhatsApp chat',
+      }, agent.id);
+    } catch (error) {
+      this.logger.warn(`A corrected detail was not saved on conversation ${conversation.id}: ${(error as Error).name}`);
     }
   }
 

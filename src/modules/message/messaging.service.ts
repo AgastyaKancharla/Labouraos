@@ -163,7 +163,7 @@ export type MessageBlockKind = ContactBlockKind;
  */
 export const MESSAGE_BLOCK_EXEMPT_TEMPLATES: Record<MessageBlockKind, readonly string[]> = {
   wrong_number: [],
-  do_not_call: ['payment_receipt', 'refund_notice', 'refund_paid'],
+  do_not_call: ['payment_receipt', 'payment_active', 'refund_notice', 'refund_paid'],
 };
 
 /** SHA-256 of the 10 national digits (ContactBlock.phoneHash). */
