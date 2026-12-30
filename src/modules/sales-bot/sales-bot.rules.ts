@@ -458,6 +458,11 @@ export function moneyTooSoon(messages: readonly string[], justComplete: boolean,
   return justComplete && !ASKS_MONEY.test(newWords) && amountsIn(messages.join('\n')).some((n) => n === t.firstRupees || n === t.totalRupees);
 }
 
+/** Our words already said that there is a charge. */
+export function saysCharge(ours: string): boolean {
+  return /\b(charges?|fees?)\b|₹|ಚಾರ್ಜ್|ಫೀ|चार्ज|फीस/i.test(ours);
+}
+
 /** "Your profile is created/ready", in the words she uses: only sent once the software really made it. */
 export function saysProfileMade(text: string): boolean {
   return /\bprofile\b[^.?!\n]{0,30}\b(created|ready|made|done|set up|ban ga(yi|ya)|ready ide|aagide|agide)\b|\b(created|made|set up)\b[^.?!\n]{0,20}\bprofile\b|(ಪ್ರೊಫೈಲ್|प्रोफ़?ाइल)[^.?!\n]{0,30}(ರೆಡಿ|ಆಗಿದೆ|ಆಯ್ತು|ಮಾಡಿದ್ದೀ|रेडी|तैयार|बन गई|बन गया|बना दी)/i.test(text);

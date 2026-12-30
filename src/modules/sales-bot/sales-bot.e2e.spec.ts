@@ -399,8 +399,11 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     const saved = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: row.subjectId! } });
     expect([saved.name, saved.dateOfBirth?.toISOString().slice(0, 10)]).toEqual(['Ravi', dateOfBirth]);
     expect(saved.paymentReceivedAt).toBeNull();
+    expect(asked[0].system[1].text).not.toContain('Our charge:');
+    expect(asked[1].system[1].text).toContain('Our charge: NOT mentioned yet');
     await says(phone, 'yes tell me', line(TERMS));
     await says(phone, 'ok send', line('Sending it now.', { action: 'send_link' }));
+    expect(asked.at(-1)!.system[1].text).toContain('If they say yes now: action send_link at once');
     expect((await chatRow(phone)).subjectId).toBe(saved.id);
     expect((await chatRow(phone)).salesBotChat?.linkKind).toBe('payment');
   });
