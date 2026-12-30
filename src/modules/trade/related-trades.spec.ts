@@ -1,5 +1,5 @@
 import { TRADE_CATALOGUE } from './trade-catalogue';
-import { makeTradeResolver, relatedRule, relatedSources, relatedTargets, tradeTier } from './related-trades';
+import { makeTradeResolver, relatedRule, relatedSources, relatedTargets, tradeTier, TYPED_NAMES } from './related-trades';
 
 const names = TRADE_CATALOGUE.map((t) => t.name);
 const resolver = makeTradeResolver([
@@ -24,7 +24,7 @@ describe('related trades', () => {
     const listed = new Set(names.map((n) => n.toLowerCase()));
     const used = names.flatMap((n) => [...relatedSources(n), ...relatedTargets(n)]);
     expect(used.length).toBeGreaterThan(60);
-    expect(used.filter((n) => !listed.has(n))).toEqual([]);
+    expect(used.filter((n) => !listed.has(n) && !TYPED_NAMES.has(n))).toEqual([]);
     // Written with the exact catalogue name: both directions agree.
     for (const to of names) for (const from of relatedSources(to)) expect(relatedRule(from, to)).not.toBeNull();
   });
@@ -43,6 +43,17 @@ describe('related trades', () => {
     const live = makeTradeResolver([...TRADE_CATALOGUE, ...typed.map((name) => ({ name, alsoCalled: [], category: null }))]);
     for (const trade of typed) expect(tradeTier([{ trade }], 'Driver', live)).toEqual({ tier: 'same' });
     expect(tradeTier([{ trade: 'Heavy vehicle driver' }], 'Driver', live)).toMatchObject({ tier: 'related', ask: 'Will you drive a car?' });
+  });
+
+  it('30 Dec 2026: other typed names come up too: plain ones as the same work, vague ones with a question', () => {
+    const typed = ['Picking Packing', 'Graphics Design', 'Office Work', 'Work From Home', 'Helper For Electrical Work'];
+    const live = makeTradeResolver([...TRADE_CATALOGUE, ...typed.map((name) => ({ name, alsoCalled: [], category: null }))]);
+    expect(tradeTier([{ trade: 'Picking Packing' }], 'Warehouse packer', live)).toEqual({ tier: 'same' });
+    expect(tradeTier([{ trade: 'Graphics Design' }], 'Graphic designer', live)).toEqual({ tier: 'same' });
+    expect(tradeTier([{ trade: 'Office Work' }], 'Telecaller', live)).toMatchObject({ tier: 'related', needsExperience: false });
+    expect(tradeTier([{ trade: 'Work From Home' }], 'Telecaller', live)).toMatchObject({ tier: 'related', ask: expect.stringContaining('every day') });
+    expect(tradeTier([{ trade: 'Electrician' }], 'helper for electrical work', live)).toMatchObject({ tier: 'related' });
+    expect(tradeTier([{ trade: 'Office Work' }], 'Driver', live)).toBeNull();
   });
 
   it('says same, related (and whether experience is missing) or nothing', () => {
