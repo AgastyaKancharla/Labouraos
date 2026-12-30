@@ -71,6 +71,11 @@ export class LiveEventsService implements OnModuleDestroy {
     return (this.listeners.get(staffId) ?? 0) > 0;
   }
 
+  /** Every event of one type, for the server's own use (never sent to a screen from here). */
+  eventsOf(type: LiveEventType): Observable<LiveEvent> {
+    return this.bus.pipe(filter((event) => event.type === type));
+  }
+
   /** The events for one staff member, as SSE messages. */
   streamFor(staffId: string): Observable<LiveMessage> {
     return new Observable<LiveMessage>((subscriber) => {
