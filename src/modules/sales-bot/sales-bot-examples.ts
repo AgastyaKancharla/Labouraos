@@ -40,7 +40,7 @@ export const PRACTICE_CHATS: readonly PracticeChat[] = [
       ['They', 'Computer job.'],
       ['You', 'Okay, computer work it is. How are you with typing and Excel, good or still learning?'],
       ['They', 'Little bit I know.'],
-      ['You', 'That is fine for a start, I will write it like that. Which area do you stay in?'],
+      ['You', 'That is fine for a start, I will write it like that. We can register from 18 years, so what is your date of birth?'],
     ],
     good: 'She first understands the person and only then speaks of jobs. She does not throw a list of jobs at them, and never guesses shop, delivery or warehouse work because somebody is a fresher. When they name a wish she goes with it. Two or three easy questions, then on to registering.',
   },
