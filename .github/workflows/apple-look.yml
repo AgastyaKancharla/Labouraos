@@ -1,0 +1,28 @@
+# Reads (never changes) the state of the iPhone builds at Apple, with the owner's key.
+name: Apple, look only
+on:
+  push:
+    branches: [build/real-app-apk]
+    paths: [.github/workflows/apple-look.yml, apple-look.txt]
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { P8: '${{ secrets.ASC_API_KEY_P8 }}', KID: '${{ secrets.ASC_KEY_ID }}', ISS: '${{ secrets.ASC_ISSUER_ID }}' }
+        run: |
+          cat > look.mjs <<'J'
+          import { sign } from 'node:crypto';
+          const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+          const now = Math.floor(Date.now() / 1000), e = process.env;
+          const h = b({ alg: 'ES256', kid: e.KID.trim(), typ: 'JWT' }) + '.' + b({ iss: e.ISS.trim(), iat: now, exp: now + 600, aud: 'appstoreconnect-v1' });
+          const jwt = h + '.' + sign('sha256', Buffer.from(h), { key: e.P8, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+          const get = async (p) => { const r = await fetch('https://api.appstoreconnect.apple.com/v1/' + p, { headers: { Authorization: 'Bearer ' + jwt } }); if (!r.ok) { console.log(p.split('?')[0], r.status); return { data: [] }; } return r.json(); };
+          const builds = await get('builds?filter[app]=6853683633&include=buildBetaDetail&limit=5');
+          for (const x of builds.data) console.log('build', x.attributes.version, x.attributes.processingState, 'uploaded', x.attributes.uploadedDate, 'expired', x.attributes.expired);
+          for (const x of builds.included ?? []) if (x.type === 'buildBetaDetails') console.log('testflight', x.attributes.internalBuildState, x.attributes.externalBuildState);
+          console.log('tester groups', (await get('apps/6853683633/betaGroups?limit=20')).data.length);
+          console.log('version', (await get('apps/6853683633/appStoreVersions?limit=3')).data.map((v) => v.attributes.versionString + ' ' + (v.attributes.appVersionState ?? v.attributes.appStoreState)).join(', '));
+          J
+          node look.mjs
