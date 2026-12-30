@@ -312,6 +312,11 @@ describe('GET /sales-bot/report and /sales-bot/people (owner, 29 Dec 2026: the I
       await prisma.whatsAppConversation.update({ where: { id: who.c_button }, data: { unreadCount: 2 } });
       const messages = await prisma.whatsAppMessage.count({ where: { conversationId: who.c_button } });
       await contacted('c_button', 'call_agent').expect(403);
+      await prisma.whatsAppConversation.update({ where: { id: who.c_button }, data: { assignedStaffId: staffIds.ceo } });
+      // WhatsApp contacted: another agent's conversation is 404
+      await contacted('c_button', 'call_agent').expect(404);
+      await contacted('c_button', 'team_lead').expect(404);
+      await prisma.whatsAppConversation.update({ where: { id: who.c_button }, data: { assignedStaffId: null } });
       expect(await names()).toContain('c_button');
       await contacted('c_button', 'ceo').expect(200, { contacted: true });
       await contacted('c_button', 'ceo').expect(200);
