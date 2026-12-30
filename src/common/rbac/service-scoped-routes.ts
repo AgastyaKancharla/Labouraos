@@ -229,6 +229,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
     proof: "// WhatsApp outcome: another agent's conversation is 404",
   },
+  'WhatsAppInboxController.contacted': {
+    reason: 'Same visibility and write rule as the reply ("We contacted them": the chat stops waiting).',
+    test: 'modules/sales-bot/sales-bot-report.e2e.spec.ts',
+    proof: "// WhatsApp contacted: another agent's conversation is 404",
+  },
   'WhatsAppInboxController.link': {
     reason: 'Same visibility and write rule as the reply (linking the lead to a record).',
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',

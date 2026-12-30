@@ -105,6 +105,32 @@ describe('Inyora: overview', () => {
     expect([asked.get('line'), asked.get('from'), asked.get('to')]).toEqual(['needs_team', '2026-10-01', '2026-12-29']);
   });
 
+  it('"We contacted them": one tap saves it, says so and the person leaves the list; the last call shows', async () => {
+    let done = false;
+    const row = { ...waiting, lastCall: { at: '2026-12-29T13:15:00.000Z', answered: false } };
+    const api = open({
+      'GET /sales-bot/people': () => (done ? { count: 0, people: [] } : { count: 1, people: [row] }),
+      'POST /whatsapp/conversations/c9/contacted': () => {
+        done = true;
+        return { contacted: true };
+      },
+    });
+    const team = await screen.findByTestId('inyora-team');
+    expect(within(team).getByText(/^Called .*6:45.*, no answer$/i)).toBeInTheDocument();
+    await userEvent.click(within(team).getByRole('button', { name: 'We contacted them: Test Person Nine' }));
+    expect(await screen.findByText('Test Person Nine is off this list. They come back if they write again.')).toBeInTheDocument();
+    expect(await screen.findByText('Nobody is waiting for your team.')).toBeInTheDocument();
+    expect(api.calls('POST /whatsapp/conversations/c9/contacted')).toHaveLength(1);
+  });
+
+  it('"We contacted them" could not be saved: the person stays and it says why', async () => {
+    open({ 'POST /whatsapp/conversations/c9/contacted': apiError(403, 'This conversation is with another agent.') });
+    const team = await screen.findByTestId('inyora-team');
+    await userEvent.click(within(team).getByRole('button', { name: 'We contacted them: Test Person Nine' }));
+    expect(await screen.findByText('This conversation is with another agent.')).toBeInTheDocument();
+    expect(within(screen.getByTestId('inyora-team')).getByText('Test Person Nine')).toBeInTheDocument();
+  });
+
   it('her jobs: each with its state, its number and an honest speed', async () => {
     open();
     const job = (id: string) => screen.getByTestId(`inyora-job-${id}`);

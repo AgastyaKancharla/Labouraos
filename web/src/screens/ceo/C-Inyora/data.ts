@@ -34,6 +34,8 @@ export interface InyoraPersonRow {
   stoppedAt: StoppedKey | null;
   handoverReason: string | null;
   waitingForTeam: boolean;
+  /** The last call with them since they wait. */
+  lastCall?: { at: string; answered: boolean } | null;
   startedAt: string;
 }
 

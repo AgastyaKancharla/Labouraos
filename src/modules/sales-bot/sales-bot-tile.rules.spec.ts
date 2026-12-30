@@ -1,4 +1,4 @@
-import { countInyora, filterInyora, InyoraPerson, INYORA_LINES, PEOPLE_LINES, placeOf, StoppedKey, stoppedAtOf } from './sales-bot-tile.rules';
+import { countInyora, filterInyora, InyoraPerson, INYORA_LINES, PEOPLE_LINES, placeOf, StoppedKey, stoppedAtOf, waitsForTeam } from './sales-bot-tile.rules';
 import { missingForLink, SalesDetails } from './sales-bot.rules';
 
 const NOW = new Date('2026-12-29T14:00:00Z');
@@ -97,5 +97,28 @@ describe('the list of chats our team must answer', () => {
     expect(people.map((p) => p.conversationId)).toEqual(['new', 'answered', 'old', 'middle']);
     expect(Object.keys(countInyora(people).lines)).toEqual([...INYORA_LINES]);
     expect(PEOPLE_LINES).toEqual([...INYORA_LINES, 'needs_team']);
+  });
+});
+
+describe('who still waits for our team (owner, 30 Dec 2026: "I have called some people but still no option to mention that we contacted them")', () => {
+  const wrote = new Date('2026-12-30T05:00:00Z');
+  const later = new Date('2026-12-30T07:00:00Z');
+  const chat = { status: 'handed_over', waitingSince: wrote, handoverReason: 'unsure', lastInboundAt: wrote, paidAt: null, call: null };
+
+  it('waits until somebody answers, presses the button or reaches them by phone', () => {
+    expect(waitsForTeam(chat)).toBe(true);
+    expect(waitsForTeam({ ...chat, waitingSince: null })).toBe(false);
+    expect(waitsForTeam({ ...chat, status: 'active' })).toBe(false);
+    expect(waitsForTeam({ ...chat, call: { at: later, answered: true } })).toBe(false);
+    expect(waitsForTeam({ ...chat, call: { at: later, answered: false } })).toBe(true);
+  });
+
+  it('"the payment is done": a call does not check the money, the confirmed payment does, and new words after it wait again', () => {
+    const paid = { ...chat, handoverReason: 'says_paid' };
+    expect(waitsForTeam({ ...paid, call: { at: later, answered: true } })).toBe(true);
+    expect(waitsForTeam({ ...paid, paidAt: later })).toBe(false);
+    expect(waitsForTeam({ ...paid, paidAt: wrote, lastInboundAt: later })).toBe(true);
+    // Somebody else's reason: paid long ago says nothing about the question they ask now.
+    expect(waitsForTeam({ ...chat, handoverReason: 'refund', paidAt: later })).toBe(true);
   });
 });

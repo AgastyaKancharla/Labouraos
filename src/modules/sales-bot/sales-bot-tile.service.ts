@@ -9,10 +9,12 @@ import { JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constan
 import { istDayStart } from '../contact-outcome/contact-outcomes';
 import { FIRST_HIRE_PAYMENT_TYPE } from '../first-hire/first-hire.rules';
 import { BOT_MESSAGE_KIND } from '../whatsapp-inbox/whatsapp-bot.service';
+import { decryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
+import { CONVERSATION_SUBJECT } from '../whatsapp-inbox/whatsapp-inbox.service';
 import { SalesBotBrainService } from './sales-bot-brain.service';
 import { MessageSlot, countMessages, countStopped, flowOf, flowSteps } from './sales-bot-report.rules';
-import { InyoraPerson, PEOPLE_LINES, PeopleLine, countInyora, filterInyora, placeOf, stoppedAtOf } from './sales-bot-tile.rules';
+import { InyoraPerson, LastCall, PEOPLE_LINES, PeopleLine, countInyora, filterInyora, placeOf, stoppedAtOf, waitsForTeam } from './sales-bot-tile.rules';
 import { SALES_BOT_MESSAGE, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, WAITING_WINDOW_MS, readDetails, spendLimits } from './sales-bot.rules';
 
 /** Bank-confirmed money only: never an open request, a failed one or a refunded one. */
@@ -25,6 +27,15 @@ type Days = { from: Date; to: Date };
 const usd = (micros: number) => Math.round(micros / 10_000) / 100;
 /** Some people have their phone number as their WhatsApp name: such a name is not shown (no phone number in any answer). */
 const withoutNumber = (name: string | null | undefined) => (name && !/\d(?:[\s-]?\d){8,}/.test(name) ? name : null);
+
+/** A sealed number that cannot be opened (another key) matches nobody. */
+const opened = (sealed: string) => {
+  try {
+    return decryptDialledNumber(sealed);
+  } catch {
+    return '';
+  }
+};
 
 /** The CEO's Inyora tile and the lists behind its numbers. Reads only. */
 @Injectable()
@@ -50,7 +61,7 @@ export class SalesBotTileService {
         orderBy: { createdAt: 'desc' },
         select: {
           status: true, side: true, linkKind: true, linkSentAt: true, lastBotAt: true, details: true, createdAt: true, handoverReason: true,
-          conversation: { select: { id: true, profileName: true, subjectType: true, subjectId: true, lastInboundAt: true, lastMessageAt: true, waitingSince: true } },
+          conversation: { select: { id: true, phone: true, profileName: true, subjectType: true, subjectId: true, lastInboundAt: true, lastMessageAt: true, waitingSince: true } },
         },
       }),
       this.prisma.whatsAppMessage.groupBy({
@@ -62,7 +73,8 @@ export class SalesBotTileService {
     const firstBotAt = new Map(firstMessages.map((m) => [m.conversationId, m._min.createdAt]));
     const ids = (type: string) => chats.filter((c) => c.conversation.subjectType === type && c.conversation.subjectId).map((c) => c.conversation.subjectId as string);
     const [seekerIds, businessIds] = [ids('job_seeker'), ids('business')];
-    const [seekers, businesses, consents, payments] = await Promise.all([
+    const [calls, seekers, businesses, consents, payments] = await Promise.all([
+      this.callsWhileWaiting(chats.filter((c) => c.status === 'handed_over').map((c) => c.conversation)),
       this.prisma.jobSeeker.findMany({ where: { ...NOT_BANNED_SEEKER, id: { in: seekerIds } }, select: { id: true, code: true, name: true, createdAt: true, paymentReceivedAt: true } }),
       this.prisma.business.findMany({ where: { id: { in: businessIds } }, select: { id: true, code: true, name: true, createdAt: true, firstHirePaidAt: true, _count: { select: { agreements: true } } } }),
       this.prisma.consent.findMany({ where: { subjectType: 'job_seeker', subjectId: { in: seekerIds }, granted: true, withdrawnAt: null }, select: { subjectId: true, purpose: true } }),
@@ -89,6 +101,7 @@ export class SalesBotTileService {
     return chats.map((chat) => {
       const c = chat.conversation;
       const record = c.subjectId ? records.get(c.subjectId) : undefined;
+      const call = calls.get(c.id) ?? null;
       // Money and a record count as the bot's only when they came after it began to talk.
       const paid = Boolean(record?.paidAt && record.paidAt >= chat.createdAt);
       const paidPaise = (record ? paymentsOf.get(c.subjectId ?? '') ?? [] : []).filter((p) => (p.confirmedAt ?? p.createdAt) >= chat.createdAt).reduce((sum, p) => sum + p.amount, 0);
@@ -110,10 +123,51 @@ export class SalesBotTileService {
         startedAt: chat.createdAt,
         stoppedAt: place === 'quiet' ? stoppedAtOf({ side: chat.side, details, hasRecord: Boolean(record), lastInboundAt: c.lastInboundAt, firstBotAt: firstBotAt.get(c.id) ?? chat.createdAt }) : null,
         handoverReason: chat.handoverReason,
-        waitingForTeam: chat.status === 'handed_over' && c.waitingSince !== null,
+        waitingForTeam: waitsForTeam({ status: chat.status, waitingSince: c.waitingSince, handoverReason: chat.handoverReason, lastInboundAt: c.lastInboundAt, paidAt: record?.paidAt ?? null, call }),
+        lastCall: call,
         waitingSince: c.waitingSince,
       };
     });
+  }
+
+  /**
+   * The calls with these people since their chat waits: placed on their record, from the chat, or by dialling the number (the sealed
+   * number is opened here and never leaves the server). A call that never went out does not count, nor a missed call from them.
+   */
+  private async callsWhileWaiting(chats: { id: string; phone: string; subjectType: string | null; subjectId: string | null; waitingSince: Date | null }[]): Promise<Map<string, LastCall>> {
+    const waiting = chats.filter((c) => c.waitingSince !== null);
+    const found = new Map<string, LastCall>();
+    if (!waiting.length) return found;
+    const ten = (phone: string) => phone.replace(/\D/g, '').slice(-10);
+    const byRecord = new Map<string, typeof waiting>();
+    for (const c of waiting) if (c.subjectId) byRecord.set(c.subjectId, [...(byRecord.get(c.subjectId) ?? []), c]);
+    const byChat = new Map(waiting.map((c) => [c.id, c]));
+    const byNumber = new Map(waiting.map((c) => [ten(c.phone), c]));
+    const calls = await this.prisma.callRecord.findMany({
+      where: {
+        createdAt: { gte: new Date(Math.min(...waiting.map((c) => c.waitingSince!.getTime()))) },
+        providerStatus: { not: 'failed' },
+        AND: [
+          { OR: [{ direction: null }, { direction: { not: 'inbound' } }, { answered: true }] },
+          { OR: [
+            { subjectId: { in: [...byRecord.keys()] } },
+            { relatedType: CONVERSATION_SUBJECT, relatedId: { in: [...byChat.keys()] } },
+            { subjectId: null, dialledPhoneEncrypted: { not: null }, dialledPhoneLast4: { in: [...byNumber.keys()].map((phone) => phone.slice(-4)) } },
+          ] },
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { subjectType: true, subjectId: true, relatedType: true, relatedId: true, dialledPhoneEncrypted: true, answered: true, createdAt: true },
+    });
+    for (const call of calls) {
+      const people = call.subjectId ? (byRecord.get(call.subjectId) ?? []).filter((c) => c.subjectType === call.subjectType) : [];
+      const chat = call.relatedType === CONVERSATION_SUBJECT && call.relatedId ? byChat.get(call.relatedId) : undefined;
+      const dialled = !people.length && !chat && call.dialledPhoneEncrypted ? byNumber.get(ten(opened(call.dialledPhoneEncrypted))) : undefined;
+      for (const c of new Set([...people, ...(chat ? [chat] : []), ...(dialled ? [dialled] : [])])) {
+        if (call.createdAt > c.waitingSince!) found.set(c.id, { at: call.createdAt, answered: call.answered || Boolean(found.get(c.id)?.answered) });
+      }
+    }
+    return found;
   }
 
   async tile(from?: string, to?: string) {

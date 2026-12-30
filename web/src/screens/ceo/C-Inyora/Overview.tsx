@@ -16,6 +16,7 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { CountsLine } from '../_kit/CountsLine';
 import { useSwitches } from '../C-System/Switches';
+import { ContactedButton, LastCallLine } from './Contacted';
 import { fill, fmt, PLACES, type InyoraPersonRow, type InyoraReport, type PaymentCard, type PeopleLine, type StoppedKey } from './data';
 import { DecidedList, PaymentsToCheck } from './Payments';
 
@@ -85,10 +86,14 @@ function NeedsTeam({ team, onShow }: { team: UseQueryResult<{ count: number; peo
                     <strong>{p.name ?? inyoraEn.noName}</strong> {p.code && <span className="ceo-sub">{p.code}</span>}
                     <div>{whyText(p.handoverReason)}</div>
                     {p.lastAt && <div className="ceo-sub">{fill(w.team.waitingSince, { when: formatDateTimeIST(p.lastAt) })}</div>}
+                    <LastCallLine p={p} />
                   </div>
-                  <ButtonLink to={`${to('CA18-WhatsApp')}?c=${p.conversationId}`} aria-label={`${inyoraEn.open}: ${p.name ?? inyoraEn.noName}`}>
-                    {inyoraEn.open}
-                  </ButtonLink>
+                  <div className="iny-rows__do">
+                    <ContactedButton p={p} />
+                    <ButtonLink to={`${to('CA18-WhatsApp')}?c=${p.conversationId}`} aria-label={`${inyoraEn.open}: ${p.name ?? inyoraEn.noName}`}>
+                      {inyoraEn.open}
+                    </ButtonLink>
+                  </div>
                 </li>
               ))}
             </ul>

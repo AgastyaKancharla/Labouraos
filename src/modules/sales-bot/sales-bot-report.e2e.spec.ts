@@ -6,6 +6,7 @@ import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
+import { encryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
 
 /** Days nobody else's test data is on. In India (UTC+5:30) the 14th begins on the 13th at 18:30 UTC. */
@@ -213,7 +214,7 @@ describe('GET /sales-bot/report and /sales-bot/people (owner, 29 Dec 2026: the I
     expect((await report(DAY)).needsTeam).toBe(2);
     const answered = (await people('with_team', DAY)).people.find((p) => p.conversationId === who.answered);
     expect(answered).toMatchObject({ handoverReason: 'unsure', waitingForTeam: false, startedAt: minutesAgo(200).toISOString() });
-    expect(Object.keys(list.people[0]).sort()).toEqual(['code', 'conversationId', 'handoverReason', 'lastAt', 'link', 'linkDone', 'name', 'paidPaise', 'place', 'registered', 'startedAt', 'stoppedAt', 'waitingForTeam']);
+    expect(Object.keys(list.people[0]).sort()).toEqual(['code', 'conversationId', 'handoverReason', 'lastAt', 'lastCall', 'link', 'linkDone', 'name', 'paidPaise', 'place', 'registered', 'startedAt', 'stoppedAt', 'waitingForTeam']);
   });
 
   it('one day: 24 hours of India, and the messages are hers and theirs since she began', async () => {
@@ -258,5 +259,73 @@ describe('GET /sales-bot/report and /sales-bot/people (owner, 29 Dec 2026: the I
     expect(words).not.toMatch(/\d(?:[\s-]?\d){8,}/);
     for (const phone of phones) expect(words).not.toContain(phone.slice(-10));
     expect((await people('talking', DAY)).people).toMatchObject([{ conversationId: who.talking, name: null }]);
+  });
+
+  /** On a day of their own, so the numbers above stay as they are. */
+  describe('calls and "We contacted them" (owner, 30 Dec 2026)', () => {
+    const OTHER = '2031-05-20';
+    const at = (time: string) => ist(OTHER, `${time}:00.000`);
+    const callIds: string[] = [];
+    const call = async (over: Partial<Prisma.CallRecordUncheckedCreateInput>) => {
+      const code = `CL-SBR${stamp}${callIds.length}`;
+      const row = await prisma.callRecord.create({ data: { code, provider: 'mock', providerCallId: code, direction: 'outbound', providerStatus: 'completed', answered: true, createdAt: at('12:00'), ...over } });
+      callIds.push(row.id);
+    };
+    const waits = (handoverReason: string, more: Partial<Person> = {}): Person => ({ began: at('09:00'), status: 'handed_over', handoverReason, waitingSince: at('10:00'), messages: [['bot', at('09:00')], ['in', at('10:00')]], ...more });
+    const list = async () => (await people('needs_team', OTHER)).people as (Row & { lastCall: { at: string; answered: boolean } | null })[];
+    const names = async () => (await list()).map((p) => Object.keys(who).find((key) => who[key] === p.conversationId)).sort();
+    const contacted = (key: string, role: string) => request(app.getHttpServer()).post(`/whatsapp/conversations/${who[key]}/contacted`).set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: staffIds[role], role, code: 'x', email: null })}`);
+    const last4 = (key: string) => phones[Object.keys(who).indexOf(key)].slice(-4);
+
+    beforeAll(async () => {
+      const onRecord = await newSeeker(null);
+      const paid = await newSeeker(at('11:00'));
+      await add('c_chat', waits('unsure'));
+      await add('c_record', waits('asked_for_person', { subject: onRecord }));
+      await add('c_dialled', waits('unsure'));
+      await add('c_no_answer', waits('unsure'));
+      await add('c_before', waits('unsure'));
+      await add('c_says_paid', waits('says_paid'));
+      await add('c_paid', waits('says_paid', { subject: paid }));
+      await add('c_button', waits('angry_or_unsafe'));
+      await call({ relatedType: 'whatsapp_conversation', relatedId: who.c_chat });
+      await call({ subjectType: 'job_seeker', subjectId: onRecord.id });
+      await call({ dialledPhoneEncrypted: encryptDialledNumber(phones[Object.keys(who).indexOf('c_dialled')]), dialledPhoneLast4: last4('c_dialled') });
+      // Somebody else with the same last four digits: not a call with "c_button".
+      await call({ dialledPhoneEncrypted: encryptDialledNumber(`+91600000${last4('c_button')}`), dialledPhoneLast4: last4('c_button') });
+      await call({ relatedType: 'whatsapp_conversation', relatedId: who.c_no_answer, answered: false });
+      await call({ relatedType: 'whatsapp_conversation', relatedId: who.c_before, createdAt: at('09:30') });
+      await call({ relatedType: 'whatsapp_conversation', relatedId: who.c_says_paid });
+    });
+    afterAll(async () => {
+      await prisma.callRecord.deleteMany({ where: { id: { in: callIds } } });
+    });
+
+    it('an answered call takes them off; no answer, a call before they wrote and "I paid" do not', async () => {
+      expect(await names()).toEqual(['c_before', 'c_button', 'c_no_answer', 'c_says_paid']);
+      expect((await report(OTHER)).needsTeam).toBe(4);
+      const calls = Object.fromEntries((await list()).map((p) => [Object.keys(who).find((key) => who[key] === p.conversationId), p.lastCall]));
+      expect(calls).toEqual({ c_before: null, c_button: null, c_no_answer: { at: at('12:00').toISOString(), answered: false }, c_says_paid: { at: at('12:00').toISOString(), answered: true } });
+    });
+
+    it('the button: off the list, nothing sent, the unread message stays; another agent may not; they write again and wait again', async () => {
+      await prisma.whatsAppConversation.update({ where: { id: who.c_button }, data: { unreadCount: 2 } });
+      const messages = await prisma.whatsAppMessage.count({ where: { conversationId: who.c_button } });
+      await contacted('c_button', 'call_agent').expect(403);
+      await prisma.whatsAppConversation.update({ where: { id: who.c_button }, data: { assignedStaffId: staffIds.ceo } });
+      // WhatsApp contacted: another agent's conversation is 404
+      await contacted('c_button', 'call_agent').expect(404);
+      await contacted('c_button', 'team_lead').expect(404);
+      await prisma.whatsAppConversation.update({ where: { id: who.c_button }, data: { assignedStaffId: null } });
+      expect(await names()).toContain('c_button');
+      await contacted('c_button', 'ceo').expect(200, { contacted: true });
+      await contacted('c_button', 'ceo').expect(200);
+      expect(await names()).toEqual(['c_before', 'c_no_answer', 'c_says_paid']);
+      expect(await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: who.c_button } })).toMatchObject({ status: 'open', waitingSince: null, unreadCount: 2 });
+      expect(await prisma.whatsAppMessage.count({ where: { conversationId: who.c_button } })).toBe(messages);
+      expect(await prisma.auditLog.count({ where: { action: 'whatsapp.conversation_contacted', entityCode: who.c_button } })).toBe(1);
+      await prisma.whatsAppConversation.update({ where: { id: who.c_button }, data: { waitingSince: at('13:00'), lastInboundAt: at('13:00') } });
+      expect(await names()).toContain('c_button');
+    });
   });
 });
