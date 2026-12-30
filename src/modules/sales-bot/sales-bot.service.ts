@@ -32,7 +32,7 @@ import { asksSomething } from './sales-bot-photos.rules';
 import { SalesBotPhotosService } from './sales-bot-photos.service';
 import { SalesBotReviewService } from './sales-bot-review.service';
 import { SALES_BOT_CV_SWITCH } from './sales-bot-cv.rules';
-import { CALL_BACK_TEXT, DETAILS_READY_TEXT, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
+import { CALL_BACK_TEXT, DETAILS_READY_TEXT, QUIET_AFTER_MONEY_NOTE, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
   ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain,
@@ -636,7 +636,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     };
 
     const careful = !quietTurn && (input.needsCare || needsCarefulModel(newWords));
-    const note = followUp ? FOLLOW_UP_NOTES[followUp] : input.whyNot ? WHY_NOT_NOTE : undefined;
+    const note = followUp === 'first' && termsTold && linksSent === 0 ? QUIET_AFTER_MONEY_NOTE : followUp ? FOLLOW_UP_NOTES[followUp] : input.whyNot ? WHY_NOT_NOTE : undefined;
     let tried = await ask(saved, side, careful, note);
     let reply = tried.answer.reply;
     let details = saved;

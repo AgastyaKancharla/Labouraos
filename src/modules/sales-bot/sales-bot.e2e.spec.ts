@@ -827,6 +827,14 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     drafts.push(line('Tell me your area, and I will look for you.'));
     await bot.sweep(later);
     expect(await ours(phone)).toHaveLength(2);
+    // Quiet after the charge: she asks what holds them, not the same reminder.
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    const doubter = newPhone();
+    await says(doubter, 'driver job, charges?', line(TERMS, { details: RAVI }));
+    drafts.push(line('Ravi, it is okay if you do not want it. What is holding you, the charge or trusting us?'));
+    await bot.sweep(new Date(clock.at.getTime() + 3.2 * 3600_000));
+    expect(await ours(doubter)).toHaveLength(2);
+    expect(asked.at(-1)!.system[1].text).toContain('went quiet after you told them the charge');
     await setSwitch('sales_bot_follow_ups', 'off');
     await prisma.runtimeSwitch.deleteMany({ where: { key: 'auto_messages' } });
     (bot as unknown as { switches: { cache: Map<string, unknown> } }).switches.cache.clear();

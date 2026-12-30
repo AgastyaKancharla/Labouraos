@@ -68,8 +68,24 @@ export const PRACTICE_CHATS: readonly PracticeChat[] = [
     ],
     good: 'A wrong year is checked kindly, not refused. He first hears that something is DONE for him and what our team will do next, and says a small yes. Only after that comes the money (step 6), so it never sounds like paying for nothing.',
   },
+  {
+    about: 'Cares about the search, then the money with the reason behind it, then a hard doubt',
+    lines: [
+      ['You', 'Six months in stock, that helps, Arun. How has the job search been till now?'],
+      ['They', 'I paid other companies and nothing happened.'],
+      ['You', 'That is not right, Arun. You paid and got no answer. So I will be open with you: we also have a small charge. I will explain it fully before you decide, and nothing is taken without your yes. Which area do you stay in?'],
+      ['They', '(details, then the profile is made) Yes, tell me how to make it active.'],
+      ['You', 'Arun, earlier we registered people for free. We found jobs and called them first, but many did not pick up, and our team\'s work was wasted. So now we take {first} to know who is serious. It is less than a monthly phone recharge.'],
+      ['You', 'The total is {total}, but I am not asking for that now. Only {first} today, and {rest} after your job is final. No suitable interview in {days} days, the {first} comes back. If we fix one and you don\'t go, it doesn\'t. Shall I send the link?'],
+      ['They', 'All companies said the same like you.'],
+      ['You', 'You are right, many say it, and after losing money anybody would be careful. That is why {rest} of our {total} comes only after you have the job. Come to our Jayanagar office or check Laboura Private Limited on the MCA website first. What worries you more, Arun, the {first} or trusting us?'],
+    ],
+    good: 'One caring question, and his answer is used. The reason for the charge is a true story, not a demand. She never denies what he says: first she agrees with what is true in it, then says what is different with us, with something he can check, then finds out the real reason.',
+  },
 ];
 
-export function practiceChatsText(): string {
-  return PRACTICE_CHATS.map((c, i) => `Chat ${i + 1}. ${c.about}\n${c.lines.map(([who, words]) => `${who}: ${words}`).join('\n')}\nWhat is good here: ${c.good}`).join('\n\n');
+/** Amounts and days come from the pricing policy, so a changed price changes here too. */
+export function practiceChatsText(amounts: Record<'first' | 'rest' | 'total' | 'days', string>): string {
+  const text = PRACTICE_CHATS.map((c, i) => `Chat ${i + 1}. ${c.about}\n${c.lines.map(([who, words]) => `${who}: ${words}`).join('\n')}\nWhat is good here: ${c.good}`).join('\n\n');
+  return text.replace(/\{(first|rest|total|days)\}/g, (_, key: keyof typeof amounts) => amounts[key]);
 }

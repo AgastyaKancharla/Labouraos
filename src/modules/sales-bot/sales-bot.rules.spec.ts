@@ -157,12 +157,14 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
   });
 
   it("the owner's practice chats are in her script, and her own lines there keep her own rules", () => {
-    const script = practiceChatsText();
+    const amounts = { first: '₹99', rest: '₹400', total: '₹499', days: '30' };
+    const script = practiceChatsText(amounts);
+    expect(script).not.toMatch(/[{}]/);
     for (const chat of PRACTICE_CHATS) {
       const mine = chat.lines.filter(([who]) => who === 'You').map(([, words]) => words);
       expect(new Set(mine).size).toBe(mine.length);
       for (const words of mine) {
-        expect(script).toContain(words);
+        expect(script).toContain(words.replace(/\{(\w+)\}/g, (_, k: keyof typeof amounts) => amounts[k]));
         expect(words.length).toBeLessThanOrEqual(450);
         expect(words).not.toMatch(/https?:|\d{10}/);
       }
