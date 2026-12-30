@@ -22,6 +22,7 @@ jobs:
           const builds = await get('builds?filter[app]=6853683633&include=buildBetaDetail&limit=5');
           for (const x of builds.data) console.log('build', x.attributes.version, x.attributes.processingState, 'uploaded', x.attributes.uploadedDate, 'expired', x.attributes.expired);
           for (const x of builds.included ?? []) if (x.type === 'buildBetaDetails') console.log('testflight', x.attributes.internalBuildState, x.attributes.externalBuildState);
+          for (const g of (await get('apps/6853683633/betaGroups?limit=20')).data) for (const x of (await get(`betaGroups/${g.id}/betaTesters?limit=50`)).data) console.log('tester state', x.attributes.state, x.attributes.inviteType, 'devices', JSON.stringify((x.attributes.appDevices ?? []).map((d) => [d.model, d.osVersion, d.appBuildVersion])));
           console.log('tester groups', (await get('apps/6853683633/betaGroups?limit=20')).data.length);
           console.log('version', (await get('apps/6853683633/appStoreVersions?limit=3')).data.map((v) => v.attributes.versionString + ' ' + (v.attributes.appVersionState ?? v.attributes.appStoreState)).join(', '));
           J
