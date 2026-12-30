@@ -1,6 +1,6 @@
 import { PRACTICE_CHATS, practiceChatsText } from './sales-bot-examples';
 import {
-  BIG_MODEL, SMALL_MODEL, amountsIn, ageToConfirm, birthDateLooksWrong, callBackSlots, callBackWasOffered, correctedDetails, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, saysNotInterested, saysProfileMade, termsWereTold, tiringQuestion, versionOf, wantsUsAgain,
+  BIG_MODEL, SMALL_MODEL, amountsIn, ageToConfirm, birthDateLooksWrong, callBackSlots, callBackWasOffered, correctedDetails, costMicros, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, pickModel, readDetails, readReply, replyProblem, saysStop, spellOutDates, spendLimits, saysFreeToday, saysNotInterested, saysProfileMade, termsWereTold, tiringQuestion, versionOf, wantsUsAgain,
 } from './sales-bot.rules';
 import { withoutPrivateNumbers } from '../app-chat/app-chat.constants';
 import { SalesPrices, linkMessage, salesPlaybook } from './sales-bot-prompt';
@@ -155,6 +155,17 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
     expect(correctedDetails(had, had, { ...had, dateOfBirth: '2010-01-01' }, 'sorry 1 jan 2010')).toEqual({ dateOfBirth: '2010-01-01' });
     expect(correctedDetails(had, had, { ...had, area: 'Tumakuru', name: 'Dish K' }, 'ok send')).toEqual({});
     expect(correctedDetails(had, {}, { ...had, salaryRupees: 1 }, '5')).toEqual({});
+  });
+
+  it('"free today" to somebody who pays now is caught; the true story and a correction are not', () => {
+    for (const m of [
+      'Registering is free for you today, nothing is paid now.', 'Shall I send you the link now? Registration is free for you today.', 'Our registration is free for you today, nothing is paid now.',
+      'You don\'t need any money today.', 'ರಿಜಿಸ್ಟ್ರೇಷನ್ ಉಚಿತ, ಈಗ ಯಾವ ಹಣವೂ ಕಟ್ಟಬೇಕಾಗಿಲ್ಲ.', 'आज रजिस्टर करना फ्री है.', 'The free registration link is coming next.',
+    ]) expect([m, saysFreeToday(m)]).toEqual([m, true]);
+    for (const m of [
+      'Registering is not free: ₹99 is paid now.', 'Arun, earlier we registered people for free. We found jobs and called them first.', 'ಇಲ್ಲಿ ರಿಜಿಸ್ಟರ್ ಮಾಡೋಕೆ ಈಗ ₹99 ಕೊಡಬೇಕು, ಅದು ಫ್ರೀ ಅಲ್ಲ.',
+      'ಯಾಕಂದ್ರೆ ಮೊದಲು ಫ್ರೀ ಮಾಡಿದಾಗ ತುಂಬಾ ಜನ ಫೋನ್ ಎತ್ತಲಿಲ್ಲ.', 'Up to 2 free replacements in 60 days.', 'Only ₹99 today, and ₹400 after your job is final.',
+    ]) expect([m, saysFreeToday(m)]).toEqual([m, false]);
   });
 
   it('the name comes first for everybody', () => {
