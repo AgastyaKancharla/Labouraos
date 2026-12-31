@@ -9,7 +9,6 @@ import { TEAM_TOO, lakhsAMonth, nearLakh, onlyPolite } from './sales-bot-stay.ru
  * sales-bot-prompt.ts; the flow is in sales-bot.service.ts.
  */
 export const SALES_BOT_SWITCH = 'sales_bot';
-export const SALES_BOT_ASK_SWITCH = 'sales_bot_ask';
 /** Does it also answer new people who wrote in the last day and are still waiting (owner, 29 Dec 2026)? */
 export const SALES_BOT_WAITING_SWITCH = 'sales_bot_waiting';
 /** Does it write to people who went quiet (owner, 29 Dec 2026: "what is happening with the people who are not responding")? */
@@ -30,6 +29,7 @@ export const SMALL_MODEL = 'claude-haiku-5-5';
 export const BIG_MODEL = 'claude-sonnet-5-6';
 
 export type BotSide = 'job_seeker' | 'business' | 'unknown';
+/** Everybody pays the first part at registration (owner, 31 Dec 2026: "I don't want to see any free link"). 'at_interview' stands only on old chats that were told it is free. */
 export type AskGroup = 'at_registration' | 'at_interview';
 export type BotAction = 'none' | 'send_link' | 'handover' | 'stop' | 'under_age';
 export type HandoverReason = 'asked_for_person' | 'says_paid' | 'refund' | 'angry_or_unsafe' | 'big_order' | 'unsure';
@@ -408,7 +408,7 @@ export function readPractice(body: unknown): { turns: { from: 'person' | 'us'; t
     state: {
       details: readDetails(s.details),
       side: oneOf(s.side, ['job_seeker', 'business', 'unknown'] as const) ?? 'unknown',
-      group: oneOf(s.group, ['at_registration', 'at_interview'] as const) ?? 'at_registration',
+      group: 'at_registration',
       termsTold: s.termsTold === true,
       linkKind: oneOf(s.linkKind, ['registration', 'payment', 'agreement', 'hire_payment'] as const) ?? null,
       linksSent: whole(s.linksSent, 0, 100) ?? 0,

@@ -7,6 +7,7 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { MockWhatsAppProvider } from '../../common/whatsapp/mock-whatsapp.provider';
 import { WHATSAPP_PROVIDER } from '../../common/whatsapp/whatsapp.interface';
+import { JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 import { phoneHash } from '../conduct/permanent-ban.check';
 import { BankStatementImportService } from '../payment/bank-statement-import.service';
 import { PaymentService } from '../payment/payment.service';
@@ -129,12 +130,11 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     photosAsked = [];
     clock.at = new Date(START.getTime() + phones.length * 60_000);
     await setSwitch('sales_bot', 'on');
-    await setSwitch('sales_bot_ask', 'at_registration');
   });
 
   afterAll(async () => {
     global.fetch = realFetch;
-    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_ask', 'sales_bot_waiting', 'sales_bot_follow_ups', 'sales_bot_photos', 'sales_bot_cv', 'sales_bot_people', 'auto_messages'] } } });
+    await prisma.runtimeSwitch.deleteMany({ where: { key: { in: ['sales_bot', 'sales_bot_waiting', 'sales_bot_follow_ups', 'sales_bot_photos', 'sales_bot_cv', 'sales_bot_people', 'auto_messages'] } } });
     await prisma.salesBotCall.deleteMany({});
     await prisma.paymentProof.deleteMany({ where: { subjectId: { in: photoPeople } } });
     await prisma.bankCredit.deleteMany({ where: { bankUtr: { startsWith: `6${stamp}` } } });
@@ -220,29 +220,23 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', handoverReason: null });
   });
 
-  it('group B registers free and hears that the ₹99 comes with an interview', async () => {
-    await setSwitch('sales_bot_ask', 'at_interview');
+  it('there is no free link (owner, 31 Dec 2026): one who was told "free" hears that it changed, and the old yes does not count', async () => {
     const phone = newPhone();
-    await says(phone, 'driver job. charges?', line(TERMS.replace('You pay ₹99 now', 'You pay ₹99 when an interview is fixed'), { details: RAVI }));
-    expect(asked[0].system.at(-1)!.text).toContain('NOT now. Registering is free today');
+    const free = 'Registering is free today. Total ₹499: ₹99 when an interview is fixed, ₹400 after the job, 30 days refund. Shall I send the free link?';
+    await says(phone, 'driver job. charges?', line(TERMS, { details: RAVI }));
+    expect(asked[0].system.at(-1)!.text).toContain('Registering is NOT free');
+    // As such a chat stands in the books since 29 Dec: told "free", with an old link without the payment.
+    const { id } = await chatRow(phone);
+    await prisma.salesBotChat.update({ where: { conversationId: id }, data: { askGroup: 'at_interview', linkKind: 'registration', linksSent: 1, linkSentAt: clock.at, termsToldAt: clock.at } });
+    await prisma.whatsAppMessage.updateMany({ where: { conversationId: id, direction: 'out' }, data: { body: free } });
     await giveToAgent(phone);
-    await says(phone, 'ok', line('Good, it is coming.', { action: 'send_link', details: RAVI }));
-    expect((await chatRow(phone)).salesBotChat).toMatchObject({ askGroup: 'at_interview', linkKind: 'registration' });
-    expect((await ours(phone)).pop()).toContain('Registering is free today');
-  });
-
-  it('"both" gives one after the other to each group', async () => {
-    await setSwitch('sales_bot_ask', 'both');
-    await prisma.salesBotChat.updateMany({ data: { askGroup: null } });
-    const groups: (string | null | undefined)[] = [];
-    for (let i = 0; i < 4; i += 1) {
-      const phone = newPhone();
-      await says(phone, 'job', line('Which work?'));
-      groups.push((await chatRow(phone)).salesBotChat?.askGroup);
-    }
-    expect(groups.filter((g) => g === 'at_registration')).toHaveLength(2);
-    expect(groups.filter((g) => g === 'at_interview')).toHaveLength(2);
-    await prisma.salesBotChat.updateMany({ where: { linkKind: 'payment' }, data: { askGroup: 'at_registration' } });
+    const sorry = 'Sorry Ravi, earlier I said it is free, that has changed. It is ₹99 now, total ₹499, the other ₹400 after your job. No suitable interview in 30 days, the ₹99 comes back. Shall I send the link?';
+    await says(phone, 'Ok send', line('Sending the link.', { action: 'send_link', details: RAVI }), line(sorry, { details: RAVI }));
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('WE TOLD THEM EARLIER THAT REGISTERING IS FREE');
+    expect((await ours(phone)).at(-1)).toBe(sorry);
+    await says(phone, 'Ok', line('Coming now, Ravi.', { action: 'send_link', details: RAVI }));
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ linkKind: 'payment' });
+    expect((await ours(phone)).at(-1)).toContain('₹99 now');
   });
 
   it('angry person: the agent gets a bell, the chat waits for them again, and the bot is out for good', async () => {
@@ -992,6 +986,14 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await says(phone, 'where is the office?', line('In Jayanagar, near Sagar Hospital. Did the link open?'));
     expect(asked.at(-1)!.system.at(-1)!.text).toContain('THE LINK IS NOT FINISHED YET');
     expect(asked.at(-1)!.system.at(-1)!.text).toContain('scrolled to the very end');
+
+    // The permission is given and only the payment is open (30 Dec 2026: 10 people were asked again whether the link opened).
+    const { subjectId } = await chatRow(phone);
+    await prisma.consent.createMany({ data: JOB_SEEKER_REQUIRED_CONSENT_PURPOSES.map((purpose) => ({ subjectType: 'job_seeker', subjectId: subjectId!, purpose, granted: true, noticeVersion: 'test', language: 'en', method: 'test', grantedAt: clock.at })) });
+    await says(phone, 'It worked', line('Good, Ravi. Only the ₹99 is open now. Did something stop you there?'));
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('ONLY THE ₹99 PAYMENT IS OPEN');
+    expect(asked.at(-1)!.system.at(-1)!.text).not.toContain('THE LINK IS NOT FINISHED YET');
+    await prisma.consent.deleteMany({ where: { subjectId: subjectId! } });
   });
 
   it('people who went quiet: nothing while both switches are off, one reminder with its own switch on', async () => {

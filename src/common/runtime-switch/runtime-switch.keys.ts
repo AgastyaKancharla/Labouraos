@@ -266,14 +266,6 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
-    key: 'sales_bot_ask',
-    label: 'Inyora: when a job seeker pays the first ₹99',
-    description: 'Both: half the people pay at registration and half when an interview is fixed, so you can see which half comes to interviews. Or pick one for everybody. People already talking to the bot keep the way they were told.',
-    allowed: ['both', 'at_registration', 'at_interview'],
-    default: 'both',
-    changeableBy: ['ceo'],
-  },
-  {
     key: 'sales_bot_waiting',
     label: 'Inyora: people already waiting',
     description: 'Works only while the WhatsApp sales bot is on for real people. On: every 2 minutes it also answers up to 50 new people (5 at the same time) who wrote in the last 23 hours and are still waiting for us, newest first, day and night. Not registered people, not a chat where our staff wrote or called in the last day. These messages are free and do not use Meta\'s daily limit. Off: it answers only when a person writes.',

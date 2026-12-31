@@ -2,9 +2,6 @@
 export const practiceEn = {
   title: 'Practise with Inyora',
   subtitle: 'Type as if you are the customer. The real bot answers. Nothing goes to WhatsApp, nobody is registered and no link is made. Each answer uses a little of the Claude money.',
-  asks: 'Job seeker pays the first ₹99',
-  asksNow: 'At registration (group A)',
-  asksLater: 'When an interview is fixed (group B)',
   placeholder: 'Type as the customer, for example: Hi, need driver job',
   box: 'Your message as the customer',
   send: 'Send',

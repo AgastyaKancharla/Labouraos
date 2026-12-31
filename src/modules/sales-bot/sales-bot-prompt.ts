@@ -209,6 +209,8 @@ export interface OpenVacancy {
 export interface PersonNow {
   side: BotSide;
   group: AskGroup | null;
+  /** Until 30 Dec 2026 we told this person that registering is free. */
+  toldFree?: boolean;
   details: SalesDetails;
   whatsappName: string | null;
   missing: string[];
@@ -219,6 +221,8 @@ export interface PersonNow {
   linkSent: 'none' | 'registration' | 'payment' | 'agreement' | 'hire_payment';
   /** What the last link was for is finished (consent given, agreement signed). */
   linkDone: boolean;
+  /** They finished the permission page of the payment link: only the payment is open. */
+  permissionDone?: boolean;
   /** They sent a photo of a payment and nobody has checked it with the bank yet. */
   photoWaits: boolean;
   /** They say they paid, or sent a photo nobody could read; the team is told and she stays in the chat. */
@@ -251,9 +255,8 @@ export function personSheet(p: SalesPrices, now: PersonNow): string {
   const known = Object.entries(now.details).map(([k, v]) => `${k}: ${v}`);
   lines.push(`Known so far: ${known.length ? known.join('; ') : 'nothing yet'}`);
   if (now.side !== 'business') {
-    lines.push(now.group === 'at_interview'
-      ? `When the ${first} is paid: NOT now. Registering is free today for this person. The ${first} is paid when an interview is fixed for them, to confirm it. Wherever the steps speak of paying ${first} now, say this instead, with the total and the refund, before you send the free registration link. PROFILE READY ends with: "To make it active I send you a link, registering is free today. Shall I send it?"`
-      : `When the ${first} is paid: now, to register and make the profile active. Registering is NOT free: never say "free", "nothing is paid now" or "no money today" to this person.`);
+    lines.push(`When the ${first} is paid: now, to register and make the profile active. Registering is NOT free: never say "free", "nothing is paid now" or "no money today" to this person.`);
+    if (now.toldFree) lines.push(`WE TOLD THEM EARLIER THAT REGISTERING IS FREE. That has changed, and they must hear it from you before any link: one short honest sorry ("Sorry, earlier I said it is free, that has changed"), then ${first} now, the total and the refund, then ask if you shall send the link. Once only. If they are upset, they are right: no pressure, their choice. An old yes does not count: they have to say yes to the ${first}.`);
   }
   lines.push(`Your version for the five-way lines: ${now.version}`);
   lines.push(`Still needed before the link: ${now.missing.length ? now.missing.join(', ') : 'nothing'}.`);
@@ -296,7 +299,7 @@ export function personSheet(p: SalesPrices, now: PersonNow): string {
   }
   lines.push(`Payment: ${now.paid ? 'received, confirmed by the bank' : 'not received'}.`);
   if (now.teamHasIt) lines.push(`OUR TEAM HAS THIS CHAT TOO: ${now.teamHasIt}. They were told already: do not hand over again for the same thing. You stay in the chat: answer what they write now, warmly and shortly.`);
-  const sent = { none: 'none yet', registration: 'the free registration link', payment: `the registration link with the ${first} payment`, agreement: 'the agreement link', hire_payment: 'the payment link' }[now.linkSent];
+  const sent = { none: 'none yet', registration: 'an old link without the payment', payment: `the registration link with the ${first} payment`, agreement: 'the agreement link', hire_payment: 'the payment link' }[now.linkSent];
   lines.push(`Link sent: ${sent}.`);
   if (now.paid) {
     lines.push(`THEY ARE OUR CUSTOMER: they paid and they are registered. Be extra warm. Answer their question; a job in the list that fits, tell it. Our team searches for them, and the interview place and time come right here. No interview is fixed unless it is written here: say so plainly if they think there is one. If they change their wish (work, area, shift, salary) say it is noted for our team and put it in the summary. ${rs(balance(p))} is only after their job is final: no other money, no link. Action handover (unsure) only when a person has to do something; they will see it.`);
@@ -306,6 +309,8 @@ export function personSheet(p: SalesPrices, now: PersonNow): string {
     lines.push('THEY SAY THEY PAID (or sent a photo that could not be read). Our team checks it with the bank. Stay with them, they are waiting and worried: thank them, answer every question. "Did you get it?", "how long?": it is not confirmed yet, our team checks it with the bank statement, the receipt and their ID come right here by themselves, and nobody here can say the exact time; the office number is there if they want to talk. Never say the money is received or that it did not come, never ask for money, never send a link, never tell them to pay again. If they say it was NOT a payment but a problem on the page: help them, ask what they see, and tell them to scroll to the very end, tick the boxes and press agree.');
   } else if (now.photoWaits) {
     lines.push('They sent a photo of a payment. We are checking it with our bank, and the receipt comes here by itself once the bank confirms it. Say it that way when they ask. Never say the money is received or that it did not come, never ask for the money again, never send a link again, and do not hand over only because they say they paid.');
+  } else if (now.linkSent === 'payment' && now.permissionDone) {
+    lines.push(`THEY FINISHED THE PERMISSION PAGE. ONLY THE ${first} PAYMENT IS OPEN. Never ask whether the link opened, never speak of scrolling or ticks: that is done. First answer what they wrote. Then help with the payment: they open the same link again and it goes straight to the payment page. Ask in one easy line what stopped them there: the payment app, a warning, or a doubt about paying. Payment app does not work? Another UPI app, somebody at home, or paying at our office. A doubt? Answer that first (WHEN THEY DOUBT US).`);
   } else if (now.linkSent !== 'none' && !now.linkDone && !now.paid) {
     lines.push('THE LINK IS NOT FINISHED YET. First answer what they asked, in one line. Then help them finish the link: ask whether it opened, and tell them the terms must be scrolled to the very end before the ticks can be pressed. "It is a very big page, what do I do?": it is our terms (how we use their details, the charge, the refund); scroll to the end, tick, press agree, then the payment opens; ask them to tell you what they see if it gets stuck. Do not go on asking about work, courses or experience now.');
   }
@@ -326,7 +331,7 @@ export const CALL_BACK_TEXT: Record<FixedLanguage, (words: string) => string> = 
 export const QUIET_AFTER_MONEY_NOTE = 'They went quiet after you told them the charge. Write ONE short, warm line, by name: it is okay if they do not want it, and ask in an easy way what is holding them, the charge, trusting us, or something else. Do not repeat the charge, do not say "please pay", do not greet again. action must be "none".';
 
 export const FOLLOW_UP_NOTES = {
-  first: 'They have been quiet for some hours. Write ONE short, friendly line that helps with the exact next step (what is still needed, or whether the link opened properly). Do not say "please pay". Do not greet again. action must be "none".',
+  first: 'They have been quiet for some hours. Write ONE short, friendly line that helps with the exact next step (what is still needed; whether the link opened; or, when the permission page is done, what stopped them at the payment). Do not say "please pay". Do not greet again. action must be "none".',
   waiting: 'They wrote to us earlier and are still waiting. So far only a simple question list answered them, or nobody did. Read everything above and go on from there: never ask again for something they already told. Say one short, honest sorry for the wait, then react to what they told, by name if they gave it, then ONE easy question (their name, when nobody has asked it yet and they did not tell it). No charge, no fee and no "there is no opening" in this first message: they have to come back to the talk first. Do not greet them as a new person, do not send a list of questions, and do not say the team will call.',
   last: 'This is the last message we send unless they write. Write ONE short line: their details are kept, and they can message here whenever they want us to start. No question, no money, no pressure. action must be "none".',
 } as const;

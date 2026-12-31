@@ -36,7 +36,7 @@ import { SalesBotReviewService } from './sales-bot-review.service';
 import { SALES_BOT_CV_SWITCH } from './sales-bot-cv.rules';
 import { BYE_TEXT, CALL_BACK_TEXT, DETAILS_READY_TEXT, LINK_COMING_TEXT, openJobsText, photoUnseenText, QUIET_AFTER_MONEY_NOTE, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
-  AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_ASK_SWITCH, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
+  AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
   ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, correctedDetails, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysFreeToday, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain, comesBackToRegister,
 } from './sales-bot.rules';
 import { TEAM_TOO, asksAboutLink, asksForLink, asksToSendLink, asksToStop, lakhsAMonth, leavesItThere, onlyPolite, saysNothingOpen, saysYes, talksAboutThem } from './sales-bot-stay.rules';
@@ -58,6 +58,8 @@ const MAX_LINKS = 3;
 /** The newest open jobs she is told; more would make every answer dear. */
 const MAX_JOBS = 80;
 /** They speak of a link themselves (ours from the website, or one a colleague sent). */
+/** "Sorry, earlier I said it is free": they heard that it changed. */
+const WAS_FREE = /\bfree\b|\bfre\b|ಉಚಿತ|ಫ್ರೀ|मुफ़?्त|फ्री|नि:शुल्क/i;
 const LINK_TALK = /\blink|\bpage\b|ಲಿಂಕ್|ಪೇಜ್|लिंक|पेज/i;
 /** Office people who wrote in the chat this recently keep it: the bot does not start in the middle of their talk. */
 const STAFF_TALK_MS = DAY;
@@ -117,6 +119,8 @@ interface ThinkInput {
   photoWaits: boolean;
   /** Our team has this chat too, and why; she answers and the team keeps it. */
   teamReason?: HandoverReason | null;
+  /** We told them once that registering is free, and they have not heard yet that it is not. */
+  toldFree?: boolean;
   /** Our team did not find their payment in the bank. */
   notFound?: boolean;
   /** The time of a call back that is already promised, in words. */
@@ -616,9 +620,14 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const callBack = quietTurn ? null : await this.nextCallBack(now);
     const group = side === 'business' ? null : await this.groupOf(chat);
 
+    // Told "free" before 31 Dec 2026, and no link with the payment yet: for this person the money talk starts anew, and an old free link counts for nothing.
+    const oldFree = side !== 'business' && !paid && chat.askGroup === 'at_interview' && chat.linkKind !== 'payment';
+    const lastFree = oldFree ? turns.map((t) => t.from === 'us' && saysFreeToday(t.text)).lastIndexOf(true) : -1;
+    const newTerms = oldFree && termsWereTold(turns.slice(lastFree + 1).filter((t) => t.from === 'us').map((t) => t.text).join('\n'), this.termsOf(prices)) && turns.slice(lastFree + 1).some((t) => t.from === 'us' && WAS_FREE.test(t.text));
+
     const thought = await this.think({
-      chatId: chat.id, turns, newWords, saved, side, group, subject, prices, followUp, now,
-      termsTold: Boolean(chat.termsToldAt), linkKind: (chat.linkKind as LinkKind | null) ?? null, linksSent: chat.linksSent, photoWaits, needsCare: chat.needsCare,
+      chatId: chat.id, turns, newWords, saved, side, group, subject, prices, followUp, now, toldFree: oldFree && !newTerms,
+      termsTold: oldFree ? newTerms : Boolean(chat.termsToldAt), linkKind: oldFree ? null : (chat.linkKind as LinkKind | null) ?? null, linksSent: oldFree ? 0 : chat.linksSent, photoWaits, needsCare: chat.needsCare,
       teamReason, notFound: teamReason === 'says_paid' && subject ? await this.photos.notFound(subject.type, subject.id) : false, callBooked: chat.callBackAt ? callBackWords(chat.callBackAt, now) : null,
       whatsappName: conversation.profileName, adHeadline: conversation.adHeadline, whyNot, callBack, cv: cv?.words ?? null,
     });
@@ -708,6 +717,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       const person: PersonNow = {
         side: as,
         group,
+        toldFree: input.toldFree ?? false,
         details,
         whatsappName: input.whatsappName,
         missing: subject ? [] : missingForLink(as, details),
@@ -717,6 +727,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         chargeMentioned: saysCharge(turns.filter((t) => t.from === 'us').map((t) => t.text).join('\n')),
         linkSent: input.linkKind ?? 'none',
         linkDone: input.linkKind === 'registration' ? subject?.agreed ?? false : input.linkKind === 'agreement' ? subject?.signed ?? false : false,
+        permissionDone: subject?.type === 'job_seeker' && subject.agreed,
         photoWaits: input.photoWaits,
         saysPaid,
         notFound: input.notFound ?? false,
@@ -739,7 +750,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       const answer = await this.brain.ask({ chatId: input.chatId, playbook, jobs: sheet.jobs, sheet: sheet.text, turns, careful });
       return { answer };
     };
-    const saidBefore = turns.filter((t) => t.from === 'us').map((t) => t.text).join('\n');
+    // Terms with "free" in them are not the terms of the link that goes now.
+    const saidBefore = input.toldFree ? '' : turns.filter((t) => t.from === 'us').map((t) => t.text).join('\n');
     /** They said yes to the link and nothing stands in the way: it goes, whatever the model writes (owner, 31 Dec 2026). */
     const saidYes = !quietTurn && ((asksToSendLink(ourLast) && saysYes(newWords)) || asksForLink(newWords));
     const yesNow = (details: SalesDetails, as: BotSide) => saidYes && as !== 'unknown' && !paid && !saysPaid && !input.photoWaits && linksSent < MAX_LINKS
@@ -882,7 +894,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     if (bigOrder) return { ...next, messages: [HANDOVER_TEXT[language]], note: 'to_team' as const };
     if (reply.action === 'handover') return { ...next, messages: reply.messages, note: 'to_team' as const };
     if (reply.action === 'send_link') {
-      const kind: LinkKind = as === 'business' ? 'agreement' : state.group === 'at_interview' ? 'registration' : 'payment';
+      const kind: LinkKind = as === 'business' ? 'agreement' : 'payment';
       return { ...next, linkKind: kind, linksSent: state.linksSent + 1, messages: [...reply.messages, linkMessage(kind, '[the link comes here]', prices, language)], note: 'link' as const };
     }
     return { ...next, messages: reply.messages, note: null };
@@ -978,9 +990,9 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       return { kind: 'agreement', link: (await this.consentLinks.copyableAgreementLink(id, actor)).link };
     }
     const id = subject?.id ?? (await this.registerJobSeeker(conversation, details, agent.id));
-    const free = group === 'at_interview';
-    const { link } = await this.consentLinks.copyableLink(id, free ? 'registration' : 'first_payment', actor);
-    return { kind: free ? 'registration' : 'payment', link };
+    // Always the link with the first payment: there is no free link (owner, 31 Dec 2026).
+    const { link } = await this.consentLinks.copyableLink(id, 'first_payment', actor);
+    return { kind: 'payment', link };
   }
 
   /** The profile as soon as every detail is known. When it cannot be made now, the link step tries again. */
@@ -1225,17 +1237,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     ];
   }
 
-  /** Half and half for the owner's test, one after the other; or one way for everybody. Kept for the whole chat. */
+  /** Everybody pays the first part at registration. The mark on an old chat stays: it says that this person was told "free" once. */
   private async groupOf(chat: SalesBotChat): Promise<AskGroup> {
-    if (chat.askGroup === 'at_registration' || chat.askGroup === 'at_interview') return chat.askGroup;
-    const wanted = await this.switches.value(SALES_BOT_ASK_SWITCH);
-    let group: AskGroup = wanted === 'at_interview' ? 'at_interview' : 'at_registration';
-    if (wanted === 'both') {
-      const [a, b] = await Promise.all((['at_registration', 'at_interview'] as const).map((askGroup) => this.prisma.salesBotChat.count({ where: { askGroup, test: chat.test, side: { not: 'business' } } })));
-      group = a <= b ? 'at_registration' : 'at_interview';
-    }
-    await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { askGroup: group } });
-    return group;
+    if (!chat.askGroup) await this.prisma.salesBotChat.update({ where: { id: chat.id }, data: { askGroup: 'at_registration' } });
+    return 'at_registration';
   }
 
   private async subjectOf(conversation: WhatsAppConversation): Promise<Subject | null> {
