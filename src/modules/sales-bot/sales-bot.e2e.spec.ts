@@ -58,6 +58,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   const usage = { input_tokens: 500, cache_read_input_tokens: 3000, cache_creation_input_tokens: 0, output_tokens: 200 };
   let wamid = 0;
   const photoPeople: string[] = [];
+  const oldCustomers: string[] = [];
 
   const env = (values: Record<string, string>) => {
     for (const [k, v] of Object.entries(values)) {
@@ -140,6 +141,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await prisma.bankCredit.deleteMany({ where: { bankUtr: { startsWith: `6${stamp}` } } });
     await prisma.payment.deleteMany({ where: { jobSeekerId: { in: photoPeople } } });
     await prisma.whatsAppConversation.deleteMany({ where: { phone: { in: phones } } });
+    await prisma.jobSeeker.deleteMany({ where: { id: { in: oldCustomers } } });
     for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
     await app.close();
   });
@@ -510,6 +512,45 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
       for (const part of ['Ravi', seeker.code, 'driver', '₹18,000', 'Jayanagar']) expect(said.at(-1)).toContain(part);
       expect(row.salesBotChat?.welcomedAt).toEqual(clock.at);
     }
+  });
+
+  it('somebody who paid before she began: she answers them, once when they wait and each time they write; a thank-you gets nothing (owner, 31 Dec 2026)', async () => {
+    const customer = async (status = 'active', paidAt: Date | null = new Date(clock.at.getTime() - 5 * 86_400_000)) => {
+      const phone = newPhone();
+      const seeker = await prisma.jobSeeker.create({ data: { code: `JS-9${stamp}${phones.length}`, name: 'Ravi Old', phone, city: 'Bengaluru', status, paymentReceivedAt: paidAt, minSalary: 1800000, maxSalary: 2200000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '19:00' } });
+      oldCustomers.push(seeker.id);
+      await prisma.whatsAppConversation.create({ data: { phone, status: 'open', subjectType: 'job_seeker', subjectId: seeker.id, createdAt: new Date(clock.at.getTime() - 6 * 86_400_000) } });
+      return phone;
+    };
+    const phone = await customer();
+    await says(phone, 'Any update on jobs?', line('Ravi, our team is searching. No interview is fixed yet.'));
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('THEY ARE OUR CUSTOMER');
+    expect(await ours(phone)).toEqual(['Ravi, our team is searching. No interview is fixed yet.']);
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'finished', linkKind: null, side: 'job_seeker' });
+    await says(phone, 'ok thank you');
+    expect(await ours(phone)).toHaveLength(1);
+    await says(phone, 'Which area?', line('Around Jayanagar, Ravi, as you told us.'));
+    expect(await ours(phone)).toHaveLength(2);
+
+    // Waiting since before she could answer them: the sweep does it. Not for thanks, and not where our staff wrote today.
+    await prisma.whatsAppConversation.updateMany({ data: { waitingSince: null } });
+    await setSwitch('sales_bot_waiting', 'on');
+    const [waits, thanks, staffs] = [await customer(), await customer(), await customer()];
+    const wrote = async (p: string, body: string) => {
+      const at = new Date(clock.at.getTime() - 3600_000);
+      await prisma.whatsAppConversation.update({ where: { phone: p }, data: { lastInboundAt: at, lastMessageAt: at, waitingSince: at, messages: { create: { direction: 'in', kind: 'text', body, status: 'received', createdAt: at } } } });
+    };
+    await wrote(waits, 'Tell me job');
+    await wrote(thanks, 'Okay, thank you');
+    await wrote(staffs, 'Any update');
+    await prisma.whatsAppConversation.update({ where: { phone: staffs }, data: { messages: { create: { direction: 'out', kind: 'text', body: 'We call you', status: 'sent', sentByStaffId: staffIds[1], createdAt: new Date(clock.at.getTime() - 7200_000) } } } });
+    drafts.push(line('Ravi, sorry for the wait. Our team is searching for you.'));
+    await bot.sweep(clock.at);
+    await bot.sweep(clock.at);
+    await setSwitch('sales_bot_waiting', 'off');
+    expect(await ours(waits)).toEqual(['Ravi, sorry for the wait. Our team is searching for you.']);
+    expect(await ours(thanks)).toEqual([]);
+    expect(await ours(staffs)).toEqual(['We call you']);
   });
 
   it('after the profile: a corrected salary is saved on the record, and a corrected birth date under 18 ends it kindly', async () => {
