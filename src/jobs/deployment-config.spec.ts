@@ -350,7 +350,8 @@ describe('Phase 6.5 Task 4: Deployment Configuration (render.yaml & DEPLOY.md)',
       };
       expect(worker().buildCommand).toBe('npm ci --include=dev && npx prisma generate && npm run build:api');
       // The web service's full build starts with exactly the API build.
-      expect(pkg.scripts['build:api']).toBe('nest build');
+      // 3 GB: the server code no longer compiles in Node's default 2 GB (31 Dec 2026).
+      expect(pkg.scripts['build:api']).toBe('node --max-old-space-size=3072 node_modules/@nestjs/cli/bin/nest.js build');
       expect(pkg.scripts.build.startsWith(`${pkg.scripts['build:api']} && `)).toBe(true);
       expect(web().buildCommand).toMatch(/&& npm run build$/);
       expect(pkg.scripts['start:worker']).toBe('node dist/worker');

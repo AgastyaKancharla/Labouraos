@@ -328,6 +328,6 @@ describe('CEO scoreboard (owner, 21 Dec 2026)', () => {
   it('carries no phone number', async () => {
     const res = await get(`/ceo/scoreboard?date=${DAY}`, 'CEO');
     expect(JSON.stringify(res.body)).not.toMatch(/\d{10}/);
-    expect(JSON.stringify(res.body)).not.toContain(base);
+    expect(JSON.stringify(res.body)).not.toContain(`90${base}`); // with the 90 of the test numbers: a bare 4 digits can equal a rupee amount (9900 = ₹99)
   });
 });
