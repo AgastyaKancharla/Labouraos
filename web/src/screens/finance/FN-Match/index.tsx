@@ -69,7 +69,7 @@ interface Suggestion {
   subjectId: string;
   code: string;
   name: string;
-  kind: 'first' | 'full' | 'balance' | 'first_hire' | 'open_request';
+  kind: 'first' | 'full' | 'balance' | 'first_hire' | 'next_vacancy' | 'open_request';
   amountPaise: number;
   askedPaise: number[];
   differsFromRequest: boolean;
@@ -154,6 +154,7 @@ const KIND_WORDS: Record<Suggestion['kind'], string> = {
   full: 'full registration fee',
   balance: 'balance of the registration fee',
   first_hire: 'first-hire fee',
+  next_vacancy: 'upfront payment for another vacancy (it comes off the 15%)',
   open_request: 'waiting payment',
 };
 

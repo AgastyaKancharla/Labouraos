@@ -1,3 +1,4 @@
+import { unusedLaterAdvances } from '../first-hire/later-vacancy';
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { istMonth } from '../finance/finance-rules';
@@ -509,7 +510,7 @@ export class PlacementService {
         // marked paid outside before such payments were recorded has no row: the agreed ₹499.
         const paidFirstHire = interview.business.firstHirePaidAt
           ? await tx.payment.findFirst({
-            where: { businessId: interview.businessId, type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } },
+            where: { businessId: interview.businessId, type: 'first_hire_fee', laterVacancy: false, status: { in: ['succeeded', 'completed'] } },
             orderBy: { confirmedAt: 'desc' },
             select: { amount: true },
           })
@@ -527,7 +528,11 @@ export class PlacementService {
       } else {
         placementFee = calculatePlacementFee(interview.selectedSalaryPaise, agreement.feePercent);
         gstAmount = calculateGst(placementFee, agreement.gstPercent);
-        totalAmount = placementFee + gstAmount;
+        // Owner, 31 Dec 2026: from the second vacancy the ₹499 paid upfront is part of the 15%. Read under the lock above, so
+        // two selections at once never use the same one.
+        const advance = firstHireBusiness ? (await unusedLaterAdvances(tx, interview.businessId))[0] : undefined;
+        firstHireCreditPaise = Math.min(advance?.amount ?? 0, placementFee + gstAmount);
+        totalAmount = placementFee + gstAmount - firstHireCreditPaise;
       }
       const id = randomUUID();
       const code = await this.idService.generateCode('placement', tx);
@@ -1059,7 +1064,7 @@ export class PlacementService {
       where: {
         firstHirePaidOutside: true,
         firstHirePaidAt: { not: null },
-        payments: { none: { type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } } },
+        payments: { none: { type: 'first_hire_fee', laterVacancy: false, status: { in: ['succeeded', 'completed'] } } },
       },
       select: { id: true, code: true, city: true, firstHirePaidAt: true, firstHireFeePaise: true },
     });
@@ -1073,7 +1078,7 @@ export class PlacementService {
       const paidAt = business.firstHirePaidAt as Date;
       const [code, invoiceCode] = [await this.idService.generateCode('payment'), await this.idService.generateCode('invoice')];
       const payment = await this.prisma.$transaction(async (tx) => {
-        const already = await tx.payment.findFirst({ where: { businessId: business.id, type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } }, select: { id: true } });
+        const already = await tx.payment.findFirst({ where: { businessId: business.id, type: 'first_hire_fee', laterVacancy: false, status: { in: ['succeeded', 'completed'] } }, select: { id: true } });
         if (already) return null;
         const created = await tx.payment.create({
           data: {
@@ -1267,7 +1272,7 @@ export class PlacementService {
     const paid = await this.prisma.payment.findMany({
       // A ₹499 recorded as paid outside the app keeps the rule it had before it was recorded as a
       // payment (no automatic refund; FirstHireService.status shows no refund date for it).
-      where: { type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] }, confirmedAt: { lte: cutoff }, businessId: { not: null }, OR: [{ confirmedBy: null }, { confirmedBy: { not: 'recorded_outside' } }] },
+      where: { type: 'first_hire_fee', laterVacancy: false, status: { in: ['succeeded', 'completed'] }, confirmedAt: { lte: cutoff }, businessId: { not: null }, OR: [{ confirmedBy: null }, { confirmedBy: { not: 'recorded_outside' } }] },
       select: { id: true, code: true, amount: true, confirmedAt: true, businessId: true, city: true },
     });
     let raised = 0;
@@ -2822,8 +2827,8 @@ export class PlacementService {
           // D3: a replacement hired at a higher salary is invoiced for the fee on the difference only.
           description: placement.salaryUpgradeDifferencePaise
             ? `Replacement salary difference for trade: ${placement.vacancy.tradeSkill} (${feePercent}% of ${formatINR(placement.salaryUpgradeDifferencePaise)} a month more than ${formatINR(placement.replacedSalaryPaise ?? 0)})`
-            : placement.firstHirePlan && placement.firstHireCreditPaise > 0
-              ? `Placement fee for trade: ${placement.vacancy.tradeSkill} (${feePercent}% of monthly salary, less the first-hire ${formatINR(placement.firstHireCreditPaise)} already invoiced)`
+            : placement.firstHireCreditPaise > 0 && !placement.appPositionId
+              ? `Placement fee for trade: ${placement.vacancy.tradeSkill} (${feePercent}% of monthly salary, less the ${placement.firstHirePlan ? 'first-hire' : 'advance'} ${formatINR(placement.firstHireCreditPaise)} already invoiced)`
               : `Placement fee for trade: ${placement.vacancy.tradeSkill} (${feePercent}% of monthly salary)`,
           sacCode: '9985',
           baseAmountPaise,

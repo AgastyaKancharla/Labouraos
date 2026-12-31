@@ -62,7 +62,7 @@ export function isCoveredByFirstHire(p: { type: string; amount: number; confirme
   return p.type === 'placement_fee' && p.amount === 0 && p.confirmedBy === FIRST_HIRE_CREDIT;
 }
 
-type ReceivedPlacement = { placementFee: number; gstAmount: number; firstHirePlan?: string | null; invoiceGstPaise?: number | null };
+type ReceivedPlacement = { placementFee: number; gstAmount: number; firstHirePlan?: string | null; firstHireCreditPaise?: number | null; invoiceGstPaise?: number | null };
 
 type ReceivedPayment = {
   type: string;
@@ -82,7 +82,7 @@ export const RECEIVED_PAYMENT_SELECT = {
   type: true,
   amount: true,
   invoiceGstPaise: true,
-  placement: { select: { placementFee: true, gstAmount: true, firstHirePlan: true, invoiceGstPaise: true } },
+  placement: { select: { placementFee: true, gstAmount: true, firstHirePlan: true, firstHireCreditPaise: true, invoiceGstPaise: true } },
 } as const;
 
 /**
@@ -91,6 +91,11 @@ export const RECEIVED_PAYMENT_SELECT = {
  */
 export function isFirstHireMoney(p: { type: string; placement?: { firstHirePlan?: string | null } | null }): boolean {
   return p.type === 'first_hire_fee' || p.type === 'guarantee_upgrade' || (p.type === 'placement_fee' && Boolean(p.placement?.firstHirePlan));
+}
+
+/** The rest of a later hire's 15%, after its upfront ₹499 (owner, 31 Dec 2026): the ₹499 is a payment of its own, counted once. */
+function isRestOfFee(p: PaymentWithPlacement): boolean {
+  return p.type === 'placement_fee' && !p.placement?.firstHirePlan && (p.placement?.firstHireCreditPaise ?? 0) > 0;
 }
 
 /**
@@ -102,6 +107,7 @@ export function isFirstHireMoney(p: { type: string; placement?: { firstHirePlan?
  * - a guarantee added later: the GST on its own invoice;
  * - a 15% first-hire balance at selection: the GST on its placement's invoice (net of the ₹499's);
  * - the ₹0 selection of a ₹499 first hire: none (also after it later took the guarantee);
+ * - the rest of a later hire's fee after its upfront ₹499: the GST on its placement's invoice;
  * - any other fee: what was received above the placement's fee.
  * Payments from before these invoices existed fall back to the placement's GST.
  */
@@ -114,6 +120,7 @@ export function receivedGstPaise(p: PaymentWithPlacement): number {
     if (p.placement?.firstHirePlan === 'starter' || p.amount === 0) return 0;
     return p.placement?.invoiceGstPaise ?? Math.min(p.amount, p.placement?.gstAmount ?? 0);
   }
+  if (isRestOfFee(p)) return p.amount === 0 ? 0 : p.placement?.invoiceGstPaise ?? Math.min(p.amount, p.placement?.gstAmount ?? 0);
   if (isFeePaymentType(p.type)) return p.placement ? p.amount - p.placement.placementFee : 0;
   return 0;
 }
@@ -132,7 +139,7 @@ export function summariseReceived(received: readonly ReceivedPayment[], refundsP
   const bypass = received.filter((p) => p.type === 'bypass_charge');
   const activationPaise = sumPaise(activation.map((p) => p.amount));
   const placementFeePaise =
-    sumPaise(placement.map((p) => p.placement?.placementFee ?? p.amount - (p.placement?.gstAmount ?? 0))) +
+    sumPaise(placement.map((p) => isRestOfFee(p) ? p.amount - receivedGstPaise(p) : p.placement?.placementFee ?? p.amount - (p.placement?.gstAmount ?? 0))) +
     sumPaise(firstHire.map((p) => p.amount - receivedGstPaise(p)));
   // Only a payment whose charge stands (not cancelled, row found) counts; never the gross amount.
   const counted = bypass.filter((p) => p.bypass);

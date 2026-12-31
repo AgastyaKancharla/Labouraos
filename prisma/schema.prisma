@@ -1461,6 +1461,8 @@ model Payment {
   // one ₹499, two live refunds for one placement, or two referral payouts for
   // one placement. "Live" = any status but rejected or cancelled.
   refundsPaymentId    String?
+  /// Owner, 31 Dec 2026: a first_hire_fee paid upfront for a vacancy after the first (it comes off that hire's 15%).
+  laterVacancy        Boolean        @default(false)
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 

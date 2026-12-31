@@ -6,6 +6,7 @@ import { firstHireBalanceInvoice } from '../first-hire/first-hire.rules';
  * - a ₹499 first hire ("starter") has no placement invoice (the ₹499 invoice covers it, and
  *   adding the guarantee later is an invoice of its own on that payment);
  * - a first hire on 15% with the guarantee invoices the fee and GST less the ₹499's;
+ * - a later hire whose ₹499 was paid upfront (owner, 31 Dec 2026) invoices the rest in the same way;
  * - every other placement invoices its fee and GST.
  * The amounts are frozen on the placement when the invoice is issued, so a later change to
  * placementFee/gstAmount (the guarantee and refund basis) never rewrites an invoice.
@@ -28,7 +29,7 @@ export function placementInvoiceAmounts(
 ): { feePaise: number; gstPaise: number } | null {
   if (placement.firstHirePlan === 'starter' || placement.firstHireUpgradedAt || placement.appPositionId) return null;
   const credit = placement.firstHireCreditPaise ?? 0;
-  if (placement.firstHirePlan && credit > 0) {
+  if (credit > 0) {
     return firstHireBalanceInvoice({
       placementFee: placement.placementFee,
       gstAmount: placement.gstAmount,

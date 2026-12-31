@@ -4,6 +4,7 @@
  * the Businesses list's, the money words per vacancy are Matches'. Read-only. The timeline stays on /person-timeline.
  */
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { readDetails } from '../sales-bot/sales-bot.rules';
 import { mobileLookupValues } from '../../common/phone/indian-mobile';
 import { shownNumber } from '../../common/phone/shown-number';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -32,6 +33,16 @@ type Message = { relatedId: string | null; template: string; channel: string; st
 
 const buttonFor = (state: LinkStateName): LinkButtonName =>
   state === 'not_sent' ? 'send' : state === 'waiting' ? 'resend' : state === 'expired' ? 'send_again' : 'none';
+
+/** The staff the business asked Inyora for on WhatsApp, from its newest chat that names a work; shown only while no vacancy is saved. */
+function askedOnChat(chats: Array<{ side: string; details: unknown; updatedAt: Date } | null>): BusinessProfile['plan']['askedOnChat'] {
+  const newest = chats.flatMap((c) => (c?.side === 'business' ? [c] : [])).sort((a, z) => z.updatedAt.getTime() - a.updatedAt.getTime());
+  for (const chat of newest) {
+    const d = readDetails(chat.details);
+    if (d.work) return { work: d.work, people: d.headcount ?? null, salaryPaise: d.salaryRupees ? d.salaryRupees * 100 : null, salaryPeriod: d.salaryPeriod ?? null };
+  }
+  return null;
+}
 
 @Injectable()
 export class ProfileBusinessService {
@@ -79,7 +90,7 @@ export class ProfileBusinessService {
       this.prisma.callRecord.findMany({ where: { subjectType: 'business', subjectId: id, providerStatus: { not: 'failed' } }, orderBy: { createdAt: 'desc' }, take: 50, select: { createdAt: true, answered: true } }),
       this.prisma.whatsAppConversation.findMany({
         where: { OR: [{ subjectType: 'business', subjectId: id }, { phone: { in: [b.phone, b.whatsappPhone].filter((p): p is string => Boolean(p)).flatMap((p) => mobileLookupValues(p)) } }] },
-        select: { status: true, waitingSince: true, lastInboundAt: true },
+        select: { status: true, waitingSince: true, lastInboundAt: true, salesBotChat: { select: { side: true, details: true, updatedAt: true } } },
       }),
     ]);
 
@@ -159,7 +170,7 @@ export class ProfileBusinessService {
         heardFrom: b.heardFrom,
         leadChannel: row.leadChannel,
       },
-      plan: this.planBlock(b, row.firstHireFeePaise, agreement, policy, manager),
+      plan: { ...this.planBlock(b, row.firstHireFeePaise, agreement, policy, manager), askedOnChat: live.length ? null : askedOnChat(chats.map((c) => c.salesBotChat)) },
       promise15: b.promise ? { ...b.promise, blocker: blockerOf(b), autoRefund: !b.promise.recordedByHand } : null,
       doNow: this.doNow(b, chats.filter((c) => c.status === 'open' && c.waitingSince).length, nameOf(b.accountAgentId), link !== null),
       links: this.linksBlock(b, pay, link, messages, nameOf(link?.createdByStaffId), nameOf(asked[0]?.actorId), row.firstHireFeePaise ?? policy.firstHireFeePaise, actor.role, blocks.has('do_not_call') ? 'do_not_call' : blocks.has('wrong_number') ? 'wrong_number' : null, now),
@@ -212,7 +223,7 @@ export class ProfileBusinessService {
     agreement: { feePercent: number; gstPercent: number; noBypassMonths: number; noBypassPenaltyPercent: number } | null,
     policy: PricingPolicy,
     manager: boolean,
-  ): BusinessProfile['plan'] {
+  ): Omit<BusinessProfile['plan'], 'askedOnChat'> {
     const feePercent = agreement?.feePercent ?? policy.placementFeePercent;
     return {
       plan: b.plan,

@@ -82,7 +82,7 @@ describe('CEO money, 5 Dec 2026 live check', () => {
     const service = Object.create(PlacementService.prototype) as PlacementService;
     Object.assign(service, { prisma, auditService: audit, idService: ids, pricingService: pricing });
     expect(await service.recordEarlierPaidOutsideFirstHires(new Date('2026-12-05T06:00:00Z'))).toBe(1);
-    expect(prisma.business.findMany.mock.calls[0][0].where).toEqual({ firstHirePaidOutside: true, firstHirePaidAt: { not: null }, payments: { none: { type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } } } });
+    expect(prisma.business.findMany.mock.calls[0][0].where).toEqual({ firstHirePaidOutside: true, firstHirePaidAt: { not: null }, payments: { none: { type: 'first_hire_fee', laterVacancy: false, status: { in: ['succeeded', 'completed'] } } } });
     expect(created[0]).toMatchObject({ type: 'first_hire_fee', amount: 49900, status: 'succeeded', confirmedBy: 'recorded_outside', confirmedAt: paidAt, businessId: 'b10', invoiceCode: 'INV-00009' });
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ actorId: 'system', action: 'business.first_hire_paid_outside_recorded' }));
     // Already recorded meanwhile: nothing is created.

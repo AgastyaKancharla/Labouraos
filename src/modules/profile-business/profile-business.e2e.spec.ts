@@ -146,6 +146,18 @@ describe('PBP business', () => {
     expect((await get('ceo', path(res.body.header.code))).body.header.id).toBe(ids.ours);
   });
 
+  it('no vacancy saved: what the business told Inyora on WhatsApp is shown to add it', async () => {
+    const chat = await prisma.whatsAppConversation.create({
+      data: { phone: `+91700${ts % 10_000_000}`, subjectType: 'business', subjectId: ids.asked, salesBotChat: { create: { side: 'business', details: { work: 'Machine operator', headcount: 15, salaryRupees: 18000 } } } },
+    });
+    try {
+      expect((await get('ceo', path(ids.asked))).body.plan).toMatchObject({ vacancies: 0, askedOnChat: { work: 'Machine operator', people: 15, salaryPaise: 1800000, salaryPeriod: null } });
+      expect((await get('ceo', path(ids.ours))).body.plan.askedOnChat).toBeNull();
+    } finally {
+      await prisma.whatsAppConversation.delete({ where: { id: chat.id } });
+    }
+  });
+
   it('gives each link its state and at most one button', async () => {
     const fresh = (await get('agentA', path(ids.fresh))).body;
     expect(linkOf(fresh, 'agreement')).toMatchObject({ state: 'not_sent' });
