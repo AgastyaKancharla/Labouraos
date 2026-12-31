@@ -61,7 +61,7 @@ import { loadStandingWithdrawals } from '../consent/consent-withdrawal-state';
 import { PAID_WAITING_ID_REASON, statusAfterPayment } from '../job-seeker/guarantee-start';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { payPageTokenFor, payPageTokenHash } from './pay-page-token';
-import { allowedSeekerKinds, firstHireDuePaise, linkAmounts } from '../finance/credit-suggest';
+import { allowedSeekerKinds, firstHireDuePaise, linkAmounts, nextVacancyDuePaise } from '../finance/credit-suggest';
 import { FIRST_HIRE_PAYMENT_TYPE } from '../first-hire/first-hire.rules';
 import { UPI_UTR_12 } from '../payment-proof/payment-proof.rules';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
@@ -581,7 +581,7 @@ export class PaymentService {
           let invoiceCode = placement.invoiceCode;
           // The invoice's amounts are frozen now (a first hire's net of the ₹499 invoiced on its own
           // payment); a ₹499 first hire gets none here (placement-invoice.ts).
-          const firstHireFee = placement.firstHirePlan
+          const firstHireFee = placement.firstHirePlan || placement.firstHireCreditPaise > 0
             ? (await tx.business.findUnique({ where: { id: placement.businessId }, select: { firstHireFeePaise: true } }))?.firstHireFeePaise ?? null
             : null;
           const invoiced = placementInvoiceAmounts(placement, firstHireFee);
@@ -1538,7 +1538,7 @@ export class PaymentService {
   async linkCreditAsOtherAmount(
     creditId: string,
     person: { jobSeekerId?: string; businessId?: string },
-    kind: 'first' | 'full' | 'balance' | 'first_hire',
+    kind: 'first' | 'full' | 'balance' | 'first_hire' | 'next_vacancy',
     actorId: string,
     reason: string | null,
     now = new Date(),
@@ -1567,7 +1567,7 @@ export class PaymentService {
         if (!seeker) throw new NotFoundException(`Job seeker '${person.jobSeekerId}' not found`);
         const payments = await tx.payment.findMany({ where: { jobSeekerId: seeker.id } });
         const amounts = linkAmounts(policy);
-        if (kind === 'first_hire' || !allowedSeekerKinds(seeker, payments, amounts).includes(kind)) throw refuse();
+        if (kind === 'first_hire' || kind === 'next_vacancy' || !allowedSeekerKinds(seeker, payments, amounts).includes(kind)) throw refuse();
         if (kind !== 'balance') await assertIdReadyForPayment(tx, seeker, policy.adultMinimumAge, now);
         type = kind === 'balance' ? BALANCE_PAYMENT_TYPE : 'activation';
         amountPaise = amounts[kind];
@@ -1577,7 +1577,7 @@ export class PaymentService {
       } else {
         const business = await tx.business.findUnique({ where: { id: person.businessId } });
         if (!business) throw new NotFoundException(`Business '${person.businessId}' not found`);
-        amountPaise = kind === 'first_hire' ? await firstHireDuePaise(tx, business, policy) : null;
+        amountPaise = kind === 'first_hire' ? await firstHireDuePaise(tx, business, policy) : kind === 'next_vacancy' ? await nextVacancyDuePaise(tx, business, policy) : null;
         if (amountPaise === null) throw refuse();
         type = FIRST_HIRE_PAYMENT_TYPE;
         city = business.city;
@@ -1587,7 +1587,7 @@ export class PaymentService {
       if (credit.amountPaise !== amountPaise) throw new BadRequestException('The bank credit is not this amount');
 
       const pending = await tx.payment.findMany({ where: { AND: [scope, { status: 'pending' }] }, orderBy: { createdAt: 'desc' } });
-      const reuse = pending.find((p) => p.type === type && p.method === 'upi_direct' && (p.expectedAmountPaise ?? p.amount) === amountPaise);
+      const reuse = pending.find((p) => p.type === type && p.laterVacancy === (kind === 'next_vacancy') && p.method === 'upi_direct' && (p.expectedAmountPaise ?? p.amount) === amountPaise);
       const closed = pending.filter((p) => p.id !== reuse?.id);
       for (const old of closed) {
         await tx.payment.update({ where: { id: old.id }, data: { status: 'failed' } });
@@ -1612,6 +1612,7 @@ export class PaymentService {
             subjectId: (person.jobSeekerId ?? person.businessId)!,
             jobSeekerId: person.jobSeekerId ?? null,
             businessId: person.businessId ?? null,
+            laterVacancy: kind === 'next_vacancy',
           },
         });
         await recordStatusChange(tx, { subjectType: 'payment', subjectId: id, fromStatus: null, toStatus: 'pending', changedByStaffId: actorId, reason: 'request_made_for_bank_credit' });

@@ -497,8 +497,8 @@ export class PersonTimelineService {
 
   // ------------------------------------------------------------------ links and payments
 
-  private paymentLabel(p: { type: string; amount: number; expectedAmountPaise: number | null }, prices: readonly number[]): string {
-    if (p.type === 'first_hire_fee') return 'First hire payment';
+  private paymentLabel(p: { type: string; laterVacancy?: boolean; amount: number; expectedAmountPaise: number | null }, prices: readonly number[]): string {
+    if (p.type === 'first_hire_fee') return p.laterVacancy ? 'Upfront payment for another vacancy' : 'First hire payment';
     if (p.type === 'position_fee') return 'Position fee (Laboura app)';
     const first = [p.expectedAmountPaise, p.amount].find((value) => value !== null && prices.includes(value));
     if (first) return `${formatINR(first)} payment`;

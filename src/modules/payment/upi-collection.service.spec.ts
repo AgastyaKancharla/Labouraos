@@ -329,7 +329,7 @@ describe('UpiCollectionService', () => {
       expect(summary.coveredByFirstHire).toEqual({ amountPaise: 49900, paidAt });
       expect(summary.sentBySms).toBeNull();
       expect(paymentFindFirst).toHaveBeenCalledWith(expect.objectContaining({
-        where: { businessId: 'business-1', type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } },
+        where: { businessId: 'business-1', type: 'first_hire_fee', laterVacancy: false, status: { in: ['succeeded', 'completed'] } },
       }));
     });
 

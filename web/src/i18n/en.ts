@@ -414,7 +414,7 @@ export const en = {
   "pub.plan.yourPlan": "Your plan for the first hire",
   "pub.fee.firstHireFor": "{business} · first hire with Laboura. Covers your first person (no replacement). Refunded in full if no one is selected in the time your agreement gives.",
   "pub.fee.guaranteeFor": "{business} · adding the guarantee to your first hire: free replacements if the worker leaves within the guarantee period in your agreement.",
-  "pub.fee.firstHireCredit": "Already paid (first hire)",
+  "pub.fee.firstHireCredit": "Already paid",
   "pub.check.title": "Quick question, {name}",
   "pub.check.intro": "You had an interview {day} at {business}.",
   "pub.check.question": "Did they offer you the job?",

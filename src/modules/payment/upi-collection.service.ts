@@ -623,7 +623,7 @@ export class UpiCollectionService {
     if (!businessId) return { amountPaise: creditPaise, paidAt: null };
     const [firstHire, business] = await Promise.all([
       this.prisma.payment.findFirst({
-        where: { businessId, type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } },
+        where: { businessId, type: 'first_hire_fee', laterVacancy: false, status: { in: ['succeeded', 'completed'] } },
         orderBy: { confirmedAt: 'asc' },
         select: { confirmedAt: true, amount: true },
       }),

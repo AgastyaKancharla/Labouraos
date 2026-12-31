@@ -27,6 +27,8 @@ export interface ReceiptInput {
   type: string;
   /** Paid in the app because an interview waited (owner, 26 Dec 2026): the interview fee, GST inside it, not a registration. */
   forInterviews?: boolean;
+  /** The ₹499 a business paid upfront for a vacancy after its first (owner, 31 Dec 2026). */
+  laterVacancy?: boolean;
   /** 7 Dec: the proper receipt. All of these are optional so an older caller still works. */
   payerName?: string | null;
   payerCode?: string | null;
@@ -76,7 +78,7 @@ export function renderReceiptPage(receipt: ReceiptInput): string {
   const when = receipt.confirmedAt
     ? formatDateTime12IST(receipt.confirmedAt)
     : '';
-  const what = whatFor(receipt.type, receipt.amountPaise, receipt.forInterviews ?? false, receipt.firstPaymentPrices);
+  const what = receipt.type === 'first_hire_fee' && receipt.laterVacancy ? 'Laboura, upfront for your next vacancy' : whatFor(receipt.type, receipt.amountPaise, receipt.forInterviews ?? false, receipt.firstPaymentPrices);
   const row = (label: string, valueHtml: string) => `<div class="row"><span>${escapeHtml(label)}</span>${valueHtml}</div>`;
   const rows: string[] = [
     row('Receipt no.', `<strong>${escapeHtml(receipt.paymentCode)}</strong>`),

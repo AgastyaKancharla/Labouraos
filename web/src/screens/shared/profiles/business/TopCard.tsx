@@ -5,7 +5,7 @@ import { formatMobile } from '../../../../lib/format/phone';
 import { businessTypeWords } from '../../../call-agent/_registration/businessTypes';
 import { BusinessSteps } from '../../BusinessSteps';
 import { useSaveBusiness, type BusinessProfile } from './api';
-import { DOT_TONE, DOT_WORDS, PLAN_WORDS, dayMonth, fullDate, humanize, nowText } from './words';
+import { DOT_TONE, DOT_WORDS, PLAN_WORDS, dayMonth, fullDate, humanize, nowText, salary } from './words';
 
 const F = ({ label, children, missing }: { label: string; children: ReactNode; missing?: boolean }) => (
   <div className="f">
@@ -16,6 +16,36 @@ const F = ({ label, children, missing }: { label: string; children: ReactNode; m
 const Saved = ({ label, value }: { label: string; value: ReactNode }) => (
   <F label={label} missing={!value}>{value || 'not saved'}</F>
 );
+
+const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+
+/** Which vacancies, how many people and what salary (owner, 31 Dec 2026). With none saved: what the owner asked Inyora for. */
+function HiringVacancies({ profile: { plan, vacancies } }: { profile: BusinessProfile }) {
+  const live = vacancies.filter((v) => v.state !== 'filled');
+  const asked = plan.askedOnChat;
+  if (live.length === 0) {
+    return (
+      <>
+        <F label="Vacancies" missing>None saved yet</F>
+        {asked && (
+          <F label="Asked on WhatsApp, not saved yet">
+            {asked.work}{asked.people ? ` · ${people(asked.people)}` : ''} · {asked.salaryPaise ? salary(asked.salaryPaise, null, asked.salaryPeriod) : 'salary not told'}
+          </F>
+        )}
+      </>
+    );
+  }
+  return (
+    <div className="f" data-testid="hiring-vacancies">
+      <span>{`Vacancies · ${plan.vacancies} · ${people(plan.people)} needed`}</span>
+      {live.map((v) => (
+        <b key={v.id}>
+          {v.roleTitle ?? v.trade} · {people(v.headcount)} · {salary(v.salaryMinPaise, v.salaryMaxPaise, v.salaryPeriod)}
+        </b>
+      ))}
+    </div>
+  );
+}
 
 const phoneText = (phone: string) => (phone.includes('*') ? phone : formatMobile(phone.replace(/^\+91/, '')));
 
@@ -85,7 +115,7 @@ export function TopCard({ profile: p, editing, onEdit, actions, onNumbers, foote
           </div>
           <div className="col" role="group" aria-label="Hiring">
             <h3>Hiring</h3>
-            <F label="Vacancies">{`${plan.vacancies} · ${plan.people} ${plan.people === 1 ? 'person' : 'people'} needed`}</F>
+            <HiringVacancies profile={p} />
             <F label="Plan">{PLAN_WORDS[plan.plan]}</F>
             {plan.feePercent !== undefined && <F label="Fee">{`${plan.feePercent}% of first month salary + GST (GST ${plan.gstPercent ?? 0}% now)`}</F>}
             <F label="No-bypass">{`${plan.noBypassMonths} months${plan.noBypassPercent !== undefined ? ` · ${plan.noBypassPercent}% if they hire our person directly` : ''}`}</F>

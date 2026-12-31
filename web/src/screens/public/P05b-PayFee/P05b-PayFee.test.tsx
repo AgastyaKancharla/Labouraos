@@ -132,7 +132,7 @@ describe('P05b-PayFee', () => {
       },
     });
     render();
-    expect(await screen.findByText('Already paid (first hire)')).toBeInTheDocument();
+    expect(await screen.findByText('Already paid')).toBeInTheDocument();
     expect(screen.getByText('− ₹499')).toBeInTheDocument();
     expect(screen.queryByText(/GST/)).toBeNull();
   });

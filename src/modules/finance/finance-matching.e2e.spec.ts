@@ -7,6 +7,7 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { bankNotLinked } from '../ceo-portal/bank-not-linked';
+import { firstHireRequestAmount } from '../first-hire/first-hire.rules';
 import { linkAmounts, suggestForCredit } from './credit-suggest';
 import { parseArgs, run } from '../../../scripts/one-time/2026-12-28-money-fixes';
 
@@ -87,6 +88,7 @@ describe('Finance matching and rupees counted once', () => {
     await prisma.payment.deleteMany({ where: { id: { in: paymentIds } } });
     await prisma.publicLink.deleteMany({ where: { subjectId: { in: seekerIds } } });
     await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
+    await prisma.vacancy.deleteMany({ where: { businessId: { in: businessIds } } });
     await prisma.business.deleteMany({ where: { id: { in: businessIds } } });
     const staffIds = (await prisma.staff.findMany({ where: { code: mine, email: { endsWith: `${run4}@laboura.local` } }, select: { id: true } })).map((x) => x.id);
     await prisma.notification.deleteMany({ where: { recipientStaffId: { in: staffIds } } });
@@ -162,6 +164,30 @@ describe('Finance matching and rupees counted once', () => {
     // After the first part, only the balance is left: another first-part credit is refused.
     const second = await makeCredit(amounts.first);
     await request(server()).post(`/finance/bank-credits/${second.id}/link-person`).set(as('finance')).send({ ...body, reason: 'x' }).expect(409);
+  });
+
+  it('a second ₹499 from a business that needs another person: linked as upfront for the next vacancy, with an invoice and one receipt', async () => {
+    const policy = await app.get(PricingService).current();
+    const amount = firstHireRequestAmount(policy.firstHireFeePaise, policy.gstPercent).amountPaise;
+    const n = next();
+    const business = await prisma.business.create({ data: { code: `FM-BZ-${run4}-${n}`, name: 'FM Two Vacancies', phone: `+9172${run4.slice(-4)}${n}`, firstHirePaidAt: new Date() } });
+    const vacancy = (i: number) => prisma.vacancy.create({ data: { code: `FM-VC-${run4}-${n}-${i}`, businessId: business.id, tradeSkill: 'Helper', headcount: 1, status: 'open' } });
+    await vacancy(1);
+    const credit = await makeCredit(amount);
+    const mine = async () => (await suggestForCredit(prisma, credit, policy)).filter((s) => s.subjectId === business.id);
+    const link = (creditId: string, body: object) => request(server()).post(`/finance/bank-credits/${creditId}/link-person`).set(as('finance')).send({ businessId: business.id, kind: 'next_vacancy', reason: 'Paid for two vacancies', ...body });
+    // One vacancy, and its ₹499 is paid: nothing more to pay upfront.
+    expect(await mine()).toEqual([]);
+    await link(credit.id, {}).expect(409);
+
+    await vacancy(2);
+    expect(await mine()).toMatchObject([{ kind: 'next_vacancy', needsReason: true }]);
+    await link(credit.id, { reason: undefined }).expect(400);
+    const ok = await link(credit.id, {}).expect(200);
+    expect(await paymentOf(ok.body.paymentId)).toMatchObject({ type: 'first_hire_fee', laterVacancy: true, status: 'succeeded', amount, invoiceCode: expect.stringMatching(/^INV-/) });
+    expect((await creditOf(credit.id)).matchedPaymentId).toBe(ok.body.paymentId);
+    expect(await prisma.messageLog.count({ where: { template: 'payment_receipt', relatedId: ok.body.paymentId } })).toBe(1);
+    await prisma.messageLog.deleteMany({ where: { subjectId: business.id } });
   });
 
   it('counts each rupee once: total = linked + paid outside (line not linked) + not linked', async () => {

@@ -151,7 +151,7 @@ export const knBusiness = {
   'pub.fee.coveredNoDate': 'ನಿಮ್ಮ {amount} ಮೊದಲ ಕೆಲಸಗಾರನ ಹಣದಲ್ಲಿ ಸೇರಿದೆ',
   'pub.fee.coveredNote': '{name} ಗೆ ಇನ್ನೇನೂ ಕಟ್ಟಬೇಕಿಲ್ಲ: ಮೊದಲ ಕೆಲಸಗಾರನಿಗೆ ನೀವು ಕಟ್ಟಿದ {amount} ಇದರಲ್ಲಿ ಸೇರುತ್ತದೆ. ಆ ಹಣಕ್ಕೆ ಬೇರೆ ರಸೀದಿ ಇದೆ.',
   'pub.fee.fee': 'ಶುಲ್ಕ ({salary} ನ {percent}%)',
-  'pub.fee.firstHireCredit': 'ಈಗಾಗಲೇ ಕಟ್ಟಿದ್ದು (ಮೊದಲ ಕೆಲಸಗಾರ)',
+  'pub.fee.firstHireCredit': 'ಈಗಾಗಲೇ ಕಟ್ಟಿದ್ದು',
   'pub.fee.firstHireFor': '{business} · Laboura ಜೊತೆ ಮೊದಲ ಕೆಲಸಗಾರ. ಮೊದಲ ಒಬ್ಬರಿಗೆ ಮಾತ್ರ (ಬದಲಿ ವ್ಯಕ್ತಿ ಇಲ್ಲ). ನಿಮ್ಮ ಒಪ್ಪಂದದ ಸಮಯದೊಳಗೆ ಯಾರನ್ನೂ ಆಯ್ಕೆ ಮಾಡದಿದ್ದರೆ ಪೂರ್ತಿ ಹಣ ವಾಪಸ್.',
   'pub.fee.gst': 'GST {percent}%',
   'pub.fee.invoice': 'GST ಇನ್‌ವಾಯ್ಸ್',

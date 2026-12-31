@@ -49,6 +49,23 @@ describe('One-page business profile', () => {
     expect(screen.getByText('Day 6 of 15 · 9 days left')).toBeInTheDocument();
   });
 
+  // Owner, 31 Dec 2026: "it should show what vacancies and what is the salary".
+  it('Hiring lists each vacancy with its people and salary', async () => {
+    open('ceo', { vacancies: [vacancy(), vacancy({ id: 'v2', code: 'VC-00017', trade: 'Cook', headcount: 1, salaryMinPaise: null, salaryMaxPaise: null }), vacancy({ id: 'v3', code: 'VC-00018', trade: 'Cleaner', state: 'filled' })] });
+    const box = await screen.findByTestId('hiring-vacancies');
+    expect(box).toHaveTextContent('Waiter · 7 people · ₹13,000–16,000 a month');
+    expect(box).toHaveTextContent('Cook · 1 person · pay not saved');
+    expect(box).not.toHaveTextContent('Cleaner');
+  });
+
+  it('Hiring with no vacancy saved says so, and shows what they asked for on WhatsApp', async () => {
+    const plan = { ...businessFixture('ceo').plan, vacancies: 0, people: 0 };
+    open('ceo', { vacancies: [], plan: { ...plan, askedOnChat: { work: 'Machine operator', people: 15, salaryPaise: null, salaryPeriod: null } } });
+    const box = within(await screen.findByTestId('profile-columns')).getByRole('group', { name: 'Hiring' });
+    expect(box).toHaveTextContent('None saved yet');
+    expect(box).toHaveTextContent('Machine operator · 15 people · salary not told');
+  });
+
   it('the CEO reads amounts and the total received', async () => {
     open('ceo');
     const payments = await screen.findByTestId('payments');

@@ -8,13 +8,15 @@ import * as firstPaymentModule from '../consent/first-payment';
 import { BALANCE_PAYMENT_TYPE } from '../../common/money/two-part-fee';
 import { seekerPayState } from '../../common/money/pay-gates';
 import { FIRST_HIRE_PAYMENT_TYPE, agreementAsksFirstHirePayment, firstHireRequestAmount } from '../first-hire/first-hire.rules';
+import { hasVacancyWithoutAdvance } from '../first-hire/later-vacancy';
 import { creditHasDateOnly, matchWindowEnd } from './money-dates';
 import { istDay } from './finance-rules';
 import { hideBanned } from '../../common/banned/not-banned';
 
 export type SeekerKind = 'first' | 'full' | 'balance';
 /** open_request: a waiting request of exactly this amount that is not one of the fixed link amounts (e.g. a placement fee). */
-export type LinkKind = SeekerKind | 'first_hire' | 'open_request';
+/** next_vacancy: the ₹499 a business pays upfront for a vacancy after its first (owner, 31 Dec 2026). */
+export type LinkKind = SeekerKind | 'first_hire' | 'next_vacancy' | 'open_request';
 
 export const SEEKER_REQUEST_TYPES = ['activation', 'reactivation', BALANCE_PAYMENT_TYPE];
 const BUSINESS_REQUEST_TYPES = [FIRST_HIRE_PAYMENT_TYPE, 'guarantee_upgrade', 'position_fee', 'placement_fee', 'replacement_upgrade', 'bypass_charge'];
@@ -65,6 +67,20 @@ export async function firstHireDuePaise(
   const agreement = await db.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { version: true, gstPercent: true } });
   if (!agreement || !agreementAsksFirstHirePayment(agreement.version)) return null;
   return firstHireRequestAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement.gstPercent ?? policy.gstPercent).amountPaise;
+}
+
+/**
+ * The ₹499 (plus any GST) a business may pay upfront for its next vacancy, or null: its first ₹499 is not paid yet, or it has
+ * no vacancy without one. The money is already in the bank here, so a missing agreement does not stop it being recorded.
+ */
+export async function nextVacancyDuePaise(
+  db: Pick<Prisma.TransactionClient, 'businessAgreement' | 'payment' | 'vacancy'>,
+  business: { id: string; firstHirePaidAt: Date | null; firstHireFeePaise: number | null },
+  policy: PricingPolicy,
+): Promise<number | null> {
+  if (!business.firstHirePaidAt || !(await hasVacancyWithoutAdvance(db, business.id))) return null;
+  const agreement = await db.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
+  return firstHireRequestAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement?.gstPercent ?? policy.gstPercent).amountPaise;
 }
 
 export interface Signals {
@@ -166,12 +182,23 @@ export async function suggestForCredit(prisma: Prisma.TransactionClient, credit:
 
   const seekerIds = new Set<string>();
   const businessIds = new Set<string>();
+  const nextVacancy = new Set<string>();
   const businessOf = (r: (typeof open)[number]) => r.businessId ?? r.placement?.businessId ?? null;
   for (const r of open) {
     if (SEEKER_REQUEST_TYPES.includes(r.type) && r.jobSeekerId) seekerIds.add(r.jobSeekerId);
     else if (businessOf(r)) businessIds.add(businessOf(r)!);
   }
   for (const p of proofs.filter((x) => x.utr === credit.bankUtr)) (p.subjectType === 'job_seeker' ? seekerIds : businessIds).add(p.subjectId);
+
+  // Nobody is asked for the ₹499 of a later vacancy, so there is no request to find those businesses by.
+  if (credit.amountPaise >= policy.firstHireFeePaise) {
+    const paidFirst = await prisma.business.findMany({
+      where: { firstHirePaidAt: { not: null }, anonymisedAt: null, vacancies: { some: { status: { not: 'cancelled' }, replacementForPlacementId: null } } },
+      select: { id: true, firstHirePaidAt: true, firstHireFeePaise: true },
+    });
+    for (const b of paidFirst) if ((await nextVacancyDuePaise(prisma, b, policy)) === credit.amountPaise) nextVacancy.add(b.id);
+    for (const id of nextVacancy) businessIds.add(id);
+  }
 
   const ids = [...seekerIds, ...businessIds];
   if (!ids.length) return [];
@@ -243,6 +270,10 @@ export async function suggestForCredit(prisma: Prisma.TransactionClient, credit:
     const exact = mine.filter((r) => r.status === 'pending' && r.type !== FIRST_HIRE_PAYMENT_TYPE && (r.expectedAmountPaise ?? r.amount) === amount);
     // Two waiting requests of this amount: the list of waiting payments below shows both.
     if (exact.length === 1) out.push(build('business', person, mine, 'open_request', exact[0].id));
+    else if (!exact.length && nextVacancy.has(business.id)) {
+      const guess = build('business', person, mine, 'next_vacancy', null);
+      out.push({ ...guess, reasons: ['Paid for the first vacancy; another vacancy has no payment yet', ...guess.reasons] });
+    }
   }
   out.sort((a, b) => b.score - a.score || a.code.localeCompare(b.code));
   const closeCall = out.length > 1 && out[0].score - out[1].score <= CLOSE_CALL_POINTS;

@@ -315,7 +315,7 @@ export class FinanceTaxService {
     const [received, bypass, out, expenses, salaries, returns, unmatched, matchedLater, setAside] = await Promise.all([
       this.prisma.payment.findMany({
         where: { type: { in: ['activation', 'reactivation', 'activation_balance', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'position_fee'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
-        select: { code: true, type: true, amount: true, confirmedAt: true, confirmedBy: true, paidAt: true, bankUtr: true, method: true, invoiceCode: true, invoiceGstPaise: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, firstHirePlan: true, invoiceGstPaise: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
+        select: { code: true, type: true, laterVacancy: true, amount: true, confirmedAt: true, confirmedBy: true, paidAt: true, bankUtr: true, method: true, invoiceCode: true, invoiceGstPaise: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, firstHirePlan: true, firstHireCreditPaise: true, invoiceGstPaise: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
       }),
       this.bypassInvoicesIn(month),
       this.prisma.payment.findMany({
@@ -352,7 +352,7 @@ export class FinanceTaxService {
       // carries none even after it later took the guarantee (its upgrade payment carries it).
       const gst = receivedGstPaise(p);
       const party = isBusiness ? (p.placement?.business?.name ?? p.business?.name ?? '') : `${p.jobSeeker?.code ?? ''} ${p.jobSeeker?.name ?? ''}`.trim();
-      const what = isUpgrade ? 'Replacement salary difference' : isGuarantee ? 'First hire · guarantee added' : isFirstHire ? 'First hire ₹499 (business)' : isPosition ? 'Position fee (Laboura app)' : isFee ? 'Placement fee' : 'Registration fee';
+      const what = isUpgrade ? 'Replacement salary difference' : isGuarantee ? 'First hire · guarantee added' : isFirstHire ? (p.laterVacancy ? 'Later vacancy ₹499 upfront (business)' : 'First hire ₹499 (business)') : isPosition ? 'Position fee (Laboura app)' : isFee ? 'Placement fee' : 'Registration fee';
       // An invoice issued on the payment itself (the business ₹499, a guarantee added later) first.
       const ref = p.invoiceCode ?? (isFee ? (p.placement?.invoiceCode ?? p.code) : p.code);
       lines.push({ at, cells: [istDay(at), 'In', what, party, ref, rupees(p.amount), rupees(gst), rupees(p.tdsReceivable?.amountPaise ?? 0), p.bankUtr ?? '', paidByLabel(p.method)] });

@@ -288,11 +288,12 @@ export class MoneyUnderGuaranteeService {
     const policy = await this.pricingService.current();
     const payments = await this.prisma.payment.findMany({
       where: { type: 'first_hire_fee', status: { in: [...RECEIVED_PAYMENT_STATUSES] }, businessId: { not: null } },
-      select: { code: true, amount: true, confirmedAt: true, paidAt: true, createdAt: true, businessId: true, confirmedBy: true, business: { select: { code: true } } },
+      select: { code: true, amount: true, confirmedAt: true, paidAt: true, createdAt: true, businessId: true, confirmedBy: true, laterVacancy: true, business: { select: { code: true } } },
     });
     if (payments.length === 0) return [];
     const businessIds = [...new Set(payments.map((p) => p.businessId!))];
-    const [selections, refunds, turnDowns, guaranteed] = await Promise.all([
+    const later = payments.filter((p) => p.laterVacancy).sort((a, b) => this.receivedAt(a).getTime() - this.receivedAt(b).getTime());
+    const [selections, refunds, turnDowns, guaranteed, laterHires] = await Promise.all([
       this.prisma.placement.groupBy({ by: ['businessId'], where: { businessId: { in: businessIds }, status: { not: 'cancelled' } }, _count: { _all: true } }),
       this.prisma.payment.findMany({
         where: { type: 'refund', refundKind: 'first_hire_unfilled', businessId: { in: businessIds }, status: { in: [...LIVE_REFUND_STATUSES] } },
@@ -305,7 +306,22 @@ export class MoneyUnderGuaranteeService {
         where: { businessId: { in: businessIds }, firstHirePlan: { in: ['guarantee', 'full_at_selection'] }, firstHireCreditPaise: { gt: 0 } },
         select: { id: true, businessId: true, rootPlacementId: true },
       }),
+      // Hires after the first that used an upfront ₹499 (owner, 31 Dec 2026): used oldest first, as at selection.
+      later.length
+        ? this.prisma.placement.findMany({
+          where: { businessId: { in: later.map((p) => p.businessId!) }, firstHirePlan: null, appPositionId: null, replacementNumber: 0, status: { not: 'cancelled' }, firstHireCreditPaise: { gt: 0 } },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, businessId: true },
+        })
+        : [],
     ]);
+    const laterChain = new Map(
+      later.map((p) => {
+        const mine = later.filter((x) => x.businessId === p.businessId);
+        const hire = laterHires.filter((h) => h.businessId === p.businessId)[mine.indexOf(p)];
+        return [p.code, hire ? chainStates.get(hire.id) ?? null : null] as const;
+      }),
+    );
     const guaranteeChain = new Map<string, ExposureResult>();
     for (const p of guaranteed ?? []) {
       const state = chainStates.get(p.rootPlacementId ?? p.id);
@@ -321,7 +337,12 @@ export class MoneyUnderGuaranteeService {
       let state: GuaranteeState;
       let guaranteeEndsAt: Date | null = payment.confirmedBy === 'recorded_outside' ? null : windowEnds;
       const chain = guaranteeChain.get(businessId);
-      if (refunded.has(businessId)) state = 'refunded';
+      if (payment.laterVacancy) {
+        // Part of that hire's 15%, so it follows its guarantee; not used by a hire yet, it is not earned.
+        const own = laterChain.get(payment.code);
+        state = own?.state ?? 'under_guarantee';
+        guaranteeEndsAt = own?.guaranteeEndsAt ?? null;
+      } else if (refunded.has(businessId)) state = 'refunded';
       else if (chain) {
         // CEO check 5 Dec: the ₹499 is part of the guaranteed fee, so it could go back with it.
         state = chain.state;

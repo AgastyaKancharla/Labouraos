@@ -357,7 +357,7 @@ export class VacancyListService {
   private async refunds(policy: Policy, now: Date): Promise<Refund[]> {
     const paid = await this.prisma.payment.findMany({
       where: {
-        type: 'first_hire_fee', status: { in: [...RECEIVED_PAYMENT_STATUSES] }, confirmedAt: { not: null }, business: { anonymisedAt: null },
+        type: 'first_hire_fee', laterVacancy: false, status: { in: [...RECEIVED_PAYMENT_STATUSES] }, confirmedAt: { not: null }, business: { anonymisedAt: null },
         OR: [{ confirmedBy: null }, { confirmedBy: { not: 'recorded_outside' } }],
       },
       orderBy: { confirmedAt: 'asc' },

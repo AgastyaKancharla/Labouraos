@@ -502,7 +502,7 @@ export class FinanceBooksService {
     const jobSeekerId = typeof input.jobSeekerId === 'string' ? input.jobSeekerId.trim() : '';
     const businessId = typeof input.businessId === 'string' ? input.businessId.trim() : '';
     if (Boolean(jobSeekerId) === Boolean(businessId)) throw new BadRequestException('Choose one job seeker or one business');
-    const kinds: LinkKind[] = jobSeekerId ? ['first', 'full', 'balance'] : ['first_hire', 'open_request'];
+    const kinds: LinkKind[] = jobSeekerId ? ['first', 'full', 'balance'] : ['first_hire', 'next_vacancy', 'open_request'];
     const kind = input.kind as LinkKind;
     if (!kinds.includes(kind)) throw new BadRequestException(`kind is one of: ${kinds.join(', ')}`);
     const reason = typeof input.reason === 'string' && input.reason.trim() ? input.reason.trim().slice(0, 300) : null;

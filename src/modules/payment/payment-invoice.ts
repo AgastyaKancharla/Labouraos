@@ -1,10 +1,13 @@
 import { formatINR } from '../../common/money/money';
+import { LATER_VACANCY_WORDS } from '../first-hire/later-vacancy';
 import { invoiceGstSplit } from '../placement/invoice-gst-split';
 import { InvoicePageInput } from '../placement/invoice-page';
 
 /** What the invoice builder needs from a payment (with its business) and the Settings company details. */
 export interface PaymentInvoiceSource {
   type: string;
+  /** The ₹499 paid upfront for a vacancy after the first (owner, 31 Dec 2026). */
+  laterVacancy?: boolean;
   amount: number;
   invoiceCode: string | null;
   invoiceFeePaise: number | null;
@@ -39,6 +42,7 @@ export function paymentHasInvoice(source: Pick<PaymentInvoiceSource, 'type' | 'i
  */
 export function buildPaymentInvoice(source: PaymentInvoiceSource, policy: PaymentInvoicePolicy): InvoicePageInput {
   if (!source.invoiceCode || !source.business || !WHAT[source.type]) throw new Error('This payment has no invoice');
+  const what = source.type === 'first_hire_fee' && source.laterVacancy ? LATER_VACANCY_WORDS : WHAT[source.type]!;
   const gstPaise = source.invoiceGstPaise ?? 0;
   const feePaise = source.invoiceFeePaise ?? source.amount - gstPaise;
   const gstPercent = feePaise > 0 && gstPaise > 0 ? Math.round((gstPaise * 100) / feePaise) : policy.gstPercent;
@@ -63,11 +67,11 @@ export function buildPaymentInvoice(source: PaymentInvoiceSource, policy: Paymen
       state: 'Karnataka',
       stateCode: '29',
     },
-    subject: { title: 'First hire', text: `${WHAT[source.type]} · paid in full` },
+    subject: { title: source.laterVacancy ? 'Your next vacancy' : 'First hire', text: `${what} · paid in full` },
     lineItems: [
       {
         itemNumber: 1,
-        description: WHAT[source.type]!,
+        description: what,
         sacCode: '9985',
         baseAmountPaise: feePaise,
         taxRatePercent: gstPercent,

@@ -173,7 +173,7 @@ export class CeoPlacementsService {
     // CEO check 5 Dec 2026 (NB-17): every invoice behind this placement — its own, a guarantee added
     // later, and the business ₹499 first hire it used (an invoice on that payment).
     const firstHirePayment = p.firstHirePlan
-      ? await this.prisma.payment.findFirst({ where: { businessId: p.businessId, type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] }, invoiceCode: { not: null } }, select: { invoiceCode: true, amount: true, confirmedAt: true, paidAt: true } })
+      ? await this.prisma.payment.findFirst({ where: { businessId: p.businessId, type: 'first_hire_fee', laterVacancy: false, status: { in: ['succeeded', 'completed'] }, invoiceCode: { not: null } }, select: { invoiceCode: true, amount: true, confirmedAt: true, paidAt: true } })
       : null;
     const invoices = [
       ...(firstHirePayment ? [{ code: firstHirePayment.invoiceCode as string, what: '₹499 first hire', amountPaise: firstHirePayment.amount, at: (firstHirePayment.confirmedAt ?? firstHirePayment.paidAt)?.toISOString() ?? null }] : []),

@@ -146,6 +146,8 @@ export interface BusinessProfile {
     gstPercent?: number;
     noBypassMonths: number;
     noBypassPercent?: number;
+    /** No vacancy is saved: what the business told Inyora it needs, so it can be added (owner, 31 Dec 2026). */
+    askedOnChat: { work: string; people: number | null; salaryPaise: number | null; salaryPeriod: string | null } | null;
   };
   promise15: (Promise499 & { blocker: Blocker; autoRefund: boolean }) | null;
   doNow: DoNow[];
