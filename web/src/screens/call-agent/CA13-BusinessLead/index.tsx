@@ -50,6 +50,7 @@ import { isValidMobile } from '../../../lib/format/phone';
 import { useRegistrationHost } from '../_registration/RegistrationHost';
 import { initialMobileState, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
+import { useNumberGuard } from '../_registration/NumberGuard';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import {
   businessBody,
@@ -191,11 +192,12 @@ function RegisterBusinessForm() {
     },
   });
 
+  const numberGuard = useNumberGuard();
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
     if ((senior && !forStaffId) || !mobile.requestId || errors.length) return goToMissing();
-    save.mutate();
+    numberGuard.ask({ mobile: mobile.mobile, name: form.contactName || form.boardName }, () => save.mutate());
   };
 
   if (duplicate) {
@@ -256,6 +258,7 @@ function RegisterBusinessForm() {
 
   return (
     <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'} ref={pageRef}>
+      {numberGuard.dialog}
       <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} actions={host?.embedded ? undefined : <DraftsChip current={draft.id} />} subtitle={t('reg.biz.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         serverDraft.forget(draft.discard());
@@ -573,7 +576,7 @@ function RegisterBusinessForm() {
           </span>
         )}
         <div className="reg-actions">
-          <Button variant="primary" onClick={onSave} loading={save.isPending}>
+          <Button variant="primary" onClick={onSave} loading={save.isPending || numberGuard.checking}>
             {t('reg.biz.save')}
           </Button>
           {showErrors && needed > 0 && (

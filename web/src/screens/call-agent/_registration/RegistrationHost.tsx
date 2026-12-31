@@ -15,6 +15,8 @@ export interface SavedRegistration {
 export interface RegistrationHost {
   embedded: true;
   onSaved: (record: SavedRegistration) => void;
+  /** The chat's own number (10 digits): a different one is asked about before saving (owner, 31 Dec 2026). */
+  chatMobile?: string;
 }
 
 const HostContext = createContext<RegistrationHost | null>(null);

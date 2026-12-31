@@ -7,6 +7,7 @@ import { incomingLabel, markTabRinging, notifyIncoming } from './incomingAlert';
 import { startRingtone, stopRingtone, unlockRingtone } from './ringtone';
 import { askForPhoneHere, claimPhoneTab, hasTabLock, onPhoneWanted, phoneLockName } from './tabLock';
 import { sessionStore } from '../auth/session';
+import { takeNumberAnswer } from './numberAnswer';
 import {
   ENDED_CALL_KEEP_MS,
   NO_TRANSFER,
@@ -229,8 +230,10 @@ export function PhoneProvider({
       const call = contextRef.current ?? endedRef.current;
       const callId = call?.callRecordId;
       if (!made?.subjectType || !made.id || !made.code || !call || !callId || call.subject?.type) return;
+      const answer = takeNumberAnswer(callId);
+      if (answer === 'another_person') return;
       void api
-        .post(`/calls/${callId}/subject`, { subjectType: made.subjectType, subjectId: made.id })
+        .post(`/calls/${callId}/subject`, { subjectType: made.subjectType, subjectId: made.id, ...(answer === 'same_person' ? { otherNumber: true } : {}) })
         .then(() => mergeCall(callId, { subject: { type: made.subjectType ?? null, code: made.code ?? null, name: null, last4: call.subject?.last4 ?? null, number: call.subject?.number ?? null } }))
         .catch(() => undefined);
     };

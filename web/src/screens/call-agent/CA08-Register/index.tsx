@@ -57,6 +57,7 @@ import { useDraft } from '../_registration/useDraft';
 import { useRegistrationHost } from '../_registration/RegistrationHost';
 import { initialMobileState, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
+import { useNumberGuard } from '../_registration/NumberGuard';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { CallBackLaterButton } from '../_callback/CallBackLaterButton';
 import { useResumedCallbackLead } from '../_callback/api';
@@ -281,11 +282,12 @@ function RegisterJobSeekerForm() {
     },
   });
 
+  const numberGuard = useNumberGuard();
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
     if ((senior && !forStaffId) || !mobile.requestId || errors.length > 0) return goToMissing();
-    save.mutate();
+    numberGuard.ask({ mobile: mobile.mobile, name: form.name }, () => save.mutate());
   };
 
   if (duplicate) {
@@ -311,6 +313,7 @@ function RegisterJobSeekerForm() {
 
   return (
     <div className={host?.embedded ? 'reg reg--embedded' : 'reg reg--wide'} ref={pageRef}>
+      {numberGuard.dialog}
       <TopBar icon="jobSeekers" iconTone="royal" back={host?.embedded ? undefined : back} title={t('screen.CA08-Register')} actions={host?.embedded ? undefined : <DraftsChip current={draft.id} />} subtitle={t('reg.js.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         serverDraft.forget(draft.discard());
@@ -678,7 +681,7 @@ function RegisterJobSeekerForm() {
           </div>
         )}
         <div className="reg-actions">
-          <Button variant="primary" onClick={onSave} loading={save.isPending} aria-describedby="reg-save-note">
+          <Button variant="primary" onClick={onSave} loading={save.isPending || numberGuard.checking} aria-describedby="reg-save-note">
             {t('reg.js.save')}
           </Button>
           <CallBackLaterButton

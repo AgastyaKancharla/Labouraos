@@ -37,6 +37,7 @@ import { useResumeKey } from '../_registration/useResumeKey';
 import { useDraft } from '../_registration/useDraft';
 import { initialMobileState, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
+import { useNumberGuard } from '../_registration/NumberGuard';
 import { HandledByPicker, useIsSeniorPortal } from '../../shared/HandledByPicker';
 import { EMPTY_REFERRAL, placeFromBusiness, referralBody, referralErrors, type ReferralForm } from './payload';
 
@@ -102,6 +103,7 @@ function RegisterReferralForm() {
     },
   });
 
+  const numberGuard = useNumberGuard();
   const onSave = () => {
     setShowErrors(true);
     setSaveError(null);
@@ -110,7 +112,7 @@ function RegisterReferralForm() {
       return;
     }
     if (!mobile.requestId || errors.length) return;
-    save.mutate();
+    numberGuard.ask({ mobile: mobile.mobile, name: form.name }, () => save.mutate());
   };
 
   if (duplicate) {
@@ -132,6 +134,7 @@ function RegisterReferralForm() {
 
   return (
     <div className="reg reg--wide">
+      {numberGuard.dialog}
       <TopBar icon="referrals" iconTone="orange" title={t('screen.CA15-RegisterReferral')} actions={<DraftsChip current={draft.id} />} subtitle={t('reg.ref.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         serverDraft.forget(draft.discard());
@@ -241,7 +244,7 @@ function RegisterReferralForm() {
           </div>
         )}
         <div className="reg-actions">
-          <Button variant="primary" onClick={onSave} loading={save.isPending} disabled={!mobile.requestId}>
+          <Button variant="primary" onClick={onSave} loading={save.isPending || numberGuard.checking} disabled={!mobile.requestId}>
             {t('reg.ref.save')}
           </Button>
           {!mobile.requestId && <span className="sub">{t(noCode ? 'proof.saveLocked' : 'reg.js.saveLocked')}</span>}

@@ -7,6 +7,7 @@ import { managerCallWhere, managerTreeIds } from '../../common/rbac/manager-scop
 import { qualityAuditorScopeIds } from '../../common/rbac/quality-scope';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpStatus,
   Inject,
@@ -1217,9 +1218,10 @@ export class CallService {
   /**
    * 10 Dec 2026: a call to a number nobody knew has no person. After the agent registers the person from
    * the call, the call is linked to the new record. Own call only, only while it has no person, only a
-   * record this agent registered (or captured as a lead) in the last 2 hours; audited.
+   * record this agent registered (or captured as a lead) in the last 2 hours; audited. Owner, 31 Dec 2026: a call to
+   * another number than the record's is joined only when the agent said it is the same person (`otherNumber`).
    */
-  async linkSubject(actor: CallActor, id: string, input: { subjectType?: string; subjectId?: string }) {
+  async linkSubject(actor: CallActor, id: string, input: { subjectType?: string; subjectId?: string; otherNumber?: boolean }) {
     const row = await this.prisma.callRecord.findUnique({ where: { id } });
     if (!row) throw new NotFoundException('Call not found');
     if (row.staffId !== actor.id) throw new ForbiddenException('Only the person who made the call can link it');
@@ -1233,16 +1235,21 @@ export class CallService {
     const since = new Date(this.clock.now().getTime() - LINK_SUBJECT_WINDOW_MS);
     const mine = (staffField: string) => ({ [staffField]: actor.id, createdAt: { gte: since } });
     const code = subjectId.trim();
-    let record: { id: string; code: string } | null = null;
+    let record: { id: string; code: string; phone: string | null; whatsappPhone?: string | null; contactWhatsAppPhone?: string | null } | null = null;
     if (subjectType === 'job_seeker') {
-      record = await this.prisma.jobSeeker.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true } });
+      record = await this.prisma.jobSeeker.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true, phone: true, whatsappPhone: true } });
     } else if (subjectType === 'business') {
-      record = await this.prisma.business.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('leadCreatedByStaffId') }, select: { id: true, code: true } });
+      record = await this.prisma.business.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('leadCreatedByStaffId') }, select: { id: true, code: true, phone: true, contactWhatsAppPhone: true } });
     } else {
-      record = await this.prisma.referral.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true } });
+      record = await this.prisma.referral.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true, phone: true } });
     }
     // The same answer for a record that does not exist and one that is not this agent's, so codes cannot be probed.
     if (!record) throw new NotFoundException('No record you registered in the last 2 hours matches');
+    const numbers = [record.phone, record.whatsappPhone, record.contactWhatsAppPhone].filter((n): n is string => Boolean(n));
+    const otherNumber = row.customerPhoneHash !== null && !numbers.some((n) => phoneProofHash(n) === row.customerPhoneHash);
+    if (otherNumber && input.otherNumber !== true) {
+      throw new ConflictException({ message: 'This call was to another number than the record has. Say it is the same person to join them.', reason: 'other_number' });
+    }
     const updated = await this.prisma.callRecord.updateMany({
       where: { id: row.id, subjectType: null, subjectId: null },
       data: { subjectType, subjectId: record.id },
@@ -1253,7 +1260,7 @@ export class CallService {
       action: 'call.subject_linked',
       entityType: 'call_record',
       entityCode: row.code,
-      after: { subjectType, subjectCode: record.code },
+      after: { subjectType, subjectCode: record.code, ...(otherNumber ? { otherNumber: true } : {}) },
       changedFields: ['subjectType', 'subjectId'],
     });
     return { callRecordId: row.id, subjectType, subjectId: record.id, subjectCode: record.code };
