@@ -4,7 +4,7 @@
   "description": "Laboura Staffing Marketplace API",
   "private": true,
   "scripts": {
-    "build": "nest build && npm run web:install && npm run web:build && npm run field:install && npm run field:build-web",
+    "build": "node --max-old-space-size=3072 node_modules/@nestjs/cli/bin/nest.js build && npm run web:install && npm run web:build && npm run field:install && npm run field:build-web",
     "build:api": "nest build",
     "dev": "nest start --watch",
     "start": "nest start",
