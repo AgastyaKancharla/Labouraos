@@ -59,6 +59,26 @@ export function asksForLink(words: string): boolean {
   return /\b(send|give|share|resend|need|want|where'?s?|where is|provide)\b[^.?!\n]{0,25}\blink\b|\blink\b[^.?!\n]{0,12}\b(send|kalisi|kalsi|kodi|bhejo|bhej|please|pls|plz)\b|^(the |and |also |registration |payment |k |ok |okay )*link\W*$|ಲಿಂಕ್ (ಕಳಿಸಿ|ಕಳುಹಿಸಿ|ಕೊಡಿ|ಕೋಡಿ)|लिंक (भेज|दो|दीजिए)/im.test(words);
 }
 
+/**
+ * They said yes to the link earlier in this talk and did not take it back: once the last detail is there, the link goes and nobody asks
+ * for a second yes. A yes to a talk of "free" does not count (`takesBack`).
+ */
+export function agreedBefore(turns: readonly { from: 'person' | 'us'; text: string }[], takesBack: (ours: string) => boolean): boolean {
+  let agreed = false;
+  let ours = '';
+  for (let i = 0; i < turns.length; i += 1) {
+    if (turns[i].from === 'us') {
+      // Two messages of one answer belong together: the question can stand in the first one.
+      ours = i > 0 && turns[i - 1].from === 'us' ? `${ours}\n${turns[i].text}` : turns[i].text;
+      if (takesBack(turns[i].text)) agreed = false;
+      continue;
+    }
+    if (leavesItThere(turns[i].text) || asksToStop(turns[i].text)) agreed = false;
+    else if ((asksToSendLink(ours) && saysYes(turns[i].text)) || asksForLink(turns[i].text)) agreed = true;
+  }
+  return agreed;
+}
+
 // ------------------------------------------------------------------ the end of a talk
 
 /** They really ask us to stop writing. "Thanks", "bye", a thumbs up or "ok" never closes a chat (30 Dec 2026). */

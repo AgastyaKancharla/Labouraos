@@ -32,14 +32,15 @@ import { previewOf } from '../whatsapp-inbox/whatsapp-inbox-view';
 import { ChatTurn, SalesBotBrainService } from './sales-bot-brain.service';
 import { asksSomething } from './sales-bot-photos.rules';
 import { SalesBotPhotosService } from './sales-bot-photos.service';
+import { SalesBotLessonsService } from './sales-bot-lessons.service';
 import { SalesBotReviewService } from './sales-bot-review.service';
 import { SALES_BOT_CV_SWITCH } from './sales-bot-cv.rules';
-import { BYE_TEXT, CALL_BACK_TEXT, DETAILS_READY_TEXT, LINK_COMING_TEXT, openJobsText, photoUnseenText, QUIET_AFTER_MONEY_NOTE, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, oneDetailText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
+import { BYE_TEXT, CALL_BACK_TEXT, DETAILS_READY_TEXT, LINK_COMING_TEXT, openJobsText, photoUnseenText, QUIET_AFTER_MONEY_NOTE, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, formDetailsText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
-  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, correctedDetails, isTestPhone, isUnderAge, maxPeople, missingForLink, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysFreeToday, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain, comesBackToRegister,
+  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, correctedDetails, isTestPhone, isUnderAge, maxPeople, missingForLink, neededFirst, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysFreeToday, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain, comesBackToRegister,
 } from './sales-bot.rules';
-import { TEAM_TOO, asksAboutLink, asksForLink, asksToSendLink, asksToStop, lakhsAMonth, leavesItThere, onlyPolite, saysNothingOpen, saysYes, talksAboutThem } from './sales-bot-stay.rules';
+import { TEAM_TOO, agreedBefore, asksAboutLink, asksForLink, asksToSendLink, asksToStop, lakhsAMonth, leavesItThere, onlyPolite, saysNothingOpen, saysYes, talksAboutThem } from './sales-bot-stay.rules';
 
 type LinkKind = 'registration' | 'payment' | 'agreement' | 'hire_payment';
 type EndStatus = 'handed_over' | 'stopped' | 'under_age' | 'finished';
@@ -175,6 +176,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     private readonly clock: WhatsAppInboxClock,
     private readonly photos: SalesBotPhotosService,
     private readonly reviews: SalesBotReviewService,
+    private readonly lessons: SalesBotLessonsService,
     @Inject(WHATSAPP_PROVIDER) private readonly provider: WhatsAppProvider,
     @Optional() private readonly flowEvents?: JobSeekerFlowEvents,
   ) {}
@@ -322,6 +324,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     } catch (error) {
       this.logger.error(`Finished chats were not reviewed: ${(error as Error).name}`);
     }
+    // Thinking about a set of chats takes a minute: the 2-minute job never waits for it. The tests call it themselves.
+    if (this.autoRun) void this.lessons.sweep(now).catch((error) => this.logger.error(`Inyora did not learn: ${(error as Error).name}`));
     return { answered, followUps, paid, waiting, photos, reviewed };
   }
 
@@ -712,6 +716,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const allJobs = await this.openVacancies();
     const quietTurn = Boolean(followUp) && followUp !== 'waiting';
     const trades = await this.tradeNames();
+    /** A yes of this turn, and one from before that still stands. */
+    const saidYes = !quietTurn && ((asksToSendLink(ourLast) && saysYes(newWords)) || asksForLink(newWords));
+    const agreed = !paid && !saysPaid && linksSent === 0 && side !== 'business' && !input.toldFree && agreedBefore(turns, saysFreeToday)
+      && (termsTold || termsWereTold(turns.filter((t) => t.from === 'us').map((t) => t.text).join('\n'), this.termsOf(prices)));
     const sheetFor = async (details: SalesDetails, as: BotSide, note?: string) => {
       const vacancies = as === 'business' ? [] : allJobs.filter((v) => v.trade === exactTrade(details.work, trades));
       const person: PersonNow = {
@@ -721,6 +729,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         details,
         whatsappName: input.whatsappName,
         missing: subject ? [] : missingForLink(as, details),
+        first: subject ? [] : neededFirst(as, details),
+        saidYes: agreed || saidYes,
         vacancies,
         peopleForWork: as === 'business' && details.work ? await this.peopleFor(details.work) : null,
         moneyAsked: linksSent > 0 || termsTold,
@@ -744,7 +754,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       return { jobs: as === 'business' ? '' : openJobsText(allJobs), text: note ? `${personSheet(prices, person)}\n\nNOTE FOR THIS TURN\n${note}` : personSheet(prices, person) };
     };
 
-    const playbook = salesPlaybook(prices);
+    const playbook = `${salesPlaybook(prices)}${await this.lessons.forScript()}`;
     const ask = async (details: SalesDetails, as: BotSide, careful: boolean, note?: string) => {
       const sheet = await sheetFor(details, as, note);
       const answer = await this.brain.ask({ chatId: input.chatId, playbook, jobs: sheet.jobs, sheet: sheet.text, turns, careful });
@@ -753,8 +763,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     // Terms with "free" in them are not the terms of the link that goes now.
     const saidBefore = input.toldFree ? '' : turns.filter((t) => t.from === 'us').map((t) => t.text).join('\n');
     /** They said yes to the link and nothing stands in the way: it goes, whatever the model writes (owner, 31 Dec 2026). */
-    const saidYes = !quietTurn && ((asksToSendLink(ourLast) && saysYes(newWords)) || asksForLink(newWords));
-    const yesNow = (details: SalesDetails, as: BotSide) => saidYes && as !== 'unknown' && !paid && !saysPaid && !input.photoWaits && linksSent < MAX_LINKS
+    const yesNow = (details: SalesDetails, as: BotSide) => (saidYes || (agreed && !quietTurn)) && as !== 'unknown' && !paid && !saysPaid && !input.photoWaits && linksSent < MAX_LINKS
       && (subject ? true : !missingForLink(as, details).length && !isUnderAge(details, prices.adultMinimumAge, now))
       && (as === 'business' ? asksToSendLink(ourLast) : linksSent > 0 || termsTold || termsWereTold(saidBefore, this.termsOf(prices)));
     const theLink = (as: BotSide, details: SalesDetails): SalesReply => ({ messages: [LINK_COMING_TEXT[language]], side: as, action: 'send_link', handoverReason: 'unsure', needsCare: true, vacancyCode: '', details, summary: 'Said yes to the link.' });
@@ -775,8 +784,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       }
       if (quietTurn) return reply.action === 'none' ? null : 'action must be "none" for this message.';
       if (reply.action === 'stop' && !asksToStop(newWords)) return 'They did not ask us to stop: a thank-you, a goodbye or a "no" closes nothing. Answer with one warm short line and set action to "none".';
-      if (yesNow(details, as) && !['send_link', 'under_age', 'stop'].includes(reply.action)) return 'They said YES to the link, and everything needed is known. Set action to "send_link" now. Ask nothing more and do not hand over.';
-      if (as === 'job_seeker' && !subject && missingForLink(as, details).length && (saysProfileMade(said) || asksToSendLink(said))) return `Their details are not complete yet. Still needed: ${missingForLink(as, details).join(', ')}. Do not say the profile is created and do not offer the link: ask only for the first one.`;
+      if (yesNow(details, as) && !['send_link', 'under_age', 'stop'].includes(reply.action)) return 'They said YES to the link, and everything needed is known. Set action to "send_link" now: answer what they asked in one line, then say that the link is coming. Ask nothing more and do not hand over.';
+      const [firstNeeded, stillNeeded] = as === 'job_seeker' && !subject ? [neededFirst(as, details), missingForLink(as, details)] : [[], []];
+      if (firstNeeded.length && asksToSendLink(said)) return `Do not offer the link yet. First ask only for: ${firstNeeded[0]}.`;
+      if (stillNeeded.length && saysProfileMade(said)) return `Their profile is not created yet: ${stillNeeded.join(', ')} is still missing. Do not say it is created.`;
       if (input.whyNot && reply.action !== 'none') return 'They said "not interested" for the first time: do not end the talk. Ask ONE kind question about the reason, and set action to "none".';
       if (reply.action === 'handover' && !paid && reply.handoverReason === 'asked_for_person' && teamReason !== 'asked_for_person' && !callBackWasOffered(turns.filter((t) => t.from !== 'person').map((t) => t.text))) {
         return 'They asked for a call for the first time: do not pass them on yet. Say they can register right here in the chat with you, it is easy; if they still want to talk to someone you will arrange a call back, which can take some time because we are a bit busy with many calls. Use the words "call back". Ask which they want, and set action to "none".';
@@ -791,7 +802,9 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       if (saysPaid) return 'They say they have paid: no link now. Say our team is checking it with the bank, and set action to "none".';
       if (input.photoWaits) return 'Their payment photo is being checked with our bank: no link now. Say we are checking it, and set action to "none".';
       const missing = subject ? [] : missingForLink(as, details);
-      if (missing.length) return `The link cannot go yet. Still needed: ${missing.join(', ')}. Ask for the first one and set action to "none".`;
+      if (missing.length) return as === 'job_seeker' && !neededFirst(as, details).length
+        ? `The link cannot go yet: their form still needs ${missing.join(', ')}. Ask for all of it in ONE friendly line (step 8) and set action to "none".`
+        : `The link cannot go yet. Still needed: ${missing.join(', ')}. Ask for the first one and set action to "none".`;
       if (as !== 'business' && linksSent === 0 && !termsTold && !termsWereTold(saidBefore, this.termsOf(prices))) {
         return 'The link cannot go yet: the total, the first payment and the refund days were not told in an earlier message. Tell them now, ask if that is fine, and set action to "none".';
       }
@@ -824,11 +837,11 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       take(reply);
       const unsafe = problemOf(reply, details, as);
       // Tiring, but not wrong: written again once, and the second draft goes as it is.
-      const justComplete = as === 'job_seeker' && !subject && !termsTold && missingForLink(as, saved).length > 0 && !missingForLink(as, details).length;
-      const tooSoon = moneyTooSoon(reply.messages, justComplete, newWords, this.termsOf(prices)) ? 'You just got the last detail: send only the PROFILE READY message (step 5), with no price. The money comes after their answer.' : null;
+      const justComplete = as === 'job_seeker' && !subject && !termsTold && neededFirst(as, saved).length > 0 && !neededFirst(as, details).length;
+      const tooSoon = moneyTooSoon(reply.messages, justComplete, newWords, this.termsOf(prices)) ? 'You just got their name, work and area: send only step 5 (how we help), with no price. The money comes after their answer.' : null;
       const sameWork = as === 'business' ? undefined : allJobs.find((v) => details.work && v.trade === exactTrade(details.work, trades));
       const hides = sameWork && saysNothingOpen(reply.messages.join('\n')) ? `This is open today for exactly this work: ${sameWork.line}. Do not say that nothing is open: tell them this job.` : null;
-      const problem = unsafe ?? (quietTurn || reply.action !== 'none' ? null : tooSoon ?? hides ?? tiringQuestion(reply.messages, subject ? [] : missingForLink(as, details)));
+      const problem = unsafe ?? (quietTurn || reply.action !== 'none' ? null : tooSoon ?? hides ?? tiringQuestion(reply.messages, subject ? [] : neededFirst(as, details)));
       if (problem) {
         const before = { reply, details, as };
         const again = await ask(details, as, true, `${note ? `${note}\n` : ''}Your last draft could not be sent: ${problem} Write it again.`);
@@ -842,11 +855,12 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
           else if (still) {
             this.logger.warn(`Sales bot draft refused twice${input.chatId ? ` on chat ${input.chatId}` : ''}`);
             // A yes never ends in "our team will take this": the link goes, or the one missing detail is asked for.
-            const [first] = as === 'job_seeker' && !subject && (reply.action === 'send_link' || saysProfileMade(reply.messages.join('\n')) || asksToSendLink(reply.messages.join('\n'))) ? missingForLink(as, details) : [];
+            const missing = as === 'job_seeker' && !subject && (reply.action === 'send_link' || saysProfileMade(reply.messages.join('\n')) || asksToSendLink(reply.messages.join('\n'))) ? missingForLink(as, details) : [];
+            const first = missing.length > 0;
             if (yesNow(details, as)) reply = theLink(as, details);
             else if (!first && reply.action === 'stop' && !asksToStop(newWords)) reply = { ...reply, action: 'none', messages: [BYE_TEXT[language]] };
             else if (!first) return { reply: null, refused: true, why: 'failed' };
-            else reply = { ...reply, action: 'none', vacancyCode: '', messages: [oneDetailText(first, language)] };
+            else reply = { ...reply, action: 'none', vacancyCode: '', messages: [formDetailsText(neededFirst(as, details).length ? missing.slice(0, 1) : missing, language)] };
           }
         }
       }

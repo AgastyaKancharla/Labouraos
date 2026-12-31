@@ -140,6 +140,32 @@ export function usePeople(line: PeopleLine, period: Pick<Period, 'from' | 'to'>)
   });
 }
 
+/** GET /sales-bot/lessons: what she taught herself from her own chats. */
+export interface LessonRow {
+  id: string;
+  text: string;
+  why: string;
+  since: number;
+}
+export interface LessonSteps {
+  replied: number;
+  link: number;
+  page: number;
+  paid: number;
+}
+export interface LessonsData {
+  on: boolean;
+  chatsRead: number;
+  learnsAfter: number;
+  current: { version: number; startedAt: string; chatsRead: number; lessons: LessonRow[]; steps: LessonSteps; before: LessonSteps } | null;
+  history: { version: number; startedAt: string; endedAt: string | null; endReason: string | null; added: string[] }[];
+}
+export const LESSONS_KEY = [KEY, 'lessons'] as const;
+
+export function useLessons() {
+  return useQuery({ queryKey: LESSONS_KEY, queryFn: () => api.get<LessonsData>('/sales-bot/lessons'), ...LIVE_REFRESH });
+}
+
 export function useReviewReport(period: Pick<Period, 'from' | 'to'>) {
   return useQuery({
     queryKey: [KEY, 'reviews', 'report', period.from, period.to],

@@ -30,6 +30,8 @@ export interface InyoraPerson {
   link: string | null;
   /** That link's own job is finished: consent given, paid, or signed. */
   linkDone: boolean;
+  /** The permission page is finished (a business: the agreement is signed), paid or not. */
+  pageDone?: boolean;
   paidPaise: number;
   /** Last message in the chat, ours or theirs. */
   lastAt: Date | null;
@@ -126,8 +128,8 @@ export function placeOf(c: { status: string; paid: boolean; link: string | null;
 const SEEKER_ASKS: readonly (readonly [keyof SalesDetails, StoppedKey])[] = [
   ['name', 'name'],
   ['work', 'work'],
-  ['yearsExperience', 'experience'],
   ['area', 'area'],
+  ['yearsExperience', 'experience'],
   ['salaryRupees', 'salary'],
   ['dateOfBirth', 'date_of_birth'],
 ];

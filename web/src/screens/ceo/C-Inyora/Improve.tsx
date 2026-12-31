@@ -13,6 +13,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { useDownload } from '../../shared/lists/common';
 import { CountsLine } from '../_kit/CountsLine';
 import { useSwitches } from '../C-System/Switches';
+import { Lessons } from './Lessons';
 import { fill, fmt, useReviewReport, useReviews, type ReviewPick, type ReviewReport, type ReviewRow } from './data';
 
 const w = inyoraTab.improve;
@@ -34,17 +35,19 @@ type Pick = (only: string | null) => void;
 
 /**
  * "What to improve" (owner, 29 Dec 2026: "we should save them so that we know we have the analysis and we can improve it"): what the
- * AI found in her finished chats, in one sentence first. It only reports: her script changes when somebody changes it.
+ * AI found in her finished chats, in one sentence first. What she taught herself from it stands on top (Lessons.tsx).
  */
 export function Improve({ period, pick, onPick, onSettings }: { period: Period; pick: ReviewPick | null; onPick: Pick; onSettings: () => void }) {
   const q = useReviewReport(period);
   const switches = useSwitches();
   const value = (key: string) => switches.data?.switches.find((s) => s.key === key)?.value;
-  const off = value('sales_bot_reviews') === 'off';
+  // Learning reads the chats too, whatever the other switch says.
+  const off = value('sales_bot_reviews') === 'off' && value('sales_bot_learning') !== 'on';
   const d = q.data;
   if (pick) return <PickedPeople pick={pick} period={period} onBack={() => onPick(null)} />;
   return (
     <div className="lb-stack">
+      <Lessons onSettings={onSettings} />
       {off && (
         <Card title={w.offTitle}>
           <p className="iny-text">{d && d.reviewed > 0 ? w.offStill : w.offText}</p>

@@ -1,7 +1,9 @@
-import { asksAboutLink, asksForLink, asksToSendLink, asksToStop, lakhsAMonth, leavesItThere, onlyPolite, saysNothingOpen, saysYes, talksAboutThem } from './sales-bot-stay.rules';
+import { agreedBefore, asksAboutLink, asksForLink, asksToSendLink, asksToStop, lakhsAMonth, leavesItThere, onlyPolite, saysNothingOpen, saysYes, talksAboutThem } from './sales-bot-stay.rules';
 import { amountsIn, readDetails, replyProblem, wantsUsAgain } from './sales-bot.rules';
 
 /** Words from the real chats of 29 and 30 December 2026. */
+const ask = 'If we fix one and you don\'t go, there\'s no refund. Shall I send the link?';
+
 describe('she stays with people (owner, 31 Dec 2026)', () => {
   it('salaries in lakhs become a month\'s salary', () => {
     expect(lakhsAMonth('1.5lac')).toBe(150_000);
@@ -32,7 +34,6 @@ describe('she stays with people (owner, 31 Dec 2026)', () => {
   });
 
   it('a clear yes to the link', () => {
-    const ask = 'If we fix one and you don\'t go, there\'s no refund. Shall I send the link?';
     expect(asksToSendLink(ask)).toBe(true);
     expect(asksToSendLink('Good. Shall I send you the registration link now, or would you like to see our office in Jayanagar first?')).toBe(true);
     expect(asksToSendLink('Did the link open for you?')).toBe(false);
@@ -40,6 +41,16 @@ describe('she stays with people (owner, 31 Dec 2026)', () => {
     for (const no of ['No', 'Not now', 'Ok but tomorrow', 'What is it?', 'Ok I will think and tell', 'beda', 'Yes I have 3 years', 'Why should I pay', '']) expect([no, saysYes(no)]).toEqual([no, false]);
     for (const wants of ['Registration link?', 'And also registration link', 'Where is link', 'Link', 'K send the link', 'ಲಿಂಕ್ ಕೋಡಿ ಸರ್']) expect([wants, asksForLink(wants)]).toEqual([wants, true]);
     for (const other of ['Link not opening', 'What is this link', 'Don\'t send link', 'The link is fake', 'Send link of interview\nThen I will pay']) expect([other, asksForLink(other)]).toEqual([other, false]);
+  });
+
+  it('a yes from before still stands, until they take it back', () => {
+    const talk = (...lines: ['person' | 'us', string][]) => agreedBefore(lines.map(([from, text]) => ({ from, text })), (t) => /free/.test(t));
+    expect(talk(['us', ask], ['person', 'ok'], ['us', 'Your date of birth?'], ['person', '1 Jan 2000'])).toBe(true);
+    expect(talk(['us', ask], ['us', 'It takes two minutes.'], ['person', 'ok'], ['person', '4 years'])).toBe(true);
+    expect(talk(['us', 'Which area?'], ['person', 'send me the link'])).toBe(true);
+    expect(talk(['us', ask], ['person', 'What is this?'], ['us', 'We find work.'], ['person', 'ok'])).toBe(false);
+    expect(talk(['us', ask], ['person', 'ok'], ['us', 'Your date of birth?'], ['person', 'No i cant pay'])).toBe(false);
+    expect(talk(['us', ask], ['person', 'ok'], ['us', 'Registering is free.'], ['person', '1 Jan 2000'])).toBe(false);
   });
 
   it('only a real stop closes a chat', () => {

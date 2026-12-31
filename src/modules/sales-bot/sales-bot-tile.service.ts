@@ -118,6 +118,7 @@ export class SalesBotTileService {
         registered: Boolean(record && chat.linkSentAt && record.createdAt >= chat.createdAt && record.createdAt.getTime() <= chat.linkSentAt.getTime() + MADE_WITH_LINK_MS),
         link,
         linkDone,
+        pageDone: Boolean(record) && link !== null && (record!.signed || agreed(c.subjectId as string)),
         paidPaise,
         lastAt: c.lastMessageAt,
         startedAt: chat.createdAt,
@@ -242,6 +243,6 @@ export class SalesBotTileService {
     const now = this.clock.now();
     const rows = filterInyora(await this.people(scoreboardRange(from, to, now), now), (line || undefined) as PeopleLine | undefined);
     // waitingSince only put the rows in order: an undefined field does not go out.
-    return { count: rows.length, people: rows.slice(0, LIST_LIMIT).map((row) => ({ ...row, waitingSince: undefined })) };
+    return { count: rows.length, people: rows.slice(0, LIST_LIMIT).map((row) => ({ ...row, waitingSince: undefined, pageDone: undefined })) };
   }
 }

@@ -15,6 +15,8 @@ export const SALES_BOT_WAITING_SWITCH = 'sales_bot_waiting';
 export const SALES_BOT_FOLLOW_UPS_SWITCH = 'sales_bot_follow_ups';
 /** Does the small model read her finished chats and say what to improve (owner, 29 Dec 2026)? */
 export const SALES_BOT_REVIEWS_SWITCH = 'sales_bot_reviews';
+/** She writes herself lessons after every set of chats (owner, 31 Dec 2026). Reading the chats is part of it. */
+export const SALES_BOT_LEARNING_SWITCH = 'sales_bot_learning';
 /** People still waiting can be answered free until 23 hours after their last message (Meta: 24). */
 export const WAITING_WINDOW_MS = 23 * 60 * 60_000;
 /** At most how many people it takes in all. */
@@ -275,8 +277,9 @@ export function missingForLink(side: BotSide, d: SalesDetails): string[] {
   if (side === 'job_seeker') {
     need(d.name, 'full name'); // first, so she can call them by it (owner, 30 Dec 2026)
     need(d.work, 'kind of work');
-    need(d.yearsExperience, 'years of experience (0 for a fresher)');
     need(d.area, 'area they stay in');
+    // From here only after their yes to the charge (see neededFirst).
+    need(d.yearsExperience, 'years of experience (0 for a fresher)');
     need(d.salaryRupees, 'lowest salary they want');
     need(d.dateOfBirth, 'date of birth (day, month and year)');
   } else if (side === 'business') {
@@ -292,6 +295,15 @@ export function missingForLink(side: BotSide, d: SalesDetails): string[] {
     missing.push('whether they want a job or need staff');
   }
   return missing;
+}
+
+/**
+ * What she asks before the charge is told: for a job seeker only name, work and area (owner, 31 Dec 2026: on 30 Dec 78 of 357 people
+ * stopped in the middle of six questions and never heard the charge). Experience, salary and the date of birth come after their yes.
+ */
+export function neededFirst(side: BotSide, d: SalesDetails): string[] {
+  const missing = missingForLink(side, d);
+  return side === 'job_seeker' ? missing.filter((m) => /^(full name|kind of work|area)/.test(m)) : missing;
 }
 
 export interface TermsNumbers {

@@ -43,8 +43,8 @@ describe('what she was waiting for when a person went quiet', () => {
   const ASKS: [keyof SalesDetails, StoppedKey, string][] = [
     ['name', 'name', 'full name'],
     ['work', 'work', 'kind of work'],
-    ['yearsExperience', 'experience', 'years of experience (0 for a fresher)'],
     ['area', 'area', 'area they stay in'],
+    ['yearsExperience', 'experience', 'years of experience (0 for a fresher)'],
     ['salaryRupees', 'salary', 'lowest salary they want'],
     ['dateOfBirth', 'date_of_birth', 'date of birth (day, month and year)'],
   ];

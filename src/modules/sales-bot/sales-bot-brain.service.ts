@@ -13,6 +13,8 @@ const API_VERSION = '2026-10-21';
 const TIMEOUT_MS = 45_000;
 /** Room for the model's own thinking as well as the short answer. */
 const MAX_TOKENS = 3000;
+/** Learning thinks about many chats at once. */
+const STUDY_TOKENS = 8000;
 /** Reviews of finished chats stop this far before the money limit: what is left is for answering people. */
 const REVIEW_RESERVE_MICROS = 5_000_000;
 
@@ -170,6 +172,25 @@ export class SalesBotBrainService {
       messages: [{ role: 'user', content: input }],
     }, timeoutMs);
     return review !== null && typeof review === 'object' ? { review, model: SMALL_MODEL } : { review: null, why: 'failed' };
+  }
+
+  /**
+   * A question about her own work (owner, 31 Dec 2026, switch sales_bot_learning): what to learn from a set of reviews, and whether a
+   * lesson keeps the rules. No chat and no person in it. The careful model while the money allows; never the last $5.
+   */
+  async study(instructions: string, input: string, schema: object, timeoutMs: number): Promise<{ answer: object; model: string } | null> {
+    const key = this.key();
+    if (!key || !(await this.mayReview())) return null;
+    const model = pickModel({ careful: true, spentMicros: await this.spentMicros(), limits: spendLimits() });
+    if (!model) return null;
+    const answer = await this.call(key, null, {
+      model,
+      max_tokens: STUDY_TOKENS,
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+      system: [{ type: 'text', text: instructions }],
+      messages: [{ role: 'user', content: input }],
+    }, timeoutMs);
+    return answer !== null && typeof answer === 'object' ? { answer, model } : null;
   }
 
   /** One call to the AI company, its cost written down. The JSON it answered, or null when there is nothing to use. */
