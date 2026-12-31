@@ -32,6 +32,11 @@ export class DeskController {
     return this.desk.peopleOfWork(req.user, tradeKey);
   }
 
+  @Get('side-by-side')
+  sideBySide(@Req() req: Authed) {
+    return this.desk.sideBySide(req.user);
+  }
+
   @Get('by-business')
   byBusiness(@Req() req: Authed) {
     return this.desk.byBusiness(req.user);

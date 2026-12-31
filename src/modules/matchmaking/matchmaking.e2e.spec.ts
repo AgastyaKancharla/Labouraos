@@ -231,12 +231,13 @@ describe('Matchmaker desk', () => {
     for (const as of ['finance', 'hr']) {
       await get(as, '/matches/desk/summary').expect(403);
       await get(as, '/matches/desk/by-work').expect(403);
+      await get(as, '/matches/desk/side-by-side').expect(403);
       await post(as, '/matchmaking/book', {}).expect(403);
     }
     await post('tlOther', '/matchmaking/book', { vacancyId: ids.v1, jobSeekerId: ids.ravi, mode: 'in_person', startsAt: inDays(2) }).expect(404);
     await get('tlOther', `/matches/desk/by-business/${ids.royal}`).expect(404);
     for (const as of ['tl', 'mgr', 'agent']) {
-      for (const url of ['/matches/desk/summary', '/matches/desk/by-work', '/matches/desk/by-business', `/matches/desk/by-business/${ids.royal}`, '/matches/desk/close-to-refund', '/matches/desk/interviews?tab=today']) {
+      for (const url of ['/matches/desk/summary', '/matches/desk/by-work', '/matches/desk/side-by-side', '/matches/desk/by-business', `/matches/desk/by-business/${ids.royal}`, '/matches/desk/close-to-refund', '/matches/desk/interviews?tab=today']) {
         const text = JSON.stringify((await get(as, url).expect(200)).body);
         for (const number of Object.values(phones)) expect(text).not.toContain(number.slice(-10));
         expect(text).not.toMatch(/"(feePaise|amountPaise|totalPaise|revenue[A-Za-z]*)"/);
@@ -251,6 +252,22 @@ describe('Matchmaker desk', () => {
       const theirs = (await get(as, '/matches/desk/by-work').expect(200)).body.rows.map((r: { tradeKey: string }) => r.tradeKey) as string[];
       for (const k of theirs) expect(JSON.stringify((await get(as, `/matches/desk/by-work/${encodeURIComponent(k)}/people`).expect(200)).body)).not.toContain(phones.ravi.slice(-10));
     }
+  });
+
+  it('side by side (owner, 31 Dec 2026): every open job once, and the same people and fits as the by-work lists', async () => {
+    type Side = { jobs: Array<{ id: string; tradeKey: string; fit: number; openings: number }>; people: Array<{ id: string; phone?: string; fits: Array<{ vacancyId: string }> }> };
+    const side = (await get('agent', '/matches/desk/side-by-side').expect(200)).body as Side;
+    const works = (await get('agent', '/matches/desk/by-work').expect(200)).body.rows as Array<{ tradeKey: string; vacancies: number }>;
+    expect(side.jobs.length).toBe(works.reduce((n, r) => n + r.vacancies, 0));
+    expect(new Set(side.jobs.map((j) => j.id)).size).toBe(side.jobs.length);
+    for (const job of side.jobs) {
+      expect(side.people.filter((p) => p.fits.some((f) => f.vacancyId === job.id))).toHaveLength(job.fit);
+      const list = (await get('agent', `/matches/desk/by-work/${encodeURIComponent(job.tradeKey)}/people`).expect(200)).body as { vacancies: Array<{ id: string }> };
+      expect(job).toEqual({ ...list.vacancies.find((v) => v.id === job.id), tradeKey: job.tradeKey });
+    }
+    expect(side.people.some((p) => p.phone)).toBe(false);
+    const ceo = (await get('ceo', '/matches/desk/side-by-side').expect(200)).body as Side;
+    expect(ceo.people.some((p) => p.phone)).toBe(true);
   });
 
   it('each business row carries the same kind-of-work keys as the by-work rows', async () => {

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { MatchmakerDesk } from '../matchmaker-desk/MatchmakerDesk';
 import { deskRoutes, NOW } from '../matchmaker-desk/fixtures';
+import { writePlace } from '../matchmaker-desk/match-call';
 import { BusinessProfile } from '../profiles/business/BusinessProfile';
 import { businessFixture } from '../profiles/business/fixture';
 import { profileFixture, timelineFixture } from '../profiles/job-seeker/fixture';
@@ -54,6 +55,7 @@ describe('Manual link (owner, 28 Dec 2026)', () => {
   it.each([['call_agent', 'call-agent', true], ['ceo', 'ceo', true], ['team_lead', 'team-lead', false]] as const)(
     'Matches desk cards: a Link button for %s (%s → %s)',
     async (role, portal, shown) => {
+      writePlace({ tab: 'work' });
       mockApi(deskRoutes);
       signInAs(role);
       renderScreen(<MatchmakerDesk />, at(portal));
