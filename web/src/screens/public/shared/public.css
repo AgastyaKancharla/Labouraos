@@ -512,3 +512,71 @@
   color: var(--ink);
   font-weight: 500;
 }
+
+/* 30 Dec 2026: the short box at the top of the job seeker consent page (large, easy words) and the reading progress. */
+.lb-short {
+  border: 2px solid var(--blue);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.45;
+}
+.lb-short h2 {
+  margin: 0 0 10px;
+  font-family: var(--fd);
+  font-size: 20px;
+  color: var(--navy);
+}
+.lb-short ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lb-short li {
+  display: flex;
+  align-items: flex-start;
+}
+.lb-short li + li {
+  margin-top: 10px;
+}
+.lb-short__icon {
+  flex: 0 0 32px;
+  font-size: 20px;
+  line-height: 1.25;
+}
+.lb-short__now {
+  font-weight: 700;
+}
+.lb-short__official {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+.lb-terms-progress {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 10px 16px 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--navy);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+.lb-terms-progress__bar {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.25);
+}
+.lb-terms-progress__bar span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}

@@ -23,7 +23,7 @@ export interface SwitchRow {
   changedBy: string | null;
 }
 
-const WORDS: Record<string, string> = { on: w.on, off: w.off, shadow: w.shadow, test: w.test, both: w.both, at_registration: w.at_registration, at_interview: w.at_interview };
+const WORDS: Record<string, string> = { on: w.on, off: w.off, shadow: w.shadow, test: w.test };
 const word = (value: string) => WORDS[value] ?? value;
 const PLAIN_VALUES = ['on', 'off', 'shadow'];
 /** A switch with choices of its own (test / on / off, or three ways): every choice gets a button, so "on" is never the only step up from "off". */

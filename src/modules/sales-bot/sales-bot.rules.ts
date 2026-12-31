@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { matchTrade } from '../whatsapp-inbox/whatsapp-bot';
 import { calculateAge } from '../job-seeker/job-seeker.validator';
+import { TEAM_TOO, lakhsAMonth, nearLakh, onlyPolite } from './sales-bot-stay.rules';
 
 /**
  * The WhatsApp sales bot's rules (owner, 28 Dec 2026), with no database and no network: who answers (small or big model),
@@ -8,7 +9,6 @@ import { calculateAge } from '../job-seeker/job-seeker.validator';
  * sales-bot-prompt.ts; the flow is in sales-bot.service.ts.
  */
 export const SALES_BOT_SWITCH = 'sales_bot';
-export const SALES_BOT_ASK_SWITCH = 'sales_bot_ask';
 /** Does it also answer new people who wrote in the last day and are still waiting (owner, 29 Dec 2026)? */
 export const SALES_BOT_WAITING_SWITCH = 'sales_bot_waiting';
 /** Does it write to people who went quiet (owner, 29 Dec 2026: "what is happening with the people who are not responding")? */
@@ -29,6 +29,7 @@ export const SMALL_MODEL = 'claude-haiku-5-5';
 export const BIG_MODEL = 'claude-sonnet-5-6';
 
 export type BotSide = 'job_seeker' | 'business' | 'unknown';
+/** Everybody pays the first part at registration (owner, 31 Dec 2026: "I don't want to see any free link"). 'at_interview' stands only on old chats that were told it is free. */
 export type AskGroup = 'at_registration' | 'at_interview';
 export type BotAction = 'none' | 'send_link' | 'handover' | 'stop' | 'under_age';
 export type HandoverReason = 'asked_for_person' | 'says_paid' | 'refund' | 'angry_or_unsafe' | 'big_order' | 'unsure';
@@ -80,6 +81,12 @@ const whole = (value: unknown, min: number, max: number): number | undefined => 
   const n = Number(digits);
   return n >= min && n <= max ? n : undefined;
 };
+/** A month's salary: "18000", "18k", "1.5 lakh" and "18.5 LPA" (30 Dec 2026: two people were dropped for "1.5 lac"). */
+const monthSalary = (value: unknown): number | undefined => {
+  if (typeof value !== 'string') return whole(value, 50, 1_000_000);
+  const k = /^\s*(?:₹|rs\.?)?\s*(\d{1,3}(?:\.\d+)?)\s*k\s*$/i.exec(value);
+  return whole(k ? Math.round(Number(k[1]) * 1000) : lakhsAMonth(value) ?? value.replace(/^\s*(?:₹|rs\.?)\s*/i, '').replace(/\.\d+$/, ''), 50, 1_000_000);
+};
 /** Whole years of work: "2.5" is 2 and "1.10" (one year, ten months) is 1. A half year must never stop the link (owner's live chats, 29 Dec 2026). */
 const wholeYears = (value: unknown): number | undefined => whole(typeof value === 'number' || typeof value === 'string' ? String(value).trim().replace(/^(\d{1,2})\.\d+$/, '$1') : value, 0, 60);
 const oneOf = <T extends string>(value: unknown, list: readonly T[]): T | undefined => list.find((item) => item === value);
@@ -100,7 +107,7 @@ export function readDetails(raw: unknown): SalesDetails {
     dateOfBirth: realDate(r.dateOfBirth),
     age: whole(r.age, 1, 100),
     area: text(r.area, 80) || undefined,
-    salaryRupees: whole(r.salaryRupees, 50, 1_000_000),
+    salaryRupees: monthSalary(r.salaryRupees),
     salaryPeriod: oneOf(r.salaryPeriod, ['monthly', 'daily'] as const),
     shift: oneOf(r.shift, ['day', 'night', 'rotational', 'any'] as const),
     businessName: text(r.businessName, 100) || undefined,
@@ -217,8 +224,8 @@ const says = (value: string, pattern: RegExp) => sentences(value).some((s) => pa
 /** Whole rupees named in a text: ₹18,000, Rs 99, 499 rupees, 18k. */
 export function amountsIn(value: string): number[] {
   const out: number[] = [];
-  const read = (digits: string, k?: string) => out.push(Math.round(Number(digits.replace(/,/g, '')) * (k ? 1000 : 1)));
-  for (const m of value.matchAll(/(?:₹|\brs\.?|\binr)\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*(k\b|ಸಾವಿರ|हज़ार|हजार)?/gi)) read(m[1], m[2]);
+  const read = (digits: string, k?: string) => out.push(Math.round(Number(digits.replace(/,/g, '')) * (!k ? 1 : /^(la|ಲ|ला)/i.test(k) ? 100_000 : 1000)));
+  for (const m of value.matchAll(/(?:₹|\brs\.?|\binr)\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*(k\b|ಸಾವಿರ|हज़ार|हजार|la(?:kh|c)s?\b|ಲಕ್ಷ|लाख)?/gi)) read(m[1], m[2]);
   for (const m of value.matchAll(/(\d+(?:,\d+)*(?:\.\d+)?)\s*(k\b)?\s*(?:rupees|rs\b|\/-|ರೂಪಾಯಿ|रुपये)/gi)) read(m[1], m[2]);
   return out;
 }
@@ -254,7 +261,7 @@ export function replyProblem(reply: Pick<SalesReply, 'messages' | 'vacancyCode'>
   }
   if (reply.vacancyCode && !facts.vacancyCodes.includes(reply.vacancyCode)) return 'That vacancy is not in the list: speak only of the open vacancies given.';
   const known = numbersIn(facts.known);
-  const wrong = amountsIn(all).find((n) => !facts.prices.includes(n) && !known.has(n));
+  const wrong = amountsIn(all).find((n) => !facts.prices.includes(n) && !known.has(n) && !nearLakh(n, facts.known));
   if (wrong !== undefined) return `₹${wrong} is not one of our prices and nobody said it: use only the amounts given.`;
   return null;
 }
@@ -401,7 +408,7 @@ export function readPractice(body: unknown): { turns: { from: 'person' | 'us'; t
     state: {
       details: readDetails(s.details),
       side: oneOf(s.side, ['job_seeker', 'business', 'unknown'] as const) ?? 'unknown',
-      group: oneOf(s.group, ['at_registration', 'at_interview'] as const) ?? 'at_registration',
+      group: 'at_registration',
       termsTold: s.termsTold === true,
       linkKind: oneOf(s.linkKind, ['registration', 'payment', 'agreement', 'hire_payment'] as const) ?? null,
       linksSent: whole(s.linksSent, 0, 100) ?? 0,
@@ -415,12 +422,17 @@ export function callBackWasOffered(ours: readonly string[]): boolean {
   return ours.some((text) => /call\s*-?back|ಕಾಲ್\s*ಬ್ಯಾಕ್|कॉल\s*बैक|కాల్\s*బ్యాక్|கால்\s*பேக்/i.test(text));
 }
 
+/** Waiting for our team, and now they want to register here after all. */
+export const comesBackToRegister = (message: string) => /regist|\blink\b|\bhere\b|\bchat\b|\billi\b|illē|ಇಲ್ಲೇ|ಇಲ್ಲಿ|ರಿಜಿಸ್ಟ|ಲಿಂಕ್|ಚಾಟ್|यहीं|यहां|लिंक|रजिस्ट|yahi/i.test(message);
+
 /** They write again after a stop or an age refusal: worth answering, unless it is only "ok", "thanks" or another stop. */
 export function wantsUsAgain(message: string, endedAs: string, reason: string | null = null): boolean {
   const t = message.trim().toLowerCase().replace(/[.!,\s]+$/g, '');
   if (!t || saysStop(t)) return false;
-  // Waiting for the call back, and now they want to do it here after all.
-  if (endedAs === 'handed_over') return reason === 'asked_for_person' && /regist|\blink\b|here|chat|illi|illē|ಇಲ್ಲೇ|ಇಲ್ಲಿ|ರಿಜಿಸ್ಟ|ಲಿಂಕ್|ಚಾಟ್|यहीं|यहां|लिंक|रजिस्ट|yahi/i.test(t);
+  // The team has it too, and nobody is left without an answer meanwhile (owner, 31 Dec 2026). Someone angry or asking for money back is a person's to answer.
+  if (endedAs === 'handed_over') return (reason !== null && comesBackToRegister(t)) || ((reason === 'unsure' || TEAM_TOO.includes(reason as HandoverReason)) && !onlyPolite(t));
+  // Paid and confirmed: a question of theirs still gets an answer.
+  if (endedAs === 'finished') return !onlyPolite(t);
   if (endedAs === 'under_age') return /\d|age|experience|born|birth|joining|ವಯಸ್ಸು|ಅನುಭವ|ವರ್ಷ|उम्र|साल/.test(t);
   return endedAs === 'stopped' && !/^(ok|okay|k|sari|ಸರಿ|thanks|thank you|thank u|tq|ಧನ್ಯವಾದ|ಥ್ಯಾಂಕ್ಸ್|ठीक है|bye|👍|🙏)( sir| madam)?$/.test(t);
 }

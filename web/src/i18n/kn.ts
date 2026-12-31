@@ -7,6 +7,7 @@
 import type { MessageKey } from './en';
 import { knBusiness } from './knBusiness';
 import { knAgentScripts } from './knAgentScripts';
+import { knConsentShort } from './knConsentShort';
 import { knJobSeeker } from './knJobSeeker';
 import { knPayLinks } from './knPayLinks';
 
@@ -15,6 +16,7 @@ export const KANNADA_NAME = 'ಕನ್ನಡ';
 
 export const kn: Partial<Record<MessageKey, string>> = {
   ...knJobSeeker,
+  ...knConsentShort,
   ...knPayLinks,
   ...knBusiness,
   ...knAgentScripts,

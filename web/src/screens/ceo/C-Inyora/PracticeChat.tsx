@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
-import { SelectField, TextField } from '../../../components/fields';
+import { TextField } from '../../../components/fields';
 import { practiceEn as w } from '../../../i18n/salesBotPractice';
 import { api } from '../../../lib/api/client';
 
@@ -22,11 +22,10 @@ const ENDS = ['to_team', 'refused', 'stopped', 'under_age', 'limit'];
 export function PracticeChatCard() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [state, setState] = useState<Record<string, unknown>>({});
-  const [group, setGroup] = useState('at_registration');
   const [text, setText] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const ask = useMutation({
-    mutationFn: (sent: Turn[]) => api.post<Answer>('/sales-bot/practice', { turns: sent, state: { ...state, group } }),
+    mutationFn: (sent: Turn[]) => api.post<Answer>('/sales-bot/practice', { turns: sent, state }),
     onSuccess: ({ messages, note: says, ...next }, sent) => {
       setState(next);
       setNote(says);
@@ -55,9 +54,6 @@ export function PracticeChatCard() {
   return (
     <Card title={w.title}>
       <div className="ceo-note">{w.subtitle}</div>
-      {turns.length === 0 && (
-        <SelectField label={w.asks} value={group} onChange={setGroup} options={[{ value: 'at_registration', label: w.asksNow }, { value: 'at_interview', label: w.asksLater }]} />
-      )}
       <div data-testid="practice-chat" aria-live="polite" style={{ display: 'grid', gap: 8, margin: '12px 0' }}>
         {turns.map((turn, i) => (
           <div

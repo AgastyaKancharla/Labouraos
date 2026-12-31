@@ -13,7 +13,6 @@ const GROUP_OF: Record<string, Group> = {
   sales_bot_waiting: 'who',
   sales_bot_follow_ups: 'who',
   sales_bot_cv: 'who',
-  sales_bot_ask: 'money',
   sales_bot_photos: 'money',
   sales_bot_reviews: 'learn',
 };

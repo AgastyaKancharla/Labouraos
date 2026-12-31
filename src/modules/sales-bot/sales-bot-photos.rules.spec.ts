@@ -9,12 +9,12 @@ const answer = (more: Record<string, unknown> = {}) => ({ isPayment: true, statu
 describe('payment photos, the rules (owner, 29 Dec 2026)', () => {
   it('reads a good payment screen', () => {
     expect(readPhotoAnswer(answer(), now)).toEqual({
-      isPayment: true, status: 'success', amountPaise: 9900, utr: '431212008877', utrLast4: '8877', payerName: 'RAVI K', payeeName: 'LABOURA PRIVATE LIMITED', paidAt: new Date('2026-12-29T08:32:00.000Z'), app: 'PhonePe',
+      isPayment: true, status: 'success', amountPaise: 9900, utr: '431212008877', utrLast4: '8877', payerName: 'RAVI K', payeeName: 'LABOURA PRIVATE LIMITED', paidAt: new Date('2026-12-29T08:32:00.000Z'), app: 'PhonePe', screenShows: null,
     });
   });
 
   it('a photo that is not a payment gives nothing at all, whatever else the answer holds (an ID card)', () => {
-    expect(readPhotoAnswer(answer({ isPayment: false }), now)).toEqual({ isPayment: false, status: 'unknown', amountPaise: null, utr: null, utrLast4: null, payerName: null, payeeName: null, paidAt: null, app: null });
+    expect(readPhotoAnswer(answer({ isPayment: false }), now)).toEqual({ isPayment: false, status: 'unknown', amountPaise: null, utr: null, utrLast4: null, payerName: null, payeeName: null, paidAt: null, app: null, screenShows: null });
   });
 
   it.each([

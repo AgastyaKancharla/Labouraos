@@ -205,6 +205,21 @@ describe('Consent-only call-centre links (owner, 21 Dec 2026)', () => {
     expect(registration.steps.idCheck).toMatchObject({ state: 'not_started', required: false });
   });
 
+  it('30 Dec 2026: on the consent step the page gets the numbers of its short box, from Settings and for this link; nothing before the code or after consent', async () => {
+    const policy = await prisma.pricingPolicy.findFirstOrThrow({ orderBy: { createdAt: 'desc' } });
+    const numbers = { feePaise: policy.activationFeePaise, guaranteeDays: policy.jobSeekerGuaranteeDays, offerReplyHours: policy.offerReplyHours };
+    const id = await register();
+    const { token } = await withIssuedLinkToken(app, () => sendLink(id, 'registration').expect(201));
+    expect((await status(token)).body).not.toHaveProperty('inShort');
+    expect((await status(token, await open(token))).body.inShort).toMatchObject({ kind: 'consent_only', ...numbers });
+
+    const { token: first } = await withIssuedLinkToken(app, () => sendLink(id, 'first_payment').expect(201));
+    const requestId = await open(first);
+    expect((await status(first, requestId)).body).toMatchObject({ currentStep: 'consent', inShort: { kind: 'first_part', ...numbers } });
+    await giveConsent(first, requestId);
+    expect((await status(first, requestId)).body).not.toHaveProperty('inShort');
+  });
+
   it('payment link: terms open without a selfie; paying makes him active with the 30 days from the payment day', async () => {
     const id = await register();
     const { token: freeToken } = await withIssuedLinkToken(app, () => sendLink(id, 'registration').expect(201));

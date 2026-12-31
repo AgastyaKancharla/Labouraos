@@ -43,6 +43,9 @@ export interface PaymentCard {
   warnings: PhotoWarning[];
 }
 
+/** What came of the photo, and for a screenshot that is no payment what stands on it. */
+export interface PhotoSeen { outcome: PhotoOutcome; screen: string | null }
+
 type PhotoRow = { id: string; mediaId: string | null };
 type Chat = Pick<WhatsAppConversation, 'id' | 'phone' | 'subjectType' | 'subjectId'>;
 
@@ -109,7 +112,7 @@ export class SalesBotPhotosService {
       await Promise.all(photos.slice(i, i + PHOTOS_AT_ONCE).map(async (photo) => {
         const { salesBotChat, ...chat } = theirs.get(photo.conversationId)!;
         try {
-          if ((await this.readOne(photo, chat, salesBotChat?.id ?? null, now)) === 'payment') await thank(chat, photo.createdAt);
+          if ((await this.readOne(photo, chat, salesBotChat?.id ?? null, now)).outcome === 'payment') await thank(chat, photo.createdAt);
           read += 1;
         } catch (error) {
           this.logger.error(`Payment photo ${photo.id} was not handled: ${(error as Error).name}`);
@@ -120,16 +123,18 @@ export class SalesBotPhotosService {
   }
 
   /**
-   * The photos of this turn in a chat the bot is talking in. Null when they are not for it to read (switch off, or nobody asked
-   * this person for a payment): then everything stays as it was before.
+   * The photos of this turn in a chat the bot is talking in. Null when they are not for it to read (switch off, or this person got
+   * no link and nobody asked them for a payment). After a link the photo is often where they are stuck: she then hears what it shows.
    */
-  async readInChat(chat: Chat, photos: PhotoRow[], botChatId: string, now: Date): Promise<PhotoOutcome | null> {
+  async readInChat(chat: Chat, photos: PhotoRow[], botChatId: string, now: Date, gotLink = false): Promise<PhotoSeen | null> {
     if (!photos.length || !this.provider.downloadMedia || !(await this.switches.isOn(SALES_BOT_PHOTOS_SWITCH))) return null;
     if ((chat.subjectType !== 'job_seeker' && chat.subjectType !== 'business') || !chat.subjectId) return null;
-    if (!(await this.proofs.waitingRequests([{ type: chat.subjectType, id: chat.subjectId }])).length) return null;
-    if (!(await this.brain.mayAnswer())) return 'unread';
-    const outcomes = await Promise.all(photos.slice(-PHOTOS_IN_ONE_TURN).map((photo) => this.readOne(photo, chat, botChatId, now)));
-    return (['paid', 'payment', 'failed_payment', 'not_payment'] as const).find((o) => outcomes.includes(o)) ?? 'unread';
+    const asked = (await this.proofs.waitingRequests([{ type: chat.subjectType, id: chat.subjectId }])).length > 0;
+    if (!asked && !gotLink) return null;
+    if (!(await this.brain.mayAnswer())) return { outcome: 'unread', screen: null };
+    const outcomes = await Promise.all(photos.slice(-PHOTOS_IN_ONE_TURN).map((photo) => this.readOne(photo, chat, botChatId, now, asked)));
+    const outcome = (['paid', 'payment', 'failed_payment', 'not_payment'] as const).find((o) => outcomes.some((one) => one.outcome === o)) ?? 'unread';
+    return { outcome, screen: outcomes.map((o) => o.screen).filter(Boolean).at(-1) ?? null };
   }
 
   /** A payment photo of theirs still waits for the CEO, or he saw the money and Finance has it: she must not ask for the money again. */
@@ -139,39 +144,53 @@ export class SalesBotPhotosService {
     })) > 0;
   }
 
-  private async readOne(photo: PhotoRow, chat: Chat, botChatId: string | null, now: Date): Promise<PhotoOutcome> {
+  /** Our payment page was open to them: only then can a photo be their payment. */
+  async askedToPay(type: ProofSubjectType, id: string): Promise<boolean> {
+    return (await this.proofs.waitingRequests([{ type, id }])).length > 0;
+  }
+
+  /** Our team looked for their last payment and it is not in the bank. */
+  async notFound(type: string, id: string): Promise<boolean> {
+    const last = await this.prisma.paymentProof.findFirst({ where: { subjectType: type, subjectId: id }, orderBy: { createdAt: 'desc' }, select: { decision: true } });
+    return last?.decision === 'not_received';
+  }
+
+  private async readOne(photo: PhotoRow, chat: Chat, botChatId: string | null, now: Date, asked = true): Promise<PhotoSeen> {
+    const only = (outcome: PhotoOutcome): PhotoSeen => ({ outcome, screen: null });
     const person = { type: chat.subjectType as ProofSubjectType, id: chat.subjectId as string };
     // Marked first: a photo is never sent to the AI company twice, whatever happens after this line.
     const mine = await this.prisma.whatsAppMessage.updateMany({ where: { id: photo.id, photoReadAt: null }, data: { photoReadAt: now } });
     if (!mine.count) {
       const saved = await this.prisma.paymentProof.findFirst({ where: { mediaMessageId: photo.id, subjectType: person.type, subjectId: person.id } });
-      return saved ? outcomeOf(saved) : 'unread';
+      return only(saved ? outcomeOf(saved) : 'unread');
     }
     try {
       // Two people on one phone, both asked for money: the photo cannot say whose payment it is.
-      if (await this.proofs.othersWaitOnPhone(chat.phone, person)) return 'unread';
+      if (await this.proofs.othersWaitOnPhone(chat.phone, person)) return only('unread');
       const file = photo.mediaId ? await this.provider.downloadMedia!(photo.mediaId) : null;
-      if (!file) return 'unread';
+      if (!file) return only('unread');
       const { reading } = await this.brain.readPhoto(botChatId, file, now);
-      if (!reading) return 'unread';
-      if (!reading.isPayment) return 'not_payment';
+      if (!reading) return only('unread');
+      if (!reading.isPayment) return { outcome: 'not_payment', screen: reading.screenShows };
+      // No payment was asked from them yet: there is nothing to join it to, the team looks.
+      if (!asked) return only('unread');
       const shown = { utr: reading.utr, utrLast4: reading.utrLast4, payerNameShown: reading.payerName, amountPaise: reading.amountPaise, paidAtShown: reading.paidAt };
       // The same screen sent twice without a readable number is one card.
       const again = !shown.utr && shown.paidAtShown
         ? await this.prisma.paymentProof.findFirst({ where: { subjectType: person.type, subjectId: person.id, source: 'chat_photo', decision: null, utr: null, utrLast4: shown.utrLast4, amountPaise: shown.amountPaise, paidAtShown: shown.paidAtShown } })
         : null;
-      if (again) return outcomeOf(again);
+      if (again) return only(outcomeOf(again));
       const { proof } = await this.proofs.capture(null, person.type, person.id, shown, {
         source: 'chat_photo',
         mediaMessageId: photo.id,
         photo: { payeeNameShown: reading.payeeName, photoWarnings: warningsOfReading(reading) },
       });
-      if (proof.status === 'linked') return 'paid';
-      return reading.status === 'failed' ? 'failed_payment' : 'payment';
+      if (proof.status === 'linked') return only('paid');
+      return only(reading.status === 'failed' ? 'failed_payment' : 'payment');
     } catch (error) {
       // Never what the photo said: only that it did not work.
       this.logger.warn(`Payment photo ${photo.id} was not read: ${(error as Error).name}`);
-      return 'unread';
+      return only('unread');
     }
   }
 

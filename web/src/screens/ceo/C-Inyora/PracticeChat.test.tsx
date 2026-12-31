@@ -18,7 +18,7 @@ describe('Practice chat with the sales bot (owner, 28 Dec 2026)', () => {
     await waitFor(() => expect(api.calls('POST /sales-bot/practice')).toHaveLength(2));
     expect(api.calls('POST /sales-bot/practice')[1].body).toEqual({
       turns: [{ from: 'person', text: 'need driver job' }, { from: 'us', text: 'Car or goods vehicle?' }, { from: 'person', text: 'Car' }],
-      state: { side: 'job_seeker', details: { work: 'driver' }, group: 'at_registration' },
+      state: { side: 'job_seeker', details: { work: 'driver' } },
     });
   });
 

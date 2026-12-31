@@ -27,6 +27,7 @@ import { profileLayoutEn } from './profileLayout';
 import { splitLinksEn } from './splitLinks';
 import { payLinksEn } from './payLinks';
 import { consentOnlyEn } from './consentOnly';
+import { consentShortEn } from './consentShort';
 import { handledByEn } from './handledBy';
 import { vacancyFormEn } from './vacancyForm';
 import { bizFormEn } from './bizForm';
@@ -865,6 +866,7 @@ export const en = {
   ...splitLinksEn,
   ...payLinksEn,
   ...consentOnlyEn,
+  ...consentShortEn,
   ...handledByEn,
   ...vacancyFormEn,
   ...bizFormEn,

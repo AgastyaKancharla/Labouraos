@@ -100,8 +100,10 @@ export class RegistrationController {
     const status = await this.journey.status(link.subjectId, answer.open, { paymentOnLink: linkTakesPayment(link.metadata), selfieIdRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined, paymentLink: isPaymentLink(link.metadata) });
     // Switch terms_two_part (on): the "Your payment" box of this link, once the page is open. Off: nothing is added.
     const yourPayment = answer.open ? await this.jobSeekers.yourPaymentField(registrationPaymentKindOf(link.metadata)) : {};
+    // 30 Dec 2026: the numbers of the short box on the consent step.
+    const inShort = answer.open ? await this.jobSeekers.inShortField(registrationPaymentKindOf(link.metadata), status) : {};
     // NO_CODE_PROOF: the page also learns the gate's state (open, send_hi, too_many_browsers) and any new pass.
-    return answer.used ? Object.assign({}, status, yourPayment, { pageGate: pageGateAnswerBody(answer) }) : Object.assign({}, status, yourPayment);
+    return answer.used ? Object.assign({}, status, yourPayment, inShort, { pageGate: pageGateAnswerBody(answer) }) : Object.assign({}, status, yourPayment, inShort);
   }
 
   /** He types the code sent to his own number (P00); the answer is where he stands. */
@@ -111,7 +113,8 @@ export class RegistrationController {
     const link = await this.requireRegistrationLink(token);
     await this.verifyCode(body, link.phone!, token);
     const status = await this.journey.status(link.subjectId, true, { paymentOnLink: linkTakesPayment(link.metadata), selfieIdRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined, paymentLink: isPaymentLink(link.metadata) });
-    return Object.assign({}, status, await this.jobSeekers.yourPaymentField(registrationPaymentKindOf(link.metadata)));
+    const kind = registrationPaymentKindOf(link.metadata);
+    return Object.assign({}, status, await this.jobSeekers.yourPaymentField(kind), await this.jobSeekers.inShortField(kind, status));
   }
 
   @Post(':token/selfie')
