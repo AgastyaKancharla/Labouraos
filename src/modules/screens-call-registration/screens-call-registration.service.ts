@@ -15,7 +15,9 @@ import { PricingService } from '../pricing/pricing.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { tradeNameKey } from '../trade/trade.service';
 import { JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
-import { phoneSearchTerm } from '../../common/phone/indian-mobile';
+import { parseIndianMobile, phoneLast4, phoneSearchTerm } from '../../common/phone/indian-mobile';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
+import { namesAlike, oneSlipAway } from './similar-number';
 import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { AuditService } from '../../common/audit/audit.service';
 import { readPublicLinkPhone } from '../../common/public-link-store.service';
@@ -530,6 +532,38 @@ export class ScreensCallRegistrationService {
         startDate: vacancy.startDate,
         status: vacancy.status,
       })),
+    };
+  }
+
+  /**
+   * Owner, 31 Dec 2026: is this number typed right? Two warnings, never a refusal: the number of the agent's own call this
+   * registration comes from is another one, or a saved person or a recent chat with the same name is one typing slip away.
+   */
+  async numberCheck(actor: ScreenActor, input: { mobile?: unknown; name?: unknown; callId?: unknown }) {
+    const mobile = parseIndianMobile(typeof input?.mobile === 'string' ? input.mobile : '');
+    if (!mobile) return { callLast4: null, similar: [] };
+    const name = typeof input.name === 'string' ? input.name.slice(0, 120) : '';
+    const call = typeof input.callId === 'string' && isUuid(input.callId)
+      ? await this.prisma.callRecord.findFirst({ where: { id: input.callId, staffId: actor.id, subjectId: null }, select: { customerPhoneHash: true, dialledPhoneLast4: true } })
+      : null;
+    const near = oneSlipAway(mobile).flatMap((n) => [`+91${n}`, n]);
+    const recent = new Date(this.clock.now().getTime() - 24 * 60 * 60 * 1000);
+    const [seekers, businesses, chats] = await Promise.all([
+      this.prisma.jobSeeker.findMany({ where: { phone: { in: near }, anonymisedAt: null }, select: { code: true, name: true, phone: true }, take: 20 }),
+      this.prisma.business.findMany({ where: { phone: { in: near }, anonymisedAt: null }, select: { code: true, name: true, ownerName: true, phone: true }, take: 20 }),
+      this.prisma.whatsAppConversation.findMany({ where: { phone: { in: near }, subjectId: null }, select: { profileName: true, phone: true, lastInboundAt: true }, take: 20 }),
+    ]);
+    return {
+      // Only a call that carries its number can be compared; the last 4 digits are what the agent's call list shows.
+      callLast4: call?.customerPhoneHash && call.customerPhoneHash !== phoneProofHash(mobile) ? call.dialledPhoneLast4 ?? '????' : null,
+      similar: [
+        ...seekers.filter((s) => namesAlike(name, s.name)).map((s) => ({ type: 'job_seeker' as const, code: s.code, name: s.name, last4: phoneLast4(s.phone) })),
+        ...businesses.filter((b) => namesAlike(name, b.name) || namesAlike(name, b.ownerName)).map((b) => ({ type: 'business' as const, code: b.code, name: b.name, last4: phoneLast4(b.phone) })),
+        // Someone who wrote in the last day may use a nickname on WhatsApp, so there the number alone is enough.
+        ...chats
+          .filter((c) => namesAlike(name, c.profileName) || (c.lastInboundAt !== null && c.lastInboundAt >= recent))
+          .map((c) => ({ type: 'chat' as const, code: null, name: c.profileName, last4: phoneLast4(c.phone) })),
+      ].slice(0, 3),
     };
   }
 

@@ -80,6 +80,7 @@ export function RegisterPanel({ conversationId, kind, onClose }: { conversationI
   const link = useConversationAction<{ code: string }>(conversationId, 'link');
   const [phase, setPhase] = useState<Phase>({ step: 'preparing' });
   const started = useRef(false);
+  const [chatMobile, setChatMobile] = useState<string | undefined>();
 
   useEffect(() => {
     if (started.current) return;
@@ -87,6 +88,7 @@ export function RegisterPanel({ conversationId, kind, onClose }: { conversationI
     prefill.mutate(conversationId, {
       onSuccess: (p) => {
         const mobile = digitsOfNumber(p.maskedPhone);
+        if (/^\d{10}$/.test(mobile)) setChatMobile(mobile);
         const values: Record<string, unknown> =
           kind === 'business'
             ? { contactName: p.name, boardName: p.businessName ?? '', heardFrom: p.heardFrom, mobile, prefillRef: p.prefillRef }
@@ -111,6 +113,7 @@ export function RegisterPanel({ conversationId, kind, onClose }: { conversationI
 
   const host = {
     embedded: true as const,
+    chatMobile,
     onSaved: (record: SavedRegistration) => {
       setPhase({ step: 'saved', record, linkError: null });
       linkRecord(record);

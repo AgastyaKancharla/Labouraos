@@ -1,4 +1,4 @@
-import { Controller, Get, NotFoundException, Param, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { pincodePlace } from '../../common/geo/pincode-place';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
@@ -60,6 +60,14 @@ export class ScreensCallRegistrationController {
   @RequireRoles(...REGISTERING_ROLES)
   record(@Param('code') code: string, @Req() req: Request & { user: JwtPayload }) {
     return this.service.record(code, { id: req.user.sub, role: req.user.role });
+  }
+
+  /** Owner, 31 Dec 2026: warns before a registration is saved with a number that looks typed wrong. Writes nothing. */
+  @Post('number-check')
+  @HttpCode(200)
+  @RequireRoles(...REGISTERING_ROLES)
+  numberCheck(@Body() body: { mobile?: unknown; name?: unknown; callId?: unknown }, @Req() req: Request & { user: JwtPayload }) {
+    return this.service.numberCheck({ id: req.user.sub, role: req.user.role }, body ?? {});
   }
 
   @Get('referral-partners')

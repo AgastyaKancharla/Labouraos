@@ -151,7 +151,7 @@ export class CallController {
   @Post('calls/:id/subject')
   @UseGuards(JwtAuthGuard, RbacGuard, CallAccessGuard)
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
-  linkSubject(@Param('id') id: string, @Body() body: { subjectType?: string; subjectId?: string }, @Req() req: AuthenticatedRequest) {
+  linkSubject(@Param('id') id: string, @Body() body: { subjectType?: string; subjectId?: string; otherNumber?: boolean }, @Req() req: AuthenticatedRequest) {
     return this.calls.linkSubject({ id: req.user.sub, role: req.user.role }, id, body ?? {});
   }
 
