@@ -21,7 +21,7 @@ import {
 } from './sales-bot-review.rules';
 import { InyoraPerson, QUIET_AFTER_MS } from './sales-bot-tile.rules';
 import { SalesBotTileService } from './sales-bot-tile.service';
-import { SALES_BOT_MESSAGE, SALES_BOT_REVIEWS_SWITCH } from './sales-bot.rules';
+import { SALES_BOT_LEARNING_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_REVIEWS_SWITCH } from './sales-bot.rules';
 
 const DAY = 24 * 60 * 60_000;
 const PER_RUN = 20;
@@ -79,7 +79,8 @@ export class SalesBotReviewService {
 
   /** Reviews what is due, then the CEO's morning bell. How many chats were reviewed. */
   async sweep(now: Date): Promise<number> {
-    if (!(await this.switches.isOn(SALES_BOT_REVIEWS_SWITCH))) return 0;
+    const [on, learning] = await Promise.all([this.switches.isOn(SALES_BOT_REVIEWS_SWITCH), this.switches.isOn(SALES_BOT_LEARNING_SWITCH)]);
+    if (!on && !learning) return 0;
     const reviewed = await this.reviewDue(now);
     await this.tellOwner(now);
     return reviewed;

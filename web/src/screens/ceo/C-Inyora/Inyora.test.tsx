@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
-import type { InyoraPersonRow, InyoraReport, PaymentCard, ReviewReport, ReviewRow } from './data';
+import type { InyoraPersonRow, InyoraReport, LessonsData, PaymentCard, ReviewReport, ReviewRow } from './data';
 import { waitingLeft } from './Overview';
 import InyoraScreen from './index';
 
@@ -295,7 +295,14 @@ describe('Inyora: what to improve', () => {
     mood: 'upset', summary: 'He feared a cheat and stopped.', suggestion: 'Offer the office visit.',
   };
   const on = { switches: [sw('sales_bot', 'on', ['off', 'test', 'on']), sw('sales_bot_reviews', 'on')] };
-  const routes = { 'GET /sales-bot/reviews/report': found(), 'GET /sales-bot/reviews': { count: 1, rows: [row] }, 'GET /runtime-switches': on };
+  const steps = (replied: number, link: number, page: number) => ({ replied, link, page, paid: 0 });
+  const learned = (over: Partial<LessonsData> = {}): LessonsData => ({
+    on: true, chatsRead: 12, learnsAfter: 60,
+    current: { version: 2, startedAt: '2026-12-31T06:00:00.000Z', chatsRead: 60, lessons: [{ id: '2-1', text: 'When they fear a cheat, first agree with them.', why: 'Many people were afraid.', since: 2 }], steps: steps(50, 20, 10), before: steps(200, 50, 20) },
+    history: [{ version: 1, startedAt: '2026-12-30T06:00:00.000Z', endedAt: '2026-12-31T06:00:00.000Z', endReason: 'worse', added: ['Ask for the area twice.'] }],
+    ...over,
+  });
+  const routes = { 'GET /sales-bot/lessons': learned(), 'GET /sales-bot/reviews/report': found(), 'GET /sales-bot/reviews': { count: 1, rows: [row] }, 'GET /runtime-switches': on };
 
   it('stands between People and Settings and says the main finding first, with how many chats were read', async () => {
     open(routes);
@@ -306,8 +313,25 @@ describe('Inyora: what to improve', () => {
     expect(main).toHaveTextContent('Her most common mistake: she asks what they had already told. It is in 9 chats.');
     expect(within(main).getByTestId('improve-reviewed')).toHaveTextContent('48 of 60 chats read');
     expect(main).not.toHaveTextContent('Only a few chats');
-    expect(screen.getByText('Nothing changes by itself. Tell Claude which ones to use.')).toBeInTheDocument();
+    expect(screen.getByText('She uses these when she writes her own lessons, while "learn by herself" is on.')).toBeInTheDocument();
     expect(screen.queryByText('Reading her chats is switched off')).toBeNull();
+  });
+
+  it('what she taught herself: each lesson with why, if it helped, what was taken back, and one lesson out after a second tap', async () => {
+    const api = open({ ...routes, 'POST /sales-bot/lessons/2-1/remove': learned() }, '/ceo/inyora?tab=improve');
+    const card = await screen.findByTestId('inyora-lessons');
+    for (const text of ['She uses 1 lesson now.', 'Next learning: 12 of 60 chats read.', 'Why: Many people were afraid.', '25% before, 40% now', '10% before, 20% now', 'Ask for the area twice.', 'She can never change prices']) expect(card).toHaveTextContent(text);
+    await userEvent.click(within(card).getByRole('button', { name: /^Take it out:/ }));
+    expect(api.calls('POST /sales-bot/lessons/2-1/remove')).toHaveLength(0);
+    await userEvent.click(within(card).getByRole('button', { name: 'Yes, take it out' }));
+    await waitFor(() => expect(api.calls('POST /sales-bot/lessons/2-1/remove')).toHaveLength(1));
+  });
+
+  it('learning is off, or too young: says so', async () => {
+    open({ ...routes, 'GET /sales-bot/lessons': learned({ on: false }) }, '/ceo/inyora?tab=improve');
+    expect(await screen.findByText(/^Turn this on, and she reads her own chats/)).toBeInTheDocument();
+    expect(screen.getByText('The lessons below are kept, but she does not use them while this is off.')).toBeInTheDocument();
+    expect(screen.queryByTestId('lessons-helped')).toBeNull();
   });
 
   it('a reason opens exactly those people, each with what was found and the chat, and back', async () => {

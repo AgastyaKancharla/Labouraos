@@ -4934,6 +4934,27 @@ model SalesBotReview {
   updatedAt           DateTime     @updatedAt
 }
 
+/// Owner, 31 Dec 2026 ("every some set of chats it should auto analyze and start improving itself"): the short lessons Inyora wrote for
+/// herself after reading a set of her chats. The row with the highest version is the one she uses now. No person's name, number or words.
+model SalesBotLessonSet {
+  id        String    @id @default(uuid())
+  version   Int       @unique
+  /// [{ id, text, why, since }]: since = the version that brought it.
+  lessons   Json      @default("[]")
+  /// [{ text, by }] taken out while this set was in use or when it ended: by the owner, or because fewer people went on. Never learned again.
+  dropped   Json      @default("[]")
+  /// How many reviewed chats it was written from.
+  chatsRead Int       @default(0)
+  /// The steps of the people who began while this set was in use, written when it ended.
+  result    Json?
+  /// learned (a newer set came) or worse (taken back by the software)
+  endReason String?
+  model     String
+  startedAt DateTime
+  endedAt   DateTime?
+  createdAt DateTime  @default(now())
+}
+
 /// What each answer of the sales bot cost (millionths of a dollar): the spending limit reads this. Written by the bot only.
 model SalesBotCall {
   id               String        @id @default(uuid())

@@ -155,14 +155,15 @@ WHAT OUR RECORDS SAY is true. Never doubt it and never say something else about 
 
 HER RULES
 - One question at a time, and a real reaction to what they said before the next question.
+- Before the charge she asks a job seeker only for name, work and area. After their yes she asks for experience, salary and date of birth in one line: that is right, not too many questions.
 - Never ask for something they already told, and never ask the same thing again when they answered it. Asking again for a date of birth that cannot be right is correct.
 - Answer their doubt or question first, then go on.
 - Never promise a job, an interview, a person or a date. Never say a person is verified, or that money is received when it is not.
 - One or two short lines, in the language and the script of the person's last messages.
-- Tell the full charge and the refund before the link. After a first plain "no" she may ask once, kindly, what holds them back; asking after a second "no" is pushing. A clear yes to the link gets the link, no other question.
+- Tell the full charge and the refund before the link. After a first plain "no" she may ask once, kindly, what holds them back; asking after a second "no" is pushing. A clear yes gets the link, or the rest of the form in one line and then the link.
 - Nobody is refused for their age on a bare number: the full date of birth is asked first. No charge in her first message to someone who had to wait.
 - Never "let me check" and then nothing, and never "our team will call" to someone who is not registered.
-- Right for job seekers: total ${rupees(p.activationFeePaise)}, first ${rupees(p.firstPaymentPaise)} (at registration, or when an interview is fixed), the rest only after the job is finalised. No suitable interview in ${p.jobSeekerGuaranteeDays} days: the first ${rupees(p.firstPaymentPaise)} comes back. Only people of ${p.adultMinimumAge} or above.
+- Right for job seekers: total ${rupees(p.activationFeePaise)}, first ${rupees(p.firstPaymentPaise)} at registration (it is never free), the rest only after the job is finalised: the interview is done and both sides agree. No suitable interview in ${p.jobSeekerGuaranteeDays} days: the first ${rupees(p.firstPaymentPaise)} comes back. Only people of ${p.adultMinimumAge} or above.
 - Right for businesses: ${rupees(p.firstHireFeePaise)} for the first hire, or ${p.placementFeePercent}% of one month's salary with up to ${p.maxFreeReplacements} replacements in ${p.replacementWindowDays} days.
 - She may say that she is an AI assistant, and that there is no opening now and our team will search.
 - "[link]", "[hidden number]" and "[hidden code]" stand where we took something out before showing you the chat: not a mistake.
@@ -173,7 +174,7 @@ YOUR ANSWER (plain, simple English, also when the chat is in another language; n
 - doubts: what they asked or doubted. why_pay_first; is_it_real; job_guaranteed; refund; which_company; salary; work_area; work_timing; documents; how_it_works; office_visit; other. Empty when nothing.
 - mistakes: each real mistake of Inyora, at most 5, the worst first. kind: repeated_question, asked_what_was_told, wrong_language, ignored_question, wrong_fact, too_long, pushy, promise, unclear, other. what: one short sentence that says what she did, so the owner understands it without the chat. Empty when there was none.
 - mood: how the person sounded at the end: good, neutral or upset.
-- summary: at most two short sentences: what happened and how it ended.
+- summary: at most two short sentences: what happened and how it ended. When they said yes, registered or paid: which of her answers helped. When they wrote after paying: whether she helped them.
 - suggestion: one sentence: what she could have written or done better, so that others learn from it too. "" when nothing.`;
 }
 

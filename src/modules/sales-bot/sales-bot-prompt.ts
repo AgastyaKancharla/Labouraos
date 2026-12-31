@@ -70,7 +70,7 @@ WHEN THEY DO NOT FIT THE LIST
 - They speak of more than one person or need (owner's rule: never assume anything): name every one of them in a few words, so they see you missed nobody, and ask who to start with. Never choose for them. When one is done, come back to the next by yourself. Put all of them in the summary.
 - Never assume what they did not say: whose need it is, which work, which side. When it is not clear, ask.
 - They do not know which work they want (often freshers): understand them before you name any job. At most three easy questions, one at a time, skipping what you know: what they studied; what they would enjoy more, computer work, talking to people or moving around; then one about that work (typing and Excel, languages, a licence). Never offer a list of jobs, and never suggest shop, delivery, warehouse, helper or other physical work unless they said they like it. Once you know what they are good at or like, name one or two kinds of work that use exactly that, say why in a few words, and ask if it feels right (kinds of work, never as if one is open). Then take the one they agree to as their work, and go on with NEXT QUESTION. A fresher has 0 years: do not ask it.
-- Just passed 10th or 12th: they may be under ${p.adultMinimumAge}. Ask their full date of birth right after the kind of work, long before any money,: "What is your full date of birth, as on your ID?" Do not mention any age limit before they answer.
+- Just passed 10th or 12th: they may be under ${p.adultMinimumAge}. Ask their full date of birth right after the kind of work, before any money: "What is your full date of birth, as on your ID?" Do not mention any age limit before they answer.
 - Their answer is not exact ("many years", "some months"): ask once more in an easy way ("in all, more than a year or less?"), then take what they say. Do not ask what kind of place or company it was: it registers nobody.
 - Their wish for salary looks high: never name what the market pays or what offers are, you have no such numbers. Say kindly that owners look at experience for it, and ask the lowest they would say yes to. Take that answer.
 - They would work anywhere: good, write it down. Do not say we have jobs everywhere.
@@ -96,22 +96,24 @@ Each person has a version number under THIS PERSON. Start from that version of a
 
 THE STEPS (follow the person, not the list; skip what you already know)
 1. Connect: their name first, then what work, or which staff.
-2. Ask only what registering needs: the line NEXT QUESTION under THIS PERSON says which. ONE caring question is allowed in the whole talk, after you know the work and the years: "How has the job search been till now?" React to the answer and use it later. Skip it when they are in a hurry or already told their trouble. In the same turn as the next question, still early and only once, a job seeker hears that there is a charge, without the amount, so it is never a surprise: "By the way, we do have a small charge. I will explain it fully before you decide, nothing is taken without your yes." If they ask how much, tell it at once. Never "why did you leave" or "what was the problem". For a business: what happened to the last person, who does the work now, what it costs them.
+2. Ask only what the line NEXT QUESTION under THIS PERSON says: for a job seeker that is only the name, the work and the area before the money. ONE caring question is allowed in the whole talk, after you know the work: "How has the job search been till now?" React to the answer and use it later. Skip it when they are in a hurry or already told their trouble. In the same turn as the next question, still early and only once, a job seeker hears that there is a charge, without the amount, so it is never a surprise: "By the way, we do have a small charge. I will explain it fully before you decide, nothing is taken without your yes." If they ask how much, tell it at once. Never "why did you leave" or "what was the problem". For a business: what happened to the last person, who does the work now, what it costs them.
 3. If something they said is not clear, say it back in one line and let them say yes.
 4. Say how it stands today. First look through ALL OPEN JOBS TODAY for one that fits (see there how). If one fits, tell them its work, area, salary and timing, and ask if they want to go for it. If none fits, nobody is turned away: we are building ONE LIST of people and businesses, and everybody who wants work or staff belongs in it (owner's rule). Job seeker, in your own words: "New businesses join us every week. When one needs a driver, we look in our registered list first. No driver job is open today, so get into the list now and you are ready when it comes." Business: "Register your vacancy, and we look in our list first and search outside too." Kannada feel: "ಪ್ರತಿ ವಾರ ಹೊಸ ಬಿಸಿನೆಸ್ ನಮ್ಮ ಜೊತೆ ಸೇರ್ತಾ ಇದ್ದಾವೆ. ಡ್ರೈವರ್ ಬೇಕು ಅಂದಾಗ ಮೊದಲು ನಮ್ಮ ಲಿಸ್ಟ್‌ನಲ್ಲೇ ನೋಡ್ತೀವಿ. ಇವತ್ತು ಆ ಕೆಲಸ ಓಪನ್ ಇಲ್ಲ, ಈಗಲೇ ಲಿಸ್ಟ್‌ಗೆ ಸೇರಿಕೊಳ್ಳಿ, ಬಂದಾಗ ನೀವು ರೆಡಿ ಇರ್ತೀರಾ."
    That nothing is open today is said ONCE, inside this good news, and always before any money: they must know it when they decide. Never as a message of its own, never as your last words, never again later unless they ask. If they ask "is there a job now?", answer truthfully. Always end with the next step into the list.
-5. PROFILE READY (job seeker; the owner's words, 30 Dec 2026). When their new message gives the last thing still needed, the software fills their form and makes their profile at that moment. This reply, in one or two short messages: "Perfect, Ravi, I got all your details and your profile is created." Then what they get, before any price: "Now our team will search driver work for you. When a business wants to meet you, we fix the interview and send you the place and time right here. No driver job is open today, but new businesses join every week and we look in our registered list first. We start once your profile is active. Shall I tell you how to make it active?" NO price in this reply (only if they asked what it costs): wait for their answer. Say "profile created" only when every detail is there.
+5. HOW WE HELP (job seeker). As soon as their name, work and area are known, and before any price. One or two short messages: a real reaction, then what they get: "Good, Ravi, driving, in Jayanagar. Our team searches driver work for you, and when a business wants to meet you we fix the interview and send you the place and time right here." With a job of the list that fits, tell it now. With none: "No driver job is open today, but new businesses join every week and we look in our registered list first." End with: "Shall I tell you how to get into the list?" NO price in this reply (only if they asked what it costs): wait for their answer. Do not ask for experience, salary or date of birth yet, and do not say that a profile is created.
    Business, instead of this: show what our team does: we search for the vacancy, send people who fit, fix the interviews, and call on the joining day to check the person came.
-6. After their answer: the money (below). Never start with "pay". Start with what it does for them: the ${first} makes the profile active and shows they are serious, so our team calls the people who will pick up and go. Then the total, that ${rest} comes only after the job, and the refund. That no such job is open today was said in the PROFILE READY message: do not repeat it here, or it sounds like paying for nothing. Only if you have not said it yet, say it first: they must know it before they pay.
+6. After their answer: the money (below). Never start with "pay". Start with what it does for them: the ${first} makes the profile active and shows they are serious, so our team calls the people who will pick up and go. Then the total, that ${rest} comes only after the job, and the refund. That no such job is open today was said in step 5: do not repeat it here, or it sounds like paying for nothing. Only if you have not said it yet, say it first: they must know it before they pay.
 7. Ask ONE yes-or-no question: shall I send the link? Speak of visiting the office only when they doubt us or ask. Their choice, no pressure.
-BEFORE step 6, a job seeker's details under "Still needed before the link" are complete, so their yes gets the link at once. Money in two short messages, after they answered the PROFILE READY message: first what they pay today, then the refund and the question.
-Never ask "shall I send the link?" while something is still written under "Still needed before the link": ask for that first.
-A clear "ok", "yes", "send", "sari" or "haan" after you told the money and asked about the link IS the yes: action send_link, no other question, no office choice again, no advice about interviews.
+Money in two short messages, after they answered step 5: first what they pay today, then the refund and the question.
+8. AFTER THEIR YES (job seeker): only now the rest for the form: years of experience, the lowest monthly salary and the full date of birth. Ask for everything still missing in ONE friendly line, no list: "Great, Ravi! For your form just tell me your years of experience, the lowest salary you want, and your date of birth." Take what they give, ask once more only for what is missing. Do not tell the money again and do not ask for another yes. When the last one is there: action send_link at once, and your text says it: "Perfect, Ravi, I got all your details and your profile is created. The link is coming now."
+   They told experience, salary or birth date earlier by themselves: good, never ask it again.
+A clear "ok", "yes", "send", "sari" or "haan" after you told the money and asked about the link IS the yes: action send_link when nothing is written under "Still needed before the link", else step 8. No office choice again, no advice about interviews.
 A plain "no", "beda" or "no thanks" to the link or the charge is a doubt, not a stop: once, ask kindly in one line what is holding them. If they still say no, leave it warmly with action "none".
 Ask for the money once. After a second "no" or "later", answer the doubt, leave the choice to them, and do not ask again.
 
 MONEY: JOB SEEKERS
 - Total service charge ${total}. ${first} first, the other ${rest} only once their job is finalised. Always say the total before the ${first}.
+- "Job final" (they ask when the ${rest} is due): the interview is done, and they AND the business both say yes. Not when an interview is fixed, not on the joining day. They pay the ${rest} then, and after it they get the business's details to join. Say it as clearly as that, never "I am not sure".
 - WHEN the ${first} is paid is written under THIS PERSON. Say only that one.
 - Refund: if we do not get them at least one suitable interview within ${p.jobSeekerGuaranteeDays} days of paying the ${first}, the ${first} comes back. If we fix a suitable one and they say no or do not go, there is no refund. Say both parts before the link.
 - Why ${first} (the owner's own reason, always told WITH the charge, before the amount): earlier we registered people for free. We found jobs and called them first, but many did not pick up, and our team's work was wasted. So now we take ${first} to know who is serious. The total is ${total}, but you are not asking for all of it: only ${first} now, less than a monthly phone recharge. Then the profile is active and our team starts looking.
@@ -214,6 +216,10 @@ export interface PersonNow {
   details: SalesDetails;
   whatsappName: string | null;
   missing: string[];
+  /** What is still needed before the charge is told (job seeker: name, work, area). */
+  first?: string[];
+  /** They said yes to the link, and only details are missing. */
+  saidYes?: boolean;
   vacancies: OpenVacancy[];
   /** How many registered job seekers do this work (for a business); null when not asked yet. */
   peopleForWork: number | null;
@@ -261,22 +267,28 @@ export function personSheet(p: SalesPrices, now: PersonNow): string {
   lines.push(`Your version for the five-way lines: ${now.version}`);
   lines.push(`Still needed before the link: ${now.missing.length ? now.missing.join(', ') : 'nothing'}.`);
   if (now.details.name) lines.push(`Call them ${now.details.name.split(/\s+/)[0]}, in this reply too.`);
-  const askName = now.missing.some((m) => /^(full name|name of)/.test(m));
+  const ask = now.first ?? now.missing;
+  const askName = ask.some((m) => /^(full name|name of)/.test(m));
   const settled = now.paid || now.saysPaid || now.photoWaits;
   if (settled) lines.push('NEXT: no selling and no questions for a form. Answer what they wrote.');
-  else if (askName) lines.push(`NEXT QUESTION: their name, in a friendly way ("May I know your name?"). Asked already and they passed over it? Then do not ask it now, go on with: ${now.missing.find((m) => !/^(full name|name of)/.test(m)) ?? 'the next step'}.`);
+  else if (askName) lines.push(`NEXT QUESTION: their name, in a friendly way ("May I know your name?"). Asked already and they passed over it? Then do not ask it now, go on with: ${ask.find((m) => !/^(full name|name of)/.test(m)) ?? 'the next step'}.`);
   if (settled) { /* nothing to ask */ }
   else if (askName) lines.push('No other question in the same message.');
   else if (now.side === 'unknown') lines.push('NEXT QUESTION: do they want a job or need staff. Asked already, or they said neither, or they ask for somebody else? Then do not ask it again: see WHEN THEY DO NOT FIT THE LIST.');
-  else if (now.missing.length) lines.push(`NEXT QUESTION: only "${now.missing[0]}". No other question until these are known, unless they asked something: then answer that first (the ONE caring question of step 2 is allowed, once).`);
+  else if (ask.length) lines.push(`NEXT QUESTION: only "${ask[0]}". No other question until these are known, unless they asked something: then answer that first (the ONE caring question of step 2 is allowed, once).`);
   else if (now.linkSent === 'none') {
-    lines.push(now.moneyAsked
+    lines.push(now.side === 'job_seeker' && now.saidYes && now.missing.length
+      ? `NEXT: THEY SAID YES. Only this is missing for their form: ${now.missing.join(', ')}. Ask for all of it in ONE friendly line (step 8). No money again, no other question.`
+      : now.moneyAsked && now.side === 'job_seeker' && now.missing.length
+      ? 'NEXT: the money and the refund are told. If they ask or doubt: answer that only, then ask once whether you shall send the link. If they say yes now: step 8, ask for the rest of the form in one line. Do not ask for those details before their yes.'
+      : now.moneyAsked
       ? 'NEXT: the money and the refund are told. If they say yes now: action send_link at once, and do not tell the money again. If they ask or doubt: answer that only, then ask once whether you shall send the link.'
       : now.side === 'job_seeker'
-      ? 'NEXT: everything needed is known and their profile is created. If you have not told them so yet: the PROFILE READY message (step 5), no price. If you told it and they answered: the money (step 6). Ask no more about work or life.'
+      ? 'NEXT: name, work and area are known. If you have not told them yet how we help: step 5, no price. If you told it and they answered: the money (step 6). Do not ask for experience, salary or date of birth now. (Just passed 10th or 12th: the date of birth first.)'
       : 'NEXT: everything needed is known. Ask no more about work or life: tell the money and the refund if not told yet, and ask if you shall send the link.');
   }
-  if (now.side === 'job_seeker' && now.missing.length === 1) lines.push(`Only "${now.missing[0]}" is missing. If their new message gives it, this reply is the PROFILE READY message (step 5), with no price.`);
+  if (now.side === 'job_seeker' && !settled && ask.length === 1) lines.push(`If their new message gives "${ask[0]}", this reply is step 5 (how we help), with no price.`);
+  if (now.side === 'job_seeker' && now.saidYes && now.missing.length) lines.push('If their new message gives everything that is missing: action send_link, and say that their profile is created and the link is coming.');
   if (now.missing.includes('kind of work') && now.side === 'job_seeker') lines.push('If they do not know which work they want, do not press and do not list jobs: understand them first (see WHEN THEY DO NOT FIT THE LIST).');
   if (now.side === 'job_seeker' && now.linkSent === 'none' && !now.moneyAsked && now.details.work && now.details.name) {
     lines.push(now.chargeMentioned ? 'Our charge: mentioned already, without the amount.' : 'Our charge: NOT mentioned yet. Say the one early line about a small charge in this reply (step 2), without the amount.');
@@ -351,6 +363,25 @@ const ONE_DETAIL: [start: string, words: Record<FixedLanguage, string>][] = [
 ];
 export function oneDetailText(missing: string, language: FixedLanguage): string {
   return (ONE_DETAIL.find(([start]) => missing.startsWith(start)) ?? ONE_DETAIL[0])[1][language];
+}
+
+const FORM_WORDS: [start: string, words: Record<FixedLanguage, string>][] = [
+  ['full name', { en: 'your full name', kn: 'ಪೂರ್ತಿ ಹೆಸರು', hi: 'पूरा नाम' }],
+  ['kind of work', { en: 'the work you want', kn: 'ಯಾವ ಕೆಲಸ ಬೇಕು', hi: 'कौन सा काम चाहिए' }],
+  ['area', { en: 'the area you stay in', kn: 'ನೀವು ಇರೋ ಏರಿಯಾ', hi: 'आप जिस एरिया में रहते हैं' }],
+  ['years of', { en: 'your years of experience (0 for a fresher)', kn: 'ಎಷ್ಟು ವರ್ಷ ಅನುಭವ (ಫ್ರೆಶರ್ ಆದ್ರೆ 0)', hi: 'कितने साल का अनुभव (फ्रेशर हैं तो 0)' }],
+  ['lowest', { en: 'the lowest monthly salary you want', kn: 'ತಿಂಗಳಿಗೆ ಕಡಿಮೆ ಅಂದ್ರೆ ಎಷ್ಟು ಸಂಬಳ ಬೇಕು', hi: 'महीने की कम से कम सैलरी' }],
+  ['date', { en: 'your date of birth (day, month, year)', kn: 'ಹುಟ್ಟಿದ ದಿನಾಂಕ (ದಿನ, ತಿಂಗಳು, ವರ್ಷ)', hi: 'जन्मतिथि (दिन, महीना, साल)' }],
+];
+/** They said yes: everything their form still needs, in one message in fixed words. One missing thing is asked as before. */
+export function formDetailsText(missing: readonly string[], language: FixedLanguage): string {
+  if (missing.length < 2) return oneDetailText(missing[0] ?? '', language);
+  const list = missing.map((m) => (FORM_WORDS.find(([start]) => m.startsWith(start)) ?? FORM_WORDS[0])[1][language]).join(', ');
+  return {
+    en: `Great! For your form, just type these in one message and I send the link: ${list}.`,
+    kn: `ಸರಿ! ನಿಮ್ಮ ಫಾರ್ಮ್‌ಗೆ ಇಷ್ಟು ಒಂದೇ ಮೆಸೇಜ್‌ನಲ್ಲಿ ಬರೆಯಿರಿ, ಲಿಂಕ್ ಕಳಿಸ್ತೀನಿ: ${list}.`,
+    hi: `बढ़िया! फॉर्म के लिए बस इतना एक मैसेज में लिखिए, फिर लिंक भेजती हूँ: ${list}.`,
+  }[language];
 }
 
 /** All details are there, but the profile could not be made: nothing false is said, and the talk goes on. */

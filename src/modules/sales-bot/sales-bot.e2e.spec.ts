@@ -443,28 +443,43 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect((await ours(phone)).at(-1)).toContain('Which area');
   });
 
-  it('the last detail: the profile is really made before she says so, and the price waits for their answer', async () => {
+  it('only name, work and area before the price; the form after the yes in one line; then the profile and the link at once (owner, 31 Dec 2026)', async () => {
+    const { dateOfBirth, yearsExperience, salaryRupees, ...first } = RAVI;
+    const { area, ...some } = first;
+    const phone = newPhone();
+    await says(phone, 'driver job, I am Ravi', line('Ravi, which area do you stay in?', { details: some }));
+    const how = line('Good, Ravi. Our team searches driver work for you. Shall I tell you how to get into the list?', { details: { area } });
+    await says(phone, 'Jayanagar', line('Pay ₹99 now, total ₹499. Shall I send the link?', { details: { area } }), how);
+    expect((await ours(phone)).at(-1)).toBe(how.messages[0]);
+    expect(asked[1].system.at(-1)!.text).toContain('this reply is step 5');
+    await says(phone, 'yes tell me', line(`${TERMS} Shall I send the link?`));
+    const sheet = asked.at(-1)!.system.at(-1)!.text;
+    expect(sheet).toContain('Do not ask for experience, salary or date of birth now');
+    await giveToAgent(phone);
+    // The yes: the model wants to send the link, the software asks for the form first.
+    const form = line('Great, Ravi! Tell me your years of experience, the lowest salary you want and your date of birth.');
+    await says(phone, 'ok send', line('Sending it now.', { action: 'send_link' }), form);
+    expect((await ours(phone)).at(-1)).toBe(form.messages[0]);
+    expect(asked.at(-2)!.system.at(-1)!.text).toContain('THEY SAID YES');
+    expect((await chatRow(phone)).subjectId).toBeNull();
+    await says(phone, '4 years, 18000', line('Thanks, Ravi. And your date of birth?', { details: { yearsExperience, salaryRupees } }));
+    expect((await chatRow(phone)).salesBotChat?.linkKind).toBeNull();
+    // The last one is there: even when the model forgets the link twice, it goes, and nobody asks for a second yes.
+    await says(phone, '15 Aug 1997', line('Thank you, Ravi.', { details: { dateOfBirth } }), line('Shall I send the link now?', { details: { dateOfBirth } }));
+    const row = await chatRow(phone);
+    expect(row.salesBotChat?.linkKind).toBe('payment');
+    const saved = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: row.subjectId! } });
+    expect([saved.name, saved.dateOfBirth?.toISOString().slice(0, 10), saved.paymentReceivedAt]).toEqual(['Ravi', dateOfBirth, null]);
+  });
+
+  it('a yes they took back does not send the link when the form is complete', async () => {
     const { dateOfBirth, ...rest } = RAVI;
     const phone = newPhone();
-    await says(phone, 'driver, 4 years, Jayanagar, 18000, I am Ravi', line('Ravi, your date of birth?', { details: rest }));
-    await giveToAgent(phone);
-    expect((await chatRow(phone)).subjectId).toBeNull();
-    const made = line('Perfect, Ravi, I got all your details and your profile is created. Shall I tell you how to make it active?', { details: RAVI });
-    await says(phone, '15 Aug 1997', line('Your profile is created. Pay ₹99 now, total ₹499.', { details: RAVI }), made);
-    expect(asked[2].system.at(-1)!.text).toContain('PROFILE READY');
-    expect((await ours(phone)).pop()).toBe(made.messages[0]);
-    const row = await chatRow(phone);
-    expect(row.subjectType).toBe('job_seeker');
-    const saved = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: row.subjectId! } });
-    expect([saved.name, saved.dateOfBirth?.toISOString().slice(0, 10)]).toEqual(['Ravi', dateOfBirth]);
-    expect(saved.paymentReceivedAt).toBeNull();
-    expect(asked[0].system.at(-1)!.text).not.toContain('Our charge:');
-    expect(asked[1].system.at(-1)!.text).toContain('Our charge: NOT mentioned yet');
-    await says(phone, 'yes tell me', line(TERMS));
-    await says(phone, 'ok send', line('Sending it now.', { action: 'send_link' }));
-    expect(asked.at(-1)!.system.at(-1)!.text).toContain('If they say yes now: action send_link at once');
-    expect((await chatRow(phone)).subjectId).toBe(saved.id);
-    expect((await chatRow(phone)).salesBotChat?.linkKind).toBe('payment');
+    await says(phone, 'driver job, charges?', line(TERMS, { details: rest }));
+    await says(phone, 'ok', line('Great, Ravi! Your date of birth?'));
+    await says(phone, 'No i cant pay', line('No problem, Ravi. What is holding you back?'));
+    await says(phone, '15 Aug 1997', line('Thank you, Ravi. Your details are kept.', { details: { dateOfBirth } }));
+    expect((await chatRow(phone)).salesBotChat?.linkKind).toBeNull();
   });
 
   it('the welcome after the bank confirmed the payment: once, with the ID and the wish, also when the team has the chat; never for an old payment', async () => {

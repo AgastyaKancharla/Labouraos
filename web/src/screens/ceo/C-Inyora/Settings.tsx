@@ -15,6 +15,7 @@ const GROUP_OF: Record<string, Group> = {
   sales_bot_cv: 'who',
   sales_bot_photos: 'money',
   sales_bot_reviews: 'learn',
+  sales_bot_learning: 'learn',
 };
 const GROUPS: readonly Group[] = ['main', 'who', 'money', 'learn', 'other'];
 

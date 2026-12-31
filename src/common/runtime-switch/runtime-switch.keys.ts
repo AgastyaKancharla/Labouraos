@@ -306,6 +306,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
+    key: 'sales_bot_learning',
+    label: 'Inyora: learn by herself',
+    description: 'Works only while the WhatsApp sales bot is on. On: every chat that ended or went quiet is read again by the AI company (Anthropic), without phone numbers and long numbers, also when the switch above is off. After every 60 chats read she writes herself a few short lessons on how to talk better, before the price, at the price and after the payment, and uses them at once. You see each lesson and why she wrote it in "What to improve", you get a bell, and you can take any lesson out. When clearly fewer people go on after new lessons, the software takes them back by itself. A lesson can never change a price, a rule, the refund or the link, and never promise a job. It never uses the last $5 of the money she needs to answer people. Off: she talks only by her script, without the lessons.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'sales_bot_people',
     label: 'Inyora: how many people in all',
     description: 'The bot takes no new person after this many. People it is already talking to go on. Raise it after reading its chats.',
