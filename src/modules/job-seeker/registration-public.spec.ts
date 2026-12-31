@@ -27,7 +27,7 @@ describe('Registration link endpoints for the public pages', () => {
     otherIds = { submitForJobSeeker: jest.fn().mockResolvedValue({ verificationId: 'v-1', method: 'pan', status: 'pending', idNumberLast4: '234F' }) };
     prisma = { jobSeeker: { findUnique: jest.fn().mockResolvedValue({ name: 'Ravi Kumar', phone: '+919876512345' }) } };
     controller = new RegistrationController(
-      publicLinks as never, otp as never, { yourPaymentField: async () => ({}) } as never, prisma as never, {} as never, journey as never, limiter as never, {} as never, otherIds as never,
+      publicLinks as never, otp as never, { yourPaymentField: async () => ({}), inShortField: async () => ({}) } as never, prisma as never, {} as never, journey as never, limiter as never, {} as never, otherIds as never,
     );
   });
 

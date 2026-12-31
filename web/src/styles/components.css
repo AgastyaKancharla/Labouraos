@@ -564,6 +564,10 @@ a.lb-sidebar__brand,
   background: #fff;
   color: var(--royal);
 }
+/* Three languages on the job seeker consent page (30 Dec 2026): narrower, so the header stays on one line. */
+.lb-lang--three .lb-lang__btn {
+  padding: 6px 9px;
+}
 .lb-lang__btn:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;

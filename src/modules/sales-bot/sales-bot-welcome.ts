@@ -62,7 +62,7 @@ export const WELCOME: Record<FixedLanguage, readonly Words[]> = {
     (n, c, w) => `Good news, ${n}: the bank confirmed your payment and your profile is active.\n\n${card.en(c, w)}\n\nFrom today our team is looking for you. The day we find a good match you will hear from us, so please pick up when we call. Something to correct? Write it here.`,
     (n, c, w) => `Welcome to Laboura, ${n}! We got your payment.\n\n${card.en(c, w)}\n\nThe search is with our team now. As soon as there is a job that suits you, we message or call you. Tell us here if you want to change something.`,
     (n, c, w) => `Payment received, ${n}, thank you. You are active in our list now.\n\n${card.en(c, w)}\n\nWe search for exactly this. Once we find the right place we come back to you quickly, so keep your phone near you. Is anything not correct? Just write to us.`,
-    (n, c, w) => `Thank you, ${n}, your payment is in and everything is set.\n\n${card.en(c, w)}\n\nOur team takes it from here and starts looking. You will get an update on this chat when a job fits what you want. Need to change a detail? Message us any time.`,
+    (n, c, w) => `Thank you, ${n}, your payment is in and everything is set.\n\n${card.en(c, w)}\n\nOur team starts looking now, and you can ask me anything here. You will get an update on this chat when a job fits what you want. Need to change a detail? Message us any time.`,
   ],
   kn: [
     (n, c, w) => `${n} ಅವರೇ, ನಿಮ್ಮ ಪೇಮೆಂಟ್ ಬಂದಿದೆ. ನಮ್ಮ ಮೇಲೆ ನಂಬಿಕೆ ಇಟ್ಟಿದ್ದಕ್ಕೆ ಥ್ಯಾಂಕ್ಸ್.\n\n${card.kn(c, w)}\n\nನಮ್ಮ ಟೀಮ್ ಈಗಲೇ ಹುಡುಕೋಕೆ ಶುರು ಮಾಡುತ್ತೆ. ಸರಿಹೋಗೋ ಕೆಲಸ ಸಿಕ್ಕ ತಕ್ಷಣ ಇಲ್ಲೇ ತಿಳಿಸ್ತೀವಿ. ಮೇಲಿನದ್ರಲ್ಲಿ ಏನಾದ್ರೂ ತಪ್ಪಿದ್ರೆ ಹೇಳಿ.`,

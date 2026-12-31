@@ -300,7 +300,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'sales_bot_photos',
     label: 'Inyora reads payment photos',
-    description: 'Works only while the WhatsApp sales bot is on. On: when a person whose payment is waiting sends a photo on WhatsApp, the photo is sent to the AI company (Anthropic) to be read: amount, UPI number, names, date. The photo then stands in "Payments to check" for you, and the person gets one message that we are checking with our bank. A photo never marks anyone paid: only money in the bank does. An ID card, a bank card or any other photo is sent to be looked at too, but nothing on it is kept. Off: no photo goes to the AI company, and a photo after a payment link goes to your team.',
+    description: 'Works only while the WhatsApp sales bot is on. On: when a person whose payment is waiting sends a photo on WhatsApp, the photo is sent to the AI company (Anthropic) to be read: amount, UPI number, names, date. The photo then stands in "Payments to check" for you, and the person gets one message that we are checking with our bank. A photo never marks anyone paid: only money in the bank does. When the photo is not a payment but a page where they are stuck, she hears in a few words what stands on it and helps them. An ID card, a bank card or any other photo is sent to be looked at too, but nothing on it is kept. Off: no photo goes to the AI company: she thanks them, asks what the photo is, and your team is told.',
     allowed: ['off', 'on'],
     default: 'off',
     changeableBy: ['ceo'],

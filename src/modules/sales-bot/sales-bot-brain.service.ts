@@ -25,6 +25,8 @@ export interface BrainRequest {
   /** Null for the owner's practice chat. */
   chatId: string | null;
   playbook: string;
+  /** Every open job: the same for everybody, so it is kept by the AI company like the playbook. Empty for a business. */
+  jobs: string;
   /** What is true for this one person now, and any note for this turn. */
   sheet: string;
   turns: ChatTurn[];
@@ -95,6 +97,7 @@ export class SalesBotBrainService {
       output_config: { effort: 'low', format: { type: 'json_schema', schema: REPLY_SCHEMA } },
       system: [
         { type: 'text', text: request.playbook, cache_control: { type: 'ephemeral' } },
+        ...(request.jobs ? [{ type: 'text', text: request.jobs, cache_control: { type: 'ephemeral' } }] : []),
         { type: 'text', text: `THIS PERSON\n${request.sheet}` },
       ],
       messages,

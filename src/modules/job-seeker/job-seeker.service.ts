@@ -25,7 +25,7 @@ import {
 } from '@nestjs/common';
 import { detectSelfieImageType } from '../../common/image-type';
 import { isStoreReviewPhone, storeReviewName } from '../../common/otp/store-review-login';
-import { LegalDocumentService } from '../legal/legal-document.service';
+import { JobSeekerShortNumbers, LegalDocumentService } from '../legal/legal-document.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { phoneProofHash } from '../../common/number-proof/number-proof.service';
@@ -729,6 +729,15 @@ export class JobSeekerService {
     if (!kind || !this.legalDocuments) return {};
     const rendered = await this.legalDocuments.render('job_seeker_terms', productLanguage(undefined), {}, undefined, { payment: kind });
     return rendered.box ? { yourPayment: rendered.box } : {};
+  }
+
+  /**
+   * 30 Dec 2026: the numbers of the short box at the top of the consent page, for this link's kind. Only while he is on the consent
+   * step. Display only: it is not part of the terms, their hash or what is recorded.
+   */
+  async inShortField(kind: RegistrationPaymentKind, status: object): Promise<{ inShort?: JobSeekerShortNumbers & { kind: RegistrationPaymentKind } }> {
+    if (!this.legalDocuments || (status as { currentStep?: unknown }).currentStep !== 'consent') return {};
+    return { inShort: { kind, ...(await this.legalDocuments.jobSeekerShortNumbers()) } };
   }
 
   /** He ticks to agree to the terms shown; the ₹499 payment request is then created (or the open one returned). */

@@ -65,7 +65,8 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     }
   };
   const newPhone = () => {
-    const p = `+9174${stamp}${String(phones.length + 10)}`;
+    const n = phones.length + 10;
+    const p = `+91${n < 100 ? 74 : 78}${stamp}${String(n % 100).padStart(2, '0')}`;
     phones.push(p);
     return p;
   };
@@ -199,7 +200,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     const phone = newPhone();
     await says(phone, 'driver job, send link fast', line('Sending it now.', { action: 'send_link', details: RAVI }), line(TERMS, { details: RAVI }));
     expect(asked).toHaveLength(2);
-    expect(asked[1].system[1].text).toContain('could not be sent');
+    expect(asked[1].system.at(-1)!.text).toContain('could not be sent');
     expect(await ours(phone)).toEqual([TERMS]);
     expect((await chatRow(phone)).subjectId).toBeNull();
   });
@@ -210,15 +211,20 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await says(phone, 'Will I surely get a job?', bad, bad);
     const said = await ours(phone);
     expect(said).toHaveLength(1);
-    expect(said[0]).toContain('Our team will take this from here');
+    expect(said[0]).toContain('I have told our team about this');
+    expect(said[0]).toContain('You can go on writing here');
     expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'unsure' });
+    // They write again and nobody of the team has: she answers (30 Dec 2026: somebody asked for the link three times).
+    await says(phone, 'Hello?', line('I am here. May I know your name?'));
+    expect((await ours(phone)).at(-1)).toContain('May I know your name');
+    expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', handoverReason: null });
   });
 
   it('group B registers free and hears that the ₹99 comes with an interview', async () => {
     await setSwitch('sales_bot_ask', 'at_interview');
     const phone = newPhone();
     await says(phone, 'driver job. charges?', line(TERMS.replace('You pay ₹99 now', 'You pay ₹99 when an interview is fixed'), { details: RAVI }));
-    expect(asked[0].system[1].text).toContain('NOT now. Registering is free today');
+    expect(asked[0].system.at(-1)!.text).toContain('NOT now. Registering is free today');
     await giveToAgent(phone);
     await says(phone, 'ok', line('Good, it is coming.', { action: 'send_link', details: RAVI }));
     expect((await chatRow(phone)).salesBotChat).toMatchObject({ askGroup: 'at_interview', linkKind: 'registration' });
@@ -287,7 +293,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     const pratap = newPhone();
     const ask = line('16 years is a lot of experience. What is your date of birth?', { details: { ...RAVI, dateOfBirth: '', yearsExperience: '16' } });
     await says(pratap, '16 + Sir.', line('We can register only people who are 18 or above.', { action: 'under_age', details: { age: '16' } }), ask);
-    expect(asked[1].system[1].text).toContain('Do not refuse them yet');
+    expect(asked[1].system.at(-1)!.text).toContain('Do not refuse them yet');
     expect(await ours(pratap)).toEqual([ask.messages[0]]);
     const money = newPhone();
     await says(money, '16', line(TERMS, { details: { ...RAVI, dateOfBirth: '', age: '16' } }), line('What is your date of birth, day, month and year?', { details: { age: '16' } }));
@@ -363,25 +369,84 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect(await ours(phone)).toHaveLength(3);
   });
 
-  it('a photo after the payment link goes to the team at once; one who gave consent and has not paid is answered again', async () => {
+  it('a photo after the payment link: before the permission page is done it is where they are stuck; after it the team looks, she thanks them and stays', async () => {
     const phone = newPhone();
     await says(phone, 'driver job, charges?', line(TERMS, { needsCare: true, details: RAVI }));
     await giveToAgent(phone);
     await says(phone, 'ok send', line('Coming now.', { action: 'send_link', details: RAVI }));
     const before = asked.length;
+    drafts.push(line('What do you see on the screen, Ravi?'));
     await receive(phone, '', 'image');
     clock.at = new Date(clock.at.getTime() + 10_000);
     await bot.runDue(clock.at);
-    expect(asked).toHaveLength(before);
+    // No permission yet, so it cannot be a payment: the AI is told that and helps (30 Dec 2026).
+    expect(asked).toHaveLength(before + 1);
+    expect(JSON.stringify(asked.at(-1)!.messages)).toContain('it is NOT a payment');
     const row = await chatRow(phone);
-    expect(row.salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'says_paid' });
-    expect(row.waitingSince).not.toBeNull();
+    expect((await ours(phone)).at(-1)).toContain('What do you see');
+    expect(row.salesBotChat).toMatchObject({ status: 'active', handoverReason: null });
 
     // The same person as if an agent had made the record and the consent was done, with no bot chat yet.
     await prisma.salesBotChat.delete({ where: { conversationId: row.id } });
     await prisma.jobSeeker.update({ where: { id: row.subjectId! }, data: { status: 'consented' } });
     await says(phone, 'when will I get the job?', line('We start looking as soon as you register.'));
     expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+  });
+
+  it('a clear yes always gets the link: the AI asks more, hands over or does not answer at all (30 Dec 2026)', async () => {
+    const more = line('Just one check, shall I put 4 years?', { details: RAVI });
+    const away = line('I have told our team.', { action: 'handover', handoverReason: 'unsure', details: RAVI });
+    for (const answers of [[more, more], [away, away], ['down' as const]]) {
+      const phone = newPhone();
+      await says(phone, 'driver job, charges?', line(`${TERMS} Shall I send the link?`, { needsCare: true, details: RAVI }));
+      await giveToAgent(phone);
+      await says(phone, 'Ok sir', ...answers);
+      const said = await ours(phone);
+      expect(said.at(-2)).toContain('I am sending the link now');
+      expect(said.at(-1)).toContain('[link]');
+      expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'active', linkKind: 'payment', linksSent: 1 });
+    }
+  });
+
+  it('"1.5lac" is a salary, and nobody hears "shall I send the link?" while a detail is missing', async () => {
+    const phone = newPhone();
+    const noSalary = { ...RAVI, salaryRupees: '' };
+    await says(phone, 'Hr job', line('Your profile is created! Shall I send the link?', { details: noSalary }), line('What is the lowest monthly salary you want?', { details: noSalary }));
+    expect((await ours(phone)).at(-1)).toContain('lowest monthly salary');
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('lowest salary they want');
+    await giveToAgent(phone);
+    await says(phone, '1.5lac', line('Perfect, Ravi, ₹1.5 lakh a month, your profile is created.', { details: noSalary }));
+    expect((await ours(phone)).at(-1)).toContain('1.5 lakh');
+    const row = await chatRow(phone);
+    expect(row.salesBotChat).toMatchObject({ status: 'active' });
+    expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: row.subjectId! } })).minSalary).toBe(15_000_000);
+  });
+
+  it('"Thanks", "bye" or a thumbs up closes nothing; no reminder goes after a clear no', async () => {
+    const stop = line('Okay, we will not message you again.', { action: 'stop' });
+    for (const word of ['Thanks', '👍']) {
+      const phone = newPhone();
+      await says(phone, 'driver job', line('May I know your name?'));
+      await says(phone, word, stop, stop);
+      expect((await ours(phone)).at(-1)).toContain('I am here in this chat');
+      expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
+    }
+    await setSwitch('sales_bot_follow_ups', 'on');
+    const phone = newPhone();
+    await says(phone, 'driver job, charges?', line(TERMS, { details: RAVI }));
+    await says(phone, 'No i cant pay', line('No problem, Ravi. Your details are kept.'));
+    const said = (await ours(phone)).length;
+    await bot.sweep(new Date(clock.at.getTime() + 3.2 * 3600_000));
+    expect(await ours(phone)).toHaveLength(said);
+    await setSwitch('sales_bot_follow_ups', 'off');
+  });
+
+  it('she never asks about a link that was not sent, and never writes about them as "they"', async () => {
+    const phone = newPhone();
+    await says(phone, 'driver job', line('Did the link open for you?'), line('What is your name?'));
+    expect((await ours(phone)).at(-1)).toBe('What is your name?');
+    await says(phone, 'Ravi', line('Ravi, they\'ve been quiet for a while.'), line('Which area do you stay in, Ravi?'));
+    expect((await ours(phone)).at(-1)).toContain('Which area');
   });
 
   it('the last detail: the profile is really made before she says so, and the price waits for their answer', async () => {
@@ -392,18 +457,18 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect((await chatRow(phone)).subjectId).toBeNull();
     const made = line('Perfect, Ravi, I got all your details and your profile is created. Shall I tell you how to make it active?', { details: RAVI });
     await says(phone, '15 Aug 1997', line('Your profile is created. Pay ₹99 now, total ₹499.', { details: RAVI }), made);
-    expect(asked[2].system[1].text).toContain('PROFILE READY');
+    expect(asked[2].system.at(-1)!.text).toContain('PROFILE READY');
     expect((await ours(phone)).pop()).toBe(made.messages[0]);
     const row = await chatRow(phone);
     expect(row.subjectType).toBe('job_seeker');
     const saved = await prisma.jobSeeker.findUniqueOrThrow({ where: { id: row.subjectId! } });
     expect([saved.name, saved.dateOfBirth?.toISOString().slice(0, 10)]).toEqual(['Ravi', dateOfBirth]);
     expect(saved.paymentReceivedAt).toBeNull();
-    expect(asked[0].system[1].text).not.toContain('Our charge:');
-    expect(asked[1].system[1].text).toContain('Our charge: NOT mentioned yet');
+    expect(asked[0].system.at(-1)!.text).not.toContain('Our charge:');
+    expect(asked[1].system.at(-1)!.text).toContain('Our charge: NOT mentioned yet');
     await says(phone, 'yes tell me', line(TERMS));
     await says(phone, 'ok send', line('Sending it now.', { action: 'send_link' }));
-    expect(asked.at(-1)!.system[1].text).toContain('If they say yes now: action send_link at once');
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('If they say yes now: action send_link at once');
     expect((await chatRow(phone)).subjectId).toBe(saved.id);
     expect((await chatRow(phone)).salesBotChat?.linkKind).toBe('payment');
   });
@@ -459,7 +524,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   it('pays at registration: a draft that says "free today" never goes out', async () => {
     const phone = newPhone();
     await says(phone, 'driver job, charges?', line('Registering is free for you today, nothing is paid now.', { details: RAVI }), line(TERMS, { details: RAVI }));
-    expect(asked[1].system[1].text).toContain('Registering is NOT free for this person');
+    expect(asked[1].system.at(-1)!.text).toContain('Registering is NOT free for this person');
     expect((await ours(phone)).join(' ')).not.toMatch(/free/i);
   });
 
@@ -485,11 +550,11 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   it('the name is asked first, and once known she is told to use it', async () => {
     const phone = newPhone();
     await says(phone, 'hi, good morning', line('Namaskara! May I know your name?', { side: 'unknown' }));
-    expect(asked[0].system[1].text).toContain('NEXT QUESTION: their name');
+    expect(asked[0].system.at(-1)!.text).toContain('NEXT QUESTION: their name');
     await says(phone, 'Ravi Kumar', line('Nice to meet you, Ravi. Job, or staff?', { side: 'unknown', details: { name: 'Ravi Kumar' } }));
     await says(phone, 'job', line('Which work, Ravi?'));
-    expect(asked[2].system[1].text).toContain('Call them Ravi, in this reply too.');
-    expect(asked[2].system[1].text).not.toContain('NEXT QUESTION: their name');
+    expect(asked[2].system.at(-1)!.text).toContain('Call them Ravi, in this reply too.');
+    expect(asked[2].system.at(-1)!.text).not.toContain('NEXT QUESTION: their name');
   });
 
   it('"not interested": she asks why once; the second time she lets them go', async () => {
@@ -497,7 +562,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     await says(phone, 'office work', line('Which area do you stay in?', { details: { work: 'office work' } }));
     const why = line('Okay, no problem. Is it the ₹99, the kind of job, or something else?');
     await says(phone, 'I am not interested', line('Okay.', { action: 'stop' }), why);
-    expect(asked[1].system[1].text).toContain('for the first time');
+    expect(asked[1].system.at(-1)!.text).toContain('for the first time');
     expect((await ours(phone)).pop()).toBe(why.messages[0]);
     expect((await chatRow(phone)).salesBotChat?.status).toBe('active');
     await says(phone, 'not interested');
@@ -509,7 +574,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     const good = line('Okay, office work. How many years have you done it?', { details: { work: 'office work' } });
     await says(phone, 'office work', line('Why did you leave the last job, and how are you searching now?', { details: { work: 'office work' } }), good);
     expect(await ours(phone)).toEqual(good.messages);
-    expect(asked[1].system[1].text).toContain('Ask only what the line NEXT QUESTION says');
+    expect(asked[1].system.at(-1)!.text).toContain('Ask only what the line NEXT QUESTION says');
     const other = newPhone();
     const two = line('What work do you want? Which area do you stay in?');
     await says(other, 'hi, job', two, 'down');
@@ -567,7 +632,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
       readings.push(CV);
       await sendsFile(phone, line('Got your CV, Asha. What is the lowest salary you want?', { details: {} }));
       expect(photosAsked).toHaveLength(1);
-      expect(asked.at(-1)!.system[1].text).toContain('THEIR CV');
+      expect(asked.at(-1)!.system.at(-1)!.text).toContain('THEIR CV');
       expect((await chatRow(phone)).salesBotChat?.details).toMatchObject({ name: 'Asha Rao', work: 'driver', yearsExperience: 3, area: 'Hebbal', dateOfBirth: '1998-04-11' });
       await says(phone, '18000', line('Good.', { details: { salaryRupees: '18000' } }));
       expect(photosAsked).toHaveLength(1);
@@ -628,7 +693,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     afterAll(() => Object.assign(provider, { downloadMedia: undefined }));
     beforeEach(() => setSwitch('sales_bot_photos', 'on'));
 
-    it('switched off: no photo is sent anywhere, and it goes to the team as before', async () => {
+    it('switched off: no photo is sent anywhere, the team is told, and she thanks them and stays in the chat', async () => {
       await setSwitch('sales_bot_photos', 'off');
       const { phone, seekerId, paymentId } = await owes();
       await sendsPhoto(phone, screen());
@@ -638,6 +703,35 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
       expect(photosAsked).toHaveLength(0);
       expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'says_paid' });
       expect(await prisma.paymentProof.count({ where: { subjectId: seekerId } })).toBe(0);
+      const first = (await ours(phone)).at(-1)!;
+      expect(first).toContain('Thank you, Ravi.');
+      expect(first).toContain('I am here for any question');
+
+      // 30 Dec 2026: "How much time will you take to confirm?" and three more, and nobody answered.
+      const waits = (await chatRow(phone)).waitingSince;
+      await says(phone, 'How much time will you take to confirm?', line('Ravi, our team checks it with the bank. I cannot say the exact time, your receipt comes right here.', { action: 'handover', handoverReason: 'says_paid' }));
+      expect(asked.at(-1)!.system.at(-1)!.text).toContain('THEY SAY THEY PAID');
+      expect((await ours(phone)).at(-1)).toContain('your receipt comes right here');
+      const after = await chatRow(phone);
+      expect(after.salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'says_paid' });
+      // It still stands as waiting for the team, since the first time.
+      expect(after.waitingSince).toEqual(waits);
+      // A link or money may not go out now; "ok" needs no answer.
+      await says(phone, 'and now?', line('Here is the link again.', { action: 'send_link', details: RAVI }), line('No need to pay again, Ravi. We are checking.'));
+      expect((await ours(phone)).at(-1)).toContain('No need to pay again');
+      const said = (await ours(phone)).length;
+      await says(phone, 'Okay');
+      expect((await ours(phone)).slice(said)).toEqual([]);
+
+      // The bank confirmed it: she still answers them, as our customer, and asks for nothing.
+      await prisma.jobSeeker.update({ where: { id: seekerId }, data: { status: 'active', paymentReceivedAt: clock.at } });
+      await says(phone, 'Please search for a night shift', line('Noted for our team, Ravi: night shift, 8 hours.', { summary: 'Wants a night shift' }));
+      expect(asked.at(-1)!.system.at(-1)!.text).toContain('THEY ARE OUR CUSTOMER');
+      expect((await ours(phone)).at(-1)).toContain('night shift');
+      expect((await chatRow(phone)).salesBotChat?.status).toBe('finished');
+      await says(phone, 'Is my interview on Monday?', line('No interview is fixed yet, Ravi. The place and time come right here.'));
+      expect((await ours(phone)).at(-1)).toContain('No interview is fixed yet');
+      expect((await chatRow(phone)).salesBotChat?.status).toBe('finished');
     });
 
     it('a payment photo: one thank-you, a card for the CEO, nobody is marked paid, and she goes on without asking for money', async () => {
@@ -666,8 +760,8 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
       // She knows it, and a link for the same money may not go out.
       const link = line('Sending again.', { action: 'send_link', details: RAVI });
       await says(phone, 'when is the interview?', link, line('We are checking your payment with our bank, then we start.', { details: RAVI }));
-      expect(asked.at(-1)!.system[1].text).toContain('They sent a photo of a payment');
-      expect(asked.at(-1)!.system[1].text).toContain('no link now');
+      expect(asked.at(-1)!.system.at(-1)!.text).toContain('They sent a photo of a payment');
+      expect(asked.at(-1)!.system.at(-1)!.text).toContain('no link now');
       expect((await ours(phone)).at(-1)).toContain('checking your payment');
 
       // The same screen again within the day: no second thank-you, no second card, and the sweep reads nothing twice.
@@ -680,12 +774,19 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
       expect(photosAsked).toHaveLength(looked);
     });
 
-    it('not a payment, a failed payment, or a photo that cannot be read: the team, and no thank-you', async () => {
-      for (const reading of [{ ...screen({ utr: '123412341234', payerName: 'ID CARD NAME' }), isPayment: false }, screen({ status: 'failed' }), 'down' as const]) {
+    it('not a payment or a failed one: she helps with what is on it; one that cannot be read goes to the team, and she stays', async () => {
+      for (const [reading, hears] of [
+        [{ ...screen({ utr: '123412341234', payerName: 'ID CARD NAME' }), isPayment: false, screenShows: 'terms page of Laboura, the agree button is grey' }, 'the agree button is grey'],
+        [screen({ status: 'failed' }), 'FAILED'],
+        ['down' as const, null],
+      ] as const) {
         const { phone, seekerId } = await owes();
+        if (hears) drafts.push(line('I see it, Ravi. Scroll to the very end, then the button works.'));
         await sendsPhoto(phone, reading);
         expect(photosAsked.length).toBeGreaterThan(0);
-        expect((await chatRow(phone)).salesBotChat).toMatchObject({ status: 'handed_over', handoverReason: 'says_paid' });
+        expect((await chatRow(phone)).salesBotChat).toMatchObject(hears ? { status: 'active', handoverReason: null } : { status: 'handed_over', handoverReason: 'says_paid' });
+        if (hears) expect(JSON.stringify(asked.at(-1)!.messages)).toContain(hears);
+        expect(JSON.stringify(asked)).not.toContain('ID CARD NAME');
         expect((await ours(phone)).some((m) => m.includes(THANKS))).toBe(false);
         const failed = typeof reading === 'object' && reading.isPayment;
         expect((await cardOf(seekerId)).open.map((c: { warnings: string[] }) => c.warnings)).toEqual(failed ? [['no_utr', 'not_success']] : []);
@@ -799,7 +900,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
       expect((await cardOf(wrong.seekerId)).decided).toEqual([expect.objectContaining({ status: 'needs_finance', inBank: true, warnings: ['amount_differs', 'no_utr'] })]);
       // The CEO saw the money: she still does not ask for it again.
       await says(wrong.phone, 'hello', line('We are checking it with our bank.'));
-      expect(asked.at(-1)!.system[1].text).toContain('They sent a photo of a payment');
+      expect(asked.at(-1)!.system.at(-1)!.text).toContain('They sent a photo of a payment');
 
       const [mine, theirs] = [await owes(), await owes()];
       const utr = newUtr();
@@ -851,6 +952,8 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
 
       readings.push(screen({ utr }));
       await receive(phone, '', 'image');
+      clock.at = new Date(clock.at.getTime() + 10_000);
+      drafts.push(line('Got it, Ravi. Our team looks once more.'));
       await bot.sweep(clock.at);
       expect((await cardOf(seekerId)).open).toHaveLength(1);
     });
@@ -883,12 +986,12 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
   it('a link that was sent and not finished: she is told to help with the link, not to go on with the questions', async () => {
     const phone = newPhone();
     await says(phone, 'driver job, charges?', line(TERMS, { needsCare: true, details: RAVI }));
-    expect(asked.at(-1)!.system[1].text).not.toContain('NOT FINISHED YET');
+    expect(asked.at(-1)!.system.at(-1)!.text).not.toContain('NOT FINISHED YET');
     await giveToAgent(phone);
     await says(phone, 'ok send', line('Coming now.', { action: 'send_link', details: RAVI }));
     await says(phone, 'where is the office?', line('In Jayanagar, near Sagar Hospital. Did the link open?'));
-    expect(asked.at(-1)!.system[1].text).toContain('THE LINK IS NOT FINISHED YET');
-    expect(asked.at(-1)!.system[1].text).toContain('scrolled to the very end');
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('THE LINK IS NOT FINISHED YET');
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('scrolled to the very end');
   });
 
   it('people who went quiet: nothing while both switches are off, one reminder with its own switch on', async () => {
@@ -911,7 +1014,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     drafts.push(line('Ravi, it is okay if you do not want it. What is holding you, the charge or trusting us?'));
     await bot.sweep(new Date(clock.at.getTime() + 3.2 * 3600_000));
     expect(await ours(doubter)).toHaveLength(2);
-    expect(asked.at(-1)!.system[1].text).toContain('went quiet after you told them the charge');
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('went quiet after you told them the charge');
     await setSwitch('sales_bot_follow_ups', 'off');
     await prisma.runtimeSwitch.deleteMany({ where: { key: 'auto_messages' } });
     (bot as unknown as { switches: { cache: Map<string, unknown> } }).switches.cache.clear();
@@ -966,8 +1069,10 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     const vacancy = await prisma.vacancy.create({ data: { code: `VC-SB${stamp}`, businessId: business.id, tradeSkill: `Juggler ${stamp}`, status: 'open', salaryMinPaise: 1_800_000, salaryMaxPaise: 2_000_000, salaryPeriod: 'monthly', locality: 'JP Nagar' } });
     const phone = newPhone();
     const work = `Juggler ${stamp}`;
-    await says(phone, 'juggler job', line('Okay.', { details: { work } }), line('There is one in JP Nagar, ₹18,000 to ₹20,000. Shall we go for this one?', { vacancyCode: vacancy.code, details: { work } }));
-    expect(asked[1].system[1].text).toContain('in JP Nagar, ₹18,000 to ₹20,000 a month');
+    await says(phone, 'juggler job', line('No juggler job is open today.', { details: { work } }), line('There is one in JP Nagar, ₹18,000 to ₹20,000. Shall we go for this one?', { vacancyCode: vacancy.code, details: { work } }));
+    // She knows every open job from the first message, and a draft that hides one is written again.
+    expect(asked[0].system[1].text).toContain('in JP Nagar, Bengaluru, ₹18,000 to ₹20,000 a month');
+    expect(asked[1].system.at(-1)!.text).toContain('Do not say that nothing is open');
     expect(JSON.stringify(asked)).not.toContain('Secret Travels');
     expect((await ours(phone))[0]).toContain('JP Nagar');
     await prisma.vacancy.delete({ where: { id: vacancy.id } });
@@ -1001,7 +1106,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     const phone = newPhone();
     await says(phone, 'need 2 stilt walkers', line('Okay. Which salary?', { side: 'business', details }));
     await says(phone, '15000', line('Two people do this work with us.', { side: 'business', details }));
-    expect(asked[asked.length - 1].system[1].text).toContain('People for this work: 2 registered with us');
+    expect(asked[asked.length - 1].system.at(-1)!.text).toContain('People for this work: 2 registered with us');
     await prisma.jobSeeker.deleteMany({ where: { id: { in: made.map((m) => m.id) } } });
   });
 
@@ -1155,7 +1260,7 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     clock.at = at;
     expect(await bot.answerWaiting(at)).toBe(1);
     expect((await ours(waits)).slice(already)).toEqual(['Sorry for the wait. Office work, okay. Which side do you stay?']);
-    expect(asked.at(-1)!.system[1].text).toContain('are still waiting');
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('are still waiting');
     expect(await bot.answerWaiting(at)).toBe(0);
     for (const p of [wrote, called, late]) expect((await chatRow(p)).salesBotChat).toBeNull();
     await prisma.callRecord.delete({ where: { id: call.id } });

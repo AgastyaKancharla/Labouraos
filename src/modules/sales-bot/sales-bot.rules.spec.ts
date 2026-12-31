@@ -128,10 +128,12 @@ describe('Sales bot rules (owner, 28 Dec 2026)', () => {
     for (const m of ['ok', 'Thank you.', 'ಸರಿ', 'stop', '']) expect(wantsUsAgain(m, 'stopped')).toBe(false);
     for (const m of ['Sir age ala ri, experience 16+', 'Company joining date 25 October 2018']) expect(wantsUsAgain(m, 'under_age')).toBe(true);
     expect(wantsUsAgain('ok sir', 'under_age')).toBe(false);
-    for (const status of ['handed_over', 'finished']) expect(wantsUsAgain('hello 18', status)).toBe(false);
+    // A staff member took it over: never hers again. (The team only heard of it, or they paid: sales-bot-stay.rules.spec.ts.)
+    expect(wantsUsAgain('hello 18', 'handed_over')).toBe(false);
     for (const m of ['ok send me the link', 'ಇಲ್ಲೇ ಮಾಡೋಣ', 'I will register here']) expect(wantsUsAgain(m, 'handed_over', 'asked_for_person')).toBe(true);
-    for (const m of ['when will you call', 'ok', 'hello']) expect(wantsUsAgain(m, 'handed_over', 'asked_for_person')).toBe(false);
-    expect(wantsUsAgain('the link did not take my money', 'handed_over', 'says_paid')).toBe(false);
+    for (const m of ['when will you call', 'hello']) expect(wantsUsAgain(m, 'handed_over', 'asked_for_person')).toBe(true);
+    expect(wantsUsAgain('ok', 'handed_over', 'asked_for_person')).toBe(false);
+    expect(wantsUsAgain('the link did not take my money', 'handed_over', 'says_paid')).toBe(true);
   });
 
   it('knows when the call back was already offered, in her languages', () => {

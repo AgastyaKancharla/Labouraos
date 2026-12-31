@@ -158,6 +158,34 @@ describe('the service reads the switch', () => {
     expect((await new LegalDocumentService(prisma as never, pricing as never).render('business_agreement', 'en')).hash).toBe(biz().hash);
   });
 
+  it('the numbers of the consent page short box are those of the terms on that page: Settings, and two parts only with the switch on (30 Dec 2026)', async () => {
+    const other = { ...POLICY, activationFeePaise: 64_900, firstPaymentPaise: 14_900, jobSeekerGuaranteeDays: 45, offerReplyHours: 36 };
+    const service = (on: boolean) => new LegalDocumentService(prisma as never, { current: jest.fn().mockResolvedValue(other) } as never, switches(on) as never);
+    const base = { feePaise: 64_900, guaranteeDays: 45, offerReplyHours: 36 };
+    expect(await service(true).jobSeekerShortNumbers()).toEqual({ ...base, firstPartPaise: 14_900, secondPartPaise: 50_000 });
+    expect(await service(false).jobSeekerShortNumbers()).toEqual({ ...base, firstPartPaise: null, secondPartPaise: null });
+    const doc = await service(true).publicDocument('job_seeker_terms', 'en');
+    expect(doc.summary[0]).toContain('<strong>₹149</strong> now and <strong>₹500</strong> only when your job is finalised');
+  });
+
+  it('the terms still say what the short box repeats (web/src/i18n/consentShort.ts): read the box again when one of these changes', () => {
+    const text = js({ twoPart: true }).html.replace(/<[^>]+>/g, '');
+    for (const words of [
+      'We match your profile to suitable vacancies, book interviews',
+      'If you go to the interview and the business does not select you, it is not your fault',
+      'which means the interview is done and both you and the business agree',
+      'Your 30 days start when both of these are done',
+      'you were not selected for a job through Laboura',
+      'saying no to a suitable offer',
+      'not replying to an offer within 24 hours',
+      'not going to an interview',
+      'You find a job on your own',
+      'Laboura may use my details to find jobs that suit me',
+      'Laboura may call me and send me WhatsApp, SMS and app messages',
+      'We never sell your data',
+    ]) expect(text).toContain(words);
+  });
+
   it('the public document (what the consent page shows and hashes) follows the switch', async () => {
     const on = new LegalDocumentService(prisma as never, pricing as never, switches(true) as never);
     const doc = await on.publicDocument('job_seeker_terms', 'en');

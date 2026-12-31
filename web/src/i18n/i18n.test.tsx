@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { en, type MessageKey } from './en';
+import { consentShortEn } from './consentShort';
+import { hi } from './hiConsentShort';
 import { kn } from './kn';
 import { I18nProvider, interpolate, LANGUAGES, translate, translateDisplay, useT } from './I18nProvider';
 
@@ -12,6 +14,8 @@ const SOURCES = import.meta.glob(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts
 
 /** Kannada words live only here (owner, 18 Dec 2026: the public link pages' "English | Kannada" switch). */
 const KANNADA_FILES = /^\.\/kn[A-Za-z]*\.ts$/;
+/** 30 Dec 2026: the only Hindi, for the short box on the job seeker consent page. */
+const HINDI_FILE = './hiConsentShort.ts';
 
 /** The public link pages and what they draw on: every word key they use must have Kannada. */
 const PUBLIC_SOURCES = Object.entries(SOURCES).filter(([file]) =>
@@ -36,9 +40,9 @@ describe('i18n — English, with Kannada on the public link pages', () => {
     for (const [key, value] of Object.entries(en)) expect(value.trim(), key).not.toBe('');
   });
 
-  it('no screen, portal or page carries Kannada or Hindi text outside the Kannada word files', () => {
+  it('no screen, portal or page carries Kannada or Hindi text outside the Kannada word files and the one Hindi file', () => {
     expect(Object.keys(SOURCES).length).toBeGreaterThan(100);
-    const offenders = Object.entries(SOURCES).filter(([file, text]) => !KANNADA_FILES.test(file) && INDIC.test(text)).map(([file]) => file);
+    const offenders = Object.entries(SOURCES).filter(([file, text]) => !KANNADA_FILES.test(file) && file !== HINDI_FILE && INDIC.test(text)).map(([file]) => file);
     expect(offenders).toEqual([]);
   });
 
@@ -61,6 +65,21 @@ describe('i18n — English, with Kannada on the public link pages', () => {
       expect(key in en, key).toBe(true);
       expect(placeholders(text), key).toEqual(placeholders(en[key as MessageKey]));
       expect(text.trim(), key).not.toBe('');
+    }
+  });
+
+  it('Hindi covers exactly the consent page short box, with every amount and number (30 Dec 2026)', () => {
+    expect(Object.keys(hi).sort()).toEqual(Object.keys(consentShortEn).sort());
+    for (const [key, text] of Object.entries(hi)) {
+      expect(placeholders(text), key).toEqual(placeholders(en[key as MessageKey]));
+      expect(kn[key as MessageKey], key).toBeTruthy();
+    }
+    expect(translateDisplay('hi', 'common.logout')).toBe('Log out');
+  });
+
+  it('the short box writes no amount or number of days itself: they all come from Settings', () => {
+    for (const words of [consentShortEn, hi, kn]) {
+      for (const [key, text] of Object.entries(words)) if (key.startsWith('pub.short.')) expect(text, key).not.toMatch(/[\d₹०-९೦-೯]/);
     }
   });
 

@@ -79,6 +79,16 @@ export function legalNumbersFrom(policy: PricingPolicy): LegalNumbers {
   };
 }
 
+/** What the consent page's short box says in numbers (see jobSeekerShortNumbers). Money in paise. */
+export interface JobSeekerShortNumbers {
+  feePaise: number;
+  /** null while the terms say "paid once" (switch terms_two_part off). */
+  firstPartPaise: number | null;
+  secondPartPaise: number | null;
+  guaranteeDays: number;
+  offerReplyHours: number;
+}
+
 /** prisma: PricingPolicy.companyLegalName @default. */
 const SETTINGS_DEFAULT_LEGAL_NAME = 'Laboura Private Limited';
 
@@ -154,6 +164,23 @@ export class LegalDocumentService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * The numbers in the consent page's short box (30 Dec 2026): the same Settings, the same switch and the same rounding as the
+   * terms on that page, so the box can never name another amount. The two parts are there only while the terms name them.
+   */
+  async jobSeekerShortNumbers(): Promise<JobSeekerShortNumbers> {
+    const [policy, twoPart] = await Promise.all([this.pricing.current(), this.twoPartOn()]);
+    const n = legalNumbersFrom(policy);
+    const first = n.firstPartPaise;
+    return {
+      feePaise: n.activationFeePaise,
+      firstPartPaise: twoPart && typeof first === 'number' ? first : null,
+      secondPartPaise: twoPart && typeof first === 'number' ? Math.max(0, n.activationFeePaise - first) : null,
+      guaranteeDays: n.jobSeekerGuaranteeDays,
+      offerReplyHours: n.offerReplyHours,
+    };
   }
 
   /** Switch app_interviews. A switch that cannot be read counts as off: the text stays as before. */
