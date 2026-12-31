@@ -213,9 +213,12 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     if (!(await this.brain.mayAnswer()) || !(await this.stillOurs(ended, conversation, now))) return null;
     const teams = ended.status === 'handed_over' && TEAM_TOO.includes(ended.handoverReason as HandoverReason) && !(ended.handoverReason === 'asked_for_person' && comesBackToRegister(words));
     // endedAt stays on a chat the team keeps: it goes back to them after the answer.
-    const opened = { status: 'active', failures: 0, ...(teams || ended.status === 'finished' ? {} : { endedAt: null, handoverReason: null }) };
-    const claimed = await this.prisma.salesBotChat.updateMany({ where: { id: ended.id, status: ended.status }, data: opened });
-    return claimed.count ? { ...ended, ...opened } : null;
+    const kept = teams || ended.status === 'finished';
+    const claimed = await this.prisma.salesBotChat.updateMany({
+      where: { id: ended.id, status: ended.status },
+      data: { status: 'active', failures: 0, endedAt: kept ? undefined : null, handoverReason: kept ? undefined : null },
+    });
+    return claimed.count ? this.prisma.salesBotChat.findUniqueOrThrow({ where: { id: ended.id } }) : null;
   }
 
   /** "Ok" or "thanks" in a chat that was hers: nothing to answer, and no automatic "our team is away, an agent will call you" either. */
