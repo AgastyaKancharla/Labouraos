@@ -10,7 +10,11 @@ import { businessRows, cooks, deskRoutes, foodCartDesk, NOW, person, workRows, f
 import { readPlace, writePlace } from './match-call';
 
 const at = (portal: 'call-agent' | 'ceo' | 'manager' | 'team-lead') => ({ portal, path: `/${portal}/matches`, now: NOW });
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  sessionStorage.clear();
+  // The desk opens on the side-by-side list (SideBySide.test.tsx); these tests are about the call lists.
+  writePlace({ tab: 'work' });
+});
 
 async function card() {
   return screen.findByRole('article', { name: 'NASEEMA' });

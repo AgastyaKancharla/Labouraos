@@ -1,5 +1,5 @@
 /** Test data for the desk and its outcome box, in the shapes of GET /matches/desk/*. */
-import type { BusinessDesk, BusinessRow, CallQuestions, CloseToRefund, DeskPerson, DeskSummary, PersonFit, WorkPeople, WorkRow, WorkVacancyInfo } from './types';
+import type { BusinessDesk, BusinessRow, CallQuestions, CloseToRefund, DeskPerson, DeskSummary, PersonFit, SideBySide, WorkPeople, WorkRow, WorkVacancyInfo } from './types';
 
 export const NOW = new Date('2026-12-28T06:30:00Z'); // 12:00 PM IST
 
@@ -56,7 +56,14 @@ const refund: CloseToRefund = { businesses: summary.closeToRefund.businesses.soo
 
 export const callQuestions: CallQuestions = { matchCall: true, subjectId: 'js79', fits, waiting: [] };
 
+/** Every open job and everyone who fits one. */
+export const sideBySide: SideBySide = {
+  jobs: [{ ...royal, trade: 'Cook', tradeKey: 'cook' }, { ...foodCart, trade: 'Cook', tradeKey: 'cook' }],
+  people: cooks.people,
+};
+
 export const deskRoutes = {
+  'GET /matches/desk/side-by-side': sideBySide,
   'GET /matches/desk/summary': summary,
   'GET /matches/desk/by-work': { rows: workRows },
   'GET /matches/desk/by-work/cook/people': cooks,

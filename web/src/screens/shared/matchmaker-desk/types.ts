@@ -170,6 +170,16 @@ export interface WorkPeople {
   people: DeskPerson[];
 }
 
+/** GET /matches/desk/side-by-side: every open job and everyone who fits at least one. */
+export interface SideJob extends WorkVacancyInfo {
+  trade: string;
+  tradeKey: string;
+}
+export interface SideBySide {
+  jobs: SideJob[];
+  people: DeskPerson[];
+}
+
 export interface BusinessRow {
   id: string;
   code: string;

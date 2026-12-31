@@ -199,29 +199,48 @@ export class MatchDeskService {
     return {
       tradeKey,
       trade: workLabel(board.tradeName(vacancies[0].tradeSkill), vacancies.map((v) => v.tradeSkill)),
-      vacancies: vacancies.map((v) => ({
-        id: v.id,
-        code: v.code,
-        trade: v.tradeSkill,
-        roleTitle: v.roleTitle,
-        workingHours: v.workingHours,
-        shiftStartTime: v.shiftStartTime,
-        shiftEndTime: v.shiftEndTime,
-        weeklyOff: v.weeklyOff, extras: v.extras,
-        business: { id: v.business.id, code: v.business.code, name: v.business.name },
-        area: v.locality ?? v.business.locality,
-        openings: Math.max(1, v.headcount) - v.taken,
-        salaryMinPaise: v.salaryMinPaise,
-        salaryMaxPaise: v.salaryMaxPaise,
-        salaryPeriod: v.salaryPeriod,
-        signed: signed.has(v.businessId),
-        paid499: Boolean(v.business.firstHirePaidAt),
-        planKey: normaliseFirstHirePlan(v.business.firstHirePlan),
-        confirmed: v.status === 'open',
-        fit: (board.byVacancy.get(v.id) ?? []).length,
-        fullMatches: (board.byVacancy.get(v.id) ?? []).filter((p) => p.fit.label === 'full').length,
-      })),
+      vacancies: vacancies.map((v) => this.jobRow(board, v, signed)),
       people: await this.boards.people(board, ids, tradeKey, actor.role === 'ceo'),
+    };
+  }
+
+  /** One open job as the desk lists it: what it is, what it pays, where, and how many of ours fit. */
+  private jobRow(board: Board, v: Board['vacancies'][number], signed: ReadonlySet<string>) {
+    const fits = board.byVacancy.get(v.id) ?? [];
+    return {
+      id: v.id,
+      code: v.code,
+      trade: v.tradeSkill,
+      roleTitle: v.roleTitle,
+      workingHours: v.workingHours,
+      shiftStartTime: v.shiftStartTime,
+      shiftEndTime: v.shiftEndTime,
+      weeklyOff: v.weeklyOff, extras: v.extras,
+      business: { id: v.business.id, code: v.business.code, name: v.business.name },
+      area: v.locality ?? v.business.locality,
+      openings: Math.max(1, v.headcount) - v.taken,
+      salaryMinPaise: v.salaryMinPaise,
+      salaryMaxPaise: v.salaryMaxPaise,
+      salaryPeriod: v.salaryPeriod,
+      signed: signed.has(v.businessId),
+      paid499: Boolean(v.business.firstHirePaidAt),
+      planKey: normaliseFirstHirePlan(v.business.firstHirePlan),
+      confirmed: v.status === 'open',
+      fit: fits.length,
+      fullMatches: fits.filter((p) => p.fit.label === 'full').length,
+    };
+  }
+
+  /**
+   * Owner, 31 Dec 2026 ("on left business, on right the job seekers which are matching"): every open job and everyone who fits
+   * at least one, in one answer, so the page can start from either side without opening another one.
+   */
+  async sideBySide(actor: JwtPayload) {
+    const board = await this.boards.board(actor);
+    const signed = await this.signed(board.vacancies.map((v) => v.businessId));
+    return {
+      jobs: board.vacancies.map((v) => ({ ...this.jobRow(board, v, signed), tradeKey: board.tradeKey(v.tradeSkill) })),
+      people: await this.boards.people(board, [...board.fits.keys()], undefined, actor.role === 'ceo'),
     };
   }
 

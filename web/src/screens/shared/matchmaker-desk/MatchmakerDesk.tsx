@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { TopBar } from '../../../components/TopBar';
 import { ErrorState } from '../../../components/ErrorState';
@@ -20,6 +20,7 @@ import { NO_FILTERS, wantedBands, type Filters } from './filters';
 import { InterviewsBox } from './InterviewsBox';
 import { readPlace, writePlace, type DeskPlace } from './match-call';
 import { useDeskRole } from './parts';
+import { SideBySide } from './SideBySide';
 import './desk.css';
 
 type Period = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
@@ -44,8 +45,9 @@ export function MatchmakerDesk() {
   const now = useNow();
   const portal = usePortal();
   const { callAgent, role, showPay } = useDeskRole();
+  const section = useRef<HTMLElement>(null);
   const [place] = useState<DeskPlace>(readPlace);
-  const [tab, setTab] = useState<NonNullable<DeskPlace['tab']>>(place.tab ?? 'work');
+  const [tab, setTab] = useState<NonNullable<DeskPlace['tab']>>(place.tab ?? 'side');
   const [tradeKey, setTradeKey] = useState<string | null>(place.tradeKey ?? null);
   const [businessId, setBusinessId] = useState<string | null>(place.businessId ?? null);
   const [ownerAll, setOwnerAll] = useState(place.ownerAll ?? false);
@@ -61,7 +63,7 @@ export function MatchmakerDesk() {
   const refund = useCloseToRefund();
   const needs = useNeedsActionCount();
   const selectedKey = tradeKey && work.data?.rows.some((r) => r.tradeKey === tradeKey) ? tradeKey : work.data?.rows[0]?.tradeKey ?? null;
-  const people = useWorkPeople(selectedKey);
+  const people = useWorkPeople(tab === 'work' || tab === 'owners' ? selectedKey : null);
   // Tab 2 filters only by a work that was picked; with none picked it shows every business.
   const ownerKey = !ownerAll && tradeKey && (!work.data || work.data.rows.some((r) => r.tradeKey === tradeKey)) ? tradeKey : null;
   const ownerTrade = work.data?.rows.find((r) => r.tradeKey === ownerKey)?.trade ?? null;
@@ -158,7 +160,44 @@ export function MatchmakerDesk() {
 
   return (
     <div className={`lb-page md${callAgent ? ' lb-ca' : ''}`} data-portal={portal.key}>
-      <TopBar title="Matches" subtitle="Call job seekers once per kind of work and offer every job that fits. Then call each owner once about all their vacancies." />
+      <TopBar title="Matches" subtitle="Pick a job on the left: the people who fit are on the right, best match first." />
+      <section ref={section} className="card md-section" aria-label="Calling">
+        <div className="md-tabs" role="tablist" aria-label="Calling">
+          <button type="button" role="tab" aria-selected={tab === 'side'} className={tab === 'side' ? 'on' : ''} onClick={() => go('side')}>Jobs and people, side by side</button>
+          <button type="button" role="tab" aria-selected={tab === 'work'} className={tab === 'work' ? 'on' : ''} onClick={() => go('work')}>1 · Call job seekers · by work</button>
+          <button type="button" role="tab" aria-selected={tab === 'owners'} className={tab === 'owners' ? 'on' : ''} onClick={() => go('owners')}>2 · Call owners · by business</button>
+          <button type="button" role="tab" aria-selected={tab === 'refund'} className={`md-red${tab === 'refund' ? ' on' : ''}`} onClick={() => go('refund')}>3 · Close to refund · {closeCount}</button>
+          <button type="button" role="tab" aria-selected={tab === 'needs'} className={tab === 'needs' ? 'on' : ''} onClick={() => go('needs')}>Paid, needs action{needs > 0 ? ` (${needs})` : ''}</button>
+        </div>
+        {tab !== 'side' && (
+          <div className="md-filters">
+            <FilterBox
+              groups={groups}
+              search={f.search}
+              onSearch={(v) => set('search', v)}
+              searchLabel="Search"
+              placeholder="Name, business, JS- / BZ- / VC- code, work, area, language…"
+              sort={tab === 'work' ? { value: f.sort, onChange: (v) => set('sort', v as Filters['sort']), options: [['best', 'Best match first'], ['nearest', 'Nearest first'], ['newest', 'Newest first']] } : undefined}
+              onClear={() => { setF((x) => ({ ...NO_FILTERS, mine: x.mine })); if (tab === 'owners') showAllOwners(true); }}
+            />
+            <span className="md-actions">
+              <button type="button" className={`md-chip${f.mine ? ' on' : ''}`} aria-pressed={f.mine} onClick={() => set('mine', !f.mine)}>Mine</button>
+            </span>
+          </div>
+        )}
+        {tab === 'side' && <SideBySide />}
+        {tab === 'work' && elsewhere.length > 0 && (
+          <p className="sub" data-testid="search-elsewhere">
+            Also found in: {elsewhere.map((w) => <button key={w.tradeKey} type="button" className="linkbtn" onClick={() => toWork(w.tradeKey)}>{w.trade}</button>)}
+          </p>
+        )}
+        {tab === 'work' && <ByWork filters={f} refundBusinessIds={refundBusinessIds} refundDays={refundDays} tradeKey={selectedKey} onTradeKey={setTradeKey} onSearch={(v) => set('search', v)} />}
+        {tab === 'owners' && <ByBusiness filters={f} refundBusinessIds={refundBusinessIds} businessId={businessId} onBusiness={setBusinessId} onWork={toWork} tradeKey={ownerKey} trade={ownerTrade} />}
+        {tab === 'refund' && <CloseToRefundTab filters={f} onBusiness={toBusiness} />}
+        {tab === 'needs' && <NeedsAction portalKey={portal.key} />}
+      </section>
+
+      {/* Owner, 31 Dec 2026: the lists come first; the counts are under them. */}
       <div className="card md-bar">
         <div className="md-actions" role="group" aria-label="Dates for tiles A and B">
           {PERIODS.map(([key, label]) => (
@@ -171,44 +210,11 @@ export function MatchmakerDesk() {
             </>
           )}
         </div>
-        <span className="md-actions">
-          <button type="button" className={`md-chip${f.mine ? ' on' : ''}`} aria-pressed={f.mine} onClick={() => set('mine', !f.mine)}>Mine</button>
-        </span>
       </div>
 
       {summary.error && <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />}
       {!summary.data && !summary.error && <SkeletonCard height={220} />}
-      {summary.data && <DeskTiles s={summary.data} onRefund={() => go('refund')} />}
-
-      <div className="card md-filters">
-        <FilterBox
-          groups={groups}
-          search={f.search}
-          onSearch={(v) => set('search', v)}
-          searchLabel="Search"
-          placeholder="Name, business, JS- / BZ- / VC- code, work, area, language…"
-          sort={tab === 'work' ? { value: f.sort, onChange: (v) => set('sort', v as Filters['sort']), options: [['best', 'Best match first'], ['nearest', 'Nearest first'], ['newest', 'Newest first']] } : undefined}
-          onClear={() => { setF((x) => ({ ...NO_FILTERS, mine: x.mine })); if (tab === 'owners') showAllOwners(true); }}
-        />
-      </div>
-
-      <section className="card md-section" aria-label="Calling">
-        <div className="md-tabs" role="tablist" aria-label="Calling">
-          <button type="button" role="tab" aria-selected={tab === 'work'} className={tab === 'work' ? 'on' : ''} onClick={() => go('work')}>1 · Call job seekers · by work</button>
-          <button type="button" role="tab" aria-selected={tab === 'owners'} className={tab === 'owners' ? 'on' : ''} onClick={() => go('owners')}>2 · Call owners · by business</button>
-          <button type="button" role="tab" aria-selected={tab === 'refund'} className={`md-red${tab === 'refund' ? ' on' : ''}`} onClick={() => go('refund')}>3 · Close to refund · {closeCount}</button>
-          <button type="button" role="tab" aria-selected={tab === 'needs'} className={tab === 'needs' ? 'on' : ''} onClick={() => go('needs')}>Paid, needs action{needs > 0 ? ` (${needs})` : ''}</button>
-        </div>
-        {tab === 'work' && elsewhere.length > 0 && (
-          <p className="sub" data-testid="search-elsewhere">
-            Also found in: {elsewhere.map((w) => <button key={w.tradeKey} type="button" className="linkbtn" onClick={() => toWork(w.tradeKey)}>{w.trade}</button>)}
-          </p>
-        )}
-        {tab === 'work' && <ByWork filters={f} refundBusinessIds={refundBusinessIds} refundDays={refundDays} tradeKey={selectedKey} onTradeKey={setTradeKey} onSearch={(v) => set('search', v)} />}
-        {tab === 'owners' && <ByBusiness filters={f} refundBusinessIds={refundBusinessIds} businessId={businessId} onBusiness={setBusinessId} onWork={toWork} tradeKey={ownerKey} trade={ownerTrade} />}
-        {tab === 'refund' && <CloseToRefundTab filters={f} onBusiness={toBusiness} />}
-        {tab === 'needs' && <NeedsAction portalKey={portal.key} />}
-      </section>
+      {summary.data && <DeskTiles s={summary.data} onRefund={() => { go('refund'); section.current?.scrollIntoView?.({ block: 'start' }); }} />}
 
       <InterviewsBox />
     </div>
