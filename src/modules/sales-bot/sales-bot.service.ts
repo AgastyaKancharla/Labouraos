@@ -35,7 +35,7 @@ import { SalesBotPhotosService } from './sales-bot-photos.service';
 import { SalesBotLessonsService } from './sales-bot-lessons.service';
 import { SalesBotReviewService } from './sales-bot-review.service';
 import { SALES_BOT_CV_SWITCH } from './sales-bot-cv.rules';
-import { BYE_TEXT, CALL_BACK_TEXT, DETAILS_READY_TEXT, LINK_COMING_TEXT, openJobsText, photoUnseenText, QUIET_AFTER_MONEY_NOTE, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, formDetailsText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
+import { BYE_TEXT, CALL_BACK_TEXT, DETAILS_READY_TEXT, LINK_COMING_TEXT, openJobsText, photoUnseenText, QUIET_AFTER_MONEY_NOTE, QUIET_EARLY_NOTE, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, formDetailsText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
   ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, correctedDetails, isTestPhone, isUnderAge, maxPeople, missingForLink, neededFirst, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysFreeToday, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain, comesBackToRegister,
@@ -83,6 +83,8 @@ const FOLLOW_UPS_AT_ONCE = 5;
 const FOLLOW_UPS_FOR_MS = 40_000;
 /** Where the details bot ended for good: too young, or a call was promised. The team's, never the sales bot's to open again. */
 const NOT_OURS_TO_OPEN = ['under_age', 'call_me'];
+
+const TALKS_OF_LINK = /\blinks?\b|ಲಿಂಕ್|लिंक/i;
 
 const REASON_WORDS: Record<HandoverReason, string> = {
   asked_for_person: 'wants to talk to a person',
@@ -137,6 +139,8 @@ interface ThinkInput {
   callBack?: CallBackSlot | null;
   /** What their CV said, read just now. */
   cv?: string | null;
+  /** When our agent last talked with them on the phone (the last day). */
+  phoneTalk?: Date | null;
 }
 type Thought =
   | { reply: SalesReply; details: SalesDetails; as: BotSide; underAge: boolean; termsTold: boolean; bigOrder: boolean; corrected: ReturnType<typeof correctedDetails> }
@@ -668,6 +672,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     const photoWaits = Boolean(subject) && (await this.photos.waitsForCheck(subject!.type, subject!.id));
     // Nothing to remind them of: it is our turn to check the money, or they said goodbye or a clear no.
     if (quietTurn && (photoWaits || leavesItThere(lastTheirs))) return false;
+    // Owner, 1 Jan 2027: "you were quiet for a while" went an hour after our agent had talked with her on the phone. Whoever talked with
+    // us after their last message was not quiet: the agent has it, and no reminder goes.
+    const phoneTalk = await this.talkedOnPhone(conversation, new Date(now.getTime() - STAFF_TALK_MS));
+    if (quietTurn && phoneTalk && conversation.lastInboundAt && phoneTalk > conversation.lastInboundAt) return false;
     // What they typed themselves always wins over their CV.
     const saved: SalesDetails = { ...(cv?.details ?? {}), ...(subject?.details ?? {}), ...readDetails(chat.details) };
     const side: BotSide = subject?.type ?? (cv && chat.side === 'unknown' ? 'job_seeker' : (chat.side as BotSide));
@@ -683,7 +691,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       chatId: chat.id, turns, newWords, saved, side, group, subject, prices, followUp, now, toldFree: oldFree && !newTerms,
       termsTold: oldFree ? newTerms : Boolean(chat.termsToldAt), linkKind: oldFree ? null : (chat.linkKind as LinkKind | null) ?? null, linksSent: oldFree ? 0 : chat.linksSent, photoWaits, needsCare: chat.needsCare,
       teamReason, notFound: teamReason === 'says_paid' && subject ? await this.photos.notFound(subject.type, subject.id) : false, callBooked: chat.callBackAt ? callBackWords(chat.callBackAt, now) : null,
-      whatsappName: conversation.profileName, adHeadline: conversation.adHeadline, whyNot, callBack, cv: cv?.words ?? null,
+      whatsappName: conversation.profileName, adHeadline: conversation.adHeadline, whyNot, callBack, cv: cv?.words ?? null, phoneTalk,
     });
     if (!thought.reply) {
       if (quietTurn) return false;
@@ -792,6 +800,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         saysPaid,
         notFound: input.notFound ?? false,
         teamHasIt: teamReason === 'asked_for_person' ? `they wait for a call back${input.callBooked ? ` ${input.callBooked}` : ''}` : teamReason === 'big_order' ? 'a big order, Agastya talks to them himself' : null,
+        phoneTalk: input.phoneTalk ? formatDateTime12IST(input.phoneTalk) : null,
         paid,
         agreementSigned: subject?.signed ?? false,
         officeOpen: isOfficeOpen(now),
@@ -863,7 +872,9 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     };
 
     const careful = !quietTurn && (input.needsCare || needsCarefulModel(newWords));
-    const note = followUp === 'first' && termsTold && linksSent === 0 ? QUIET_AFTER_MONEY_NOTE : followUp ? FOLLOW_UP_NOTES[followUp] : input.whyNot ? WHY_NOT_NOTE : undefined;
+    /** Nothing was said yet of a link or a charge: the reminder goes back to our own last question. */
+    const linkUnknown = quietTurn && linksSent === 0 && !termsTold && !TALKS_OF_LINK.test(turns.filter((t) => t.from === 'us').map((t) => t.text).join('\n'));
+    const note = followUp === 'first' && linkUnknown ? QUIET_EARLY_NOTE : followUp === 'first' && termsTold && linksSent === 0 ? QUIET_AFTER_MONEY_NOTE : followUp ? FOLLOW_UP_NOTES[followUp] : input.whyNot ? WHY_NOT_NOTE : undefined;
     let tried = await ask(saved, side, careful, note);
     let reply = tried.answer.reply;
     let details = saved;
@@ -886,12 +897,13 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     if (reply) {
       take(reply);
       const unsafe = problemOf(reply, details, as);
+      const strangeLink = () => (linkUnknown && reply && TALKS_OF_LINK.test(reply.messages.join('\n')) ? 'They never heard of any link from you. Do not speak of a link: go back to your own last question.' : null);
       // Tiring, but not wrong: written again once, and the second draft goes as it is.
       const justComplete = as === 'job_seeker' && !subject && !termsTold && neededFirst(as, saved).length > 0 && !neededFirst(as, details).length;
       const tooSoon = moneyTooSoon(reply.messages, justComplete, newWords, this.termsOf(prices)) ? 'You just got their name, work and area: send only step 5 (how we help), with no price. The money comes after their answer.' : null;
       const sameWork = as === 'business' ? undefined : allJobs.find((v) => details.work && v.trade === exactTrade(details.work, trades));
       const hides = sameWork && saysNothingOpen(reply.messages.join('\n')) ? `This is open today for exactly this work: ${sameWork.line}. Do not say that nothing is open: tell them this job.` : null;
-      const problem = unsafe ?? (quietTurn || reply.action !== 'none' ? null : tooSoon ?? hides ?? tiringQuestion(reply.messages, subject ? [] : neededFirst(as, details)));
+      const problem = unsafe ?? strangeLink() ?? (quietTurn || reply.action !== 'none' ? null : tooSoon ?? hides ?? tiringQuestion(reply.messages, subject ? [] : neededFirst(as, details)));
       if (problem) {
         const before = { reply, details, as };
         const again = await ask(details, as, true, `${note ? `${note}\n` : ''}Your last draft could not be sent: ${problem} Write it again.`);
@@ -915,6 +927,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         }
       }
     }
+    // A reminder of something they never heard is worse than none.
+    if (reply && linkUnknown && TALKS_OF_LINK.test(reply.messages.join('\n'))) return { reply: null, refused: false, why: 'failed' };
     // The AI company did not answer, and all they said was yes: the link needs no words of hers.
     if (!reply && yesNow(saved, side)) reply = theLink(side, details);
     if (!reply) return { reply: null, refused: false, why: tried.answer.reply ? 'failed' : tried.answer.why };
@@ -987,6 +1001,23 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   }
 
   /** The chat stays the bot's: switch on, no message from staff since it began, not blocked, Meta's 24 hours open. */
+  /** The last phone call that was picked up, theirs or ours, since then. */
+  private async talkedOnPhone(conversation: WhatsAppConversation, since: Date): Promise<Date | null> {
+    const call = await this.prisma.callRecord.findFirst({
+      where: {
+        answered: true, createdAt: { gte: since },
+        OR: [
+          { customerPhoneHash: phoneProofHash(conversation.phone) },
+          { relatedType: 'whatsapp_conversation', relatedId: conversation.id },
+          ...(conversation.subjectId ? [{ subjectId: conversation.subjectId }] : []),
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    return call?.createdAt ?? null;
+  }
+
   private async stillOurs(chat: SalesBotChat, conversation: WhatsAppConversation, now: Date): Promise<boolean> {
     const mode = await this.switches.value(SALES_BOT_SWITCH);
     if (mode !== 'on' && !(mode === 'test' && isTestPhone(conversation.phone))) return false;

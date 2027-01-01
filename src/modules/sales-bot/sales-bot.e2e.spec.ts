@@ -365,6 +365,45 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect(await ours(phone)).toHaveLength(3);
   });
 
+  it('owner, 1 Jan 2027: no reminder when our agent talked with them on the phone since, and she knows of the call when they write', async () => {
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    const phone = newPhone();
+    await says(phone, 'data entry job', line('There is a data entry job in Peenya. Do you want to go for it?'));
+    const row = await chatRow(phone);
+    const t0 = clock.at.getTime();
+    const call = await prisma.callRecord.create({ data: { code: `CL-PT${stamp}`, provider: 'mock', providerCallId: `pt-${stamp}`, providerStatus: 'completed', answered: true, direction: 'inbound', relatedType: 'whatsapp_conversation', relatedId: row.id, createdAt: new Date(t0 + 3600_000) } });
+    const before = asked.length;
+    for (const hours of [3.2, 21.5]) {
+      clock.at = new Date(t0 + hours * 3600_000);
+      await bot.sweep(clock.at);
+    }
+    expect(await ours(phone)).toHaveLength(1);
+    expect(asked).toHaveLength(before);
+    await says(phone, 'ok what next', line('Did our agent fix anything with you on the call?'));
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('OUR AGENT TALKED WITH THEM ON THE PHONE');
+    await prisma.callRecord.delete({ where: { id: call.id } });
+  });
+
+  it('owner, 1 Jan 2027: a reminder never speaks of a link the person has not heard of', async () => {
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    const [helped, wrong] = [newPhone(), newPhone()];
+    const offer = 'There is a data entry job in Peenya. Do you want to go for it?';
+    await says(helped, 'data entry job', line(offer));
+    const t0 = clock.at.getTime();
+    drafts.push(line('You were quiet. Anything left before we send the link?'), line('The Peenya data entry job, shall I keep it for you?'));
+    clock.at = new Date(t0 + 3.2 * 3600_000);
+    await bot.sweep(clock.at);
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('never heard of any link');
+    expect(await ours(helped)).toEqual([offer, 'The Peenya data entry job, shall I keep it for you?']);
+    // Twice wrong: nothing goes.
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    await says(wrong, 'data entry job', line(offer));
+    drafts.push(line('Did the link open?'), line('Is the link open now?'));
+    clock.at = new Date(clock.at.getTime() + 3.2 * 3600_000);
+    await bot.sweep(clock.at);
+    expect(await ours(wrong)).toEqual([offer]);
+  });
+
   it('a photo after the payment link: before the permission page is done it is where they are stuck; after it the team looks, she thanks them and stays', async () => {
     const phone = newPhone();
     await says(phone, 'driver job, charges?', line(TERMS, { needsCare: true, details: RAVI }));
