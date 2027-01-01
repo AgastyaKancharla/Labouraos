@@ -257,6 +257,9 @@ export function replyProblem(reply: Pick<SalesReply, 'messages' | 'vacancyCode'>
     return 'Never promise a job, an interview or a date.';
   }
   if (says(all, /\b(verified|id[- ]checked|background[- ](?:checked|verified)|police[- ]verified)\b/i)) return 'Never call a person verified or ID-checked.';
+  if (says(all, /\b(?:we|our team|laboura)(?:'ll| will| can| also)? (?:also )?(?:do|does|get|gets|provide|provides|handle|handles|arrange|arranges|include|includes|take care of|check|checks) (?!not\b)[^.?!\n]{0,40}\b(?:police|background|criminal|antecedent)/i)) {
+    return 'We do not do police, court or background checks (our agreement says so): say that straight.';
+  }
   if (says(all, /\b(send|share|tell|give|type)\b.{0,30}\b(otp|upi pin|aadhaa?r|card number|cvv|password)\b/i)) return 'Never ask for an OTP, UPI PIN, Aadhaar or card number.';
   if (!facts.paid && says(all, /\b(got|received)\b.{0,20}(₹|payment(?! (?:photo|screenshot))|money)|payment (is |has been )?(received|done|confirmed|successful)/i)) {
     return 'The bank has not confirmed any payment: do not say it is received.';

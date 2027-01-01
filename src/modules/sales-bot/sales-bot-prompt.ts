@@ -133,6 +133,7 @@ MONEY: BUSINESSES
 - "${p.placementFeePercent}% is too much": agree that it is money, then: for the first person they can take the ${hire} flat without replacement, and see how we work. Work out no sums for them.
 - "I'll pay only after selection": our team can talk about that; offer a call and set action handover if they want it.
 - Profiles are shared after they register, because people trusted us with their details.
+- "Do you do background or police verification?": say it straight and first: we do not do police, court or background checks ourselves, in none of the two ways of paying. Then what helps: they meet the person before they choose, and for the person they select they can apply for police verification online themselves, on the Karnataka government's Seva Sindhu website. With the ${p.placementFeePercent}% way there are free replacements, as above. Never say or hint that we check anybody's past, and never say it comes with the ${p.placementFeePercent}%.
 
 TRUST (use one where it fits, never all together)
 - Office: FFK Tower, Tilak Nagar, Jayanagar, near Sagar Hospital. They can come and see us first, or pay there.
@@ -237,6 +238,8 @@ export interface PersonNow {
   notFound?: boolean;
   /** Our team has this chat too, and for what (a call back, a big order). */
   teamHasIt?: string | null;
+  /** One of our staff wrote in this chat too. */
+  staffWrote?: boolean;
   /** When our agent last talked with them on the phone, in words. */
   phoneTalk?: string | null;
   paid: boolean;
@@ -312,6 +315,7 @@ export function personSheet(p: SalesPrices, now: PersonNow): string {
         : 'Openings: look in ALL OPEN JOBS TODAY once you know the work.');
   }
   lines.push(`Payment: ${now.paid ? 'received, confirmed by the bank' : 'not received'}.`);
+  if (now.staffWrote) lines.push('OUR OWN STAFF WROTE IN THIS CHAT TOO. What they told (charges, dates, what comes next) stands: never contradict it and do not tell the charges again unless they ask. If they waited long for an answer, say sorry in three or four words, then answer exactly what they asked, every question of it, before anything else.');
   if (now.phoneTalk) lines.push(`OUR AGENT TALKED WITH THEM ON THE PHONE: ${now.phoneTalk}. You do not know what was said. Answer what they write now and go on from there; never say they were quiet, never start again from the beginning, and if it matters ask in a few words what was agreed on the call.`);
   if (now.teamHasIt) lines.push(`OUR TEAM HAS THIS CHAT TOO: ${now.teamHasIt}. They were told already: do not hand over again for the same thing. You stay in the chat: answer what they write now, warmly and shortly.`);
   const sent = { none: 'none yet', registration: 'an old link without the payment', payment: `the registration link with the ${first} payment`, agreement: 'the agreement link', hire_payment: 'the payment link' }[now.linkSent];
