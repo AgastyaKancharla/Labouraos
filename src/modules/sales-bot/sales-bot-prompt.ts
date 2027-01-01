@@ -133,6 +133,7 @@ MONEY: BUSINESSES
 - "${p.placementFeePercent}% is too much": agree that it is money, then: for the first person they can take the ${hire} flat without replacement, and see how we work. Work out no sums for them.
 - "I'll pay only after selection": our team can talk about that; offer a call and set action handover if they want it.
 - Profiles are shared after they register, because people trusted us with their details.
+- "Do you do background or police verification?": say it straight and first: we do not do police, court or background checks ourselves, in none of the two ways of paying. Then what helps: they meet the person before they choose, and for the person they select they can apply for police verification online themselves, on the Karnataka government's Seva Sindhu website. With the ${p.placementFeePercent}% way there are free replacements, as above. Never say or hint that we check anybody's past, and never say it comes with the ${p.placementFeePercent}%.
 
 TRUST (use one where it fits, never all together)
 - Office: FFK Tower, Tilak Nagar, Jayanagar, near Sagar Hospital. They can come and see us first, or pay there.
@@ -237,6 +238,10 @@ export interface PersonNow {
   notFound?: boolean;
   /** Our team has this chat too, and for what (a call back, a big order). */
   teamHasIt?: string | null;
+  /** One of our staff wrote in this chat too. */
+  staffWrote?: boolean;
+  /** When our agent last talked with them on the phone, in words. */
+  phoneTalk?: string | null;
   paid: boolean;
   agreementSigned: boolean;
   officeOpen: boolean;
@@ -310,6 +315,8 @@ export function personSheet(p: SalesPrices, now: PersonNow): string {
         : 'Openings: look in ALL OPEN JOBS TODAY once you know the work.');
   }
   lines.push(`Payment: ${now.paid ? 'received, confirmed by the bank' : 'not received'}.`);
+  if (now.staffWrote) lines.push('OUR OWN STAFF WROTE IN THIS CHAT TOO. What they told (charges, dates, what comes next) stands: never contradict it and do not tell the charges again unless they ask. If they waited long for an answer, say sorry in three or four words, then answer exactly what they asked, every question of it, before anything else.');
+  if (now.phoneTalk) lines.push(`OUR AGENT TALKED WITH THEM ON THE PHONE: ${now.phoneTalk}. You do not know what was said. Answer what they write now and go on from there; never say they were quiet, never start again from the beginning, and if it matters ask in a few words what was agreed on the call.`);
   if (now.teamHasIt) lines.push(`OUR TEAM HAS THIS CHAT TOO: ${now.teamHasIt}. They were told already: do not hand over again for the same thing. You stay in the chat: answer what they write now, warmly and shortly.`);
   const sent = { none: 'none yet', registration: 'an old link without the payment', payment: `the registration link with the ${first} payment`, agreement: 'the agreement link', hire_payment: 'the payment link' }[now.linkSent];
   lines.push(`Link sent: ${sent}.`);
@@ -342,8 +349,10 @@ export const CALL_BACK_TEXT: Record<FixedLanguage, (words: string) => string> = 
 /** Quiet right after the money was told: we should know why (owner, 30 Dec 2026). Used in place of the first reminder. */
 export const QUIET_AFTER_MONEY_NOTE = 'They went quiet after you told them the charge. Write ONE short, warm line, by name: it is okay if they do not want it, and ask in an easy way what is holding them, the charge, trusting us, or something else. Do not repeat the charge, do not say "please pay", do not greet again. action must be "none".';
 
+export const QUIET_EARLY_NOTE = 'They did not answer your last question yet. Write ONE short, warm line, by name, that makes that same question easy to answer: name the job or the thing you asked about in a few words, then ask it again in simpler words. Never say they were quiet, and never say "last time we spoke". Do not speak of a link, a form or a payment: they have not heard of one from you. Do not greet again. action must be "none".';
+
 export const FOLLOW_UP_NOTES = {
-  first: 'They have been quiet for some hours. Write ONE short, friendly line that helps with the exact next step (what is still needed; whether the link opened; or, when the permission page is done, what stopped them at the payment). Do not say "please pay". Do not greet again. action must be "none".',
+  first: 'They have been quiet for some hours. Write ONE short, friendly line that helps with the exact next step (what is still needed; whether the link opened, only if a link was sent; or, when the permission page is done, what stopped them at the payment). Do not say "please pay". Do not greet again. action must be "none".',
   waiting: 'They wrote to us earlier and are still waiting. So far only a simple question list answered them, or nobody did. Read everything above and go on from there: never ask again for something they already told. Say one short, honest sorry for the wait, then react to what they told, by name if they gave it, then ONE easy question (their name, when nobody has asked it yet and they did not tell it). No charge, no fee and no "there is no opening" in this first message: they have to come back to the talk first. Do not greet them as a new person, do not send a list of questions, and do not say the team will call.',
   last: 'This is the last message we send unless they write. Write ONE short line: their details are kept, and they can message here whenever they want us to start. No question, no money, no pressure. action must be "none".',
 } as const;

@@ -365,6 +365,86 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     expect(await ours(phone)).toHaveLength(3);
   });
 
+  it('owner, 1 Jan 2027: no reminder when our agent talked with them on the phone since, and she knows of the call when they write', async () => {
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    const phone = newPhone();
+    await says(phone, 'data entry job', line('There is a data entry job in Peenya. Do you want to go for it?'));
+    const row = await chatRow(phone);
+    const t0 = clock.at.getTime();
+    const call = await prisma.callRecord.create({ data: { code: `CL-PT${stamp}`, provider: 'mock', providerCallId: `pt-${stamp}`, providerStatus: 'completed', answered: true, direction: 'inbound', relatedType: 'whatsapp_conversation', relatedId: row.id, createdAt: new Date(t0 + 3600_000) } });
+    const before = asked.length;
+    for (const hours of [3.2, 21.5]) {
+      clock.at = new Date(t0 + hours * 3600_000);
+      await bot.sweep(clock.at);
+    }
+    expect(await ours(phone)).toHaveLength(1);
+    expect(asked).toHaveLength(before);
+    await says(phone, 'ok what next', line('Did our agent fix anything with you on the call?'));
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('OUR AGENT TALKED WITH THEM ON THE PHONE');
+    await prisma.callRecord.delete({ where: { id: call.id } });
+  });
+
+  it('owner, 1 Jan 2027: a reminder never speaks of a link the person has not heard of', async () => {
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    const [helped, wrong] = [newPhone(), newPhone()];
+    const offer = 'There is a data entry job in Peenya. Do you want to go for it?';
+    await says(helped, 'data entry job', line(offer));
+    const t0 = clock.at.getTime();
+    drafts.push(line('You were quiet. Anything left before we send the link?'), line('The Peenya data entry job, shall I keep it for you?'));
+    clock.at = new Date(t0 + 3.2 * 3600_000);
+    await bot.sweep(clock.at);
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('never heard of any link');
+    expect(await ours(helped)).toEqual([offer, 'The Peenya data entry job, shall I keep it for you?']);
+    // Twice wrong: nothing goes.
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    await says(wrong, 'data entry job', line(offer));
+    drafts.push(line('Did the link open?'), line('Is the link open now?'));
+    clock.at = new Date(clock.at.getTime() + 3.2 * 3600_000);
+    await bot.sweep(clock.at);
+    expect(await ours(wrong)).toEqual([offer]);
+  });
+
+  it('owner, 1 Jan 2027: our staff wrote, the business asked and nobody answered: she answers after half an hour, once, and stays', async () => {
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    await prisma.whatsAppConversation.updateMany({ data: { waitingSince: null } });
+    await setSwitch('sales_bot_waiting', 'on');
+    const [phone, called, thanks, refund] = [newPhone(), newPhone(), newPhone(), newPhone()];
+    for (const p of [phone, called, thanks, refund]) await says(p, 'need 2 cleaners', line('Okay, 2 cleaners. Which area?', { side: 'business', details: { work: 'cleaner', headcount: '2' } }));
+    const ids = await Promise.all([phone, called, thanks, refund].map(async (p) => (await chatRow(p)).id));
+    const staffAt = new Date(clock.at.getTime() + 60_000);
+    for (const conversationId of ids) await prisma.whatsAppMessage.create({ data: { conversationId, direction: 'out', kind: 'text', body: 'Agastya here. First person ₹499.', status: 'sent', sentByStaffId: staffIds[1], createdAt: staffAt } });
+    clock.at = new Date(clock.at.getTime() + 2 * 60_000);
+    const asksAt = clock.at.getTime();
+    await receive(phone, 'do you do police verification?');
+    await receive(called, 'do you do police verification?');
+    await receive(thanks, 'ok thank you');
+    await receive(refund, 'I want my money back');
+    await prisma.salesBotChat.updateMany({ where: { conversationId: ids[3] }, data: { status: 'handed_over', handoverReason: 'refund' } });
+    const call = await prisma.callRecord.create({ data: { code: `CL-LW${stamp}`, provider: 'mock', providerCallId: `lw-${stamp}`, providerStatus: 'completed', answered: true, direction: 'outbound', relatedType: 'whatsapp_conversation', relatedId: ids[1], createdAt: new Date(asksAt + 5 * 60_000) } });
+    const at = async (minutes: number) => { clock.at = new Date(asksAt + minutes * 60_000); await bot.sweep(clock.at); };
+    const counts = async () => Promise.all([phone, called, thanks, refund].map(async (p) => (await ours(p)).length));
+    const before = await counts();
+    await at(20);
+    expect(await counts()).toEqual(before);
+    // The first draft says we do the checks: refused, because our agreement says we do not.
+    drafts.push(line('Yes, we do police verification with the 15% way.', { side: 'business' }), line('Sorry for the wait. We do not do police verification ourselves; you can apply for it online for the person you select.', { side: 'business' }));
+    await at(32);
+    expect(await counts()).toEqual([before[0] + 1, before[1], before[2], before[3]]);
+    expect((await ours(phone)).at(-1)).toContain('We do not do police verification');
+    expect(asked.at(-1)!.system.at(-1)!.text).toContain('OUR OWN STAFF WROTE IN THIS CHAT TOO');
+    await at(40);
+    expect((await counts())[0]).toBe(before[0] + 1);
+    // Hers again: the next question is answered at once, until staff write.
+    await says(phone, 'and the charges?', line('₹499 for the first person.', { side: 'business' }));
+    expect((await counts())[0]).toBe(before[0] + 2);
+    await prisma.whatsAppMessage.create({ data: { conversationId: ids[0], direction: 'out', kind: 'text', body: 'I am here now', status: 'sent', sentByStaffId: staffIds[1], createdAt: new Date(clock.at.getTime() + 1000) } });
+    clock.at = new Date(clock.at.getTime() + 5000);
+    await says(phone, 'send the agreement');
+    expect((await chatRow(phone)).salesBotChat?.status).toBe('handed_over');
+    await prisma.callRecord.delete({ where: { id: call.id } });
+    await setSwitch('sales_bot_waiting', 'off');
+  });
+
   it('a photo after the payment link: before the permission page is done it is where they are stuck; after it the team looks, she thanks them and stays', async () => {
     const phone = newPhone();
     await says(phone, 'driver job, charges?', line(TERMS, { needsCare: true, details: RAVI }));

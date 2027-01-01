@@ -275,8 +275,8 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     expect(within(card).getByText('Sri Sai Restaurant')).toBeInTheDocument();
     expect(within(card).getByText('3 cooks')).toBeInTheDocument();
     expect(within(card).getByText('Jayanagar')).toBeInTheDocument();
-    expect(within(card).queryByText('The bot is still asking its questions.')).not.toBeInTheDocument();
-    expect(screen.getByText(/Details bot/)).toBeInTheDocument();
+    expect(within(card).queryByText('They did not answer all its questions.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Old bot/)).toBeInTheDocument();
     await openActions();
     await userEvent.click(screen.getByRole('button', { name: 'Business' }));
     expect(await screen.findByText('Form: business · Meena Rao · Sri Sai Restaurant · 9876543210')).toBeInTheDocument();
@@ -303,7 +303,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     render('/call-agent/whatsapp?c=w1');
     const card = await screen.findByRole('region', { name: 'Details from the bot' });
     expect(within(card).getByText('A job')).toBeInTheDocument();
-    expect(within(card).getByText('The bot is still asking its questions.')).toBeInTheDocument();
+    expect(within(card).getByText('They did not answer all its questions.')).toBeInTheDocument();
   });
 
   it('partner leads: register fills "referred by" with the partner, then close with an outcome', async () => {
