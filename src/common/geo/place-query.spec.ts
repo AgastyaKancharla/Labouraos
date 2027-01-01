@@ -15,7 +15,7 @@ describe('what to ask the map for, from the words a person typed', () => {
     ['Udupi/Mangaluru', 'Udupi, Mangaluru, Karnataka'],
   ])('%s', (typed, asked) => expect(placeQuery(typed)).toBe(asked));
 
-  it.each(['Bangalore', 'Bengaluru city', 'North Bengaluru', 'Bengaluru, Karnataka', 'Anywhere in Bangalore', 'Anywhere, can relocate', 'Bangalore, any area', 'village', '', null])('%s is no place to pin', (typed) => {
+  it.each(['Bangalore', 'Bengaluru city', 'North Bengaluru', 'Bengaluru, Karnataka', 'Anywhere in Bangalore', 'Anywhere, can relocate', 'Bangalore, any area', 'Bangalore or Mysore', 'village', '', null])('%s is no place to pin', (typed) => {
     expect(placeQuery(typed)).toBeNull();
   });
 

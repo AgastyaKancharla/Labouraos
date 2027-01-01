@@ -13,6 +13,8 @@ export function placeQuery(locality: string | null | undefined): string | null {
   const text = (locality ?? '').replace(/\([^)]*\)?/g, ' ').split(';')[0];
   const parts = text.split(/,|\/|\bor\b|\band\b/i).map((p) => p.replace(/\s+/g, ' ').trim()).filter((p) => p && !WISH.test(p));
   const inCity = parts.some((p) => CITY.test(p));
+  // "Bangalore or Mysore": both are fine for him, so neither is his place.
+  if (inCity && /\bor\b/i.test(text)) return null;
   const places = parts.filter((p) => !CITY.test(p) && !NO_PLACE.test(p) && /[a-z]{2}/i.test(p));
   if (!places.length) return null;
   // Two names make one place clearer ("Agrahara, Mysore"); a longer list is places he would take, so the first one counts.
