@@ -22,13 +22,13 @@ describe('FA05c All visits', () => {
         const u = new URL(url);
         asked.push(u.search);
         if (u.searchParams.get('before') === 'c1') return { status: 200, body: { items: [row('v-3', 'Old Bakery', `${Number(todayKeyIst().slice(0, 4)) - 1}-03-01T06:00:00Z`)], nextBefore: null } };
-        if (u.searchParams.get('q') === 'tiff') return { status: 200, body: { items: [row('v-2', 'Lakshmi Tiffins', '2026-11-08T06:00:00Z')], nextBefore: null } };
+        if (u.searchParams.get('q') === 'tiff') return { status: 200, body: { items: [row('v-2', 'Lakshmi Tiffins', `${todayKeyIst().slice(0, 4)}-01-01T04:00:00Z`)], nextBefore: null } };
         return {
           status: 200,
           body: {
             items: [
-              row('v-1', 'Green Leaf Café', '2026-11-09T05:10:00Z', { status: 'onboarded', businessCode: 'BZ-00291', businessId: 'b-1' }),
-              row('v-2', 'Lakshmi Tiffins', '2026-11-08T06:00:00Z', { status: 'unfinished' }),
+              row('v-1', 'Green Leaf Café', `${todayKeyIst().slice(0, 4)}-01-01T05:10:00Z`, { status: 'onboarded', businessCode: 'BZ-00291', businessId: 'b-1' }),
+              row('v-2', 'Lakshmi Tiffins', `${todayKeyIst().slice(0, 4)}-01-01T04:00:00Z`, { status: 'unfinished' }),
             ],
             nextBefore: 'c1',
           },

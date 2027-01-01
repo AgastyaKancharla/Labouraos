@@ -408,12 +408,10 @@ describe('Matchmaker desk', () => {
 
   it.each([
     ['noPin', 'place'],
-    ['noTravel', 'limit'],
     ['noPay', null],
   ] as const)('both said yes: %s does not block the booking and is warned about', async (key, distanceUnknown) => {
     await seeker(key, 'active', who.agent.id);
     if (key === 'noPin') await prisma.jobSeeker.update({ where: { id: ids[key] }, data: { latitude: null, longitude: null } });
-    if (key === 'noTravel') await prisma.jobSeeker.update({ where: { id: ids[key] }, data: { travelDistanceKm: null, latitude: 13.0049 } });
     const payNotSet = key === 'noPay';
     if (payNotSet) await prisma.vacancy.update({ where: { id: ids.v2 }, data: { salaryMinPaise: null, salaryMaxPaise: null } });
     try {
@@ -433,6 +431,17 @@ describe('Matchmaker desk', () => {
     } finally {
       if (payNotSet) await prisma.vacancy.update({ where: { id: ids.v2 }, data: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 } });
     }
+  });
+
+  it('never asked how far he travels: counts as 20 km, so he matches and books without a warning (owner, 1 Jan 2027)', async () => {
+    await seeker('noTravel', 'active', who.agent.id);
+    await prisma.jobSeeker.update({ where: { id: ids.noTravel }, data: { travelDistanceKm: null, latitude: 13.0049 } });
+    await ownerYes('noTravel');
+    await seekerYes('noTravel');
+    const desk = (await get('tl', `/matches/desk/by-business/${ids.royal}`).expect(200)).body;
+    const waiting = desk.vacancies.find((v: { id: string }) => v.id === ids.v2).bothSaidYes.find((p: { jobSeeker: { id: string } }) => p.jobSeeker.id === ids.noTravel);
+    expect(waiting.gap).toBeNull();
+    await bookV2('noTravel').expect(201);
   });
 
   describe('manual link (owner, 28 Dec 2026)', () => {

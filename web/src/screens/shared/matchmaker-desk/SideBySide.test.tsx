@@ -81,7 +81,7 @@ describe('Matches side by side (owner, 31 Dec 2026)', () => {
     expect(row).toHaveTextContent('wants ₹17,000–₹18,000');
     // Someone whose place is not saved cannot be measured: last, and said so.
     expect(names(right())).toEqual(['NASEEMA', 'Asha']);
-    expect(right()).toHaveTextContent('Only within 20 km. 1 has no distance');
+    expect(right()).toHaveTextContent('Within 20 km, or further when they said they can travel more. 1 has no distance');
   });
 
   it('starts from the job seeker: the person on the left, every job that fits on the right', async () => {
@@ -128,6 +128,6 @@ describe('Matches side by side (owner, 31 Dec 2026)', () => {
     expect(document.querySelector('.md')!.textContent).not.toContain('₹');
     expect(screen.queryByRole('button', { name: '☎ Call' })).not.toBeInTheDocument();
     await userEvent.click(empty);
-    expect(right()).toHaveTextContent('Nobody of ours within 20 km fits this job yet. Tell the field team.');
+    expect(right()).toHaveTextContent('Nobody of ours near enough fits this job yet. Tell the field team.');
   });
 });

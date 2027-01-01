@@ -49,7 +49,7 @@ const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
  * Owner, 31 Dec 2026: jobs on the left, the people who fit on the right, everything done from here ("there is a lot of front and
  * back"). It can start from the job seeker instead: the person on the left, every job that fits on the right. Details open over
  * the page, so the place is never lost.
- * Owner, 1 Jan 2027: nobody further than 20 km (the server's rule, MAX_MATCH_KM); a name opens the whole page; Call and Chat are on
+ * Owner, 1 Jan 2027: 20 km, or further when the person said so (the server's rule, travel-distance.ts); a name opens the whole page; Call and Chat are on
  * the business card too; the person's details are on the row.
  */
 export function SideBySide() {
@@ -119,7 +119,7 @@ export function SideBySide() {
                   >
                     <span>{jobName(j)} · {people(j.openings)}</span>
                     <span className="sub">{[showPay ? vacancyPay(j) ?? 'pay not set' : null, j.area ?? 'area not set'].filter(Boolean).join(' · ')}</span>
-                    <span className="md-side__n">{j.fit === 0 ? 'Nobody within 20 km yet → tell the field team' : `${j.fit} ${j.fit === 1 ? 'fits' : 'fit'}${j.fullMatches ? ` · ${j.fullMatches} full ${j.fullMatches === 1 ? 'match' : 'matches'}` : ''}`}</span>
+                    <span className="md-side__n">{j.fit === 0 ? 'Nobody near enough yet → tell the field team' : `${j.fit} ${j.fit === 1 ? 'fits' : 'fit'}${j.fullMatches ? ` · ${j.fullMatches} full ${j.fullMatches === 1 ? 'match' : 'matches'}` : ''}`}</span>
                   </PickCard>
                 </div>
               ))}
@@ -167,8 +167,8 @@ export function SideBySide() {
               <button key={key} type="button" className={`md-chip${only.includes(key) ? ' on' : ''}`} aria-pressed={only.includes(key)} onClick={() => setOnly((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]))}>{label}</button>
             ))}
           </div>
-          {all.length > 0 && <p className="sub">Only within 20 km.{noPlace > 0 ? ` ${noPlace === 1 ? '1 has' : `${noPlace} have`} no distance (a place is not saved): ${noPlace === 1 ? 'it is' : 'they are'} at the end, ask where.` : ''}</p>}
-          {all.length === 0 && (job || !fromJobs) && <p className="sub">Nobody of ours within 20 km fits this job yet. Tell the field team.</p>}
+          {all.length > 0 && <p className="sub">Within 20 km, or further when they said they can travel more.{noPlace > 0 ? ` ${noPlace === 1 ? '1 has' : `${noPlace} have`} no distance (a place is not saved): ${noPlace === 1 ? 'it is' : 'they are'} at the end, ask where.` : ''}</p>}
+          {all.length === 0 && (job || !fromJobs) && <p className="sub">Nobody of ours near enough fits this job yet. Tell the field team.</p>}
           {all.length > 0 && shown.length === 0 && <p className="sub">Nobody left with these filters.</p>}
           {(more ? shown : shown.slice(0, FIRST_ROWS)).map((x) => (
             <PairRow

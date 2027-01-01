@@ -1,12 +1,12 @@
 import { TradeResolver } from '../trade/related-trades';
 import { PreviewSeeker, PreviewVacancy, assessFit } from '../matches/match-preview.rules';
-import { anywhereApplies, originsInMatchRange, travelOrigins, travelReach } from '../vacancy/travel-distance';
+import { DEFAULT_MATCH_KM, anywhereApplies, matchKm, originsInMatchRange, travelOrigins, travelReach } from '../vacancy/travel-distance';
 import { FitLabel } from './matchmaking.types';
 
 /**
  * How well a person fits a vacancy on the matchmaker desk (owner, 28 Dec 2026). Rules only: no score, no AI. Work, age,
  * gender, language, licence, shift and "this business already said no" keep a person out, as on the Matches tab. Distance and
- * pay only label the fit, so the agent can ask; but nobody further than 20 km is listed (owner, 1 Jan 2027, MAX_MATCH_KM). The distance is the ONE helper (travel-distance.ts).
+ * pay only label the fit, so the agent can ask; but nobody further than 20 km is listed unless he said he can travel more or will move (owner, 1 Jan 2027, travel-distance.ts). The distance is the ONE helper (travel-distance.ts).
  */
 export interface DeskFit {
   label: FitLabel;
@@ -46,20 +46,24 @@ export function fitLabel(input: { distanceKm: number | null; limitKm: number | n
 }
 
 export function deskFit(seeker: PreviewSeeker, vacancy: PreviewVacancy, policy: Policy, now: Date, resolver: TradeResolver): DeskFit | null {
-  // Distance and pay are lifted for the engine's other rules, then worked out here.
-  const assessed = assessFit({ ...seeker, travelDistanceKm: null, guaranteeFloorPaise: 0 }, vacancy, policy, now, resolver);
+  // His own limit and pay are lifted for the engine's other rules (the 20 km rule stays), then worked out here.
+  const travelKm = seeker.travelDistanceKm ?? DEFAULT_MATCH_KM;
+  const lifted = (seeker.preferredAreas ?? []).map((a) => ({ ...a, km: matchKm(a.km ?? travelKm) }));
+  const assessed = assessFit({ ...seeker, preferredAreas: lifted, travelDistanceKm: matchKm(travelKm), guaranteeFloorPaise: 0 }, vacancy, policy, now, resolver);
   if (!assessed || !('fit' in assessed)) return null;
   // Each place against its own km; "anywhere in the city" counts every job in his city as within.
   const anywhere = anywhereApplies(seeker, vacancy.city);
-  const reach = vacancy.latitude !== null && vacancy.longitude !== null
-    ? travelReach(originsInMatchRange(travelOrigins(seeker, seeker.preferredAreas), vacancy.latitude, vacancy.longitude).near, vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhere)
-    : null;
+  const places = travelOrigins(seeker, seeker.preferredAreas);
+  const pinned = vacancy.latitude !== null && vacancy.longitude !== null;
+  const range = originsInMatchRange(places, vacancy.latitude ?? 0, vacancy.longitude ?? 0, travelKm, anywhere);
+  // Too far for everybody but the person who will move: then the real distance is shown.
+  const reach = pinned ? travelReach(range.tooFar ? places : range.near, vacancy.latitude!, vacancy.longitude!, travelKm, anywhere) : null;
   const distanceKm = reach ? Math.round(reach.distanceKm * 10) / 10 : null;
   const days = policy.salaryDaysPerMonth;
   return {
     ...fitLabel({
       distanceKm,
-      limitKm: anywhere && distanceKm !== null ? Math.max(distanceKm, reach?.limitKm ?? 0) : reach?.limitKm ?? seeker.travelDistanceKm,
+      limitKm: anywhere && distanceKm !== null ? Math.max(distanceKm, reach?.limitKm ?? 0) : reach?.limitKm ?? travelKm,
       floorPaise: seeker.guaranteeFloorPaise ?? monthly(seeker.minSalary, seeker.salaryPeriod, days),
       topPaise: monthly(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, days),
     }),
@@ -79,7 +83,7 @@ export function bothYesGap(
 ) {
   const anywhere = anywhereApplies(seeker, vacancy.city);
   const reach = vacancy.latitude !== null && vacancy.longitude !== null
-    ? travelReach(travelOrigins(seeker, seeker.preferredAreas), vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhere)
+    ? travelReach(travelOrigins(seeker, seeker.preferredAreas), vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm ?? DEFAULT_MATCH_KM, anywhere)
     : null;
   const days = policy.salaryDaysPerMonth;
   const payNotSet = vacancy.salaryMinPaise === null;

@@ -416,8 +416,9 @@ describe('MatchingService', () => {
       { subjectId: id, purpose: 'profile_sharing', granted: true, grantedAt: now, withdrawnAt: null },
     ]);
     const result = await run();
-    expect(result.matches.map(({ jobSeekerId }) => jobSeekerId)).toEqual(['daily']);
-    expect(result.leftOut).toEqual({ no_location: 1, no_travel_distance: 1, consent_missing: 0 });
+    expect(result.matches.map(({ jobSeekerId }) => jobSeekerId).sort()).toEqual(['daily', 'no-radius']);
+    // Owner, 1 Jan 2027: never asked how far he travels = 20 km, so he is not left out.
+    expect(result.leftOut).toEqual({ no_location: 1, no_travel_distance: 0, consent_missing: 0 });
   });
 
   it('ranks day 27 above day 5 for otherwise identical seekers', async () => {

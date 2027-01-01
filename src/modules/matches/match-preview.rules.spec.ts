@@ -115,11 +115,11 @@ describe('match preview rules', () => {
     }
   });
 
-  it('work far away is never a match, also with stay and a person who will move (owner, 1 Jan 2027: 20 km at most)', () => {
+  it('work far away with stay is asked only of people who will move', () => {
     const udupi = vacancy({ latitude: 13.34, longitude: 74.74, extras: ['accommodation'] });
     expect(previewFit(seeker(), udupi, policy, NOW, trades)).toBeNull();
     // Blank ("not asked") is never read as yes.
     expect(previewFit(seeker({ willingToRelocate: null }), udupi, policy, NOW, trades)).toBeNull();
-    expect(previewFit(seeker({ willingToRelocate: true }), udupi, policy, NOW, trades)).toBeNull();
+    expect(previewFit(seeker({ willingToRelocate: true }), udupi, policy, NOW, trades)!.ask).toEqual(['Outstation with stay, will you move?']);
   });
 });
