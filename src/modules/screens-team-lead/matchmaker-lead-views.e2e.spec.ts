@@ -173,7 +173,10 @@ describe('Matchmaker lead views', () => {
   });
 
   it('Manager interviews page and CEO C-Interviews: resultSource and who recorded it on each row, counts and ages in the summary; Manager scope is his tree', async () => {
-    const mgr = await get('mgrA', '/manager/interviews').expect(200);
+    // The pages open on this month: with the dates, or the rows of 3 days ago are missing on the 1st (1 Jan 2027).
+    const day = (at: number) => new Date(at + 5.5 * HOUR).toISOString().slice(0, 10);
+    const dates = `?fromDate=${day(Date.now() - 20 * DAY)}&toDate=${day(Date.now())}`;
+    const mgr = await get('mgrA', `/manager/interviews${dates}`).expect(200);
     const rows = mgr.body.rows as Array<{ code: string; resultSource: string | null; resultRecordedBy: string | null; resultNote: string | null }>;
     const mine = rows.filter((r) => r.code.includes(`-LV-${tail}-`));
     expect(mine.map((r) => r.code).sort()).toEqual([`INT-LV-${tail}-NA`, `INT-LV-${tail}-SA`, `INT-LV-${tail}-WA`]);
@@ -183,7 +186,7 @@ describe('Matchmaker lead views', () => {
     expect(mgr.body.summary).toMatchObject({ resultsOlderThan24h: 1, oldestResultWaitingDays: 3, feesUnpaid: 1, feesUnpaidPast24h: 1, oldestFeeUnpaidDays: 3 });
     expect(moneyKeys(mgr.body.summary)).toEqual([]);
 
-    const ceo = await get('ceo', '/ceo/interviews').expect(200);
+    const ceo = await get('ceo', `/ceo/interviews${dates}`).expect(200);
     const all = (ceo.body.rows as Array<{ code: string; resultSource: string | null }>).filter((r) => r.code.includes(`-LV-${tail}-`));
     expect(all.map((r) => r.code).sort()).toEqual([`INT-LV-${tail}-NA`, `INT-LV-${tail}-NB`, `INT-LV-${tail}-SA`, `INT-LV-${tail}-WA`, `INT-LV-${tail}-WB`]);
     expect(ceo.body.summary.resultsOlderThan24h).toBeGreaterThanOrEqual(2);
