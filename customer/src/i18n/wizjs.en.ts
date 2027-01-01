@@ -20,7 +20,7 @@ export const wizjsEn = {
   'wizjs.qName': 'What is your name?',
   'wizjs.qLang': 'Which languages do you speak?',
   'wizjs.qLangSub': 'Pick all you can talk in. Businesses look for this.',
-  'wizjs.pickLang': 'Pick at least one language.',
+  'wizjs.pickLang': 'Please pick at least one language.',
   'wizjs.picked': '{n} picked',
   'wizjs.qWhere': 'Where do you live?',
   'wizjs.qWhereSub': 'We find jobs close to you.',

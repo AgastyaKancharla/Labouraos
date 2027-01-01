@@ -193,6 +193,23 @@ describe('the real API calls', () => {
     expect(calls[4].body).toEqual({ refundLossAcknowledged: true });
   });
 
+  it('a deletion request can be taken back while it is only asked for', async () => {
+    const { api, calls } = live({
+      'GET /me/deletion': { body: { guaranteeRunning: false, keptByLaw: ['payments'], openRequest: { id: 'del', status: 'requested', createdAt: 'x' } } },
+      'POST /me/deletion/cancel': { body: { id: 'del', status: 'cancelled' } },
+    });
+    expect(await api.deletionInfo()).toMatchObject({ openRequest: true, canTakeBack: true });
+    await api.cancelDeletion();
+    expect(calls[1]).toMatchObject({ method: 'POST', url: 'https://api.test/customer-api/v1/me/deletion/cancel' });
+    const started = live({ 'GET /me/deletion': { body: { openRequest: { id: 'del', status: 'in_progress' } } } });
+    expect(await started.api.deletionInfo()).toMatchObject({ openRequest: true, canTakeBack: false });
+  });
+
+  it('a business paused by the team is paused, also when it was approved before', () => {
+    expect(toBusinessHome({ kind: 'business', paused: true, verificationStatus: 'verified', tracker: { agreement: true, approved: true } }).tracker.approval).toBe('paused');
+    expect(toBusinessHome({ kind: 'business', paused: false, verificationStatus: 'verified', tracker: { agreement: true, approved: true } }).tracker.approval).toBe('approved');
+  });
+
   it('17 Nov: form options map the server\'s marketSalaryMin/MaxPaise onto the trade\'s usual pay (no more ₹NaN)', async () => {
     const { api } = live({
       'GET /me/form-options': { body: { languages: {}, areas: [], trades: [{ name: 'Cook', marketSalaryMinPaise: 1800000, marketSalaryMaxPaise: 3000000, minimumWageLevel: 'skilled', legalMinimumPaise: 2828547, legalMinimumPaiseByZone: { 1: 2828547 } }] } },

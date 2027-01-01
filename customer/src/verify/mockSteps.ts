@@ -1,6 +1,6 @@
 import { ApiError } from '@/api/errors';
 import type { MockPersist } from '@/api/mockPersist';
-import type { StepsApi } from './stepsApi';
+import { PAGE_PASS_REQUEST_ID, type StepsApi } from './stepsApi';
 import type { LegalDocument, OwnerPhotoState, PartnerOpen, RegistrationOpen } from './types';
 
 /** The pretend link token names the profile it is for (src/screens/Verify: `mock-link-<profileId>`). */
@@ -44,7 +44,8 @@ const interviewOf = (token: string) => (token.startsWith('mock-iv-') ? token.sli
 export { mockLinkToken };
 const profileOf = (token: string) => (token.startsWith('mock-link-') ? token.slice('mock-link-'.length) : null);
 
-export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
+/** `withoutCode`: as the live server answers with its page gate open: the link's steps need no code. */
+export function mockStepsApi(delayMs = 300, persist?: MockPersist, { withoutCode = false }: { withoutCode?: boolean } = {}): StepsApi {
   const report = (token: string, event: MockProgress) => {
     const profileId = profileOf(token);
     if (profileId) progressListener?.(profileId, event);
@@ -59,7 +60,8 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
       reject(e);
     }
   }, delayMs)));
-  const verified = new Set<string>();
+  const verified = new Set<string>(withoutCode ? [PAGE_PASS_REQUEST_ID] : []);
+  const gate = withoutCode ? { pageGate: { state: 'open' as const } } : {};
   const reg: RegistrationOpen = {
     otpRequired: false,
     maskedPhone: '+91 ••••• •4321',
@@ -130,7 +132,21 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
             { purpose: 'agreement_terms', required: true, title: 'Terms', description: 'I agree to the terms.' },
             { purpose: 'promotions', required: false, title: 'Offers', description: 'Send me offers (optional).' },
           ]
-        : [],
+        : key === 'business_agreement'
+          ? [
+              { purpose: 'agreement_terms', required: true, title: 'I agree to the Business Hiring Agreement', description: 'I had the chance to read all of it, with the two ways to pay, the replacement rules and the no-bypass rule.' },
+              { purpose: 'agreement_authority', required: true, title: 'I am the owner', description: 'I own this business, or I have the right to agree for it.' },
+              { purpose: 'call_recording', required: true, title: 'Record my calls', description: 'Laboura may record my calls with Laboura, and the calls it connects with workers, to check quality and settle complaints.' },
+            ]
+          : [],
+    ...(key === 'business_agreement'
+      ? {
+          signupPermissions: [
+            { purpose: 'business_matching', required: true, title: 'Use my details', description: 'Laboura may use my business details, my name and my mobile number to find people who fit, fix interviews and take payments.' },
+            { purpose: 'business_profile_sharing', required: true, title: 'Show my business', description: 'Laboura may show my kind of business and area to job seekers. They see the name, the address and who to ask for only after an interview is fixed. They never see my number.' },
+          ],
+        }
+      : {}),
   });
   const refreshPayment = () => {
     if (paidAt && Date.now() - paidAt > 4000 && reg.payment.state !== 'confirmed') {
@@ -148,7 +164,7 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
       wait(() => {
         regToken ??= token;
         refreshPayment();
-        return requestId && verified.has(requestId) ? { ...reg } : locked(token);
+        return withoutCode || (requestId && verified.has(requestId)) ? { ...reg, ...gate } : locked(token);
       }),
     sendLinkOtp: () => wait(() => ({ requestId: `otp-${Math.random().toString(36).slice(2, 8)}`, phone: '+91 ••••• •4321' })),
     verifyRegistrationOtp: (_token, requestId, code) =>
@@ -234,7 +250,7 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
         return { saved: true };
       }),
 
-    partnerStatus: (token, requestId) => wait(() => (requestId && verified.has(requestId) ? { ...partner } : locked(token))),
+    partnerStatus: (token, requestId) => wait(() => (withoutCode || (requestId && verified.has(requestId)) ? { ...partner, ...gate } : locked(token))),
     verifyPartnerOtp: (_t, requestId, code) =>
       wait(() => {
         if (!/^\d{6}$/.test(code)) throw new ApiError({ status: 400, messages: ['The code is not right'] });
@@ -307,6 +323,7 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
           guarantee: { replacementWindowDays: 60, maxFreeReplacements: 2, replacementSearchDays: 15 },
           firstHire: { feePaise: 49_900, refundDays: 15 },
           ownerPhotos: photosNow,
+          ...gate,
         };
       }),
     agreementSigned: (token) =>
@@ -350,6 +367,14 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
       wait(() => {
         if (!/^\d{6}$/.test(code)) throw new ApiError({ status: 400, messages: ['The code is not right'] });
         if (!ownerPhotos.selfie || !ownerPhotos.shop) throw new ApiError({ status: 400, messages: ['Take both photos first'], body: { statusCode: 400, code: 'OWNER_PHOTOS_REQUIRED', message: 'Take both photos first' } });
+        report(token, 'agreement_signed');
+        signed = { signedAt: new Date().toISOString(), signedName };
+        return { signedAt: signed.signedAt };
+      }),
+    signAgreementWithoutCode: (token, signedName, textHash) =>
+      wait(() => {
+        // Signed at the sign-up in the app: the shop check comes later, so no photos are asked here.
+        if (!textHash && (!ownerPhotos.selfie || !ownerPhotos.shop)) throw new ApiError({ status: 400, messages: ['Take both photos first'], body: { statusCode: 400, code: 'OWNER_PHOTOS_REQUIRED', message: 'Take both photos first' } });
         report(token, 'agreement_signed');
         signed = { signedAt: new Date().toISOString(), signedName };
         return { signedAt: signed.signedAt };

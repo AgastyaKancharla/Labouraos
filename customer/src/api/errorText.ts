@@ -29,6 +29,7 @@ const CODE_KEYS: Record<string, MessageKey> = {
   PIN_INVALID: 'pin.wrongNoCount',
   PIN_ALREADY_SET: 'pin.alreadySet',
   PIN_NEEDS_HELP: 'pin.needsHelp',
+  PIN_CODE_NEEDED: 'pin.needsHelp',
   SIGN_IN_BY_PIN: 'pin.signInByPin',
 };
 
@@ -65,6 +66,7 @@ export function errorText(t: T, err: unknown): string {
   if (code === 'PIN_LOCKED') return t('pin.locked', { time: lockTime(err.field<string>('lockedUntil')) });
   if (code && CODE_KEYS[code]) return t(CODE_KEYS[code]);
   if (code === 'VALIDATION_FAILED' && err.message) return err.message;
+  if (err.status === 429) return t('error.limitReached');
   if (err.status === 404 || err.status === 501) return t('error.notYet');
   return t('common.error');
 }

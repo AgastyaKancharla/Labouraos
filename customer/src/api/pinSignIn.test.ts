@@ -33,6 +33,30 @@ describe('PIN sign-in on the live client', () => {
     expect((await live({ 'GET /config': { body: {} } }).api.config()).signInMode).toBe('otp');
   });
 
+  it('a code before the PIN (contract 3.1c): send, send again, check, and the PIN made with it', async () => {
+    const config = async (body: object) => (await live({ 'GET /config': { body } }).api.config()).pinNeedsCode;
+    expect(await config({ signInMode: 'pin', pinNeedsCode: true })).toBe(true);
+    expect(await config({ signInMode: 'pin' })).toBe(false);
+    expect(await config({ signInMode: 'otp', pinNeedsCode: true })).toBe(false);
+    const { api, calls } = live({
+      'POST /auth/pin/start': { body: { state: 'create_pin', codeNeeded: true } },
+      'POST /auth/pin/code/send': { body: { requestId: 'req-1', resendAvailableAt: '2026-12-26T05:00:00.000Z', resendsLeft: 3 } },
+      'POST /auth/pin/code/check': { body: { checked: true } },
+      'POST /auth/pin/set': { body: session },
+    });
+    expect(await api.pinStart('9876543210')).toEqual({ state: 'create_pin', lockedUntil: null, codeNeeded: true });
+    expect(await api.sendPinCode('9876543210')).toMatchObject({ requestId: 'req-1', resendsLeft: 3 });
+    await api.sendPinCode('9876543210', 'req-1');
+    await api.checkPinCode({ phone: '9876543210', requestId: 'req-1', code: '123456' });
+    await api.pinSet({ phone: '9876543210', pin: '4821', pinAgain: '4821', contactConsent: false, otpRequestId: 'req-1' });
+    expect(calls.slice(1).map((c) => c.body)).toEqual([
+      { phone: '9876543210' },
+      { phone: '9876543210', requestId: 'req-1' },
+      { phone: '9876543210', requestId: 'req-1', code: '123456' },
+      expect.objectContaining({ pin: '4821', otpRequestId: 'req-1' }),
+    ]);
+  });
+
   it('start, set (device + language, then the contact tick on the new token) and verify', async () => {
     const { api, calls } = live({
       'POST /auth/pin/start': { body: { state: 'create_pin' } },

@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, fonts, shadow, touch } from '@/theme';
+import { colors, fonts, touch } from '@/theme';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -19,8 +19,8 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
 /**
  * `.btn` from the designs: `.bp` primary blue, `.bs` white with blue text,
  * `.bn` navy, `.bg` green, `.bd` red outline; `light` is white on the navy
- * welcome screen. Version 2: 56 px tall, 18 px corners and layered shadows so
- * buttons look raised.
+ * welcome screen. Drawn as the approved design's button (v2/ui.tsx Btn): 54 px
+ * tall, 14 px corners, flat.
  */
 export function Button({ label, variant = 'primary', loading = false, fullWidth = false, disabled, icon, arrow = false, style, ...rest }: Props) {
   const v = variants[variant];
@@ -62,13 +62,13 @@ export function Button({ label, variant = 'primary', loading = false, fullWidth 
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: Math.max(touch.min, 56),
-    borderRadius: 18,
+    minHeight: Math.max(touch.min, 54),
+    borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: 'transparent',
   },
   full: { alignSelf: 'stretch' },
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
 const variants = {
   primary: {
     ...StyleSheet.create({
-      container: { backgroundColor: colors.blue, ...shadow.primary },
+      container: { backgroundColor: colors.blue },
       pressed: { backgroundColor: colors.bluePressed, transform: [{ translateY: 1 }] },
       text: { color: colors.white },
     }),
@@ -91,7 +91,7 @@ const variants = {
   },
   secondary: {
     ...StyleSheet.create({
-      container: { backgroundColor: colors.surface, borderColor: colors.border, ...shadow.secondary },
+      container: { backgroundColor: colors.surface, borderColor: '#B9CAE8' },
       pressed: { backgroundColor: colors.blue100, transform: [{ translateY: 1 }] },
       text: { color: colors.blue },
     }),
@@ -99,7 +99,7 @@ const variants = {
   },
   navy: {
     ...StyleSheet.create({
-      container: { backgroundColor: colors.navy, ...shadow.primary },
+      container: { backgroundColor: colors.navy },
       pressed: { opacity: 0.9, transform: [{ translateY: 1 }] },
       text: { color: colors.white },
     }),
@@ -107,7 +107,7 @@ const variants = {
   },
   success: {
     ...StyleSheet.create({
-      container: { backgroundColor: colors.green, ...shadow.primary },
+      container: { backgroundColor: colors.green },
       pressed: { opacity: 0.9, transform: [{ translateY: 1 }] },
       text: { color: colors.white },
     }),
@@ -115,7 +115,7 @@ const variants = {
   },
   danger: {
     ...StyleSheet.create({
-      container: { backgroundColor: colors.surface, borderColor: 'rgba(187,35,43,0.4)', ...shadow.secondary },
+      container: { backgroundColor: colors.surface, borderColor: 'rgba(187,35,43,0.4)' },
       pressed: { backgroundColor: colors.tomato100 },
       text: { color: colors.tomato },
     }),
@@ -123,7 +123,7 @@ const variants = {
   },
   light: {
     ...StyleSheet.create({
-      container: { backgroundColor: colors.white, ...shadow.light },
+      container: { backgroundColor: colors.white },
       pressed: { backgroundColor: colors.blue100, transform: [{ translateY: 1 }] },
       text: { color: colors.navy },
     }),

@@ -24,6 +24,10 @@ export function createQueryClient(): QueryClient {
 /** Query keys in one place so screens invalidate each other reliably. */
 export const queryKeys = {
   formOptions: ['form-options'] as const,
+  chat: ['chat'] as const,
+  chatUnread: ['chat-unread'] as const,
+  places: (query: string) => ['places', query] as const,
+  placesAround: (latitude: number, longitude: number) => ['places-around', latitude, longitude] as const,
   home: (profileId: string) => ['home', profileId] as const,
   /** The business's own shifts (17 Nov). */
   shifts: (profileId: string) => ['shifts', profileId] as const,

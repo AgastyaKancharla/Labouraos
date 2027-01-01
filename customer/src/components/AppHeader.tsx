@@ -5,6 +5,7 @@ import { LANGUAGES, useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { useUnreadCount } from '@/push/unread';
 import { colors, fonts } from '@/theme';
+import { C, Header } from '@/v2/ui';
 import { Icon } from './Icon';
 import { SwooshCurve } from './SwooshCurve';
 import { Text } from './Text';
@@ -38,6 +39,14 @@ interface Props {
 export function AppHeader({ title, subtitle, onBack, showAccountActions = false, flat = false, onContact }: Props) {
   const insets = useSafeAreaInsets();
   const { t, language } = useI18n();
+  // A page opened from the remade app (the receipt, the language page): the same top as every other page there.
+  if (onBack && !showAccountActions && !flat) {
+    return (
+      <View style={{ paddingTop: insets.top, backgroundColor: C.blue }}>
+        <Header title={title} sub={subtitle} back onBack={onBack} />
+      </View>
+    );
+  }
   const languageLabel = LANGUAGES.find((l) => l.code === language)?.label ?? 'EN';
   return (
     <View>

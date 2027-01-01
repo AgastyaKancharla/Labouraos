@@ -1,5 +1,5 @@
 import { StyleSheet, View, type ViewProps } from 'react-native';
-import { accents, colors, radius, shadow, type Accent } from '@/theme';
+import { accents, colors, radius, type Accent } from '@/theme';
 import { Text } from './Text';
 
 interface Props extends ViewProps {
@@ -15,7 +15,7 @@ interface Props extends ViewProps {
   emoji?: string;
 }
 
-/** `.card`: white, 22 px corners, a layered shadow instead of a border (Version 2). */
+/** `.card` of the approved design (v2/ui.tsx Card): white, 18 px corners, a thin line and no shadow. */
 export function Card({ title, compact, accent, emoji, style, children, ...rest }: Props) {
   return (
     <View style={[styles.card, compact && styles.compact, style]} {...rest}>
@@ -40,10 +40,10 @@ export function Card({ title, compact, accent, emoji, style, children, ...rest }
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    paddingVertical: 18,
-    paddingHorizontal: 18,
-    ...shadow.card,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#DCE4F3',
+    padding: 16,
   },
   compact: { paddingVertical: 12, paddingHorizontal: 12 },
   bar: { width: 24, height: 4, borderRadius: radius.pill, marginBottom: 10 },

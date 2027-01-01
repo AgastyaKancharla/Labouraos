@@ -2,6 +2,8 @@ import type {
   AppConfig,
   AuthResult,
   BusinessShift,
+  ChatPage,
+  ChatSend,
   BusinessForm,
   CallbackRequest,
   CustomerAccount,
@@ -11,8 +13,9 @@ import type {
   JobSeekerForm,
   Language,
   OtpProof,
+  FoundProfile, FoundShop, Pin, Place, ShopHit,
   OtpSent,
-  PinStartState,
+  PinStart,
   PhoneVerified,
   ProfileHome,
   ProfileKind,
@@ -23,8 +26,11 @@ import type {
   StepUpPurpose,
   VacancyDraft,
   VacancySummary,
-  LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
+  LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, MyPermission, SignedCopy, TimeChangeRequestResult,
 } from './types';
+import type { InterestApi } from './interest';
+import type { MeetingsApi } from './meetings';
+import type { ShopCheckApi } from './shopCheck';
 import type { BusinessPartnerApi } from './v3b';
 
 /**
@@ -34,7 +40,7 @@ import type { BusinessPartnerApi } from './v3b';
  * EXPO_PUBLIC_API_MODE. Token refresh and the installation header happen in
  * the HTTP client, never in screens.
  */
-export interface CustomerApi extends BusinessPartnerApi {
+export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsApi, ShopCheckApi {
   /** GET /config: is Google on, its client ids, OTP test mode. */
   config(): Promise<AppConfig>;
 
@@ -44,9 +50,14 @@ export interface CustomerApi extends BusinessPartnerApi {
   verifySignInOtp(input: { phone: string; requestId: string; code: string; contactConsent: boolean }): Promise<AuthResult>;
   signInWithGoogle(idToken: string): Promise<AuthResult>;
   /** PIN sign-in (config signInMode "pin"): what to show for this number. */
-  pinStart(phone: string): Promise<{ state: PinStartState; lockedUntil: string | null }>;
+  pinStart(phone: string): Promise<PinStart>;
+  /** The WhatsApp code before a PIN is made (contract 3.1c); `resendOf` = the previous requestId. */
+  sendPinCode(phone: string, resendOf?: string): Promise<OtpSent>;
+  /** Right code: nobody is signed in yet, this phone may now make the PIN with that requestId (5 minutes). */
+  /** `found`: the profiles this number opens, [] for none; null when the server did not say. */
+  checkPinCode(input: { phone: string; requestId: string; code: string }): Promise<{ found: FoundProfile[] | null }>;
   /** A new number (or after Laboura's check) sets its 4-digit PIN and is signed in. */
-  pinSet(input: { phone: string; pin: string; pinAgain: string; contactConsent: boolean }): Promise<AuthResult>;
+  pinSet(input: { phone: string; pin: string; pinAgain: string; contactConsent: boolean; otpRequestId?: string }): Promise<AuthResult>;
   /** Number + PIN. */
   pinSignIn(input: { phone: string; pin: string }): Promise<AuthResult>;
   /** Field names as the server reads them (contract 3.2): idToken, nonce (raw), name. */
@@ -81,8 +92,25 @@ export interface CustomerApi extends BusinessPartnerApi {
 
   // Registration
   /** The role picker: starts a sign-up (tracker stage A). Answers the existing profile id when I already have that kind. */
-  startSignup(kind: ProfileKind): Promise<{ existingProfileId: string | null }>;
+  /** `withTeam`: Laboura's team already registered this number for this kind (only a newer server says so). */
+  startSignup(kind: ProfileKind): Promise<{ existingProfileId: string | null; withTeam?: boolean }>;
   formOptions(): Promise<FormOptions>;
+  /** Areas by name; the point only puts the near ones first. [] from a server without the list. */
+  places(query: string, near: Pin | null): Promise<Place[]>;
+  /** The known areas around a point, nearest first (up to 20 km). [] from a server without the list. */
+  placesAround(point: Pin): Promise<{ name: string; km: number }[]>;
+  /** Shops on Google by name, near ones first. Null: the search is not working now. */
+  findShops(text: string, sessionToken: string, near: Pin | null): Promise<ShopHit[] | null>;
+  pickShop(placeId: string, sessionToken: string): Promise<FoundShop>;
+  /** The Contact page's chat (contract 28): always my own. */
+  chat(): Promise<ChatPage>;
+  chatUnread(): Promise<number>;
+  /** The assistant answers in the same call (it can take some seconds). */
+  sendChat(message: ChatSend): Promise<ChatPage>;
+  chatPerson(): Promise<ChatPage>;
+  chatRead(): Promise<void>;
+  chatClose(): Promise<ChatPage>;
+  reportAnswer(messageId: string): Promise<ChatPage>;
   /** Under 18 → false. Nothing is stored. */
   ageCheck(dateOfBirth: string): Promise<{ adult: boolean }>;
   registerJobSeeker(form: JobSeekerForm, otp: OtpProof): Promise<RegisterResult>;
@@ -94,6 +122,10 @@ export interface CustomerApi extends BusinessPartnerApi {
   payoutLink(profileId: string): Promise<SheetLink>;
   /** 3 Dec 2026 (item 12): my signed terms or agreement, each with a printable copy link. */
   signedCopies(profileId: string): Promise<SignedCopy[]>;
+  /** The job seeker's six permissions; null from a server that does not have the page yet. */
+  myPermissions(profileId: string): Promise<MyPermission[] | null>;
+  /** Take one back or give it again; the PIN is the proof. Answers the list as it is afterwards. */
+  setPermission(profileId: string, purpose: string, given: boolean, otp: OtpProof): Promise<MyPermission[]>;
   /** 26 Nov: the owner's result link (P05) for one of his interviews, once the result opens. */
   interviewResultLink(profileId: string, interviewId: string): Promise<SheetLink>;
   /** 4 Dec 2026: "Ask to change the time" on my own upcoming interview — a request to my agent (text optional, 300 characters). */
@@ -150,4 +182,6 @@ export interface CustomerApi extends BusinessPartnerApi {
   requestCallback(request: CallbackRequest): Promise<{ id: string }>;
   deletionInfo(): Promise<DeletionInfo>;
   requestDeletion(input: { otp: OtpProof; acceptGuaranteeLoss: boolean }): Promise<DeletionResult>;
+  /** "Keep my account": takes the request back, while Laboura's team has not started on it (409 after that). */
+  cancelDeletion(): Promise<void>;
 }

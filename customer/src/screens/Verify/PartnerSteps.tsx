@@ -10,7 +10,7 @@ import { LegalBox } from '@/verify/LegalBox';
 import { LiveCapture } from '@/verify/LiveCapture';
 import { StepHeader } from '@/verify/StepHeader';
 import { useStepsApi } from '@/verify/StepsApiProvider';
-import { isLinkUsed } from '@/verify/stepsApi';
+import { isLinkUsed, openWithoutCode, PAGE_PASS_REQUEST_ID } from '@/verify/stepsApi';
 import type { AadhaarQrResult, OtherIdResult, PartnerOpen, PartnerPayout, PartnerStepState } from '@/verify/types';
 import { useRun } from '@/verify/useRun';
 import type { FlowProps } from './JobSeekerSteps';
@@ -29,13 +29,14 @@ export const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 const done = (s: PartnerStepState) => s === 'done';
 
-export function PartnerSteps({ token, openInBrowser, browserBusy, onFinished }: FlowProps) {
+export function PartnerSteps({ token, openInBrowser, browserBusy, onFinished, moneyLater }: FlowProps) {
   const { t } = useI18n();
   const api = useStepsApi();
   const client = useQueryClient();
   const [requestId, setRequestId] = useState<string | null>(null);
   const [codeRanOut, setCodeRanOut] = useState(false);
   const [resumeSeen, setResumeSeen] = useState(false);
+  const [entered, setEntered] = useState(false);
   const [saved, setSaved] = useState<{ maskedValue: string; status: string } | null>(null);
   const status = useQuery({ queryKey: ['verify', 'partner', token, requestId], queryFn: () => api.partnerStatus(token, requestId), staleTime: 0, retry: false, enabled: !saved });
   const codeExpired = useCallback(() => {
@@ -61,7 +62,8 @@ export function PartnerSteps({ token, openInBrowser, browserBusy, onFinished }: 
   if (status.isError || !status.data) return <ErrorState error={status.error} onRetry={() => void status.refetch()} />;
   const data = status.data;
 
-  if (data.otpRequired || !requestId) {
+  // The page gate on the server: their own link opens without a code (the payout details keep theirs).
+  if (data.otpRequired || (requestId === null && !openWithoutCode(data))) {
     return (
       <LinkCode
         testID="rp-code"
@@ -76,8 +78,7 @@ export function PartnerSteps({ token, openInBrowser, browserBusy, onFinished }: 
           const opened = await api.verifyPartnerOtp(token, id, code);
           client.setQueryData(['verify', 'partner', token, id], opened);
           // A first visit goes straight to the terms; a return visit first shows what is done.
-          const o = opened.steps;
-          setResumeSeen(!(done(o.terms.state) || done(o.selfie.state) || done(o.id.state) || done(o.upi.state)));
+          setResumeSeen(!anyStepDone(opened));
           setCodeRanOut(false);
           setRequestId(id);
         }}
@@ -98,6 +99,12 @@ export function PartnerSteps({ token, openInBrowser, browserBusy, onFinished }: 
     return <Received code={data.referralCode} maskedValue={data.payout?.maskedValue ?? '—'} nameMismatch={data.payout?.nameMatches === false} onFinished={onFinished} />;
   }
 
+  // Opened without a code: the same choice as after a code, made once.
+  if (requestId === null && !entered) {
+    setEntered(true);
+    if (!anyStepDone(data)) setResumeSeen(true);
+  }
+
   const s = data.steps;
   if (!resumeSeen) {
     const count = [s.terms, s.selfie, s.id, s.upi].filter((x) => done(x.state)).length;
@@ -116,11 +123,17 @@ export function PartnerSteps({ token, openInBrowser, browserBusy, onFinished }: 
     );
   }
 
-  const common = { token, requestId, status: data, onCodeExpired: codeExpired, refresh };
+  const common = { token, requestId: requestId ?? PAGE_PASS_REQUEST_ID, status: data, onCodeExpired: codeExpired, refresh };
   if (data.currentStep === 'terms') return <TermsStep {...common} />;
   if (data.currentStep === 'selfie') return <SelfieStep {...common} />;
   if (data.currentStep === 'id_check') return <IdStep {...common} openInBrowser={openInBrowser} browserBusy={browserBusy} />;
+  if (moneyLater !== undefined) return <View testID="rp-upi-later">{moneyLater}</View>;
   return <PayoutStep {...common} onSaved={setSaved} />;
+}
+
+function anyStepDone(data: PartnerOpen): boolean {
+  const s = data.steps;
+  return done(s.terms.state) || done(s.selfie.state) || done(s.id.state) || done(s.upi.state);
 }
 
 interface StepProps {
@@ -206,7 +219,7 @@ function SelfieStep({ token, requestId, onCodeExpired, refresh }: StepProps) {
   );
 }
 
-function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowser, browserBusy }: StepProps & { openInBrowser: () => void; browserBusy: boolean }) {
+function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowser, browserBusy }: StepProps & { openInBrowser?: () => void; browserBusy: boolean }) {
   const { t } = useI18n();
   const api = useStepsApi();
   const { busy, error, run } = useRun(onCodeExpired);

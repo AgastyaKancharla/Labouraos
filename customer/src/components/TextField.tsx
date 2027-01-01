@@ -1,6 +1,6 @@
 import { forwardRef, useState } from 'react';
 import { StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
-import { colors, fonts, fontSize, radius, touch } from '@/theme';
+import { colors, fonts, fontSize, touch } from '@/theme';
 import { Text } from './Text';
 
 interface Props extends TextInputProps {
@@ -48,13 +48,13 @@ export const TextField = forwardRef<TextInputInstance, Props>(function TextField
 
 const styles = StyleSheet.create({
   field: { gap: 6 },
-  label: { fontFamily: fonts.body700, color: colors.soft, fontSize: 14 },
+  label: { fontFamily: fonts.body700, color: colors.navy, fontSize: 14 },
   req: { color: colors.tomato },
   input: {
     minHeight: Math.max(touch.min, 56),
     borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
+    borderColor: '#C9D6EE',
+    borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 10,
     backgroundColor: colors.surface,

@@ -87,7 +87,7 @@ describe('Job seeker steps in the app', () => {
     );
 
     // Terms and ₹499: the QR and the UPI button only after the box is ticked.
-    expect(await screen.findByTestId('reg-pay')).toHaveTextContent(/within 5 km of BTM Layout/);
+    expect(await screen.findByTestId('reg-pay')).toHaveTextContent(/for up to 3 interviews.*no business selects you in 30 days, your ₹499 comes back/);
     expect(screen.queryByTestId('reg-pay-upi')).toBeNull();
     await fireEvent.press(screen.getByTestId('reg-pay-agree'));
     await waitFor(() => expect(steps.acceptRegistrationTerms).toHaveBeenCalledWith(TOKEN, requestId));
@@ -98,8 +98,8 @@ describe('Job seeker steps in the app', () => {
 
     // Never "done" on tapping Pay: it waits for the bank.
     expect(await screen.findByTestId('reg-confirming')).toHaveTextContent(/Paid — confirming/);
-    // Rev 211: paid while the bank confirms → his ID check comes now; the 30 days start once it passes.
-    expect(screen.getByTestId('reg-confirming')).toHaveTextContent(/Your 30 days start only after your government ID is verified/);
+    // Rev 211: paid while the bank confirms → his ID check comes now; the interview is fixed once it passes.
+    expect(screen.getByTestId('reg-confirming')).toHaveTextContent(/Your interview is fixed only after your government ID is checked/);
     await fireEvent.press(screen.getByTestId('reg-paid-id-now'));
     // ID: the Aadhaar QR's text only.
     await fireEvent.press(await screen.findByTestId('id-scan'));
@@ -127,7 +127,7 @@ describe('Job seeker steps in the app', () => {
     expect(await screen.findByTestId('reg-code-ran-out')).toBeTruthy();
   });
 
-  it('another ID: the number, then a live photo of the card with its one-time capture token; then "Sent to a Team Lead"', async () => {
+  it('another ID: the number, then a live photo of the card with its one-time capture token; then nobody waits: "We have your ID"', async () => {
     const steps = spiedSteps();
     await renderVerify('registration', 'p-js', steps);
     await openWithCode('reg-code');
@@ -152,7 +152,7 @@ describe('Job seeker steps in the app', () => {
     await waitFor(() =>
       expect(steps.registrationOtherId).toHaveBeenCalledWith(TOKEN, expect.any(String), 'pan', 'ABCDE1234F', { uri: 'file:///cache/prepared.jpg', name: 'id-card.jpg', type: 'image/jpeg' }, 'nonce'),
     );
-    expect(await screen.findByTestId('id-pending')).toHaveTextContent(/Sent to a Team Lead/);
+    expect(await screen.findByTestId('id-pending')).toHaveTextContent(/We have your ID.*You can go on using the app/);
     // No picture of the card stays on the phone: the camera file and the sent JPEG are deleted.
     const deleted = (jest.requireMock('expo-file-system') as { __deleted: string[] }).__deleted;
     expect(deleted).toEqual(expect.arrayContaining(['file:///camera/shot.jpg', 'file:///cache/prepared.jpg']));
@@ -242,7 +242,7 @@ describe('Job seeker steps in the app', () => {
     it('says the Aadhaar is genuine and the name is being checked; another ID stays offered, nothing about a card sent', async () => {
       const box = await open(partly(false));
       expect(box).toHaveTextContent(/Your Aadhaar is genuine\./);
-      expect(box).toHaveTextContent(/Our team is checking your name, because it is written differently from the name you gave\. We'll tell you when it's done\. Your 30 days start then\./);
+      expect(box).toHaveTextContent(/Our team is checking your name, because it is written differently from the name you gave\. We'll tell you when it's done\./);
       expect(box).not.toHaveTextContent(/another ID/);
     });
 

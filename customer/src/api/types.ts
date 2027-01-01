@@ -94,10 +94,24 @@ export interface AppConfig {
   otpTestMode: boolean;
   /** "pin": number + 4-digit PIN, no codes (owner, 10 Dec 2026); "otp": codes. Missing = "otp". */
   signInMode?: 'otp' | 'pin';
+  /** PIN sign-in: a WhatsApp code comes once before the PIN is made, and "Forgot PIN" works by a code (contract 3.1c). */
+  pinNeedsCode?: boolean;
   /** Referral partners' "Send a lead" form is switched on (contract 7.3b). */
   referralLeads?: boolean;
   /** Businesses' "a worker left" report is switched on (contract 8.2). */
   workerLeftReports?: boolean;
+  /**
+   * 25 Dec 2026: looking through jobs and people, and "Interested", are switched on (src/api/interest.ts).
+   * False or missing (an older server) = off: the app says it is coming soon.
+   */
+  jobsAndPeople?: boolean;
+  /** Paid interviews are switched on (contract §26): free matching, the business pays first, then the job seeker. */
+  appInterviews?: boolean;
+  /**
+   * 25 Dec 2026: paying by UPI in the app is switched on (the server's switch `app_upi_payment`). False or missing
+   * (an older server) = off: the app makes no payment request and shows no UPI link or QR code.
+   */
+  appPayments?: boolean;
   /**
    * Codes may be asked for by SMS (`channel: 'sms'`). False while SMS is off on the
    * server (production: WhatsApp only); the server then refuses with SMS_NOT_AVAILABLE.
@@ -109,6 +123,12 @@ export interface AppConfig {
    * (not set on the server): the app then hides that way of contact.
    */
   support?: SupportContact | null;
+  /** 27 Dec 2026: the Contact page has a chat (contract 28). False or missing = an older server: Help without a chat. */
+  chat?: boolean;
+  /** Where the map pictures come from ({z}/{x}/{y}) and the credit that must stand on the map. */
+  map?: { tiles: string; credit: string; google?: boolean } | null;
+  /** The business sign-up can look for the shop on Google. */
+  shopSearch?: boolean;
   /**
    * 10 Dec 2026: the registered company and its Grievance Officer (GET /config `company`), for
    * Privacy, Help and receipts. Every field but legalName may be null (not set): the app hides it.
@@ -123,6 +143,36 @@ export interface CompanyDetails {
   registeredOffice: string | null;
   gstin: string | null;
   grievanceOfficer: { name: string | null; phone: string | null; email: string | null };
+}
+
+/** One line of the Contact chat (contract 28). `name`: the first name of the person of our team. */
+export interface ChatMessage {
+  id: string;
+  sender: 'customer' | 'assistant' | 'staff';
+  text: string;
+  at: string;
+  /** The person reported this answer of the assistant. */
+  reported: boolean;
+  name: string | null;
+}
+
+/** GET /me/chat: my chat with Laboura, who answers now, and whether the assistant may be asked. */
+export interface ChatPage {
+  assistant: { on: boolean; agreed: boolean; company: string };
+  team: { open: boolean; nextOpensAt: string | null };
+  /** The team's answers not read yet. */
+  unread: number;
+  chat: { id: string; status: 'assistant' | 'waiting' | 'with_staff' | 'closed'; messages: ChatMessage[] } | null;
+}
+
+export interface ChatSend {
+  text: string;
+  profileId: string | null;
+  language: string;
+  /** The person said yes to the assistant (sent once). */
+  assistantAgreed?: boolean;
+  /** Straight to a person of the team. */
+  toTeam?: boolean;
 }
 
 /** Laboura's own phone number and email for "Talk to Laboura" (null = not set, hide it). */
@@ -155,8 +205,27 @@ export function numberReady(account: Pick<CustomerAccount, 'phoneVerified' | 'pi
 /** POST /auth/pin/start: what the sign-in screen shows next for this number. */
 export type PinStartState = 'create_pin' | 'enter_pin' | 'locked' | 'needs_help';
 
+export interface PinStart {
+  state: PinStartState;
+  lockedUntil: string | null;
+  /** The number is proven with a WhatsApp code first (contract 3.1c). */
+  codeNeeded?: boolean;
+  /** "Forgot PIN" works by a code. */
+  resetByCode?: boolean;
+}
+
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
-export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
+export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone' | 'permissions';
+
+/** A profile that a number, just proven by a code, opens once its PIN is made (contract 3.1c). */
+export interface FoundProfile {
+  kind: ProfileKind;
+  name: string;
+  /** A trade in words, or a kind of business as the server's key. */
+  work: string | null;
+  area: string | null;
+  photoUrl: string | null;
+}
 
 export interface OtpSent {
   requestId: string;
@@ -194,11 +263,22 @@ export interface Trade {
   legalMinimumPaise: number;
   /** The same for each zone (rev 193): the business's zone picks one (legalMinimumOf). */
   legalMinimumPaiseByZone?: Partial<Record<'1' | '2' | '3', number>>;
+  /** The group it is listed under ("Doctors"), and the other words people use for it. */
+  category?: string | null;
+  alsoCalled?: string[];
 }
 
 /** The legal minimum for a trade in a business's minimum wage zone (Zone 1 when not known). */
 export function legalMinimumOf(trade: Trade, zone?: MinimumWageZone | null): number {
   return (zone ? trade.legalMinimumPaiseByZone?.[String(zone) as '1' | '2' | '3'] : undefined) ?? trade.legalMinimumPaise;
+}
+
+/** A named area anywhere in the cities the server knows: a suburb, or one phase, stage or block of it. */
+export interface Place {
+  name: string;
+  city: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface FormOptions {
@@ -246,6 +326,8 @@ export interface JobSeekerForm {
   /** English names, as the agent form stores them: "Kannada", "Hindi"… */
   languagesSpoken: string[];
   heardFrom: HeardFrom;
+  /** The partner's code, when a partner sent the person ("RF-…"). The server checks it. */
+  referralCode?: string;
 }
 
 export type BusinessContactRole = 'owner' | 'manager' | 'hr' | 'supervisor';
@@ -266,7 +348,30 @@ export interface StaffNeeded {
   experienceYears: number;
 }
 
+/** A shop found on Google: its name and area. */
+export interface ShopHit {
+  placeId: string;
+  name: string;
+  area: string;
+}
+
+/** The picked shop's address and place. */
+export interface FoundShop {
+  latitude: number;
+  longitude: number;
+  address: string;
+  shopNumber: string;
+  street: string;
+  area: string;
+  pincode: string;
+  mapsLink: string;
+}
+
 export interface BusinessForm {
+  /** The shop on Google Maps, when the owner picked it there. */
+  mapsLink?: string;
+  /** What was ticked under "Your permissions", by the server's names. */
+  permissions?: string[];
   contactName: string;
   contactRole: BusinessContactRole;
   boardName: string;
@@ -311,6 +416,8 @@ export interface RegisterResult {
   profile: ProfileSummary;
   /** True when the number already had a record: the app continues it, no second record. */
   existing: boolean;
+  /** A business with paid interviews on: how many of the jobs it typed are open now, and how many wait for its PIN. */
+  jobs?: { opened: number; waiting: number };
 }
 
 // ---------------------------------------------------------------- secure browser sheet
@@ -330,6 +437,8 @@ export interface SheetLink {
 
 export interface JobSeekerHome {
   kind: 'job_seeker';
+  /** Their own selfie: a private link that ends after a short time. Null or missing: none, or an older server. */
+  photoUrl?: string | null;
   code: string | null;
   firstName: string;
   steps: { phone: StepState; profile: StepState; consent: StepState; selfie: StepState; idCheck: StepState; payment: StepState };
@@ -528,6 +637,18 @@ export interface PayoutLine {
 }
 
 /** Item 12 (3 Dec 2026): a document the person signed, with a signed link (7 days) to a printable copy. */
+/** One of a job seeker's six permissions, as it stands now (GET /me/profiles/:id/permissions). */
+export interface MyPermission {
+  purpose: string;
+  title: string;
+  description: string;
+  /** What taking it back means. */
+  withdrawal: string;
+  required: boolean;
+  given: boolean;
+  givenAt: string | null;
+}
+
 export interface SignedCopy {
   kind: 'job_seeker_terms' | 'referral_terms' | 'business_agreement' | string;
   title: string;
@@ -635,6 +756,8 @@ export interface DeletionInfo {
   guaranteeRunning: boolean;
   kept: KeptItem[];
   openRequest: boolean;
+  /** The open request can still be taken back (the team has not started on it). */
+  canTakeBack?: boolean;
 }
 
 export interface DeletionResult {
@@ -818,7 +941,7 @@ export interface OfferReply {
   confirmHit?: boolean;
 }
 
-export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'placement_fee' | 'guarantee_upgrade' | 'replacement_upgrade' | 'refund';
+export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'position_fee' | 'placement_fee' | 'guarantee_upgrade' | 'replacement_upgrade' | 'refund';
 
 /** GET /me/profiles/:id/payments: what is due, what was paid (receipts, invoices), refunds and where money is sent. */
 export interface PaymentsView {

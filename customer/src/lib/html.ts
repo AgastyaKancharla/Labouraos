@@ -1,6 +1,7 @@
 /** Server text is inline HTML (<strong>, lists, tables): shown as plain words here. */
 export function htmlToText(html: string): string {
   return html
+    .replace(/<li[^>]*>/g, '• ')
     .replace(/<\/(p|li|h[1-6]|tr|section|ul|ol|table)>/g, '\n')
     .replace(/<br\s*\/?>/g, '\n')
     .replace(/<\/t[dh]>/g, ' · ')

@@ -222,7 +222,8 @@ const STATUS: Record<string, VacancyStatus> = {
   cancelled: 'closed',
   paused: 'closed',
   awaiting_confirmation: 'awaiting_otp',
-  draft: 'being_checked',
+  // Not opened by the business yet: said so, never "Open" and never "being checked" (found on the phone run, 26 Dec 2026).
+  draft: 'draft',
   pending_tl_check: 'being_checked',
 };
 const vacancyStatus = (s: unknown): VacancyStatus => STATUS[String(s ?? 'open')] ?? 'open';

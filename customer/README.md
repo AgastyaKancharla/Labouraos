@@ -21,8 +21,10 @@ customer/
     screens/<Name>/        one folder per screen, with its tests
     components/            copied from Laboura Field (Button, Card, TextField, CodeInput, form pickers…)
     theme/                 copied from Laboura Field (one text size larger)
-    i18n/                  en.ts — every word the app shows. English only (Master Guide rev 193, 17 Nov):
-                           no other languages, no language setting
+    i18n/                  the app's languages (owner, 1 Dec 2026): English, Hindi, Kannada, Telugu, Tamil, Malayalam
+    v2/i18n/               the remade screens in Hindi and Kannada (owner, 25 Dec 2026): the English sentence is the key,
+                           `lines/` holds English, Hindi and Kannada side by side; `lines/review.ts` and
+                           store/TRANSLATION-REVIEW.md are the lines a native speaker still has to check
     push/                  notifications: inbox, the three notification switches, push token, deep links
 ```
 
@@ -32,7 +34,7 @@ Building blocks, API client pattern and theme are **copies** of Laboura Field's,
 
 | Route | Screen | What it does |
 | --- | --- | --- |
-| `/welcome` | Welcome | One large “Get started” button (English only, rev 193) |
+| `/welcome` | Welcome | Language picker, then one large “Get started” button |
 | `/sign-in` | SignIn | Mobile number and OTP on one screen (24 Nov: no Google or Apple sign-in) |
 | `/sign-in-phone` | SignInPhone | +91 mobile, OTP (resend after 30 s, at most 3), the "Laboura may call me to help me finish" tick |
 | `/verify-phone` | VerifyPhone | The mobile + OTP **before any profile** (kept for older sessions); says "We found your registration JS-…" when an agent already registered that number |
@@ -48,7 +50,7 @@ Building blocks, API client pattern and theme are **copies** of Laboura Field's,
 | `/help` | Help | "Call me back" (topic; now or a time window 9 AM–9 PM) and short answers |
 | `/privacy` | Privacy | What is kept and never kept, grievance contact, policy link, "Delete my account" |
 | `/delete-account` | DeleteAccount | Big warning + tick while the ₹499 guarantee runs (ends the refund), fresh OTP, what the law keeps |
-| `/settings` | Settings | App version, sign out. No language choice (English only) |
+| `/settings` | Settings | App version, sign out. Language: a row here, and on Me and Account of the remade screens |
 | `/inbox` | InboxScreen (`src/push/`) | Every notification, newest first, mark read, and the three switches (Service, Job updates, Promotions) |
 | — | UpdatedTerms | Shown on top of Home when the terms changed: read "In short", accept with a fresh OTP |
 

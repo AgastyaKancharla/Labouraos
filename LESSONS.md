@@ -708,6 +708,21 @@ Format:
 **Fix:** ONE helper, `src/common/banned/not-banned.ts` (`NOT_BANNED_SEEKER`, `SEEKER_NOT_BANNED`, `OPTIONAL_SEEKER_NOT_BANNED`, `hideBanned`) plus `banned-callers.ts` (missed calls and chats on his number, also from before the ban) and `banned-ids.ts` (rows that point by subjectType/subjectId). `not-banned.spec.ts` scans `src/` and fails when a NEW file that reads job seekers in bulk (`jobSeeker.findMany/count/groupBy/...`) neither uses the helper nor is on its grandfathered list. Money records (payments, refunds, receipts) are never hidden. Only the CEO's and the Manager's "Banned (N)" chip asks for `ONLY_BANNED_SEEKER`.
 **Watch out:** a Prisma `NOT: { OR: [...] }` around a NULLABLE column drops the rows where that column is NULL (SQL `NOT NULL` is NULL): `notBannedChat` first hid every chat of a new lead, not only the banned ones. Write "keep it if" clauses (`OR: [{ col: null }, { col: { notIn } }]`) instead. "Remove profile completely" (`POST /permanent-bans/job_seeker/:ref/remove-profile`, CEO only) reuses `AnonymisationService`; the `PermanentBan` row (phone hash, ID fingerprints) is untouched, so the same phone or ID still cannot register.
 
+## Customer app: a job on a later page never opened (25 Dec 2026)
+**Symptom:** The connected job page (`/v2/J4Job`) stayed on "Loading…" for a job that is on page 3 or later of the suitable jobs. Only the test `LiveJ4Job` showed it.
+**Cause:** `useKeepLooking` asked for the next page from an effect that ran when `isFetching` changed. When a page came back in the same moment, React never drew the "fetching" state, so nothing the effect watches had changed and it did not run again.
+**Fix:** `customer/src/v2/live/interestParts.tsx`: the effect also watches how many pages are loaded, so each new page leads to the next ask. The people list (`B4Candidate`) uses the same helper.
+
+## Customer app: opening a receipt in the remade app would ask for phone notifications (25 Dec 2026)
+**Symptom:** Found while walking the connected screens: the receipt is the one old-app screen the remade app opens, and the old Privacy, Messages, Settings and Home could also be reached from it (a link page's "back to the app" went to the old Home).
+**Cause:** Every old screen sits under `customer/app/(app)/_layout.tsx`, which also draws `PushBridge` (it explains and asks for notification permission). The remade app has no phone notifications.
+**Fix:** In the connected build that layout opens only `/receipt`, with no `PushBridge`; every other old address goes to the start, and so does `app/sheet-done.tsx`. `customer/src/v2/live/oldScreens.test.tsx` covers it.
+
+## Customer app: the keyboard closed after one letter (26 Dec 2026)
+**Symptom:** On a real Android screen only: after a wrong code, the first digit typed again was kept and the rest was lost, because the box lost the keyboard. No jest test could show it. The virtual phone run found it.
+**Cause:** `FitScroll` (`customer/src/v2/fit.tsx`) wraps every page in two Views that get a style only while the page is shrunk to fit. Android leaves a View without a look of its own out of the native tree ("view flattening"), so when an error line came or went and the page started or stopped shrinking, every box below moved to a new native parent and lost its focus.
+**Fix:** `collapsable={false}` on both Views, so the native tree never changes. Watch out for the same in any wrapper around an `Input` whose style turns on and off.
+
 ## "Any shift" vacancies were hidden from day and night people (25 Dec 2026)
 **Symptom:** A vacancy open to any shift, or confirmed on WhatsApp without a shift (saved as `any`), was shown only to job seekers who had also chosen "any".
 **Cause:** Matching treated `any` as a wildcard on the job seeker's side only; the vacancy's `any` was compared word for word with `day` or `night`. The same comparison was written in three places.
