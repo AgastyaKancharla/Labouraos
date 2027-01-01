@@ -12,7 +12,7 @@ import { normaliseTemporaryPassword } from '../../common/auth/temporary-password
 import { loginCodeFor } from '../login-code/login-code.crypto';
 import { resetCodeFor, resetRequestProofFor } from '../password-reset/password-reset.crypto';
 import { RESET_CODE_INVALID, RESET_REQUESTED_MESSAGE } from '../password-reset/password-reset.service';
-import { freshTotpWindow } from '../../test-support/enrolled-login-spec';
+import { stableTotpCode } from '../../test-support/enrolled-login-spec';
 import { passwordResetState, resetRequestState } from './staff.service';
 
 /** The reason a refusal gives: in `details` behind main.ts's GlobalExceptionFilter, at the top level in tests. */
@@ -85,10 +85,7 @@ describe('Temporary passwords and Forgot password by a senior reset code', () =>
     const row = await prisma.staff.findUniqueOrThrow({ where: { id: people[key].id } });
     return bcrypt.compare(password, row.passwordHash);
   };
-  const totpFor = async (key: string) => {
-    await freshTotpWindow(secrets[key]);
-    return authenticator.generate(secrets[key]);
-  };
+  const totpFor = (key: string) => stableTotpCode(secrets[key]);
   const openSessions = (key: string) => prisma.staffSession.count({ where: { staffId: people[key].id, revokedAt: null } });
 
   beforeAll(async () => {
