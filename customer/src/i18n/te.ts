@@ -16,6 +16,7 @@ import { wizjsTe } from './wizjs.te';
 import { wizbizTe } from './wizbiz.te';
 import { dec7jsTe } from './dec7js.te';
 import { bpTe } from './bp.te';
+import { contactusTe } from './contactus.te';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
@@ -36,6 +37,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   ...wizbizTe,
   ...dec7jsTe,
   ...bpTe,
+  ...contactusTe,
   // fixes17
   'shifts.title': 'మీ షిఫ్టులు',
   'shifts.intro': 'మీ వ్యాపారంలో ఉండే షిఫ్టులు. ప్రతి ఖాళీకి ఒక షిఫ్ట్ ఎంచుకోండి, ఉదా: ఉదయం 07:00 – 15:00.',
@@ -406,7 +408,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'menu.open': 'మెనూ',
   'menu.inbox': 'మెసేజ్‌లు',
   'menu.profiles': 'నా ప్రొఫైల్స్',
-  'menu.help': 'సహాయం',
+  'menu.help': 'సంప్రదించండి',
   'menu.privacy': 'ప్రైవసీ',
   'menu.settings': 'సెట్టింగ్స్',
   'menu.language': 'భాష',
@@ -811,7 +813,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'payout.approved': 'ఆమోదించారు',
   'payout.paid': 'చెల్లించారు',
 
-  'help.title': 'సహాయం',
+  'help.title': 'సంప్రదించండి',
   'help.callMeBack': 'నాకు కాల్ చేయండి',
   'help.callHours': 'Laboura ఏజెంట్ మీకు తిరిగి కాల్ చేస్తారు.',
   'help.topic': 'మీకు దేనిలో సహాయం కావాలి?',

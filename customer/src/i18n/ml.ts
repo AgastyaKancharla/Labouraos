@@ -16,6 +16,7 @@ import { wizjsMl } from './wizjs.ml';
 import { wizbizMl } from './wizbiz.ml';
 import { dec7jsMl } from './dec7js.ml';
 import { bpMl } from './bp.ml';
+import { contactusMl } from './contactus.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
@@ -36,6 +37,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...wizbizMl,
   ...dec7jsMl,
   ...bpMl,
+  ...contactusMl,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
   'shifts.intro': "നിങ്ങളുടെ സ്ഥാപനത്തിലെ ഷിഫ്റ്റുകൾ. ഓരോ ഒഴിവിനും ഒന്ന് തിരഞ്ഞെടുക്കും, ഉദാ: രാവിലെ 07:00 – 15:00.",
@@ -406,7 +408,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'menu.open': "മെനു",
   'menu.inbox': "മെസേജുകൾ",
   'menu.profiles': "എന്റെ പ്രൊഫൈലുകൾ",
-  'menu.help': "സഹായം",
+  'menu.help': 'ബന്ധപ്പെടുക',
   'menu.privacy': "സ്വകാര്യത",
   'menu.settings': "സെറ്റിംഗ്സ്",
   'menu.language': 'ഭാഷ',
@@ -811,7 +813,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'payout.approved': "അംഗീകരിച്ചു",
   'payout.paid': "അടച്ചു",
 
-  'help.title': "സഹായം",
+  'help.title': 'ബന്ധപ്പെടുക',
   'help.callMeBack': "എന്നെ തിരികെ വിളിക്കുക",
   'help.callHours': "ഒരു Laboura ഏജന്റ് നിങ്ങളെ തിരികെ വിളിക്കും.",
   'help.topic': "നിങ്ങൾക്ക് എന്തിനാണ് സഹായം വേണ്ടത്?",

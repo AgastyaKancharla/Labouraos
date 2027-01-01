@@ -16,6 +16,7 @@ import { wizjsKn } from './wizjs.kn';
 import { wizbizKn } from './wizbiz.kn';
 import { dec7jsKn } from './dec7js.kn';
 import { bpKn } from './bp.kn';
+import { contactusKn } from './contactus.kn';
 
 /** App wording in Kannada (1 Dec). Any key missing here shows in English. */
 export const kn: Partial<Record<MessageKey, string>> = {
@@ -36,6 +37,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   ...wizbizKn,
   ...dec7jsKn,
   ...bpKn,
+  ...contactusKn,
   'shifts.title': 'ನಿಮ್ಮ ಶಿಫ್ಟ್‌ಗಳು',
   'shifts.intro': 'ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳು. ಪ್ರತಿ ಖಾಲಿ ಹುದ್ದೆಗೆ ಒಂದು ಶಿಫ್ಟ್ ಆರಿಸಿ, ಉದಾ: ಬೆಳಗ್ಗೆ 07:00 – 15:00.',
   'shifts.none': 'ಇನ್ನೂ ಶಿಫ್ಟ್ ಇಲ್ಲ. ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳನ್ನು ಸೇರಿಸಿ.',
@@ -399,7 +401,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'menu.open': 'ಮೆನು',
   'menu.inbox': 'ಮೆಸೇಜ್',
   'menu.profiles': 'ನನ್ನ ಪ್ರೊಫೈಲ್‌ಗಳು',
-  'menu.help': 'ಸಹಾಯ',
+  'menu.help': 'ಸಂಪರ್ಕಿಸಿ',
   'menu.privacy': 'ಗೌಪ್ಯತೆ',
   'menu.settings': 'ಸೆಟ್ಟಿಂಗ್ಸ್',
   'menu.language': 'ಭಾಷೆ',
@@ -804,7 +806,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'payout.approved': 'ಅನುಮೋದನೆ ಆಗಿದೆ',
   'payout.paid': 'ಪಾವತಿ ಆಗಿದೆ',
 
-  'help.title': 'ಸಹಾಯ',
+  'help.title': 'ಸಂಪರ್ಕಿಸಿ',
   'help.callMeBack': 'ನನಗೆ ಕರೆ ಮಾಡಿ',
   'help.callHours': 'Laboura ಏಜೆಂಟ್ ನಿಮಗೆ ಮರಳಿ ಕರೆ ಮಾಡುತ್ತಾರೆ.',
   'help.topic': 'ನಿಮಗೆ ಯಾವುದರಲ್ಲಿ ಸಹಾಯ ಬೇಕು?',

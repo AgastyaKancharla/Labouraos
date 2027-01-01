@@ -125,10 +125,12 @@ export interface CompanyDetails {
   grievanceOfficer: { name: string | null; phone: string | null; email: string | null };
 }
 
-/** Laboura's own phone number and email for "Talk to Laboura" (null = not set, hide it). */
+/** Laboura's own phone number, email and WhatsApp number for "Talk to Laboura" and Contact us (null = not set, hide it). */
 export interface SupportContact {
   phone: string | null;
   email: string | null;
+  /** Contact us (21 Dec 2026): WhatsApp number as 91 and 10 digits ("919876543210"), for "Chat on WhatsApp". Missing = not set. */
+  whatsapp?: string | null;
 }
 
 /** Walk-in at the business, or a call on his phone (7 Dec 2026; null/absent = not said). */

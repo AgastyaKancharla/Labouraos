@@ -16,6 +16,7 @@ import { wizjsTa } from './wizjs.ta';
 import { wizbizTa } from './wizbiz.ta';
 import { dec7jsTa } from './dec7js.ta';
 import { bpTa } from './bp.ta';
+import { contactusTa } from './contactus.ta';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
 export const ta: Partial<Record<MessageKey, string>> = {
@@ -36,6 +37,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   ...wizbizTa,
   ...dec7jsTa,
   ...bpTa,
+  ...contactusTa,
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',
   'shifts.intro': 'உங்கள் கடையில் நடக்கும் ஷிஃப்ட்கள். ஒவ்வொரு காலியிடத்துக்கும் ஒன்றைத் தேர்ந்தெடுக்கவும். எ.கா. காலை 07:00 – 15:00.',
@@ -406,7 +408,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'menu.open': 'மெனு',
   'menu.inbox': 'செய்திகள்',
   'menu.profiles': 'என் ப்ரொஃபைல்கள்',
-  'menu.help': 'உதவி',
+  'menu.help': 'தொடர்பு கொள்ள',
   'menu.privacy': 'தனியுரிமை',
   'menu.settings': 'செட்டிங்ஸ்',
   'menu.language': 'மொழி',
@@ -811,7 +813,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'payout.approved': 'ஒப்புதல் பெற்றது',
   'payout.paid': 'செலுத்தப்பட்டது',
 
-  'help.title': 'உதவி',
+  'help.title': 'தொடர்பு கொள்ள',
   'help.callMeBack': 'என்னைத் திரும்ப அழையுங்கள்',
   'help.callHours': 'Laboura ஏஜென்ட் உங்களைத் திரும்ப அழைப்பார்.',
   'help.topic': 'எதில் உதவி வேண்டும்?',

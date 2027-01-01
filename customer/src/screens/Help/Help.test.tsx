@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { searchParams } from '@/test/expo-router-mock';
 import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
@@ -32,6 +33,28 @@ describe('Help (app v3)', () => {
     expect(screen.getByTestId('help-fraud')).toHaveTextContent(/never ask you to pay anyone for a job/);
     await fireEvent.press(screen.getByTestId('help-email'));
     expect(await screen.findByTestId('contact-sheet')).toBeTruthy();
+  });
+
+  it('Contact us (21 Dec 2026): Chat on WhatsApp opens a chat with Laboura\'s number and his ID typed in', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const api = fakeApi({
+      config: async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, support: { phone: '1800 123 4567', email: null, whatsapp: '919876543210' } }) as never,
+      callbackRequests: async () => [],
+    });
+    await renderWithApp(<Help />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    expect(await screen.findByTestId('help-whatsapp')).toHaveTextContent(/\+91 98765 43210/);
+    expect(screen.getByTestId('help-call')).toHaveTextContent(/1800 123 4567/);
+    expect(screen.queryByTestId('help-email')).toBeNull();
+    await fireEvent.press(screen.getByTestId('help-whatsapp'));
+    expect(openURL).toHaveBeenCalledWith(`https://wa.me/919876543210?text=${encodeURIComponent(`Hi Laboura, my ID is ${jsProfile.code}.`)}`);
+    openURL.mockRestore();
+  });
+
+  it('Contact us: no WhatsApp number on the server, no WhatsApp row; the job seeker gets the new questions', async () => {
+    await renderWithApp(<Help />, { api: fakeApi({ callbackRequests: async () => [] }), account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    await fireEvent.press(await screen.findByTestId('help-faq-q-faq.js.startQ'));
+    expect(screen.getByTestId('help-faq-job_seeker')).toHaveTextContent(/whichever happens last/);
+    expect(screen.queryByTestId('help-whatsapp')).toBeNull();
   });
 
   it('"Problem with this?" opens Help with the Contact sheet on its topic', async () => {

@@ -14,7 +14,7 @@ import { routes } from '@/navigation/routes';
 import { formatDayIst } from '@/lib/format';
 import { colors, fonts, radius, type Accent } from '@/theme';
 import { ContactSheet, type ContactTopic } from '../shared/ContactSheet';
-import { callUrl, openUrl, useSupport } from '../shared/useSupport';
+import { callUrl, openUrl, shownWhatsapp, useSupport, whatsappUrl } from '../shared/useSupport';
 import { AboutLaboura, GrievanceOfficer } from '../shared/CompanyInfo';
 
 /** "Problem with this?" buttons send the older call-back topic names: they pick the Contact sheet's topic. */
@@ -30,21 +30,31 @@ type Faq = [MessageKey, MessageKey, IconName, Accent];
 const FAQ_BY_KIND: Record<ProfileKind | 'none', Faq[]> = {
   job_seeker: [
     ['help.faq1q', 'help.faq1a', 'rupee', 'good'],
-    ['help.faq2q', 'help.faq2a', 'refund', 'royal'],
+    ['faq.js.startQ', 'faq.js.startA', 'calendar', 'royal'],
+    ['faq.js.offerQ', 'faq.js.offerA', 'briefcase', 'gold'],
     ['help.faq3q', 'help.faq3a', 'briefcase', 'orange'],
     ['faq.js.hitsQ', 'faq.js.hitsA', 'clock', 'cyan'],
+    ['faq.js.pausedQ', 'faq.js.pausedA', 'clock', 'orange'],
+    ['help.faq2q', 'help.faq2a', 'refund', 'royal'],
+    ['faq.js.detailsQ', 'faq.js.detailsA', 'user', 'navy'],
   ],
   business: [
     ['help.faq4q', 'help.faq4a', 'shield', 'cyan'],
     ['faq.biz.planQ', 'faq.biz.planA', 'rupee', 'good'],
-    ['faq.biz.replaceQ', 'faq.biz.replaceA', 'users', 'royal'],
+    ['faq.biz.feeWhenQ', 'faq.biz.feeWhenA', 'calendar', 'royal'],
+    ['faq.biz.firstBackQ', 'faq.biz.firstBackA', 'refund', 'gold'],
     ['faq.biz.resultQ', 'faq.biz.resultA', 'calendar', 'orange'],
+    ['faq.biz.replaceQ', 'faq.biz.replaceA', 'users', 'royal'],
+    ['faq.biz.directQ', 'faq.biz.directA', 'shield', 'orange'],
+    ['faq.biz.closeQ', 'faq.biz.closeA', 'briefcase', 'navy'],
   ],
   referral_partner: [
     ['faq.ref.earnQ', 'faq.ref.earnA', 'rupee', 'good'],
     ['faq.ref.whenQ', 'faq.ref.whenA', 'calendar', 'royal'],
+    ['faq.ref.notPaidQ', 'faq.ref.notPaidA', 'clock', 'gold'],
     ['faq.ref.upiQ', 'faq.ref.upiA', 'refund', 'orange'],
     ['faq.ref.leadQ', 'faq.ref.leadA', 'users', 'cyan'],
+    ['faq.ref.namesQ', 'faq.ref.namesA', 'shield', 'navy'],
   ],
   none: [
     ['help.faq1q', 'help.faq1a', 'rupee', 'good'],
@@ -52,6 +62,10 @@ const FAQ_BY_KIND: Record<ProfileKind | 'none', Faq[]> = {
   ],
 };
 /**
+ * Contact us (owner, 21 Dec 2026): Help is now called Contact us (same address, /help), with Call us (the
+ * toll-free number in SUPPORT_PHONE), Chat on WhatsApp (WHATSAPP_DISPLAY_NUMBER, his ID typed in the first
+ * message, the chat lands in the office WhatsApp inbox), Email us and more common questions per role.
+ *
  * Help (7 Dec 2026 redesign, prototype Help): Call us and Email us (our own team answers; no call-back
  * request), My requests (the last few, with their status), quick answers for the role, and the
  * fraud note. Phone and email come from GET /config `support`; one that is not set is hidden.
@@ -75,7 +89,7 @@ export default function Help() {
     <View style={styles.flex} testID="help">
       <AppHeader title={t('help.title')} onBack={() => router.back()} showAccountActions />
       <Screen>
-        <Text variant="muted">{t('help.ownTeam')}</Text>
+        <Text variant="muted">{t('contactus.intro')}</Text>
         <View style={styles.card} testID="help-contact">
           {support.phone ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`${t('talk.call')}, ${support.phone}`} onPress={() => openUrl(callUrl(support.phone!))} style={styles.contact} testID="help-call">
@@ -87,6 +101,24 @@ export default function Help() {
                 <Text variant="muted">{support.phone}</Text>
               </View>
               <Text style={styles.link}>{t('help.callWord')}</Text>
+            </Pressable>
+          ) : null}
+          {support.whatsapp ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t('contactus.whatsapp')}, ${shownWhatsapp(support.whatsapp)}`}
+              onPress={() => openUrl(whatsappUrl(support.whatsapp!, activeProfile?.code ?? ''))}
+              style={styles.contact}
+              testID="help-whatsapp"
+            >
+              <View style={styles.contactIcon}>
+                <Icon name="chat" size={20} color={colors.blue} />
+              </View>
+              <View style={styles.flex}>
+                <Text variant="bodyStrong">{t('contactus.whatsapp')}</Text>
+                <Text variant="muted">{shownWhatsapp(support.whatsapp)}</Text>
+              </View>
+              <Text style={styles.link}>{t('contactus.whatsappWord')}</Text>
             </Pressable>
           ) : null}
           {support.email ? (
@@ -101,7 +133,7 @@ export default function Help() {
               <Text style={styles.link}>{t('help.writeWord')}</Text>
             </Pressable>
           ) : null}
-          {!support.phone && !support.email ? <Text variant="muted" style={styles.pad}>{t('help.noContact')}</Text> : null}
+          {!support.phone && !support.email && !support.whatsapp ? <Text variant="muted" style={styles.pad}>{t('help.noContact')}</Text> : null}
         </View>
 
         <View style={styles.card} testID="help-requests-card">

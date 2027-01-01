@@ -199,10 +199,15 @@ export function toDetailsPatch(changes: Record<string, DetailsValue>): Record<st
 
 // ------------------------------------------------------------ homes
 
-/** GET /config `support` (7 Dec 2026): blank or missing values are null (the app hides them). */
-export function toSupport(w: { phone?: unknown; email?: unknown } | null | undefined): SupportContact {
+/**
+ * GET /config `support` (7 Dec 2026): blank or missing values are null (the app hides them).
+ * `whatsapp` (Contact us, 21 Dec 2026) is kept only as 91 and an Indian mobile's 10 digits; anything else
+ * (or an older server that sends none) is null and "Chat on WhatsApp" is hidden.
+ */
+export function toSupport(w: { phone?: unknown; email?: unknown; whatsapp?: unknown } | null | undefined): SupportContact {
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
-  return { phone: text(w?.phone), email: text(w?.email) };
+  const wa = typeof w?.whatsapp === 'string' ? w.whatsapp.replace(/\D/g, '') : '';
+  return { phone: text(w?.phone), email: text(w?.email), whatsapp: /^91[6-9]\d{9}$/.test(wa) ? wa : null };
 }
 
 /** 10 Dec 2026: GET /config `company`, read loosely (an older server sends none: null). */
