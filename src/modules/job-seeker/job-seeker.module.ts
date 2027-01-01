@@ -15,6 +15,8 @@ import { OtpModule } from '../../common/otp/otp.module';
 import { AadhaarQrModule } from '../aadhaar-qr/aadhaar-qr.module';
 import { NotificationModule } from '../notification/notification.module';
 import { RegisterForAgentModule } from '../register-for-agent/register-for-agent.module';
+import { MapsLinkModule } from '../maps-link/maps-link.module';
+import { PlacePinService } from './place-pin.service';
 import { JobSeekerFlowService } from './job-seeker-flow.service';
 import {
   CANDIDATE_PHOTO_STORAGE,
@@ -23,12 +25,13 @@ import {
 } from './photo-storage';
 
 @Module({
-  imports: [PaymentModule, PricingModule, ConsentModule, ReviewFlagModule, TradeModule, MessageModule, OtpModule, AadhaarQrModule, LegalModule, NotificationModule, RegisterForAgentModule],
+  imports: [PaymentModule, PricingModule, ConsentModule, ReviewFlagModule, TradeModule, MessageModule, OtpModule, AadhaarQrModule, LegalModule, NotificationModule, RegisterForAgentModule, MapsLinkModule],
   controllers: [JobSeekerController, JobSeekerHitController, RegistrationController],
   providers: [
     JobSeekerService,
     RegistrationJourneyService,
     JobSeekerFlowService,
+    PlacePinService,
     {
       provide: CANDIDATE_PHOTO_STORAGE,
       useFactory: () => process.env.CANDIDATE_PHOTO_STORAGE_MODE === 'supabase'
@@ -36,6 +39,6 @@ import {
         : sharedCandidatePhotoStorage,
     },
   ],
-  exports: [JobSeekerService, JobSeekerFlowService, CANDIDATE_PHOTO_STORAGE],
+  exports: [JobSeekerService, PlacePinService, JobSeekerFlowService, CANDIDATE_PHOTO_STORAGE],
 })
 export class JobSeekerModule {}

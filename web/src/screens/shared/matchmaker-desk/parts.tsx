@@ -42,9 +42,14 @@ export function useRecordLinks() {
  * A business name on any desk card opens that business's page (owner, 30 Dec 2026: "so we can call them"). Always the page
  * with the Call button (PP-Business; a call agent's one profile); the CEO's C-Business has none.
  */
-export function BusinessName({ business }: { business: { code: string; name: string } }) {
+export function BusinessName({ business, onOpen }: { business: { code: string; name: string }; onOpen?: () => void }) {
   const to = useScreenPath();
-  return <Link className="md-biz" to={to('PP-Business', { id: business.code })}>{business.name}</Link>;
+  return <Link className="md-biz" onClick={onOpen} to={to('PP-Business', { id: business.code })}>{business.name}</Link>;
+}
+
+/** The same for a job seeker: the name opens the whole page. */
+export function SeekerName({ person, onOpen }: { person: { code: string; name: string }; onOpen?: () => void }) {
+  return <Link className="md-biz" onClick={onOpen} to={useRecordLinks().seeker(person.code)}>{person.name}</Link>;
 }
 
 export function Badges({ list }: { list: Badge[] }) {

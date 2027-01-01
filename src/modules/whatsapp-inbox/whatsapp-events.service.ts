@@ -211,6 +211,9 @@ export class WhatsAppEventsService {
 
   /** Job seekers whose registration link journey stopped (agent registrations; app sign-ups have the tracker). */
   private async nudges(now: Date): Promise<{ stopped: number; payment: number }> {
+    // Automatic messages off: make no link either. (Until 1 Jan 2027 a new link was made for every person again and again, and only
+    // the message was held back, so every profile showed links nobody was sent.)
+    if (await this.messaging.automaticStopped({ template: 'registration_stopped' })) return { stopped: 0, payment: 0 };
     const links = await this.prisma.publicLink.findMany({
       where: { purpose: 'registration', subjectType: 'job_seeker', createdAt: { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) } },
       select: { subjectId: true, createdAt: true },

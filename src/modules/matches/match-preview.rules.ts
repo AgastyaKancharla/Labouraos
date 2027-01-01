@@ -1,6 +1,6 @@
 import { TradeResolver, tradeTier } from '../trade/related-trades';
 import { businessCheckRequired } from '../business/business-check-switch';
-import { anywhereApplies, distanceLabel, travelReach, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
+import { DEFAULT_MATCH_KM, anywhereApplies, distanceLabel, mayMove, originsInMatchRange, travelReach, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import { businessCandidateAccess, BusinessCandidateAccessInput } from '../business/business-candidate-access';
 
@@ -227,20 +227,24 @@ export function assessFit(
   let distanceKm: number | null = null;
   let distanceFromArea: string | null = null;
   let farAway = false;
-  const origins = travelOrigins(s, s.preferredAreas);
+  const pinned = v.latitude !== null && v.longitude !== null;
   const anywhere = anywhereApplies(s, v.city);
-  const nearest = v.latitude !== null && v.longitude !== null ? travelReach(origins, v.latitude, v.longitude, s.travelDistanceKm, anywhere) : null;
+  // Owner, 1 Jan 2027: 20 km, or further when he said he can travel more or will move (travel-distance.ts).
+  const travelKm = s.travelDistanceKm ?? DEFAULT_MATCH_KM;
+  const places = travelOrigins(s, s.preferredAreas);
+  const range = originsInMatchRange(places, v.latitude ?? 0, v.longitude ?? 0, travelKm, anywhere);
+  const moves = pinned && range.tooFar && mayMove(s, v);
+  if (pinned && range.tooFar && !moves) return { reason: 'distance' };
+  const nearest = pinned ? travelReach(moves ? places : range.near, v.latitude!, v.longitude!, travelKm, anywhere) : null;
   if (nearest) {
     distanceKm = Math.round(nearest.distanceKm * 10) / 10;
-    const limit = nearest.limitKm;
-    if (limit === null) missing.push('travel distance');
-    else if (!anywhere && distanceKm > limit) {
-      if (v.extras?.includes('accommodation') && (s.willingToRelocate || s.needsAccommodation)) {
-        ask.push('Outstation with stay, will you move?');
-      } else if (distanceKm <= Math.max(limit * FAR_TIMES, limit + FAR_EXTRA_KM)) {
-        farAway = true;
-        ask.push(`A bit far: ${distanceKm} km, limit ${limit} km`);
-      } else return { reason: 'distance' };
+    if (moves) ask.push(v.extras?.includes('accommodation') ? 'Outstation with stay, will you move?' : 'Outstation, will you move?');
+    else if (!nearest.within) {
+      // He said less: a little over it is still asked, as before. (The desk lists everybody up to 20 km.)
+      const limit = nearest.limitKm!;
+      if (distanceKm > Math.max(limit * FAR_TIMES, limit + FAR_EXTRA_KM)) return { reason: 'distance' };
+      farAway = true;
+      ask.push(`A bit far: ${distanceKm} km, limit ${nearest.limitKm} km`);
     }
     distanceFromArea = nearest.origin.kind === 'preferred' ? nearest.origin.area : null;
     why.push(distanceLabel(distanceKm, nearest.origin));

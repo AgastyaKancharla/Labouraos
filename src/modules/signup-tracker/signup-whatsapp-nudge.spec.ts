@@ -111,7 +111,7 @@ describe('registration reminders on WhatsApp (owner, 10 Dec 2026)', () => {
       ...over,
     });
 
-    function setup(opts: { tracker?: Record<string, unknown> | null; earlier?: boolean; blocked?: boolean; sendStatus?: string; business?: Record<string, unknown> } = {}) {
+    function setup(opts: { tracker?: Record<string, unknown> | null; earlier?: boolean; blocked?: boolean; stopped?: boolean; sendStatus?: string; business?: Record<string, unknown> } = {}) {
       const tracker = opts.tracker === undefined ? { subjectType: 'job_seeker', subjectId: 'js-1', contactConsent: true, outcome: 'open' } : opts.tracker;
       const prisma = {
         signupTracker: { findUnique: jest.fn().mockResolvedValue(tracker) },
@@ -126,6 +126,7 @@ describe('registration reminders on WhatsApp (owner, 10 Dec 2026)', () => {
         referral: { findUnique: jest.fn().mockResolvedValue({ name: 'Ravi Kumar', code: 'RF-00007', anonymisedAt: null }) },
       };
       const messaging = {
+        automaticStopped: jest.fn().mockResolvedValue(Boolean(opts.stopped)),
         messagingBlocked: jest.fn().mockResolvedValue(Boolean(opts.blocked)),
         sendPreferWhatsApp: jest.fn().mockResolvedValue({ status: opts.sendStatus ?? 'sent' }),
       };
@@ -174,6 +175,10 @@ describe('registration reminders on WhatsApp (owner, 10 Dec 2026)', () => {
       const blocked = setup({ blocked: true });
       await expect(blocked.service.nudge(reminder())).resolves.toBe('skipped');
       expect(blocked.messaging.sendPreferWhatsApp).not.toHaveBeenCalled();
+      // Automatic messages off: no message, and no link made for it either.
+      const stopped = setup({ stopped: true });
+      await expect(stopped.service.nudge(reminder())).resolves.toBe('skipped');
+      expect(stopped.consentLinks.createLink).not.toHaveBeenCalled();
     });
 
     it('business, agreement not signed: steps left with a fresh agreement link and the ₹499', async () => {

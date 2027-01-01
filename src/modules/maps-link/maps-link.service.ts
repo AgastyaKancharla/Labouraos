@@ -572,6 +572,12 @@ export class MapsLinkService {
     return (await this.searchPlace(text)).place;
   }
 
+  /** The same search for a background job: `reached` false = no map service answered, so try again later. */
+  async findPlace(text: string): Promise<{ place: { latitude: number; longitude: number } | null; reached: boolean }> {
+    const { place, reached } = await this.searchPlace(text);
+    return { place: place && { latitude: place.latitude, longitude: place.longitude }, reached };
+  }
+
   /**
    * The search, and whether a map service answered at all (so "not found" and
    * "could not look it up" differ). Google Places first when its key is set;

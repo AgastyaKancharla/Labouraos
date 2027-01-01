@@ -8,6 +8,7 @@ import { runsJobs } from '../common/process/process-role';
 import { MissedCallAssigner } from '../modules/telephony/missed-call-assigner.service';
 import { WorkHandoverService } from '../modules/follow-up/work-handover.service';
 import { ReachRuleService } from '../modules/missed-call-rule/reach-rule.service';
+import { PlacePinService } from '../modules/job-seeker/place-pin.service';
 import { MatchmakerChaseService } from '../modules/follow-up/matchmaker-chase.service';
 
 /** Every job shares one queue (src/jobs/job-queue.ts, AGENTS.md §9a). */
@@ -35,6 +36,8 @@ export class CallWorkSweepJob implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly prisma?: PrismaService,
     /** Switch reach_rule: closes the missed calls of people reached or not reachable (optional only for unit tests). */
     @Optional() private readonly reach?: ReachRuleService,
+    /** 1 Jan 2027: puts people whose area is only in words on the map (optional only for unit tests). */
+    @Optional() private readonly pins?: PlacePinService,
   ) {}
 
   getQueue(): Queue {
@@ -68,7 +71,11 @@ export class CallWorkSweepJob implements OnModuleInit, OnModuleDestroy {
     const back = await this.handover.returnAfterLeave(now);
     // 12 Dec 2026: the matchmaker's result and fee chase tasks are made and closed here.
     const chase = await this.chases.sweep(now);
+    // Last, and never in the way of the calls: a map service that is down only leaves people without a place for now.
+    const pins = (await this.pins?.sweep().catch((error: Error) => { this.logger.warn(`Places not looked up: ${error.message}`); return null; })) ?? { placed: 0, notFound: 0 };
     return {
+      peoplePlacedOnMap: pins.placed,
+      placesNotFound: pins.notFound,
       missedCallsAssigned: missed.assigned,
       missedCallsWaiting: missed.waiting,
       missedCallBells: missed.bells,

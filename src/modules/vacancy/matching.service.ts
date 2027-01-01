@@ -17,7 +17,7 @@ import { compareMatches, refundPriorityOf } from '../refund-priority/refund-prio
 import { loadHiddenSeekerIds, loadRemovedPeople } from '../vacancy-marks/vacancy-marks.read';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import {
-  anywhereApplies, loadPreferredAreaCentres, travelReach, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
+  DEFAULT_MATCH_KM, anywhereApplies, loadPreferredAreaCentres, travelReach, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
 } from './travel-distance';
 import { BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE, businessAccessMessage, businessCandidateAccess, BusinessCandidateAccessInput, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { wantedExtrasOf } from '../job-seeker/job-needs';
@@ -630,7 +630,6 @@ export class MatchingService {
       if (vacancy.latitude === null || vacancy.longitude === null) continue;
       const reach = reachOf(seeker, vacancy);
       if (reach === null) continue;
-      if (seeker.travelDistanceKm === null) continue;
       if (!reach.within) continue;
       withinDistance += 1;
       if (vacancy.salaryMinPaise !== null && this.salarySuitability(seeker, vacancy, policy.salaryDaysPerMonth) === false) {
@@ -686,7 +685,6 @@ export class MatchingService {
     if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) return empty('consent_missing');
     if (this.hasLiveOffer(seeker.id, seeker)) return empty('live_offer');
     if (originsOf(seeker).length === 0) return empty('no_location');
-    if (seeker.travelDistanceKm === null) return empty('no_travel_distance');
     const listedTrades = new Set(
       (await this.prisma.trade.findMany({ where: { active: true }, select: { nameKey: true } })).map((row) => row.nameKey),
     );
@@ -1217,10 +1215,6 @@ export class MatchingService {
         leftOut.no_location += 1;
         continue;
       }
-      if (seeker.travelDistanceKm === null && !bothYes) {
-        leftOut.no_travel_distance += 1;
-        continue;
-      }
       if (!nearest?.within && !bothYes) continue;
       if (!this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now, allowPaidNotFieldChecked)) continue;
       const match = this.score(
@@ -1351,7 +1345,7 @@ export class MatchingService {
   ): CandidateMatch {
     const matchedTrade = seeker.trades.find((trade) => trade.trade.trim().toLowerCase() === vacancy.tradeSkill.trim().toLowerCase());
     const experience = matchedTrade?.yearsExperience ?? 0;
-    const travelDistance = seeker.travelDistanceKm ?? 0;
+    const travelDistance = seeker.travelDistanceKm ?? DEFAULT_MATCH_KM;
     const deadline = seeker.guaranteeStartsAt ? refundGuaranteeDeadline(seeker.guaranteeStartsAt, guaranteeDays) : null;
     const daysLeft = deadline ? Math.ceil((deadline.getTime() - now.getTime()) / DAY_MS) : guaranteeDays;
     const clockScore = deadline && now > deadline && this.refundStillOwed(seeker) ? 1 : clip((guaranteeDays - daysLeft) / guaranteeDays);
@@ -1515,10 +1509,10 @@ function originsOf(seeker: MatchCandidate): TravelOrigin[] {
   return travelOrigins(seeker, seeker.preferredAreaCentres);
 }
 
-/** The vacancy measured from each of his places against that place's own km; null without a pin on either side. */
+/** The vacancy measured from each of his places against that place's own km (20 when he never said, owner, 1 Jan 2027); null without a pin on either side. */
 function reachOf(seeker: MatchCandidate, vacancy: { latitude: number | null; longitude: number | null; city?: string }) {
   if (vacancy.latitude === null || vacancy.longitude === null) return null;
-  return travelReach(originsOf(seeker), vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhereApplies(seeker, vacancy.city));
+  return travelReach(originsOf(seeker), vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm ?? DEFAULT_MATCH_KM, anywhereApplies(seeker, vacancy.city));
 }
 
 /** The Trade.nameKey form of a trade name (the same normalisation as the trade list). */

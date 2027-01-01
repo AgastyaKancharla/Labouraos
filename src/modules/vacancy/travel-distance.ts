@@ -24,6 +24,29 @@ export type TravelOrigin = {
 
 export type PreferredAreaCentre = { name: string; latitude: number | null; longitude: number | null; km?: number };
 
+/**
+ * Owner, 1 Jan 2027: a job matches within 20 km. "If someone is telling that they can travel more, then we will link them; people
+ * who are not telling, it is just 20 km." So: a person who was never asked counts as 20 km; one who said more (a longer travel
+ * distance, "anywhere in the city", or that he will move) matches that far; one who said less is still listed up to 20 km, marked as
+ * over his limit. A place not known cannot be measured and is not cut. A pair linked by hand or where both said yes may be booked.
+ */
+export const DEFAULT_MATCH_KM = 20;
+
+/** How far from one of his places a job may be: 20 km, or what he said when that is more. */
+export const matchKm = (own: number | null | undefined): number => Math.max(DEFAULT_MATCH_KM, own ?? 0);
+
+/** His places that are near enough to the vacancy to match; `tooFar` when he has places and none of them is. */
+export function originsInMatchRange(
+  origins: readonly TravelOrigin[], vacancyLat: number, vacancyLon: number, travelKm: number | null, anywhere = false,
+): { near: TravelOrigin[]; tooFar: boolean } {
+  const near = anywhere ? [...origins] : origins.filter((o) => distanceInKm(o.latitude, o.longitude, vacancyLat, vacancyLon) <= matchKm(o.km ?? travelKm));
+  return { near, tooFar: origins.length > 0 && near.length === 0 };
+}
+
+/** He said he will move, or he needs a stay and the job gives one: the one case a job may be further than that. */
+export const mayMove = (s: { willingToRelocate?: boolean | null; needsAccommodation?: boolean | null }, v: { extras?: string[] | null }): boolean =>
+  s.willingToRelocate === true || (s.needsAccommodation === true && Boolean(v.extras?.includes('accommodation')));
+
 /** Great-circle distance in km (haversine). */
 export function distanceInKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const radians = (degrees: number) => degrees * Math.PI / 180;
