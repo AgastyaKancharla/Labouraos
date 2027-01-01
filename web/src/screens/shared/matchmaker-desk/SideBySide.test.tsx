@@ -52,7 +52,7 @@ describe('Matches side by side (owner, 31 Dec 2026)', () => {
     mockApi(deskRoutes);
     signInAs('call_agent');
     renderScreen(<MatchmakerDesk />, at('call-agent'));
-    await userEvent.click(await screen.findByRole('button', { name: 'NASEEMA' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
     const panel = await screen.findByRole('dialog', { name: 'NASEEMA · JS-00079' });
     expect(panel).toHaveTextContent('wants ₹17,000–₹18,000');
     await userEvent.keyboard('{Escape}');
@@ -63,6 +63,25 @@ describe('Matches side by side (owner, 31 Dec 2026)', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(names(right())).toEqual(['NASEEMA']);
+  });
+
+  it('names open the whole page, the business card has Call and Chat, and the row shows the person (owner, 1 Jan 2027)', async () => {
+    const lost = person({ id: 'p3', code: 'JS-00003', name: 'Asha', fits: [{ ...fits[0]!, label: 'close', distanceKm: null, withinTravel: null, kmOverLimit: 0, payGapPaise: 0 }] });
+    const api = mockApi({ ...withPeople([lost, person()]), 'POST /calls': { callRecordId: 'c1' } });
+    signInAs('call_agent');
+    renderScreen(<MatchmakerDesk />, at('call-agent'));
+    const jobs = await screen.findByRole('list', { name: 'Open jobs' });
+    const card = within(jobs).getAllByRole('listitem')[0]!;
+    expect(within(card).getByRole('link', { name: 'The Food Cart' })).toHaveAttribute('href', expect.stringContaining('BZ-00032'));
+    await userEvent.click(within(card).getByRole('button', { name: '☎ Call' }));
+    await waitFor(() => expect(api.calls('POST /calls')[0]!.body).toMatchObject({ subjectType: 'business', subjectId: 'b32' }));
+    const row = screen.getByRole('article', { name: 'NASEEMA' });
+    expect(within(row).getByRole('link', { name: 'NASEEMA' })).toHaveAttribute('href', expect.stringContaining('JS-00079'));
+    expect(row).toHaveTextContent('Bommanahalli');
+    expect(row).toHaveTextContent('wants ₹17,000–₹18,000');
+    // Someone whose place is not saved cannot be measured: last, and said so.
+    expect(names(right())).toEqual(['NASEEMA', 'Asha']);
+    expect(right()).toHaveTextContent('Only within 20 km. 1 has no distance');
   });
 
   it('starts from the job seeker: the person on the left, every job that fits on the right', async () => {
@@ -109,6 +128,6 @@ describe('Matches side by side (owner, 31 Dec 2026)', () => {
     expect(document.querySelector('.md')!.textContent).not.toContain('₹');
     expect(screen.queryByRole('button', { name: '☎ Call' })).not.toBeInTheDocument();
     await userEvent.click(empty);
-    expect(right()).toHaveTextContent('Nobody of ours fits this job yet. Tell the field team.');
+    expect(right()).toHaveTextContent('Nobody of ours within 20 km fits this job yet. Tell the field team.');
   });
 });

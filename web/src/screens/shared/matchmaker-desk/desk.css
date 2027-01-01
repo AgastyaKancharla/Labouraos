@@ -148,3 +148,20 @@
   /* On a phone the people come right under a short job list. */
   .md .md-side > .md-list { max-height: 300px; }
 }
+
+/* Owner, 1 Jan 2027: a name opens the page, Call and Chat on the left card; the tap area under them covers the rest of the card. */
+.md-pick { position: relative; }
+.md-pick__go { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.md-pick__go::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
+.md-pick__go:focus-visible { outline: none; }
+.md-pick__go:focus-visible::after { outline: 2px solid var(--royal); }
+.md-pick__top { position: relative; z-index: 1; width: fit-content; max-width: 100%; }
+.md-pick__top .btn, .md-pick__top .btn2 { min-height: 32px; padding: 4px 12px; font-size: 12px; }
+.md-pair__head { justify-content: flex-start; align-items: center; }
+.md-pair__facts { font-size: 13px; font-weight: 700; }
+/* One straight row of equal buttons: the fee link and its Copy had their own dashed box and sat at different heights. */
+.md .md-pair__buttons { gap: 8px; align-items: center; margin-top: 2px; }
+.md .md-pair__buttons .md-send { border: 0; padding: 0; gap: 8px; align-items: center; }
+.md .md-pair__buttons .md-send > div:last-child { margin-top: 0; }
+.md .md-pair__buttons .btn, .md .md-pair__buttons .btn2 { min-height: 36px; height: auto; margin: 0; padding: 6px 14px; font-size: 12.5px; }
+.md-pair .md-facts { flex-direction: row; flex-wrap: wrap; gap: 3px 16px; }

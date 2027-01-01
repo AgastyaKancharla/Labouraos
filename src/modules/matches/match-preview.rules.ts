@@ -1,6 +1,6 @@
 import { TradeResolver, tradeTier } from '../trade/related-trades';
 import { businessCheckRequired } from '../business/business-check-switch';
-import { anywhereApplies, distanceLabel, travelReach, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
+import { anywhereApplies, distanceLabel, originsInMatchRange, travelReach, PreferredAreaCentre, travelOrigins } from '../vacancy/travel-distance';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import { businessCandidateAccess, BusinessCandidateAccessInput } from '../business/business-candidate-access';
 
@@ -227,7 +227,11 @@ export function assessFit(
   let distanceKm: number | null = null;
   let distanceFromArea: string | null = null;
   let farAway = false;
-  const origins = travelOrigins(s, s.preferredAreas);
+  // Owner, 1 Jan 2027: never more than 20 km, whatever his own limit is.
+  const pinned = v.latitude !== null && v.longitude !== null;
+  const range = originsInMatchRange(travelOrigins(s, s.preferredAreas), v.latitude ?? 0, v.longitude ?? 0);
+  if (pinned && range.tooFar) return { reason: 'distance' };
+  const origins = range.near;
   const anywhere = anywhereApplies(s, v.city);
   const nearest = v.latitude !== null && v.longitude !== null ? travelReach(origins, v.latitude, v.longitude, s.travelDistanceKm, anywhere) : null;
   if (nearest) {

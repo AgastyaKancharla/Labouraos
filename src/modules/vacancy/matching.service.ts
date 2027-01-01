@@ -17,7 +17,7 @@ import { compareMatches, refundPriorityOf } from '../refund-priority/refund-prio
 import { loadHiddenSeekerIds, loadRemovedPeople } from '../vacancy-marks/vacancy-marks.read';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import {
-  anywhereApplies, loadPreferredAreaCentres, travelReach, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
+  MAX_MATCH_KM, anywhereApplies, loadPreferredAreaCentres, travelReach, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
 } from './travel-distance';
 import { BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE, businessAccessMessage, businessCandidateAccess, BusinessCandidateAccessInput, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { wantedExtrasOf } from '../job-seeker/job-needs';
@@ -631,7 +631,7 @@ export class MatchingService {
       const reach = reachOf(seeker, vacancy);
       if (reach === null) continue;
       if (seeker.travelDistanceKm === null) continue;
-      if (!reach.within) continue;
+      if (!reach.within || reach.distanceKm > MAX_MATCH_KM) continue;
       withinDistance += 1;
       if (vacancy.salaryMinPaise !== null && this.salarySuitability(seeker, vacancy, policy.salaryDaysPerMonth) === false) {
         salaryAbove += 1;
@@ -1221,7 +1221,8 @@ export class MatchingService {
         leftOut.no_travel_distance += 1;
         continue;
       }
-      if (!nearest?.within && !bothYes) continue;
+      // Owner, 1 Jan 2027: never further than 20 km, whatever his own travel distance is.
+      if ((!nearest?.within || nearest.distanceKm > MAX_MATCH_KM) && !bothYes) continue;
       if (!this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now, allowPaidNotFieldChecked)) continue;
       const match = this.score(
         seeker,

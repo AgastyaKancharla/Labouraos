@@ -24,6 +24,20 @@ export type TravelOrigin = {
 
 export type PreferredAreaCentre = { name: string; latitude: number | null; longitude: number | null; km?: number };
 
+/**
+ * Owner, 1 Jan 2027: "the business and job seeker will match only around 20 km, not more than that". Whatever a person's own
+ * travel distance or "anywhere in the city" says, a job further than this from his home and from every work place of his is not
+ * a match. A place that is not known cannot be measured, so it is not cut. A pair linked by hand or where both said yes may
+ * still be booked.
+ */
+export const MAX_MATCH_KM = 20;
+
+/** His places that are near enough to the vacancy to match; `tooFar` when he has places and none of them is. */
+export function originsInMatchRange(origins: readonly TravelOrigin[], vacancyLat: number, vacancyLon: number): { near: TravelOrigin[]; tooFar: boolean } {
+  const near = origins.filter((o) => distanceInKm(o.latitude, o.longitude, vacancyLat, vacancyLon) <= MAX_MATCH_KM);
+  return { near, tooFar: origins.length > 0 && near.length === 0 };
+}
+
 /** Great-circle distance in km (haversine). */
 export function distanceInKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const radians = (degrees: number) => degrees * Math.PI / 180;

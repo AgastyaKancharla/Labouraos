@@ -1,12 +1,12 @@
 import { TradeResolver } from '../trade/related-trades';
 import { PreviewSeeker, PreviewVacancy, assessFit } from '../matches/match-preview.rules';
-import { anywhereApplies, travelOrigins, travelReach } from '../vacancy/travel-distance';
+import { anywhereApplies, originsInMatchRange, travelOrigins, travelReach } from '../vacancy/travel-distance';
 import { FitLabel } from './matchmaking.types';
 
 /**
  * How well a person fits a vacancy on the matchmaker desk (owner, 28 Dec 2026). Rules only: no score, no AI. Work, age,
  * gender, language, licence, shift and "this business already said no" keep a person out, as on the Matches tab. Distance and
- * pay never do: they only label the fit, so the agent can ask. The distance is the ONE helper (travel-distance.ts).
+ * pay only label the fit, so the agent can ask; but nobody further than 20 km is listed (owner, 1 Jan 2027, MAX_MATCH_KM). The distance is the ONE helper (travel-distance.ts).
  */
 export interface DeskFit {
   label: FitLabel;
@@ -52,7 +52,7 @@ export function deskFit(seeker: PreviewSeeker, vacancy: PreviewVacancy, policy: 
   // Each place against its own km; "anywhere in the city" counts every job in his city as within.
   const anywhere = anywhereApplies(seeker, vacancy.city);
   const reach = vacancy.latitude !== null && vacancy.longitude !== null
-    ? travelReach(travelOrigins(seeker, seeker.preferredAreas), vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhere)
+    ? travelReach(originsInMatchRange(travelOrigins(seeker, seeker.preferredAreas), vacancy.latitude, vacancy.longitude).near, vacancy.latitude, vacancy.longitude, seeker.travelDistanceKm, anywhere)
     : null;
   const distanceKm = reach ? Math.round(reach.distanceKm * 10) / 10 : null;
   const days = policy.salaryDaysPerMonth;

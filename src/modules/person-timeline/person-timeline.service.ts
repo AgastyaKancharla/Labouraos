@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { mobileLookupValues, parseIndianMobile } from '../../common/phone/indian-mobile';
 import { shownNumber } from '../../common/phone/shown-number';
+import { AUTOMATIC_TEMPLATES } from '../message/messaging.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { managerTreeIds } from '../../common/rbac/manager-scope';
 import { seesMoney } from '../../common/rbac/money-visibility';
@@ -294,6 +295,7 @@ export class PersonTimelineService {
     const allChatIds = chats.map((c) => c.id);
 
     const prices = await firstPaymentPrices(this.prisma);
+    const neverSent = want('link') && subj ? await this.neverSentLinkIds(subj) : [];
     const copies = want('link') && subject ? await this.copiesOf(subject, cursor) : [];
     const [messages, tasks, calls, outcomes, requests, logs, links, payments, history, interviews, intros] = await Promise.all([
       want('message') && chatIds.length ? this.prisma.whatsAppMessage.findMany({ where: { conversationId: { in: chatIds }, ...older }, ...newest }) : [],
@@ -302,8 +304,8 @@ export class PersonTimelineService {
       want('outcome', 'call') ? this.prisma.contactOutcome.findMany({ where: { OR: [...(hashes.length ? [{ phoneHash: { in: hashes } }] : []), ...(allChatIds.length ? [{ conversationId: { in: allChatIds } }] : []), ...(subj ? [subj] : [])], ...older }, ...newest }) : [],
       want('call_request') && lookup.length ? this.prisma.callRequest.findMany({ where: { OR: [{ phone: { in: lookup } }, ...(subj ? [subj] : [])], ...older }, ...newest }) : [],
       // App and phone notices are not a contact with the person; WhatsApp and SMS are. Messages inside a chat are listed once, from the chat.
-      want('sent') && subj ? this.prisma.messageLog.findMany({ where: { ...subj, channel: { in: ['whatsapp', 'sms'] }, NOT: { template: { startsWith: 'whatsapp_' } }, ...older }, orderBy: { createdAt: 'desc' }, take: take * 5 }) : [],
-      want('link') && subj ? this.prisma.publicLink.findMany({ where: { ...subj, ...older }, ...newest }) : [],
+      want('sent') && subj ? this.prisma.messageLog.findMany({ where: { ...subj, channel: { in: ['whatsapp', 'sms'] }, NOT: [{ template: { startsWith: 'whatsapp_' } }, { status: 'blocked', template: { in: [...AUTOMATIC_TEMPLATES] } }], ...older }, orderBy: { createdAt: 'desc' }, take: take * 5 }) : [],
+      want('link') && subj ? this.prisma.publicLink.findMany({ where: { ...subj, ...older, ...(neverSent.length ? { id: { notIn: neverSent } } : {}) }, ...newest }) : [],
       want('payment') && subj ? this.prisma.payment.findMany({ where: { OR: [{ ...subj }, subject!.kind === 'job_seeker' ? { jobSeekerId: subject!.id } : { businessId: subject!.id }], type: { in: ['activation', 'reactivation', 'first_hire_fee'] }, ...older }, ...newest }) : [],
       want('status') && subj ? this.prisma.statusHistory.findMany({ where: { ...subj, ...(cursor ? { changedAt: { lte: cursor.at } } : {}) }, orderBy: { changedAt: 'desc' }, take }) : [],
       want('interview') && subject ? this.prisma.interview.findMany({ where: { ...(subject.kind === 'job_seeker' ? { jobSeekerId: subject.id } : { businessId: subject.id }), ...older }, select: { id: true, status: true, slotStartsAt: true, createdAt: true, proposedByStaffId: true, business: { select: { name: true } }, jobSeeker: { select: { name: true } } }, ...newest }) : [],
@@ -522,6 +524,21 @@ export class PersonTimelineService {
       payments: payments.map((p) => ({ at: p.confirmedAt ?? p.paidAt ?? p.createdAt, type: p.type })),
       agreements: agreements.map((a) => ({ at: a.signedAt, linkId: a.proofLinkId })),
     };
+  }
+
+  /**
+   * Links the software made for a reminder while automatic messages were off (23 Dec 2026 to 1 Jan 2027): the reminder was held
+   * back, so nobody got the link and nobody opened it. They are not something that happened to the person, so the page leaves them out.
+   */
+  private async neverSentLinkIds(subj: { subjectType: string; subjectId: string }): Promise<string[]> {
+    const rows = await this.prisma.publicLink.findMany({
+      where: { ...subj, createdByStaffId: null, openedAt: null, usedAt: null, metadata: { path: ['issuedTo'], equals: 'whatsapp_nudge' } },
+      select: { id: true, createdAt: true },
+    });
+    if (!rows.length) return [];
+    const held = await this.prisma.messageLog.findMany({ where: { ...subj, status: 'blocked', template: { in: [...AUTOMATIC_TEMPLATES] } }, select: { createdAt: true } });
+    const times = held.map((h) => h.createdAt.getTime());
+    return rows.filter((r) => times.some((t) => t >= r.createdAt.getTime() && t - r.createdAt.getTime() < 60_000)).map((r) => r.id);
   }
 
   private linkEvent(

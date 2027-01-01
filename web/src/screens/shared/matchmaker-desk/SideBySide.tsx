@@ -12,7 +12,7 @@ import { FindBox } from './FindBox';
 import { businessBadges, byFit, distanceLine, FIT_TAG, jobName, payLine, personBadges, personPay, resultLine, vacancyPay, type Line } from './fit';
 import { matchesText } from './filters';
 import { readPlace, writePlace } from './match-call';
-import { Badges, Chat, MatchCallButton, ProfileLink, SeekerActions, SendBusiness, SendFee, Toggle, useDeskRole, useRecordLinks } from './parts';
+import { Badges, BusinessName, Chat, MatchCallButton, ProfileLink, SeekerActions, SeekerName, SendBusiness, SendFee, Toggle, useDeskRole, useRecordLinks } from './parts';
 import type { DeskPerson, PersonAnswer, PersonFit, SideJob } from './types';
 
 interface Pair { p: DeskPerson; job: SideJob; fit: PersonFit; answer: PersonAnswer | null }
@@ -20,14 +20,14 @@ type Only = 'paid' | 'pay' | 'near' | 'new';
 const ONLY: ReadonlyArray<[Only, string, (x: Pair) => boolean]> = [
   ['paid', 'Paid', (x) => x.p.paid99],
   ['pay', 'Pay fits', (x) => x.fit.payGapPaise === 0],
-  ['near', 'Near enough', (x) => x.fit.withinTravel === true],
+  ['near', 'Within their travel', (x) => x.fit.withinTravel === true],
   ['new', 'Never called', (x) => x.p.call.state === 'never_called'],
 ];
 
 /** Where a pair stands: the owner said yes, the person said yes, nobody asked yet, the person or the owner said no. */
 const step = (x: Pair) => (x.answer?.closedReason || x.answer?.answer === 'no' || x.answer?.ownerAnswer === 'no' ? 3 : x.answer?.ownerSaidYes ? 0 : x.answer?.answer === 'yes' ? 1 : 2);
 export const pairOrder = (a: Pair, b: Pair) =>
-  step(a) - step(b) || byFit(a.fit, b.fit) || Number(b.p.paid99) - Number(a.p.paid99) || a.p.name.localeCompare(b.p.name) || a.job.business.name.localeCompare(b.job.business.name);
+  step(a) - step(b) || Number(a.fit.distanceKm === null) - Number(b.fit.distanceKm === null) || byFit(a.fit, b.fit) || Number(b.p.paid99) - Number(a.p.paid99) || a.p.name.localeCompare(b.p.name) || a.job.business.name.localeCompare(b.job.business.name);
 
 /** Rows drawn at first; the rest open with one press (a kind of work can have hundreds of people). */
 const FIRST_ROWS = 40;
@@ -49,6 +49,8 @@ const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
  * Owner, 31 Dec 2026: jobs on the left, the people who fit on the right, everything done from here ("there is a lot of front and
  * back"). It can start from the job seeker instead: the person on the left, every job that fits on the right. Details open over
  * the page, so the place is never lost.
+ * Owner, 1 Jan 2027: nobody further than 20 km (the server's rule, MAX_MATCH_KM); a name opens the whole page; Call and Chat are on
+ * the business card too; the person's details are on the row.
  */
 export function SideBySide() {
   const data = useSideBySide();
@@ -90,6 +92,7 @@ export function SideBySide() {
   };
   const pickJob = (id: string) => { writePlace({ vacancyId: id }); setJobId(id); setMore(false); };
   const pickPerson = (id: string) => { writePlace({ personId: id }); setPersonId(id); setMore(false); };
+  const noPlace = all.filter((x) => x.fit.distanceKm === null).length;
   const here = { tab: 'side' as const, startFrom, vacancyId: job?.id ?? null, personId: person?.id ?? null };
 
   return (
@@ -106,12 +109,18 @@ export function SideBySide() {
               {jobs.length === 0 && <p className="sub">No open vacancies now.</p>}
               {jobs.filter((j) => matchesText(find, j.business.name, j.business.code, j.code, j.area, j.trade, j.roleTitle)).map((j) => (
                 <div role="listitem" key={j.id}>
-                  <button type="button" className={`md-wrow${job?.id === j.id ? ' on' : ''}${j.fit === 0 ? ' none' : ''}`} aria-pressed={job?.id === j.id} onClick={() => pickJob(j.id)}>
-                    <b>{j.business.name}</b>
+                  <PickCard
+                    on={job?.id === j.id}
+                    none={j.fit === 0}
+                    label={`${j.business.name}, ${jobName(j)}: show who fits`}
+                    onPick={() => pickJob(j.id)}
+                    name={<BusinessName business={j.business} onOpen={() => writePlace({ tab: 'side', startFrom: 'jobs', vacancyId: j.id })} />}
+                    buttons={<BusinessButtons business={j.business} place={{ tab: 'side', startFrom: 'jobs', vacancyId: j.id }} />}
+                  >
                     <span>{jobName(j)} · {people(j.openings)}</span>
                     <span className="sub">{[showPay ? vacancyPay(j) ?? 'pay not set' : null, j.area ?? 'area not set'].filter(Boolean).join(' · ')}</span>
-                    <span className="md-side__n">{j.fit === 0 ? 'Nobody yet → tell the field team' : `${j.fit} ${j.fit === 1 ? 'fits' : 'fit'}${j.fullMatches ? ` · ${j.fullMatches} full ${j.fullMatches === 1 ? 'match' : 'matches'}` : ''}`}</span>
-                  </button>
+                    <span className="md-side__n">{j.fit === 0 ? 'Nobody within 20 km yet → tell the field team' : `${j.fit} ${j.fit === 1 ? 'fits' : 'fit'}${j.fullMatches ? ` · ${j.fullMatches} full ${j.fullMatches === 1 ? 'match' : 'matches'}` : ''}`}</span>
+                  </PickCard>
                 </div>
               ))}
             </>
@@ -121,12 +130,16 @@ export function SideBySide() {
               {seekers.length === 0 && <p className="sub">Nobody of ours fits an open job now.</p>}
               {seekers.filter((p) => matchesText(find, p.name, p.code, p.area, ...(p.trades ?? []))).map((p) => (
                 <div role="listitem" key={p.id}>
-                  <button type="button" className={`md-wrow${person?.id === p.id ? ' on' : ''}`} aria-pressed={person?.id === p.id} onClick={() => pickPerson(p.id)}>
-                    <b>{p.name}</b>
+                  <PickCard
+                    on={person?.id === p.id}
+                    label={`${p.name}, ${p.code}: show the jobs that fit`}
+                    onPick={() => pickPerson(p.id)}
+                    name={<SeekerName person={p} onOpen={() => writePlace({ tab: 'side', startFrom: 'people', personId: p.id })} />}
+                  >
                     <span>{(p.trades ?? []).join(', ')}</span>
                     <span className="sub">{[p.area ?? 'area not set', showPay && p.minSalaryPaise ? `wants ${personPay(p.minSalaryPaise, p.maxSalaryPaise)}` : null].filter(Boolean).join(' · ')}</span>
                     <span className="md-side__n">{p.fits.length} {p.fits.length === 1 ? 'job fits' : 'jobs fit'} · {p.paid99 ? 'Paid' : 'Not paid'}</span>
-                  </button>
+                  </PickCard>
                 </div>
               ))}
             </>
@@ -154,7 +167,8 @@ export function SideBySide() {
               <button key={key} type="button" className={`md-chip${only.includes(key) ? ' on' : ''}`} aria-pressed={only.includes(key)} onClick={() => setOnly((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]))}>{label}</button>
             ))}
           </div>
-          {all.length === 0 && (job || !fromJobs) && <p className="sub">Nobody of ours fits this job yet. Tell the field team.</p>}
+          {all.length > 0 && <p className="sub">Only within 20 km.{noPlace > 0 ? ` ${noPlace === 1 ? '1 has' : `${noPlace} have`} no distance (a place is not saved): ${noPlace === 1 ? 'it is' : 'they are'} at the end, ask where.` : ''}</p>}
+          {all.length === 0 && (job || !fromJobs) && <p className="sub">Nobody of ours within 20 km fits this job yet. Tell the field team.</p>}
           {all.length > 0 && shown.length === 0 && <p className="sub">Nobody left with these filters.</p>}
           {(more ? shown : shown.slice(0, FIRST_ROWS)).map((x) => (
             <PairRow
@@ -176,42 +190,66 @@ export function SideBySide() {
 
 type Place = Parameters<typeof writePlace>[0];
 
+/** One card of the left list: its name opens the whole page, its buttons call or chat, and a tap anywhere else shows who fits. */
+function PickCard({ on, none = false, label, onPick, name, buttons, children }: {
+  on: boolean; none?: boolean; label: string; onPick: () => void; name: React.ReactNode; buttons?: React.ReactNode; children: React.ReactNode;
+}) {
+  return (
+    <div className={`md-wrow md-pick${on ? ' on' : ''}${none ? ' none' : ''}`}>
+      <b className="md-pick__top">{name}</b>
+      <button type="button" className="md-pick__go" aria-label={label} aria-pressed={on} onClick={onPick}>{children}</button>
+      {buttons && <div className="md-actions md-pick__top">{buttons}</div>}
+    </div>
+  );
+}
+
+/** Call and Chat with the business, as in its panel. */
+function BusinessButtons({ business, place }: { business: { id: string }; place: Place }) {
+  return (
+    <>
+      <MatchCallButton subjectType="business" subjectId={business.id} relatedId={business.id} label="Call" place={place} note={false} />
+      <Chat kind="business" id={business.id} label="💬 Chat" />
+    </>
+  );
+}
+
 /** One person for the job, or one job for the person: what fits and what does not in words, and the buttons. */
 function PairRow({ x, fromJobs, place, onOpen }: { x: Pair; fromJobs: boolean; place: Place; onOpen: () => void }) {
   const { showPay } = useDeskRole();
   const { p, job, fit, answer } = x;
   const d = distanceLine(fit, p.travelKm);
   const pay = payLine(fit, showPay);
-  const years = p.experienceYears;
   const name = fromJobs ? p.name : job.business.name;
   const said = saidLine(answer);
   const booked = p.interview?.vacancyId === job.id;
   const canBook = answer?.answer === 'yes' && answer.ownerSaidYes && !answer.closedReason;
   return (
     <article className={`md-card md-pair${step(x) === 3 ? ' md-card--done' : ''}`} aria-label={name}>
-      <div className="md-head">
-        <button type="button" className="linkbtn md-pair__name" onClick={onOpen}>{name}</button>
+      <div className="md-head md-pair__head">
+        <span className="md-pair__name">{fromJobs ? <SeekerName person={p} onOpen={() => writePlace(place)} /> : <BusinessName business={job.business} onOpen={() => writePlace(place)} />}</span>
         <span className="sub">{fromJobs ? p.code : `${jobName(job)} · ${people(job.openings)}`}</span>
+        <span className="md-badges">
+          <span className={`md-pill md-${FIT_TAG[fit.label].tone}`}>{FIT_TAG[fit.label].text}</span>
+          {fromJobs && <span className={`md-pill md-${p.paid99 ? 'g' : 'a'}`}>{p.paid99 ? 'Paid' : 'Not paid'}</span>}
+          <span className={`md-pill md-${said.tone}`}>{said.text}</span>
+          {fromJobs && p.hits && <span className="md-pill md-r">Hit {p.hits.count} of {p.hits.of}</span>}
+          {booked && <span className="md-pill md-bl">Interview booked</span>}
+          {!job.signed && !fromJobs && <span className="md-pill md-a">Business not signed</span>}
+        </span>
       </div>
-      <div className="md-pair__facts sub">
-        <span className={`md-t-${d.tone}`}>{d.text}</span>
-        {fromJobs && showPay && p.minSalaryPaise ? <span>wants {personPay(p.minSalaryPaise, p.maxSalaryPaise)}</span> : null}
+      {fromJobs && <Trades list={p.trades} />}
+      <div className="md-pair__facts">
+        <span className={`md-t-${d.tone}`}>📍 {d.text}</span>
         <span className={`md-t-${pay.tone}`}>{pay.text}</span>
-        {fromJobs && years !== null && years !== undefined && <span>{years > 0 ? `${years} ${years === 1 ? 'year' : 'years'} experience` : 'Fresher'}</span>}
         {!fromJobs && <span>{job.area ?? 'area not set'}</span>}
       </div>
-      <div className="md-badges">
-        <span className={`md-pill md-${FIT_TAG[fit.label].tone}`}>{FIT_TAG[fit.label].text}</span>
-        {fromJobs && <span className={`md-pill md-${p.paid99 ? 'g' : 'a'}`}>{p.paid99 ? 'Paid' : 'Not paid'}</span>}
-        <span className={`md-pill md-${said.tone}`}>{said.text}</span>
-        {booked && <span className="md-pill md-bl">Interview booked</span>}
-        {!job.signed && !fromJobs && <span className="md-pill md-a">Business not signed</span>}
-      </div>
+      {fromJobs && <PersonDetails p={{ ...p, lastCallAt: p.call.lastAt, lastCallBy: p.call.by }}>{p.registeredBy && <span>👤 Registered by {p.registeredBy}</span>}</PersonDetails>}
       {fromJobs && <NoAnswerNote subjectId={p.id} />}
-      <div className="md-actions">
-        {fromJobs && <PersonButtons p={p} tradeKey={job.tradeKey} place={place} />}
+      <div className="md-actions md-pair__buttons">
+        {fromJobs ? <PersonButtons p={p} tradeKey={job.tradeKey} place={place} /> : <BusinessButtons business={job.business} place={place} />}
         {/* Asked and agreed on a call: links the two and books in one go, with the same warnings as everywhere. */}
         {!canBook && !booked && <ManualLinkButton label="📅 Book" jobSeeker={{ id: p.id, label: p.name }} vacancy={{ id: job.id, label: `${job.business.name} · ${jobName(job)}` }} />}
+        <button type="button" className="btn bs" onClick={onOpen}>More</button>
       </div>
       {canBook && !booked && (
         <Toggle label="📅 Book interview">
