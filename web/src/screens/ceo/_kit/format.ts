@@ -1,4 +1,5 @@
 import { formatTimeIST } from '../../../lib/format/date';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /** 29 040 s → "8h 04m"; 0 → "0m"; null → "—". */
 export function hm(seconds: number | null | undefined): string {
@@ -32,7 +33,7 @@ export const ROLE_LABEL: Record<string, string> = {
 };
 
 export function roleLabel(role: string | null | undefined): string {
-  return role ? (ROLE_LABEL[role] ?? role) : '—';
+  return role ? (ROLE_LABEL[role] ?? staffRoleLabel(role)) : '—';
 }
 
 /** Two-letter initials for the avatar circles. */

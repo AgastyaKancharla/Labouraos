@@ -156,6 +156,26 @@ describe('Hiring screens', () => {
     expect(api.calls('PUT /hr/hiring/candidates/c1/stage')).toHaveLength(0);
   });
 
+  it('shows Filled, not Open, once everyone wanted has joined (display only)', async () => {
+    signInAs('ceo');
+    mockApi({
+      'GET /hr/hiring/openings': {
+        rows: [
+          opening({ id: 'o1', status: 'approved', salaryRangeSet: true, headcount: 1, joined: 1 }),
+          opening({ id: 'o2', status: 'approved', salaryRangeSet: true, headcount: 2, joined: 1 }),
+          opening({ id: 'o3', status: 'requested', headcount: 2, joined: 0 }),
+        ],
+      },
+    });
+    renderScreen(<CHrOpenings />, { portal: 'ceo', path: '/ceo/team/hiring' });
+    expect(await screen.findByText('1 of 1 joined')).toBeInTheDocument();
+    const rowOf = (text: string) => screen.getByText(text).closest('tr') as HTMLElement;
+    expect(within(rowOf('1 of 1 joined')).getByText('Filled')).toBeInTheDocument();
+    expect(within(rowOf('1 of 1 joined')).queryByText('Open')).toBeNull();
+    expect(within(rowOf('1 of 2 joined')).getByText('Open')).toBeInTheDocument();
+    expect(within(rowOf('0 of 2 joined')).getByText('Waiting for the CEO')).toBeInTheDocument();
+  });
+
   describe('CEO approval form', () => {
     const open = async () => {
       signInAs('ceo');

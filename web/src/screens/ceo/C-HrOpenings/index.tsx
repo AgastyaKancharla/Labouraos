@@ -9,7 +9,7 @@ import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { HIRING_ROLE_NAME, OPENING_STATUS_NAME, type HrOpeningRow } from '../../hr/_kit/hiring';
+import { HIRING_ROLE_NAME, openingStatusName, type HrOpeningRow } from '../../hr/_kit/hiring';
 import { validatePayRange, type PayRangeErrors } from './payRange';
 
 const rupees = (paise?: number | null) => (paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : '—');
@@ -59,7 +59,7 @@ export default function CHrOpenings() {
     { key: 'headcount', header: 'People', cell: (r) => `${r.joined} of ${r.headcount} joined` },
     { key: 'neededBy', header: 'Needed by', cell: (r) => r.neededBy ?? '—' },
     { key: 'pay', header: 'Monthly pay range', cell: (r) => (r.salaryRangeSet ? `${rupees(r.salaryMinPaise)} to ${rupees(r.salaryMaxPaise)}` : '—') },
-    { key: 'status', header: 'State', cell: (r) => <StatusPill tone={r.status === 'approved' ? 'good' : r.status === 'requested' ? 'warn' : 'muted'}>{OPENING_STATUS_NAME[r.status]}</StatusPill> },
+    { key: 'status', header: 'State', cell: (r) => <StatusPill tone={r.status === 'approved' && r.joined < r.headcount ? 'good' : r.status === 'requested' ? 'warn' : 'muted'}>{openingStatusName(r)}</StatusPill> },
     { key: 'note', header: 'Note', cell: (r) => r.note ?? '' },
     { key: 'act', header: 'Approve', cell: (r) => (r.status === 'requested' ? <Button size="compact" aria-label={`Approve ${HIRING_ROLE_NAME[r.role]} opening`} disabled={approve.isPending} onClick={() => setTarget(r)}>Approve</Button> : null) },
   ];

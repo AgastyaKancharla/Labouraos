@@ -102,6 +102,33 @@ describe('Team & access', () => {
     expect(share.getAttribute('href')).not.toContain('laboura.com');
   });
 
+  it('shows plain role words, never raw codes, in the Role column, its filter and the reports-to text', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/team': {
+        ...teamResponse,
+        rows: [
+          ...teamResponse.rows,
+          { id: 'hr1', code: 'HR-0001', name: 'Hema Rao', email: null, role: 'hr', team: null, reportsTo: { id: 'c', name: 'Agastya Kancharla', role: 'ceo' }, state: 'active', authenticator: false, signedIn: true, lockedUntil: null, lockedReason: null },
+          { id: 'qa1', code: 'QA-0001', name: 'Qasim Ali', email: null, role: 'quality_auditor', team: null, reportsTo: { id: 'm1', name: 'Priya Sharma', role: 'manager' }, state: 'active', authenticator: false, signedIn: true, lockedUntil: null, lockedReason: null },
+        ],
+      },
+    });
+    render(<Team />, '/ceo/team');
+    await screen.findByText('Hema Rao');
+    const hrRow = screen.getByText('Hema Rao').closest('tr') as HTMLElement;
+    expect(within(hrRow).getAllByText('HR').length).toBeGreaterThan(0);
+    expect(within(hrRow).queryByText('hr')).toBeNull();
+    const qaRow = screen.getByText('Qasim Ali').closest('tr') as HTMLElement;
+    expect(within(qaRow).getAllByText('Quality auditor').length).toBeGreaterThan(0);
+    expect(screen.queryByText('quality_auditor')).toBeNull();
+    const filter = screen.getByRole('combobox', { name: 'Filter by Role' });
+    expect(within(filter).getByRole('option', { name: 'HR' })).toBeInTheDocument();
+    expect(within(filter).getByRole('option', { name: 'Quality auditor' })).toBeInTheDocument();
+    expect(within(filter).queryByRole('option', { name: 'hr' })).toBeNull();
+    expect(within(filter).queryByRole('option', { name: 'quality_auditor' })).toBeNull();
+  });
+
   it('shows a co-founder title on a CEO-level account and lets the CEO change it', async () => {
     const api = mockApi({
       ...common,
