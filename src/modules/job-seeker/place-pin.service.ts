@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
+import { hideBanned } from '../../common/banned/not-banned';
 import { inKarnataka, placeQuery } from '../../common/geo/place-query';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { MapsLinkService } from '../maps-link/maps-link.service';
@@ -24,7 +25,7 @@ export class PlacePinService {
 
   async sweep(): Promise<{ placed: number; notFound: number }> {
     const people = await this.prisma.jobSeeker.findMany({
-      where: { latitude: null, anonymisedAt: null, status: { not: 'banned' } },
+      where: hideBanned({ latitude: null, anonymisedAt: null }),
       orderBy: { createdAt: 'desc' },
       take: LOOK_AT,
       select: { id: true, code: true, locality: true },
