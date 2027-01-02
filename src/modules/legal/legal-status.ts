@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES, REQUIRED_CONSENT_PURPOSES_BY_SUBJECT, STILL_GOOD_NOTICE_VERSIONS } from '../consent/consent.constants';
+import { APP_NOTICE_VERSION } from '../app-blue/app-legal.keys';
 import { LEGAL_DOCUMENT_FOR_SUBJECT, LEGAL_DOCUMENT_VERSIONS, LegalDocumentKey, acceptsCurrent } from './legal-documents';
 
 type Reader = Pick<PrismaService | Prisma.TransactionClient, 'legalAcceptance' | 'businessAgreement' | 'consent'>;
@@ -63,14 +64,15 @@ export async function legalStatusOf(prisma: Reader, subjectType: LegalSubjectTyp
       ...base,
       acceptedVersion,
       acceptedAt: latest?.acceptedAt ?? agreement.signedAt,
-      needsReconsent: acceptedVersion !== currentVersion,
+      // Signed in the new app (its own agreement, switch app_blue_terms): nothing of this document is asked.
+      needsReconsent: acceptedVersion !== currentVersion && !(await agreedInNewApp(prisma, subjectType, subjectId, agreement.signedAt)),
     };
   }
 
   if (latest) {
     const versionOk = acceptsCurrent(documentKey, latest.version);
     const noticeOk = subjectType !== 'job_seeker' || STILL_GOOD_NOTICE_VERSIONS.includes(latest.noticeVersion ?? '');
-    return { ...base, needsReconsent: !(versionOk && noticeOk) };
+    return { ...base, needsReconsent: !(versionOk && noticeOk) && !(await agreedInNewApp(prisma, subjectType, subjectId, latest.acceptedAt)) };
   }
 
   // No acceptance in the new record: someone who already gave the required
@@ -78,12 +80,19 @@ export async function legalStatusOf(prisma: Reader, subjectType: LegalSubjectTyp
   const required = REQUIRED_CONSENT_PURPOSES_BY_SUBJECT[subjectType] ?? [];
   const legacyPurposes = subjectType === 'referral' ? ['agreement_terms'] : [...JOB_SEEKER_REQUIRED_CONSENT_PURPOSES];
   const granted = await prisma.consent.findMany({
-    where: { subjectType, subjectId, granted: true, withdrawnAt: null, purpose: { in: [...new Set([...required, ...legacyPurposes])] } },
+    where: { subjectType, subjectId, granted: true, withdrawnAt: null, purpose: { in: [...new Set([...required, ...legacyPurposes])] }, noticeVersion: { not: APP_NOTICE_VERSION } },
     select: { purpose: true },
   });
   const purposes = new Set(granted.map((g) => g.purpose));
   const acceptedBefore = legacyPurposes.every((p) => purposes.has(p));
   return { ...base, needsReconsent: acceptedBefore };
+}
+
+/** Agreed to the new app's own terms or agreement (documents app_*, switch app_blue_terms) at that moment or later. */
+async function agreedInNewApp(prisma: Reader, subjectType: LegalSubjectType, subjectId: string, since: Date): Promise<boolean> {
+  const documentKey = subjectType === 'business' ? 'app_business_agreement' : subjectType === 'job_seeker' ? 'app_job_seeker_terms' : null;
+  if (!documentKey) return false;
+  return Boolean(await prisma.legalAcceptance.findFirst({ where: { subjectType, subjectId, documentKey, acceptedAt: { gte: since } }, select: { id: true } }));
 }
 
 export const RECONSENT_REQUIRED_MESSAGE = 'Our terms have changed. Please open your link or the Laboura app and accept the updated terms first.';

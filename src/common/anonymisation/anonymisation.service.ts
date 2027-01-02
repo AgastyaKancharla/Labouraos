@@ -135,6 +135,18 @@ export class AnonymisationService {
           }
         }
 
+        // The photo he added in the new app and its blurred copy (app-photo.service.ts). A file that could not be deleted keeps its row.
+        const appPhoto = await (this.prisma as Partial<PrismaService>).appProfilePhoto?.findUnique({ where: { jobSeekerId: id } });
+        if (appPhoto) {
+          const left: string[] = [];
+          for (const path of [appPhoto.photoPath, appPhoto.blurredPath]) {
+            if (path?.startsWith('app-photos/')) await this.photoStorage.delete(path).catch(() => left.push(path));
+          }
+          if (left.length === 0) await this.prisma.appProfilePhoto.deleteMany({ where: { jobSeekerId: id } });
+        }
+        // Applications that still waited for the fee or the ID check.
+        await (this.prisma as Partial<PrismaService>).appHeldApplication?.deleteMany({ where: { jobSeekerId: id } });
+
         const placeholderPhone = `+91000${code.replace(/\D/g, '').padStart(7, '0')}`;
 
         await this.prisma.jobSeeker.update({

@@ -34,6 +34,20 @@ export class CustomerInterestController {
     return this.interests.withdrawJobInterest(me.accountId, profileId, jobId);
   }
 
+  /** "No, thanks" to a business that picked him (docs §30.2). Never a hit. */
+  @Post('me/profiles/:profileId/suitable-jobs/:jobId/no')
+  @CustomerRoute()
+  @HttpCode(200)
+  noToJob(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('jobId') jobId: string) {
+    return this.interests.sayNo(me.accountId, profileId, jobId, null, true);
+  }
+
+  @Delete('me/profiles/:profileId/suitable-jobs/:jobId/no')
+  @CustomerRoute()
+  undoNoToJob(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('jobId') jobId: string) {
+    return this.interests.sayNo(me.accountId, profileId, jobId, null, false);
+  }
+
   // ─── Business ─────────────────────────────────────────────────────────
 
   /** Counts for my live vacancies: who suits, who wants the job, whom I tapped, both. */
@@ -50,8 +64,35 @@ export class CustomerInterestController {
     @Param('profileId') profileId: string,
     @Param('vacancyId') vacancyId: string,
     @Query('page') page?: string,
+    @Query('applied') applied?: string,
   ) {
-    return this.interests.suitablePeople(me.accountId, profileId, vacancyId, page);
+    return this.interests.suitablePeople(me.accountId, profileId, vacancyId, page, applied);
+  }
+
+  /** "People who applied" (docs §30.2, switch app_pay_to_apply): ?sort=match|nearest|experience. */
+  @Get('me/profiles/:profileId/vacancies/:vacancyId/applied')
+  @CustomerRoute()
+  applied(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('vacancyId') vacancyId: string, @Query('sort') sort?: string) {
+    return this.interests.applied(me.accountId, profileId, vacancyId, sort);
+  }
+
+  @Get('me/profiles/:profileId/vacancies/:vacancyId/suitable-people/:ref')
+  @CustomerRoute()
+  person(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('vacancyId') vacancyId: string, @Param('ref') ref: string) {
+    return this.interests.person(me.accountId, profileId, vacancyId, ref);
+  }
+
+  @Post('me/profiles/:profileId/vacancies/:vacancyId/suitable-people/:ref/no')
+  @CustomerRoute()
+  @HttpCode(200)
+  noToPerson(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('vacancyId') vacancyId: string, @Param('ref') ref: string) {
+    return this.interests.sayNo(me.accountId, profileId, vacancyId, ref, true);
+  }
+
+  @Delete('me/profiles/:profileId/vacancies/:vacancyId/suitable-people/:ref/no')
+  @CustomerRoute()
+  undoNoToPerson(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('vacancyId') vacancyId: string, @Param('ref') ref: string) {
+    return this.interests.sayNo(me.accountId, profileId, vacancyId, ref, false);
   }
 
   @Post('me/profiles/:profileId/vacancies/:vacancyId/suitable-people/:ref/interest')

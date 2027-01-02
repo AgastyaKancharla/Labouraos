@@ -196,6 +196,8 @@ model JobSeeker {
   /// Customer app accounts that may act for this job seeker (at most one: one phone, one job seeker).
   customerProfiles           CustomerProfile[]
   matchInterests             MatchInterest[]
+  appHeldApplications        AppHeldApplication[]
+  appProfilePhoto            AppProfilePhoto?
   anonymisedAt               DateTime?
   createdAt                  DateTime                @default(now())
   updatedAt                  DateTime                @updatedAt
@@ -644,6 +646,8 @@ model Business {
   appCheckedAt               DateTime?
   /// The staff member who decided on the call; null when the app passed it.
   appCheckedByStaffId        String?
+  /// The owner switched "Show my business to job seekers" off in the Laboura app: its vacancies are not shown there.
+  appHiddenAt                DateTime?
   /// B3: the automatic verification check (who: "automatic"): passed or failed, when, and
   /// every condition with its result (BusinessAutoCheckReason[] as JSON). Re-run when a
   /// missing proof or photo is added; a failed check waits in pending_tl_check.
@@ -878,6 +882,7 @@ model Vacancy {
   candidateIntroductionLinks    CandidateIntroductionLink[]
   ownerFavourites               OwnerFavourite[]
   matchInterests                MatchInterest[]
+  appHeldApplications           AppHeldApplication[]
   /// Phase 20 Task 8: who confirmed the vacancy, when and how (code_on_call, code_on_visit, sms_link)
   confirmedAt                   DateTime?
   confirmationMethod            String?
@@ -1093,6 +1098,9 @@ model Placement {
   firstHireCreditPaise         Int                    @default(0)
   /// Laboura app: the position (AppPosition.id) whose payment, with its own invoice, covers this hire. Nothing more is due.
   appPositionId                String?
+  /// "The person joined", as the business said it in the Laboura app. Staff confirm it on a call with both; nothing starts from this.
+  businessSaidJoinedOn         DateTime?              @db.Date
+  businessSaidJoinedAt         DateTime?
   firstHireUpgradedAt          DateTime?
   guaranteeEndedReason         String?
   createdByStaffId             String?
@@ -4546,6 +4554,12 @@ model AppMeeting {
   /// selected or not_selected
   seekerAnswer       String?
   seekerAnsweredAt   DateTime?
+  /// "None of these times suit me" (switch app_requests): [{ date, part }] he is free, when he sent them, how often.
+  seekerFreeTimes    Json?
+  seekerAskedTimesAt DateTime?
+  askedTimesCount    Int?
+  /// Why he said no to this interview, a code from app-meeting.rules.ts. Never a hit by itself.
+  declineReason      String?
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
 
@@ -5794,41 +5808,44 @@ model HrInterviewRound {
 /// wrote live in ComplaintEvent. The complainant is held as a code only (no name, no phone), so the audit text and
 /// the lists carry no personal data. Every change is audited by the service.
 model Complaint {
-  id              String    @id @default(uuid())
+  id                String    @id @default(uuid())
   /// CP-00001.
-  code            String    @unique
+  code              String    @unique
   /// job_seeker, business, partner, staff or other.
-  complainantKind String
-  complainantId   String?
-  complainantCode String?
+  complainantKind   String
+  complainantId     String?
+  complainantCode   String?
   /// A key from src/modules/complaints/complaint.constants.ts.
-  category        String
+  category          String
   /// call, whatsapp, app, field, letter or other.
-  channel         String
-  summary         String
+  channel           String
+  summary           String
   /// team_lead, finance, ceo or hr: who handles it first.
-  routedTo        String
-  ownerStaffId    String?
-  loggedByStaffId String
+  routedTo          String
+  ownerStaffId      String?
+  loggedByStaffId   String
   /// new, in_progress, waiting_for_customer, resolved, reopened or closed.
-  status          String    @default("new")
-  ackDueAt        DateTime
-  acknowledgedAt  DateTime?
-  dueAt           DateTime
-  outcome         String?
-  resolvedAt      DateTime?
-  closedAt        DateTime?
-  closedByStaffId String?
-  reopenCount     Int       @default(0)
-  lastReopenedAt  DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  status            String    @default("new")
+  ackDueAt          DateTime
+  acknowledgedAt    DateTime?
+  dueAt             DateTime
+  outcome           String?
+  resolvedAt        DateTime?
+  closedAt          DateTime?
+  closedByStaffId   String?
+  reopenCount       Int       @default(0)
+  lastReopenedAt    DateTime?
+  /// Written by the customer in the Laboura app (switch app_requests): the CustomerProfile that reads its status.
+  customerProfileId String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   events ComplaintEvent[]
 
   @@index([status, dueAt])
   @@index([ownerStaffId, status])
   @@index([routedTo, status])
+  @@index([customerProfileId])
   @@index([loggedByStaffId])
 }
 
@@ -6182,4 +6199,62 @@ model TeleCmiLiveEventShape {
   result        String
 
   @@index([createdAt])
+}
+
+/// Every permission given or taken back in the Laboura app (switch app_staged_permissions), with the exact words shown.
+/// Rows are only added. What the software obeys stays in Consent; this is the proof.
+model AppPermissionRecord {
+  id            String   @id @default(uuid())
+  accountId     String
+  /// account (asked before a profile exists), job_seeker or business
+  subjectType   String
+  subjectId     String
+  /// account, profile, id_check, calls or offers
+  permission    String
+  given         Boolean
+  noticeVersion String
+  language      String
+  words         String
+  wordsHash     String
+  sessionId     String?
+  createdAt     DateTime @default(now())
+
+  @@index([subjectType, subjectId, permission])
+  @@index([accountId])
+}
+
+/// "Apply" tapped before the fee or the ID check was done (switch app_pay_to_apply): sent by itself when both are.
+model AppHeldApplication {
+  id            String    @id @default(uuid())
+  jobSeekerId   String
+  jobSeeker     JobSeeker @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
+  vacancyId     String
+  vacancy       Vacancy   @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  accountId     String
+  /// waiting, sent, dropped (the job closed or no longer suits), taken_back
+  status        String    @default("waiting")
+  droppedReason String?
+  settledAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([jobSeekerId, vacancyId])
+  @@index([status])
+}
+
+/// The photo a job seeker adds in the app, and the blurred copy a business sees before it pays (switch app_blurred_photos).
+/// Paths in the private candidate photo bucket; random names, so a link says nothing about the person.
+model AppProfilePhoto {
+  jobSeekerId     String    @id
+  jobSeeker       JobSeeker @relation(fields: [jobSeekerId], references: [id], onDelete: Cascade)
+  photoPath       String?
+  photoAddedAt    DateTime?
+  blurredPath     String?
+  /// What the blurred copy was made from, so a new photo gets a new copy.
+  blurredFromPath String?
+  blurredFromAt   DateTime?
+  /// That photo could not be read: not tried again until it changes.
+  failedFromAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }

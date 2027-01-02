@@ -4,6 +4,8 @@ import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.cloc
 import { CustomerScopeService, ScopedProfile } from '../../common/customer-auth/customer-scope.service';
 import { receiptLink } from '../payment/receipt-link';
 import { invoiceLink } from '../placement/invoice-link';
+import { publicLink } from '../../common/public-link';
+import { paymentInvoicePath } from '../payment/payment-invoice-link';
 import { payPageTokenFor, payPageTokenHash } from '../payment/pay-page-token';
 
 /** Received money (bank-confirmed or card). */
@@ -75,7 +77,10 @@ export class CustomerPaymentsService {
         method: p.method,
         referenceLast4: last4(p.bankUtr ?? p.gatewayReference),
         receiptUrl: receiptLink(p.id, now),
-        invoiceUrl: p.placementId && INVOICED_ON_PLACEMENT.includes(p.type) ? invoiceLink(p.placementId, now) : null,
+        invoiceUrl: p.placementId && INVOICED_ON_PLACEMENT.includes(p.type)
+          ? invoiceLink(p.placementId, now)
+          // A position paid in the app carries its own invoice.
+          : p.type === 'position_fee' && p.invoiceCode ? publicLink(paymentInvoicePath(p.id, now)) : null,
       }));
     const refunds = rows
       .filter((p) => p.type === 'refund' && !REFUND_DROPPED.includes(p.status))
@@ -93,7 +98,7 @@ export class CustomerPaymentsService {
     const select = {
       id: true, code: true, type: true, status: true, amount: true, expectedAmountPaise: true, method: true,
       paidAt: true, confirmedAt: true, updatedAt: true, bankUtr: true, gatewayReference: true, placementId: true,
-      pageTokenHash: true, createdAt: true,
+      pageTokenHash: true, createdAt: true, invoiceCode: true,
     } as const;
     if (profile.kind === 'job_seeker') {
       return this.prisma.payment.findMany({

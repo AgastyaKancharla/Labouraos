@@ -8,14 +8,16 @@ import { customerOtpTestModeEnabled } from '../../common/customer-auth/customer-
 import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { appPaymentsOn } from '../../common/customer-auth/app-payment';
 import { appInterviewsOn } from '../../common/customer-auth/app-interviews';
-import { APP_JOBS_AND_PEOPLE_SWITCH } from '../../common/runtime-switch/runtime-switch.keys';
+import {
+  APP_BLUE_TERMS_SWITCH, APP_BLURRED_PHOTOS_SWITCH, APP_CALLS_SWITCH, APP_JOBS_AND_PEOPLE_SWITCH, APP_PAY_TO_APPLY_SWITCH, APP_REQUESTS_SWITCH, APP_STAGED_PERMISSIONS_SWITCH,
+} from '../../common/runtime-switch/runtime-switch.keys';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { CustomerSignInService } from './customer-sign-in.service';
 import { PricingService } from '../pricing/pricing.service';
 import { publicCompanyDetails } from '../legal/legal-document.service';
 import { CustomerPinService } from './customer-pin.service';
 import { AppInstallService, type AppInstallStep } from './app-install.service';
-import { customerSignInMode, signupCodeOn } from '../../common/customer-auth/customer-signin-mode';
+import { appCodeSignInOn, customerSignInMode, signupCodeOn } from '../../common/customer-auth/customer-signin-mode';
 import { appleClientIds, googleClientIds } from './google-id-token.verifier';
 import { requestContext } from './customer-request-context';
 import { CustomerMapService } from './customer-map.service';
@@ -41,6 +43,10 @@ export class CustomerAuthController {
     // Which map the app draws; absent in a test that builds the controller alone.
     @Optional() private readonly maps?: CustomerMapService,
   ) {}
+
+  private async on(key: string): Promise<boolean> {
+    return (await this.switches?.isOn(key).catch(() => false)) ?? false;
+  }
 
   /** The answer first, then the count: it never delays a sign-in and never fails one. */
   private async counted<T>(req: Request | undefined, step: AppInstallStep, answer: Promise<T>, extra?: (done: T) => { phone?: unknown; accountId?: string }): Promise<T> {
@@ -85,6 +91,20 @@ export class CustomerAuthController {
       appPayments: await appPaymentsOn(this.switches),
       /** Paid interviews: free matching, then the business pays, then the job seeker (docs/customer-app-api.md §26). */
       appInterviews: await appInterviewsOn(this.switches),
+      /** The new app (§30): mobile number + WhatsApp code at every sign-in and for sensitive steps, no PIN. True in `otp` mode too. */
+      codeSignIn: customerSignInMode() === 'otp' || (await appCodeSignInOn(this.switches)),
+      /** The fee and the ID check come before an application; businesses get "People who applied" (§30.2). */
+      payToApply: (await appInterviewsOn(this.switches)) && (await this.on(APP_PAY_TO_APPLY_SWITCH)),
+      /** A blurred photo until the business pays (§30.3). */
+      blurredPhotos: await this.on(APP_BLURRED_PHOTOS_SWITCH),
+      /** Permissions one by one (§30.4). */
+      stagedPermissions: await this.on(APP_STAGED_PERMISSIONS_SWITCH),
+      /** The app's own legal texts (§30.5). */
+      appTerms: await this.on(APP_BLUE_TERMS_SWITCH),
+      /** "Call through Laboura" on a fixed interview (§30.6). */
+      appCalls: (await appInterviewsOn(this.switches)) && (await this.on(APP_CALLS_SWITCH)),
+      /** Complaints, money back and free times (§30.7). */
+      appRequests: await this.on(APP_REQUESTS_SWITCH),
       /** The Contact page has a chat (docs/customer-app-api.md, "Contact"); an older server has none and the app shows Help only. */
       chat: true,
       /** Where the app's map pictures come from ({z}/{x}/{y}); MAP_TILES_URL changes it without a new app. */

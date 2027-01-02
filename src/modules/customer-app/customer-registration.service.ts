@@ -1,7 +1,8 @@
 import { BUSINESS_SIGNUP_NOTICE_VERSION, BUSINESS_SIGNUP_PERMISSIONS } from '../legal/legal-document.service';
 import { businessCheckRequired } from '../business/business-check-switch';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { AppPermissionsService } from '../app-blue/app-permissions.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import {
@@ -135,6 +136,8 @@ export class CustomerRegistrationService {
     private readonly signIn: CustomerSignInService,
     private readonly requests: CustomerRequestsService,
     private readonly switches: RuntimeSwitchService,
+    /** The new app (§30.4): what was allowed on the number page counts for the profile made after it. */
+    @Optional() private readonly appPermissions?: AppPermissionsService,
   ) {}
 
   private async verifiedAccount(accountId: string) {
@@ -239,6 +242,7 @@ export class CustomerRegistrationService {
       select: { id: true },
     });
     await this.prisma.customerAccount.update({ where: { id: accountId }, data: { lastProfileId: profile.id } });
+    await this.appPermissions?.carryOver(accountId, { kind: data.kind, jobSeekerId: data.jobSeekerId ?? null, businessId: data.businessId ?? null });
     return profile.id;
   }
 

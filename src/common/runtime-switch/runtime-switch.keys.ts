@@ -35,6 +35,22 @@ export const APP_FREE_JOB_SEEKERS_SWITCH = 'app_job_seekers_free';
 /** Is a new business checked before it fixes and pays for an interview in the Laboura app? */
 export const APP_BUSINESS_CHECK_SWITCH = 'app_business_check';
 
+// The new Laboura app (docs/customer-app-api.md §30). Every one is off until the CEO turns it on.
+/** PIN sign-in on the server, but the app signs in with a WhatsApp code every time. */
+export const APP_CODE_SIGN_IN_SWITCH = 'app_code_sign_in';
+/** A job seeker applies only after the fee and the ID check; businesses get "People who applied". */
+export const APP_PAY_TO_APPLY_SWITCH = 'app_pay_to_apply';
+/** A blurred photo before the business pays, the clear one after. */
+export const APP_BLURRED_PHOTOS_SWITCH = 'app_blurred_photos';
+/** Permissions asked one by one, at the moment each is needed. */
+export const APP_STAGED_PERMISSIONS_SWITCH = 'app_staged_permissions';
+/** The app's own data notice, job seeker terms and business agreement 2.0. */
+export const APP_BLUE_TERMS_SWITCH = 'app_blue_terms';
+/** A fixed interview's two sides reach each other through Laboura. */
+export const APP_CALLS_SWITCH = 'app_calls';
+/** Complaints, "money back" and "none of these times suit me" from the app. */
+export const APP_REQUESTS_SWITCH = 'app_requests';
+
 /** How many waiting people each call agent is given a day (telephony/missed-call-assigner.service.ts). */
 export const MISSED_CALLS_A_DAY_SWITCH = 'missed_calls_a_day';
 
@@ -253,6 +269,62 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     key: 'app_assistant',
     label: 'The assistant in the Laboura app (computer answers)',
     description: 'On: in the app\'s Contact page a computer (Anthropic\'s Claude) answers simple questions from Laboura\'s own answer sheet and the person\'s own status, in six languages, day and night. It changes nothing and promises nothing. Money, complaints, and anything it is not sure of go to your team in "App chats". It answers only after the person says yes to it. Off: every message goes straight to the team. It needs the key ANTHROPIC_API_KEY on the server.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_CODE_SIGN_IN_SWITCH,
+    label: 'Laboura app: sign in with a WhatsApp code every time',
+    description: 'For the new Laboura app, while the server uses PIN sign-in. On: the app signs people in with the mobile number and a 6-digit WhatsApp code, no PIN. A sign-in lasts 90 days on that phone. Sensitive steps ask for a code too. People with an older app keep their PIN. Off: PIN only, as before. Turn it on only when real codes reach phones, and together with the new app.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_PAY_TO_APPLY_SWITCH,
+    label: 'Laboura app: pay and ID check before applying',
+    description: 'Works only with paid interviews in the Laboura app. On: looking stays free, but a job seeker applies only after the registration fee (one payment, in full) and a passed ID check; the application then goes to the business by itself. The fee is not asked again for an interview. A business sees "People who applied" apart from people who suit, and can also invite someone who did not apply. Off: Interested stays free on both sides. Turn it on only after the lawyer has read the new terms.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_BLURRED_PHOTOS_SWITCH,
+    label: 'Laboura app: blurred photo until the business pays',
+    description: 'On: a job seeker may add a photo in the app, and a business sees only a small, strongly blurred copy of it. The clear photo and the full name come only after the business paid for that person, and only while the person allows it. Off: the app shows a business no photo in these lists.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_STAGED_PERMISSIONS_SWITCH,
+    label: 'Laboura app: permissions asked one by one',
+    description: 'On: the new app asks each permission at the moment it is needed (use my details, show my profile, check my ID, record calls, offers) and keeps the exact words, language and time. Record calls and offers are the person\'s free choice and can be switched off with no effect on anything else. A business can hide itself from job seekers the same way. The consent page on links staff send does not change. Off: the app uses the old consent step.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_BLUE_TERMS_SWITCH,
+    label: 'Laboura app: new data notice, terms and agreement (draft 2.0)',
+    description: 'DRAFT texts. On: the new app shows its own data notice, job seeker terms and business agreement 2.0, and people agree to those. Links staff send and the texts in use today do not change. Off: the texts in use today. Turn it on only after the lawyer has approved the new texts and the open places in them are filled.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_CALLS_SWITCH,
+    label: 'Laboura app: call each other through Laboura',
+    description: 'On: once an interview is fixed, both sides can press Call in the app. Nobody sees a number. If the calling company can join two people, Laboura rings both. If not (TeleCMI today), the team gets a follow-up to call both. Nothing is recorded unless both sides allowed it. Off: no Call button.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: APP_REQUESTS_SWITCH,
+    label: 'Laboura app: complaints, money back and free times',
+    description: 'On: in the app a person can write a complaint and follow it (it comes to your Complaints page), ask for the money back when it is due (Finance still decides and pays), and send free times when no offered interview time suits. If the two still find no time, the team gets a follow-up to call both. Off: the app sends these to Help.',
     allowed: ['on', 'off'],
     default: 'off',
     changeableBy: ['ceo'],

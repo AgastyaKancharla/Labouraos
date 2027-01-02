@@ -164,6 +164,63 @@ export class ComplaintsService {
     return { id: found.id, code: found.code };
   }
 
+  // ------------------------------------------------------------------ from the Laboura app (docs/customer-app-api.md §30.7)
+
+  /**
+   * A complaint the customer wrote in the app. The same routes and deadlines as one staff log; the first handler is the Team Lead of
+   * the agent who looks after this person (`agentId`), and with none the CEO. Audited with codes only, never the words.
+   */
+  async logFromApp(
+    from: { accountId: string; profileId: string; kind: 'job_seeker' | 'business' | 'partner'; id: string; code: string; city: string | null; agentId: string | null },
+    category: string,
+    summary: string,
+    now: Date = new Date(),
+  ) {
+    let routedTo: RoutedTo = routeComplaint(from.kind, category);
+    let ownerStaffId: string | null = null;
+    if (routedTo === 'team_lead') {
+      const agent = from.agentId ? await this.prisma.staff.findFirst({ where: { id: from.agentId, status: 'active' }, select: { id: true, role: true } }) : null;
+      ownerStaffId = agent ? await this.firstHandler(agent) : null;
+      if (!ownerStaffId) routedTo = 'ceo';
+    }
+    const code = await this.ids.generateCode('complaint');
+    const actorId = `customer:${from.accountId}`;
+    const created = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.complaint.create({
+        data: {
+          code, complainantKind: from.kind, complainantId: from.id, complainantCode: from.code, category, channel: 'app', summary,
+          routedTo, ownerStaffId, loggedByStaffId: actorId, customerProfileId: from.profileId, status: 'new', ...deadlines(category, now),
+        },
+      });
+      await tx.complaintEvent.create({ data: { complaintId: row.id, kind: 'logged', byStaffId: null, note: null } });
+      return row;
+    });
+    await this.audit.log({ actorId, action: 'complaint.logged', entityType: 'complaint', entityCode: created.code, city: from.city ?? undefined, after: { category, routedTo, channel: 'app', complainantKind: from.kind, complainantCode: from.code } });
+    await this.bells.sync(created.id, now);
+    return created;
+  }
+
+  /** The customer's next words: more to tell, "not solved" (within the 7 days, as for staff) or "solved". */
+  async customerSays(complaintId: string, accountId: string, says: 'more' | 'not_solved' | 'solved', note: string | null, now: Date = new Date()) {
+    const row = await this.prisma.complaint.findUniqueOrThrow({ where: { id: complaintId } });
+    const actorId = `customer:${accountId}`;
+    if (says === 'not_solved') {
+      if (!canReopenNow(row, now)) throw new ConflictException('A complaint can be reopened for 7 days after it was resolved');
+      await this.reopenRow(row, note ?? 'The customer says it is not solved', null, actorId, now);
+    } else if (says === 'solved') {
+      if (row.status !== 'resolved') throw new ConflictException('Only an answered complaint can be closed');
+      await this.prisma.complaint.updateMany({ where: { id: row.id, status: 'resolved' }, data: { status: 'closed', closedAt: now } });
+      await this.prisma.complaintEvent.create({ data: { complaintId: row.id, kind: 'closed', byStaffId: null, note: 'The customer says it is solved' } });
+      await this.audit.log({ actorId, action: 'complaint.closed', entityType: 'complaint', entityCode: row.code, after: { status: 'closed' } });
+    } else {
+      if (!isOpen(row.status)) throw new ConflictException('This complaint is already resolved');
+      await this.prisma.complaint.updateMany({ where: { id: row.id, status: 'waiting_for_customer' }, data: { status: 'in_progress' } });
+      await this.prisma.complaintEvent.create({ data: { complaintId: row.id, kind: 'note', byStaffId: null, note: `The customer adds: ${note ?? ''}` } });
+      await this.audit.log({ actorId, action: 'complaint.customer_added', entityType: 'complaint', entityCode: row.code, after: { status: row.status } });
+    }
+    await this.bells.sync(row.id, now);
+  }
+
   // ------------------------------------------------------------------ read
 
   private async rowOf(row: ComplaintRow, actor: ComplaintActor, now: Date, names?: Map<string, string>) {
@@ -327,6 +384,13 @@ export class ComplaintsService {
     if (!acts && row.loggedByStaffId !== actor.id) throw new ForbiddenException('This complaint is with someone else');
     if (!canReopenNow(row, now)) throw new ConflictException('A complaint can be reopened for 7 days after it was resolved');
     const note = text(body.note, 'What is still not solved', NOTE_MIN, NOTE_MAX);
+    await this.reopenRow(row, note, actor.id, actor.id, now);
+    await this.bells.sync(row.id, now);
+    return this.afterChange(row.id, actor, now);
+  }
+
+  /** `byStaffId` null: the customer in the Laboura app. */
+  private async reopenRow(row: ComplaintRow, note: string, byStaffId: string | null, actorId: string, now: Date): Promise<void> {
     const count = row.reopenCount + 1;
     const toCeo = count >= REOPENS_TO_CEO;
     const window = resolveWithinHours(row.category) * 3_600_000;
@@ -339,12 +403,10 @@ export class ComplaintsService {
           routedTo: toCeo ? 'ceo' : row.routedTo, ownerStaffId: toCeo ? null : row.ownerStaffId,
         },
       });
-      await tx.complaintEvent.create({ data: { complaintId: row.id, kind: 'reopened', byStaffId: actor.id, note } });
-      if (toCeo && row.routedTo !== 'ceo') await tx.complaintEvent.create({ data: { complaintId: row.id, kind: 'rerouted', byStaffId: actor.id, note: 'Reopened twice: with the CEO' } });
+      await tx.complaintEvent.create({ data: { complaintId: row.id, kind: 'reopened', byStaffId, note } });
+      if (toCeo && row.routedTo !== 'ceo') await tx.complaintEvent.create({ data: { complaintId: row.id, kind: 'rerouted', byStaffId, note: 'Reopened twice: with the CEO' } });
     });
-    await this.audit.log({ actorId: actor.id, action: 'complaint.reopened', entityType: 'complaint', entityCode: row.code, after: { reopenCount: count, routedTo: toCeo ? 'ceo' : row.routedTo } });
-    await this.bells.sync(row.id, now);
-    return this.afterChange(row.id, actor, now);
+    await this.audit.log({ actorId, action: 'complaint.reopened', entityType: 'complaint', entityCode: row.code, after: { reopenCount: count, routedTo: toCeo ? 'ceo' : row.routedTo } });
   }
 
   async reroute(id: string, actor: ComplaintActor, body: { to?: unknown; note?: unknown }, now: Date = new Date()) {

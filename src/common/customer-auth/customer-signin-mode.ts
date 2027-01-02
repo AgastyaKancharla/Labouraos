@@ -1,4 +1,4 @@
-import { APP_SIGNUP_CODE_SWITCH } from '../runtime-switch/runtime-switch.keys';
+import { APP_CODE_SIGN_IN_SWITCH, APP_SIGNUP_CODE_SWITCH } from '../runtime-switch/runtime-switch.keys';
 
 /**
  * How customers sign in (owner, 10 Dec 2026): `pin` while WhatsApp codes are not
@@ -57,6 +57,14 @@ export function customerPhoneStaffChecked(account: { phone?: string | null; iden
  * Never in `otp` mode, where every sign-in is a code already. A failed read throws: it is not taken as "off",
  * which would let anyone set a PIN on any number.
  */
+/**
+ * PIN sign-in on the server and the CEO's switch app_code_sign_in on (the new app): a WhatsApp code opens a session every time,
+ * and sensitive steps take a code. The PIN ways keep working beside it. A switch that cannot be read counts as off.
+ */
+export async function appCodeSignInOn(switches: { isOn(key: string): Promise<boolean> } | undefined | null): Promise<boolean> {
+  return pinSignInOn() && Boolean(switches) && (await switches!.isOn(APP_CODE_SIGN_IN_SWITCH).catch(() => false));
+}
+
 export async function signupCodeOn(switches: { isOn(key: string): Promise<boolean> } | undefined): Promise<boolean> {
   return pinSignInOn() && Boolean(switches) && (await switches!.isOn(APP_SIGNUP_CODE_SWITCH));
 }

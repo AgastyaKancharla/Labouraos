@@ -75,3 +75,64 @@ export function afterMeeting(
   peopleUsed = Math.max(0, peopleUsed);
   return { status: peopleUsed >= position.peopleAllowed ? 'used' : 'open', peopleUsed, rebookingsUsed };
 }
+
+// ─── The new app (switches app_pay_to_apply and app_requests, docs §30) ──
+
+/** Why a job seeker said no to an interview (the four reasons of the app). Kept for us; never a hit and not told to the business. */
+export const DECLINE_REASONS = ['better_pay', 'too_far', 'by_mistake', 'other'] as const;
+export const isDeclineReason = (value: unknown): value is (typeof DECLINE_REASONS)[number] => typeof value === 'string' && (DECLINE_REASONS as readonly string[]).includes(value);
+
+/** "It did not happen": kept as the answer, and staff look at the interview. */
+export const DID_NOT_HAPPEN = 'did_not_happen';
+
+export const DAY_PARTS = ['morning', 'afternoon', 'evening'] as const;
+export type DayPart = (typeof DAY_PARTS)[number];
+export interface FreeTime { date: string; part: DayPart }
+/** Days ahead a free time may be, and how many he may tick. */
+export const FREE_TIME_DAYS = 14;
+export const MAX_FREE_TIMES = 12;
+
+/** The clock hours of each part, inside the hours interviews may start. A part with no such hour is left out. */
+export function dayPartHours(window: { from: string; to: string }): Partial<Record<DayPart, { from: string; to: string }>> {
+  const hours: Record<DayPart, [string, string]> = { morning: ['00:00', '11:59'], afternoon: ['12:00', '15:59'], evening: ['16:00', '23:59'] };
+  const out: Partial<Record<DayPart, { from: string; to: string }>> = {};
+  for (const part of DAY_PARTS) {
+    const from = hours[part][0] > window.from ? hours[part][0] : window.from;
+    const to = hours[part][1] < window.to ? hours[part][1] : window.to;
+    if (from <= to) out[part] = { from, to };
+  }
+  return out;
+}
+
+/** An Indian day (YYYY-MM-DD) and clock time (HH:MM) of a moment. */
+export function istClock(at: Date): { date: string; time: string } {
+  const ist = new Date(at.getTime() + 5.5 * HOUR_MS).toISOString();
+  return { date: ist.slice(0, 10), time: ist.slice(11, 16) };
+}
+
+/** The ticked free times, each once and in order, or null when they cannot be used. */
+export function readFreeTimes(value: unknown, hours: Partial<Record<DayPart, { from: string; to: string }>>, earliest: Date): FreeTime[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_FREE_TIMES) return null;
+  const last = istClock(new Date(earliest.getTime() + FREE_TIME_DAYS * 24 * HOUR_MS)).date;
+  const first = istClock(earliest);
+  const out = new Map<string, FreeTime>();
+  for (const row of value) {
+    const { date, part } = (row ?? {}) as { date?: unknown; part?: unknown };
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return null;
+    const window = typeof part === 'string' ? hours[part as DayPart] : undefined;
+    // The part must still hold an hour he can be asked for.
+    if (!window || date < first.date || date > last || (date === first.date && window.to < first.time)) return null;
+    out.set(`${date}:${String(part)}`, { date, part: part as DayPart });
+  }
+  const order = (row: FreeTime) => `${row.date}:${DAY_PARTS.indexOf(row.part)}`;
+  return [...out.values()].sort((a, b) => order(a).localeCompare(order(b)));
+}
+
+export function insideFreeTimes(at: Date, free: readonly FreeTime[], hours: Partial<Record<DayPart, { from: string; to: string }>>): boolean {
+  const { date, time } = istClock(at);
+  return free.some((row) => row.date === date && hours[row.part] !== undefined && time >= hours[row.part]!.from && time <= hours[row.part]!.to);
+}
+
+export function freeTimesOf(value: unknown): FreeTime[] {
+  return Array.isArray(value) ? (value as FreeTime[]).filter((row) => typeof row?.date === 'string' && (DAY_PARTS as readonly string[]).includes(row.part)) : [];
+}

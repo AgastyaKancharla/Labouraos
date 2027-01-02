@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { BusyGate } from '../../common/busy-gate';
@@ -13,7 +13,11 @@ import { APP_JOBS_AND_PEOPLE_SWITCH } from '../../common/runtime-switch/runtime-
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
 import { agentForBusiness, agentForJobSeeker } from '../vacancy/interview-change';
-import { MatchingService } from '../vacancy/matching.service';
+import { MatchingService, matchPercent, type AppPerson } from '../vacancy/matching.service';
+import { LIVE_MEETING } from '../app-meeting/app-meeting.rules';
+import { AppApplyService } from '../app-blue/app-apply.service';
+import { AppPhotoService } from '../app-blue/app-photo.service';
+import { PASSED_ID_WHERE } from '../job-seeker/guarantee-start';
 import { openMutualInterestTask } from '../vacancy/mutual-interest-task';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -30,6 +34,10 @@ const MEETING_OVER = ['not_taken', 'declined', 'cancelled', 'not_selected', 'no_
 
 export type InterestState = 'none' | 'you' | 'other_side' | 'both';
 type Side = 'job_seeker' | 'business';
+/** MatchInterest.closedReason of a "no" tapped in the app (switch app_pay_to_apply). Only these can be undone there. */
+const SAID_NO: Record<Side, string> = { job_seeker: 'seeker:app_no', business: 'business:app_no' };
+export const APPLIED_SORTS = ['match', 'nearest', 'experience'] as const;
+export type AppliedSort = (typeof APPLIED_SORTS)[number];
 type Said = { status: string; seekerSaidAt: Date | null; businessSaidAt: Date | null };
 
 const VACANCY_SELECT = {
@@ -73,6 +81,9 @@ export class CustomerInterestService {
     private readonly matching: MatchingService,
     private readonly switches: RuntimeSwitchService,
     private readonly notifications: CustomerNotificationService,
+    /** The new app (§30.2, §30.3); absent in a test that builds only this service: both then read as off. */
+    @Optional() private readonly apply?: AppApplyService,
+    @Optional() private readonly photos?: AppPhotoService,
   ) {}
 
   /** The jobs lists worked out at the same moment; the rest wait their turn (load test, 27 Dec 2026). */
@@ -113,6 +124,13 @@ export class CustomerInterestService {
       distanceKm: job.distanceKm,
       fits: job.fits,
       notes: job.notes,
+      // §30.2, for older apps nothing changes: new fields only.
+      parts: job.parts,
+      matchPercent: matchPercent(job.parts),
+      experienceYears: job.experienceYears,
+      openings: job.openings,
+      startDate: job.startDate,
+      postedAt: job.postedAt,
       interest: interestFor('job_seeker', byVacancy.get(job.vacancyId)),
     });
     return {
@@ -135,6 +153,12 @@ export class CustomerInterestService {
     return this.say('job_seeker', accountId, await this.vacancyById(jobId), jobSeekerId);
   }
 
+  /** A kept application whose fee and ID check are done now (CustomerApplicationsService). */
+  async sendKept(accountId: string, vacancyId: string, jobSeekerId: string): Promise<{ interest: InterestState }> {
+    await this.assertOn();
+    return this.say('job_seeker', accountId, await this.vacancyById(vacancyId), jobSeekerId);
+  }
+
   async withdrawJobInterest(accountId: string, profileId: string, jobId: string): Promise<{ interest: InterestState }> {
     await this.assertOn();
     await this.assertNotDeleting(accountId);
@@ -144,35 +168,24 @@ export class CustomerInterestService {
 
   // ─── Business ─────────────────────────────────────────────────────────
 
-  async suitablePeople(accountId: string, profileId: string, vacancyId: string, pageText: unknown) {
+  async suitablePeople(accountId: string, profileId: string, vacancyId: string, pageText: unknown, applied?: unknown) {
     await this.assertOn();
     const page = pageOf(pageText);
     const vacancy = await this.ownVacancy(await this.scope.profile(accountId, profileId, 'business'), vacancyId);
     await this.claimPeopleView(accountId);
     const freeMatching = await appInterviewsOn(this.switches);
     const over = freeMatching ? await this.pairsOver({ vacancyId: vacancy.id }) : new Set<string>();
-    const pairs = await this.prisma.matchInterest.findMany({ where: { vacancyId: vacancy.id }, select: { id: true, status: true, jobSeekerId: true } });
-    const hidden = pairs.filter((r) => r.status === 'closed' || over.has(r.id)).map((r) => r.jobSeekerId);
+    const pairs = await this.prisma.matchInterest.findMany({ where: { vacancyId: vacancy.id }, select: { id: true, status: true, jobSeekerId: true, seekerSaidAt: true } });
+    const applyOn = await this.applyOn();
+    // "People who suit" beside "People who applied": ?applied=no leaves out who already applied.
+    const leaveApplied = applyOn && applied === 'no';
+    const hidden = pairs.filter((r) => r.status === 'closed' || over.has(r.id) || (leaveApplied && r.seekerSaidAt !== null)).map((r) => r.jobSeekerId);
     const list = await this.matching.appPeopleForVacancy(vacancy.id, { page, freeMatching, hiddenJobSeekerIds: hidden });
+    const extra = await this.extraOf(list.people.map((person) => person.jobSeekerId), applyOn);
     const people = [];
     for (const person of list.people) {
       const row = await this.ensureRow(vacancy, person.jobSeekerId);
-      // Written out field by field: nothing else about the person can slip through.
-      people.push({
-        ref: row.ref,
-        firstName: person.firstName,
-        age: person.age,
-        trade: person.trade,
-        yearsExperience: person.yearsExperience,
-        languages: person.languages,
-        distanceKm: person.distanceKm,
-        shift: person.shift,
-        fits: person.fits,
-        notes: person.notes,
-        availableFrom: person.availableFrom,
-        wants: person.wants,
-        interest: interestFor('business', row),
-      });
+      people.push(this.personCard(person, row, extra));
     }
     return { page: list.page, pageSize: list.pageSize, total: list.total, waiting: list.waiting, people };
   }
@@ -212,6 +225,119 @@ export class CustomerInterestService {
       });
     }
     return { vacancies: counts };
+  }
+
+  // ─── "People who applied" (docs §30.2, switch app_pay_to_apply) ───────
+
+  private async applyOn(): Promise<boolean> {
+    return (await this.apply?.on()) ?? false;
+  }
+
+  private async assertApplyOn(): Promise<void> {
+    if (!(await this.applyOn())) throw new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.FEATURE_OFF, 'This is not available yet');
+  }
+
+  /** What only the new app gets: who passed the ID check, and the blurred photo. */
+  private async extraOf(jobSeekerIds: string[], applyOn: boolean): Promise<{ applyOn: boolean; verified: Set<string>; photos: Map<string, string> | null }> {
+    const [passed, photosOn] = await Promise.all([
+      applyOn && jobSeekerIds.length ? this.prisma.identityVerification.findMany({ where: { jobSeekerId: { in: jobSeekerIds }, ...PASSED_ID_WHERE }, select: { jobSeekerId: true } }) : [],
+      this.photos?.on() ?? false,
+    ]);
+    return { applyOn, verified: new Set(passed.map((row) => row.jobSeekerId)), photos: photosOn ? await this.photos!.blurredUrls(jobSeekerIds) : null };
+  }
+
+  /** Written out field by field: nothing else about the person can slip through. */
+  private personCard(person: AppPerson, row: Said & { ref: string }, extra: { applyOn: boolean; verified: Set<string>; photos: Map<string, string> | null }) {
+    return {
+      ref: row.ref,
+      firstName: person.firstName,
+      age: person.age,
+      trade: person.trade,
+      yearsExperience: person.yearsExperience,
+      languages: person.languages,
+      distanceKm: person.distanceKm,
+      shift: person.shift,
+      fits: person.fits,
+      notes: person.notes,
+      availableFrom: person.availableFrom,
+      wants: person.wants,
+      interest: interestFor('business', row),
+      parts: person.parts,
+      matchPercent: matchPercent(person.parts),
+      ...(extra.applyOn ? { wantedPayPaise: person.wantedPayPaise, verified: extra.verified.has(person.jobSeekerId), appliedAt: row.seekerSaidAt } : {}),
+      ...(extra.photos ? { photoBlurredUrl: extra.photos.get(person.jobSeekerId) ?? null } : {}),
+    };
+  }
+
+  /** Everyone who applied to this vacancy and is still looked at: not said no to, no interview that is over. */
+  async applied(accountId: string, profileId: string, vacancyId: string, sortText: unknown) {
+    await this.assertOn();
+    await this.assertApplyOn();
+    const sort = (APPLIED_SORTS as readonly unknown[]).includes(sortText) ? (sortText as AppliedSort) : 'match';
+    const vacancy = await this.ownVacancy(await this.scope.profile(accountId, profileId, 'business'), vacancyId);
+    await this.claimPeopleView(accountId);
+    const [pairs, over, live] = await Promise.all([
+      this.prisma.matchInterest.findMany({ where: { vacancyId: vacancy.id } }),
+      this.pairsOver({ vacancyId: vacancy.id }),
+      this.prisma.appMeeting.findMany({ where: { vacancyId: vacancy.id, status: { in: LIVE_MEETING } }, select: { matchInterestId: true } }),
+    ]);
+    const mine = new Map(pairs.filter((row) => row.seekerSaidAt !== null && row.status !== 'closed' && !over.has(row.id)).map((row) => [row.jobSeekerId, row]));
+    const picked = new Set(live.map((row) => row.matchInterestId));
+    const gone = pairs.filter((row) => row.status === 'closed' || over.has(row.id)).map((row) => row.jobSeekerId);
+    const [list, suit] = await Promise.all([
+      this.matching.appPeopleForVacancy(vacancy.id, { page: 1, freeMatching: true, onlyJobSeekerIds: [...mine.keys()] }),
+      this.suitCount(await this.prisma.vacancy.findUniqueOrThrow({ where: { id: vacancy.id }, select: { id: true, updatedAt: true } }), true, gone),
+    ]);
+    const extra = await this.extraOf(list.people.map((person) => person.jobSeekerId), true);
+    const people = list.people.map((person) => ({
+      ...this.personCard(person, mine.get(person.jobSeekerId)!, extra),
+      /** An interview with this person is under way: see `matches` for where it stands. */
+      picked: picked.has(mine.get(person.jobSeekerId)!.id),
+    }));
+    const far = (km: number | null) => km ?? Number.MAX_SAFE_INTEGER;
+    people.sort((a, b) => (sort === 'nearest' ? far(a.distanceKm) - far(b.distanceKm) : sort === 'experience' ? (b.yearsExperience ?? 0) - (a.yearsExperience ?? 0) : b.matchPercent - a.matchPercent || far(a.distanceKm) - far(b.distanceKm))
+      || (a.appliedAt?.getTime() ?? 0) - (b.appliedAt?.getTime() ?? 0));
+    return { waiting: list.waiting, sort, counts: { applied: people.length, suit: Math.max(0, suit - people.length) }, people };
+  }
+
+  /** One person of this vacancy, by the ref of a list. */
+  async person(accountId: string, profileId: string, vacancyId: string, ref: string) {
+    await this.assertOn();
+    await this.assertApplyOn();
+    const vacancy = await this.ownVacancy(await this.scope.profile(accountId, profileId, 'business'), vacancyId);
+    await this.claimPeopleView(accountId);
+    const jobSeekerId = await this.jobSeekerOfRef(vacancy.id, ref);
+    const row = await this.prisma.matchInterest.findUniqueOrThrow({ where: { vacancyId_jobSeekerId: { vacancyId: vacancy.id, jobSeekerId } } });
+    const list = await this.matching.appPeopleForVacancy(vacancy.id, { page: 1, freeMatching: true, onlyJobSeekerIds: [jobSeekerId] });
+    const person = list.people[0];
+    if (!person || row.status === 'closed') throw noLongerSuitable();
+    const picked = await this.prisma.appMeeting.count({ where: { matchInterestId: row.id, status: { in: LIVE_MEETING } } });
+    return { ...this.personCard(person, row, await this.extraOf([jobSeekerId], true)), picked: picked > 0 };
+  }
+
+  /** "No, not this one" and "No, thanks", with Undo. The two leave each other's lists for this vacancy only; nobody gets a hit. */
+  async sayNo(accountId: string, profileId: string, vacancyId: string, ref: string | null, no: boolean) {
+    await this.assertOn();
+    await this.assertApplyOn();
+    await this.assertNotDeleting(accountId);
+    const side: Side = ref === null ? 'job_seeker' : 'business';
+    const vacancy = side === 'business' ? await this.ownVacancy(await this.scope.profile(accountId, profileId, 'business'), vacancyId) : await this.vacancyById(vacancyId);
+    const jobSeekerId = ref === null ? await this.ownJobSeeker(accountId, profileId) : await this.jobSeekerOfRef(vacancy.id, ref);
+    const row = await this.prisma.matchInterest.findUnique({ where: { vacancyId_jobSeekerId: { vacancyId: vacancy.id, jobSeekerId } } });
+    if (!row) throw noLongerSuitable();
+    if (!no) {
+      const both = row.seekerSaidAt !== null && row.businessSaidAt !== null;
+      await this.prisma.matchInterest.updateMany({ where: { id: row.id, status: 'closed', closedReason: SAID_NO[side] }, data: { status: both ? 'both_yes' : 'open', closedReason: null } });
+      return { no: (await this.prisma.matchInterest.findUniqueOrThrow({ where: { id: row.id }, select: { status: true } })).status === 'closed' };
+    }
+    if (row.status === 'closed') return { no: true };
+    if (await this.prisma.appMeeting.count({ where: { matchInterestId: row.id, status: { in: LIVE_MEETING } } })) {
+      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.MEETING_CHANGED, 'An interview is under way for these two. Answer there.');
+    }
+    await this.prisma.matchInterest.updateMany({ where: { id: row.id, status: { in: ['open', 'both_yes'] } }, data: { status: 'closed', closedReason: SAID_NO[side] } });
+    const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId }, select: { code: true } });
+    await this.log(accountId, 'customer.app_said_no', vacancy, { side, jobSeekerCode: seeker?.code ?? null });
+    return { no: true };
   }
 
   private readonly suits = new Map<string, { until: number; key: string; total: number }>();
@@ -264,6 +390,8 @@ export class CustomerInterestService {
       throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.WORK_NOT_ADDED, 'Add this work to your details first. Then you can tap Interested.');
     }
     if (check !== 'suitable') throw noLongerSuitable();
+    // Switch app_pay_to_apply: the fee and the ID check first. The tap is kept and sent when both are done (409 PAY_FIRST / ID_FIRST).
+    if (side === 'job_seeker') await this.apply?.assertMayApply(accountId, jobSeekerId, vacancy.id);
 
     const now = this.clock.now();
     const { id } = await this.ensureRow(vacancy, jobSeekerId);

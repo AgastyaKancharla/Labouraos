@@ -115,6 +115,10 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
 | `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
 | `FEATURE_OFF` | 404 | "Jobs for me" / "People for my vacancy" (§24) is switched off on this server: hide it (`GET /config` says `jobsAndPeople: false`) |
+| `PAY_FIRST` / `ID_FIRST` | 409 | New app (§30.2): the registration fee / the ID check comes before the application. `missing[]`, `held: true` (the tap is kept) |
+| `SELFIE_FIRST` | 409 | New app (§30.2): the selfie comes before the payment |
+| `PERMISSION_FIRST` | 409 | New app (§30.4): a permission this step needs is not given; `missing[]` names it |
+| `TEXT_CHANGED` | 409 | New app (§30.4, §30.5): the text shown is not today's text; load it again and send the new `textHash` |
 | `SIGN_UP_NOT_FINISHED` | 409 | Interested (§24) needs a finished sign-up (paid and ID checked): show the next sign-up step |
 | `NO_LONGER_SUITABLE` | 409 | The person and the vacancy no longer pass the matching rules (§24): load the list again |
 | `PAYMENTS_OFF` | 409 | Paying in the app (§25) is switched off on this server: no request was made and nothing was charged (`GET /config` says `appPayments: false`) |
@@ -184,6 +188,8 @@ and the app then hides that way of contact.
 screens, receipts and the "Paid to" line. The CEO's Settings win; otherwise `COMPANY_LEGAL_NAME`, `COMPANY_CIN`,
 `COMPANY_ADDRESS`, `COMPANY_GSTIN`, `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_PHONE`, `GRIEVANCE_OFFICER_EMAIL`.
 Every field but `legalName` is `null` when not set, and the app hides it.
+`codeSignIn`, `payToApply`, `blurredPhotos`, `stagedPermissions`, `appTerms`, `appCalls`, `appRequests` (2 Jan 2027): the parts of
+the new app (§30), each its own switch; false or absent means that part is off.
 
 ---
 
@@ -2255,3 +2261,174 @@ apart from the agreement; `POST me/register/business` takes `permissions: [purpo
 
 `GET me/profiles/:id/people-counts` → `vacancies[]` (`vacancyId`, `suit`, `theyInterested`, `youInterested`, `both`) for the 10 newest live
 vacancies. Counts only; `suit` leaves out the people both sides said yes to, and is kept five minutes. 404 FEATURE_OFF with `app_jobs_and_people` off.
+
+## 30. The new ("blue") app (2 Jan 2027)
+
+Seven switches, all **off by default**, changed by the CEO only. Off: the routes answer `404 FEATURE_OFF` and nothing else changes. `P` below is
+`/me/profiles/:profileId`. Money is in paise, moments are UTC (`…Z`), days are Indian days (`YYYY-MM-DD`). No answer ever holds a phone number.
+
+| Switch | `GET /config` | Needs | What |
+|---|---|---|---|
+| `app_code_sign_in` | `codeSignIn` | `CUSTOMER_SIGNIN_MODE=pin` | §30.1 (`codeSignIn` is also true in `otp` mode) |
+| `app_pay_to_apply` | `payToApply` | `app_jobs_and_people`, `app_interviews`; `app_upi_payment` to pay | §30.2 |
+| `app_blurred_photos` | `blurredPhotos` | | §30.3 |
+| `app_staged_permissions` | `stagedPermissions` | | §30.4 |
+| `app_blue_terms` | `appTerms` | | §30.5 (DRAFT texts: only after the lawyer) |
+| `app_calls` | `appCalls` | `app_jobs_and_people`, `app_interviews` | §30.6 |
+| `app_requests` | `appRequests` | | §30.7 |
+
+§30.8 (all jobs) has no switch of its own: it is there while `app_jobs_and_people` is on.
+
+### 30.1 Sign-in by code only
+
+Read `codeSignIn` **before** `signInMode`. With it on, `POST /auth/otp/send`, `/auth/otp/verify` (§3), `/auth/step-up/send`, `/auth/step-up/verify` and the
+mobile change (§21.2) work on a server in PIN mode. The bodies and answers are the ones in §3. A registration needs no second code. The PIN routes stay for older
+apps. Nobody can set a **first** PIN on a number that a code has proven: `auth/pin/start` says `needs_help`, `auth/pin/set` answers `403`.
+
+### 30.2 Pay and ID check, then apply
+
+Looking is free. `POST P/suitable-jobs/:jobId/interest` ("Apply") answers, until both are done:
+
+`409 { "code": "PAY_FIRST" | "ID_FIRST", "missing": ["payment", "id_check"], "held": true }`
+
+The tap is **kept** and goes to the business by itself once the fee is confirmed and the ID passed (within about two minutes, or when he opens his
+applications). The business sees nothing before that. With `app_job_seekers_free` on only the ID check is asked.
+
+| Route | Body → answer |
+|---|---|
+| `GET P/apply-status` | `ready`; `missing[]` in the order to do them: `permissions`, `selfie`, `payment`, `id_check`; `missingPermissions[]` (names of §30.4, or `consent_page` while `app_staged_permissions` is off); `fee { state, amountPaise, again, paymentId, payPageToken, paymentsOn }`; `id { selfie, passed, lastResult, withTeam, anotherIdRequested }`; `stopped`; `waitingForWork`; `heldApplications` |
+| `GET P/apply-terms` | `amountPaise`, `offer { works[], withinKm, shift, payFromPaise, days }`, `document { key, version, textHash }` |
+| `POST P/apply-fee` | `{ acceptTerms: true, textHash }` → `{ paymentId, amountPaise, payPageToken, state }` (`pending`, `confirming`). Again: the same payment. Then §25 |
+| `POST P/id-check/selfie` | multipart `photo`, `captureSource=live_camera` → the `apply-status` answer |
+| `POST P/id-check/aadhaar-qr` | `{ qrText }` → the answer of the link step (§6) |
+| `POST P/id-check/other-id/capture-nonce` | → the nonce for the next row |
+| `POST P/id-check/other-id` | multipart `photo`, `idType`, `idNumber`, `captureSource`, `captureNonce` → as on the link |
+| `GET P/applications` | `counts { all, held, sent, accepted, booked, results }`; `applications[]`; `compare[]` (job ids, best paid first); `invites[] { jobId, job, invitedAt }`; `notSent[] { jobId, job, why: work_not_added or job_gone, at }` |
+| `DELETE P/applications/:jobId` | `{ takenBack: true }`, while `canTakeBack` |
+| `GET P/home-counts` | job seeker: `{ kind, applications { all, held, sent, accepted, booked, results }, invites }`; business: `{ kind, openVacancies, applied, interviews { waiting, fixed, answerDue, done } }` |
+
+- `fee.state`: `free`, `due`, `pending` (asked, not paid), `confirming` (a UPI number was typed; Finance looks), `paid`. `again`: he left earlier and pays again.
+- `apply-fee` may answer, in this order: `PHONE_REQUIRED`, `NOT_ALLOWED` (`why`: `free`, `paid`, `work_being_added`), `PAYMENTS_OFF`, `VALIDATION_FAILED`, `PERMISSION_FIRST`, `SELFIE_FIRST`, `TEXT_CHANGED`.
+  **The selfie still comes before the payment, as in every registration today.**
+- `applications[]`: `jobId`, `job` (null when it cannot be shown any more), `stage` (`held`, `sent`, `accepted`, `booked`, `result`), `result` (`selected`, `not_selected`,
+  `no_show`, `not_taken`, `you_said_no`, `not_now`, `job_closed` or null), `invited`, `appliedAt`, `acceptedAt`, `startsAt`, `meetingId`, `canTakeBack`.
+  `job`: `trade`, `roleTitle`, `businessKind`, `area`, `distanceKm`, `salaryMinPaise`, `salaryMaxPaise`, `shift`, `workingHours`, `weeklyOff`, `extras[]`, `startDate`.
+  `meetingId` is `matches[].meeting.id` (§26), where its times and steps are.
+
+**For a business**
+
+| Route | Answer |
+|---|---|
+| `GET P/vacancies/:vacancyId/applied?sort=match` | `sort` (`match`, `nearest`, `experience`), `waiting`, `counts { applied, suit }`, `people[]` (the card of §24 and `picked`: an interview is under way) |
+| `GET …/suitable-people?applied=no` | the list of §24 without the people who applied |
+| `GET …/suitable-people/:ref` | one card, with `picked` |
+| `POST` / `DELETE …/suitable-people/:ref/no` | "No, not this one" and Undo → `{ no }`. The two leave each other's lists for this vacancy. Never a hit |
+| `POST` / `DELETE P/suitable-jobs/:jobId/no` | the same for the job seeker ("No, thanks") |
+
+`…/matches/:ref/plans` and `/meeting` (§26) also take a person who applied without the business tapping Interested, and a person who did **not** apply: an invitation.
+He hears of it once it is paid, as a row in `matches[]` with `invited: true`; picking a time is his yes, `decline` his no.
+
+**New fields on the lists of §24** (always there): `parts { work, distance, pay, shift, start }` (true, false, or null when one side did not say it) and `matchPercent`
+(20 for each true); on jobs also `experienceYears`, `openings`, `startDate`, `postedAt`. On people, only while `payToApply`: `wantedPayPaise`, `verified` (ID check passed), `appliedAt`.
+
+### 30.3 Photo
+
+| Route | Body → answer |
+|---|---|
+| `GET P/photo` | `{ hasPhoto, photoUrl, photoBlurredUrl }` (links live five minutes) |
+| `POST P/photo` | multipart `photo`: a JPEG up to 5 MB; `400` when it cannot be read |
+| `DELETE P/photo` | both files are deleted |
+
+- People lists, `applied` and the single card carry `photoBlurredUrl` (or null). It is a separate small picture with nothing to sharpen. **The clear link is never in these answers.**
+- After this business paid for this person, `matches[].person` has `photoUrl` (clear) and `fullName`. Before: null. Both close again when he takes "Show my profile" back or the business lets him go.
+- Someone who agreed in the app and added no photo has none: the selfie of the ID check is not used here. Someone who agreed on a staff link, whose text names the photo: the selfie, blurred.
+  `fullName` then comes when the interview is fixed.
+
+### 30.4 Permissions one by one
+
+| Route | Body → answer |
+|---|---|
+| `GET /me/app-permissions/account?lang=` | before a profile exists: `given`, `givenAt`, `noticeVersion`, `jobSeeker { title, uses, why, language, textHash }`, `business { … }` |
+| `POST /me/app-permissions/account` | `{ given, textHash }` → the same. It counts for the profile made after it |
+| `GET P/app-permissions?lang=` | `noticeVersion`, `canChange` (a business: its owner), `teamCallsRecorded`, `permissions[]` |
+| `POST P/app-permissions/:permission` | `{ given, textHash }` → the same. Taking back needs no code |
+
+`permissions[]`: `permission`, `moment`, `freeChoice`, `given`, `givenAt`, `answered` (said yes or no before: do not ask again), `title`, `uses`, `why`, `language`, `textHash`.
+`lang`: `en`, `kn`, `hi`, `te`, `ta`, `ml`; `language` is the one the words are really in (English where a translation is missing).
+
+| `permission` | `moment` | Who | Taken back |
+|---|---|---|---|
+| `account` | `start` | both | job seeker: matching stops (an active one is paused); business: its vacancies are hidden in the app |
+| `profile` | `profile_ready` | both | the same; his photo and name close |
+| `id_check` | `before_payment` | job seeker | asked again before the next ID step |
+| `calls` | `first_call` | both, free choice | nothing else changes |
+| `offers` | `settings` | both, free choice | nothing else changes |
+
+`calls` is only about calls made in the app (§30.6). **It never changes whether our team may call, or a recorded call the person agreed to on a link** (`teamCallsRecorded`).
+It has its own purpose, `app_call_recording`; `call_recording` is never written here.
+
+### 30.5 The app's own legal texts (DRAFT 2.0, English)
+
+| Route | Body → answer |
+|---|---|
+| `GET /app-legal/:key` (public) | `key`, `version`, `draft: true`, `language`, `title`, `summary`, `sections[]`, `hash`, `openPlaces[]` (places nobody filled yet) |
+| `GET P/app-legal` | `key`, `currentVersion`, `acceptedVersion`, `acceptedAt`, `needed`, `copyUrl` |
+| `POST P/app-legal/agreement` | owner: `{ keepDetailsSafe: true, agree: true, textHash }` → `{ signed, version, signedAt, alreadySigned, copyUrl }` |
+
+Keys: `app_data_notice` (read only), `app_job_seeker_terms` (agreed in `apply-fee`), `app_business_agreement`. The amounts come from Settings at the moment of reading, so a changed
+price changes the hash. While the switch is on, a business that has not signed this agreement gets `agreementSigned: false` in `plans` and `409 AGREEMENT_NEEDED` on its first payment,
+also when it signed the older one. The texts in use today (`/legal/documents/…`) and links staff send do not change.
+
+### 30.6 Call through Laboura
+
+| Route | Answer |
+|---|---|
+| `GET P/meetings/:meetingId/call` | `{ canCall, way }`: `canCall` from the moment the interview is fixed until it is over |
+| `POST P/meetings/:meetingId/call` | `{ way, placed, recorded }`; `429 LIMIT_REACHED` after 5 an hour |
+
+`way`: `joined_call` (Laboura rings the caller first, then the other side) or `team_calls_both`: our team calls both and passes it on. **Today it is always `team_calls_both`: the calling
+company cannot join two people.** A joined call is recorded only when both gave `calls`.
+
+### 30.7 Requests
+
+| Route | Body → answer |
+|---|---|
+| `GET P/complaints` | `topics[] { topic, label, urgent }`, `complaints[]` |
+| `POST P/complaints` | `{ topic, text (10-500, no ID or phone number) }` → `201` the complaint; `429` after 5 a day |
+| `POST P/complaints/:id/say` | `{ says: "more" or "not_solved" or "solved", text }` (no text with `solved`) |
+| `GET P/money-back` | `state`, `canAsk`, `why` (`no_offer`, `id_not_checked`), `amountPaise`, `guaranteeEndsAt`, `askedAt`, `sentAt`, `reference`, `sentTo { type, masked, activeFrom }` |
+| `POST P/money-back` | → the same; `409 NOT_ALLOWED` when it is not due |
+| `POST P/not-me` | `{ asked, alreadyAsked }`: our team calls. Nothing is unlinked or hidden |
+| `POST P/workers/:placementId/joined` | business: `{ joinedOn: "YYYY-MM-DD" }` → `{ placementId, saidJoinedOn, confirmed }`. Our team still confirms the joining with both |
+| `POST P/meetings/:meetingId/free-times` | job seeker, while `canSendFreeTimes`: `{ freeTimes: [{ date, part }] }`, `part` = `morning`, `afternoon`, `evening`; 1 to 12, within 14 days → `{ ok, teamCalls }` |
+
+- Complaint: `id`, `number`, `topic` (the label), `text`, `state` (`sent`, `checking`, `waiting_for_you`, `answered`, `solved`), `sentAt`, `checkingSince`, `answeredAt`, `answerBy`, `canAdd`, `canSaySolved`, `canSayNotSolved`.
+  What staff wrote is not in it.
+- Money back `state`: `not_due`, `can_ask`, `asked`, `checking`, `sent`, `not_owed`. Finance checks and pays as for every refund.
+- Free times: the meeting is then `needs_times`, and `matches[].meeting.freeTimes[]` has `date`, `part`, `from`, `to`. When the business answers `POST …/times` with **one** time inside them, it is fixed at once
+  (`booked: true`) if his fee and ID are done. Sent a second time, or not answered by the business in the usual hours: our team calls both (`teamCalls`).
+- `POST …/meetings/:id/decline` takes `{ reason }`: `better_pay`, `too_far`, `by_mistake`, `other` (this one works without the switch; no reason is fine too). The business is not told the reason.
+- `POST …/meetings/:id/answer` takes `did_not_happen` from both sides: our team looks at it, and it counts against nobody.
+
+### 30.8 All jobs
+
+Only while `app_jobs_and_people` is on. The same rules about who sees which job as §24, and never a name, an address, a pin or a code of a business.
+
+| Route | Answer |
+|---|---|
+| `POST /me/open-jobs/summary` `{ latitude?, longitude? }` | for the sign-up, no profile needed: `jobs`, `withinKm { "2", "5", "10", "20" }` or null, `works[] { trade, category, jobs, withinKm, pays[] { paise, jobs } }` (pay in steps of ₹1,000) |
+| `GET P/open-jobs` | `page`, `pageSize` (20), `total`, `open`, `waiting`, `jobs[]`, `works[] { trade, category, jobs }`, `areas[] { area, jobs }` |
+| `GET P/open-jobs/:jobId` | the card and `about` (null when the text gives the shop away); `404 VACANCY_NOT_FOUND` |
+| `GET P/open-jobs/:jobId/business` | `kind`, `area`, `distanceKm`, `checked`, `checks { realPlace, ownerNumber }` or null, `staffBand`, `jobsHere[]` |
+
+Query of the list: `q`, `work` (names with commas), `area`, `maxKm`, `minPayPaise`, `shift` (`day`, `night`), `extras` (with commas), `sort` (`match`, `nearest`, `pay`, `newest`), `page`; a value that cannot be read: `400` with `field`.
+Card: `id`, `trade`, `category`, `roleTitle`, `businessKind`, `area`, `salaryMinPaise`, `salaryMaxPaise`, `shift`, `shiftKind`, `workingHours`, `weeklyOff`, `extras[]`, `experienceYears`, `openings`, `startDate`, `postedAt`,
+`distanceKm`, `fits`, `notes[]`, `parts`, `matchPercent`, `mine`, `interest`, `held`. `mine: false`: this work is not on his profile; Apply then answers `409 WORK_NOT_ADDED`.
+
+Facts of a business (`checks`, `staffBand`) come only after its shop check passed. Its photo shows the sign, so it comes with the name: `matches[].business.photoUrl`, once the interview is fixed and the shop check passed.
+
+`P/payments` rows of a `position_fee` have `invoiceUrl` once its invoice exists.
+
+### 30.9 Call list
+
+New topics staff may see in "Call me back" (§10): `app_call`, `money_back`, `not_me`, `person_joined`. Each note holds codes only.

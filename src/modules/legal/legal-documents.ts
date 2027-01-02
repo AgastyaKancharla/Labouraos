@@ -151,7 +151,8 @@ function formatPercent(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
 
-function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, language: LegalLanguage): Record<string, string> {
+/** The {{names}} every legal text may use, filled from Settings. */
+export function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, language: LegalLanguage): Record<string, string> {
   const money = (paise: number) => formatINR(paise);
   const fee = (salaryPaise: number) => calculatePlacementFee(salaryPaise, numbers.placementFeePercent);
   const fee10 = fee(1_000_000);

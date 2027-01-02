@@ -1,3 +1,4 @@
+import { APP_LEGAL_VERSION } from '../app-blue/app-legal.keys';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
@@ -44,7 +45,8 @@ export class CustomerAgreementService {
     // The owner only (no branch): a manager or branch profile → 403 NOT_ALLOWED.
     this.scope.assertBusinessOwner(profile);
     const businessId = profile.businessId!;
-    const [agreement, business, policy, acceptanceId] = await Promise.all([
+    const [agreement, business, policy, linkAcceptanceId, appAcceptanceId] = await Promise.all([
+      // (the last two: the signed text of a link, and of the new app's own agreement)
       this.prisma.businessAgreement.findFirst({
         where: { businessId },
         orderBy: [{ signedAt: 'desc' }, { createdAt: 'desc' }],
@@ -53,8 +55,10 @@ export class CustomerAgreementService {
       this.prisma.business.findUniqueOrThrow({ where: { id: businessId }, select: { firstHireRequired: true, firstHireFeePaise: true } }),
       this.pricing.current(),
       this.legal.latestAcceptanceId('business', businessId, 'business_agreement'),
+      this.legal.latestAcceptanceId('business', businessId, 'app_business_agreement'),
     ]);
     if (!agreement) return { signedAt: null, version: null, summary: null, signedCopyUrl: null };
+    const acceptanceId = agreement.version === APP_LEGAL_VERSION ? appAcceptanceId ?? linkAcceptanceId : linkAcceptanceId;
     const summary: AgreementSummary = {
       // Only an agreement with the ₹499 first hire (1.3 on) has one; the amount frozen on signing (else today's, as first-hire.service).
       firstHireFeePaise: business.firstHireRequired || business.firstHireFeePaise !== null ? business.firstHireFeePaise ?? policy.firstHireFeePaise : null,

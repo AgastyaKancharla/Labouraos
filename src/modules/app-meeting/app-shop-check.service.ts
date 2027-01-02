@@ -118,6 +118,13 @@ export class AppShopCheckService {
     return { step: photo ? 'proof' : 'photo', holds };
   }
 
+  /** The shop photo for a job seeker whose interview there is fixed (§30.8): only of a shop that passed the check. The sign shows the name, so never earlier. */
+  async photoForVisitor(businessId: string): Promise<string | null> {
+    const business = await this.prisma.business.findUnique({ where: { id: businessId }, select: { appCheckStatus: true } });
+    if (business?.appCheckStatus !== 'passed') return null;
+    return (await this.photos.signedPhotos(businessId).catch(() => null))?.shop?.url ?? null;
+  }
+
   /** The proof the owner gave: a number of the right shape, else a photo of the paper. */
   private async proofOf(business: Business): Promise<{ kind: string; last4: string | null } | null> {
     const number = numberProofOf(business);

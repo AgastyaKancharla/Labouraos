@@ -5,6 +5,8 @@ export interface CandidatePhotoStorage {
   put(path: string, body: Buffer, contentType: string): Promise<void>;
   signedUrl(path: string, expiresInSeconds: number): Promise<string>;
   delete(path: string): Promise<void>;
+  /** The file itself, for work on the server only (the blurred copy). Null when it is gone. */
+  get?(path: string): Promise<Buffer | null>;
 }
 
 export class MemoryCandidatePhotoStorage implements CandidatePhotoStorage {
@@ -22,6 +24,10 @@ export class MemoryCandidatePhotoStorage implements CandidatePhotoStorage {
 
   async delete(path: string): Promise<void> {
     this.files.delete(path);
+  }
+
+  async get(path: string): Promise<Buffer | null> {
+    return this.files.get(path) ?? null;
   }
 
   has(path: string): boolean {
@@ -65,6 +71,14 @@ export class SupabaseCandidatePhotoStorage implements CandidatePhotoStorage {
     if (!response.ok && response.status !== 404) {
       throw new Error(`Candidate photo delete failed with status ${response.status}`);
     }
+  }
+
+  async get(path: string): Promise<Buffer | null> {
+    const objectPath = path.split('/').map(encodeURIComponent).join('/');
+    const response = await fetch(`${this.baseUrl}/storage/v1/object/${this.bucket}/${objectPath}`, { headers: this.headers() });
+    if (response.status === 404 || response.status === 400) return null;
+    if (!response.ok) throw new Error(`Candidate photo read failed with status ${response.status}`);
+    return Buffer.from(await response.arrayBuffer());
   }
 
   async signedUrl(path: string, expiresInSeconds: number): Promise<string> {

@@ -22,7 +22,7 @@ export const ASK_SIGNED_UP = 'The app number is not checked by a code: ask first
 export async function openMutualInterestTask(
   prisma: Client,
   ids: IdService,
-  input: { vacancyId: string; vacancyCode: string; trade: string; jobSeekerId: string; assignedStaffId: string | null; unproven?: boolean; /** Only the business tapped it: the job seeker does not use the app. */ onlyBusiness?: boolean; now: Date },
+  input: { vacancyId: string; vacancyCode: string; trade: string; jobSeekerId: string; assignedStaffId: string | null; unproven?: boolean; /** Only the business tapped it: the job seeker does not use the app. */ onlyBusiness?: boolean; /** Both agreed in the app but no interview time suits both, and the business already paid there. */ noTimeSuits?: boolean; now: Date },
 ): Promise<{ id: string; code: string; created: boolean }> {
   const existing = await prisma.followUpTask.findFirst({
     where: { kind: MUTUAL_INTEREST_TASK_KIND, relatedType: 'vacancy', relatedId: input.vacancyId, subjectType: 'job_seeker', subjectId: input.jobSeekerId },
@@ -41,7 +41,9 @@ export async function openMutualInterestTask(
       dueAt: input.now,
       assignedStaffId: input.assignedStaffId,
       // Codes and the trade only: no name and no phone number.
-      notes: input.onlyBusiness
+      notes: input.noTimeSuits
+        ? `No interview time suits both in the app: ${input.vacancyCode}, ${input.trade}. Call both and agree a time. The business already paid in the app, so ask it to pick that time there.`
+        : input.onlyBusiness
         ? `The business said Interested in the app: ${input.vacancyCode}, ${input.trade}. This job seeker does not use the app: call and ask. If yes, call the business and fix the interview.`
         : `Both said Interested in the app: ${input.vacancyCode}, ${input.trade}. Call both and fix the interview.${input.unproven ? ` ${ASK_SIGNED_UP}` : ''}`,
     },

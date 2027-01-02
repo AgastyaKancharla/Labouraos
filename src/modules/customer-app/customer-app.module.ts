@@ -48,6 +48,15 @@ import { CustomerPartnerService } from './customer-partner.service';
 // "Jobs for me", "People for my vacancy" and "Interested" (switch app_jobs_and_people, off by default).
 import { CustomerInterestController } from './customer-interest.controller';
 import { CustomerInterestService } from './customer-interest.service';
+// The new app (docs §30), each part behind its own switch, off by default.
+import { AppBlueCoreModule } from '../app-blue/app-blue-core.module';
+import { AppBlueController } from '../app-blue/app-blue.controller';
+import { AppApplicationsService } from '../app-blue/app-applications.service';
+import { AppCallsService } from '../app-blue/app-calls.service';
+import { AppJobsService } from '../app-blue/app-jobs.service';
+import { AppRequestsService } from '../app-blue/app-requests.service';
+import { ComplaintsModule } from '../complaints/complaints.module';
+import { TelephonyModule } from '../telephony/telephony.module';
 import { AppMeetingModule } from '../app-meeting/app-meeting.module';
 import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
 
@@ -58,9 +67,10 @@ import { CustomerNotificationModule } from '../customer-notification/customer-no
  * business, referral, consent and vacancy services. Agent A owns this folder.
  */
 @Module({
-  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule, DataRequestModule, AnonymisationModule, AppMeetingModule, MapsLinkModule],
-  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerInterestController, CustomerDeletionDeskController],
+  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule, CustomerNotificationModule, DataRequestModule, AnonymisationModule, AppMeetingModule, MapsLinkModule, AppBlueCoreModule, ComplaintsModule, TelephonyModule],
+  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController, CustomerInterestController, CustomerDeletionDeskController, AppBlueController],
   providers: [CustomerShopSearchService, CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerPermissionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
-    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService, CustomerDeletionDeskService, CustomerSelfDeletionService],
+    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService, CustomerInterestService, CustomerDeletionDeskService, CustomerSelfDeletionService,
+    AppApplicationsService, AppJobsService, AppRequestsService, AppCallsService],
 })
 export class CustomerAppModule {}

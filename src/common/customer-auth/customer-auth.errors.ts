@@ -96,6 +96,16 @@ export const CUSTOMER_ERROR_CODES = {
   CHECK_FIRST: 'CHECK_FIRST',
   /** An earlier first-hire fee is paid and not used yet: Laboura uses it first, so nobody pays twice (409). */
   FIRST_HIRE_NOT_USED: 'FIRST_HIRE_NOT_USED',
+  /** Switch app_pay_to_apply: the registration fee comes before the application (409, `missing`, `held`). */
+  PAY_FIRST: 'PAY_FIRST',
+  /** Switch app_pay_to_apply: the fee is paid, the ID check is not passed yet (409, `missing`, `held`). */
+  ID_FIRST: 'ID_FIRST',
+  /** The selfie comes before the payment, as on a registration link (409). */
+  SELFIE_FIRST: 'SELFIE_FIRST',
+  /** A permission that this step needs is not given (409, `missing`: permission names). */
+  PERMISSION_FIRST: 'PERMISSION_FIRST',
+  /** The text on the screen is not the text the server would record: load it again (409). */
+  TEXT_CHANGED: 'TEXT_CHANGED',
 } as const;
 
 export type CustomerErrorCode = (typeof CUSTOMER_ERROR_CODES)[keyof typeof CUSTOMER_ERROR_CODES];

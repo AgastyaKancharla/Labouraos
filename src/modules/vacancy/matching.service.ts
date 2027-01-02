@@ -17,7 +17,7 @@ import { compareMatches, refundPriorityOf } from '../refund-priority/refund-prio
 import { loadHiddenSeekerIds, loadRemovedPeople } from '../vacancy-marks/vacancy-marks.read';
 import { shiftFits, vacancyShiftCategory } from '../business/business-shift';
 import {
-  DEFAULT_MATCH_KM, anywhereApplies, loadPreferredAreaCentres, travelReach, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
+  DEFAULT_MATCH_KM, anywhereApplies, distanceInKm, loadPreferredAreaCentres, travelReach, preferredCentresOf, PreferredAreaCentre, TravelOrigin, travelOrigins,
 } from './travel-distance';
 import { BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE, businessAccessMessage, businessCandidateAccess, BusinessCandidateAccessInput, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { wantedExtrasOf } from '../job-seeker/job-needs';
@@ -34,13 +34,13 @@ import {
 const APP_BUSINESS_SELECT = {
   name: true, businessType: true, locality: true, storeReview: true, verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true,
   pausedAt: true, suspendedAt: true, suspendedUntil: true, firstHireRequired: true, firstHirePaidAt: true, firstHirePlan: true,
-  autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
+  autoCheckReasons: true, appCheckStatus: true, appHiddenAt: true, ...SIGNED_AGREEMENT,
 } satisfies Prisma.BusinessSelect;
 const APP_VACANCY_SELECT = {
   id: true, code: true, status: true, headcount: true, city: true, businessId: true, tradeSkill: true, salaryMinPaise: true, salaryMaxPaise: true,
   salaryPeriod: true, latitude: true, longitude: true, experienceRequiredYears: true, languagesRequired: true, licencesRequired: true, startDate: true,
   ageMin: true, ageMax: true, genderRequirement: true, shift: true, shiftStartTime: true, shiftEndTime: true, createdAt: true,
-  roleTitle: true, locality: true, workingHours: true, weeklyOff: true, extras: true,
+  roleTitle: true, locality: true, workingHours: true, weeklyOff: true, extras: true, description: true,
   business: { select: APP_BUSINESS_SELECT },
 } satisfies Prisma.VacancySelect;
 /** Columns of a job seeker that matching never reads; everything else of the row stays. */
@@ -217,7 +217,15 @@ const OTHER_OPENINGS = 10;
  * What is outside what was asked is marked (`fits: false`, `notes`) and comes after what fits (`appLook`). The office's
  * matching (`evaluate`) is not changed by any of this.
  */
-export interface AppMatchOptions { freeMatching?: boolean }
+export interface AppMatchOptions {
+  freeMatching?: boolean;
+  /** Looking only (the new app's "All jobs"): needs the person's permission to use the details, not the one to be shown to businesses. */
+  lookOnly?: boolean;
+}
+
+/** The five things a match is made of, each worth 20 points. Null: one side did not say it. */
+export interface AppMatchParts { work: boolean; distance: boolean | null; pay: boolean | null; shift: boolean | null; start: boolean | null }
+export const matchPercent = (parts: AppMatchParts): number => Object.values(parts).filter((fits) => fits === true).length * 20;
 
 export interface AppJob {
   vacancyId: string;
@@ -235,7 +243,18 @@ export interface AppJob {
   distanceKm: number | null;
   fits: boolean;
   notes: AppNote[];
+  parts: AppMatchParts;
+  /** day, night, rotational or any, when the vacancy says so. */
+  shiftKind: string | null;
+  /** For the new app's job page; free text that names the business or a number is null. */
+  experienceYears: number | null;
+  openings: number;
+  startDate: string | null;
+  postedAt: string | null;
+  about: string | null;
 }
+/** One open job of any work, for "All jobs". `mine`: a work he has on his profile, so he can apply at once. */
+export interface AppOpenJob extends AppJob { mine: boolean; category: string | null }
 export interface AppJobsPage {
   page: number;
   pageSize: number;
@@ -286,6 +305,9 @@ export interface AppPerson {
   availableFrom: string | null;
   /** What he wants besides the pay (VACANCY_EXTRAS). */
   wants: string[];
+  parts: AppMatchParts;
+  /** The least he asked for, a month. */
+  wantedPayPaise: number | null;
 }
 export interface AppPeoplePage {
   page: number;
@@ -316,7 +338,7 @@ function forFreeSeeker(seeker: MatchCandidate): MatchCandidate {
 }
 
 /** `km` is the unrounded distance, for ordering only: it never leaves the service. */
-type AppLook = { fits: boolean; notes: AppNote[]; distanceKm: number | null; km: number | null };
+type AppLook = { fits: boolean; notes: AppNote[]; distanceKm: number | null; km: number | null; parts: AppMatchParts };
 
 /** A person as the app's lists read them: from a rough place, with the vacancies that have an offer or a no on them. */
 function forApp(loaded: MatchCandidate, options: AppMatchOptions): MatchCandidate {
@@ -794,26 +816,7 @@ export class MatchingService {
     const others = options.page === 1
       ? (await this.appOpenVacancies(seeker, policy, { ...options, otherWorks: shown.length === 0 ? true : 'similar' }, works)).filter(({ vacancy }) => !hidden.has(vacancy.id)).slice(0, OTHER_OPENINGS)
       : [];
-    const card = ({ vacancy, distanceKm, fits, notes }: (typeof shown)[number]): AppJob => {
-      const text = (value: string | null) => withoutBusinessDetails(value, vacancy.business.name);
-      return {
-        vacancyId: vacancy.id,
-        trade: vacancy.tradeSkill,
-        roleTitle: text(vacancy.roleTitle),
-        businessKind: vacancy.business.businessType,
-        area: text(vacancy.locality) ?? text(vacancy.business.locality),
-        salaryMinPaise: monthlyAmount(vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
-        salaryMaxPaise: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
-        shift: text(vacancy.shift),
-        workingHours: text(vacancy.workingHours),
-        weeklyOff: text(vacancy.weeklyOff),
-        extras: vacancy.extras,
-        // Whole kilometres: he can move his own pin, so a finer distance would give the shop's place away.
-        distanceKm,
-        fits,
-        notes,
-      };
-    };
+    const card = (row: (typeof shown)[number]) => this.appJobCard(row, policy);
     const offset = (options.page - 1) * pageSize;
     return {
       page: options.page,
@@ -827,13 +830,123 @@ export class MatchingService {
     };
   }
 
+  /** A job as the app shows it: never the business's name, place or contact, nor free text that gives one of them away. */
+  private appJobCard(
+    { vacancy, distanceKm, fits, notes, parts }: AppLook & { vacancy: OpenVacancies['vacancies'][number] }, policy: PricingPolicy,
+  ): AppJob {
+    const text = (value: string | null) => withoutBusinessDetails(value, vacancy.business.name);
+    return {
+      vacancyId: vacancy.id,
+      trade: vacancy.tradeSkill,
+      roleTitle: text(vacancy.roleTitle),
+      businessKind: vacancy.business.businessType,
+      area: text(vacancy.locality) ?? text(vacancy.business.locality),
+      salaryMinPaise: monthlyAmount(vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
+      salaryMaxPaise: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth),
+      shift: text(vacancy.shift),
+      workingHours: text(vacancy.workingHours),
+      weeklyOff: text(vacancy.weeklyOff),
+      extras: vacancy.extras,
+      // Whole kilometres: he can move his own pin, so a finer distance would give the shop's place away.
+      distanceKm,
+      fits,
+      notes,
+      parts,
+      shiftKind: ['day', 'night', 'rotational', 'any'].find((kind) => kind === vacancyShiftCategory(vacancy)?.trim()) ?? null,
+      experienceYears: vacancy.experienceRequiredYears,
+      openings: vacancy.headcount,
+      startDate: vacancy.startDate?.toISOString().slice(0, 10) ?? null,
+      postedAt: vacancy.createdAt?.toISOString() ?? null,
+      about: aboutJob(text(vacancy.description ?? null), vacancy),
+    };
+  }
+
+  /**
+   * Every open job of every work that may be shown to him, for the new app's "All jobs" (docs §30.8): the same rules and the same
+   * limits as the lists above (appLook), his own works marked `mine`. Looking needs only the permission to use his details, and
+   * having no listed work yet is no reason to show nothing. The caller filters, sorts and pages.
+   */
+  async appAllOpenJobs(jobSeekerId: string, options: { hiddenVacancyIds?: readonly string[]; onlyVacancyId?: string } & AppMatchOptions): Promise<{ waiting: AppJobsWaiting | null; jobs: AppOpenJob[] }> {
+    const policy = await this.pricingService.current();
+    const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
+    if (!loaded) throw new NotFoundException('Job seeker not found');
+    const look = { ...options, lookOnly: true };
+    const seeker = forApp(loaded, look);
+    const waiting = await this.appSeekerWaiting(seeker, policy, true);
+    if (waiting && waiting !== 'details') return { waiting, jobs: [] };
+    const works = await this.appOpenWorks(look);
+    const [mine, others, trades] = await Promise.all([
+      this.appOpenVacancies(seeker, policy, look, works),
+      this.appOpenVacancies(seeker, policy, { ...look, otherWorks: true }, works),
+      this.prisma.trade.findMany({ where: { active: true }, select: { name: true, nameKey: true, category: true } }),
+    ]);
+    const category = new Map(trades.map((trade) => [trade.nameKey, trade.category]));
+    const hidden = new Set(options.hiddenVacancyIds ?? []);
+    const card = (own: boolean) => (row: (typeof mine)[number]): AppOpenJob => ({
+      ...this.appJobCard(row, policy), parts: { ...row.parts, work: own }, mine: own, category: category.get(works.trades.key(row.vacancy.tradeSkill)) ?? null,
+    });
+    const seen = (row: (typeof mine)[number]) => !hidden.has(row.vacancy.id);
+    return { waiting: null, jobs: [...mine.filter(seen).map(card(true)), ...others.filter(seen).map(card(false))] };
+  }
+
+  /**
+   * The cards of these vacancies for him, open or not, in no order: "My applications" shows a job also after it closed. Nothing is
+   * said here about whether he may still apply.
+   */
+  async appCardsFor(jobSeekerId: string, vacancyIds: readonly string[], options: AppMatchOptions = {}): Promise<Map<string, AppJob>> {
+    const out = new Map<string, AppJob>();
+    if (vacancyIds.length === 0) return out;
+    const policy = await this.pricingService.current();
+    const [loaded] = await this.loadCandidatePool({ id: jobSeekerId });
+    if (!loaded) return out;
+    const seeker = forApp(loaded, options);
+    const trades = await loadTradeResolver(this.prisma);
+    const vacancies = await this.prisma.vacancy.findMany({ where: { id: { in: [...vacancyIds] } }, select: APP_VACANCY_SELECT });
+    for (const row of vacancies) {
+      const rough = withRoughPlace(row);
+      const nearest = reachOf(seeker, rough as unknown as VacancyForMatching);
+      const km = nearest === null ? null : nearest.distanceKm;
+      const look: AppLook = {
+        fits: false, notes: [], km, distanceKm: km === null ? null : nearest!.within ? Math.round(km) : Math.ceil(km),
+        parts: { work: jobSeekerHasTrade(seeker, trades.resolve(row.tradeSkill)), distance: null, pay: null, shift: null, start: null },
+      };
+      out.set(row.id, this.appJobCard({ ...look, vacancy: row }, policy));
+    }
+    return out;
+  }
+
+  /** Open jobs as plain numbers around a place, for the sign-up (before anyone has a profile): no job, no business, no id. */
+  async appOpenJobFacts(options: AppMatchOptions, at: { latitude: number; longitude: number } | null): Promise<Array<{ trade: string; category: string | null; payMaxPaise: number; km: number | null }>> {
+    const policy = await this.pricingService.current();
+    const now = this.clock.now();
+    const [open, trades, listed] = await Promise.all([
+      this.openVacancies(), loadTradeResolver(this.prisma), this.prisma.trade.findMany({ where: { active: true }, select: { nameKey: true, category: true } }),
+    ]);
+    const category = new Map(listed.map((trade) => [trade.nameKey, trade.category]));
+    const left = openingsLeftOf(open.vacancies, open.placements, now);
+    const facts = [];
+    for (const row of open.vacancies) {
+      const key = trades.key(row.tradeSkill);
+      if (!category.has(key) || (left.get(row.id) ?? 0) <= 0 || row.business.storeReview || row.business.appHiddenAt || (!options.freeMatching && row.status !== 'open')) continue;
+      const asStored = row as unknown as VacancyForMatching;
+      const vacancy = withRoughPlace(options.freeMatching ? forFreeMatching(asStored) : asStored);
+      if (!businessCandidateAccess(vacancy.business).allowed) continue;
+      const km = at && vacancy.latitude !== null && vacancy.longitude !== null ? distanceInKm(withRoughPlace(at).latitude, withRoughPlace(at).longitude, vacancy.latitude, vacancy.longitude) : null;
+      facts.push({
+        trade: trades.resolve(row.tradeSkill), category: category.get(key) ?? null,
+        payMaxPaise: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth), km,
+      });
+    }
+    return facts;
+  }
+
   /**
    * People for one vacancy, for the app: exactly the people match() returns as matches (no near misses, no left-out
    * counts), in the same order, only while the business may see candidates today (businessCandidateAccess). No score,
    * priority, salary, photo or photo link leaves this method; `jobSeekerId` is for the caller, which sends an opaque
    * ref instead. `hiddenJobSeekerIds`: people staff already closed for this vacancy.
    */
-  async appPeopleForVacancy(vacancyId: string, options: { page: number; hiddenJobSeekerIds?: readonly string[] } & AppMatchOptions): Promise<AppPeoplePage> {
+  async appPeopleForVacancy(vacancyId: string, options: { page: number; hiddenJobSeekerIds?: readonly string[]; /** Only these people, all on one page ("People who applied", or one person). */ onlyJobSeekerIds?: readonly string[] } & AppMatchOptions): Promise<AppPeoplePage> {
     if (!Number.isInteger(options.page) || options.page < 1) {
       throw new BadRequestException('page must be a positive integer');
     }
@@ -870,7 +983,7 @@ export class MatchingService {
     const wanted = trades.key(vacancy.tradeSkill);
     const names = (await this.prisma.jobSeekerTrade.groupBy({ by: ['trade'] })).map((row) => row.trade).filter((name) => trades.key(name) === wanted);
     if (names.length === 0) return empty(null);
-    const sameWork: Prisma.JobSeekerWhereInput = { trades: { some: { trade: { in: names } } } };
+    const sameWork: Prisma.JobSeekerWhereInput = { trades: { some: { trade: { in: names } } }, ...(options.onlyJobSeekerIds ? { id: { in: [...options.onlyJobSeekerIds] } } : {}) };
     const stopped = await this.stoppedSeekerIds();
     const pool = (options.freeMatching
       // The two store review accounts meet only each other.
@@ -906,13 +1019,14 @@ export class MatchingService {
     const hidden = new Set(options.hiddenJobSeekerIds ?? []);
     const offList = await this.offListFor([vacancy.id], now);
     const shown = [...fitting, ...rest.map((row) => row.match)].filter((match) => !hidden.has(match.jobSeekerId) && !offList(vacancy.id, match.jobSeekerId));
-    const offset = (options.page - 1) * pageSize;
+    const perPage = options.onlyJobSeekerIds ? Math.max(1, shown.length) : pageSize;
+    const offset = (options.page - 1) * perPage;
     return {
       page: options.page,
       pageSize,
       total: shown.length,
       waiting: null,
-      people: shown.slice(offset, offset + pageSize).map((match) => {
+      people: shown.slice(offset, offset + perPage).map((match) => {
         const look = looks.get(match.jobSeekerId)!;
         return {
           jobSeekerId: match.jobSeekerId,
@@ -927,6 +1041,8 @@ export class MatchingService {
           notes: look.notes,
           availableFrom: byId.get(match.jobSeekerId)?.availableFrom?.toISOString().slice(0, 10) ?? null,
           wants: wantedExtrasOf(byId.get(match.jobSeekerId)?.jobNeeds ?? []),
+          parts: look.parts,
+          wantedPayPaise: this.wantedPay(byId.get(match.jobSeekerId)!, policy.salaryDaysPerMonth),
         };
       }),
     };
@@ -960,7 +1076,7 @@ export class MatchingService {
   }
 
   /** Why the app lists no jobs for him now, or null. Anything that is not clearly allowed reads as "paused". */
-  private async appSeekerWaiting(seeker: MatchCandidate, policy: PricingPolicy): Promise<AppJobsWaiting | null> {
+  private async appSeekerWaiting(seeker: MatchCandidate, policy: PricingPolicy, lookOnly = false): Promise<AppJobsWaiting | null> {
     if (seeker.status === 'placed') return 'placed';
     if (!['lead', 'active', ...APP_PREVIEW_SEEKER_STATUSES].includes(seeker.status)) return 'paused';
     if ((seeker as MatchCandidate & { anonymisedAt?: Date | null }).anonymisedAt) return 'paused';
@@ -979,7 +1095,7 @@ export class MatchingService {
     ]);
     if (banReview || under18Stop || deleting) return 'paused';
     const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
-    if (seeker.status === 'lead' || !purposes.has('job_matching') || !purposes.has('profile_sharing')) return 'consent';
+    if (!purposes.has('job_matching') || (!lookOnly && (seeker.status === 'lead' || !purposes.has('profile_sharing')))) return 'consent';
     if (this.hasLiveOffer(seeker.id, seeker)) return 'offer_open';
     // No pin or no travel distance hides nothing (never a dead end): only with no listed work is there nothing to look for.
     const trades = await loadTradeResolver(this.prisma);
@@ -1070,7 +1186,9 @@ export class MatchingService {
       const vacancy = withRoughPlace(options.freeMatching ? forFreeMatching(asStored) : asStored);
       const tradeSkill = trades.resolve(vacancy.tradeSkill);
       if (!options.otherWorks && !jobSeekerHasTrade(seeker, tradeSkill)) continue;
-      const look = this.appLook('job_seeker', seeker, { ...vacancy, tradeSkill }, policy, now);
+      // The owner switched "Show my business to job seekers" off in the app.
+      if (row.business.appHiddenAt) continue;
+      const look = this.appLook('job_seeker', seeker, { ...vacancy, tradeSkill }, policy, now, options);
       if (!look) continue;
       shown.push({ ...look, vacancy: row, monthlyMax: monthlyAmount(vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise ?? 0, vacancy.salaryPeriod, policy.salaryDaysPerMonth) });
     }
@@ -1090,9 +1208,9 @@ export class MatchingService {
    * the business said no, a language, licence, age or gender the business requires, or the business may not hire now).
    * Distance, pay, shift and start date only mark it. The work itself is the caller's test.
    */
-  private appLook(side: 'job_seeker' | 'business', seeker: MatchCandidate, vacancy: VacancyForMatching, policy: PricingPolicy, now: Date): AppLook | null {
+  private appLook(side: 'job_seeker' | 'business', seeker: MatchCandidate, vacancy: VacancyForMatching, policy: PricingPolicy, now: Date, options: AppMatchOptions = {}): AppLook | null {
     const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
-    if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) return null;
+    if (!purposes.has('job_matching') || (!purposes.has('profile_sharing') && !options.lookOnly)) return null;
     if (this.hasLiveOffer(seeker.id, seeker) || seeker.heldVacancyIds?.has(vacancy.id)) return null;
     // The office's own rules, with shift and start date set aside: what is left is what an application could never pass.
     if (!this.passesAfterDistanceRules({ ...seeker, shiftPreference: 'any', availableFrom: null }, vacancy, policy.adultMinimumAge, now)) return null;
@@ -1127,7 +1245,16 @@ export class MatchingService {
     if (side === 'business' && !canStartInTime(seeker.availableFrom, vacancy.startDate, now)) {
       notes.push({ code: 'start', date: seeker.availableFrom!.toISOString().slice(0, 10) });
     }
-    return { fits: fits && notes.length === 0, notes, distanceKm, km: nearest?.distanceKm ?? null };
+    const noted = (code: AppNote['code']) => notes.some((note) => note.code === code);
+    const parts: AppMatchParts = {
+      // The caller asks only about people who do this work (and "All jobs" says so itself for the others).
+      work: true,
+      distance: distanceKm === null ? null : !tooFar,
+      pay: vacancy.salaryMinPaise === null ? null : this.salarySuitability(seeker, vacancy, policy.salaryDaysPerMonth) === 'suitable',
+      shift: noted('shift') ? false : shiftFits(seeker.shiftPreference, category) ? true : null,
+      start: seeker.availableFrom === null && vacancy.startDate === null ? null : canStartInTime(seeker.availableFrom, vacancy.startDate, now),
+    };
+    return { fits: fits && notes.length === 0, notes, distanceKm, km: nearest?.distanceKm ?? null, parts };
   }
 
   /** Many people at once is the heaviest read of the server: only a few run at the same moment, the app's and the office's together. */
@@ -1281,6 +1408,11 @@ export class MatchingService {
         },
       },
     };
+  }
+
+  /** The least he asked for, in a month's pay. */
+  private wantedPay(seeker: MatchCandidate, salaryDaysPerMonth: number): number | null {
+    return seeker.minSalary > 0 ? monthlyAmount(seeker.minSalary, seeker.salaryPeriod, salaryDaysPerMonth) : null;
   }
 
   private salarySuitability(
@@ -1529,6 +1661,18 @@ function withoutBusinessDetails(value: string | null, businessName: string): str
   if (/\d{10,}/.test(text.replace(/[\s-]/g, ''))) return null;
   // A mobile number written with dots, slashes or brackets. (Hours such as 9.30-6.30 are not one.)
   return /(?<!\d)(?:\+?91|0)?[6-9]\d{9}(?!\d)/.test(text.replace(/[\s\-.,/()_*|]/g, '')) ? null : text;
+}
+
+/**
+ * The owner's own few words about the job: longer free text, so also nothing when one telling word of the shop's name is in it, or a
+ * web or mail address. A word that is the work or the kind of shop itself ("kitchen") tells nothing.
+ */
+function aboutJob(text: string | null, vacancy: { tradeSkill: string; roleTitle: string | null; business: { name: string; businessType: string | null } }): string | null {
+  if (!text || /@|https?:|www\.|\.(com|in|org)\b/i.test(text)) return null;
+  const words = (value: string | null) => (value ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 4);
+  const plain = new Set([...words(vacancy.tradeSkill), ...words(vacancy.roleTitle), ...words(vacancy.business.businessType), 'shop', 'store', 'hotel', 'restaurant', 'kitchen', 'bakery', 'company', 'private', 'limited', 'services', 'service']);
+  const telling = new Set(words(vacancy.business.name).filter((word) => !plain.has(word)));
+  return words(text).some((word) => telling.has(word)) ? null : text;
 }
 
 export function monthlyAmount(amount: number, period: string | null, daysPerMonth: number): number {

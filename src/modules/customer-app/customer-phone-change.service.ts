@@ -1,8 +1,9 @@
-import { pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
+import { appCodeSignInOn, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
 import { ForbiddenException, HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { PublicLinkStoreService } from '../../common/public-link-store.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
@@ -47,6 +48,7 @@ export class CustomerPhoneChangeService {
     private readonly audit: AuditService,
     @Optional() private readonly publicLinks?: PublicLinkStoreService,
     @Optional() private readonly messaging?: MessagingService,
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   private newPhone(value: unknown): string {
@@ -59,7 +61,7 @@ export class CustomerPhoneChangeService {
 
   /** The account's current verified number; refuses an account being deleted. */
   private async currentPhone(accountId: string): Promise<string> {
-    if (pinSignInOn()) {
+    if (pinSignInOn() && !(await appCodeSignInOn(this.switches))) {
       // No codes while sign-in is by PIN (owner, 10 Dec 2026): an agent changes the number after a call.
       throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.SIGN_IN_BY_PIN, 'To change your mobile number, call or WhatsApp Laboura.');
     }

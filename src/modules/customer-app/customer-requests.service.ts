@@ -1,5 +1,6 @@
-import { customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { appCodeSignInOn, customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
+import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -21,6 +22,9 @@ import { CustomerSignInService } from '../customer-account/customer-sign-in.serv
 import { CustomerHomeService } from './customer-home.service';
 
 type Body = Record<string, unknown>;
+
+/** Calls asked for by another button of the app (AppRequestsService, AppCallsService; §30.6, §30.7): each its own request, never in the way of "Call me back". */
+export const APP_REQUEST_TOPICS = ['not_me', 'person_joined', 'money_back', 'app_call'] as const;
 
 /** What a deletion keeps (tax and company law). */
 export const KEPT_BY_LAW = ['payments', 'invoices', 'refunds', 'payouts'] as const;
@@ -77,6 +81,7 @@ export class CustomerRequestsService {
     private readonly homes: CustomerHomeService,
     private readonly shifts: BusinessShiftService,
     private readonly payouts: PayoutAccountService,
+    @Optional() private readonly switches?: RuntimeSwitchService,
   ) {}
 
   /** An account being deleted can only look, cancel the deletion or sign out (security review M4). */
@@ -217,7 +222,7 @@ export class CustomerRequestsService {
     }
     const open = await this.prisma.customerCallbackRequest.findFirst({
       // A "worker left" call (contract 8.2) is its own request and does not stand in for this one.
-      where: { accountId, status: { in: ['open', 'assigned'] }, topic: { not: 'worker_left' } },
+      where: { accountId, status: { in: ['open', 'assigned'] }, topic: { notIn: ['worker_left', ...APP_REQUEST_TOPICS] } },
       select: { id: true, status: true, createdAt: true },
     });
     if (open) return { created: false, body: open };
@@ -279,7 +284,9 @@ export class CustomerRequestsService {
       }),
     ]);
     // PIN sign-in (owner, 10 Dec 2026): the PIN is the proof (POST auth/step-up/pin); same step-up on the session.
-    const proof = account.phone && account.phoneVerifiedAt && !pinSignInOn() ? 'otp' : account.phone && customerPhoneUsable(account) ? 'pin' : account.identities.some((i) => i.provider === 'apple') && !account.identities.some((i) => i.provider === 'google') ? 'apple' : 'google';
+    // Switch app_code_sign_in: an account with no PIN proves itself with a code.
+    const byCode = !pinSignInOn() || (!account.pinSetAt && (await appCodeSignInOn(this.switches)));
+    const proof = account.phone && account.phoneVerifiedAt && byCode ? 'otp' : account.phone && customerPhoneUsable(account) ? 'pin' : account.identities.some((i) => i.provider === 'apple') && !account.identities.some((i) => i.provider === 'google') ? 'apple' : 'google';
     return {
       guaranteeRunning: running,
       endsRefund: running,

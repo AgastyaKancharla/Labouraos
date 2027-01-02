@@ -22,7 +22,7 @@ import { CustomerLinkingService, LinkedProfile } from './customer-linking.servic
 import { customerPhoneHash, CustomerOtpLimiter, hashOf, OtpCaller } from './customer-otp-limiter.service';
 import { AppleIdTokenVerifier, ExternalIdentity, GoogleIdTokenVerifier } from './google-id-token.verifier';
 import { asksForHumanCheck, HUMAN_CHECK_PROVIDER, HumanCheckProvider } from './human-check.provider';
-import { customerPhoneProven, customerPhoneUsable, pinSignInOn, signupCodeOn, STAFF_CHECKED_IDENTITY } from '../../common/customer-auth/customer-signin-mode';
+import { appCodeSignInOn, customerPhoneProven, customerPhoneUsable, pinSignInOn, signupCodeOn, STAFF_CHECKED_IDENTITY } from '../../common/customer-auth/customer-signin-mode';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -128,7 +128,8 @@ export class CustomerSignInService {
     if (!caller.installationId) throw installationRequired();
     // PIN sign-in (owner, 10 Dec 2026): no customer codes, except the one that proves the number before a PIN is
     // set (25 Dec 2026). CustomerPinService asks for that one only while its switch is on.
-    if (pinSignInOn() && purpose !== OTP_PURPOSE_PIN_SETUP) {
+    // Switch app_code_sign_in (the new app): every customer code works, beside the PIN.
+    if (pinSignInOn() && purpose !== OTP_PURPOSE_PIN_SETUP && !(await appCodeSignInOn(this.switches))) {
       throw bad(CUSTOMER_ERROR_CODES.SIGN_IN_BY_PIN, 'Codes are off for now. Use your PIN.', HttpStatus.CONFLICT);
     }
     // "Send by SMS" while SMS is off (production): a clear refusal before any limit is used.
@@ -248,7 +249,8 @@ export class CustomerSignInService {
       actorId: `customer:${accountId}`, action: 'customer.sign_in', entityType: 'customer_account', entityCode: accountId,
       after: { method: 'phone', linked: linked.length },
     });
-    return this.sessionAnswer(accountId, 'phone', body?.device, ctx, linked);
+    // In PIN mode this code was typed just now for this very number, so an account waiting to be deleted opens too (as for a PIN set by code).
+    return this.sessionAnswer(accountId, 'phone', body?.device, ctx, linked, pinSignInOn());
   }
 
   /** The code before a PIN is set. Only CustomerPinService calls this, after it checked the switch and the account. */
@@ -734,7 +736,7 @@ export class CustomerSignInService {
       select: { id: true },
     });
     if (!session) {
-      throw bad(CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, pinSignInOn() ? 'Confirm with your PIN' : 'Confirm with a fresh code sent to your mobile', HttpStatus.FORBIDDEN, { purpose });
+      throw bad(CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, pinSignInOn() && !(await appCodeSignInOn(this.switches)) ? 'Confirm with your PIN' : 'Confirm with a fresh code sent to your mobile', HttpStatus.FORBIDDEN, { purpose });
     }
   }
 
@@ -770,7 +772,7 @@ export class CustomerSignInService {
       data: { stepUpAt: null, stepUpPurpose: null },
     });
     if (used.count !== 1) {
-      throw bad(CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, pinSignInOn() ? 'Confirm with your PIN' : 'Confirm with a fresh code sent to your mobile', HttpStatus.FORBIDDEN, { purpose });
+      throw bad(CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, pinSignInOn() && !(await appCodeSignInOn(this.switches)) ? 'Confirm with your PIN' : 'Confirm with a fresh code sent to your mobile', HttpStatus.FORBIDDEN, { purpose });
     }
   }
 

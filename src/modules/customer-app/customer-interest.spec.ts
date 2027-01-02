@@ -19,11 +19,14 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
     id: 'vac-1', code: 'VC-00018', city: 'Bengaluru', tradeSkill: 'Electrician', businessId: 'biz-1', branchId: null as string | null,
     business: { accountAgentId: 'fa-1', leadCreatedByStaffId: null, phoneVerified: true },
   };
+  const PARTS = { work: true, distance: true, pay: true, shift: true, start: false };
   const JOB = {
     vacancyId: 'vac-1', trade: 'Electrician', roleTitle: null, businessKind: 'Shop', area: 'Jayanagar', salaryMinPaise: 1_600_000, salaryMaxPaise: 1_900_000,
     shift: 'day', workingHours: null, weeklyOff: 'Sunday', extras: ['food'], distanceKm: 3,
+    // Added for the new app (docs §30.2): what a match is made of, and what a job card shows.
+    parts: PARTS, experienceYears: null, openings: 1, startDate: null, postedAt: '2027-01-02T05:00:00.000Z',
   };
-  const PERSON = { jobSeekerId: 'js-1', firstName: 'Ravi', age: 32, trade: 'Electrician', yearsExperience: 4, languages: ['Kannada'], distanceKm: 3, shift: 'day', availableFrom: '2027-02-05', fits: false, notes: [{ code: 'start', date: '2027-02-05' }] };
+  const PERSON = { jobSeekerId: 'js-1', firstName: 'Ravi', age: 32, trade: 'Electrician', yearsExperience: 4, languages: ['Kannada'], distanceKm: 3, shift: 'day', availableFrom: '2027-02-05', fits: false, notes: [{ code: 'start', date: '2027-02-05' }], parts: PARTS };
 
   function setup(opts: { on?: boolean; pair?: string; views?: number; branchId?: string | null; accountStatus?: string; seeker?: Record<string, unknown>; vacancyBranch?: string | null } = {}) {
     const rows: Row[] = [];
@@ -150,9 +153,10 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       const answer = await service.suitableJobs('acc-js', 'prof-js', undefined);
       expect(Object.keys(answer).sort()).toEqual(['almost', 'canSayInterested', 'jobs', 'otherOpenings', 'page', 'pageSize', 'total', 'waiting']);
       expect(Object.keys(answer.jobs[0]!).sort()).toEqual([
-        'area', 'businessKind', 'distanceKm', 'extras', 'fits', 'id', 'interest', 'notes', 'roleTitle', 'salaryMaxPaise', 'salaryMinPaise', 'shift', 'trade', 'weeklyOff', 'workingHours',
+        'area', 'businessKind', 'distanceKm', 'experienceYears', 'extras', 'fits', 'id', 'interest', 'matchPercent', 'notes', 'openings', 'parts', 'postedAt', 'roleTitle', 'salaryMaxPaise', 'salaryMinPaise',
+        'shift', 'startDate', 'trade', 'weeklyOff', 'workingHours',
       ]);
-      expect(answer.jobs[0]).toMatchObject({ id: 'vac-1', interest: 'none' });
+      expect(answer.jobs[0]).toMatchObject({ id: 'vac-1', interest: 'none', matchPercent: 80 });
       expect(JSON.stringify(answer)).not.toMatch(/Green Leaf|VC-|biz-1/);
     });
 
@@ -160,7 +164,7 @@ describe('CustomerInterestService (jobs, people and Interested in the app)', () 
       const { service, rows } = setup();
       const answer = await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', '1');
       expect(Object.keys(answer).sort()).toEqual(['page', 'pageSize', 'people', 'total', 'waiting']);
-      expect(Object.keys(answer.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'notes', 'ref', 'shift', 'trade', 'wants', 'yearsExperience']);
+      expect(Object.keys(answer.people[0]!).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'matchPercent', 'notes', 'parts', 'ref', 'shift', 'trade', 'wants', 'yearsExperience']);
       expect(JSON.stringify({ ...answer.people[0], ref: '' })).not.toMatch(/Kumar|js-1|JS-|score/);
       expect(answer.people[0]!.ref).not.toContain('js-1');
       const again = await service.suitablePeople('acc-biz', 'prof-biz', 'vac-1', '1');

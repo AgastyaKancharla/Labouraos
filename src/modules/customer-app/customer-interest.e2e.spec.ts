@@ -151,7 +151,7 @@ describe('Laboura app: jobs, people and Interested (API and database)', () => {
     await prisma.jobSeeker.update({ where: { id: seekerId }, data: { status: 'active', guaranteeStartsAt: new Date() } });
     const list = (await get('owner', peoplePath()).expect(200)).body;
     expect(list.people).toHaveLength(1);
-    expect(Object.keys(list.people[0]).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'notes', 'ref', 'shift', 'trade', 'wants', 'yearsExperience']);
+    expect(Object.keys(list.people[0]).sort()).toEqual(['age', 'availableFrom', 'distanceKm', 'firstName', 'fits', 'interest', 'languages', 'matchPercent', 'notes', 'parts', 'ref', 'shift', 'trade', 'wants', 'yearsExperience']);
     expect(list.people[0]).toMatchObject({ firstName: 'Ravi', interest: 'none' });
     expect(JSON.stringify(list)).not.toMatch(new RegExp(`Ravi Interested|${seekerId}|JS-IN|Home Area`));
     expect((await get('stranger', jobsPath()).expect(404)).body.code).toBe('PROFILE_NOT_FOUND');

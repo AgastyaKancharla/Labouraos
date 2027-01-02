@@ -65,8 +65,16 @@ export class AppMeetingController {
   @Post('me/profiles/:profileId/meetings/:meetingId/decline')
   @CustomerRoute()
   @HttpCode(200)
-  decline(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('meetingId') meetingId: string) {
-    return this.meetings.decline(me.accountId, profileId, meetingId);
+  decline(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('meetingId') meetingId: string, @Body() body: Record<string, unknown>) {
+    return this.meetings.decline(me.accountId, profileId, meetingId, body);
+  }
+
+  /** "None of these times suit me": body { freeTimes: [{ date, part }] } (docs §30.7, switch app_requests). */
+  @Post('me/profiles/:profileId/meetings/:meetingId/free-times')
+  @CustomerRoute()
+  @HttpCode(200)
+  freeTimes(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('meetingId') meetingId: string, @Body() body: Record<string, unknown>) {
+    return this.meetings.sendFreeTimes(me.accountId, profileId, meetingId, body);
   }
 
   // ─── Both ─────────────────────────────────────────────────────────────

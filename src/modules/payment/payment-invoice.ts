@@ -28,6 +28,8 @@ export interface PaymentInvoicePolicy {
 const WHAT: Record<string, string> = {
   first_hire_fee: 'First-hire fee (adjusted against the first placement fee)',
   guarantee_upgrade: 'First-hire fee with the replacement guarantee (adjusted against the first placement fee)',
+  // Paid in the Laboura app before the interview (app-meeting): the invoice code is on the payment itself.
+  position_fee: 'Fee for one position, paid in the Laboura app',
 };
 
 /** True for the payment types that carry an invoice of their own. */

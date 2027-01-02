@@ -5,7 +5,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
-import { customerPhoneProven, customerPhoneStaffChecked, pinSignInOn, signupCodeOn, STAFF_CHECKED_IDENTITY, STAFF_CHECKED_SELECT } from '../../common/customer-auth/customer-signin-mode';
+import { appCodeSignInOn, customerPhoneProven, customerPhoneStaffChecked, pinSignInOn, signupCodeOn, STAFF_CHECKED_IDENTITY, STAFF_CHECKED_SELECT } from '../../common/customer-auth/customer-signin-mode';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { parseIndianMobile } from '../../common/phone/indian-mobile';
 import { CustomerLinkingService, LinkedProfile } from './customer-linking.service';
@@ -138,7 +138,7 @@ export class CustomerPinService {
     return customerPhoneProven(account) || customerPhoneStaffChecked(account);
   }
 
-  private state(account: PinAccount | null, now: Date, codesOn: boolean): PinStart {
+  private state(account: PinAccount | null, now: Date, codesOn: boolean, codeAccounts = false): PinStart {
     if (!account) return codesOn ? { state: 'create_pin', codeNeeded: true } : { state: 'create_pin' };
     if (account.status === 'blocked' || account.status === 'deleted') return { state: 'needs_help' };
     const locked = Boolean(account.pinLockedUntil && account.pinLockedUntil.getTime() > now.getTime());
@@ -151,6 +151,8 @@ export class CustomerPinService {
     if (locked) return { state: 'locked', lockedUntil: account.pinLockedUntil! };
     if (this.resetOpen(account, now)) return { state: 'create_pin' };
     if (account.pinHash) return { state: 'enter_pin' };
+    // Switch app_code_sign_in: this number was proven by a code and its owner uses no PIN, so nobody may set a first one on it.
+    if (codeAccounts && customerPhoneProven(account)) return { state: 'needs_help' };
     return account.profiles.length > 0 ? { state: 'needs_help' } : { state: 'create_pin' };
   }
 
@@ -169,7 +171,7 @@ export class CustomerPinService {
     this.requireInstallation(ctx);
     const now = this.clock.now();
     await this.limiter.assertCanVerify(this.caller(phone, ctx), now);
-    return this.state(await this.byPhone(phone), now, await signupCodeOn(this.switches));
+    return this.state(await this.byPhone(phone), now, await signupCodeOn(this.switches), await appCodeSignInOn(this.switches));
   }
 
   /** The code routes exist only while the switch is on, and never for a blocked account. */
@@ -227,7 +229,7 @@ export class CustomerPinService {
     await this.limiter.assertCanVerify(this.caller(phone, ctx), now);
     const existing = await this.byPhone(phone);
     const codesOn = await signupCodeOn(this.switches);
-    const view = this.state(existing, now, codesOn);
+    const view = this.state(existing, now, codesOn, await appCodeSignInOn(this.switches));
     if (view.state === 'needs_help') throw this.needsHelp();
     let proof: PinProof;
     if (view.state === 'create_pin' && !view.codeNeeded) proof = existing && this.resetOpen(existing, now) ? 'staff' : 'none';
