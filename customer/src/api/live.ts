@@ -23,11 +23,12 @@ import type { ChatPage, MyPermission , BusinessInterview,
   StepState,
   VacancyStatus,
   VacancySummary,
-  LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact, CompanyDetails } from './types';
+  SeekerMoney, DeletionBlocker, LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact, CompanyDetails } from './types';
 import type { SessionStore } from '@/auth/session';
 import type { ApiClient } from './client';
 import type { CustomerApi } from './customerApi';
 import { isApiError } from './errors';
+import { liveBlueApi } from './blue';
 import { liveInterestApi } from './interest';
 import { liveMeetingsApi } from './meetings';
 import { liveShopCheckApi } from './shopCheck';
@@ -232,6 +233,21 @@ export function interviewTypeOf(v: unknown): InterviewType | null {
 }
 const ID_RESULTS = ['none', 'verified', 'pending', 'name_mismatch', 'under_18', 'photo_expired', 'failed'];
 
+/** Home `money`; null from an older server. Nothing is worked out here. */
+export function toSeekerMoney(w: any): SeekerMoney | null {
+  if (!w || typeof w !== 'object' || typeof w.feePaise !== 'number') return null;
+  const paise = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  const b = w.balanceRequest;
+  return {
+    state: w.state === 'unpaid' || w.state === 'first' || w.state === 'full' ? w.state : 'other',
+    feePaise: w.feePaise,
+    paidPaise: paise(w.paidPaise),
+    leftPaise: paise(w.leftPaise),
+    paidAt: typeof w.paidAt === 'string' ? w.paidAt : null,
+    balanceRequest: b && typeof b.paymentId === 'string' && typeof b.amountPaise === 'number' ? { paymentId: b.paymentId, amountPaise: b.amountPaise } : null,
+  };
+}
+
 /* Wire home shapes are read loosely: the contract lets fields be added at any time (1.1). */
 export function toJobSeekerHome(w: any): JobSeekerHome {
   const steps = w.steps ?? {};
@@ -264,6 +280,11 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
   const stopped = w.stopped;
   return {
     kind: 'job_seeker',
+    status: typeof w.status === 'string' ? w.status : null,
+    currentStep: typeof w.currentStep === 'string' ? w.currentStep : null,
+    nextAction: typeof w.nextAction === 'string' ? w.nextAction : null,
+    stopped: typeof stopped === 'string' ? stopped : typeof stopped?.reason === 'string' ? stopped.reason : null,
+    money: toSeekerMoney(w.money),
     code: w.code ?? null,
     photoUrl: typeof w.photoUrl === 'string' && w.photoUrl.startsWith('https://') ? w.photoUrl : null,
     firstName: w.firstName ?? '',
@@ -456,6 +477,15 @@ const TOPIC: Record<CallbackTopic, string> = {
 };
 const KEPT: KeptItem[] = ['payments', 'invoices', 'refunds', 'payouts'];
 
+/** `blockers` of GET /me/deletion and of 409 DELETE_BLOCKED: codes only. */
+export function toBlockers(raw: unknown): DeletionBlocker[] {
+  return (Array.isArray(raw) ? raw : []).flatMap((row: { code?: unknown; profileKind?: unknown } | null): DeletionBlocker[] => {
+    if (!row || typeof row.code !== 'string') return [];
+    const kind = row.profileKind;
+    return [{ code: row.code, profileKind: kind === 'referral' || kind === 'referral_partner' ? 'referral_partner' : kind === 'job_seeker' || kind === 'business' ? kind : null }];
+  });
+}
+
 // ------------------------------------------------------------ app v3 (6 Dec 2026)
 
 const JOURNEY_KINDS: JourneyEntry['kind'][] = [
@@ -623,7 +653,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appInterviews?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown; chat?: boolean; shopSearch?: boolean; map?: { tiles?: unknown; credit?: unknown; google?: unknown } | null }>('/config', { auth: false });
+      const c = await api.get<{ signInMode?: string; pinNeedsCode?: boolean; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; jobsAndPeople?: boolean; appInterviews?: boolean; appPayments?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown; chat?: boolean; shopSearch?: boolean; codeSignIn?: boolean; payToApply?: boolean; blurredPhotos?: boolean; stagedPermissions?: boolean; appTerms?: boolean; appCalls?: boolean; appRequests?: boolean; map?: { tiles?: unknown; credit?: unknown; google?: unknown } | null }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -643,6 +673,13 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         chat: c.chat === true,
         map: typeof c.map?.tiles === 'string' && c.map.tiles.startsWith('https://') ? { tiles: c.map.tiles, credit: typeof c.map.credit === 'string' ? c.map.credit : '', google: c.map.google === true } : null,
         shopSearch: c.shopSearch === true,
+        codeSignIn: c.codeSignIn === true,
+        payToApply: c.payToApply === true,
+        blurredPhotos: c.blurredPhotos === true,
+        stagedPermissions: c.stagedPermissions === true,
+        appTerms: c.appTerms === true,
+        appCalls: c.appCalls === true,
+        appRequests: c.appRequests === true,
       };
       return result;
     },
@@ -811,6 +848,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
           spokenLanguages: f.languagesSpoken,
           heardFrom: f.heardFrom,
           ...(f.referralCode ? { referralCode: f.referralCode } : {}),
+          ...(f.wantedExtras ? { wantedExtras: f.wantedExtras } : {}),
           otp,
         },
         'job_seeker',
@@ -920,10 +958,13 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
           salaryMinPaise: d.salaryMinPaise,
           ...(d.salaryMaxPaise ? { salaryMaxPaise: d.salaryMaxPaise } : {}),
           salaryPeriod: d.salaryPeriod,
-          businessShiftId: d.businessShiftId,
+          ...(d.businessShiftId ? { businessShiftId: d.businessShiftId } : {}),
           startDate: d.startDate,
           experienceRequiredYears: d.experienceYears,
           ...(d.description ? { description: d.description } : {}),
+          ...(d.extras ? { extras: d.extras } : {}),
+          ...(d.weeklyOff ? { weeklyOff: d.weeklyOff } : {}),
+          ...(d.workingHours ? { workingHours: d.workingHours } : {}),
           ownerToldMinimumWage: d.legalMinimumAcknowledged,
         },
       });
@@ -994,13 +1035,21 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         ...(r.when === 'later' && r.from && r.to ? { preferredFrom: r.from, preferredTo: r.to } : {}),
       }),
     deletionInfo: async () => {
-      const r = await api.get<{ guaranteeRunning?: boolean; keptByLaw?: string[]; openRequest?: unknown }>('/me/deletion');
+      const r = await api.get<{ guaranteeRunning?: boolean; keptByLaw?: string[]; openRequest?: unknown; canDeleteNow?: boolean; blockers?: unknown; refundOwed?: boolean }>('/me/deletion');
       return {
         guaranteeRunning: !!r.guaranteeRunning,
         kept: (r.keptByLaw ?? []).filter((k): k is KeptItem => (KEPT as string[]).includes(k)),
         openRequest: !!r.openRequest,
         canTakeBack: (r.openRequest as { status?: string } | null | undefined)?.status === 'requested',
+        canDeleteNow: r.canDeleteNow === true,
+        blockers: toBlockers(r.blockers),
+        refundOwed: r.refundOwed === true,
       };
+    },
+    deleteNow: async ({ otp, acceptGuaranteeLoss }) => {
+      if (otp) await verifyStepUp('delete_account', otp.requestId, otp.code);
+      const r = await api.post<{ status?: string } | null>('/me/deletion/now', { ...(acceptGuaranteeLoss ? { refundLossAcknowledged: true } : {}) });
+      return { status: r?.status === 'done' ? 'done' : 'in_progress' };
     },
     requestDeletion: async ({ otp, acceptGuaranteeLoss }) => {
       await verifyStepUp('delete_account', otp.requestId, otp.code);
@@ -1017,5 +1066,6 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     ...liveInterestApi({ api, profilePath }),
     ...liveMeetingsApi({ api, profilePath }),
     ...liveShopCheckApi({ api, profilePath }),
+    ...liveBlueApi({ api, profilePath }),
   };
 }

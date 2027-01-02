@@ -29,15 +29,13 @@ export const httpClient = createApiClient({
 
 /**
  * The real API, or — only in local development — the pretend server. The
- * `__DEV__ &&` lets the release bundler drop the pretend server entirely.
+ * `__DEV__ &&` lets the release bundler drop the pretend server entirely
+ * (src/api/mockScenarios.ts: `?scenario=paid` in the address of the web preview picks a state).
  */
 export const defaultCustomerApi: CustomerApi =
   __DEV__ && apiMode() === 'mock'
     ? // eslint-disable-next-line @typescript-eslint/no-require-imports
-      (require('./mock') as typeof import('./mock')).mockCustomerApi({
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        persist: (require('./mockPersist') as typeof import('./mockPersist')).fileMockPersist('laboura-mock-server.json'),
-      })
+      (require('./mockScenarios') as typeof import('./mockScenarios')).pretendServer()
     : liveCustomerApi(httpClient);
 
 export { ApiError, isApiError } from './errors';

@@ -1,7 +1,7 @@
 import { ApiError } from '@/api/errors';
 import type { MockPersist } from '@/api/mockPersist';
 import { PAGE_PASS_REQUEST_ID, type StepsApi } from './stepsApi';
-import type { LegalDocument, OwnerPhotoState, PartnerOpen, RegistrationOpen } from './types';
+import type { LegalDocument, OwnerPhotoState, PartnerOpen, PaymentSummary, RegistrationOpen } from './types';
 
 /** The pretend link token names the profile it is for (src/screens/Verify: `mock-link-<profileId>`). */
 import { mockLinkToken } from '@/api/mockLinks';
@@ -18,6 +18,17 @@ type ProgressListener = (profileId: string, event: MockProgress) => void;
 let progressListener: ProgressListener | null = null;
 export function onMockProgress(listener: ProgressListener): void {
   progressListener = listener;
+}
+/** The blue app's previews (src/blue/state/dev.ts): a pretend person who has already done this step. */
+export function tellMockProgress(profileId: string, event: MockProgress): void {
+  progressListener?.(profileId, event);
+}
+
+/** A scenario (src/api/mockScenarios.ts) plays its own payment requests. `told` = the person gave the UPI number. */
+type PaymentLookup = (token: string) => { amountPaise: number; state: PaymentSummary['state']; told: () => void } | null;
+let paymentLookup: PaymentLookup | null = null;
+export function onMockPayment(lookup: PaymentLookup | null): void {
+  paymentLookup = lookup;
 }
 
 /** The pretend customer API tells the pretend steps whose link it is (business name and the owner's name). */
@@ -228,24 +239,25 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist, { withoutCode
         return { payment: { upiReference: 'LB49900', amountPaise: 49900 } };
       }),
     sendPaymentOnlyLink: () => wait(() => ({ expiresAt: new Date(Date.now() + 15 * 60_000).toISOString() })),
-    paymentSummary: () =>
+    paymentSummary: (token) =>
       wait(() => ({
         type: 'activation' as const,
-        state: reg.payment.state === 'confirmed' ? ('received' as const) : ('pending' as const),
-        amountPaise: 49900,
+        state: paymentLookup?.(token)?.state ?? (reg.payment.state === 'confirmed' ? ('received' as const) : ('pending' as const)),
+        amountPaise: paymentLookup?.(token)?.amountPaise ?? 49900,
         upiReference: 'LB49900',
         confirmedAt: reg.payment.confirmedAt,
         paymentOnlyLinkMinutes: 15,
         pay: {
-          amountPaise: 49900,
+          amountPaise: paymentLookup?.(token)?.amountPaise ?? 49900,
           payeeName: 'Laboura (pretend)',
           upiReference: 'LB49900',
           upiUri: 'upi://pay?pa=laboura@bank&pn=Laboura&am=499.00&tr=LB49900',
           qrSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#eee"/></svg>',
         },
       })),
-    utrHint: () =>
+    utrHint: (token) =>
       wait(() => {
+        paymentLookup?.(token)?.told();
         if (reg.payment.state === 'pending') reg.payment = { ...reg.payment, state: 'confirming' };
         return { saved: true };
       }),

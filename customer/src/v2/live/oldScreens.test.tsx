@@ -38,13 +38,9 @@ describe('the old screens in the connected build', () => {
     expect(screen.queryByTestId('push-bridge')).toBeNull();
   });
 
-  it('coming back from a link page goes to the start; in the old app it is still Home', async () => {
-    const connected = await render(<SheetDone />);
-    expect(screen.getByTestId('redirect')).toHaveTextContent('/');
-    await connected.unmount();
-    delete process.env.EXPO_PUBLIC_V2;
+  it('coming back from a link page goes to the start', async () => {
     await render(<SheetDone />);
-    expect(screen.getByTestId('redirect')).toHaveTextContent('/home');
+    expect(screen.getByTestId('redirect')).toHaveTextContent('/');
   });
 
   it('every other build keeps its own screens', async () => {

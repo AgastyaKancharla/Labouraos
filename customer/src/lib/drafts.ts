@@ -8,8 +8,10 @@ import { secureStorage, type KeyValueStore } from '@/lib/storage';
  * phone only, in the encrypted store, and are deleted when the form is sent
  * and on sign-out.
  */
-export type DraftKind = 'job_seeker' | 'business' | 'referral_partner' | 'vacancy' | 'vacancy_v2';
-const KINDS: DraftKind[] = ['job_seeker', 'business', 'referral_partner', 'vacancy', 'vacancy_v2'];
+export type DraftKind = 'job_seeker' | 'business' | 'referral_partner' | 'vacancy' | 'vacancy_v2' | BlueDraftKind;
+/** The blue app's own drafts (src/blue/state/drafts.ts). */
+export type BlueDraftKind = 'blue_job_seeker' | 'blue_business' | 'blue_referral_partner' | 'blue_vacancy';
+const KINDS: DraftKind[] = ['job_seeker', 'business', 'referral_partner', 'vacancy', 'vacancy_v2', 'blue_job_seeker', 'blue_business', 'blue_referral_partner', 'blue_vacancy'];
 export const draftKey = (kind: DraftKind) => `laboura_draft_${kind}`;
 
 export async function clearDraft(kind: DraftKind, storage: KeyValueStore = secureStorage): Promise<void> {

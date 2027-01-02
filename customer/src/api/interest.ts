@@ -24,6 +24,15 @@ const JOBS_WAITING: readonly JobsWaiting[] = ['consent', 'details', 'placed', 'o
 export type PeopleWaiting = 'not_confirmed' | 'not_approved' | 'fee_due' | 'paused' | 'full' | 'closed' | 'other';
 const PEOPLE_WAITING: readonly PeopleWaiting[] = ['not_confirmed', 'not_approved', 'fee_due', 'paused', 'full', 'closed'];
 
+/** What is outside what was asked, in the server's own figures. A code this app does not know is left out. */
+export type AppNote =
+  | { code: 'distance'; distanceKm: number; limitKm: number }
+  /** The most the job pays and the least the person asked, in paise a month. */
+  | { code: 'pay'; payUpToPaise: number; wantedPaise: number }
+  | { code: 'shift'; shift: string }
+  /** People only: the day the person can start, when it is later than the vacancy's. */
+  | { code: 'start'; date: string };
+
 /** A job that suits the person. The business is not named: its name comes when the interview is fixed. */
 export interface SuitableJob {
   id: string;
@@ -40,6 +49,15 @@ export interface SuitableJob {
   extras: string[];
   distanceKm: number | null;
   interest: Interest;
+  /** Distance, pay and shift are all within what was asked. False with no `notes`: some detail is missing. */
+  fits?: boolean;
+  notes?: AppNote[];
+  /** Worked out by the server; null from an older one. */
+  matchPercent?: number | null;
+  experienceYears?: number | null;
+  openings?: number | null;
+  startDate?: string | null;
+  postedAt?: string | null;
 }
 
 export interface SuitableJobsPage {
@@ -52,6 +70,8 @@ export interface SuitableJobsPage {
   jobs: SuitableJob[];
   /** With no job: the open jobs in the person's own work that one answer keeps away. */
   almost?: AlmostJobs[];
+  /** Page 1: open jobs of other works, close work first. "Interested" there needs the work added to the details first (409 WORK_NOT_ADDED). */
+  otherOpenings?: SuitableJob[];
 }
 
 export interface AlmostJobs {
@@ -73,7 +93,31 @@ export interface SuitablePerson {
   distanceKm: number | null;
   shift: string | null;
   interest: Interest;
+  /** Distance, pay, shift and first day are all within what the vacancy says. */
+  fits?: boolean;
+  notes?: AppNote[];
+  /** The day the person says they can join, YYYY-MM-DD. */
+  availableFrom?: string | null;
+  /** What the person asks for besides the pay (the server's own list: food, accommodation…). */
+  wants?: string[];
+  matchPercent?: number | null;
+  /** Only with `payToApply`: the least pay asked (a month, paise), the passed ID check, and the day this person applied. */
+  wantedPayPaise?: number | null;
+  verified?: boolean;
+  appliedAt?: string | null;
+  /** Only with `blurredPhotos`. The server made it unclear; the clear one never comes before the payment. */
+  photoBlurredUrl?: string | null;
+  /** An interview with this person is under way: see the matches. */
+  picked?: boolean;
 }
+
+/** GET …/vacancies/:id/applied (switch `payToApply`): everyone who applied and is still looked at. */
+export interface AppliedPeople {
+  waiting: PeopleWaiting | null;
+  counts: { applied: number; suit: number };
+  people: SuitablePerson[];
+}
+export type AppliedSort = 'match' | 'nearest' | 'experience';
 
 export interface SuitablePeoplePage {
   page: number;
@@ -104,12 +148,19 @@ export interface InterestApi {
   peopleCounts(profileId: string): Promise<PeopleCount[] | null>;
   sayInterestedInPerson(profileId: string, vacancyId: string, ref: string): Promise<Interest>;
   takeBackInterestInPerson(profileId: string, vacancyId: string, ref: string): Promise<Interest>;
+  // Only while GET /config `payToApply` is true; else 404 FEATURE_OFF.
+  appliedPeople(profileId: string, vacancyId: string, sort: AppliedSort): Promise<AppliedPeople>;
+  /** "No, thanks" to a business that picked this person, and its Undo. Never a hit. Answers whether the no stands. */
+  sayNoToJob(profileId: string, jobId: string, no: boolean): Promise<boolean>;
+  /** "Not this person" for one vacancy, and its Undo. */
+  sayNoToPerson(profileId: string, vacancyId: string, ref: string, no: boolean): Promise<boolean>;
 }
 
 export const interestQueryKeys = {
   jobs: (profileId: string) => ['suitable-jobs', profileId] as const,
   counts: (profileId: string) => ['suitable-people', profileId, 'counts'] as const,
   people: (profileId: string, vacancyId: string) => ['suitable-people', profileId, vacancyId] as const,
+  applied: (profileId: string, vacancyId: string) => ['suitable-people', profileId, vacancyId, 'applied'] as const,
 };
 
 /** The page after this one, or undefined when everything is loaded. */
@@ -137,6 +188,19 @@ function toWaiting<W extends string>(known: readonly W[], v: unknown): W | 'othe
   return known.find((x) => x === v) ?? 'other';
 }
 
+function toNotes(raw: unknown): AppNote[] {
+  return list(raw).flatMap((row): AppNote[] => {
+    const n = rec(row);
+    const [distanceKm, limitKm, payUpToPaise, wantedPaise] = [num(n.distanceKm), num(n.limitKm), num(n.payUpToPaise), num(n.wantedPaise)];
+    const [shift, date] = [str(n.shift), str(n.date)];
+    if (n.code === 'distance' && distanceKm !== null && limitKm !== null) return [{ code: 'distance', distanceKm, limitKm }];
+    if (n.code === 'pay' && payUpToPaise !== null && wantedPaise !== null) return [{ code: 'pay', payUpToPaise, wantedPaise }];
+    if (n.code === 'shift' && shift) return [{ code: 'shift', shift }];
+    if (n.code === 'start' && date) return [{ code: 'start', date: date.slice(0, 10) }];
+    return [];
+  });
+}
+
 function toJob(raw: unknown): SuitableJob[] {
   const j = rec(raw);
   const id = str(j.id);
@@ -156,6 +220,9 @@ function toJob(raw: unknown): SuitableJob[] {
       extras: words(j.extras),
       distanceKm: num(j.distanceKm),
       interest: toInterest(j.interest),
+      fits: j.fits === true,
+      notes: toNotes(j.notes),
+      ...('matchPercent' in j ? { matchPercent: num(j.matchPercent), experienceYears: num(j.experienceYears), openings: num(j.openings), startDate: str(j.startDate)?.slice(0, 10) ?? null, postedAt: str(j.postedAt) } : {}),
     },
   ];
 }
@@ -175,6 +242,14 @@ function toPerson(raw: unknown): SuitablePerson[] {
       distanceKm: num(p.distanceKm),
       shift: str(p.shift),
       interest: toInterest(p.interest),
+      fits: p.fits === true,
+      notes: toNotes(p.notes),
+      availableFrom: str(p.availableFrom)?.slice(0, 10) ?? null,
+      wants: words(p.wants),
+      ...('matchPercent' in p ? { matchPercent: num(p.matchPercent) } : {}),
+      ...('verified' in p ? { verified: p.verified === true, wantedPayPaise: num(p.wantedPayPaise), appliedAt: str(p.appliedAt) } : {}),
+      ...('photoBlurredUrl' in p ? { photoBlurredUrl: str(p.photoBlurredUrl) } : {}),
+      ...('picked' in p ? { picked: p.picked === true } : {}),
     },
   ];
 }
@@ -190,7 +265,7 @@ export function toSuitableJobs(raw: unknown, page: number): SuitableJobsPage {
   const w = rec(raw);
   const waiting = toWaiting(JOBS_WAITING, w.waiting);
   const jobs = waiting === null ? list(w.jobs).flatMap(toJob) : [];
-  return { page: num(w.page) ?? page, pageSize: num(w.pageSize) ?? jobs.length, total: num(w.total) ?? jobs.length, waiting, canSayInterested: w.canSayInterested === true, jobs, almost: list(w.almost).flatMap(toAlmost) };
+  return { page: num(w.page) ?? page, pageSize: num(w.pageSize) ?? jobs.length, total: num(w.total) ?? jobs.length, waiting, canSayInterested: w.canSayInterested === true, jobs, almost: list(w.almost).flatMap(toAlmost), otherOpenings: waiting === null ? list(w.otherOpenings).flatMap(toJob) : [] };
 }
 
 export function toPeopleCounts(raw: unknown): PeopleCount[] {
@@ -206,6 +281,14 @@ export function toSuitablePeople(raw: unknown, page: number): SuitablePeoplePage
   const waiting = toWaiting(PEOPLE_WAITING, w.waiting);
   const people = waiting === null ? list(w.people).flatMap(toPerson) : [];
   return { page: num(w.page) ?? page, pageSize: num(w.pageSize) ?? people.length, total: num(w.total) ?? people.length, waiting, people };
+}
+
+export function toApplied(raw: unknown): AppliedPeople {
+  const w = rec(raw);
+  const waiting = toWaiting(PEOPLE_WAITING, w.waiting);
+  const people = waiting === null ? list(w.people).flatMap(toPerson) : [];
+  const counts = rec(w.counts);
+  return { waiting, counts: { applied: num(counts.applied) ?? people.length, suit: num(counts.suit) ?? 0 }, people };
 }
 
 // ------------------------------------------------------------ live
@@ -232,6 +315,9 @@ export function liveInterestApi({ api, profilePath }: { api: ApiClient; profileP
     },
     sayInterestedInPerson: (p, v, ref) => said(`${people(p, v)}/${enc(ref)}/interest`),
     takeBackInterestInPerson: (p, v, ref) => takenBack(`${people(p, v)}/${enc(ref)}/interest`),
+    appliedPeople: async (p, v, sort) => toApplied(await api.get<unknown>(`${profilePath(p)}/vacancies/${enc(v)}/applied?sort=${sort}`)),
+    sayNoToJob: async (p, jobId, no) => rec(await (no ? api.post<unknown>(`${jobs(p)}/${enc(jobId)}/no`) : api.delete<unknown>(`${jobs(p)}/${enc(jobId)}/no`))).no === true,
+    sayNoToPerson: async (p, v, ref, no) => rec(await (no ? api.post<unknown>(`${people(p, v)}/${enc(ref)}/no`) : api.delete<unknown>(`${people(p, v)}/${enc(ref)}/no`))).no === true,
   };
 }
 
@@ -337,6 +423,9 @@ export function mockInterestApi(ctx: MockCtx): InterestApi {
         business(p);
         return say(personKey(p, v, ref), person(ref).interest);
       }),
+    appliedPeople: () => ctx.wait((): AppliedPeople => { throw ctx.fail(404, 'FEATURE_OFF', 'Off'); }),
+    sayNoToJob: () => ctx.wait((): boolean => { throw ctx.fail(404, 'FEATURE_OFF', 'Off'); }),
+    sayNoToPerson: () => ctx.wait((): boolean => { throw ctx.fail(404, 'FEATURE_OFF', 'Off'); }),
     takeBackInterestInPerson: (p, v, ref) =>
       ctx.wait(() => {
         business(p);

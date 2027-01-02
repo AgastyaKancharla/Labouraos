@@ -134,6 +134,21 @@ export interface AppConfig {
    * Privacy, Help and receipts. Every field but legalName may be null (not set): the app hides it.
    */
   company?: CompanyDetails | null;
+  // ---- The new app (contract §30). Every one is false or missing until the server's own switch is on.
+  /** Mobile number and a WhatsApp code at every sign-in and for sensitive steps. Read before `signInMode`. */
+  codeSignIn?: boolean;
+  /** The fee and the ID check come before an application; the server keeps an application that waits. */
+  payToApply?: boolean;
+  /** People lists carry a blurred photo; the clear one comes after the business paid. */
+  blurredPhotos?: boolean;
+  /** Permissions are asked one by one, each at its own moment. */
+  stagedPermissions?: boolean;
+  /** The app's own data notice, job seeker terms and business agreement (2.0). */
+  appTerms?: boolean;
+  /** "Call through Laboura" on a fixed interview. */
+  appCalls?: boolean;
+  /** Complaints, money back and free times have their own routes. */
+  appRequests?: boolean;
 }
 
 /** The registered company (public facts only). */
@@ -266,6 +281,12 @@ export interface Trade {
   /** The group it is listed under ("Doctors"), and the other words people use for it. */
   category?: string | null;
   alsoCalled?: string[];
+  /** The highest monthly pay businesses offered lately in this work, paise; null when too few say. */
+  paidMaxPaise?: number | null;
+  /** The top pay for someone new, and for someone with `experiencedFromYears` or more, paise a month. */
+  fresherMaxPaise?: number | null;
+  experiencedMaxPaise?: number | null;
+  experiencedFromYears?: number | null;
 }
 
 /** The legal minimum for a trade in a business's minimum wage zone (Zone 1 when not known). */
@@ -285,7 +306,13 @@ export interface FormOptions {
   areas: Area[];
   trades: Trade[];
   /** rewardPaise: what a partner earns per referred person who joins (the CEO's setting). Missing on older servers. */
-  referral?: { rewardPaise?: number };
+  referral?: { rewardPaise?: number; individualRoles?: string[] };
+  languages?: { spokenSuggestions?: string[] };
+  /** Most works a person may have, and what may be asked for besides the pay. */
+  jobSeeker?: { maxTrades?: number; wantedExtras?: string[] };
+  business?: { businessTypeGroups?: { key: string; label: string; types: { value: string; label: string }[] }[]; businessTypeOtherMax?: number; employeeCountBands?: string[] };
+  /** What a vacancy can give besides the pay. */
+  vacancy?: { extras?: string[] };
 }
 
 export interface Pin {
@@ -328,6 +355,8 @@ export interface JobSeekerForm {
   heardFrom: HeardFrom;
   /** The partner's code, when a partner sent the person ("RF-…"). The server checks it. */
   referralCode?: string;
+  /** What the person asks for besides the pay (values of form options `jobSeeker.wantedExtras`). */
+  wantedExtras?: string[];
 }
 
 export type BusinessContactRole = 'owner' | 'manager' | 'hr' | 'supervisor';
@@ -493,6 +522,26 @@ export interface JobSeekerHome {
     amountPaise: number;
     upiRef: string | null;
   };
+  // ---- The server's own words, as sent (2 Jan 2027: dropped before). Missing on an older server.
+  /** lead, consented, pending_activation, paid_waiting_id, active, paused, placed, deactivated… */
+  status?: string | null;
+  /** consent, selfie, payment, id_check or complete. */
+  currentStep?: string | null;
+  nextAction?: string | null;
+  /** Why the registration stopped ("under_18"). */
+  stopped?: string | null;
+  money?: SeekerMoney | null;
+}
+
+/** What was received and what is left of the fee, all worked out by the server. `first`: a first part was paid (not in this app). */
+export interface SeekerMoney {
+  state: 'unpaid' | 'first' | 'full' | 'other';
+  feePaise: number;
+  paidPaise: number;
+  leftPaise: number;
+  paidAt: string | null;
+  /** The rest was asked for by our team: only then it is shown. */
+  balanceRequest: { paymentId: string; amountPaise: number } | null;
 }
 
 export type VacancyStatus = 'draft' | 'awaiting_otp' | 'waiting_for_visit' | 'open' | 'filled' | 'closed' | 'being_checked';
@@ -724,6 +773,12 @@ export interface VacancyDraft {
   salaryPeriod: SalaryPeriod;
   /** One of the business's own shifts (17 Nov). */
   businessShiftId: string;
+  /** What the job gives besides the pay (form options `vacancy.extras`). */
+  extras?: string[];
+  /** The day off in words ("Sunday"). */
+  weeklyOff?: string | null;
+  /** "09:00-18:00", when it is not one of the shifts. */
+  workingHours?: string | null;
   startDate: string;
   /** Experience needed, in years (0 = fresher OK). */
   experienceYears: number;
@@ -758,6 +813,22 @@ export interface DeletionInfo {
   openRequest: boolean;
   /** The open request can still be taken back (the team has not started on it). */
   canTakeBack?: boolean;
+  /** Nothing is in the way: the account can be deleted at once (POST /me/deletion/now). */
+  canDeleteNow?: boolean;
+  blockers?: DeletionBlocker[];
+  /** Money is owed to the person: it is paid first. */
+  refundOwed?: boolean;
+}
+
+/** Codes of the server: refund_owed, refund_pending, refund_check_failed, money_pending, open_interview, live_placement, open_vacancy, open_claim, bypass_flag, staff_member, shared_business. */
+export interface DeletionBlocker {
+  code: string;
+  profileKind: ProfileKind | null;
+}
+
+/** done: erased, and every session has ended (sign out). in_progress: our team finishes it. */
+export interface DeletionNowResult {
+  status: 'done' | 'in_progress';
 }
 
 export interface DeletionResult {

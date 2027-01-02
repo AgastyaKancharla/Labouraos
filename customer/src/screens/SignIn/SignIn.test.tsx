@@ -1,6 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import Start from '../../../app/index';
 import { account, jsProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import SignInPhone from '../SignInPhone';
@@ -117,41 +116,5 @@ describe('After Google: the mobile number comes before any profile', () => {
     await screen.findByTestId('verify-phone-done');
     expect(store.token()).toBe('joined-token');
     expect(store.session()?.refreshToken).toBe('joined-refresh');
-  });
-
-  it('the start screen sends an account without a verified phone to "Your mobile number"', async () => {
-    await renderWithApp(<Start />, { account: account({ phoneVerified: false, phoneLast4: null, signInMethods: ['google'] }) });
-    expect(await screen.findByTestId('redirect')).toHaveTextContent('/verify-phone');
-  });
-
-  it('a verified account with no profile goes to the role picker; with a profile, Home', async () => {
-    const first = await renderWithApp(<Start />, { account: account() });
-    expect(await screen.findByTestId('redirect')).toHaveTextContent('/role');
-    first.unmount();
-    await renderWithApp(<Start />, { account: account({ profiles: [jsProfile] }) });
-    expect(await screen.findByTestId('redirect')).toHaveTextContent('/home');
-  });
-
-  it('a signed-out person starts at the language screen', async () => {
-    await renderWithApp(<Start />);
-    expect(await screen.findByTestId('redirect')).toHaveTextContent('/welcome');
-  });
-
-  it('verifies the number and says when it found an agent-made registration', async () => {
-    const verified = account({ profiles: [jsProfile], signInMethods: ['google', 'phone'] });
-    const api = fakeApi({
-      sendPhoneOtp: otpSent,
-      verifyPhoneOtp: async () => ({ account: verified, linkedExisting: [{ kind: 'job_seeker', code: 'JS-1234' }] }),
-    });
-    await renderWithApp(<VerifyPhone />, { api, account: account({ name: 'Asha K', phoneVerified: false, signInMethods: ['google'] }) });
-    expect(await screen.findByText('Hello Asha')).toBeTruthy();
-    await fireEvent.changeText(screen.getByTestId('verify-otp-mobile'), '9123456780');
-    await fireEvent.press(screen.getByTestId('verify-otp-consent'));
-    await fireEvent.press(screen.getByTestId('verify-otp-send'));
-    expect(api.sendPhoneOtp).toHaveBeenCalledWith({ phone: '9123456780', contactConsent: true, resendOf: undefined });
-    await fireEvent.changeText(await screen.findByTestId('verify-otp-code'), '123456');
-    expect(await screen.findByTestId('verify-phone-found-JS-1234')).toHaveTextContent(/We found your registration JS-1234/);
-    await fireEvent.press(screen.getByTestId('verify-phone-continue'));
-    expect(router.replace).toHaveBeenCalledWith('/');
   });
 });

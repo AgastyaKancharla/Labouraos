@@ -6,10 +6,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createQueryClient } from '@/api/queryClient';
 import { AuthProvider } from '@/auth/AuthProvider';
+import { useBlueFonts } from '@/blue/fonts';
+import { BlueApp } from '@/blue/state/BlueApp';
+import { C } from '@/blue/theme';
 import { AppError } from '@/components/AppError';
 import { TestModeBanner } from '@/components/TestModeBanner';
 import { I18nProvider } from '@/i18n';
-import { colors, useAppFonts } from '@/theme';
+import { useAppFonts } from '@/theme';
 import { isSampleBuild } from '@/v2/sampleBuild';
 
 /** expo-router's error boundary for the whole app: a crash while drawing shows a message and a retry. */
@@ -17,11 +20,13 @@ export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<vo
   return <AppError retry={() => void retry()} />;
 }
 
-/** Providers for every screen: safe area, data cache, language, sign-in. */
+/** Providers for every screen: safe area, data cache, language, sign-in, and the blue app's own (fonts, toasts, notifications). */
 export default function RootLayout() {
-  const fontsReady = useAppFonts();
+  const { ready, indian } = useBlueFonts();
+  // The fonts of the pages from before (the map and the sign-in steps still use them): never waited for.
+  useAppFonts();
   const [queryClient] = useState(createQueryClient);
-  if (!fontsReady) return <View style={styles.flex} />;
+  if (!ready) return <View style={styles.flex} />;
   // 25 Dec: the sample build has no sign-in and no data cache, so it cannot reach any server:
   // a session left on the phone by an earlier test app is never read or sent.
   if (isSampleBuild()) {
@@ -29,7 +34,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <View style={styles.flex}>
           <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+          <Stack screenOptions={{ headerShown: false, contentStyle: styles.page }} />
         </View>
       </SafeAreaProvider>
     );
@@ -42,7 +47,9 @@ export default function RootLayout() {
             {/* Android draws the app behind the keyboard (edge to edge): without this the box being typed in, and the button under it, stay hidden. */}
             <KeyboardAvoidingView behavior="padding" style={styles.flex} testID="keyboard-room">
               <StatusBar style="light" />
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+              <BlueApp indianFonts={indian}>
+                <Stack screenOptions={{ headerShown: false, contentStyle: styles.page }} />
+              </BlueApp>
               <TestModeBanner />
             </KeyboardAvoidingView>
           </AuthProvider>
@@ -52,4 +59,5 @@ export default function RootLayout() {
   );
 }
 
-const styles = StyleSheet.create({ flex: { flex: 1, backgroundColor: colors.bg } });
+// The dark blue of the opening film, so nothing flashes white between two pages.
+const styles = StyleSheet.create({ flex: { flex: 1, backgroundColor: C.black }, page: { backgroundColor: C.navy } });

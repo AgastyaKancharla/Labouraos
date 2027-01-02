@@ -8,6 +8,7 @@ import type {
   CallbackRequest,
   CustomerAccount,
   DeletionInfo,
+  DeletionNowResult,
   DeletionResult,
   FormOptions,
   JobSeekerForm,
@@ -28,6 +29,7 @@ import type {
   VacancySummary,
   LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, MyPermission, SignedCopy, TimeChangeRequestResult,
 } from './types';
+import type { BlueApi } from './blue';
 import type { InterestApi } from './interest';
 import type { MeetingsApi } from './meetings';
 import type { ShopCheckApi } from './shopCheck';
@@ -40,7 +42,7 @@ import type { BusinessPartnerApi } from './v3b';
  * EXPO_PUBLIC_API_MODE. Token refresh and the installation header happen in
  * the HTTP client, never in screens.
  */
-export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsApi, ShopCheckApi {
+export interface CustomerApi extends BusinessPartnerApi, BlueApi, InterestApi, MeetingsApi, ShopCheckApi {
   /** GET /config: is Google on, its client ids, OTP test mode. */
   config(): Promise<AppConfig>;
 
@@ -181,6 +183,8 @@ export interface CustomerApi extends BusinessPartnerApi, InterestApi, MeetingsAp
   // Help and privacy
   requestCallback(request: CallbackRequest): Promise<{ id: string }>;
   deletionInfo(): Promise<DeletionInfo>;
+  /** Erased at once, when `canDeleteNow`. 409 DELETE_BLOCKED (`blockers`) or GUARANTEE_WARNING_REQUIRED do not use up the proof. */
+  deleteNow(input: { otp: OtpProof | null; acceptGuaranteeLoss: boolean }): Promise<DeletionNowResult>;
   requestDeletion(input: { otp: OtpProof; acceptGuaranteeLoss: boolean }): Promise<DeletionResult>;
   /** "Keep my account": takes the request back, while Laboura's team has not started on it (409 after that). */
   cancelDeletion(): Promise<void>;

@@ -22,6 +22,7 @@ import type { ChatPage,
   Journey, JourneyEntry, PaymentsView, CallbackRequestItem, CallbackTopic,
   VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
+import { mockBlueApi } from './blue';
 import { mockInterestApi } from './interest';
 import { mockMeetingsApi } from './meetings';
 import { mockShopCheckApi } from './shopCheck';
@@ -996,6 +997,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         if (home?.legal) home.legal = { ...home.legal, acceptedVersion: home.legal.currentVersion, needsReconsent: false };
         return { version: '1.1' };
       }),
+    deleteNow: () => wait(() => ({ status: 'in_progress' as const })),
     requestDeletion: ({ otp, acceptGuaranteeLoss }) =>
       wait(() => {
         checkOtp(otp);
@@ -1019,5 +1021,6 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
     ...mockInterestApi({ wait, fail, home: (profileId) => state.homes[profileId] }),
     ...mockMeetingsApi(notYet),
     ...mockShopCheckApi(notYet),
+    ...mockBlueApi(notYet),
   };
 }

@@ -44,8 +44,8 @@ interface Props {
   storage?: KeyValueStore;
   /** False while it is not the moment to ask (the middle of a sign-up); the phone is registered all the same. */
   mayAsk?: boolean;
-  /** The remade app opens its own page for a tapped notification. */
-  onOpen?: (kind: string, role: ProfileKind | null) => void;
+  /** The remade app opens its own page for a tapped notification; `data` holds the ids the server sent with it. */
+  onOpen?: (kind: string, role: ProfileKind | null, data: Record<string, unknown>) => void;
   /** The remade app draws the question itself. */
   Prompt?: ComponentType<{ allow: () => void; later: () => void }>;
 }
@@ -70,7 +70,7 @@ export function PushBridge({ api = defaultPushApi(), storage = secureStorage, ma
       if (target.profileId && profileIds.split(',').includes(target.profileId)) setActiveProfileId(target.profileId);
       if (typeof data.messageId === 'string') void api.markRead(data.messageId).catch(() => undefined);
       void queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY });
-      if (onOpen) onOpen(typeof data.kind === 'string' ? data.kind : '', role);
+      if (onOpen) onOpen(typeof data.kind === 'string' ? data.kind : '', role, data);
       else router.push(target.route);
     },
     [account, api, onOpen, profileIds, queryClient, setActiveProfileId],

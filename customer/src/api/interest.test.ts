@@ -21,8 +21,8 @@ function live(table: Record<string, { status?: number; body?: unknown }>) {
   return { api: liveCustomerApi(client), calls };
 }
 
-const wireJob = { id: 'j-1', trade: 'Cook', roleTitle: 'Tandoor', businessKind: 'bakery', area: 'Test Nagar', salaryMinPaise: 1_700_000, salaryMaxPaise: 1_900_000, shift: 'day', workingHours: null, weeklyOff: 'Monday', extras: ['food'], distanceKm: 2.1, interest: 'other_side' };
-const wirePerson = { ref: 'r-1', firstName: 'Deepa', age: 33, trade: 'Cook', yearsExperience: 5, languages: ['Kannada'], distanceKm: 2.3, shift: 'night', interest: 'none' };
+const wireJob = { id: 'j-1', trade: 'Cook', roleTitle: 'Tandoor', businessKind: 'bakery', area: 'Test Nagar', salaryMinPaise: 1_700_000, salaryMaxPaise: 1_900_000, shift: 'day', workingHours: null, weeklyOff: 'Monday', extras: ['food'], distanceKm: 2.1, interest: 'other_side', fits: true, notes: [] };
+const wirePerson = { ref: 'r-1', firstName: 'Deepa', age: 33, trade: 'Cook', yearsExperience: 5, languages: ['Kannada'], distanceKm: 2.3, shift: 'night', interest: 'none', fits: false, notes: [{ code: 'shift', shift: 'night' }], availableFrom: '2027-01-08', wants: ['food'] };
 
 describe('jobs for me, people for my vacancy, Interested (live)', () => {
   it('GET /config jobsAndPeople: true only when the server says so', async () => {
@@ -45,7 +45,7 @@ describe('jobs for me, people for my vacancy, Interested (live)', () => {
       'POST /me/profiles/p-3/vacancies/v-1/suitable-people/a%2Fb%3D/interest': { body: { interest: 'you' } },
       'DELETE /me/profiles/p-3/vacancies/v-1/suitable-people/a%2Fb%3D/interest': { body: { interest: 'none' } },
     });
-    expect(await api.suitableJobs('p-1', 2)).toEqual({ page: 2, pageSize: 1, total: 3, waiting: null, canSayInterested: true, jobs: [wireJob], almost: [] });
+    expect(await api.suitableJobs('p-1', 2)).toEqual({ page: 2, pageSize: 1, total: 3, waiting: null, canSayInterested: true, jobs: [wireJob], almost: [], otherOpenings: [] });
     expect(await api.sayInterestedInJob('p-1', 'j-1')).toBe('both');
     expect(await api.takeBackInterestInJob('p-1', 'j-1')).toBe('other_side');
     expect(await api.suitablePeople('p-3', 'v-1', 1)).toEqual({ page: 1, pageSize: 20, total: 1, waiting: null, people: [wirePerson] });
@@ -87,7 +87,8 @@ describe('reading the answers', () => {
       waiting: null,
       almost: [],
       canSayInterested: false,
-      jobs: [{ id: 'x', trade: '', roleTitle: null, businessKind: null, area: null, salaryMinPaise: null, salaryMaxPaise: null, shift: null, workingHours: null, weeklyOff: null, extras: [], distanceKm: null, interest: 'none' }],
+      jobs: [{ id: 'x', trade: '', roleTitle: null, businessKind: null, area: null, salaryMinPaise: null, salaryMaxPaise: null, shift: null, workingHours: null, weeklyOff: null, extras: [], distanceKm: null, interest: 'none', fits: false, notes: [] }],
+      otherOpenings: [],
     });
     // A reason the app does not know still means that nothing is listed.
     expect(toSuitableJobs({ waiting: 'new_reason', jobs: [wireJob] }, 1)).toMatchObject({ waiting: 'other', jobs: [] });

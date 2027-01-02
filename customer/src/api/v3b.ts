@@ -60,6 +60,8 @@ export interface VacancyView {
   shiftEnd: string | null;
   startDate: string | null;
   description: string | null;
+  /** What the job gives besides the pay (the server's own list: food, accommodation, transport…). */
+  extras?: string[];
   status: VacancyStatus;
   legalMinimumPaise: number | null;
   canEdit: boolean;
@@ -80,6 +82,7 @@ export interface VacancyEdit {
   startDate?: string;
   experienceYears?: number;
   description?: string;
+  extras?: string[];
   ownerToldMinimumWage?: boolean;
 }
 
@@ -298,6 +301,7 @@ export function toVacancyView(w: any): VacancyView {
     shiftEnd: str(w.shiftEnd ?? shift.endTime),
     startDate: str(w.startDate)?.slice(0, 10) ?? null,
     description: str(w.description),
+    extras: Array.isArray(w.extras) ? (w.extras as unknown[]).filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [],
     status: vacancyStatus(w.status),
     legalMinimumPaise: num(w.legalMinimumPaise),
     canEdit: w.canEdit === true,
@@ -444,6 +448,7 @@ export function vacancyEditBody(c: VacancyEdit): Record<string, unknown> {
   if (c.startDate !== undefined) body.startDate = c.startDate;
   if (c.experienceYears !== undefined) body.experienceYears = c.experienceYears;
   if (c.description !== undefined) body.description = c.description;
+  if (c.extras !== undefined) body.extras = c.extras;
   if (c.ownerToldMinimumWage !== undefined) body.ownerToldMinimumWage = c.ownerToldMinimumWage;
   return body;
 }
@@ -643,6 +648,7 @@ export function mockBusinessPartnerApi(ctx: MockCtx): BusinessPartnerApi {
         if (c.startDate !== undefined) row.startDate = c.startDate;
         if (c.experienceYears !== undefined) row.experienceYears = c.experienceYears;
         if (c.description !== undefined) row.description = c.description || null;
+        if (c.extras !== undefined) row.extras = c.extras;
         row.status = 'awaiting_otp';
         return copy(row);
       }),
