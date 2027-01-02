@@ -1,0 +1,7 @@
+<!--{"title": "Photo of the place, 4 of 4"}-->
+[[wiz:4|Photo|Show your place|Stand outside. Show the door and the name board|B03-Location|cam]]
+<div class="body panel fit9">
+<label class="lens8" data-lit="cam" style="{{ view }}"><sc-if value="{{ empty }}" hint-placeholder-val="{{ true }}"><i></i><i></i><i></i><i></i><img src="assets/glass/shop-w.svg" alt=""></sc-if><span>[[i:camera:21]]{{ take }}</span><input type="file" accept="image/*" aria-label="Photo of your place" onChange="{{ onPhoto }}" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+<div class="line" style="align-items:center;gap:14px"><span class="ic good">[[i:shield:21]]</span><div class="grow"><h3>This goes on your card</h3><p class="small">Job seekers see it too. People trust a real place.</p></div></div>
+<div class="line" style="align-items:center;gap:14px"><span class="ic">[[i:sun:21]]</span><div class="grow"><h3>Take it in daylight</h3><p class="small">The name board should be easy to read.</p></div></div>
+</div><div class="foot clear"><sc-if value="{{ empty }}" hint-placeholder-val="{{ true }}"><label class="btn">[[i:camera:21]]Take photo<input type="file" accept="image/*" aria-label="Take photo" onChange="{{ onPhoto }}" style="position:absolute;width:1px;height:1px;opacity:0"></label><a class="text-btn" href="[[to:B06-Ready]]">Do it later</a></sc-if><sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><a class="btn" href="[[to:B06-Ready]]">Continue</a></sc-if></div>

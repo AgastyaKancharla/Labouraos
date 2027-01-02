@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sorry, 18 or older only</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<div class="safe"></div>
+<div class="body center" style="justify-content:center;gap:22px">
+<div style="width:184px;height:184px;border-radius:92px;background:var(--sky);display:flex;align-items:center;justify-content:center;flex:none"><div style="width:128px;height:128px;border-radius:64px;background:#fff;color:var(--deep);display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:800;letter-spacing:-1px;box-shadow:0 14px 28px -16px rgba(7,27,77,.5)">18+</div></div>
+<div class="stack s8"><h1>Sorry, 18 or older only</h1><p class="sub" style="font-size:17px">Thank you for your interest. Please come back when you are 18. We will be happy to help you.</p></div>
+<div class="note good" style="text-align:left;align-self:stretch"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6zM8.500 12l2.500 2.500 4.500-5"/></svg><span><b>Nothing was saved.</b><br>We did not keep your name or date of birth.</span></div>
+</div>
+<div class="foot"><a class="btn " href="J01-AboutYou.dc.html">Fix my date of birth</a><a class="text-btn" href="S04-Mobile.dc.html">Close</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

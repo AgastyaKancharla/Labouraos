@@ -1,0 +1,888 @@
+# start
+The right people, right when you need them.
+Choose your language
+You can change it later
+Continue
+Welcome to Laboura
+Find your next opportunity with Laboura
+Continue with Mobile
+We send a code on WhatsApp
+No password to remember
+By continuing you accept our
+Terms
+and
+Privacy Policy
+Your mobile number
+We use it to log you in
+Mobile number
+We send a 6-digit code on
+Businesses never see your number
+Send code
+No WhatsApp on this number?
+10 digit number
+Type the code
+We sent it on WhatsApp to
+Code works for 4:32
+Do not share it with anyone
+Send again in 24 seconds
+Change number
+What do you want to do?
+Pick one. You can add more later.
+Free to join
+I want a job
+Find work near you
+Free to post
+I need staff
+Post a vacancy for your business
+For anyone
+Refer and earn ₹150
+Paid when a person joins a job
+Allow location?
+To show jobs near you
+Jobs close to home
+See how far each job is
+Only while the app is open
+We do not follow you when it is closed
+Allow
+Not now, I will type it
+Interview tomorrow
+11:00 AM. Do not miss it.
+New job near you
+Allow alerts?
+So you do not miss an interview or a new job
+Not now
+# about
+About you
+Tell us about you
+Write it the same as on your ID
+Your photo
+Only if you want
+Add photo
+Full name, as on your ID
+Date of birth
+You must be 18 or older
+Gender
+Male
+Female
+Other
+Your work
+What work do you do?
+Tap all the work you can do
+Add my own work
+Not in the list? Type it here
+Your experience
+Languages you speak
+Search work
+Mine
+Type it the way you say it
+Did you mean one of these?
+How many years?
+It is on your profile at once.
+Our team checks it in a day and adds it to the work list.
+We tell you when a job for it comes.
+Add
+Painter, tailor, gardener
+Your area
+Where do you live?
+We show jobs near this place
+Area
+Use my location
+How far can you go?
+# pay
+Pay and time
+What job suits you?
+Least pay you want, each month
+No job today pays this much
+Your shift
+Morning to evening
+Evening to morning
+Day or night
+Day
+Night
+Any
+Hours in a day
+Full time
+8 to 10 hours
+Part time
+4 to 5 hours
+When can you start?
+Today
+This week
+By 4 Jan
+Later
+After 4 Jan
+Your permission
+You decide
+Tick what you allow
+Find me jobs
+Use my work, area and pay to match jobs
+Show my profile to businesses
+They do not see your phone number
+Record calls
+Calls through Laboura are saved, to solve problems
+Offers and news
+Messages about new things
+If you want
+Read privacy policy
+I agree
+You are in!
+Your profile is ready, Sanketh
+Job Seeker
+Now look at jobs
+It is free to look
+Your new start begins today
+Your new day is ready
+Pull the sun up
+Businesses see this
+Tap the card to turn it
+Pick your card. We fill it together.
+Your name here
+Your business name here
+Business
+Name
+ID number
+Work
+Least pay
+Find your dream job, or the right staff
+You
+Needs staff
+Needs a job
+Pick a job
+Meet the business
+Start work
+{n} jobs within {k} km
+See jobs
+# home
+Hello, Sanketh
+Find your next job with Laboura
+{n} jobs suit you
+See my jobs
+The business is looking at your profile
+We tell you here when they answer.
+See my application
+Answer now
+See the way
+Your first day is Monday, 4 January.
+See my job
+No suitable offer in 30 days
+Take ₹499 back
+New job
+Jobs for you
+My work
+Change
+Jobs near you
+Everything in one place
+My interview
+My money
+Nothing to pay now
+Ready
+None yet
+{n} sent
+Help
+Other work
+Our promise to you
+Never pay anyone outside this app.
+No suitable offer in 30 days? ₹499 comes back to you.
+See the rules
+All work
+₹150 for each friend
+Done
+Tomorrow
+₹499 to take back
+You can take ₹499 back or keep looking.
+Search jobs by location
+Dream Bigger
+Grow with Laboura
+Find Jobs
+All Jobs
+35 jobs open today.
+One can be yours.
+Nearby Jobs
+See all
+/ month
+Apply
+Home
+Jobs
+Applications
+Profile
+Search jobs
+My profile
+Language
+Refer and earn
+Settings
+Help & Support
+Logout
+All kinds of work
+Tap the work you want.
+Hotel and kitchen
+Cleaning
+Driving and delivery
+Shop and sales
+Factory and building
+Office
+Care and beauty
+Search
+Work or area
+See jobs near you
+Recent searches
+Clear recent
+Delivery in Jayanagar
+Work and area
+Popular areas
+Popular work
+Type work or area
+# works
+Delivery
+Driver
+Cook
+Housekeeping
+Security
+Sales
+Helper
+Waiter
+Electrician
+Kitchen helper
+Room cleaning
+Laundry
+Courier
+Billing
+Stock helper
+Guard
+Watchman
+Supervisor
+Machine work
+Packing
+Front desk
+Data entry
+Telecaller
+Beautician
+Ward helper
+Spa
+# titles
+Delivery Boy
+Delivery Rider
+Store Delivery
+Courier Boy
+Car Driver
+Van Driver
+Hotel Cook
+South Indian Cook
+Office Cleaner
+Housekeeping Staff
+Room Cleaner
+Laundry and Ironing
+Security Guard
+Apartment Guard
+Security Supervisor
+Shop Sales Staff
+Showroom Sales
+Sales Executive
+Billing Staff
+Restaurant Waiter
+Machine Operator
+Packing Staff
+Warehouse Packer
+Front Desk Staff
+Data Entry Staff
+Salon Beautician
+Spa Therapist
+# list
+3 new jobs near you today
+All
+Sort
+Filter is on
+New today
+Day shift
+Night shift
+Food given
+Stay given
+We send an alert when one comes
+Alert is on
+Filter and sort
+Pay from, each month
+Any pay
+How far
+Shift
+Time
+You also get
+Sort by
+Nearest
+Highest pay
+Newest
+Clear all
+No jobs, change something
+New jobs can come any day. Look farther, or see all jobs.
+See all jobs
+# details
+Job Details
+Kind of job
+Days
+6 Days / Week
+Experience
+0–1 Year
+People needed
+Food, Petrol
+Food
+Stay
+Petrol
+Food, Stay
+Weekly day off
+About the job
+See the business
+Pay day, team, hours, way from home
+You see the business name and address when your interview is fixed.
+Apply Now
+Deliver orders nearby on the shop's scooter. You need a two-wheeler licence and a smartphone.
+Take parcels to homes and offices. You need a two-wheeler licence and a smartphone.
+Drive safely and keep the vehicle clean. You need a car licence.
+Fill the shelves, carry stock and keep the store tidy.
+Cut vegetables, wash vessels and help the cook.
+Help patients move, and keep the ward clean and ready.
+Cook daily meals, and keep the kitchen clean and safe.
+Clean rooms, floors and common areas every day.
+Clean guest rooms, change sheets and refill supplies.
+Wash, iron and fold clothes and sheets.
+Watch the gate, note visitors and go on rounds.
+Watch the building at night and open the gate.
+Lead a small team of guards and check their rounds.
+Help customers, show products and keep the counter neat.
+Make bills, take payments and close the counter.
+Take orders, serve food and keep the tables clean.
+Run a machine and check each finished piece.
+Pack, label and count boxes for dispatch.
+Fix wiring, switches and lights at different sites.
+Greet visitors, answer calls and note messages.
+Type records on a computer and check them.
+Call customers and note what they say.
+Do facials, threading and waxing for clients.
+Give massages and keep the rooms ready.
+# shop
+Name opens later
+Open now
+A grocery shop
+Checked
+25 minutes walk
+Pay on the 1st
+Every month
+Lunch, petrol
+1 day off
+Every week
+Your day here
+You work
+Opens 7 AM
+Closes 10 PM
+The team
+6 to 10 people work here
++ You
+Prakash, owner
+Prakash Rao, owner
+Speaks Kannada, Hindi
+What Laboura checked
+A real business, with a photo
+The address on the map
+The owner's number
+Jobs here
+The name and full address open when your interview is fixed.
+Apply for Delivery Boy
+See my interview
+# payment
+Start applying
+You are applying for
+Pay one time
+Apply to as many jobs as you want until you are selected
+Nothing more to pay when you get the job
+Terms in short
+Money back
+No suitable job offer in 30 days? You get ₹499 back. The 30 days start when your payment and ID are both checked.
+Suitable offer
+A fixed interview for your work, within 10 km, day shift, paying at least ₹15,000 a month.
+No money back if
+You say no to a suitable offer or do not reply in time, miss an interview, find a job yourself, stop looking, take back your job permissions, or join a business we showed you without telling us.
+Fake documents
+A fake or changed ID means a ban and no money back.
+3 hits rule
+Not answering us for a day, saying no to a suitable offer, not replying in time, or missing an interview is a hit. 3 hits switch off your profile, with no money back.
+The business decides
+Laboura does not promise a job. The business chooses who to hire.
+Read full terms
+I have read and agree to the terms
+Pay ₹499 with UPI app
+Show QR code instead
+Scan to pay
+Paid to
+Sample
+Time left 9:45
+Save QR
+Pay exactly ₹499, only once.
+I have paid
+Pay with UPI app
+Payment
+Checking your payment
+You can close the app, we will tell you.
+Do not pay again.
+UPI number, 12 digits
+You find it in your UPI app, in the payment details.
+Send number
+See the confirmed page
+Continue to ID check
+Payment received
+Well done, Sanketh. One more step.
+Paid
+Date
+UPI number
+Next: check your ID
+It takes 2 minutes
+Check my ID
+See receipt
+# id
+Take a selfie
+Step 1 of 2
+Is your face clear inside the frame?
+Good light
+No cap
+No sunglasses
+Why we ask:
+to check that the ID is yours. It keeps fake people out.
+Use this photo
+Take again
+Check your ID
+Step 2 of 2
+Scan the QR code on your Aadhaar card
+Hold the card flat and still
+We keep only the last 4 digits of your Aadhaar.
+Scan Aadhaar QR
+Use another ID
+ID result
+Your ID is checked
+Your 30 days start today and run to 30 Jan 2027.
+Verified
+Used another ID?
+Our team is checking. Your application goes after that.
+# after
+Application sent
+What happens next
+The business sees you
+We tell you in the app
+If they say yes
+You pick an interview time
+Go to the interview
+You see the name and address then
+Jobs like this
+See more jobs
+My Applications
+30 days left
+No suitable offer by 30 Jan 2027? You can get ₹499 back.
+Sent
+Interview
+Results
+No results yet
+You see it here after your interview.
+Business said yes
+Next: pick your interview time.
+Pick a time
+See interview
+Next: wait for the business to see you.
+Application
+The business said yes.
+Pick your interview time.
+Applied
+Business saw you
+Result
+After the interview
+Take back application
+We ask you again before we take it back.
+You did not apply. They picked you.
+A business wants you
+Why it suits you
+Delivery work
+Within 10 km
+₹15,000 or more
+Nothing to pay.
+Your ₹499 covers this too.
+24 hours to answer.
+It suits you, so saying no or not replying is a hit.
+Yes, pick a time
+No, thanks
+# interview
+The business wants to meet you
+Reply by Fri, 1 Jan, 12:05 PM.
+If you do not reply, or say no
+No reply in time, or no to a suitable offer:
+You get 1 hit
+no ₹499 money back
+. 3 hits switch off your profile.
+Saying no to pay below what your payment page shows is not a hit.
+None suits me, ask for new times
+Confirm time
+Say no
+Your interview
+Delivery Boy interview
+Grocery shop
+Ask for
+What to bring
+Your ID
+Two-wheeler licence
+Your phone
+Show this card when you reach
+Directions
+Change time
+I have a problem
+Interview is over
+How did it go?
+Tap one. It helps us help you.
+Selected
+They want me to join
+Not selected
+They did not take me
+It did not happen
+It was closed, or I could not go
+You got the job!
+Well done, Sanketh. A fresh start.
+First day
+Where to go
+Nothing more to pay.
+Your salary is all yours.
+Share the news
+Refer a friend, earn ₹150
+Paid when your friend joins a job
+Problem at work
+# profile
+My Profile
+Days left
+How a business sees me
+Look at my page with their eyes
+1 needs your answer
+My Documents
+ID checked
+Payments
+₹499 paid
+Notifications
+2 new
+Language, alerts, number
+Message us any time
+About Laboura
+When your friend joins a job
+App
+Alerts
+Jobs, interviews, offers
+Fingerprint lock
+Open the app with your finger
+Account
+Switch profile
+Now: Job seeker
+Delete account
+Edit my profile
+This works in the real app
+This page is only in English for now
+# small
+Jayanagar
+JP Nagar
+BTM Layout
+Koramangala
+Indiranagar
+Banashankari
+Bengaluru
+Kannada
+Hindi
+English
+Telugu
+Tamil
+Malayalam
+Mon
+Tue
+Wed
+Thu
+Fri
+Sat
+Sun
+Saturday
+Sunday
+Dec
+Jan
+January
+Use my details to run my account
+See what we take
+Who are you
+What we take, and why
+We ask now
+We ask when your profile is ready
+We ask before you pay
+We ask before your first call
+Off. Switch on in Settings
+Your name, role and mobile number. Business name, kind, address, map pin and photo.
+To post vacancies, fix interviews, make bills and send updates by call, SMS and WhatsApp.
+What job seekers see
+When you post a vacancy
+Kind of business, area, pay and work. After the interview is booked: name, photo, address and who to ask for.
+Recordings of your calls with Laboura and job seekers.
+So they can call me for interview. Never my number.
+Before you pay
+Please reply to us
+No reply for a day is a hit. 3 hits switch off your profile. Saying no is not a hit.
+Laboura does not promise a job.
+Read the full consent form
+Consent form
+Back to agree
+Check my selfie and ID
+So businesses know I am real. Only the last 4 digits are kept.
+I have read and agree
+To the terms and the money back rules
+Go to payment
+Tick both to go on
+Record this call?
+It helps us if there is a problem later. We ask only once. Change it in Settings.
+Yes, record and call
+No, only call
+Tick the box first
+Draft wording, to be checked by a lawyer
+1. What you pay
+It is free to join and look. You pay ₹499 one time, at your first Apply. GST is included.
+Then apply to as many jobs as you want until you are selected. There is nothing more to pay when you get the job.
+2. Money back
+You get ₹499 back if no suitable offer comes in 30 days.
+The 30 days start when your payment and ID are both checked.
+3. Suitable offer
+A suitable offer is a fixed interview for your work, in your distance and shift, with at least the pay shown on the payment page.
+4. No money back if you
+• say no to every suitable interview
+• do not reply in time
+• miss an interview
+• find a job yourself
+• stop looking
+• take back your job permissions
+• join a business we showed you without telling us
+5. Fake ID
+6. The 3 hits rule
+These are hits:
+• not replying to us for a day
+• missing an interview without telling us
+These are not hits:
+• saying no
+• choosing a better job
+• changing the time before you go
+• not being selected
+3 hits switch off your profile, with no money back. If a hit is wrong, you can question it.
+7. Check my ID
+Full data notice
+Full service terms
+# rules
+{n} jobs
+1 job
+{n} jobs, nearest first
+{n} jobs, highest pay first
+{n} jobs, newest first
+{n} jobs open near you today
+{n} jobs in {a}
+Jobs in {a}
+Show {n} jobs
+Show {n} more jobs
+{w} jobs
+Tell me about new {w} jobs
+{a}, {n} km away
+{a}. {n} km from you
+{n} km from you
+1 year
+{n} years
+New
+{n} people needed
+1 person needed
+About ₹{n} a day
+All 35 jobs pay this
+{n} of 35 jobs pay this
+Usual for Delivery: {x}
+{s}, {t}, {x} or more
+Any shift
+{w} work, {y}
+{w} work, {a}
+(18 or older)
+More work
+Your name
+Pay
+Change photo
+Tap your work above first.
+Add a photo
+No interview yet
+It shows here when they say yes.
+days money back
+days left
+No suitable offer? ₹499 comes back.
+Starts after you pay ₹499 and your ID is checked. No suitable offer? ₹499 comes back.
+ID check
+Not yet
+My card
+30 Jan 2027
+Not verified yet
+Since
+Jan 2027
+Pay ₹499 and check your ID to get the golden Verified tag.
+Tilak Nagar
+Byrasandra
+Madiwala
+Adugodi
+Basavanagudi
+Padmanabhanagar
+Kumaraswamy Layout
+HSR Layout
+Bommanahalli
+Arekere
+Shanthi Nagar
+MG Road
+Majestic
+Domlur
+Vijayanagar
+Bellandur
+Malleshwaram
+Rajajinagar
+Electronic City
+Marathahalli
+Hebbal
+Kengeri
+Yeshwanthpur
+Peenya
+KR Puram
+Whitefield
+Yelahanka
+{n} areas in {k} km
+Areas you can reach
+Type an area near you, or use my location.
+Welcome back
+You told us this on the call
+Change my details
+Only 2 steps left
+Yes, this is me
+This is not me
+Not you?
+Sometimes a number gets a new owner. You can start new. We hide the old details.
+Start new
+Go back
+Which one now?
+You have 2 profiles on this number
+Job seeker
+You can switch any time in your profile.
+Add another
+GST included
+Included
+Laboura Staff
+Pay ₹499 to apply
+Pay once
+Your application goes
+When is money not given back?
+Send
+We are checking your payment
+We tell you here and on WhatsApp.
+Your receipt is on WhatsApp too.
+See my payment
+This takes a few seconds.
+Your bank is taking a little longer. You can close the app.
+This page moves by itself after you pay.
+You applied
+One step left: selfie and ID. Then your application goes to the business.
+Last step: selfie and ID
+2 minutes. Then your application goes to the business.
+The business gave these times. You pick one.
+Just now
+Monday, 4 Jan
+Business accepts you
+Business accepted you
+Business accepted
+Waiting for their answer
+Interview booked
+Pick your time
+Accepted
+Waiting for the business to accept
+Thu, 31 Dec
+No experience needed
+1 year or more
+100% match
+75% match
+Petrol given
+Food and stay
+When can you come?
+None of these?
+Tell us when you are free
+Answer by Fri, 1 Jan, 12:05 PM
+No, not interested
+Why no?
+I found better pay
+It is too far
+I applied by mistake
+Something else
+Saying no is not a hit.
+Your other applications stay.
+You have another interview then
+My free time
+When are you free?
+Tap all that suit you.
+Morning
+Afternoon
+Evening
+Asking for another time is not a hit.
+Send to the business
+Sent to the business
+You sent your free time
+Business picks one time
+Within 24 hours
+Still no match?
+We call you both and fix a time.
+Compare
+3 businesses accepted you
+Compare the pay and choose
+Meet one or all. Take the job you like best.
+When you get a job, we close the others for you.
+Bike Delivery
+Mon, 4 Jan, 4:00 PM
+Mon, 4 Jan
+Tue, 5 Jan
+Wed, 6 Jan
+Thu, 7 Jan
+Tuesday, 5 Jan
+Monday, 4 January 2027
+Tuesday, 5 January 2027
+You say no to every suitable interview, do not reply in time, miss an interview, find a job yourself, stop looking, take back your job permissions, or join a business we showed you without telling us.
+Not replying for a day, or missing an interview without telling us, is a hit. Saying no is not a hit. 3 hits switch off your profile, with no money back.
+You can say no. That is not a hit.
+Open in Google Maps
+Photo from the business
+From your area
+Work time
+6 to 10 people
+Work here
+Laboura checked this business
+Real place
+Address
+Owner's number
+Never pay anyone at the interview.
+Calling…
+Your number is hidden
+The call goes through Laboura.
+End call
+Call
+Call the business
+Read, then tick what you allow
+Needed
+When you apply
+We use
+Why
+They see
+Never shown
+Name, birth date, gender, mobile number, work, experience, languages, area, pay and work time. Your photo, if you add one.
+To match jobs, fix interviews and send you updates by call, SMS and WhatsApp.
+First name, age, work, experience, languages and distance, and your photo blurred. After they pay: full name and clear photo.
+Your mobile number and your ID.
+Your selfie, and the name, birth date and last 4 digits from your ID.
+To show businesses that you are a real person. We never keep your full Aadhaar number.
+Recordings of your calls with Laboura and businesses.
+To solve a problem or a complaint.
+Your mobile number.
+To tell you about new things.
+Your rights
+Change your mind any time
+Settings, then My permissions. Stopping is as easy as saying yes.
+See, correct or delete your details
+We delete them when they are no longer needed. The law may make us keep some records.
+Only what is needed goes out
+Payment, call, SMS and WhatsApp companies get only what they need to help us.
+Question or complaint?
+Write to hello@laboura.com. Not solved? You can complain to the Data Protection Board of India.
+Tick the 2 needed ones
+Tick 1 more to go on

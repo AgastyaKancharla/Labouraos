@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money back account</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="hero blue"><img class="skyline" src="assets/skyline-night.svg" alt=""><div class="hero-row"><a class="ib on-blue" href="J50-Payments.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Money back account</h1><span style="width:44px"></span></div></header>
+<div class="body lift" style="gap:16px;margin-top:-70px">
+<div class="card" style="background:linear-gradient(135deg,#0B4FD8,#2F74F5);border:0;color:#fff;border-radius:24px;padding:20px;gap:22px;box-shadow:0 22px 40px -22px rgba(7,27,77,.8);min-height:158px;justify-content:space-between"><div class="between"><span style="font-weight:700;font-size:15px">{{ kind }}</span><span aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500L12 4l8 5.500zM6 10v7M10 10v7M14 10v7M18 10v7M4 20h16"/></svg></span></div><div><b style="font-size:21px;font-weight:800;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ big }}</b><span style="font-size:14.5px;color:#E3ECFF">{{ name }}</span></div></div>
+<div class="seg" role="group" aria-label="Kind of account" style="grid-template-columns:repeat(2,minmax(0,1fr));background:#EEF3FC;box-shadow:none"><button class="{{ upiCls }}" aria-pressed="{{ upi }}" onClick="{{ setUpi }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 8-5 8M12 4l5 8-5 8"/></svg>UPI ID</button><button class="{{ bankCls }}" aria-pressed="{{ bank }}" onClick="{{ setBank }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500L12 4l8 5.500zM6 10v7M10 10v7M14 10v7M18 10v7M4 20h16"/></svg>Bank account</button></div>
+<sc-if value="{{ upi }}" hint-placeholder-val="{{ true }}"><div class="field"><label for="upi">Your UPI ID</label><input class="inp" id="upi" placeholder="yourname@bank" value="{{ id }}" onInput="{{ onId }}" onChange="{{ onId }}"></div></sc-if>
+<sc-if value="{{ bank }}" hint-placeholder-val="{{ false }}"><div class="field"><label for="acc">Account number</label><input class="inp" id="acc" inputmode="numeric" placeholder="Number on your passbook"></div><div class="field"><label for="ifsc">IFSC code</label><input class="inp" id="ifsc" placeholder="11 letters and numbers"></div></sc-if>
+<div class="field"><label for="nm">Name on the account</label><input class="inp" id="nm" value="{{ name }}" onInput="{{ onName }}" onChange="{{ onName }}"></div>
+<div class="card tint" style="gap:12px;padding:14px"><div class="line" style="align-items:flex-start"><span style="color:var(--royal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.7-4 3.700-6 7.500-6s6.800 2 7.500 6"/></svg></span><span class="grow" style="font-size:14.5px">Use your own account, so the money reaches only you.</span></div><div class="line" style="align-items:flex-start"><span style="color:var(--royal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5.500l3.500 2"/></svg></span><span class="grow" style="font-size:14.5px">A new account works after 48 hours.</span></div></div>
+</div>
+<div class="foot"><a class="btn" href="J50-Payments.dc.html">Save with a code</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { upi: true, id: '', name: 'Sanketh Prasad' };
+renderVals() {
+const s = this.state;
+return { upi: s.upi, bank: !s.upi, upiCls: s.upi ? 'on' : '', bankCls: s.upi ? '' : 'on', setUpi: () => this.setState({ upi: true }), setBank: () => this.setState({ upi: false }), id: s.id, onId: (e) => this.setState({ id: e.target.value }), name: s.name, onName: (e) => this.setState({ name: e.target.value }), kind: s.upi ? 'UPI ID' : 'Bank account', big: s.upi ? s.id || 'yourname@bank' : 'Your bank account' };
+}
+}
+</script>
+</body>
+</html>

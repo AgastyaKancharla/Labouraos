@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>People who can log in</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="top"><a class="ib" href="B34-Profile.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>People who can log in</h2><span style="width:44px"></span></header>
+<div class="body">
+<p class="sub">They can post vacancies and fix interviews for Fresh Basket Store.</p>
+<div class="card" style="gap:4px;padding:8px 16px"><div class="li"><span class="av">PR</span><span class="grow"><b>Prakash Rao</b><span class="small">+91 90••• ••114</span></span><span class="tag">Owner</span></div><div class="li"><span class="av">DM</span><span class="grow"><b>Divya M</b><span class="small">Manager, +91 88••• ••720</span></span><button class="text-btn red" style="font-size:15px" aria-label="Remove Divya M">Remove</button></div></div>
+<div class="card" style="gap:14px"><h2>Add a person</h2><div class="field"><label for="b39n">Name</label><input class="inp" id="b39n" placeholder="Full name"></div><div class="field"><label for="b39m">Mobile number</label><input class="inp" id="b39m" inputmode="numeric" placeholder="10 digits"></div><button class="btn navy">Send invite on WhatsApp</button></div>
+<div class="note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9.500H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg><span>Only the owner can agree to terms, pay, and remove people.</span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

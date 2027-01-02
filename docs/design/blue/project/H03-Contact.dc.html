@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Contact Us</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="top"><a class="ib" href="H01-Help.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>Contact Us</h2><span style="width:44px"></span></header>
+<div class="body" style="gap:18px">
+<div class="grid2">
+<a class="card deep center" href="H04-Chat.dc.html" style="gap:6px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11.500H11L6.500 20v-3.500H4zM8 9.500h8M8 12.500h5"/></svg><h3>Message us</h3><p class="small">Chat in the app</p></a>
+<a class="card tint center" href="mailto:hello@laboura.com" style="gap:6px"><span style="color:var(--royal)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 6h17v12.500h-17zM4 6.500l8 6.500 8-6.500"/></svg></span><h3>Email</h3><p class="small">hello@laboura.com</p></a>
+</div>
+<div class="stack s4"><h2>Ask us to call you back</h2><p class="small">You can do this without logging in.</p></div>
+<div class="field"><label for="m">Your mobile number</label><input class="inp" id="m" inputmode="numeric" placeholder="10-digit number"></div>
+<div class="field"><span>What is it about?</span><div class="chips"><button class="chip on" aria-pressed="true">Job</button><button class="chip" aria-pressed="false">Payment</button><button class="chip" aria-pressed="false">Interview</button><button class="chip" aria-pressed="false">Staff</button><button class="chip" aria-pressed="false">Other</button></div></div>
+<div class="field"><span>Good time to call</span><div class="grid3"><button class="chip" aria-pressed="false" style="justify-content:center;padding:0">Morning</button><button class="chip on" aria-pressed="true" style="justify-content:center;padding:0">Afternoon</button><button class="chip" aria-pressed="false" style="justify-content:center;padding:0">Evening</button></div></div>
+</div>
+<div class="foot"><button class="btn" style="text-align:center">Send</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

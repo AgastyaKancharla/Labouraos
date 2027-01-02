@@ -1,0 +1,26 @@
+<!--{"title":"Home","h":1130}-->
+<div class="safe"></div>
+<header class="line between" style="padding:0 12px 4px"><a class="ib" href="[[to:J11-Menu]]" aria-label="Menu">[[i:menu:25]]</a><div class="line" style="gap:4px"><a class="ib" href="[[to:J48-Notifications]]" aria-label="Notifications, new">[[i:bell:24]]<span class="dot"></span></a><a href="[[to:J45-Profile]]" aria-label="My profile" class="av" style="width:44px;height:44px;font-size:16px">SP</a></div></header>
+<div class="body" style="padding-top:4px;gap:18px">
+<div class="stack s4"><h1>Hello, Sanketh</h1><p class="sub">Find your next job with Laboura</p></div>
+<a class="search" href="[[to:J13-Search]]">[[i:search:21]]Search jobs by location</a>
+<section class="banner"><img src="[[img:electrician]]" alt="Electrician in a blue helmet at work"><h2 style="font-size:23px;line-height:1.18;width:180px">Dream Bigger<br>Grow with Laboura</h2><a class="btn white sm" href="[[to:J14-Jobs]]">Find Jobs</a></section>
+<nav class="grid4" aria-label="Kinds of work">
+<a href="[[to:J12-AllWork]]"><span class="ic">[[i:grid:25]]</span>All Jobs</a>
+<a href="[[to:J14-Driver]]"><span class="ic">[[i:driver:26]]</span>Driver</a>
+<a href="[[to:J14-Housekeeping]]"><span class="ic">[[i:cleaning:26]]</span>Housekeeping</a>
+<a href="[[to:J14-Security]]"><span class="ic">[[i:shield:26]]</span>Security</a>
+<a href="[[to:J14-Cook]]"><span class="ic">[[i:cook:26]]</span>Cook</a>
+<a href="[[to:J14-Helper]]"><span class="ic">[[i:helper:26]]</span>Helper</a>
+<a href="[[to:J14-Delivery]]"><span class="ic">[[i:delivery:26]]</span>Delivery</a>
+<a href="[[to:J14-Sales]]"><span class="ic">[[i:sales:26]]</span>Sales</a>
+</nav>
+<div class="card tint" style="flex-direction:row;align-items:center;gap:12px;padding:14px 16px"><span class="ic" style="background:#fff;color:var(--royal)">[[i:bag:22]]</span><h3 style="font-weight:800">35 jobs open today.<br>One can be yours.</h3></div>
+<div class="between"><h2>Nearby Jobs</h2><a class="text-btn" href="[[to:J14-Jobs]]">See all</a></div>
+<div class="stack" style="margin-top:-8px">
+<article class="job"><img src="[[img:delivery-rider]]" alt="Delivery rider on a scooter"><div><h3><a href="[[to:J17-JobDetails]]" style="display:block;padding:2px 0">Delivery Boy</a></h3><span class="place">[[i:pin:16]]Jayanagar, 2 km away</span><span class="pay">₹15,000 – ₹20,000 <small>/ month</small></span><div class="between" style="margin-top:auto"><span class="tag good">New today</span><a class="btn sm" href="[[to:J20-Pay499]]">Apply</a></div></div></article>
+<article class="job"><img src="[[img:hotel-cook]]" alt="Cook in a white coat"><div><h3><button onClick="{{ openCook }}">Hotel Cook</button></h3><span class="place">[[i:pin:16]]JP Nagar, 4 km away</span><span class="pay">₹16,000 – ₹18,000 <small>/ month</small></span><div class="between" style="margin-top:auto"><span class="tag">Food given</span><button class="btn sm" onClick="{{ applyCook }}">Apply</button></div></div></article>
+</div>
+</div>
+[[tabs:js|home]]
+<sc-if value="{{ cook }}" hint-placeholder-val="{{ false }}"><div class="host"><dc-import name="J14-Jobs" job="Hotel Cook" step="{{ step }}" on-exit="{{ close }}" hint-size="390px,844px"></dc-import></div></sc-if>

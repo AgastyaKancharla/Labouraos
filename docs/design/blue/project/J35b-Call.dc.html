@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calling the business, number hidden</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<sc-if value="{{ ask }}" hint-placeholder-val="{{ true }}"><div class="call26 blue"><div class="who26"><span class="ring26"><b>{{ ini }}</b></span><h1>{{ name }}</h1><p>{{ sub }}</p></div><div class="rec44"><h2>Record this call?</h2><p>It helps us if there is a problem later. We ask only once. Change it in Settings.</p><button class="btn white30" onClick="{{ go }}">Yes, record and call</button><button class="btn line44" onClick="{{ go }}">No, only call</button></div></div></sc-if><sc-if value="{{ on }}" hint-placeholder-val="{{ false }}"><div class="call26 blue"><div class="who26"><span class="ring26"><b>{{ ini }}</b></span><h1>{{ name }}</h1><p>{{ sub }}</p><strong>Calling…</strong></div>
+<div class="hide26"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9.500H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg><span><b>Your number is hidden</b><small>The call goes through <span class="lb">Laboura</span>.</small></span></div>
+<sc-if value="{{ js }}" hint-placeholder-val="{{ true }}"><a class="end26" href="J35-Interview.dc.html" aria-label="End call"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.500h3l1.500 4.500-2 1.500c1 2.500 3 4.500 5.500 5.500l1.500-2 4.500 1.500v3c0 1.500-1 2.500-2.500 2.500C10.500 20 4 13.500 3.500 6 3.500 4.500 4.500 3.500 6 3.500z"/></svg></a></sc-if><sc-if value="{{ biz }}" hint-placeholder-val="{{ false }}"><a class="end26" href="B25-Interview.dc.html" aria-label="End call"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.500h3l1.500 4.500-2 1.500c1 2.500 3 4.500 5.500 5.500l1.500-2 4.500 1.500v3c0 1.500-1 2.500-2.500 2.500C10.500 20 4 13.500 3.500 6 3.500 4.500 4.500 3.500 6 3.500z"/></svg></a></sc-if><span class="endw26">End call</span></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+// Both phones ring from a Laboura number. Nobody sees the other number
+let ASKED = false; // about recording, one time only
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { on: ASKED || p.view === 'on' }; }
+  renderVals() { const biz = this.props.side === 'biz'; return { ask: !this.state.on, on: this.state.on, go: () => { ASKED = true; this.setState({ on: true }); }, biz, js: !biz, ini: biz ? 'SP' : 'PR', name: biz ? 'Sanketh Prasad' : 'Prakash Rao', sub: biz ? 'Delivery Boy' : 'Fresh Basket Store' }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<!--{"title":"Pay and time, 4 of 4"}-->
+[[wiz:4|Pay and time|What job suits you?||J04-Area||]]
+<div class="body panel fit9">
+<div class="pay9"><small>Least pay you want, each month</small><div class="between"><button data-lit="rupee" onClick="{{ less }}" aria-label="Less pay" class="ib">[[i:minus:24]]</button><b>{{ pay }}</b><button data-lit="rupee" onClick="{{ more }}" aria-label="More pay" class="ib">[[i:plus:24]]</button></div>
+<input class="rng lt" type="range" min="12" max="26" step="0.5" value="{{ v }}" onInput="{{ slide }}" onChange="{{ slide }}" aria-label="Least pay you want, in thousand rupees"><p>[[i:bag:18]]<span>{{ jobsLine }}</span></p></div>
+<div class="field"><span>Your shift</span><div class="seg s9" role="group" aria-label="Shift"><button class="{{ dayCls }}" aria-pressed="{{ isDay }}" data-lit="sun" onClick="{{ setDay }}">[[i:sun:20]]Day</button><button class="{{ nightCls }}" aria-pressed="{{ isNight }}" data-lit="moon" onClick="{{ setNight }}">[[i:moon:20]]Night</button><button class="{{ anyCls }}" aria-pressed="{{ isAny }}" data-lit="both" onClick="{{ setAny }}">Any</button></div></div>
+<div class="field"><span>Hours in a day</span><div class="grid2" style="gap:8px"><sc-for list="{{ times }}" as="t" hint-placeholder-count="2"><button class="{{ t.cls }} two9" aria-pressed="{{ t.on }}" onClick="{{ t.tap }}"><b>{{ t.name }}</b><small>{{ t.sub }}</small></button></sc-for></div></div>
+<div class="field"><span>When can you start?</span><div class="grid3" style="gap:8px"><sc-for list="{{ starts }}" as="t" hint-placeholder-count="3"><button class="{{ t.cls }} two9" aria-pressed="{{ t.on }}" onClick="{{ t.tap }}"><b>{{ t.name }}</b><small>{{ t.sub }}</small></button></sc-for></div></div>
+</div>
+<div class="foot clear"><sc-if value="{{ link }}" hint-placeholder-val="{{ true }}"><a class="btn" href="[[to:J07-ProfileReady]]">Continue</a></sc-if><sc-if value="{{ fn }}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{ save }}">Save</button></sc-if></div>

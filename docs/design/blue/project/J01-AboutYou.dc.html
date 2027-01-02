@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>About you, 1 of 4</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<div class="morn" aria-hidden="true"></div><header class="deep8 blue wiz8 lit9"><div class="lights8" aria-hidden="true"><canvas class="dots8" data-shape="me"></canvas></div><div class="wiz-bar"><a class="ib" href="S08-WhoAreYou.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><b>About you</b><span class="of5" aria-hidden="true">1 / 4</span></div><div class="row9"><div class="wiz-t"><h1>Tell us about you</h1><p class="sub">Write it the same as on your ID</p></div><span class="spot9" aria-hidden="true"><img src="assets/dots/me.webp" alt=""></span></div><div class="line9" role="img" aria-label="Step 1 of 4" style="--p:25%"><i></i></div></header>
+<div class="body panel fit9 few9">
+<label class="photo9"><span style="{{ face }}"><sc-if value="{{ noPhoto }}" hint-placeholder-val="{{ true }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.500h3.500L9 5h6l1.500 2.500H20V19H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></svg></sc-if></span><span class="grow"><b>{{ photoText }}</b><small>Only if you want</small></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input type="file" accept="image/*" aria-label="Add your photo" onChange="{{ onPhoto }}" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+<div class="field"><label for="nm">Full name, as on your ID</label><div class="inp"><span style="color:var(--royal)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12.500H3zM8.500 12.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.500 16c.4-1.500 1.500-2 3-2s2.600.5 3 2M14.500 10h4M14.500 14h4"/></svg></span><input id="nm" value="{{ name }}" onInput="{{ onName }}" onChange="{{ onName }}" maxlength="40" style="border:0;font:inherit;font-weight:700;color:inherit;width:100%;min-width:0;background:transparent"></div></div>
+<div class="field"><label for="dob">Date of birth <small>(18 or older)</small></label><div class="inp"><span style="color:var(--royal)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500V7M15.500 3.500V7"/></svg></span><input id="dob" value="14 / 08 / 2002" inputmode="numeric" style="border:0;font:inherit;font-weight:700;color:inherit;width:100%;min-width:0;background:transparent"></div></div>
+<div class="field"><span>Gender</span><div class="grid3" style="gap:8px"><button data-lit="me" class="chip on sq9" aria-pressed="true">Male</button><button data-lit="her" class="chip sq9" aria-pressed="false">Female</button><button data-lit="me" class="chip sq9" aria-pressed="false">Other</button></div></div>
+</div>
+<div class="foot clear"><a class="btn" href="J03-Work.dc.html">Continue</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+// The card on top shows the name while it is typed, and the photo once it is picked
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { name: 'Sanketh Prasad', photo: '' }; }
+  async pick(f) {
+    if (!f) return;
+    try { const i = await createImageBitmap(f), n = Math.min(i.width, i.height), c = document.createElement('canvas'); c.width = c.height = 560; c.getContext('2d').drawImage(i, (i.width - n) / 2, (i.height - n) / 3, n, n, 0, 0, 560, 560); this.setState({ photo: c.toDataURL('image/jpeg', .85) }); } catch (e) { /* not a picture */ }
+  }
+  renderVals() {
+    const s = this.state, n = s.name.trim();
+    return { name: s.name, shown: n || 'Your name', onName: (e) => this.setState({ name: e.target.value }), onPhoto: (e) => this.pick(e.target.files && e.target.files[0]), photo: s.photo, noPhoto: !s.photo, photoText: s.photo ? 'Change photo' : 'Add a photo',
+      face: s.photo ? { background: 'url(' + s.photo + ') center/cover' } : {} };
+  }
+}
+</script>
+</body>
+</html>

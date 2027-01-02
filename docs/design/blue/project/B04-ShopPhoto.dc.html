@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photo of the place, 4 of 4</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<div class="morn" aria-hidden="true"></div><header class="deep8 blue wiz8 lit9"><div class="lights8" aria-hidden="true"><canvas class="dots8" data-shape="cam"></canvas></div><div class="wiz-bar"><a class="ib" href="B03-Location.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><b>Photo</b><span class="of5" aria-hidden="true">4 / 4</span></div><div class="row9"><div class="wiz-t"><h1>Show your place</h1><p class="sub">Stand outside. Show the door and the name board</p></div><span class="spot9" aria-hidden="true"><img src="assets/dots/cam.webp" alt=""></span></div><div class="line9" role="img" aria-label="Step 4 of 4" style="--p:100%"><i></i></div></header>
+<div class="body panel fit9">
+<label class="lens8" data-lit="cam" style="{{ view }}"><sc-if value="{{ empty }}" hint-placeholder-val="{{ true }}"><i></i><i></i><i></i><i></i><img src="assets/glass/shop-w.svg" alt=""></sc-if><span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.500h3.500L9 5h6l1.500 2.500H20V19H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></svg>{{ take }}</span><input type="file" accept="image/*" aria-label="Photo of your place" onChange="{{ onPhoto }}" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+<div class="line" style="align-items:center;gap:14px"><span class="ic good"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6zM8.500 12l2.500 2.500 4.500-5"/></svg></span><div class="grow"><h3>This goes on your card</h3><p class="small">Job seekers see it too. People trust a real place.</p></div></div>
+<div class="line" style="align-items:center;gap:14px"><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/></svg></span><div class="grow"><h3>Take it in daylight</h3><p class="small">The name board should be easy to read.</p></div></div>
+</div><div class="foot clear"><sc-if value="{{ empty }}" hint-placeholder-val="{{ true }}"><label class="btn"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.500h3.500L9 5h6l1.500 2.500H20V19H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></svg>Take photo<input type="file" accept="image/*" aria-label="Take photo" onChange="{{ onPhoto }}" style="position:absolute;width:1px;height:1px;opacity:0"></label><a class="text-btn" href="B06-Ready.dc.html">Do it later</a></sc-if><sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><a class="btn" href="B06-Ready.dc.html">Continue</a></sc-if></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+// One photo of the place. It becomes the picture on the business card
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { photo: '' }; }
+  async pick(f) {
+    if (!f) return;
+    try { const i = await createImageBitmap(f), k = Math.min(1, 1100 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); this.setState({ photo: c.toDataURL('image/jpeg', .84) }); } catch (e) { /* not a picture */ }
+  }
+  renderVals() {
+    const p = this.state.photo;
+    return { photo: p, empty: !p, done: !!p, take: p ? 'Take again' : 'Take photo', view: p ? { background: 'url(' + p + ') center/cover' } : {}, onPhoto: (e) => this.pick(e.target.files && e.target.files[0]) };
+  }
+}
+</script>
+</body>
+</html>

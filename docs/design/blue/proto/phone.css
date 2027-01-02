@@ -1,0 +1,228 @@
+/* The phone around the screens. The look of the screens is in assets/laboura.css */
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#071B4D}
+body{font:500 16px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;color:#0B1B3F}
+button,input{font:inherit;color:inherit}
+#room{height:100%}
+#phone{position:fixed;left:0;top:0;width:390px;transform-origin:0 0;background:#fff;overflow:hidden}
+#stage{position:absolute;inset:0;transform:translateZ(0);overflow:hidden}
+#stage .scr{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;background:#fff}
+#stage .scr.in{animation:come .22s ease-out}
+@keyframes come{from{opacity:0;transform:translateX(26px)}}
+#stage .app{width:100%!important;height:auto!important;min-height:100%;overflow:clip}
+#stage .wrapfit{width:100%!important;height:auto!important;min-height:100%;display:flex;flex-direction:column;overflow:visible}
+#stage .wrapfit>.app{flex:1 0 auto}
+#stage .app>*{flex-shrink:0}
+#stage .body{flex:1 0 auto;overflow:visible}
+#stage .top{position:sticky;top:0;z-index:4}
+#stage .foot,#stage .tabs{position:sticky;bottom:0;z-index:4}
+#stage .foot.flow{position:static}
+#stage .foot:has(~.tabs){bottom:84px}
+#stage .scrim{position:fixed;inset:0;z-index:10}
+#stage .sheet{max-height:92%;overflow-y:auto}
+#stage .sheet>*{flex-shrink:0}
+#stage .host{position:fixed;inset:0;z-index:20;overflow-y:auto;animation:come .22s ease-out}
+#stage .host .app{position:relative;inset:auto}
+#stage a,#stage button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#pill{position:absolute;z-index:60;top:9px;left:50%;transform:translateX(-50%);height:28px;padding:0 12px;border:0;border-radius:14px;background:rgba(7,27,77,.72);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
+#pill::before{content:"";position:absolute;inset:-9px -10px}
+#toast{position:absolute;z-index:70;left:24px;right:24px;bottom:110px;padding:13px 16px;border-radius:14px;background:#071B4D;color:#fff;font-size:15px;font-weight:600;text-align:center;opacity:0;transform:translateY(12px);transition:.2s;pointer-events:none}
+#toast.on{opacity:1;transform:none}
+#guide{background:#fff}
+#guide>*{flex:none}
+#guide h1{margin:0;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.4px}
+#guide p{margin:0;color:#53617F}
+.gtop{display:flex;align-items:center;gap:14px}.gtop>div{flex:1}.gtop img{border-radius:13px}
+#shut{width:44px;height:44px;border:0;border-radius:14px;background:#E8F0FF;font-size:26px;line-height:1;cursor:pointer}
+.starts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.starts button{border:0;border-radius:18px;background:#E8F0FF;padding:14px;text-align:left;cursor:pointer}
+.starts button:first-child{background:#0B4FD8;color:#fff}.starts button:first-child span{color:#E3ECFF}
+.starts b{display:block;font-weight:800}.starts span{font-size:13.5px;color:#53617F}
+#find{width:100%;height:50px;border:1.5px solid #C9D6EE;border-radius:14px;padding:0 16px;font-size:16px;background:#fff}
+#all h2{font-size:14px;margin:16px 0 4px;color:#53617F;font-weight:700}
+#all button{display:flex;gap:12px;width:100%;min-height:44px;align-items:center;border:0;border-bottom:1px solid #E2E9F6;background:none;text-align:left;cursor:pointer;padding:0 4px;font-weight:600;font-size:15px}
+#all button span{width:42px;flex:none;color:#0B4FD8;font-weight:800}
+#all button.on{background:#E8F0FF;border-radius:10px}
+#guide .fine{font-size:13.5px}
+button:focus-visible,input:focus-visible{outline:3px solid #7FB0FF;outline-offset:2px}
+/* on a phone the guide is a sheet that opens from the top pill */
+body.small #guide{position:fixed;inset:0;z-index:90;padding:20px 18px 32px;overflow-y:auto;display:none;flex-direction:column;gap:16px}
+body.small.open #guide{display:flex}
+/* on a computer it stands beside the phone */
+body.wide{background:linear-gradient(150deg,#071B4D,#0A2F8A 60%,#0B4FD8)}
+body.wide #guide{position:fixed;top:0;bottom:0;left:0;width:380px;padding:28px 24px;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+body.wide #shut,body.wide #pill{display:none}
+body.wide #phone{border-radius:44px;box-shadow:0 0 0 10px #04102F,0 40px 80px -20px rgba(0,0,0,.6)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#stage .scr,#stage .host,#stage .sheet{scrollbar-width:none}
+#stage .scr::-webkit-scrollbar,#stage .host::-webkit-scrollbar,#stage .sheet::-webkit-scrollbar{display:none}
+/* Indian scripts are wider and taller than English */
+#stage:not([lang=en]) .app{font-family:"Plus Jakarta Sans","Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Telugu","Noto Sans Tamil","Noto Sans Malayalam",sans-serif}
+#stage:not([lang=en]) .app *{letter-spacing:0!important}
+#stage:not([lang=en]) .app h1,#stage:not([lang=en]) .app h2{line-height:1.35}
+#stage:not([lang=en]) .btn{height:auto;min-height:56px;padding-block:8px;line-height:1.35}
+#stage:not([lang=en]) .btn.sm{min-height:44px;padding:6px 12px}
+#stage:not([lang=en]) .tabs a{font-size:11.5px;line-height:1.25}
+#stage:not([lang=en]) .job .between{flex-wrap:wrap;gap:6px}
+#stage:not([lang=en]) .tag{height:auto;min-height:26px;white-space:normal;flex:0 1 auto;line-height:1.3;padding-block:3px}
+#stage:not([lang=en]) .grid4 a,#stage:not([lang=en]) .grid3 span,#stage:not([lang=en]) .grid3 b{overflow-wrap:anywhere;line-height:1.3}
+#stage:is([lang=ta],[lang=ml]) .grid4 a,#stage:is([lang=ta],[lang=ml]) .grid3 span,#stage:is([lang=ta],[lang=ml]) .grid3 b{font-size:11.5px!important}
+#stage:is([lang=ta],[lang=ml]) .tabs a{font-size:10.5px}
+#stage:is([lang=ta],[lang=ml]) .btn{font-size:15.5px}
+#stage:is([lang=ta],[lang=ml]) .btn.sm{font-size:13.5px;padding-inline:14px}
+#stage:is([lang=ta],[lang=ml]) .hero+.body .grid2 b{font-size:14px!important;overflow-wrap:anywhere}
+#stage:not([lang=en]) .card:not(.job):not(.appx) .btn.sm{flex:0 1 auto;max-width:46%}
+#stage:not([lang=en]) .app h1:not(.brand){font-size:25px!important}
+#stage:is([lang=ta],[lang=ml]) .app h1:not(.brand){font-size:22px!important}
+#stage:is([lang=ta],[lang=ml]) .app h2{font-size:18px!important}
+#stage:not([lang=en]) .body>.between:has(>.tag){flex-wrap:wrap;gap:6px}
+/* sign-up heads and the page that welcomes a new person */
+#stage:not([lang=en]) .app h1.yes{font-size:42px!important}
+#stage:is([lang=ta],[lang=ml]) .app h1.yes{font-size:34px!important}
+#stage:is([lang=ta],[lang=ml]) .way div{font-size:11px}
+#stage:is([lang=ta],[lang=ml]) .app h1.yes{font-size:30px!important}
+#stage:is([lang=ta],[lang=ml]) .panel .grid3 button>span:nth-last-child(2){font-size:10.5px!important}
+#stage:not([lang=en]) .pick3 b{font-size:18px;line-height:1.3}
+#stage:not([lang=en]) .pick3.big b{font-size:26px}
+#stage:is([lang=ta],[lang=ml]) .pick3 b{font-size:16px}
+#stage:is([lang=ta],[lang=ml]) .pick3.big b{font-size:22px;max-width:200px}
+/* Home */
+#stage:is([lang=ta],[lang=ml]) .mywork{font-size:13px}
+#stage:not([lang=en]) .works8 b{font-size:13px;overflow-wrap:anywhere}
+#stage:is([lang=ta],[lang=ml]) .pick3.big small{font-size:14px;max-width:165px}
+#bar{position:absolute;z-index:58;left:0;right:0;top:0;height:40px;padding:0 20px 0 24px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:700;color:#071B4D;pointer-events:none}
+#bar.light{color:#fff}
+#bar.solid{background:#04113A;color:#fff}
+#stage:is([lang=ta],[lang=ml]) .stats8 span,#stage:is([lang=ta],[lang=ml]) .stats8 .chip{font-size:11px}
+#stage:is([lang=ta],[lang=ml]) .cats8 .chip{font-size:11px}
+#stage:is([lang=ta],[lang=ml]) .facts8{font-size:12px}
+#stage:is([lang=ta],[lang=ml]) .up8 li{font-size:11.5px}
+#stage:is([lang=ta],[lang=ml]) .track8 li{font-size:10.5px}
+#stage:not([lang=en]) .job8 .btn{height:auto;min-height:50px}
+
+#stage:not([lang=en]) .wiz8 .wiz-t h1{font-size:24px!important}
+#stage:is([lang=ta],[lang=ml]) .wiz8 .wiz-t h1{font-size:21px!important}
+#stage .hello8~.foot{padding-top:14px;padding-bottom:14px;gap:4px}
+
+/* living dots: the picture is only for the design file; here the dots move */
+html:not(.flat9) #stage .spot9 img{visibility:hidden}
+#stage .scr.flows .panel,#stage .scr.flows .wiz-t,#stage .scr.flows .pick3{animation:rise8 .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise8{from{opacity:0;transform:translateY(22px)}}
+#stage:not([lang=en]) .side8 .wiz-t h1{font-size:23px!important}
+#stage:is([lang=ta],[lang=ml]) .side8 .wiz-t h1{font-size:19px!important}
+#stage:is([lang=ta],[lang=ml]) .side8 .wiz-t .sub{font-size:14px}
+
+/* the transformer: the old page lies over the new one while it folds */
+.plates8{position:absolute;inset:0;z-index:30;pointer-events:none;overflow:hidden}
+.plates8 i{position:absolute;display:block;background:#fff;border:.5px solid rgba(90,150,255,.28);backface-visibility:visible;will-change:transform}
+.plates8 canvas{position:absolute;left:0;top:0;width:390px}
+#stage .gone8{z-index:31;pointer-events:none;background:transparent!important;overflow:hidden!important}
+#stage .gone8 .app,#stage .gone8 .wrapfit,#stage .gone8 .body,#stage .gone8 .panel,#stage .gone8 .foot{background:transparent!important;box-shadow:none!important;border-color:transparent!important}
+#stage .gone8 .morn{display:none}
+#stage .top8 .wiz8,#stage .bar8 .tabs{visibility:hidden}
+#stage .come8:not(.lock8) .panel{background:transparent!important;box-shadow:none!important}
+#stage .come8:not(.lock8) .foot{background:transparent!important;border-color:transparent!important}
+.plates8.done8{opacity:0;transition:opacity .14s}
+#stage .come8 .a-up,#stage .come8 .a-pop{animation:none}
+#stage .come8 .wiz-t{animation:rise8 .5s .12s cubic-bezier(.2,.7,.2,1) both}
+#stage a,#stage button:not(.cd9){transition:transform .16s}
+#stage a:active,#stage button:not(.cd9):active{transform:scale(.97)}
+#stage:not([lang=en]) .cd9>b{font-size:23px;letter-spacing:0;line-height:1.25}
+#stage:is([lang=ta],[lang=ml]) .cd9>b{font-size:19px}
+#stage:not([lang=en]) .top9 h1{font-size:21px!important}
+#stage:not([lang=en]) .top9 .sub{font-size:14px}
+#stage .gone8 .wal8{background:transparent;container-type:normal}
+.veil9{position:absolute;inset:0;background:linear-gradient(180deg,#020817,#061A56 46%,#0A2F96)}
+#stage:is([lang=ta],[lang=ml]) .top9 h1{font-size:17.5px!important;white-space:nowrap}
+#stage:is([lang=ta],[lang=ml]) .top9 .sub{font-size:13px}
+#stage:is([lang=ta],[lang=ml]) .cd9>b{font-size:17px}
+#stage:is([lang=ta],[lang=ml]) .t9{font-size:13.5px}#stage:is([lang=ta],[lang=ml]) .t9 em{font-size:11.5px;padding:4px 9px}
+
+/* a whole sign-up page on one phone screen */
+#stage .scr:is(.t1,.t2,.t3) .fit9{gap:9px;padding:12px 13px 13px}
+#stage .scr:is(.t1,.t2,.t3) .few9{gap:14px}
+#stage .scr:is(.t1,.t2,.t3) .ask9{gap:0;padding:4px 13px}
+#stage .scr:is(.t1,.t2,.t3) .fit9 .field{gap:5px}
+#stage .scr:is(.t1,.t2,.t3) .fit9 .inp,#stage .scr:is(.t1,.t2,.t3) .sq9{height:48px}
+#stage .scr:is(.t1,.t2,.t3) .lit9~.foot{padding:10px 20px 12px}
+#stage .scr:is(.t1,.t2,.t3) .fit9 .grid3 .tile8{min-height:66px;padding:5px 3px;gap:3px}
+#stage .scr:is(.t1,.t2,.t3) .fit9 .grid3 .ic8{width:34px;height:34px;border-radius:12px}
+#stage .scr:is(.t1,.t2,.t3) .two9{padding:4px}
+#stage .scr:is(.t1,.t2,.t3) .pay9{padding:8px 12px 7px}
+#stage .scr:is(.t1,.t2,.t3) .years9{min-height:52px;padding-block:4px}
+#stage .scr:is(.t1,.t2,.t3) .mid8{padding-bottom:42px}
+#stage .scr:is(.t2,.t3) .lit9{padding:36px 0 40px}
+
+
+
+
+
+#stage .scr:is(.t2,.t3) .lit9 .wiz-bar{height:44px}
+#stage .scr:is(.t2,.t3) .fit9{gap:7px;padding-block:10px 11px}
+#stage .scr:is(.t2,.t3) .few9{gap:10px}
+#stage .scr:is(.t2,.t3) .ask9{padding-block:2px}#stage .scr:is(.t2,.t3) .ask9 .li{padding:6px 0}
+#stage .scr:is(.t2,.t3) .fit9 .inp,#stage .scr:is(.t2,.t3) .sq9{height:45px}
+#stage .scr:is(.t2,.t3) .fit9 .grid3 .tile8{min-height:59px}
+#stage .scr:is(.t2,.t3) .fit9 .grid3 .ic8{width:30px;height:30px;border-radius:11px}
+#stage .scr:is(.t2,.t3) .lang9 .chip{height:36px}#stage .scr:is(.t2,.t3) .lang9{gap:5px}
+#stage .scr:is(.t2,.t3) .foot .btn{min-height:50px;height:auto}
+#stage .scr:is(.t2,.t3) .foot .text-btn{min-height:36px}
+#stage .scr:is(.t2,.t3) .few9 .grid2 .tile8{min-height:104px;padding-block:8px}
+#stage .scr:is(.t2,.t3) .mid8{padding:38px 0 38px}
+#stage .scr:is(.t2,.t3) .mark9:not(.top9 *){width:92px;height:87px}#stage .scr:is(.t2,.t3) .wa9{width:56px;height:56px;border-radius:20px;margin:0 0 6px}
+#stage .scr:is(.t2,.t3) .fit9 .lens8{flex-basis:120px;min-height:110px}
+#stage .scr:is(.t2,.t3) .deal9{gap:6px}#stage .scr:is(.t2,.t3) .deal9 .plan8{padding:8px 12px}
+#stage .scr.t3 .lit9~.foot{padding:7px 20px 9px}
+#stage .scr.t3 .fit9{gap:5px;padding-block:8px}#stage .scr.t3 .few9{gap:8px}#stage .scr.t3 .ask9{gap:0}
+
+#stage .scr.t3 .fit9 .grid3 .tile8{min-height:54px;gap:1px}#stage .scr.t3 .fit9 .grid3 .ic8{width:26px;height:26px}#stage .scr.t3 .fit9 .grid3 .ic8 svg{width:19px;height:19px}
+#stage .scr.t3 .photo9>span:first-child{width:38px;height:38px}
+#stage .scr.t3 .pay9 .between b{font-size:30px}#stage .scr.t3 .pay9 .rng{height:28px}#stage .scr.t3 .pay9 .ib{height:42px}
+#stage .scr.t3 .map9{min-height:80px;flex-basis:90px!important}
+#stage .scr.t3 .free8{padding:6px 10px}
+/* Indian languages in the sign-up */
+#stage:not([lang=en]) .one9 .wiz-bar h1{font-size:18px!important;line-height:1.25}
+#stage:is([lang=ta],[lang=ml]) .one9 .wiz-bar h1{font-size:15.5px!important}
+#stage:not([lang=en]) .who7>b{line-height:1.3;margin-top:5px}
+#stage:not([lang=en]) .top9 h1{font-size:22px!important}#stage:is([lang=ta],[lang=ml]) .top9 h1{font-size:18px!important}
+#stage:not([lang=en]) .nine9 b,#stage:not([lang=en]) .lang9 .chip,#stage:not([lang=en]) .two9 b{font-size:13px}#stage:is([lang=ta],[lang=ml]) .nine9 b{font-size:11px!important}#stage:is([lang=ta],[lang=ml]) .lang9 .chip,#stage:is([lang=ta],[lang=ml]) .two9 b{font-size:12px}
+#stage:is([lang=ta],[lang=ml]) .ask9 small,#stage:is([lang=ta],[lang=ml]) .ask9 .small{font-size:12.5px}
+#stage .scr:is(.t1,.t2,.t3) .lang8{gap:12px!important;padding-top:6px!important}#stage .scr:is(.t1,.t2,.t3) .lang8 button{height:112px!important}
+#stage .scr:is(.t2,.t3) .lang8 button{height:98px!important}#stage .scr:is(.t2,.t3) .lang8 img{width:54px!important;height:54px!important}#stage .scr.t3 .lang8 button{height:88px!important}
+#stage:is([lang=ta],[lang=ml]) .scr.t3 .ask9 .small{font-size:11.5px;line-height:1.3}#stage .scr.t3 .ask9 .li{padding:3px 0}#stage .scr.t3 .hello8~.foot .text-btn{min-height:32px}#stage .scr.t3 .hello8~.panel{gap:8px;padding-block:13px}#stage .scr.t3 .hello8 .mark9{width:74px;height:70px}
+#stage .scr:is(.t1,.t2,.t3) .nine9{flex:1 1 auto;grid-auto-rows:1fr}#stage .scr.t1 .nine9 .tile8{min-height:60px}#stage .scr.t1 .lang9 .chip{height:38px}#stage .scr.t1 .years9{min-height:48px;padding-block:2px}#stage .scr.t1 .years9 .count{height:44px}
+
+#stage:not([lang=en]) .count b{font-size:14.5px!important;white-space:nowrap}#stage:is([lang=ta],[lang=ml]) .count b{font-size:12px!important}
+#stage:not([lang=en]) .nine9 b{line-height:1.5!important;overflow:visible}
+#stage:is([lang=ta],[lang=ml]) .app .top9 h1:not(.brand){font-size:17.5px!important;padding:0 6px}
+#stage .scr:is(.t1,.t2,.t3) .live9{padding:12px 14px 10px;row-gap:7px}
+#stage .scr:is(.t2,.t3) .live9{padding:10px 13px 8px;row-gap:5px;margin-top:0;grid-template-columns:52px minmax(0,1fr)}#stage .scr:is(.t2,.t3) .av9{width:52px;height:62px}#stage .scr:is(.t2,.t3) .who7>b{margin-top:2px;font-size:19px}#stage .scr:is(.t2,.t3) .seal7{width:66px;height:66px;top:9px}#stage .scr:is(.t2,.t3) .seal7 img{left:13px;top:14px;width:40px;height:38px}#stage .scr:is(.t2,.t3) .who7{padding-right:74px}
+#stage .scr.t3 .live9 .row7{display:none}
+#stage:not([lang=en]) .row7 b{font-size:14px}#stage:is([lang=ta],[lang=ml]) .row7 b{font-size:12.5px}#stage:is([lang=ta],[lang=ml]) .row7 small{font-size:11px}
+#stage:is([lang=ta],[lang=ml]) .two9 small{font-size:10.5px}#stage:is([lang=ta],[lang=ml]) .pay9 small,#stage:is([lang=ta],[lang=ml]) .pay9 p{font-size:12px}
+/* Home in the Indian languages */
+#stage:not([lang=en]) .job10 .btn.sm{width:82px;max-width:none;flex:none;font-size:13.5px;padding:0 4px;white-space:nowrap}
+#stage:is([lang=ta],[lang=ml]) .job10 .btn.sm{width:88px;font-size:12px}
+#stage:is([lang=ta],[lang=ml]) .now10 h2{font-size:15.5px!important}#stage:is([lang=ta],[lang=ml]) .now10 p{font-size:13px}#stage:is([lang=ta],[lang=ml]) .num10>span{font-size:14.5px}#stage:is([lang=ta],[lang=ml]) .h10{font-size:16px!important}#stage:is([lang=ta],[lang=ml]) .sheet10 .text-btn{font-size:13.5px;white-space:nowrap}
+#stage:is([lang=ta],[lang=ml]) .leaf10 small,#stage:is([lang=ta],[lang=ml]) .leaf10 em{font-size:10.5px!important}#stage:is([lang=ta],[lang=ml]) .four10 b{font-size:10.5px}#stage:is([lang=ta],[lang=ml]) .mine10 .row7 b{font-size:11.5px}
+#stage:is([lang=ta],[lang=ml]) .mine10 .row7{grid-template-columns:1fr 1fr 1.1fr}
+#stage:not([lang=en]) .now10 .btn{min-height:48px;height:auto;padding-block:6px}
+#stage[lang=ta] .mine10 .row7 b,#stage[lang=ml] .mine10 .row7 b{letter-spacing:-.3px!important}#stage[lang=ta] .mine10 .row7>span:last-child{padding:0 0 0 8px}#stage[lang=ta] .mine10 .row7 b:last-child{font-size:11px}
+#stage .scr.t1 .row9 .spot9{width:122px;height:122px}#stage .scr.t2 .row9 .spot9{width:96px;height:96px}#stage .scr.t3 .row9 .spot9{width:72px;height:72px}#stage .scr.t1 .low9 .spot9{width:80px;height:80px}#stage .scr.t2 .low9 .spot9,#stage .scr.t3 .low9 .spot9{width:60px;height:60px}
+#stage .scr.t2 .mid8 .spot9{width:112px;height:112px}#stage .scr.t3 .mid8 .spot9{width:88px;height:88px}
+#stage .scr:is(.t2,.t3) .row9 h1{font-size:23px}#stage .scr:is(.t2,.t3) .row9 .sub{font-size:14px}
+#stage:not([lang=en]) .row9 h1{font-size:21px!important;line-height:1.3}#stage:is([lang=ta],[lang=ml]) .row9 h1{font-size:18px!important}#stage:not([lang=en]) .row9 .sub{font-size:14px}#stage:is([lang=ta],[lang=ml]) .row9 .sub{font-size:13px}
+#stage .scr.t3 .low9 .spot9{width:46px;height:46px}#stage .scr.t3 .deal9{gap:4px;padding-block:7px}#stage .scr.t3 .deal9 .plan8{padding:6px 11px;gap:1px}#stage .scr.t3 .deal9 .free8 h3{font-size:15px}#stage .scr.t3 .deal9 .text-btn{min-height:32px;margin:-3px 0}#stage .scr.t3 .deal9~.foot label{min-height:32px}#stage .scr.t3 .deal9~.foot{gap:4px}#stage .scr.t3 .deal9 .free8 span{width:30px;height:30px}
+#stage:not([lang=en]) .who10>b{line-height:1.3;margin-top:1px}#stage:is([lang=ta],[lang=ml]) .gold8,#stage:is([lang=ta],[lang=ml]) .wait8{font-size:11px}#stage:is([lang=ta],[lang=ml]) .bot10 b{font-size:12.5px}#stage:is([lang=ta],[lang=ml]) .bot10 small{font-size:10.5px}
+#stage:not([lang=en]) .bot10 b{line-height:1.55}#stage:not([lang=en]) .who10>small{line-height:1.45}
+#stage:not([lang=en]) .cd9>b,#stage:not([lang=en]) .cd9>small{padding-right:78px}#stage:not([lang=en]) .c3>b{font-size:19px}#stage:is([lang=ta],[lang=ml]) .cd9>b{font-size:16.5px}#stage:is([lang=ta],[lang=ml]) .c3>b{font-size:14.5px}#stage:is([lang=ta],[lang=ml]) .cd9>small{font-size:13px}#stage:is([lang=ta],[lang=ml]) .cd9 .ico9{width:78px;height:78px}#stage:is([lang=ta],[lang=ml]) .c3 .ico9{width:66px;height:66px}
+
+/* the areas map gives its room first on a small phone */
+#stage .scr:is(.t1,.t2,.t3) .map12{min-height:160px;flex-basis:160px!important}#stage .scr.t3 .map12{min-height:128px;flex-basis:128px!important}
+#stage .scr:is(.t2,.t3) .cov12{padding:6px 12px 7px}#stage .scr:is(.t2,.t3) .top12 b{font-size:14px;line-height:1.25}#stage .scr:is(.t2,.t3) .names12{margin-top:4px}
+#stage:is([lang=ta],[lang=ml]) .way21 b{font-size:12.5px;overflow-wrap:anywhere}#stage:is([lang=ta],[lang=ml],[lang=kn],[lang=te]) .sum21 strong{font-size:15px}#stage:is([lang=ta],[lang=ml]) .sum21>b{font-size:40px}
+#stage:not([lang=en]) .ask44 b,#stage:not([lang=en]) .show44 b,#stage:not([lang=en]) .tks44 b{font-size:14.5px}#stage:not([lang=en]) .ask44 label{min-height:48px}#stage:not([lang=en]) .ask44 a{min-height:32px;font-size:13.5px}
+#stage .scr.t3 .ask44,#stage .scr.t2 .ask44{margin-top:9px;padding:4px 12px 2px}#stage .scr.t3 .ask44 small{font-size:12px;line-height:1.3}
+#stage:not([lang=en]) .pts44 b{font-size:14.5px}#stage:not([lang=en]) .pts44 small,#stage:not([lang=en]) .tks44 small{font-size:12.5px;line-height:1.32}#stage:not([lang=en]) .pts44{gap:8px}#stage:not([lang=en]) .pts44 .ic{width:34px;height:34px}#stage:not([lang=en]) .full44{min-height:42px;font-size:14px}#stage:not([lang=en]) .tks44{gap:7px}#stage:not([lang=en]) .tks44 button{min-height:50px;padding:5px 11px}#stage:not([lang=en]) .tks44 .tick{width:27px;height:27px}
+@media (max-height:720px){#stage:is([lang=ta],[lang=ml]) .hint8{display:none}}@container (max-height:720px){#stage:is([lang=ta],[lang=ml]) .hint8{display:none}}

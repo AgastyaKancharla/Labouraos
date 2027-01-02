@@ -1,0 +1,13 @@
+<!--{"title":"Pick your interview time"}-->
+[[top:Pick a time|back:J33-ApplicationStatus|right:help>H04-Chat>Message us]]
+<div class="body" style="gap:14px"><div class="card job22"><img src="[[img:delivery-rider]]" alt="Delivery rider"><div class="grow"><h3>Delivery Boy</h3><p class="small">Jayanagar, 2 km</p><p class="pay">₹15,000 – ₹20,000</p></div></div>
+<div class="stack s4"><h1 style="font-size:25px">When can you come?</h1><p class="sub">The business gave these times. You pick one.</p></div>
+<div class="stack" style="gap:9px"><sc-for list="{{ times }}" as="t" hint-placeholder-count="3"><button class="{{ t.cls }}" aria-pressed="{{ t.on }}" onClick="{{ t.tap }}"><span class="grow"><small>{{ t.day }}</small><b>{{ t.time }}</b><em>{{ t.why }}</em></span><span class="{{ t.dot }}"></span></button></sc-for></div>
+<a class="none23" href="[[to:J34b-MyFreeTime]]">[[i:cal:21]]<span class="grow"><b>None of these?</b> Tell us when you are free</span>[[i:chev:18]]</a>
+<p class="small center">Answer by Fri, 1 Jan, 12:05 PM</p>
+</div>
+<div class="foot"><a class="btn" href="[[to:J35-Interview]]">Confirm time</a><button class="text-btn" onClick="{{ no }}" style="color:var(--soft)">No, not interested</button></div>
+<sc-if value="{{ sheet }}" hint-placeholder-val="{{ false }}"><div class="scrim" style="z-index:10"><button class="grow" onClick="{{ shut }}" aria-label="Close"></button><div class="sheet" role="dialog" aria-label="Say no" style="gap:14px"><div class="between"><h2 style="font-size:22px">Why no?</h2><button class="ib" onClick="{{ shut }}" aria-label="Close">[[i:close:22]]</button></div>
+<div class="list"><sc-for list="{{ whys }}" as="w" hint-placeholder-count="4"><button class="li" onClick="{{ w.tap }}" aria-pressed="{{ w.on }}" style="width:100%;min-height:54px;padding:6px 0"><span class="grow"><b>{{ w.t }}</b></span><span class="{{ w.dot }}"></span></button></sc-for></div>
+<div class="note good">[[i:check:20]]<span><b>Saying no is not a hit.</b> Your other applications stay.</span></div>
+<a class="btn" href="[[to:J31-Applications]]">Say no</a></div></div></sc-if>

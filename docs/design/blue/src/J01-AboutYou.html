@@ -1,0 +1,9 @@
+<!--{"title":"About you, 1 of 4"}-->
+[[wiz:1|About you|Tell us about you|Write it the same as on your ID|S08-WhoAreYou||]]
+<div class="body panel fit9 few9">
+<label class="photo9"><span style="{{ face }}"><sc-if value="{{ noPhoto }}" hint-placeholder-val="{{ true }}">[[i:camera:24]]</sc-if></span><span class="grow"><b>{{ photoText }}</b><small>Only if you want</small></span>[[i:plus:22]]<input type="file" accept="image/*" aria-label="Add your photo" onChange="{{ onPhoto }}" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+<div class="field"><label for="nm">Full name, as on your ID</label><div class="inp"><span style="color:var(--royal)">[[i:id:21]]</span><input id="nm" value="{{ name }}" onInput="{{ onName }}" onChange="{{ onName }}" maxlength="40" style="border:0;font:inherit;font-weight:700;color:inherit;width:100%;min-width:0;background:transparent"></div></div>
+<div class="field"><label for="dob">Date of birth <small>(18 or older)</small></label><div class="inp"><span style="color:var(--royal)">[[i:cal:21]]</span><input id="dob" value="14 / 08 / 2002" inputmode="numeric" style="border:0;font:inherit;font-weight:700;color:inherit;width:100%;min-width:0;background:transparent"></div></div>
+<div class="field"><span>Gender</span><div class="grid3" style="gap:8px"><button data-lit="me" class="chip on sq9" aria-pressed="true">Male</button><button data-lit="her" class="chip sq9" aria-pressed="false">Female</button><button data-lit="me" class="chip sq9" aria-pressed="false">Other</button></div></div>
+</div>
+<div class="foot clear"><a class="btn" href="[[to:J03-Work]]">Continue</a></div>

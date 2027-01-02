@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pick your interview time</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="top"><a class="ib" href="J33-ApplicationStatus.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>Pick a time</h2><a class="ib" href="H04-Chat.dc.html" aria-label="Message us"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.800v.1"/></svg></a></header>
+<div class="body" style="gap:14px"><div class="card job22"><img src="assets/work/delivery-rider.jpg" alt="Delivery rider"><div class="grow"><h3>Delivery Boy</h3><p class="small">Jayanagar, 2 km</p><p class="pay">₹15,000 – ₹20,000</p></div></div>
+<div class="stack s4"><h1 style="font-size:25px">When can you come?</h1><p class="sub">The business gave these times. You pick one.</p></div>
+<div class="stack" style="gap:9px"><sc-for list="{{ times }}" as="t" hint-placeholder-count="3"><button class="{{ t.cls }}" aria-pressed="{{ t.on }}" onClick="{{ t.tap }}"><span class="grow"><small>{{ t.day }}</small><b>{{ t.time }}</b><em>{{ t.why }}</em></span><span class="{{ t.dot }}"></span></button></sc-for></div>
+<a class="none23" href="J34b-MyFreeTime.dc.html"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500V7M15.500 3.500V7"/></svg><span class="grow"><b>None of these?</b> Tell us when you are free</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<p class="small center">Answer by Fri, 1 Jan, 12:05 PM</p>
+</div>
+<div class="foot"><a class="btn" href="J35-Interview.dc.html">Confirm time</a><button class="text-btn" onClick="{{ no }}" style="color:var(--soft)">No, not interested</button></div>
+<sc-if value="{{ sheet }}" hint-placeholder-val="{{ false }}"><div class="scrim" style="z-index:10"><button class="grow" onClick="{{ shut }}" aria-label="Close"></button><div class="sheet" role="dialog" aria-label="Say no" style="gap:14px"><div class="between"><h2 style="font-size:22px">Why no?</h2><button class="ib" onClick="{{ shut }}" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="list"><sc-for list="{{ whys }}" as="w" hint-placeholder-count="4"><button class="li" onClick="{{ w.tap }}" aria-pressed="{{ w.on }}" style="width:100%;min-height:54px;padding:6px 0"><span class="grow"><b>{{ w.t }}</b></span><span class="{{ w.dot }}"></span></button></sc-for></div>
+<div class="note good"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.500"/></svg><span><b>Saying no is not a hit.</b> Your other applications stay.</span></div>
+<a class="btn" href="J31-Applications.dc.html">Say no</a></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+// The business gives up to 3 times. A time when the person already has an interview cannot be picked
+const TIMES = [['Saturday, 2 Jan', '11:00 AM'], ['Monday, 4 Jan', '4:00 PM', 'You have another interview then'], ['Tuesday, 5 Jan', '10:00 AM']];
+const WHY = ['I found better pay', 'It is too far', 'I applied by mistake', 'Something else'];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { at: 0, why: 0, sheet: p.view === 'no' }; }
+  renderVals() {
+    const s = this.state, set = (o) => () => this.setState(o);
+    return { times: TIMES.map((t, i) => ({ day: t[0], time: t[1], why: t[2] || '', on: i === s.at, cls: 'time23' + (i === s.at ? ' on' : '') + (t[2] ? ' off' : ''), dot: 'radio' + (i === s.at ? ' on' : ''), tap: t[2] ? () => {} : set({ at: i }) })),
+      whys: WHY.map((t, i) => ({ t, on: i === s.why, dot: 'radio' + (i === s.why ? ' on' : ''), tap: set({ why: i }) })), sheet: s.sheet, no: set({ sheet: true }), shut: set({ sheet: false }) };
+  }
+}
+</script>
+</body>
+</html>

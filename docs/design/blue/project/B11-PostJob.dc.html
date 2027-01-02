@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Post a job, 1 of 2</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 1173px">
+<header class="top"><a class="ib" href="B10-Home.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>Post a vacancy</h2><span style="width:44px"></span></header>
+<div class="body" style="gap:18px" ref="{{ host }}">
+<div class="step" aria-label="Step 1 of 2"><i class="on"></i><i></i></div>
+<div class="between"><h2>Who do you need?</h2><button class="text-btn" style="font-size:15px" onClick="{{ other }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Other work</button></div>
+<div class="grid3 pics9" style="margin-top:-8px"><button aria-pressed="true" style="position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;font-size:13.5px;font-weight:700"><img src="assets/work/delivery-rider.jpg" alt="" style="width:100%;height:92px;object-fit:cover;object-position:50% 20%;border-radius:14px;outline:3px solid var(--royal);outline-offset:-3px"><span style="position:absolute;top:7px;right:7px;width:24px;height:24px;border-radius:12px;background:var(--royal);color:#fff;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.500"/></svg></span>Delivery</button><button aria-pressed="false" style="position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;font-size:13.5px;font-weight:700"><img src="assets/work/stock-helper.jpg" alt="" style="width:100%;height:92px;object-fit:cover;object-position:50% 20%;border-radius:14px;">Stock helper</button><button aria-pressed="false" style="position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;font-size:13.5px;font-weight:700"><img src="assets/work/counter-billing.jpg" alt="" style="width:100%;height:92px;object-fit:cover;object-position:50% 20%;border-radius:14px;">Billing</button><button aria-pressed="false" style="position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;font-size:13.5px;font-weight:700"><img src="assets/work/sales-staff.jpg" alt="" style="width:100%;height:92px;object-fit:cover;object-position:50% 20%;border-radius:14px;">Sales</button><button aria-pressed="false" style="position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;font-size:13.5px;font-weight:700"><img src="assets/work/loader.jpg" alt="" style="width:100%;height:92px;object-fit:cover;object-position:50% 20%;border-radius:14px;">Loader</button><button aria-pressed="false" style="position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;font-size:13.5px;font-weight:700"><img src="assets/work/cleaner.jpg" alt="" style="width:100%;height:92px;object-fit:cover;object-position:50% 20%;border-radius:14px;">Cleaner</button></div>
+<div class="type9 work9" hidden style="margin-top:-8px"><div class="inp"><span style="color:var(--royal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 19.500l1-4L16 5l3 3L8.500 18.500zM14 7l3 3"/></svg></span><input id="ow" aria-label="The work you need" placeholder="Type the work you need" maxlength="30" style="border:0;font:inherit;font-weight:700;color:inherit;width:100%;background:transparent"></div><div class="pick9"><button class="chip" data-w="Cook" onClick="{{ pick }}">Cook</button><button class="chip" data-w="Security" onClick="{{ pick }}">Security</button><button class="chip" data-w="Housekeeping" onClick="{{ pick }}">Housekeeping</button><button class="chip" data-w="Helper" onClick="{{ pick }}">Helper</button><button class="chip" data-w="Waiter" onClick="{{ pick }}">Waiter</button><button class="chip" data-w="Electrician" onClick="{{ pick }}">Electrician</button><button class="chip" data-w="Driver" onClick="{{ pick }}">Driver</button><button class="chip" data-w="Nurse" onClick="{{ pick }}">Nurse</button></div><button class="text-btn" onClick="{{ back }}" style="justify-content:flex-start;margin:-4px 0 -10px">Show the pictures again</button></div>
+<div class="field"><span>How many people?</span><div class="count"><button class="ib" aria-label="One less"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><b>3</b><button class="ib" aria-label="One more"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+<div class="field"><span>Shift</span><div class="chips"><button class="chip on" aria-pressed="true">Day</button><button class="chip" aria-pressed="false">Night</button><button class="chip" aria-pressed="false">Any</button></div></div>
+<div class="grid2"><div class="field"><label for="from">From</label><input class="inp" id="from" value="9:00 AM"></div><div class="field"><label for="tl">To</label><input class="inp" id="tl" value="7:00 PM"></div></div>
+<div class="field"><span>Days a week</span><div class="chips"><button class="chip" aria-pressed="false">5 days</button><button class="chip on" aria-pressed="true">6 days</button><button class="chip" aria-pressed="false">7 days</button></div></div>
+<div class="field"><span>Kind of work</span><div class="chips"><button class="chip on" aria-pressed="true">Full time</button><button class="chip" aria-pressed="false">Part time</button></div></div>
+<div class="field"><span>Experience</span><div class="chips"><button class="chip" aria-pressed="false">New is okay</button><button class="chip on" aria-pressed="true">0–1 year</button><button class="chip" aria-pressed="false">2 years or more</button></div></div>
+</div><div class="foot"><a class="btn" href="B12-PostJobPay.dc.html">Continue</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1173}}'>
+// Other work: a box to type any work, in place of the pictures
+class Component extends DCLogic {
+  swap(on) { const q = (s) => this.el && this.el.querySelector(s); if (!this.el) return; q('.work9').hidden = !on; q('.pics9').hidden = on; if (on) q('#ow').focus({ preventScroll: true }); }
+  renderVals() {
+    return { host: (e) => { if (e) this.el = e; }, other: () => this.swap(true), back: () => this.swap(false),
+      pick: (e) => { const b = e.target.closest('button'); this.el.querySelector('#ow').value = b.dataset.w; this.el.querySelectorAll('.pick9 .chip').forEach((c) => c.classList.toggle('on', c === b)); } };
+  }
+}
+</script>
+</body>
+</html>

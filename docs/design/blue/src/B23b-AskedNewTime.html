@@ -1,0 +1,9 @@
+<!--{"title":"The person asked for another time"}-->
+[[top:New time|back:B24-Interviews]]
+<div class="body" style="gap:15px"><div class="card tint" style="padding:12px 14px"><div class="line" style="gap:12px;min-height:52px"><span class="av vf got46" style="background-image:url(assets/face/ramesh.webp)">RK</span><span class="grow" style="display:flex;flex-direction:column;gap:2px"><b style="font-size:17px;font-weight:800">Ramesh K</b><span class="small">For Delivery Boy</span></span></div></div>
+<div class="stack s4"><h1 style="font-size:25px">Your times did not suit him</h1><p class="sub">He is free at these times. Pick one.</p></div>
+<div class="stack" style="gap:9px"><sc-for list="{{ times }}" as="t" hint-placeholder-count="2"><button class="{{ t.cls }}" aria-pressed="{{ t.on }}" onClick="{{ t.tap }}"><span class="grow"><small>{{ t.day }}</small><b>{{ t.part }}</b></span><span class="{{ t.dot }}"></span></button></sc-for></div>
+<div class="stack s8"><h3>What time?</h3><div class="chips"><sc-for list="{{ hours }}" as="h" hint-placeholder-count="3"><button class="{{ h.cls }}" aria-pressed="{{ h.on }}" onClick="{{ h.tap }}">{{ h.t }}</button></sc-for></div></div>
+<a class="none23" href="[[to:B23-InterviewTime]]">[[i:cal:21]]<span class="grow"><b>None suits you?</b> Give new times</span>[[i:chev:18]]</a>
+<div class="note">[[i:phone:20]]<span>Still no match? Laboura calls you both and fixes a time. You do not pay again.</span></div></div>
+<div class="foot"><a class="btn" href="[[to:B24-Interviews]]">Book this time</a></div>

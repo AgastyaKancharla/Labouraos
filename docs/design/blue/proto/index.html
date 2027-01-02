@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Laboura app prototype</title>
+<meta name="claude:search" content="Clickable phone prototype of the Laboura jobs app. Tap through sign-up, finding and applying for a job, the business side with applicants and interviews, and the referral partner side. The job seeker side works in English, Kannada, Hindi, Telugu, Tamil and Malayalam. Blue and white phone screens with sample names and jobs. Nothing typed is saved or sent.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@500;600;700;800&family=Noto+Sans+Devanagari:wght@500;600;700;800&family=Noto+Sans+Telugu:wght@500;600;700;800&family=Noto+Sans+Tamil:wght@500;600;700;800&family=Noto+Sans+Malayalam:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/laboura.css">
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+<main id="room">
+  <section id="guide" aria-label="About this prototype">
+    <div class="gtop"><img src="assets/logo.png" alt="" width="52" height="52"><div><h1><span class="lb">Laboura</span> app prototype</h1><p>Tap it like the real app</p></div><button id="shut" aria-label="Close">×</button></div>
+    <div class="starts">
+      <button data-go="Main"><b>From the start</b><span>Open the app and sign up</span></button>
+      <button data-go="J10-Home"><b>Job seeker</b><span>Find a job and apply</span></button>
+      <button data-go="B10-Home"><b>Business</b><span>Post a job, call people</span></button>
+      <button data-go="R10-Home"><b>Referral partner</b><span>Refer and earn</span></button>
+    </div>
+    <p class="now">You are on <b id="where"></b></p>
+    <input id="find" type="search" placeholder="Find a screen, like J05 or pay" aria-label="Find a screen">
+    <div id="all"></div>
+    <p class="fine">This is a prototype. Names, jobs and payments are samples. Nothing you type is saved or sent, and no money is taken.</p>
+  </section>
+  <div id="phone">
+    <div id="stage"></div>
+    <div id="bar" aria-hidden="true"><span id="time"></span><svg width="62" height="16" viewBox="0 0 62 16" fill="currentColor"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6.500" width="3" height="7.500" rx="1"/><rect x="10" y="4" width="3" height="10" rx="1"/><rect x="15" y="1.500" width="3" height="12.500" rx="1"/><rect x="34" y="2.500" width="22" height="11" rx="3.500" fill="none" stroke="currentColor" stroke-width="1.500"/><rect x="36.500" y="5" width="14" height="6" rx="1.500"/><rect x="57.500" y="6" width="2" height="4" rx="1"/></svg></div>
+    <button id="pill" aria-label="Open the prototype menu"></button>
+    <div id="toast" role="status"></div>
+  </div>
+</main>
+<script src="screens.js"></script>
+<script src="logic.js"></script>
+<script src="words.js"></script>
+<script src="journey.js"></script>
+<script src="language.js"></script>
+<script src="forms.js"></script>
+<script src="light.js"></script>
+<script src="transform.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

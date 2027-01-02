@@ -1,0 +1,7 @@
+<!--{"title":"Tell when you are free"}-->
+[[top:My free time|back:J34-PickTime|right:help>H04-Chat>Message us]]
+<div class="body" style="gap:18px"><div class="stack s4"><h1 style="font-size:25px">When are you free?</h1><p class="sub">Tap all that suit you.</p></div>
+<div class="free23"><sc-for list="{{ days }}" as="d" hint-placeholder-count="4"><div><b>{{ d.day }}</b><span><button class="{{ d.a }}" aria-pressed="{{ d.ao }}" onClick="{{ d.at }}">Morning</button><button class="{{ d.b }}" aria-pressed="{{ d.bo }}" onClick="{{ d.bt }}">Afternoon</button><button class="{{ d.c }}" aria-pressed="{{ d.co }}" onClick="{{ d.ct }}">Evening</button></span></div></sc-for></div>
+<div class="note">[[i:check:20]]<span><b>Asking for another time is not a hit.</b></span></div>
+</div>
+<div class="foot"><a class="btn" href="[[to:J34c-TimesSent]]">Send to the business</a></div>

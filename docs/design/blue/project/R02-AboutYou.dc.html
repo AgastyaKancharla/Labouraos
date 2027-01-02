@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>About you</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="top"><a class="ib" href="R01-HowYouEarn.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>About you</h2><span style="width:44px"></span></header>
+<div class="body" style="gap:16px">
+<div class="field"><label for="n">Your name</label><input class="inp" id="n" value="Manju Nath"></div>
+<div class="field"><label for="a">Your area</label><input class="inp" id="a" value="Jayanagar"></div>
+<div class="field"><span>What do you do?</span><div class="chips"><button class="chip on" aria-pressed="true">Auto driver</button><button class="chip" aria-pressed="false">Shop owner</button><button class="chip" aria-pressed="false">Student</button><button class="chip" aria-pressed="false">Working</button><button class="chip" aria-pressed="false">Other</button></div></div>
+<div class="card tint"><h3 style="font-weight:800">Rules in short</h3>
+<div class="line" style="align-items:flex-start;font-size:14.5px"><span style="color:var(--royal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.500h10M7 9h10M7 4.500h3.500a4.500 4.500 0 0 1 0 9H7l7 7"/></svg></span><span class="grow">You get ₹150 only when the person joins a job.</span></div>
+<div class="line" style="align-items:flex-start;font-size:14.5px"><span style="color:var(--royal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.500h3l1.500 4.500-2 1.500c1 2.500 3 4.500 5.500 5.500l1.500-2 4.500 1.500v3c0 1.500-1 2.500-2.500 2.500C10.500 20 4 13.500 3.500 6 3.500 4.500 4.500 3.500 6 3.500z"/></svg></span><span class="grow">Send a number only if the person agrees.</span></div>
+<div class="line" style="align-items:flex-start;font-size:14.5px"><span style="color:var(--royal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6zM8.500 12l2.500 2.500 4.500-5"/></svg></span><span class="grow">Never take money from anyone for a job.</span></div>
+<div class="line" style="align-items:flex-start;font-size:14.5px"><span style="color:var(--royal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.500M12 7.800v.1"/></svg></span><span class="grow">Never promise anyone a job.</span></div>
+</div>
+<label class="line" style="gap:12px;min-height:44px"><span class="tick"></span><span class="grow" style="font-weight:700;font-size:15px">I am 18 or older and I agree to these rules</span></label>
+</div>
+<div class="foot"><a class="btn" href="R03-Ready.dc.html">I agree</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

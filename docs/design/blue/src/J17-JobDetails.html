@@ -1,0 +1,22 @@
+<!--{"title":"Job details","h":1050}-->
+<div style="position:relative;height:300px;flex:none"><img class="photo" src="{{ j.img }}" alt="{{ j.alt }}" style="height:300px;object-position:50% 38%"><div style="position:absolute;inset:0 0 auto;height:130px;background:linear-gradient(rgba(7,20,56,.62),transparent)"></div>
+<div class="between" style="position:absolute;top:44px;left:12px;right:12px"><sc-if value="{{ link }}" hint-placeholder-val="{{ true }}"><a class="ib on-blue" href="[[to:J14-Jobs]]" aria-label="Back" style="background:rgba(7,20,56,.55)">[[i:back:24]]</a></sc-if><sc-if value="{{ fn }}" hint-placeholder-val="{{ false }}"><button class="ib on-blue" onClick="{{ onBack }}" aria-label="Back" style="background:rgba(7,20,56,.55)">[[i:back:24]]</button></sc-if><button class="ib on-blue" aria-label="Share this job on WhatsApp" style="background:rgba(7,20,56,.55)">[[i:share:22]]</button></div></div>
+<div class="body" style="margin-top:-24px;background:#fff;border-radius:24px 24px 0 0;position:relative;padding-top:22px;gap:16px">
+<div class="stack s8"><div class="between"><h1>{{ j.t }}</h1><span class="{{ tagCls }}">{{ j.tag }}</span></div><span class="place" style="font-size:15px">[[i:pin:18]]{{ where }}</span><span class="pay" style="font-size:24px">{{ j.pay }} <small style="font-size:15px">/ month</small></span></div>
+<hr>
+<h2>Job Details</h2>
+<div class="grid2">
+<div class="line"><span class="ic">[[i:bag:21]]</span><div><p class="small">Kind of job</p><h3>{{ time }}</h3></div></div>
+<div class="line"><span class="ic">[[i:cal:21]]</span><div><p class="small">Days</p><h3>6 Days / Week</h3></div></div>
+<div class="line"><span class="ic">[[i:star:21]]</span><div><p class="small">Experience</p><h3>{{ exp }}</h3></div></div>
+<div class="line"><span class="ic">[[i:sun:21]]</span><div><p class="small">Shift</p><h3>{{ shift }}</h3></div></div>
+<div class="line"><span class="ic">[[i:users:21]]</span><div><p class="small">People needed</p><h3>{{ j.need }}</h3></div></div>
+<div class="line"><span class="ic">[[i:food:21]]</span><div><p class="small">You also get</p><h3>{{ get }}</h3></div></div>
+</div>
+<hr>
+<h2>About the job</h2>
+<p class="sub">{{ j.about }}</p>
+<sc-if value="{{ shop }}" hint-placeholder-val="{{ true }}"><a class="card tint" href="[[to:J18-Business]]" style="flex-direction:row;align-items:center;gap:12px;padding:14px"><span class="tile" style="background:#fff">[[i:shop:22]]</span><span class="grow"><h3>See the business</h3><span class="small">Pay day, team, hours, way from home</span></span>[[i:chev:18]]</a></sc-if>
+<div class="note">[[i:lock:20]]<span>You see the business name and address when your interview is fixed.</span></div>
+</div>
+<div class="foot"><sc-if value="{{ link }}" hint-placeholder-val="{{ true }}"><a class="btn" href="[[to:J20-Pay499]]">Apply Now</a></sc-if><sc-if value="{{ fn }}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{ onApply }}">Apply Now</button></sc-if></div>

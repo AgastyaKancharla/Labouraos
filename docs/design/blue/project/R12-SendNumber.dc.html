@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Send their number</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="top"><a class="ib" href="R11-Refer.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>Send their number</h2><span style="width:44px"></span></header>
+<div class="body" style="gap:18px">
+<div class="field"><label for="n">Their name</label><input class="inp" id="n" value="Ramesh"></div>
+<div class="field"><label for="m">Their mobile number</label><input class="inp" id="m" inputmode="numeric" placeholder="10-digit number"></div>
+<div class="field"><span>What do they need?</span><div class="grid2">
+<button class="card tint center" aria-pressed="true" style="border:2px solid var(--royal);gap:6px"><span style="color:var(--royal)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19zM9 8V5.500A1.500 1.500 0 0 1 10.500 4h3A1.500 1.500 0 0 1 15 5.500V8M4 13h16"/></svg></span><b>Needs a job</b></button>
+<button class="card center" aria-pressed="false" style="gap:6px"><span style="color:var(--soft)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l1.500-5h11L19 9M5 9v11.500h14V9M5 9a2.300 2.300 0 0 0 4.700 0 2.300 2.300 0 0 0 4.600 0A2.300 2.300 0 0 0 19 9M10 20.500v-6h4v6"/></svg></span><b>Needs staff</b></button></div></div>
+<div class="field"><label for="a">Their area</label><input class="inp" id="a" value="Jayanagar"></div>
+<label class="line card" style="flex-direction:row;gap:12px"><span class="tick"></span><span class="grow" style="font-weight:700;font-size:15px">They agreed <span class="lb">Laboura</span> can call</span></label>
+</div>
+<div class="foot"><a class="btn" href="R13-NumberSent.dc.html">Send</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

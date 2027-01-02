@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alerts</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="hero blue"><img class="skyline" src="assets/skyline-night.svg" alt=""><div class="hero-row"><a class="ib on-blue" href="J49-Settings.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Alerts</h1><span style="width:44px"></span></div></header>
+<div class="body lift" style="gap:14px;margin-top:-70px">
+<div class="card up" style="flex-direction:row;align-items:center;gap:16px;padding:18px"><span class="ic warn" style="width:60px;height:60px;border-radius:30px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/></svg></span><div class="grow"><h2>Never miss an interview</h2><p class="small">Keep alerts on in your phone too</p></div></div>
+<p class="cap">Important, always on</p>
+<div class="card set"><div class="li"><span class="tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500V7M15.500 3.500V7"/></svg></span><span class="grow"><b>Interviews</b><span class="small">Times and changes</span></span><span style="color:#5A6784" aria-label="Always on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9.500H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg></span></div><div class="li"><span class="tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.500h10M7 9h10M7 4.500h3.500a4.500 4.500 0 0 1 0 9H7l7 7"/></svg></span><span class="grow"><b>Payments</b><span class="small">Receipts and money back</span></span><span style="color:#5A6784" aria-label="Always on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9.500H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg></span></div></div>
+<p class="cap">You choose</p>
+<div class="card set"><div class="li"><span class="tile good"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19zM9 8V5.500A1.500 1.500 0 0 1 10.500 4h3A1.500 1.500 0 0 1 15 5.500V8M4 13h16"/></svg></span><span class="grow"><b>New jobs</b><span class="small">Jobs near you</span></span><button aria-label="New jobs" role="switch" aria-checked="{{ jobs.on }}" onClick="{{ jobs.tap }}" style="height:44px;width:52px;display:flex;align-items:center;flex:none"><span class="{{ jobs.cls }}"></span></button></div><div class="li"><span class="tile "><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16v4H4zM5.500 13v7.500h13V13M12 9v11.500M12 9C9 9 7 8 7 6s3-2.500 5 3c2-5.500 5-5 5-3s-2 3-5 3"/></svg></span><span class="grow"><b>Offers and news</b><span class="small">From <span class="lb">Laboura</span></span></span><button aria-label="Offers and news" role="switch" aria-checked="{{ offers.on }}" onClick="{{ offers.tap }}" style="height:44px;width:52px;display:flex;align-items:center;flex:none"><span class="{{ offers.cls }}"></span></button></div></div>
+<div class="note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.500M12 7.800v.1"/></svg><span>Changes are saved at once.</span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { jobs: true, offers: false };
+renderVals() {
+const o = {};
+Object.keys(this.state).forEach((k) => { const on = this.state[k]; o[k] = { on, cls: on ? 'sw on' : 'sw', tap: () => this.setState({ [k]: !on }) }; });
+return o;
+}
+}
+</script>
+</body>
+</html>

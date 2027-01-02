@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Delete account</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="hero blue"><img class="skyline" src="assets/skyline-night.svg" alt=""><div class="hero-row"><a class="ib on-blue" href="J49-Settings.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Delete account</h1><a class="ib on-blue" href="H04-Chat.dc.html" aria-label="Message us"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.800v.1"/></svg></a></div></header>
+<div class="body lift" style="margin-top:-70px;gap:14px">
+<div class="card" style="gap:8px"><div class="line"><span class="ic bad"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9.500 7V4.500h5V7M7 7l1 13.500h8L17 7M10.500 11v5.500M13.500 11v5.500"/></svg></span><h3>What is deleted</h3></div><div class="line" style="gap:10px;align-items:flex-start"><span style="width:7px;height:7px;border-radius:4px;background:currentColor;margin-top:8px;flex:none"></span><span class="grow" style="font-size:15px">Your profile, photo and work details</span></div><div class="line" style="gap:10px;align-items:flex-start"><span style="width:7px;height:7px;border-radius:4px;background:currentColor;margin-top:8px;flex:none"></span><span class="grow" style="font-size:15px">Your applications and interviews</span></div></div>
+<div class="card" style="gap:8px"><div class="line"><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.500h8l4 4v13H6zM14 3.500v4h4M9 12h6M9 16h6"/></svg></span><h3>What the law makes us keep</h3></div><div class="line" style="gap:10px;align-items:flex-start"><span style="width:7px;height:7px;border-radius:4px;background:currentColor;margin-top:8px;flex:none"></span><span class="grow" style="font-size:15px">Payment records and receipts</span></div></div>
+<div class="note warn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4.500M12 17.200v.1"/></svg><span><b>You will lose your ₹499.</b> You cannot apply with it again, and there is no money back after you delete.</span></div>
+<label class="line" style="gap:12px;min-height:44px"><span class="tick"></span><span class="grow" style="font-weight:700;font-size:15px">I understand. I want to delete.</span></label>
+<div class="field"><span>Type the code sent to +91 98••• ••210</span><div class="otp"><input inputmode="numeric" aria-label="Code box 1" class=now><input inputmode="numeric" aria-label="Code box 2"><input inputmode="numeric" aria-label="Code box 3"><input inputmode="numeric" aria-label="Code box 4"><input inputmode="numeric" aria-label="Code box 5"><input inputmode="numeric" aria-label="Code box 6"></div></div>
+</div>
+<div class="foot"><button class="btn red">Delete my account</button><a class="btn ghost" href="J49-Settings.dc.html">Go back</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

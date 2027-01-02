@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Checking your payment</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="top"><a class="ib" href="J20-Pay499.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>Payment</h2><a class="ib" href="H04-Chat.dc.html" aria-label="Message us"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.800v.1"/></svg></a></header>
+<div class="body shot21">
+<div class="stack s4 center"><span class="turn21"><b>₹499</b></span><h1>Checking your payment</h1><p class="sub">{{ line }}</p></div>
+<div class="note warn" style="width:100%"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4.500M12 17.200v.1"/></svg><span><b>Do not pay again.</b></span></div>
+<sc-if value="{{ slow }}" hint-placeholder-val="{{ false }}"><div class="note" style="width:100%"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/></svg><span><b>We tell you here and on WhatsApp.</b></span></div></sc-if>
+</div>
+<sc-if value="{{ slow }}" hint-placeholder-val="{{ false }}"><div class="foot"><a class="btn" href="J25-Selfie.dc.html">Continue to ID check</a><a class="text-btn" href="H04-Chat.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11.500H11L6.500 20v-3.500H4zM8 9.500h8M8 12.500h5"/></svg>Message us any time</a></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+// The payment company tells Laboura by itself when the money is in. Most of the time this page shows for a few seconds only
+class Component extends DCLogic {
+  renderVals() { const slow = !!this.props.slow; return { slow, line: slow ? 'Your bank is taking a little longer. You can close the app.' : 'This takes a few seconds.' }; }
+}
+</script>
+</body>
+</html>

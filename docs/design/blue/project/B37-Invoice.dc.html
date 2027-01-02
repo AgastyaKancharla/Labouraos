@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invoice</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 847px">
+<header class="top"><a class="ib" href="B36-Payments.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>Invoice</h2><a class="ib" href="H04-Chat.dc.html" aria-label="Message us"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.800v.1"/></svg></a></header>
+<div class="body" style="background:#EEF3FC;padding-top:20px">
+<div class="card" style="padding:22px 18px;gap:14px;border-radius:14px">
+<div class="between"><div class="line" style="gap:10px"><img src="assets/logo.png" alt="Laboura logo" style="width:44px;height:44px;border-radius:11px"><b style="font-size:20px;font-weight:800"><span class="lb">Laboura</span></b></div><span class="tag good">Paid</span></div>
+<p class="small"><span class="lb">Laboura</span> Private Limited, Shop No. 39, 4th Floor, FFK Tower, Tilak Nagar, Jayanagar, Bengaluru 560041<br>CIN U78100KA2026PTC232414<br>GST number: added after registration</p>
+<hr>
+<div class="grid2"><div><p class="small">Invoice number</p><h3>LB-B-00456</h3></div><div><p class="small">Date</p><h3>31 Dec 2026</h3></div></div>
+<div><p class="small">Bill to</p><h3>Fresh Basket Store</h3><p class="small">4th Block, Jayanagar, Bengaluru 560011</p></div>
+<hr>
+<div class="between" style="align-items:flex-start"><div><h3>15% of one month's pay, ₹15,000</h3><p class="small">Vacancy: Delivery Boy, one hire</p></div><h3>₹2,250</h3></div>
+<div class="between"><span class="sub">CGST, 9%</span><span class="sub">₹202.50</span></div><div class="between"><span class="sub">SGST, 9%</span><span class="sub">₹202.50</span></div>
+<hr>
+<div class="between"><h2>Total paid</h2><span style="font-size:25px;font-weight:800;color:var(--deep)">₹2,655</span></div>
+<p class="small">Paid by UPI, number 6365 2148 9088. Paid in full.</p>
+</div>
+</div>
+<div class="foot"><button class="btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg>Download PDF</button><button class="text-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM17 21a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8.300 10.800l6.500-4M8.300 13.200l6.500 4"/></svg>Share</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":847}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

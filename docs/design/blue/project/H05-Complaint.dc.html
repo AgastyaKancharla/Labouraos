@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Raise a Complaint</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 844px">
+<header class="top"><a class="ib" href="H01-Help.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>Raise a Complaint</h2><span style="width:44px"></span></header>
+<div class="body" style="gap:18px">
+<p class="sub">Tell us what happened. We are here to help.</p>
+<button class="line card" aria-pressed="false" style="flex-direction:row;gap:12px;border:1.5px solid #F2B8BB;background:var(--badbg);box-shadow:none;width:100%"><span class="tick"></span><span class="grow"><b style="display:block">Someone asked me for money</b><span class="small">Do not pay. We look at this first.</span></span><span class="tag bad" style="background:#fff">Urgent</span></button>
+<div class="field"><span>What is it about?</span><div class="chips"><button class="chip on" aria-pressed="true">Job</button><button class="chip" aria-pressed="false">Payment</button><button class="chip" aria-pressed="false">Interview</button><button class="chip" aria-pressed="false">A business</button><button class="chip" aria-pressed="false">A person</button><button class="chip" aria-pressed="false">The app</button></div></div>
+<div class="field"><label for="d">What happened?</label><textarea class="inp" id="d" placeholder="Write in any language" style="height:130px"></textarea></div>
+<button class="card center" style="border:1.5px dashed #9FB1D3;box-shadow:none;width:100%;gap:4px;color:var(--royal)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.500h3.500L9 5h6l1.500 2.500H20V19H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></svg><b>Add a photo</b><span class="small">Only if you have one</span></button>
+</div>
+<div class="foot"><a class="btn" href="H06-ComplaintStatus.dc.html">Send</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<!--{"title": "My vacancies"}-->
+<div class="blue bluetop"><div class="between"><div class="stack s4"><h1 style="font-size:28px">My vacancies</h1><p class="sub">{{ total }}</p></div><a class="ib on-blue" href="[[to:B40-Notifications]]" aria-label="Notifications">[[i:bell:24]]</a></div></div>
+<div class="body" style="padding-top:16px;gap:16px">
+<sc-if value="{{ some }}" hint-placeholder-val="{{ true }}"><div class="chips" role="group" aria-label="Show"><sc-for list="{{ chips }}" as="c" hint-placeholder-count="2"><button class="{{ c.cls }}" aria-pressed="{{ c.on }}" onClick="{{ c.tap }}" style="padding:0 16px">{{ c.name }}</button></sc-for></div></sc-if>
+<sc-for list="{{ cards }}" as="v" hint-placeholder-count="2"><article class="vac17"><a class="top17" href="{{ v.open }}" aria-label="{{ v.label }}"><img src="{{ v.img }}" alt="{{ v.alt }}" style="{{ v.pos }}"><span class="st17"><small>{{ v.posted }}</small><em class="{{ v.needCls }}">{{ v.need }}</em></span><span class="nm17"><b>{{ v.name }}</b><strong>{{ v.pay }} <small>a month</small></strong></span></a>
+<div class="in17"><div class="facts17"><span>[[i:sun:16]]{{ v.time }}</span><span>[[i:cal:16]]{{ v.days }}</span><span>[[i:food:16]]{{ v.give }}</span><span>[[i:clock:16]]{{ v.start }}</span></div>
+<nav class="trio13 tr17" aria-label="{{ v.label }}"><a href="[[to:B17-Applicants]]"><b>{{ v.applied }}</b><span>Applied</span></a><a href="[[to:B24-Interviews]]"><b>{{ v.meets }}</b><span>Interviews</span></a><a href="[[to:B30-MyStaff]]"><b>{{ v.hired }}</b><span>Hired</span></a></nav>
+<a class="{{ v.nextCls }}" href="{{ v.nextTo }}"><span>[[i:cal:20]]</span><span class="grow"><b>{{ v.next }}</b><small>{{ v.nextSub }}</small></span>[[i:chev:18]]</a>
+<div class="do17"><a class="btn" href="{{ v.to }}">{{ v.btn }}</a><sc-if value="{{ v.live }}" hint-placeholder-val="{{ true }}"><button>[[i:share:21]]<small>Share</small></button><a href="[[to:B11-PostJob]]">[[i:edit:21]]<small>Edit</small></a></sc-if></div></div></article></sc-for>
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><div class="none17"><img src="assets/dots/t2.webp" alt=""><h2>Who do you need?</h2><p class="sub">Post your first vacancy. It is free, and people near you see it at once.</p></div></sc-if>
+</div>
+<div class="foot"><a class="{{ postCls }}" href="[[to:B11-PostJob]]">[[i:plus:22]]Post a vacancy, free</a></div>
+[[tabs:biz|jobs]]

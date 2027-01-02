@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./assets/laboura.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@600;800&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+<style>
+img[src$="work/cook.jpg"]{content:url(assets/work/cook.jpg)}
+img[src$="work/delivery-rider.jpg"]{content:url(assets/work/delivery-rider.jpg)}
+img[src$="work/driver.jpg"]{content:url(assets/work/driver.jpg)}
+img[src$="work/security-guard.jpg"]{content:url(assets/work/security-guard.jpg)}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 902px">
+<header class="top"><a class="ib" href="J10-Home.dc.html" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h2>Search</h2><span style="width:44px"></span></header>
+<div class="body" style="gap:20px">
+<div class="field"><label for="q" class="small" style="font-size:14px">Work or area</label><input class="inp" id="q" placeholder="Type work or area" value="{{ q }}" onInput="{{ onQ }}" onChange="{{ onQ }}" style="border:2px solid #0B4FD8"></div>
+<a class="card tint" href="J14-Jobs.dc.html" style="flex-direction:row;align-items:center;gap:12px;padding:12px 14px"><span class="ic" style="background:#0B4FD8;color:#fff"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6 7-11.500a7 7 0 0 0-14 0C5 15 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/></svg></span><span class="grow"><h3>Use my location</h3><span class="small">See jobs near you</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<sc-if value="{{ typing }}" hint-placeholder-val="{{ false }}"><div class="list"><sc-for list="{{ found }}" as="r" hint-placeholder-count="3"><button class="li plain-btn" onClick="{{ r.go }}"><span class="tile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500"/></svg></span><span class="grow"><b>{{ r.name }}</b><span class="small">{{ r.kind }}</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></sc-for><sc-if value="{{ nothing }}" hint-placeholder-val="{{ false }}"><div class="stack center" style="padding:30px 10px"><span class="big-ic"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500"/></svg></span><h2>Nothing found</h2><p class="sub">Try another word, like driver or Jayanagar.</p></div></sc-if></div></sc-if>
+<sc-if value="{{ idle }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ hasRecent }}" hint-placeholder-val="{{ true }}"><div style="margin-bottom:20px"><div class="between"><h2>Recent searches</h2><button class="text-btn" onClick="{{ clear }}" style="font-size:15px">Clear recent</button></div><div class="list"><button class="li plain-btn" onClick="{{ r1 }}"><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5.500l3.500 2"/></svg></span><span class="grow"><b>Delivery in Jayanagar</b><span class="small">Work and area</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button class="li plain-btn" onClick="{{ r2 }}"><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5.500l3.500 2"/></svg></span><span class="grow"><b>JP Nagar</b><span class="small">Area</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div></sc-if>
+<div class="stack" style="margin-bottom:20px"><h2>Popular areas</h2><div class="chips"><sc-for list="{{ areas }}" as="a" hint-placeholder-count="6"><button class="chip" onClick="{{ a.go }}">{{ a.name }}</button></sc-for></div></div>
+<div class="stack"><h2>Popular work</h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"><sc-for list="{{ works }}" as="w" hint-placeholder-count="4"><button onClick="{{ w.go }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;font-size:13.5px"><img src="{{ w.img }}" alt="" style="width:78px;height:78px;border-radius:39px;object-fit:cover;object-position:50% 20%">{{ w.name }}</button></sc-for></div></div>
+</sc-if>
+</div>
+<sc-if value="{{ open }}" hint-placeholder-val="{{ false }}"><div class="host"><dc-import name="J14-Jobs" work="{{ work }}" area="{{ area }}" on-exit="{{ close }}" hint-size="390px,844px"></dc-import></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":902}}'>
+const AREAS = ['Jayanagar', 'JP Nagar', 'BTM Layout', 'Koramangala', 'Indiranagar', 'Banashankari'];
+const WORKS = ['Beautician', 'Billing', 'Cook', 'Courier', 'Data entry', 'Delivery', 'Driver', 'Electrician', 'Front desk', 'Guard', 'Helper', 'Housekeeping', 'Kitchen helper', 'Laundry', 'Machine work', 'Packing', 'Room cleaning', 'Sales', 'Security', 'Spa', 'Stock helper', 'Supervisor', 'Telecaller', 'Waiter', 'Ward helper', 'Watchman'];
+class Component extends DCLogic {
+state = { q: '', recent: true, open: false, work: '', area: '' };
+renderVals() {
+const s = this.state, go = (work, area) => () => this.setState({ open: true, work, area }), q = s.q.trim().toLowerCase();
+const found = q ? WORKS.filter((w) => w.toLowerCase().includes(q)).map((w) => ({ name: w, kind: 'Work', go: go(w, '') })).concat(AREAS.filter((a) => a.toLowerCase().includes(q)).map((a) => ({ name: a, kind: 'Area', go: go('', a) }))) : [];
+return { q: s.q, onQ: (e) => this.setState({ q: e.target.value }), typing: !!q, idle: !q, found, nothing: !!q && !found.length, hasRecent: s.recent, clear: () => this.setState({ recent: false }), r1: go('Delivery', 'Jayanagar'), r2: go('', 'JP Nagar'),
+areas: AREAS.map((a) => ({ name: a, go: go('', a) })), works: [['Delivery', 'delivery-rider'], ['Driver', 'driver'], ['Security', 'security-guard'], ['Cook', 'cook']].map((w) => ({ name: w[0], img: 'assets/work/' + w[1] + '.jpg', go: go(w[0], '') })),
+open: s.open, work: s.work, area: s.area, close: () => this.setState({ open: false }) };
+}
+}
+</script>
+</body>
+</html>
