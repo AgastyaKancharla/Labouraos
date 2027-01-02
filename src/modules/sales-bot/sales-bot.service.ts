@@ -10,6 +10,7 @@ import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch
 import { runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
 import { formatDateTime12IST } from '../../common/time/clock12';
 import { getCalendarPartsInTimezone, localCalendarToUtc } from '../../common/time/period-boundary';
+import { whatsappOnHold } from '../../common/whatsapp/limit-hold';
 import { WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
 import { BusinessService } from '../business/business.service';
 import type { CreateBusinessDto } from '../business/dto/create-business.dto';
@@ -83,7 +84,11 @@ const TRIES = 4;
 /** This many people are without a first answer because the AI company does not answer: no new ones until it does. */
 const TROUBLE = 5;
 /** Quiet people: at the same time, and no new one is begun after this long. */
-const FOLLOW_UPS_AT_ONCE = 5;
+/** One after the other, and few at a time: on 2 Jan 2027 all reminders of the night went at 9:00 in a burst and Meta stopped our number. */
+const FOLLOW_UPS_PER_SWEEP = 10;
+/** Late answers taken up by the 2-minute job (a normal answer goes by its own timer). */
+const DUE_PER_SWEEP = 20;
+const DUE_AT_ONCE = 5;
 const FOLLOW_UPS_FOR_MS = 40_000;
 /** Where the details bot ended for good: too young, or a call was promised. The team's, never the sales bot's to open again. */
 const NOT_OURS_TO_OPEN = ['under_age', 'call_me'];
@@ -337,6 +342,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
 
   async sweep(now: Date): Promise<Record<string, number>> {
     if (!(await this.switches.isOn(SALES_BOT_SWITCH))) return { answered: 0, followUps: 0, paid: 0 };
+    // Meta says we send too much: everything stays due and goes when Meta takes messages again.
+    if (await whatsappOnHold(this.prisma, now)) return { answered: 0, followUps: 0, paid: 0, onHold: 1 };
     await this.tieOld().catch((error) => this.logger.error(`Chats were not tied to their records: ${(error as Error).name}`));
     await this.welcomePaid(now).catch((error) => this.logger.error(`Welcomes after payment were not sent: ${(error as Error).name}`));
     const paid = await this.finishPaid(now);
@@ -401,6 +408,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         if (busy.length >= WAITING_AT_ONCE) {
           await Promise.all(busy);
           busy = [];
+          if (await whatsappOnHold(this.prisma, this.clock.now())) return done;
         }
       }
       const last = rows.at(-1)?.lastInboundAt;
@@ -489,10 +497,11 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       },
       data: { dueAt: now, failures: { increment: 1 } },
     });
-    const due = await this.prisma.salesBotChat.findMany({ where: { status: 'active', dueAt: { lte: now } }, orderBy: { dueAt: 'asc' }, take: 50, select: { id: true } });
+    const due = await this.prisma.salesBotChat.findMany({ where: { status: 'active', dueAt: { lte: now } }, orderBy: { dueAt: 'asc' }, take: DUE_PER_SWEEP, select: { id: true } });
     let answered = 0;
-    for (let i = 0; i < due.length; i += 10) {
-      const done = await Promise.all(due.slice(i, i + 10).map(({ id }) => this.answer(id, now).catch((error) => {
+    for (let i = 0; i < due.length; i += DUE_AT_ONCE) {
+      if (i > 0 && (await whatsappOnHold(this.prisma, this.clock.now()))) break;
+      const done = await Promise.all(due.slice(i, i + DUE_AT_ONCE).map(({ id }) => this.answer(id, now).catch((error) => {
         this.logger.error(`Sales bot failed on chat ${id}: ${(error as Error).message}`);
         return false;
       })));
@@ -596,22 +605,16 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       select: { id: true, followUps: true, conversation: { select: { lastInboundAt: true } } },
     });
     let sent = 0;
-    let busy: Promise<unknown>[] = [];
     const began = Date.now();
     for (const row of rows) {
-      if (Date.now() - began > FOLLOW_UPS_FOR_MS) break;
+      if (sent >= FOLLOW_UPS_PER_SWEEP || Date.now() - began > FOLLOW_UPS_FOR_MS || (await whatsappOnHold(this.prisma, this.clock.now()))) break;
       // Nothing for a day-old chat that missed its first one: only the last message goes.
       const late = now.getTime() - (row.conversation.lastInboundAt?.getTime() ?? 0) >= LAST_FOLLOW_UP_FROM_MS;
       // Counted first: a failed send is never tried again.
       const took = await this.prisma.salesBotChat.updateMany({ where: { id: row.id, followUps: row.followUps, ...quiet }, data: { followUps: late ? 2 : 1 } });
       if (!took.count) continue;
-      busy.push(this.answer(row.id, now, late ? 'last' : 'first').then((went) => { if (went) sent += 1; }).catch(() => undefined));
-      if (busy.length >= FOLLOW_UPS_AT_ONCE) {
-        await Promise.all(busy);
-        busy = [];
-      }
+      if (await this.answer(row.id, now, late ? 'last' : 'first').catch(() => false)) sent += 1;
     }
-    await Promise.all(busy);
     return sent;
   }
 
@@ -621,6 +624,8 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   async answer(chatId: string, now: Date, followUp?: keyof typeof FOLLOW_UP_NOTES): Promise<boolean> {
     // The lock is set and read by the clock of this moment: `now` is when the 2-minute job began, which can be minutes ago.
     const at = this.clock.now();
+    // Meta refuses everything now: the answer stays due, and the 2-minute job sends it later.
+    if (await whatsappOnHold(this.prisma, at)) return false;
     const free = { OR: [{ workingUntil: null }, { workingUntil: { lt: at } }] };
     const claimed = await this.prisma.salesBotChat.updateMany({
       where: { id: chatId, status: 'active', ...free, ...(followUp === 'waiting' ? { dueAt: null, lastBotAt: null } : followUp ? { dueAt: null } : { dueAt: { lte: now } }) },

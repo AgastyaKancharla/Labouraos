@@ -1,3 +1,4 @@
+import { NUMBER_LIMIT_CODES, whatsappOnHold } from '../../common/whatsapp/limit-hold';
 import { noCodeProofOn } from '../../common/number-proof/no-code-proof';
 import { linkTargetPhone } from '../../common/number-proof/link-target-phone';
 import { SmsNotAvailableException, smsCodesAvailable } from '../../common/otp/sms-availability';
@@ -77,6 +78,9 @@ export const AUTOMATIC_TEMPLATES: ReadonlySet<string> = new Set([
   'rp_steps_left_terms', 'rp_steps_left_selfie', 'rp_steps_left_id', 'rp_steps_left_upi',
   'future_follow_up',
 ]);
+
+/** Sent by the 2-minute job, which tries again by itself. */
+const WAITS_ON_HOLD: ReadonlySet<string> = new Set([...AUTOMATIC_TEMPLATES, 'registration_successful']);
 
 const PERSON_SUBJECTS = new Set(['job_seeker', 'business', 'referral']);
 
@@ -264,6 +268,10 @@ export class MessagingService {
     }
     if (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template))) {
       return { channel: null, status: 'blocked', whatsappMessageId: null, smsMessageId: null, id: null };
+    }
+    // Meta says we send too much (2 Jan 2027): what goes by itself waits for the next run, and leaves no failed row behind.
+    if (!input.agentReply && !smsCodesAvailable() && WAITS_ON_HOLD.has(input.template) && (await whatsappOnHold(this.prisma, now))) {
+      return { channel: null, status: 'failed', whatsappMessageId: null, smsMessageId: null, id: null, errorCode: NUMBER_LIMIT_CODES[0] };
     }
     const phone = normaliseIndianMobile(input.recipientPhone ?? (await this.defaultPhoneFor(input.template, input.subjectType, input.subjectId)));
     const withPhone = { ...input, ...(phone ? { recipientPhone: phone } : {}) };
