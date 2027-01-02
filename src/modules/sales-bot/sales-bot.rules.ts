@@ -371,6 +371,9 @@ export function testPhones(env: NodeJS.ProcessEnv = process.env): string[] {
 export const isTestPhone = (phone: string, env: NodeJS.ProcessEnv = process.env) => testPhones(env).includes(phone.replace(/\D/g, '').slice(-10));
 
 const countFrom = (raw: string | undefined, fallback: number) => (/^\d{1,6}$/.test(raw?.trim() ?? '') ? Number(raw) : fallback);
+/** Meta's "too many messages" for our whole number (131056 is about one person only). */
+export const META_TOO_MANY = ['130429', '131048', '80007'] as const;
+
 /** Switch "on": at most this many people in all. The CEO raises it on the System page (switch sales_bot_people); the server's own number, when set, wins. */
 export const maxPeople = (chosen = '50', env: NodeJS.ProcessEnv = process.env) => countFrom(env[MAX_PEOPLE_ENV], countFrom(chosen, 50));
 /**

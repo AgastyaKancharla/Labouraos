@@ -1158,6 +1158,130 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     (bot as unknown as { switches: { cache: Map<string, unknown> } }).switches.cache.clear();
   });
 
+  describe('Meta refuses our messages: too many (2 Jan 2027, 9 AM to 1 PM)', () => {
+    /** Meta took the message, and says a moment later that it did not go. */
+    const refuse = (phone: string, at: Date) => prisma.whatsAppMessage.updateMany({ where: { conversation: { phone }, direction: 'out', createdAt: { gte: at } }, data: { status: 'failed', errorCode: '130429' } });
+    const arrived = (phone: string) => prisma.whatsAppMessage.updateMany({ where: { conversation: { phone }, direction: 'out', status: 'sent' }, data: { status: 'delivered' } });
+    const quietOthers = async () => {
+      await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+      await prisma.whatsAppConversation.updateMany({ data: { waitingSince: null } });
+      await prisma.whatsAppMessage.updateMany({ where: { errorCode: '130429' }, data: { errorCode: null } });
+    };
+    beforeEach(quietOthers);
+    afterAll(quietOthers);
+
+    it('she rests 15 minutes, tries one person, and goes back to the others only when that one arrived', async () => {
+      const [first, second] = [newPhone(), newPhone()];
+      const began = new Date(clock.at);
+      await says(first, 'driver job', line('Okay, driver. Which side do you stay?'));
+      await says(second, 'cook job', line('Okay, cook. Which side do you stay?'));
+      await refuse(first, began);
+      await refuse(second, began);
+      const lost = clock.at.getTime();
+
+      // Resting: nobody is written to, the AI company is not asked, and the message that came stays due.
+      asked = [];
+      clock.at = new Date(lost + 10 * 60_000);
+      await receive(second, 'hello?');
+      await bot.sweep(clock.at);
+      expect(asked).toHaveLength(0);
+      expect((await chatRow(second)).salesBotChat?.dueAt).not.toBeNull();
+
+      // After 15 minutes: one.
+      clock.at = new Date(lost + 20 * 60_000);
+      drafts.push(line('Sorry for the wait. Which side do you stay?'));
+      await bot.sweep(clock.at);
+      expect(asked).toHaveLength(1);
+      // It did not arrive yet: still only one at a time.
+      await refuse(first, new Date(lost + 15 * 60_000));
+      await refuse(second, new Date(lost + 15 * 60_000));
+      clock.at = new Date(lost + 25 * 60_000);
+      await bot.sweep(clock.at);
+      expect(asked).toHaveLength(1);
+
+      // The next try arrives: everybody who waits is answered.
+      clock.at = new Date(lost + 40 * 60_000);
+      drafts.push(line('Sorry for the wait. Which area?'));
+      await bot.sweep(clock.at);
+      expect(asked).toHaveLength(2);
+      await arrived(first);
+      await arrived(second);
+      clock.at = new Date(lost + 42 * 60_000);
+      drafts.push(line('Sorry for the wait. Which area is good?'));
+      await bot.sweep(clock.at);
+      expect(asked).toHaveLength(3);
+      for (const phone of [first, second]) expect((await chatRow(phone)).messages.filter((m) => m.direction === 'out' && m.status !== 'failed')).toHaveLength(1);
+      // Nobody hears it twice.
+      await arrived(first);
+      await arrived(second);
+      clock.at = new Date(lost + 50 * 60_000);
+      await bot.sweep(clock.at);
+      expect(asked).toHaveLength(3);
+    });
+
+    it('who wrote while she was switched off is answered; a thank-you and a lost reminder are not', async () => {
+      const [wrote, thanks, reminded] = [newPhone(), newPhone(), newPhone()];
+      for (const phone of [wrote, thanks, reminded]) await says(phone, 'driver job', line('Which side do you stay?'));
+      const quiet = new Date(clock.at.getTime() + 1000);
+      await prisma.whatsAppMessage.create({ data: { conversationId: (await chatRow(reminded)).id, direction: 'out', kind: 'bot', body: 'Still looking?', status: 'failed', errorCode: '130429', createdAt: quiet } });
+      await setSwitch('sales_bot', 'off');
+      await receive(wrote, 'Hebbal');
+      await receive(thanks, 'ok thanks');
+      await setSwitch('sales_bot', 'on');
+      for (const phone of [wrote, thanks, reminded]) await arrived(phone);
+      // Another message arrived since: Meta is open.
+      await prisma.whatsAppMessage.create({ data: { conversationId: (await chatRow(wrote)).id, direction: 'in', kind: 'text', body: 'Hebbal side', status: 'received', createdAt: clock.at } });
+      const other = newPhone();
+      await prisma.whatsAppConversation.create({ data: { phone: other, messages: { create: { direction: 'out', kind: 'template', body: 'x', status: 'delivered', createdAt: new Date(clock.at.getTime() + 1000) } } } });
+      asked = [];
+      clock.at = new Date(clock.at.getTime() + 10 * 60_000);
+      drafts.push(line('Hebbal, good. What salary do you expect?'));
+      await bot.sweep(clock.at);
+      expect(asked).toHaveLength(1);
+      expect((await ours(wrote)).at(-1)).toBe('Hebbal, good. What salary do you expect?');
+      for (const phone of [thanks, reminded]) expect((await chatRow(phone)).salesBotChat?.dueAt).toBeNull();
+    });
+
+    it('a payment link Meta refused counts as never sent, and goes again', async () => {
+      const phone = newPhone();
+      await says(phone, 'driver job, charges?', line(TERMS, { details: RAVI }));
+      const agent = staffIds[1];
+      await prisma.whatsAppConversation.update({ where: { phone }, data: { assignedStaffId: agent } });
+      const before = new Date(clock.at.getTime() + 500);
+      await says(phone, 'yes send the link', line('The link is coming now.', { action: 'send_link', details: RAVI }));
+      expect((await chatRow(phone)).salesBotChat).toMatchObject({ linkKind: 'payment', linksSent: 1 });
+      await refuse(phone, before);
+      clock.at = new Date(clock.at.getTime() + 20 * 60_000);
+      drafts.push(line('The link is coming now.', { action: 'send_link', details: RAVI }));
+      await bot.sweep(clock.at);
+      const row = await chatRow(phone);
+      expect(row.salesBotChat).toMatchObject({ linkKind: 'payment', linksSent: 1 });
+      expect(row.messages.filter((m) => m.body?.startsWith('[link]')).map((m) => m.status)).toEqual(['failed', 'sent']);
+    });
+
+    it('reminders: three every 2 minutes, and none for three hours after Meta refused', async () => {
+      await setSwitch('sales_bot_follow_ups', 'on');
+      const people = Array.from({ length: 5 }, () => newPhone());
+      for (const phone of people) await says(phone, 'driver job', line('Which side do you stay?'));
+      for (const phone of people) await arrived(phone);
+      const later = new Date(clock.at.getTime() + 3.2 * 3600_000);
+      const reminded = async () => (await Promise.all(people.map(ours))).filter((m) => m.length === 2).length;
+      const refusal = await prisma.whatsAppMessage.create({ data: { conversationId: (await chatRow(people[0])).id, direction: 'out', kind: 'template', body: 'x', status: 'failed', errorCode: '130429', createdAt: new Date(later.getTime() - 3600_000) } });
+      const proof = await prisma.whatsAppMessage.create({ data: { conversationId: (await chatRow(people[0])).id, direction: 'out', kind: 'template', body: 'x', status: 'read', createdAt: new Date(later.getTime() - 1800_000) } });
+      clock.at = later;
+      asked = [];
+      await bot.sweep(later);
+      expect(asked).toHaveLength(0);
+      await prisma.whatsAppMessage.deleteMany({ where: { id: { in: [refusal.id, proof.id] } } });
+      drafts.push(...people.map(() => line('Tell me your area, and I will look for you.')));
+      await bot.sweep(later);
+      expect(await reminded()).toBe(3);
+      await bot.sweep(new Date(later.getTime() + 120_000));
+      expect(await reminded()).toBe(5);
+      await setSwitch('sales_bot_follow_ups', 'off');
+    });
+  });
+
   it('a banned number never gets a word, also when the ban comes in the middle of the chat', async () => {
     const ban = (phone: string) => prisma.permanentBan.create({ data: { subjectType: 'job_seeker', subjectId: `gone-${phone}`, category: 'fraud', reason: 'test', phoneHash: phoneHash(phone), bannedByStaffId: staffIds[0], bannedAt: clock.at } });
     const known = newPhone();
