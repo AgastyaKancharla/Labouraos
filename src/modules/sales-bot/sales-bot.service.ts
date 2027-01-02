@@ -440,7 +440,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       if (await this.talkedOnPhone(conversation, theirs.createdAt)) continue;
       const claimed = await this.prisma.salesBotChat.updateMany({
         where: { id: chat.id, status: 'active', dueAt: null },
-        data: { dueAt: now, ...(linkLost ? { linkSentAt: null, linkKind: null, linksSent: 0 } : {}) },
+        data: { dueAt: now, linkSentAt: linkLost ? null : undefined, linkKind: linkLost ? null : undefined, linksSent: linkLost ? 0 : undefined },
       });
       found += claimed.count;
     }
