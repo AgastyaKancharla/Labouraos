@@ -32,7 +32,7 @@ export function whatsappProblemOf(errorCode: string | null | undefined, template
     return { key: 'account', title: 'WhatsApp: the account is blocked or locked', body: 'Meta blocked or locked the WhatsApp Business account. Check Meta Business Support for the reason.' };
   }
   if (code === '131048' || code === '130429') {
-    return { key: 'limit', title: 'WhatsApp: sending limit reached', body: 'Meta is limiting how many messages Laboura can send right now (daily limit or too many at once). Some messages wait or go by SMS.' };
+    return { key: 'limit', title: 'WhatsApp: sending limit reached', body: 'Meta is limiting how many messages Laboura can send right now (daily limit or too many at once). Automatic messages and Inyora wait and go when Meta takes messages again. Agents should call instead of pressing Retry.' };
   }
   return null;
 }

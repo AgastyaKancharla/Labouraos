@@ -1158,6 +1158,36 @@ describe('WhatsApp sales bot through the webhook (owner, 28 Dec 2026)', () => {
     (bot as unknown as { switches: { cache: Map<string, unknown> } }).switches.cache.clear();
   });
 
+  it('2 Jan 2027: reminders go a few at a time, and nothing goes while Meta says we send too much', async () => {
+    await prisma.salesBotChat.updateMany({ data: { status: 'stopped' } });
+    await setSwitch('sales_bot_follow_ups', 'on');
+    const quiet = Array.from({ length: 12 }, () => newPhone());
+    for (const phone of quiet) await says(phone, 'driver job', line('Which side do you stay?'));
+    const reminded = async () => (await Promise.all(quiet.map(ours))).filter((m) => m.length > 1).length;
+    clock.at = new Date(clock.at.getTime() + 3.2 * 3600_000);
+    drafts.push(...quiet.map(() => line('Tell me your area, and I will look for you.')));
+    await bot.sweep(clock.at);
+    expect(await reminded()).toBe(10);
+
+    // Meta refuses: the last two wait, and a person who writes waits too, without losing their place.
+    clock.at = new Date(clock.at.getTime() + 120_000);
+    const { id } = await chatRow(quiet[0]);
+    await prisma.whatsAppMessage.create({ data: { conversationId: id, direction: 'out', kind: 'bot', body: 'x', status: 'failed', errorCode: '130429', createdAt: clock.at } });
+    expect(await bot.sweep(clock.at)).toMatchObject({ onHold: 1, followUps: 0 });
+    await says(quiet[1], 'Jayanagar');
+    expect((await chatRow(quiet[1])).salesBotChat?.dueAt).not.toBeNull();
+    expect(await reminded()).toBe(10);
+
+    // A quarter of an hour later it is tried again, and everyone is served.
+    clock.at = new Date(clock.at.getTime() + 16 * 60_000);
+    const before = (await ours(quiet[1])).length;
+    drafts.push(line('Okay, Jayanagar. I will look for you.'));
+    await bot.sweep(clock.at);
+    expect((await ours(quiet[1])).length).toBe(before + 1);
+    expect(await reminded()).toBe(12);
+    await setSwitch('sales_bot_follow_ups', 'off');
+  });
+
   it('a banned number never gets a word, also when the ban comes in the middle of the chat', async () => {
     const ban = (phone: string) => prisma.permanentBan.create({ data: { subjectType: 'job_seeker', subjectId: `gone-${phone}`, category: 'fraud', reason: 'test', phoneHash: phoneHash(phone), bannedByStaffId: staffIds[0], bannedAt: clock.at } });
     const known = newPhone();

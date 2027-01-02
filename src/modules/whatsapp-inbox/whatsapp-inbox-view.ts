@@ -1,3 +1,4 @@
+import { NUMBER_LIMIT_CODES } from '../../common/whatsapp/limit-hold';
 import { shownNumber } from '../../common/phone/shown-number';
 import { MEDIA_LABELS } from './meta-webhook';
 
@@ -49,6 +50,7 @@ export function displayNameOf(input: { recordName?: string | null; botName?: str
 export function errorTextOf(code: string | null | undefined): string {
   if (code === '131047') return 'More than 24 hours since their last message';
   if (code === '131026') return 'This number cannot get WhatsApp';
+  if (code && (NUMBER_LIMIT_CODES as readonly string[]).includes(code)) return 'Not sent: WhatsApp has paused our sending (too many messages). Call them, or try later';
   return 'WhatsApp did not deliver it';
 }
 

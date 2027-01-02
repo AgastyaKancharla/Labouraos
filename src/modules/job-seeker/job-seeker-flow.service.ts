@@ -68,6 +68,8 @@ const ID_CHECK_REMINDER_TRIES_MAX = 6;
 export const PROGRESS_IDLE_MS = journeyIdleMs();
 /** Unpaid registrations at these statuses can get "3 more steps" (a lead, a consent in progress, waiting to pay). */
 const REGISTERING_STATUSES = ['lead', 'consented', 'pending_activation'];
+const DONE_TRIES_MAX = 3;
+const DONE_RETRY_MS = 60 * 60 * 1000;
 /** Older than this the daily ID check reminders (or his agent) own the follow-up, never a late progress message. */
 export const PROGRESS_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -151,6 +153,17 @@ export class JobSeekerFlowService implements OnModuleInit {
   }
 
   /** Once per job seeker and template for this payment (or registration): a repeat event sends nothing. */
+  /** "Registration successful" failed in the last hour, or 3 times in all: not again every 2 minutes (2 Jan 2027: 192 tries for 3 people). */
+  private async triedLately(jobSeekerId: string, now: Date): Promise<boolean> {
+    const failed = await this.prisma.messageLog.findMany({
+      where: { subjectType: 'job_seeker', subjectId: jobSeekerId, template: FLOW_TEMPLATES.registrationSuccessful, status: 'failed' },
+      orderBy: { createdAt: 'desc' },
+      take: DONE_TRIES_MAX,
+      select: { createdAt: true },
+    });
+    return failed.length >= DONE_TRIES_MAX || (failed.length > 0 && failed[0].createdAt.getTime() > now.getTime() - DONE_RETRY_MS);
+  }
+
   private async alreadySent(jobSeekerId: string, template: string, relatedId: string | null, since?: Date): Promise<boolean> {
     const row = await this.prisma.messageLog.findFirst({
       where: {
@@ -675,7 +688,7 @@ export class JobSeekerFlowService implements OnModuleInit {
         if (await hasUnder18Stop(this.prisma, seeker.id)) continue;
         if (!(await idle(seeker))) continue;
         const before = await this.alreadySent(seeker.id, FLOW_TEMPLATES.registrationSuccessful, null);
-        if (before) continue;
+        if (before || (await this.triedLately(seeker.id, now))) continue;
         await this.sendRegistrationSuccessful(seeker.id, { consentOnly: true });
         if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.registrationSuccessful, null)) sent += 1;
       } catch (error) {

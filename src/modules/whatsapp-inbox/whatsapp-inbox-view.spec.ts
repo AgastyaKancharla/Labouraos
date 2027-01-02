@@ -21,6 +21,7 @@ describe('WhatsApp inbox v2 helpers', () => {
   it('plain words for Meta error codes', () => {
     expect(errorTextOf('131047')).toBe('More than 24 hours since their last message');
     expect(errorTextOf('131026')).toBe('This number cannot get WhatsApp');
+    expect(errorTextOf('130429')).toContain('WhatsApp has paused our sending');
     expect(errorTextOf('999')).toBe('WhatsApp did not deliver it');
     expect(errorTextOf(null)).toBe('WhatsApp did not deliver it');
   });

@@ -74,6 +74,27 @@ describe('Automatic messages switch (auto_messages, owner 22 Dec 2026)', () => {
     },
   );
 
+  it('2 Jan 2027: while Meta says we send too much, only what people press a button for is tried', async () => {
+    const mode = process.env.SMS_PROVIDER_MODE;
+    process.env.SMS_PROVIDER_MODE = 'off';
+    // A year ahead, so no other test's messages are near.
+    const now = new Date(Date.now() + 400 * 24 * 3600_000);
+    const stopped = person();
+    const row = await prisma.messageLog.create({ data: { channel: 'whatsapp', template: 'consent_link', subjectType: 'job_seeker', subjectId: stopped.subjectId, status: 'failed', errorCode: '130429', createdAt: now } });
+    try {
+      const p = person();
+      expect(await messaging.sendPreferWhatsApp({ ...p, template: 'registration_successful', contactAttempt: false }, now)).toMatchObject({ status: 'failed', errorCode: '130429', id: null });
+      expect(await prisma.messageLog.count({ where: { subjectId: p.subjectId } })).toBe(0);
+      expect((await messaging.sendPreferWhatsApp({ ...person(), template: 'payment_receipt', contactAttempt: false }, now)).status).toBe('sent');
+      const later = new Date(now.getTime() + 16 * 60_000);
+      expect((await messaging.sendPreferWhatsApp({ ...person(), template: 'registration_successful', contactAttempt: false }, later)).status).toBe('sent');
+    } finally {
+      if (mode === undefined) delete process.env.SMS_PROVIDER_MODE;
+      else process.env.SMS_PROVIDER_MODE = mode;
+      await prisma.messageLog.delete({ where: { id: row.id } });
+    }
+  });
+
   it('stops "we tried to call you" on both channels when the switch is off', async () => {
     on = false;
     const p = person();
