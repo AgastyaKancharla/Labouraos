@@ -38,7 +38,7 @@ import { SALES_BOT_CV_SWITCH } from './sales-bot-cv.rules';
 import { BYE_TEXT, CALL_BACK_TEXT, DETAILS_READY_TEXT, LINK_COMING_TEXT, openJobsText, photoUnseenText, QUIET_AFTER_MONEY_NOTE, QUIET_EARLY_NOTE, FOLLOW_UP_NOTES, HANDOVER_TEXT, OpenVacancy, PersonNow, STOP_TEXT, SalesPrices, WHY_NOT_NOTE, isPhotoGotText, linkMessage, formDetailsText, personSheet, photoGotText, recentLanguage, rupeesOf, salesPlaybook } from './sales-bot-prompt';
 import {
   AskGroup, BIG_ORDER, BotSide, HandoverReason, SALES_BOT_FOLLOW_UPS_SWITCH, SALES_BOT_MESSAGE, SALES_BOT_PEOPLE_SWITCH, SALES_BOT_STEP, SALES_BOT_SWITCH, SALES_BOT_WAITING_SWITCH, SalesDetails, SalesReply, WAITING_WINDOW_MS,
-  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, correctedDetails, isTestPhone, isUnderAge, maxPeople, missingForLink, neededFirst, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysFreeToday, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain, comesBackToRegister,
+  ageToConfirm, birthDateLooksWrong, CALL_BACKS_PER_HOUR, CallBackSlot, callBackSlots, callBackWasOffered, correctedDetails, META_TOO_MANY, isTestPhone, isUnderAge, maxPeople, missingForLink, neededFirst, moneyTooSoon, needsCarefulModel, newPeoplePerDay, readDetails, readPractice, replyProblem, saysCharge, saysFreeToday, saysNotInterested, saysProfileMade, saysStop, spendLimits, termsWereTold, tiringQuestion, tradeOf, versionOf, wantsUsAgain, comesBackToRegister,
 } from './sales-bot.rules';
 import { TEAM_TOO, agreedBefore, asksAboutLink, asksForLink, asksToSendLink, asksToStop, lakhsAMonth, leavesItThere, onlyPolite, saysNothingOpen, saysYes, talksAboutThem } from './sales-bot-stay.rules';
 
@@ -66,7 +66,7 @@ const LINK_TALK = /\blink|\bpage\b|ಲಿಂಕ್|ಪೇಜ್|लिंक|प
 const STAFF_TALK_MS = DAY;
 /** People already waiting: written at least this long ago, inside WAITING_WINDOW_MS, this many per 2 minutes and this many at the same time. */
 const WAITING_FROM_MS = 5 * 60_000;
-const WAITING_PER_SWEEP = 50;
+const WAITING_PER_SWEEP = 20;
 const WAITING_AT_ONCE = 5;
 /** The same 2-minute job has other work after this one: no new person is begun after this long. */
 const WAITING_FOR_MS = 50_000;
@@ -83,7 +83,18 @@ const TRIES = 4;
 /** This many people are without a first answer because the AI company does not answer: no new ones until it does. */
 const TROUBLE = 5;
 /** Quiet people: at the same time, and no new one is begun after this long. */
-const FOLLOW_UPS_AT_ONCE = 5;
+const FOLLOW_UPS_AT_ONCE = 3;
+/** On 2 January 2027 about 150 reminders went in six minutes at 9 AM, and Meta stopped every message of Laboura for four hours. */
+const FOLLOW_UPS_PER_SWEEP = 3;
+/** Everybody the 2-minute job writes to, all kinds together. Somebody who writes now is answered at once, outside this. */
+const PEOPLE_PER_SWEEP = 20;
+/** Meta said "too many": nothing goes for this long, then one message tries, and the rest follows only when that one arrived. */
+const META_REST_MS = 15 * 60_000;
+const META_REMEMBERED_MS = 12 * HOUR;
+/** No reminders for this long after it: answers come first. */
+const META_NO_REMINDERS_MS = 3 * HOUR;
+/** An answer Meta did not deliver is written again until this many messages to the person were refused. */
+const MISSED_MESSAGES = 8;
 const FOLLOW_UPS_FOR_MS = 40_000;
 /** Where the details bot ended for good: too young, or a call was promised. The team's, never the sales bot's to open again. */
 const NOT_OURS_TO_OPEN = ['under_age', 'call_me'];
@@ -327,10 +338,16 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     if (!this.autoRun) return;
     const timer = setTimeout(() => {
       this.timers.delete(timer);
-      void this.answer(chatId, this.clock.now()).catch((error) => this.logger.error(`Sales bot failed on chat ${chatId}: ${(error as Error).message}`));
+      void this.answerNow(chatId).catch((error) => this.logger.error(`Sales bot failed on chat ${chatId}: ${(error as Error).message}`));
     }, ms + 50);
     timer.unref();
     this.timers.add(timer);
+  }
+
+  /** While Meta takes nothing the answer stays due, and the 2-minute job sends it once messages arrive again. */
+  private async answerNow(chatId: string): Promise<boolean> {
+    const now = this.clock.now();
+    return (await this.metaGate(now)) === 'open' ? this.answer(chatId, now) : false;
   }
 
   // ------------------------------------------------------------------ the 2-minute sweep
@@ -338,12 +355,20 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   async sweep(now: Date): Promise<Record<string, number>> {
     if (!(await this.switches.isOn(SALES_BOT_SWITCH))) return { answered: 0, followUps: 0, paid: 0 };
     await this.tieOld().catch((error) => this.logger.error(`Chats were not tied to their records: ${(error as Error).name}`));
-    await this.welcomePaid(now).catch((error) => this.logger.error(`Welcomes after payment were not sent: ${(error as Error).name}`));
+    const meta = await this.metaGate(now);
+    if (meta === 'open') await this.welcomePaid(now).catch((error) => this.logger.error(`Welcomes after payment were not sent: ${(error as Error).name}`));
     const paid = await this.finishPaid(now);
-    const answered = await this.runDue(now);
-    const followUps = await this.followUps(now);
-    const waiting = (await this.answerWaiting(now)) + (await this.answerCustomers(now)) + (await this.answerForStaff(now));
-    const photos = await this.photos.readNew(now, (conversation, photoAt) => this.thankForPhoto(conversation, photoAt, now)).catch((error) => {
+    let [answered, followUps, waiting] = [0, 0, 0];
+    if (meta !== 'rest') {
+      await this.missedByMeta(now).catch((error) => this.logger.error(`Answers Meta did not deliver were not taken up: ${(error as Error).name}`));
+      answered = await this.runDue(now, meta === 'try' ? 1 : PEOPLE_PER_SWEEP);
+    }
+    if (meta === 'open') {
+      waiting = (await this.answerCustomers(now)) + (await this.answerForStaff(now));
+      waiting += await this.answerWaiting(now, PEOPLE_PER_SWEEP - answered - waiting);
+      followUps = await this.followUps(now, PEOPLE_PER_SWEEP - answered - waiting);
+    }
+    const photos = meta !== 'open' ? 0 : await this.photos.readNew(now, (conversation, photoAt) => this.thankForPhoto(conversation, photoAt, now)).catch((error) => {
       this.logger.error(`Payment photos were not read: ${(error as Error).name}`);
       return 0;
     });
@@ -360,10 +385,73 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   }
 
   /**
-   * Owner, 29 Dec 2026: new people who wrote in the last day and still wait for us are answered too, newest first, five at
-   * the same time ("why one by one?", 29 Dec) and at most 50 every 2 minutes. Only inside Meta's free 24 hours, day and night, and never where our staff wrote or called in the last day.
+   * May anything go out now? Meta takes a message first and says "too many" a moment later, so this reads what became of our last messages,
+   * the team's too. 'rest': it refused one in the last 15 minutes. 'try': it did before, and nothing has arrived since: one message tries.
    */
-  async answerWaiting(now: Date): Promise<number> {
+  private async metaGate(now: Date): Promise<'open' | 'rest' | 'try'> {
+    const refused = await this.lastRefused(now, META_REMEMBERED_MS);
+    if (!refused) return 'open';
+    const arrived = await this.prisma.whatsAppMessage.count({ where: { direction: 'out', status: { in: ['delivered', 'read'] }, createdAt: { gt: refused } } });
+    if (arrived) return 'open';
+    return now.getTime() - refused.getTime() < META_REST_MS ? 'rest' : 'try';
+  }
+
+  private async lastRefused(now: Date, withinMs: number): Promise<Date | null> {
+    const row = await this.prisma.whatsAppMessage.findFirst({
+      where: { direction: 'out', status: 'failed', errorCode: { in: [...META_TOO_MANY] }, createdAt: { gte: new Date(now.getTime() - withinMs), lte: now } },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    return row?.createdAt ?? null;
+  }
+
+  /**
+   * People who wrote and got nothing: Meta refused the answer after we thought it had gone (2 Jan 2027, 9 AM to 1 PM), or they wrote while she was
+   * switched off. Their answer is due again, oldest first. A refused link counts as never sent.
+   */
+  private async missedByMeta(now: Date): Promise<number> {
+    const since = new Date(now.getTime() - WAITING_WINDOW_MS);
+    const rows = await this.prisma.salesBotChat.findMany({
+      where: {
+        status: 'active', dueAt: null, lastBotAt: { not: null }, OR: [{ workingUntil: null }, { workingUntil: { lt: this.clock.now() } }],
+        conversation: {
+          status: 'open', lastInboundAt: { gte: since, lte: new Date(now.getTime() - WAITING_FROM_MS) },
+          OR: [{ waitingSince: { not: null } }, { messages: { some: { direction: 'out', status: 'failed', errorCode: { in: [...META_TOO_MANY] }, createdAt: { gte: since } } } }],
+        },
+      },
+      include: { conversation: true },
+      orderBy: { conversation: { lastInboundAt: 'asc' } },
+      take: WAITING_LOOK,
+    });
+    let found = 0;
+    for (const { conversation, ...chat } of rows) {
+      if (found >= PEOPLE_PER_SWEEP) break;
+      const messages = await this.prisma.whatsAppMessage.findMany({
+        where: { conversationId: conversation.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: HISTORY,
+        select: { direction: true, status: true, errorCode: true, body: true, createdAt: true },
+      });
+      const arrived = messages.find((m) => m.direction === 'out' && m.status !== 'failed')?.createdAt ?? null;
+      const theirs = messages.find((m) => m.direction === 'in');
+      const refused = messages.filter((m) => m.direction === 'out' && m.status === 'failed' && (!arrived || m.createdAt > arrived));
+      const linkLost = refused.some((m) => m.body?.startsWith('[link]'));
+      const unanswered = Boolean(theirs) && (!arrived || theirs!.createdAt > arrived);
+      if (!theirs || !(unanswered || linkLost) || refused.length >= MISSED_MESSAGES) continue;
+      if (!linkLost && theirs.body && (onlyPolite(theirs.body) || leavesItThere(theirs.body))) continue;
+      if (await this.talkedOnPhone(conversation, theirs.createdAt)) continue;
+      const claimed = await this.prisma.salesBotChat.updateMany({
+        where: { id: chat.id, status: 'active', dueAt: null },
+        data: { dueAt: now, linkSentAt: linkLost ? null : undefined, linkKind: linkLost ? null : undefined, linksSent: linkLost ? 0 : undefined },
+      });
+      found += claimed.count;
+    }
+    return found;
+  }
+
+  /**
+   * Owner, 29 Dec 2026: new people who wrote in the last day and still wait for us are answered too, newest first, five at
+   * the same time ("why one by one?", 29 Dec) and at most 20 every 2 minutes. Only inside Meta's free 24 hours, day and night, and never where our staff wrote or called in the last day.
+   */
+  async answerWaiting(now: Date, most = WAITING_PER_SWEEP): Promise<number> {
     // Day and night (owner, 29 Dec 2026: "It should work 24/7"): they wrote to us, and their free 24 hours run out while they sleep.
     if ((await this.switches.value(SALES_BOT_SWITCH)) !== 'on' || !(await this.switches.isOn(SALES_BOT_WAITING_SWITCH))) return 0;
     const people = await this.prisma.salesBotChat.count({ where: { test: false } });
@@ -373,7 +461,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     let done = 0;
     let busy: Promise<unknown>[] = [];
     const began = Date.now();
-    const timeLeft = () => done < WAITING_PER_SWEEP && Date.now() - began <= WAITING_FOR_MS;
+    const timeLeft = () => done < most && Date.now() - began <= WAITING_FOR_MS;
     // A message of the last minutes is the details bot's or our agent's to answer first.
     let before = new Date(now.getTime() - WAITING_FROM_MS);
     while (timeLeft()) {
@@ -478,7 +566,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
   }
 
   /** Every message whose answer is due (a restart lost the timer, or the first try failed). */
-  async runDue(now: Date): Promise<number> {
+  async runDue(now: Date, most = PEOPLE_PER_SWEEP): Promise<number> {
     // A first answer that was cut off (the server restarted, the database hiccuped) left nothing to try again: put it back.
     const at = this.clock.now();
     await this.prisma.salesBotChat.updateMany({
@@ -489,7 +577,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
       },
       data: { dueAt: now, failures: { increment: 1 } },
     });
-    const due = await this.prisma.salesBotChat.findMany({ where: { status: 'active', dueAt: { lte: now } }, orderBy: { dueAt: 'asc' }, take: 50, select: { id: true } });
+    const due = await this.prisma.salesBotChat.findMany({ where: { status: 'active', dueAt: { lte: now } }, orderBy: { dueAt: 'asc' }, take: most, select: { id: true } });
     let answered = 0;
     for (let i = 0; i < due.length; i += 10) {
       const done = await Promise.all(due.slice(i, i + 10).map(({ id }) => this.answer(id, now).catch((error) => {
@@ -577,9 +665,10 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
     return paid;
   }
 
-  private async followUps(now: Date): Promise<number> {
+  private async followUps(now: Date, most = FOLLOW_UPS_PER_SWEEP): Promise<number> {
     // Its own switch: these are free answers inside Meta's 24 hours, so they need not wait for all automatic messages to be on.
     if (inQuietHours(now) || !((await this.switches.isOn('auto_messages')) || (await this.switches.isOn(SALES_BOT_FOLLOW_UPS_SWITCH)))) return 0;
+    if (most <= 0 || (await this.lastRefused(now, META_NO_REMINDERS_MS))) return 0;
     const ago = (ms: number) => new Date(now.getTime() - ms);
     const windowOpen = { gte: ago(DAY - WINDOW_MARGIN_MS) };
     const quiet = { status: 'active', dueAt: null, handoverReason: null } as const;
@@ -592,7 +681,7 @@ export class SalesBotService implements SalesBotHandler, OnModuleInit, OnModuleD
         ],
       },
       orderBy: { lastBotAt: 'asc' },
-      take: 60,
+      take: Math.min(FOLLOW_UPS_PER_SWEEP, most),
       select: { id: true, followUps: true, conversation: { select: { lastInboundAt: true } } },
     });
     let sent = 0;
