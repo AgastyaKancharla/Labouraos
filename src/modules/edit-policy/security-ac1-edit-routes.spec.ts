@@ -237,14 +237,44 @@ describe('Security AC-1: edit routes write only their allowlisted columns', () =
   });
 
   describe('closing a vacancy has its own route', () => {
-    it('a call agent cannot close; a Manager closes with a reason', async () => {
-      const post = (token: string, body: object) => request(app.getHttpServer()).post(`/vacancies/${vacancyId}/close`).set(auth(token)).send(body);
-      expect((await post(tokens.callAgent, { reason: 'x' })).status).toBe(403);
-      expect((await post(tokens.manager, {})).status).toBe(400);
-      const res = await post(tokens.manager, { reason: 'Owner filled it himself' });
+    // Owner, 28 Dec 2026 (6:13 AM): call agents and field agents may close a vacancy too, with a reason.
+    it('a call agent or a Manager closes with a reason; no reason and other roles are refused', async () => {
+      const jwt = app.get(JwtService);
+      const tokenFor = async (role: string) => {
+        const s = await prisma.staff.create({
+          data: { code: `AC1${role}-${suffix}`, name: `AC1 ${role}`, email: `ac1${role}_${suffix}@laboura.local`, passwordHash: 'hash', role, city: 'Bengaluru' },
+        });
+        ids.staff.push(s.id);
+        return jwt.signAsync({ sub: s.id, role, email: s.email, code: s.code });
+      };
+      // The shared vacancy above has a selection with its fee unpaid, so it can never be closed; each close gets its own.
+      const open = async (n: number) => {
+        const v = await prisma.vacancy.create({
+          data: { code: `VC-AC1-${suffix}-${n}`, businessId, tradeSkill: 'Cook', status: 'open', capturedByStaffId: callAgentId, city: 'Bengaluru', salaryMinPaise: 1500000 },
+        });
+        ids.vac.push(v.id);
+        return v.id;
+      };
+      const post = (id: string, token: string, body: object) => request(app.getHttpServer()).post(`/vacancies/${id}/close`).set(auth(token)).send(body);
+
+      const first = await open(1);
+      // Finance and HR may not close; a field agent who is not this business's account agent may not either.
+      for (const role of ['finance', 'hr', 'field_agent']) {
+        expect((await post(first, await tokenFor(role), { reason: 'Owner filled it himself' })).status).toBe(403);
+      }
+      expect((await post(first, tokens.callAgent, {})).status).toBe(400);
+      const byAgent = await post(first, tokens.callAgent, { reason: 'Owner filled it himself' });
+      expect(byAgent.status).toBe(201);
+      expect(byAgent.body.status).toBe('cancelled');
+
+      const second = await open(2);
+      expect((await post(second, tokens.manager, {})).status).toBe(400);
+      const res = await post(second, tokens.manager, { reason: 'Owner filled it himself' });
       expect(res.status).toBe(201);
       expect(res.body.status).toBe('cancelled');
-      expect((await post(tokens.manager, { reason: 'again' })).status).toBe(400);
+      expect((await post(second, tokens.manager, { reason: 'again' })).status).toBe(400);
+
+      expect((await post(vacancyId, tokens.manager, { reason: 'Owner filled it himself' })).status).toBe(409);
     });
   });
 });

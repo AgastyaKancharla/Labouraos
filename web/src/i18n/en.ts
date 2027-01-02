@@ -25,9 +25,12 @@ import { bizAutoEn } from './bizAuto';
 import { journeyEn } from './journey';
 import { profileLayoutEn } from './profileLayout';
 import { splitLinksEn } from './splitLinks';
+import { payLinksEn } from './payLinks';
 import { consentOnlyEn } from './consentOnly';
+import { consentShortEn } from './consentShort';
 import { handledByEn } from './handledBy';
 import { vacancyFormEn } from './vacancyForm';
+import { bizFormEn } from './bizForm';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { contactOutcomesEn } from './contactOutcomes';
@@ -36,6 +39,7 @@ import { ceoQualityEn } from './ceoQuality';
 import { floodBoardEn } from './floodBoard';
 import { waReplySearchEn } from './waReplySearch';
 import { waQuickLabelsEn } from './waQuickLabels';
+import { appChatsEn } from './appChats';
 import { callRequestsEn } from './callRequests';
 import { personPageEn } from './personPage';
 import { ceoRegroupEn } from './ceoRegroup';
@@ -48,6 +52,7 @@ import { statementEn } from './statement';
 import { waMediaEn } from './waMedia';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
+import { manualHitEn } from './manualHit';
 import { noCodeProofOfficeEn } from './noCodeProofOffice';
 import { simpleLinksEn } from './simpleLinks';
 import { agentScriptsEn } from './agentScripts';
@@ -409,7 +414,7 @@ export const en = {
   "pub.plan.yourPlan": "Your plan for the first hire",
   "pub.fee.firstHireFor": "{business} · first hire with Laboura. Covers your first person (no replacement). Refunded in full if no one is selected in the time your agreement gives.",
   "pub.fee.guaranteeFor": "{business} · adding the guarantee to your first hire: free replacements if the worker leaves within the guarantee period in your agreement.",
-  "pub.fee.firstHireCredit": "Already paid (first hire)",
+  "pub.fee.firstHireCredit": "Already paid",
   "pub.check.title": "Quick question, {name}",
   "pub.check.intro": "You had an interview {day} at {business}.",
   "pub.check.question": "Did they offer you the job?",
@@ -469,6 +474,7 @@ export const en = {
   "form.date.underage": "Must be 18 or older.",
   "form.select.placeholder": "Choose…",
   "form.select.search": "Type to search…",
+  "form.select.searchIn": "Search {name}",
   "form.select.noMatch": "Nothing matches. Try other letters, or pick from the list below.",
   "form.select.noMatchFor": "Nothing found for “{text}”",
   "form.select.matches": "Matches",
@@ -532,12 +538,12 @@ export const en = {
   "cc.place": "Bengaluru",
   "cc.subtitle": "The whole business on one screen. Showing {label}.",
   "cc.money": "Money · {label}",
-  "cc.netRevenue": "Net revenue",
+  "cc.netRevenue": "Money earned",
   "cc.netRevenueDetail": "Gross {gross} − refunds paid {refunds} · excludes GST",
   "cc.placementFees": "Placement fees {amount} · {count}",
   "cc.activationFees": "Activation fees {amount} · {count}",
   "cc.bypassCharges": "No-bypass charges {amount} · {count}",
-  "cc.refundExposure": "Refund exposure",
+  "cc.refundExposure": "Refunds we owe or may owe",
   "cc.act": "Act",
   "cc.awaitingApproval": "owed now (due, or raised and not paid yet)",
   "cc.atRisk": "at risk if not resolved",
@@ -651,7 +657,7 @@ export const en = {
   "screen.C-Business": "Business",
   "screen.C-Vacancies": "Vacancies",
   "screen.C-Vacancy": "Vacancy",
-  "screen.C-Interviews": "Interviews",
+  "screen.C-Interviews": "Meetings",
   "screen.C-Introductions": "Introductions register",
   "screen.C-Placements": "Placements",
   "screen.C-Claims": "Replacement claims",
@@ -689,6 +695,7 @@ export const en = {
   "screen.C-Audit-Flags": "Flags",
   "screen.C-Privacy": "Consent & privacy",
   "screen.C-System": "System health",
+  "screen.C-Inyora": "Inyora",
   "screen.C-TestMessages": "Test messages",
   "screen.C-Audit": "Audit log",
   "screen.C-Notifications": "Notifications",
@@ -849,6 +856,7 @@ export const en = {
   ...registrationEn,
   ...interviewChangeEn,
   ...hitRemovalEn,
+  ...manualHitEn,
   ...noCodeProofOfficeEn,
   ...simpleLinksEn,
   ...agentScriptsEn,
@@ -856,9 +864,12 @@ export const en = {
   ...journeyEn,
   ...profileLayoutEn,
   ...splitLinksEn,
+  ...payLinksEn,
   ...consentOnlyEn,
+  ...consentShortEn,
   ...handledByEn,
   ...vacancyFormEn,
+  ...bizFormEn,
   ...staffAccessEn,
   ...referralTermsEn,
   ...legalEn,
@@ -877,6 +888,7 @@ export const en = {
   ...floodBoardEn,
   ...waReplySearchEn,
   ...waQuickLabelsEn,
+  ...appChatsEn,
   ...callRequestsEn,
   ...personPageEn,
   ...ceoRegroupEn,

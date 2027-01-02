@@ -280,11 +280,14 @@ describe('Extra numbers and send to another number (owner, 21 Dec 2026)', () => 
     const partner = mobile();
     const sentBefore = whatsapp.sentMessages.length;
     const res = await request(server()).post(`/businesses/${business.id}/send-to-other-number`).set(auth('call_agent'))
-      .send({ purpose: 'payment', phone: ten(partner), channel: 'whatsapp' }).expect(201);
-    // Not saved: no tick for it.
-    expect(res.body).toMatchObject({ purpose: 'payment', sentBy: 'whatsapp', sentToPhone: shown(partner), savedAsExtraNumber: false, extraNumberId: null, codeGoesToMainPhone: false });
+      .send({ purpose: 'payment', phone: ten(partner), channel: 'whatsapp', save: { name: 'Partner', relation: 'partner' } }).expect(201);
+    expect(res.body).toMatchObject({ purpose: 'payment', sentBy: 'whatsapp', sentToPhone: shown(partner), savedAsExtraNumber: true, codeGoesToMainPhone: false });
     expect(whatsapp.sentMessages.slice(sentBefore).map((m) => ten(m.phone))).toEqual([ten(partner)]);
-    expect(await prisma.extraContactNumber.count({ where: { subjectId: business.id } })).toBe(0);
+    expect(await prisma.extraContactNumber.count({ where: { subjectId: business.id } })).toBe(1);
+    // A typed number without saving it is refused, and nothing is sent.
+    const refused = await request(server()).post(`/businesses/${business.id}/send-to-other-number`).set(auth('call_agent')).send({ purpose: 'payment', phone: ten(mobile()) }).expect(400);
+    expect(refused.body.code).toBe('SAVE_NUMBER_FIRST');
+    expect(whatsapp.sentMessages.length).toBe(sentBefore + 1);
     const payment = await prisma.payment.findFirst({ where: { businessId: business.id, status: 'pending' } });
     const sendRow = await prisma.otherNumberSend.findFirst({ where: { subjectId: business.id } });
     expect(sendRow).toMatchObject({ purpose: 'payment', paymentId: payment!.id });

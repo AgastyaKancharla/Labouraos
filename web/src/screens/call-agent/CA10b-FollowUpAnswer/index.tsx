@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
@@ -19,6 +19,7 @@ import { useCallActions } from '../_lib/useCallActions';
 import { useLiveCall } from '../_lib/useLiveCall';
 import { CallTestButtons } from '../_lib/CallTestButtons';
 import { InterviewChangeButtons } from '../../../interviews/InterviewChange';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Follow-up answer — design CA10b-FollowUpAnswer. The live call is the
@@ -139,10 +140,6 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
   const mutual = task.kind === 'mutual_interest';
   const shop = task.kind === 'app_shop_check';
 
-  useEffect(() => {
-    if (c?.final && !c.answered) navigate(to('CA05n-NoAnswer', { id: callId }), { replace: true });
-  }, [c, callId, navigate, to]);
-
   const save = useMutation({
     mutationFn: () =>
       api.post(`/follow-up-tasks/${encodeURIComponent(task.id)}/complete`, {
@@ -185,9 +182,14 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
           <span style={{ marginLeft: 'auto', fontWeight: 600 }}>{t('ca.call.confirmed')}</span>
         </div>
       ) : (
-        <div className="warn" role="status" aria-live="polite">{t('ca.call.ringing')}</div>
+        <div className="warn" role="status" aria-live="polite">{t(c.final ? 'phone.noAnswer' : 'ca.call.ringing')}</div>
       )}
       <CallTestButtons call={c} />
+      {!c.answered && c.final && (
+        <div>
+          <Button variant="secondary" onClick={() => navigate(to('CA10-FollowUps'))}>{t('common.back')}</Button>
+        </div>
+      )}
       {c.answered && (
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
           <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
@@ -205,7 +207,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
             <>
               <div className="fld">
                 <label htmlFor="ca-fua-business">{t('ca.fua.which')}</label>
-                <select id="ca-fua-business" value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
+                <SearchSelect id="ca-fua-business" value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
                   {task.introducedBusinesses.map((b) => (
                     <option key={b.businessId} value={b.businessId}>
                       {b.result === 'not_selected' && b.resultAt
@@ -213,7 +215,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
                         : b.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </div>
               {chosen && !chosen.feePaid && <div className="warn">{t('ca.fua.bypass', { business: chosen.name, name: task.name.split(/\s+/)[0] ?? task.name })}</div>}
             </>

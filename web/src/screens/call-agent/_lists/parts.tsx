@@ -1,4 +1,4 @@
-import { resendSecondsLeft, sentResultKey, waitClock, type SendChannel } from '../../../components/SendLinkButtons';
+import { resendSecondsLeft, notSent, sentResultKey, sentResultVars, waitClock, type SendChannel } from '../../../components/SendLinkButtons';
 import { Fragment, useEffect, useId, useState, type ReactNode } from 'react';
 import '../../../components/record-cards.css';
 import { Link } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { isApiError } from '../../../lib/api/errors';
 import { LIST_CAP, LIST_FILTERS, useMyList, type ListFilter, type ListGroup, type ListKind, type ListSort } from './api';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * The pieces the console lists share (rev 210, 23 Nov), built after Laboura Field's
@@ -97,7 +98,7 @@ export function RowAction({ label, name, run, send, to, testId, copy }: { label:
         setSentAt(now);
         setNowMs(now);
         const key = sentResultKey(channel, res);
-        if (key === 'send.result.none') toast.error(t(key));
+        if (notSent(res)) toast.error(t(key, sentResultVars(res)));
         else toast.success(`${t('cl.sentToast', { name })} ${t(key)}`);
       } else {
         toast.success(t('cl.sentToast', { name }));
@@ -303,12 +304,12 @@ export function ListScreen<T extends { id: string }>({
           <label className="lbl" htmlFor={sortId}>
             {t('cl.sort')}
           </label>
-          <select id={sortId} className="lb-cl-input" value={sort} onChange={(e) => setSort(e.target.value as ListSort)}>
+          <SearchSelect id={sortId} className="lb-cl-input" value={sort} onChange={(e) => setSort(e.target.value as ListSort)}>
             <option value="needs_action">{t('cl.sort.needs_action')}</option>
             <option value="newest">{t('cl.sort.newest')}</option>
             <option value="oldest">{t('cl.sort.oldest')}</option>
             <option value="name">{t('cl.sort.name')}</option>
-          </select>
+          </SearchSelect>
         </div>
       )}
       {areaKinds && (

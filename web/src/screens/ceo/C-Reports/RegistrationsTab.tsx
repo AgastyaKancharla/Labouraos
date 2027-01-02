@@ -8,6 +8,7 @@ import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { periodFor, periodRangeLabel, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
+import { REPORT_COUNTS } from '../../../i18n/tileWords';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { Kv } from '../_kit/kit';
 
@@ -72,12 +73,12 @@ export function RegistrationsTab({ tabs }: { tabs: ReactNode }) {
       ) : (
         <>
           <StatGrid>
-            <StatTile label="People registered" value={t ? String(t.registered) : '—'} tone="royal" loading={query.isPending} />
-            <StatTile label="Opened the link" value={t ? String(t.openedLink) : '—'} tone="cyan" loading={query.isPending} />
-            <StatTile label="Finished consent" value={t ? String(t.finishedConsent) : '—'} tone="good" loading={query.isPending} />
-            <StatTile label="Paid Rs 99" value={t ? String(t.paid99) : '—'} tone="gold" loading={query.isPending} />
-            <StatTile label="First contact to consent (median)" value={d ? formatMinutes(d.medianMinutesToConsent) : '—'} tone="navy" loading={query.isPending} />
-            <StatTile label="First contact to Rs 99 paid (median)" value={d ? formatMinutes(d.medianMinutesToPaid99) : '—'} tone="orange" loading={query.isPending} />
+            <StatTile label="People registered" value={t ? String(t.registered) : '—'} tone="royal" loading={query.isPending} counts={REPORT_COUNTS.registered} />
+            <StatTile label="Opened the link" value={t ? String(t.openedLink) : '—'} tone="cyan" loading={query.isPending} counts={REPORT_COUNTS.openedLink} />
+            <StatTile label="Agreed to terms" value={t ? String(t.finishedConsent) : '—'} tone="good" loading={query.isPending} counts={REPORT_COUNTS.agreedToTerms} />
+            <StatTile label="Paid first ₹99" value={t ? String(t.paid99) : '—'} tone="gold" loading={query.isPending} counts={REPORT_COUNTS.paidFirst} />
+            <StatTile label="First contact to agreeing to terms (middle time)" value={d ? formatMinutes(d.medianMinutesToConsent) : '—'} tone="navy" loading={query.isPending} counts={REPORT_COUNTS.medianConsent} />
+            <StatTile label="First contact to first ₹99 paid (middle time)" value={d ? formatMinutes(d.medianMinutesToPaid99) : '—'} tone="orange" loading={query.isPending} counts={REPORT_COUNTS.medianPaid} />
           </StatGrid>
           {!d ? (
             <SkeletonCard height={220} />

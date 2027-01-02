@@ -132,7 +132,7 @@ describe('P05b-PayFee', () => {
       },
     });
     render();
-    expect(await screen.findByText('Already paid (first hire)')).toBeInTheDocument();
+    expect(await screen.findByText('Already paid')).toBeInTheDocument();
     expect(screen.getByText('− ₹499')).toBeInTheDocument();
     expect(screen.queryByText(/GST/)).toBeNull();
   });
@@ -153,5 +153,20 @@ describe('P05b-PayFee', () => {
     mockApi({ 'GET /payments/request/PAY-9-ab/summary': apiError(404, 'Payment request not found') });
     render();
     expect(await screen.findByText(/This link isn't valid/)).toBeInTheDocument();
+  });
+});
+
+describe('whose link this is (owner, 28 Dec 2026)', () => {
+  it('shows the first name and the last 4 digits above the amount', async () => {
+    mockApi({ 'GET /payments/request/PAY-9-ab/summary': { ...pending, forPerson: { firstName: 'Kavya', phoneLast4: '1234' } } });
+    render();
+    expect(await screen.findByText('This payment is for Kavya (…1234). Not you? Don’t pay, ask Laboura for your own link.')).toBeInTheDocument();
+  });
+
+  it('says nothing when the server does not tell', async () => {
+    mockApi({ 'GET /payments/request/PAY-9-ab/summary': pending });
+    render();
+    await screen.findAllByText(/Ramesh/);
+    expect(screen.queryByText(/This payment is for/)).not.toBeInTheDocument();
   });
 });

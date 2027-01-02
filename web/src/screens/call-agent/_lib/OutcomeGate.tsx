@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
+import { useT } from '../../../i18n/I18nProvider';
 import { gateText } from '../../../i18n/outcomeGate';
 import { api } from '../../../lib/api/client';
 import { formatTimeIST } from '../../../lib/format/date';
-import { outcomeGateStore, type CallIntent } from '../../../phone/outcomeOwed';
+import { onCallResult, useCallResult } from '../../../phone/callResult';
+import { outcomeGateStore, useOutcomeGateState, type CallIntent } from '../../../phone/outcomeOwed';
 import { usePhone } from '../../../phone/PhoneProvider';
 import { CallOutcomeForm } from '../../shared/ContactOutcome/CallOutcomeForm';
 import { outcomeKeys } from '../../shared/ContactOutcome/api';
@@ -39,12 +41,13 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * full-screen box opens on whatever page they are on. No close button; Esc and clicks outside do nothing; the page behind is
  * inert and focus stays inside. After Save it closes and the agent stays on the same page. It never dials by itself: if the
  * agent had pressed Call on someone else while the outcome was owed, a "Now call <name>" button waits for a press.
- * Mounted for the call agent console only; with the runtime switch `outcome_gate` off the server says gate:false and nothing shows.
+ * Mounted for the call agent console only. With the runtime switch `outcome_gate` off the server says gate:false: nothing is
+ * forced, but the same box still opens on the page after an answered call, with a Close button (owner, 28 Dec 2026).
  */
 export function OutcomeGate() {
   const qc = useQueryClient();
   const phone = usePhone();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [savedFor, setSavedFor] = useState<{ intent: CallIntent | null; name: string | null } | null>(null);
 
   const query = useQuery({
@@ -57,6 +60,15 @@ export function OutcomeGate() {
   const gateOn = query.data?.gate === true;
   const pending = gateOn ? (query.data?.pending ?? null) : null;
 
+  // A call's result arrived (answered or not): the cards and lists on screen are fetched again, where the agent is.
+  useEffect(
+    () =>
+      onCallResult(() => {
+        for (const key of ['matches', 'call-work', 'call-tab', 'contact-outcomes']) void qc.invalidateQueries({ queryKey: [key] });
+      }),
+    [qc],
+  );
+
   // The phone says the call ended: ask the server at once instead of waiting for the next poll.
   const endedId = phone?.endedCall?.callRecordId ?? null;
   useEffect(() => {
@@ -68,6 +80,25 @@ export function OutcomeGate() {
   const onThatCallPage = pending ? pathname.endsWith(`/calls/${pending.callRecordId}`) : false;
   const open = Boolean(pending) && !inLiveCall && !onThatCallPage;
 
+  // With the gate off the box opens once for an answered call; "Save outcome" on the phone bar asks for it too.
+  const asked = useOutcomeGateState().box;
+  const answeredId = useCallResult(endedId)?.state === 'answered' ? endedId : null;
+  const ownPage = (id: string) => pathname.endsWith(`/calls/${id}`) || search.includes(`call=${id}`);
+  const gateOff = query.data?.gate === false;
+  const openedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!gateOff || !answeredId || openedFor.current === answeredId) return;
+    openedFor.current = answeredId;
+    outcomeGateStore.openBox(answeredId);
+  }, [gateOff, answeredId]);
+  const askedOpen = Boolean(asked) && !pending && !inLiveCall && !ownPage(asked ?? '');
+  const askedCall = phone?.endedCall?.callRecordId === asked ? phone?.endedCall : null;
+  // Saved: the box goes and so does "Call ended · Save outcome" (the job questions save through another address).
+  const done = (callId: string) => {
+    outcomeGateStore.closeBox();
+    if (phone?.endedCall?.callRecordId === callId) phone.actions.dismissEnded();
+  };
+
   useEffect(() => {
     outcomeGateStore.setActive(gateOn);
     return () => outcomeGateStore.setActive(false);
@@ -77,11 +108,22 @@ export function OutcomeGate() {
   }, [pending]);
 
   const showSaved = savedFor !== null && !pending;
+  if (askedOpen && asked && !showSaved) {
+    return (
+      <Box
+        key={asked}
+        pending={{ callRecordId: asked, name: askedCall?.subject?.name ?? null, subjectCode: askedCall?.subject?.code ?? null, endedAt: null }}
+        onSaved={() => done(asked)}
+        onClose={() => outcomeGateStore.closeBox()}
+      />
+    );
+  }
   if (!open && !showSaved) return null;
   return open && pending ? (
     <Box
       pending={pending}
       onSaved={() => {
+        done(pending.callRecordId);
         const intent = outcomeGateStore.get().intent;
         setSavedFor({ intent, name: null });
         qc.setQueryData<PendingResponse>(outcomeKeys.pending, (old) => (old ? { ...old, pending: null } : old));
@@ -155,7 +197,8 @@ const overlay: React.CSSProperties = {
   padding: 16,
 };
 
-function Box({ pending, onSaved }: { pending: PendingOutcome; onSaved: () => void }) {
+function Box({ pending, onSaved, onClose }: { pending: Pick<PendingOutcome, 'callRecordId' | 'name' | 'subjectCode' | 'endedAt'>; onSaved: () => void; onClose?: () => void }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useTrap(ref);
   const name = pending.name ?? gateText('og.unknown');
@@ -169,6 +212,9 @@ function Box({ pending, onSaved }: { pending: PendingOutcome; onSaved: () => voi
         </p>
         <p className="sub">{gateText('og.intro')}</p>
         <CallOutcomeForm callId={pending.callRecordId} profileCode={pending.subjectCode} showLinks={false} onSaved={onSaved} />
+        {onClose && (
+          <button type="button" className="linkbtn" onClick={onClose}>{t('common.close')}</button>
+        )}
       </div>
     </div>
   );

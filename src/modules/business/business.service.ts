@@ -725,7 +725,7 @@ export class BusinessService {
       const openOnSave = Boolean(staff) && quickOnboardingOn();
       // Paid interviews in the app: the app opens the owner's own jobs itself right after this (checked above all the same).
       for (const row of options.jobsOpenedByApp ? [] : dto.staffNeededRows ?? []) {
-        const vacancyCode = await this.idService.generateCode('vacancy');
+        const vacancyCode = await this.idService.generateCode('vacancy', tx);
         const namedBranch = row.branchName?.trim()
           ? (dto.branches ?? []).find((branch) => branch.name.trim() === row.branchName!.trim())
           : undefined;
@@ -1375,6 +1375,10 @@ export class BusinessService {
       }
     }
 
+    // One check for every way of deleting a profile (money, refunds, guarantee, placement, interview, vacancy, claim, bypass flag):
+    // 409 ERASE_BLOCKED with every reason in plain words.
+    await this.anonymisationService.assertCanErase('business', id);
+
     const res = await this.anonymisationService.anonymise(
       'business',
       id,
@@ -1415,6 +1419,21 @@ export class BusinessService {
       contactPersonRole,
       contactPersonPhone,
     };
+  }
+
+  /** The types typed under "Other" on saved businesses, one per name (case and spaces ignored). */
+  async addedBusinessTypes(): Promise<string[]> {
+    const rows = await this.prisma.business.findMany({
+      where: { businessType: OTHER_BUSINESS_TYPE, businessTypeOther: { not: null } },
+      select: { businessTypeOther: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    const byKey = new Map<string, string>();
+    for (const row of rows) {
+      const name = row.businessTypeOther?.replace(/\s+/g, ' ').trim();
+      if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+    }
+    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
   }
 
   private assertOptionalValue(value: string | undefined, allowed: readonly string[], field: string) {

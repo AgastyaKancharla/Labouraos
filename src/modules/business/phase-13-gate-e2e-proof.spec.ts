@@ -17,6 +17,10 @@ import { confirmVacancyForTest } from '../../test-support/confirm-vacancy';
 import { jobSeekerTermsHash } from '../../test-support/terms-hash';
 import { seedOwnerPhotos } from '../../test-support/owner-photos';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 class Phase13GateClock extends BusinessClock {
   nowValue = new Date();
   override now() { return new Date(this.nowValue); }

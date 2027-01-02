@@ -6,7 +6,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useT } from '../../../i18n/I18nProvider';
 import { isApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { ProfileLinkButtons } from '../_lib/ProfileLinkButtons';
+import { JobSeekerPayLinks } from '../../shared/PayLinks/JobSeekerPayLinks';
 import { RegistrationHostProvider, type SavedRegistration } from '../_registration/RegistrationHost';
 import { seedRegistrationDraft, useConversationAction, useRegistrationPrefill, useThread } from './api';
 
@@ -51,7 +51,7 @@ export function LinkedPanel({ conversationId, kind, onClose }: { conversationId:
         {kind === 'vacancy' ? (
           <Suspense fallback={<SkeletonCard height={200} />}><AddVacancy businessCode={person.code} onClose={onClose} /></Suspense>
         ) : (
-          <div className="wa-section"><ProfileLinkButtons jobSeekerId={person.id} /></div>
+          <div className="wa-section"><JobSeekerPayLinks jobSeekerId={person.id} /></div>
         )}
       </div>
     </aside>
@@ -80,6 +80,7 @@ export function RegisterPanel({ conversationId, kind, onClose }: { conversationI
   const link = useConversationAction<{ code: string }>(conversationId, 'link');
   const [phase, setPhase] = useState<Phase>({ step: 'preparing' });
   const started = useRef(false);
+  const [chatMobile, setChatMobile] = useState<string | undefined>();
 
   useEffect(() => {
     if (started.current) return;
@@ -87,6 +88,7 @@ export function RegisterPanel({ conversationId, kind, onClose }: { conversationI
     prefill.mutate(conversationId, {
       onSuccess: (p) => {
         const mobile = digitsOfNumber(p.maskedPhone);
+        if (/^\d{10}$/.test(mobile)) setChatMobile(mobile);
         const values: Record<string, unknown> =
           kind === 'business'
             ? { contactName: p.name, boardName: p.businessName ?? '', heardFrom: p.heardFrom, mobile, prefillRef: p.prefillRef }
@@ -111,6 +113,7 @@ export function RegisterPanel({ conversationId, kind, onClose }: { conversationI
 
   const host = {
     embedded: true as const,
+    chatMobile,
     onSaved: (record: SavedRegistration) => {
       setPhase({ step: 'saved', record, linkError: null });
       linkRecord(record);
@@ -150,7 +153,7 @@ export function RegisterPanel({ conversationId, kind, onClose }: { conversationI
               </>
             )}
             {/* Owner, 22 Dec 2026: right after registering, the consent and payment links to send or copy. */}
-            {phase.record.kind === 'job_seeker' && <ProfileLinkButtons jobSeekerId={phase.record.id} />}
+            {phase.record.kind === 'job_seeker' && <JobSeekerPayLinks jobSeekerId={phase.record.id} />}
             <div className="lb-ca-actions">
               <Button variant="primary" className="lb-ca-small" onClick={() => openPage(phase.record)}>{t('wa.regPanel.openPage')}</Button>
               <Button className="lb-ca-small" onClick={onClose}>{t('wa.regPanel.closeBtn')}</Button>

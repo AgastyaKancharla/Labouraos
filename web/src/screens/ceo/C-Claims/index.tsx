@@ -6,6 +6,7 @@ import { formatDateTimeIST } from '../../../lib/format/date';
 import { useNavigate } from 'react-router-dom';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatINR } from '../../../lib/format/money';
@@ -134,10 +135,10 @@ export default function Claims() {
       <TopBar back={{ to: to('C-Placements'), label: 'Placements' }} title="Replacement claims" subtitle="Workers who left within 60 days and what Laboura owes the business." />
       <PlacementTabs />
       <StatGrid>
-        <StatTile label="Claims this month" value={s?.thisMonth ?? '—'} tone="royal" loading={loading} />
-        <StatTile label="Waiting for a decision" value={s?.waitingForDecision ?? '—'} tone="gold" loading={loading} />
-        <StatTile label="Replacement searches running" value={s?.searchesRunning ?? '—'} tone="orange" loading={loading} />
-        <StatTile label={`Refundable from day ${s?.searchDays ?? 15}`} value={s ? formatINR(s.refundableFromSearchPaise) : '—'} tone="red" loading={loading} to={to('C-NearRefund')} />
+        <StatTile counts={OTHER_COUNTS.clThisMonth} label="Claims this month" value={s?.thisMonth ?? '—'} tone="royal" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.clWaiting} label="Waiting for a decision" value={s?.waitingForDecision ?? '—'} tone="gold" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.clSearches} label="Replacement searches running" value={s?.searchesRunning ?? '—'} tone="orange" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.clRefundable} label={`Refundable from day ${s?.searchDays ?? 15}`} value={s ? formatINR(s.refundableFromSearchPaise) : '—'} tone="red" loading={loading} to={to('C-NearRefund')} />
       </StatGrid>
       <PausedBySuspension />
       <FilterPanel>

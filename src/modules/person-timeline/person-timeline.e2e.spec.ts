@@ -91,6 +91,9 @@ describe('Person page timeline (GET /person-timeline)', () => {
     // A business with an agreement link finished by the signature.
     const b = await prisma.business.create({ data: { code: `BZ-PT-${stamp}`, name: `Biz Timeline${tail}`, phone: P.biz, ownerName: 'Owner', accountAgentId: sathya.id, verificationStatus: 'lead', staffNeeded: ['cook'], locality: 'JP Nagar' } });
     bizId = b.id;
+    // A reminder held back (automatic messages off) with the link made for it: nobody got either, so neither is on the page.
+    await link('held', { createdByStaffId: null, metadata: { issuedTo: 'whatsapp_nudge', payKind: 'first', amountPaise: 9900, firstPaymentPaise: 9900 }, createdAt: at('11:30') });
+    await prisma.messageLog.create({ data: { channel: 'whatsapp', template: 'registration_stopped', subjectType: 'job_seeker', subjectId: s.id, status: 'blocked', createdAt: new Date(at('11:30').getTime() + 50) } });
     agreementLinkId = (await prisma.publicLink.create({ data: { tokenHash: `pt-${stamp}-bz`, purpose: 'business_agreement', subjectType: 'business', subjectId: b.id, expiresAt: exp, createdByStaffId: sathya.id, openedAt: at('11:05'), createdAt: at('11:00') } })).id;
     await prisma.businessAgreement.create({ data: { businessId: b.id, version: '1.3', termsHash: `h-${stamp}`, noBypassMonths: 12, noBypassPenaltyPercent: 15, feePercent: 15, gstPercent: 18, signedName: 'Owner', signedPhone: P.biz, signedAt: at('11:20'), documentStoragePath: 'x', proofLinkId: agreementLinkId } });
     await call(5, { staffId: sathya.id, subjectType: 'business', subjectId: b.id, durationSec: 60, createdAt: at('11:30') });
@@ -214,6 +217,9 @@ describe('Person page timeline (GET /person-timeline)', () => {
     expect(await kinds('calls')).toEqual(['call', 'call_request', 'missed']);
     expect(await kinds('chats')).toEqual(['message']);
     expect(await kinds('links')).toEqual(['link']);
+    const all = events(await get(ceo, `/job-seekers/${seekerId}`));
+    expect(all.filter((e) => e.kind === 'link' && e.staffName === null)).toEqual([]);
+    expect(all.filter((e) => e.kind === 'sent' && e.status === 'blocked')).toEqual([]);
     expect(await kinds('payments')).toEqual(['payment']);
     expect((await get(ceo, `/job-seekers/${seekerId}?filter=nonsense`)).status).toBe(400);
   });

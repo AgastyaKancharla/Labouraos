@@ -53,3 +53,4 @@
   width: 100%; box-sizing: border-box; min-height: 110px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px;
   font: inherit; line-height: 1.6; font-family: var(--font-body), "Noto Sans Kannada", "Noto Sans Devanagari", "Nirmala UI", sans-serif;
 }
+@media (min-width: 901px) { .qr-list { max-height: max(420px, calc(100vh - 280px)); overflow-y: auto; } }

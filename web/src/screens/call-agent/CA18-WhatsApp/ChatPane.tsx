@@ -111,7 +111,7 @@ function MessageBubble({ m, canRetry, retrying, onRetry, chatName, onReply, onOp
   const quoted = m.replyTo;
   const quoteWho = quoted?.direction === 'out' ? t('wa.quote.you') : quoted?.direction === 'in' ? chatName ?? null : null;
   const openQuote = quoted?.id && onOpenQuote ? () => onOpenQuote(quoted.id!) : null;
-  const sender = m.kind === 'auto' ? t('wa.auto') : m.kind === 'bot' ? t('wa.bot') : m.direction === 'out' && m.by ? t('wa.by', { name: m.by }) : '';
+  const sender = m.kind === 'auto' ? t('wa.auto') : m.kind === 'bot' ? t(m.templateName === 'sales_bot' ? 'wa.salesBot' : 'wa.bot') : m.direction === 'out' && m.by ? t('wa.by', { name: m.by }) : '';
   const hideText = Boolean(m.location) && /^(📍 Location|\[location\])$/.test(m.text.trim());
   const failed = m.direction === 'out' && m.status === 'failed';
   return (

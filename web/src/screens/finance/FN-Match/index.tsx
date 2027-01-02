@@ -11,7 +11,11 @@ import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/forma
 import { formatINR } from '../../../lib/format/money';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { FormAction } from '../_kit/kit';
+import { periodFor, periodToUtcRange } from '../../../lib/period';
+import { useNow } from '../../../lib/useNow';
+import { FormAction, maxChars } from '../_kit/kit';
+import { BANK_WORDS } from '../../../i18n/tileWords';
+import { ProbablyCountedLink, type ProbablyCounted } from '../_kit/probablyCounted';
 import { ReturnMoney } from '../_kit/ReturnMoney';
 import { SetAside } from '../_kit/statement';
 import { CorrectCredit, VoidCredit, VoidedPaymentsCard } from '../_kit/creditFix';
@@ -59,7 +63,22 @@ interface TypedUtr {
   expectedPaise: number;
   receivedPaise: number;
 }
+/** One of the three people a credit most likely came from, with why (server rules, nothing is linked by itself). */
+interface Suggestion {
+  subjectType: 'job_seeker' | 'business';
+  subjectId: string;
+  code: string;
+  name: string;
+  kind: 'first' | 'full' | 'balance' | 'first_hire' | 'next_vacancy' | 'open_request';
+  amountPaise: number;
+  askedPaise: number[];
+  differsFromRequest: boolean;
+  score: number;
+  reasons: string[];
+  needsReason: boolean;
+}
 interface Response {
+  suggestions?: Suggestion[];
   credit: { id: string; utr: string; voidReason?: string | null; amountPaise: number; at: string; payerName: string | null; payerVpaMasked: string | null; remark: string | null; status: string; returnedUtr: string | null };
   candidates: Candidate[];
   typedThisUtr?: TypedUtr[];
@@ -130,6 +149,138 @@ function MatchButton({ c, creditId, onDone }: { c: Candidate; creditId: string; 
   );
 }
 
+const KIND_WORDS: Record<Suggestion['kind'], string> = {
+  first: 'first payment',
+  full: 'full registration fee',
+  balance: 'balance of the registration fee',
+  first_hire: 'first-hire fee',
+  next_vacancy: 'upfront payment for another vacancy (it comes off the 15%)',
+  open_request: 'waiting payment',
+};
+
+function LinkPersonButton({ s, creditId, onDone }: { s: Suggestion; creditId: string; onDone: () => void }) {
+  const asked = s.askedPaise.map((p) => formatINR(p)).join(' and ');
+  return (
+    <FormAction
+      label={`Link to ${s.name}`}
+      variant="success"
+      size="compact"
+      title={`Link ${formatINR(s.amountPaise)} to ${s.code} · ${s.name}`}
+      confirmLabel="Link the money"
+      description={`${formatINR(s.amountPaise)} is recorded as their ${KIND_WORDS[s.kind]}.${s.differsFromRequest && asked ? ` They were asked for ${asked}: that waiting request is closed.` : ''} It is logged with your name.`}
+      fields={[{ name: 'reason', kind: 'text', label: s.needsReason ? 'Why this is their money' : 'Note (optional)', required: s.needsReason, check: maxChars(300), placeholder: 'e.g. they sent the screenshot' }]}
+      run={async (v) => {
+        await api.post(`/finance/bank-credits/${encodeURIComponent(creditId)}/link-person`, {
+          ...(s.subjectType === 'job_seeker' ? { jobSeekerId: s.subjectId } : { businessId: s.subjectId }),
+          kind: s.kind,
+          reason: String(v.reason ?? '').trim() || undefined,
+        });
+        onDone();
+      }}
+      success={`Linked to ${s.code}`}
+    />
+  );
+}
+
+function Suggestions({ rows, creditId, onDone }: { rows: Suggestion[]; creditId: string; onDone: () => void }) {
+  return (
+    <Card icon="flags" tone="royal" title="Most likely whose money this is">
+      <p style={{ marginTop: 0 }}>Guesses from what we know, best first. Check before you link: nothing is linked by itself.</p>
+      {rows.map((s) => (
+        <div key={`${s.subjectType}-${s.subjectId}`} className="fin-row-actions" style={{ marginBottom: 10 }}>
+          <span>
+            <span className="fin-strong">
+              {s.code} · {s.name}
+            </span>
+            <span className="fin-sub">{s.reasons.length ? s.reasons.join(' · ') : `Can pay ${formatINR(s.amountPaise)}`}</span>
+          </span>
+          <LinkPersonButton s={s} creditId={creditId} onDone={onDone} />
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+interface UnlinkedRow {
+  id: string;
+  kind: 'bank_credit' | 'card';
+  at: string;
+  utr: string | null;
+  payerName: string | null;
+  payerVpaMasked: string | null;
+  remark: string | null;
+  receivedPaise: number;
+  status: string;
+  probablyCounted?: ProbablyCounted | null;
+}
+
+/** Statuses of a bank credit that is not linked to anybody (money in, FN-MoneyIn): not matched, short, wrong amount. */
+const UNLINKED = ['not_matched', 'less', 'wrong_amount'];
+
+/**
+ * "Bank money not linked yet" (owner, 27 Dec 2026): the Money today tile opens here. Every bank credit Finance typed in that is not
+ * tied to a person or business yet, every day (Money in lists them whatever the period), each with its own Match button.
+ */
+function UnlinkedCredits() {
+  const to = useScreenPath();
+  const now = useNow(60_000);
+  const query = useQuery({
+    queryKey: ['finance', 'money-in', 'unlinked'],
+    queryFn: () => api.get<{ rows: UnlinkedRow[] }>('/finance/money-in', { query: periodToUtcRange(periodFor('month', now)) }),
+  });
+  const rows = (query.data?.rows ?? []).filter((r) => r.kind === 'bank_credit' && UNLINKED.includes(r.status));
+  const total = rows.reduce((sum, r) => sum + r.receivedPaise, 0);
+  const counted = rows.filter((r) => r.probablyCounted).reduce((sum, r) => sum + r.receivedPaise, 0);
+  const columns: Column<UnlinkedRow>[] = [
+    { key: 'when', header: 'Received', cell: (r) => formatDateTimeIST(r.at), sortValue: (r) => r.at, csv: (r) => r.at },
+    { key: 'from', header: 'From', cell: (r) => (r.payerName ? `${r.payerName}${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}` : `Unknown UPI ID${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}`), csv: (r) => r.payerName },
+    { key: 'utr', header: 'UTR', cell: (r) => r.utr ?? '—', hideOnPhone: true, csv: (r) => r.utr },
+    { key: 'note', header: 'Note', cell: (r) => r.remark ?? 'No reference in the note', hideOnPhone: true, csv: (r) => r.remark },
+    { key: 'amount', header: 'Amount', align: 'right', cell: (r) => formatINR(r.receivedPaise), sortValue: (r) => r.receivedPaise, csv: (r) => r.receivedPaise / 100 },
+    {
+      key: 'match',
+      header: '',
+      align: 'right',
+      cell: (r) => (
+        <>
+          {r.probablyCounted && <ProbablyCountedLink creditId={r.id} amountPaise={r.receivedPaise} p={r.probablyCounted} />}
+          <ButtonLink size="compact" to={`${to('FN-Match')}?credit=${encodeURIComponent(r.id)}`}>
+            Match
+          </ButtonLink>
+        </>
+      ),
+    },
+  ];
+  return (
+    <>
+      <div className="rule" style={{ borderLeftColor: 'var(--gold-raw)', fontSize: 13 }} data-testid="unlinked-total">
+        {query.data ? (
+          <>
+            <strong>Bank money not linked yet: {formatINR(total)}</strong> in {rows.length} bank credit{rows.length === 1 ? '' : 's'}, every day. It is real money in the bank, but it is not in Revenue until each credit is matched to a person or business.
+            {counted > 0 ? ` Of this, ${BANK_WORDS.probably(formatINR(counted))}` : ''}
+          </>
+        ) : (
+          'Bank money not linked yet'
+        )}
+      </div>
+      <Card flush>
+        <DataTable
+          columns={columns}
+          rows={query.data ? rows : undefined}
+          rowKey={(r) => r.id}
+          caption="Bank money not linked yet"
+          loading={query.isPending}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          pageSize={50}
+          emptyTitle="Every bank credit is linked."
+        />
+      </Card>
+      <ButtonLink to={`${to('FN-MoneyIn')}?status=not_matched`}>See credits not matched in Money in</ButtonLink>
+    </>
+  );
+}
+
 export default function MatchPayment() {
   const to = useScreenPath();
   const navigate = useNavigate();
@@ -183,10 +334,7 @@ export default function MatchPayment() {
     return (
       <div className="lb-page">
         <TopBar icon="moneyIn" iconTone="cyan" back={back} title="Match a payment" subtitle="Find what an unclaimed bank credit was for." showSearch={false} />
-        <Card>
-          <EmptyState emoji="🔎" title="Choose a bank credit to match.">Open Money in and press Match on a credit nobody claimed.</EmptyState>
-          <ButtonLink to={`${to('FN-MoneyIn')}?status=not_matched`}>See credits not matched</ButtonLink>
-        </Card>
+        <UnlinkedCredits />
       </div>
     );
   }
@@ -210,6 +358,7 @@ export default function MatchPayment() {
             <strong>Bank credit: {formatINR(d.credit.amountPaise)}</strong> · {formatDateTimeIST(d.credit.at)} · {d.credit.payerVpaMasked ? `UPI ${d.credit.payerVpaMasked}` : (d.credit.payerName ?? 'unknown payer')} · UTR {d.credit.utr} ·{' '}
             {d.credit.remark ? `note: “${d.credit.remark}”` : 'no reference in the note'}
           </div>
+          {d.credit.status === 'unmatched' && d.suggestions && d.suggestions.length > 0 && <Suggestions rows={d.suggestions} creditId={creditId} onDone={() => navigate(to('FN-MoneyIn'))} />}
           {d.credit.status !== 'unmatched' ? (
             <Card>
               {d.credit.status === 'void' ? (
@@ -231,7 +380,7 @@ export default function MatchPayment() {
                 <Card icon="flags" tone="orange" title="Paid a different amount">
                   {d.typedThisUtr.map((p) => (
                     <p key={p.paymentId} style={{ marginTop: 0 }}>
-                      <strong>{p.who ? `${p.who.code} · ${p.who.name}` : p.paymentCode}</strong> typed this UTR for {TYPE[p.type] ?? p.type} ({p.paymentCode}): asked {formatINR(p.expectedPaise)}, received {formatINR(p.receivedPaise)}. A different amount is never matched. Return the money below and have the person called, so they pay the right amount.
+                      <strong>{p.who ? `${p.who.code} · ${p.who.name}` : p.paymentCode}</strong> typed this UTR for {TYPE[p.type] ?? p.type} ({p.paymentCode}): asked {formatINR(p.expectedPaise)}, received {formatINR(p.receivedPaise)}. It is never matched by itself. If it is one of their payments, link it under “Most likely whose money this is”; if not, return the money below and have the person called.
                     </p>
                   ))}
                 </Card>

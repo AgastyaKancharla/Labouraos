@@ -195,7 +195,7 @@ services:
         value: telecmi
       # Customer app pushes: mock writes them to the log. `real` before customers start.
       - key: CUSTOMER_PUSH_PROVIDER_MODE
-        value: mock
+        value: real
 
       # WhatsApp (Meta). Webhook in the Meta app: https://app.laboura.in/whatsapp/webhook
       - key: WHATSAPP_ACCESS_TOKEN
@@ -365,7 +365,7 @@ services:
       - key: TELEPHONY_PROVIDER_MODE
         value: telecmi
       - key: CUSTOMER_PUSH_PROVIDER_MODE
-        value: mock
+        value: real
       - key: WHATSAPP_ACCESS_TOKEN
         fromService:
           type: web

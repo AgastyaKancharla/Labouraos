@@ -4,18 +4,35 @@ import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 
 /**
- * Owner, 22 Dec 2026: "Copy link" beside the send buttons. Meta caps template messages, so the agent asks the person to send
- * "Hi" on WhatsApp, copies the consent, payment or (for a business) agreement link here and pastes it into the chat. Makes a fresh link, sends nothing.
- * 23 Dec 2026: the same button beside EVERY send-link button: `copyPath` is the copy route that sits next to the send route
- * (POST <send route>/copy), `copyBody` its body (only the payment-only link needs one).
+ * "Copy link" beside a send button: the server makes the link for this record only, audits it and sends nothing, so the
+ * agent can pass it on another way when WhatsApp stops a send (owner, 28 Dec 2026). `copyPath` is the copy route that
+ * sits next to the send route, `copyBody` its body.
  */
-type Props = { testId?: string; /** In a narrow list row: show the link text only when the clipboard refused it. */ quiet?: boolean } & (
-  | { jobSeekerId: string; kind: 'registration' | 'payment' | 'first_payment' | 'balance' }
-  | { businessId: string }
-  | { copyPath: string; copyBody?: Record<string, unknown>; disabled?: boolean }
-);
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.setAttribute('readonly', '');
+    box.style.position = 'fixed';
+    box.style.opacity = '0';
+    document.body.appendChild(box);
+    box.select();
+    try {
+      return document.execCommand?.('copy') === true;
+    } catch {
+      return false;
+    } finally {
+      box.remove();
+    }
+  }
+}
 
-export function CopyLinkButton({ testId, quiet, ...of }: Props) {
+type Props = { testId?: string; /** In a narrow list row: show the link text only when the clipboard refused it. */ quiet?: boolean; copyPath: string; copyBody?: Record<string, unknown>; disabled?: boolean; /** Shorter words for a narrow card. */ text?: string };
+
+export function CopyLinkButton({ testId, quiet, copyPath, copyBody, disabled, text: idleText }: Props) {
   const t = useT();
   const [state, setState] = useState<'idle' | 'busy' | 'copied' | 'failed'>('idle');
   const [shown, setShown] = useState<string | null>(null);
@@ -25,34 +42,23 @@ export function CopyLinkButton({ testId, quiet, ...of }: Props) {
     setState('busy');
     setMessage(null);
     try {
-      const res = 'copyPath' in of
-        ? await api.post<{ text: string }>(of.copyPath, of.copyBody ?? {})
-        : 'businessId' in of
-        ? await api.post<{ text: string }>(`/businesses/${encodeURIComponent(of.businessId)}/agreement-links/copy`, {})
-        : of.kind === 'balance'
-          ? await api.post<{ text: string }>('/two-part-fee/balance-link/copy', { jobSeekerId: of.jobSeekerId })
-          : await api.post<{ text: string }>('/consent/links/copy', of);
-      setShown(res.text);
-      setClipboardRefused(false);
-      try {
-        await navigator.clipboard.writeText(res.text);
-      } catch {
-        // The clipboard can be refused; the text stays on screen to copy by hand.
-        setClipboardRefused(true);
-      }
+      const res = await api.post<{ text?: string; link?: string }>(copyPath, copyBody ?? {});
+      const text = res.text ?? res.link;
+      if (!text) throw new Error(t('reg.copyLink.failed'));
+      setShown(text);
+      // The clipboard can be refused (the browser forgets the press while the link is made): try the older way, and
+      // say "Copied" only when one of them worked; else the text stays on screen to copy by hand.
+      setClipboardRefused(!(await writeClipboard(text)));
       setState('copied');
     } catch (e) {
-      if (shown) setState('copied');
-      else {
-        setMessage(e instanceof Error && e.message ? e.message : null);
-        setState('failed');
-      }
+      setMessage(e instanceof Error && e.message ? e.message : null);
+      setState('failed');
     }
   };
   return (
     <div>
-      <Button size="compact" disabled={state === 'busy' || ('disabled' in of && of.disabled === true)} onClick={() => void copy()} data-testid={testId}>
-        {state === 'copied' ? t('reg.copyLink.copied') : t('reg.copyLink')}
+      <Button size="compact" disabled={state === 'busy' || disabled === true} onClick={() => void copy()} data-testid={testId}>
+        {state !== 'copied' ? idleText ?? t('reg.copyLink') : clipboardRefused ? 'Not copied: copy the text below' : t('reg.copyLink.copied')}
       </Button>
       {state === 'failed' && <p className="muted" role="alert">{message ?? t('reg.copyLink.failed')}</p>}
       {state === 'copied' && !quiet && <p className="muted">{t('reg.copyLink.hint')}</p>}

@@ -14,18 +14,21 @@ import { ApiError } from '../../../lib/api/errors';
 import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { useRuntimeSwitches } from '../../shared/useRuntimeSwitches';
 import { callWorkKeys, useProfile, type SeekerProfile } from '../_lib/api';
 import { stopwatch } from '../_lib/format';
+import { CallNextButton } from '../_lib/CallNextButton';
 import { BestJobs, Glance, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
 import { useLiveCall } from '../_lib/useLiveCall';
 import { CallTestButtons } from '../_lib/CallTestButtons';
 import { CallOutcomeForm } from '../../shared/ContactOutcome/CallOutcomeForm';
+import { isMatchCall } from '../../shared/matchmaker-desk/match-call';
 
 /**
  * On a call — design CA05-OnCall. Whether the call connected comes only from
  * the calling system: until it says "answered" the form does not appear, and
- * a call that ends unanswered moves to the No answer screen (CA05n). The
+ * a call that ends unanswered says so here, with Call next. The
  * agent picks what was said from the fixed list; "Call me back" needs a date
  * and time; turning down an offer needs a reason.
  */
@@ -45,8 +48,9 @@ export default function OnCall() {
 
   useEffect(() => {
     if (!c) return;
-    if (c.final && !c.answered) navigate(to('CA05n-NoAnswer', { id }), { replace: true });
-    else if (c.relatedType === 'follow_up_task' && c.relatedId) navigate(`${to('CA10b-FollowUpAnswer', { id: c.relatedId })}?call=${encodeURIComponent(id)}`, { replace: true });
+    // Owner, 28 Dec 2026: an unanswered call is logged by itself and said here; nothing moves the agent on.
+    if (c.final && !c.answered) return;
+    if (c.relatedType === 'follow_up_task' && c.relatedId) navigate(`${to('CA10b-FollowUpAnswer', { id: c.relatedId })}?call=${encodeURIComponent(id)}`, { replace: true });
   }, [c, id, navigate, to]);
 
   const p = profile.data;
@@ -75,7 +79,7 @@ export default function OnCall() {
                 </div>
               ) : (
                 <div className="warn" role="status" aria-live="polite">
-                  {t('ca.call.ringing')}
+                  {t(c.final ? 'phone.noAnswer' : 'ca.call.ringing')}
                 </div>
               )}
               <CallTestButtons call={c} />
@@ -86,12 +90,18 @@ export default function OnCall() {
                   profileCode={p?.code ?? null}
                   relatedType={c.relatedType}
                   relatedId={c.relatedId}
-                  withCallNext
+                  withCallNext={!isMatchCall(c)}
                   // Owner, 21 Dec 2026: saving must never dial by itself. The main button (and Enter) only saves; the next call
                   // starts only from the separate "Save & call next" button.
-                  onSaved={(primary) => (primary ? navigate(to('CA03-Home')) : callNext())}
+                  // 28 Dec 2026: a call placed from Matches goes back to Matches, at the next person.
+                  onSaved={(primary) => (isMatchCall(c) ? navigate(to('CA-Matches')) : primary ? navigate(to('CA03-Home')) : callNext())}
                 />}
-              {!c.answered && <p className="sub">{t('ca.call.noAnswerLink')}</p>}
+              {!c.answered && !c.final && <p className="sub">{t('ca.call.noAnswerLink')}</p>}
+              {!c.answered && c.final && (
+                <div>
+                  <CallNextButton name={c.next?.name} compact={false} />
+                </div>
+              )}
             </div>
           </div>
           {p?.type === 'job_seeker' && (
@@ -130,6 +140,7 @@ function OutcomeForm({
   saved: string | null;
 }) {
   const t = useT();
+  const { automaticHits } = useRuntimeSwitches();
   const toast = useToast();
   const navigate = useNavigate();
   const to = useScreenPath();
@@ -203,7 +214,7 @@ function OutcomeForm({
         <label htmlFor="ca-note">{outcome === 'rejected_offer' ? t('ca.call.reason') : t('ca.call.note')}</label>
         <textarea id="ca-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
       </div>
-      <p className="sub">{t('ca.call.explain')}</p>
+      <p className="sub">{t(automaticHits ? 'ca.call.explain' : 'ca.call.explainPaused')}</p>
       {error && <p className="vno" role="alert">{error}</p>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {/* Owner, 21 Dec 2026: the main button only saves; dialling the next person is a separate, deliberate tap. */}

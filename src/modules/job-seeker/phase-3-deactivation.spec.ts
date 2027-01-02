@@ -6,6 +6,7 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JobSeekerService } from './job-seeker.service';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 describe('Phase 3 Task 4: 3-Hit Deactivation and Refund Entitlement', () => {
   let app: INestApplication;
@@ -20,6 +21,8 @@ describe('Phase 3 Task 4: 3-Hit Deactivation and Refund Entitlement', () => {
   const timestamp = Date.now();
   const password = 'Password123!Secure';
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -27,6 +30,8 @@ describe('Phase 3 Task 4: 3-Hit Deactivation and Refund Entitlement', () => {
 
     app = moduleRef.createNestApplication();
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
 
     prisma = app.get<PrismaService>(PrismaService);
     jobSeekerService = app.get<JobSeekerService>(JobSeekerService);
@@ -73,6 +78,7 @@ describe('Phase 3 Task 4: 3-Hit Deactivation and Refund Entitlement', () => {
   });
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (prisma) {
       await prisma.contactAttempt.deleteMany({
         where: { jobSeekerId },

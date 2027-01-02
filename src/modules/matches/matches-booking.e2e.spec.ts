@@ -8,6 +8,10 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { SMS_PROVIDER, SmsProvider } from '../message/sms.provider';
 import { WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /**
  * Owner, 21 Dec 2026: a Team Lead, Manager or the CEO books an interview for an agent (decision 7); a shop that paid but is
  * not field-checked can be booked with a warning and a tick (decision 8); the "Paid, needs action" tab (decision 8 + owner

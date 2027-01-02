@@ -11,6 +11,7 @@ import { MockWhatsAppProvider } from '../../common/whatsapp/mock-whatsapp.provid
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
 import { loadAgentWaiting } from './agent-waiting';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const APP_SECRET = 'whatsapp_app_secret_for_owner_tests_32c';
 /** Wednesday 14 April 2027, 11:00 IST: a date no other suite opens attendance days on. */
@@ -149,6 +150,11 @@ describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour alert 
   }
 
   beforeAll(async () => {
+    // The old form bot is off since 30 Dec 2026 (switch old_form_bot, default off): its flow stays tested until it is removed.
+    const isOn = RuntimeSwitchService.prototype.isOn;
+    jest.spyOn(RuntimeSwitchService.prototype, 'isOn').mockImplementation(function (this: RuntimeSwitchService, key: string) {
+      return key === 'old_form_bot' ? Promise.resolve(true) : isOn.call(this, key);
+    });
     process.env.WHATSAPP_APP_SECRET = APP_SECRET;
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(WHATSAPP_PROVIDER)

@@ -4,7 +4,7 @@
 
 export const appSignupsEn = {
   'nav.appSignups': 'App sign-ups',
-  'screen.C-AppSignups': 'App sign-ups',
+  'screen.C-AppSignups': 'Laboura app',
   'screen.MG-AppSignups': 'App sign-ups',
   'screen.T-AppSignups': 'App sign-ups',
   'appSignup.registeredInApp': 'Registered in the app',

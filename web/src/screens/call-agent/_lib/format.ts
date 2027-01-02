@@ -165,7 +165,7 @@ export function personRef(item: { code: string | null; subjectId: string }): str
 
 /**
  * The person page or business page for a missed call, a callback or a chat request (owner, 23 Dec 2026: every list opens the
- * one page with the timeline). The other work (follow-ups, offers, stuck registrations) keeps opening the profile, whose call
+ * one page with the timeline; in the call agent console screenPath turns both into the one-page profile). The other work (follow-ups, offers, stuck registrations) keeps opening the profile, whose call
  * carries that work's own purpose. Null = open the profile.
  */
 export function personPageScreen(item: { kind: string; subjectType: string }): 'PP-Person' | 'PP-Business' | null {

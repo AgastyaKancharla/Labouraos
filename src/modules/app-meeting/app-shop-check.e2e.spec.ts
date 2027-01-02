@@ -9,6 +9,10 @@ import { FollowUpService } from '../follow-up/follow-up.service';
 import { MapsLinkService } from '../maps-link/maps-link.service';
 import { AppShopCheckService } from './app-shop-check.service';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 jest.setTimeout(120000);
 
 const API = '/customer-api/v1';
@@ -62,6 +66,7 @@ describe('Laboura app: shop check (API and database)', () => {
     for (const [key, value] of Object.entries(fields)) void req.field(key, value);
     return req;
   };
+  const prove = (o: Owner, body: Record<string, string>) => http().post(`${path(o)}/proof`).set('Authorization', o.bearer).send(body);
   const at = (metresNorth: number) => ({ latitude: String(LAT + metresNorth / 111_195), longitude: String(LNG), accuracyMeters: '12' });
   const business = (o: Owner) => prisma.business.findUniqueOrThrow({ where: { id: o.businessId } });
   const tasks = (o: Owner) => prisma.followUpTask.findMany({ where: { kind: 'app_shop_check', subjectId: o.businessId } });
@@ -112,10 +117,14 @@ describe('Laboura app: shop check (API and database)', () => {
 
   it('a photo at the shop: the app passes it, nobody gets a task, and a second job asks nothing', async () => {
     const o = await owner();
-    expect((await send(o, { placeId: `pass-${stamp}`, placeName: 'Green Leaf Café', ...at(80) }).expect(200)).body).toMatchObject({ state: 'done', placeName: 'Green Leaf Café' });
+    expect((await send(o, { placeId: `pass-${stamp}`, placeName: 'Green Leaf Café', ...at(80) }).expect(200)).body).toMatchObject({ state: 'proof', placeName: 'Green Leaf Café', hasPhoto: true, proof: null });
     expect(await business(o)).toMatchObject({ appCheckStatus: 'passed', appCheckedByStaffId: null, verificationStatus: 'lead', mapsPlaceKey: `place:pass-${stamp}` });
     expect(await tasks(o)).toHaveLength(0);
     await prisma.vacancy.create({ data: { code: `VC-SC${stamp}S`, businessId: o.businessId, tradeSkill: 'Cleaner', status: 'open' } });
+    // One proof of the business is still asked; a wrong number is refused.
+    expect((await prove(o, { kind: 'gst', number: '29ABCDE1234F1Z0' }).expect(400)).body.code).toBe('VALIDATION_FAILED');
+    expect((await prove(o, { kind: 'shop_licence', number: `SE/${stamp}/1` }).expect(200)).body).toMatchObject({ state: 'done', proof: { kind: 'shop_licence' } });
+    expect(await business(o)).toMatchObject({ documentsStatus: 'documented', shopEstablishmentNumber: `SE/${stamp}/1` });
     expect(await state(o)).toMatchObject({ state: 'done', asked: false });
     expect((await send(o, { placeId: `pass-${stamp}`, ...at(80) }).expect(409)).body.code).toBe('NOT_ALLOWED');
   });
@@ -131,7 +140,9 @@ describe('Laboura app: shop check (API and database)', () => {
     const [task] = await tasks(o);
     expect(task).toMatchObject({ status: 'pending', assignedStaffId: agentId, subjectType: 'business' });
     expect(task!.notes).not.toMatch(new RegExp(`Shop ${stamp}|\\+?9173`));
-    expect((await send(o, { ...place, ...at(20) }).expect(200)).body.state).toBe('done');
+    expect((await send(o, { ...place, ...at(20) }).expect(200)).body.state).toBe('proof');
+    // A live photo of the paper is a proof too.
+    expect((await http().post(`${path(o)}/proof`).set('Authorization', o.bearer).attach('photo', jpeg(), 'paper.jpg').field('captureSource', 'live_camera').field('kind', 'trade_licence').expect(200)).body).toMatchObject({ state: 'done', proof: { kind: 'trade_licence', last4: null } });
     expect((await tasks(o))[0]).toMatchObject({ status: 'done', answer: 'shop_ok' });
   });
 
@@ -140,7 +151,10 @@ describe('Laboura app: shop check (API and database)', () => {
     await send(first, { placeId: `mall-a-${stamp}`, ...at(5) }).expect(200);
     expect((await send(copy, { placeId: `mall-a-${stamp}`, ...at(6) }).expect(200)).body).toMatchObject({ state: 'call', reason: 'same_shop' });
     expect((await tasks(copy))[0]!.notes).toContain(first.code);
-    expect((await send(neighbour, { placeId: `mall-b-${stamp}`, ...at(7) }).expect(200)).body.state).toBe('done');
+    expect((await send(neighbour, { placeId: `mall-b-${stamp}`, ...at(7) }).expect(200)).body.state).toBe('proof');
+    // The licence of another shop is not his: a person looks.
+    await prove(first, { kind: 'trade_licence', number: `TL-${stamp}` }).expect(200);
+    expect((await prove(neighbour, { kind: 'trade_licence', number: `tl-${stamp}` }).expect(200)).body).toMatchObject({ state: 'call', reason: 'same_shop' });
   });
 
   it('no Google Maps place: one call, and staff\'s yes passes it', async () => {
@@ -153,6 +167,16 @@ describe('Laboura app: shop check (API and database)', () => {
     await answer(o, 'shop_ok');
     expect(await state(o)).toMatchObject({ state: 'done' });
     expect(await business(o)).toMatchObject({ appCheckStatus: 'passed', appCheckedByStaffId: agentId });
+  });
+
+  it('not on Google Maps: the photo is kept for his card and staff call; no paper at all is one call too', async () => {
+    const o = await owner();
+    expect((await send(o, { noPlace: 'true', ...at(3) }).expect(200)).body).toMatchObject({ state: 'call', reason: 'no_place', hasPhoto: true });
+    const bare = await owner();
+    expect((await send(bare, { placeId: `bare-${stamp}`, ...at(2) }).expect(200)).body.state).toBe('proof');
+    expect((await http().post(`${path(bare)}/call`).set('Authorization', bare.bearer).expect(200)).body).toMatchObject({ state: 'call', reason: 'no_proof' });
+    await answer(bare, 'shop_ok');
+    expect((await state(bare)).state).toBe('done');
   });
 
   it('staff say no: it needs a reason, the business stays out, and it is told once', async () => {
@@ -187,4 +211,27 @@ describe('Laboura app: shop check (API and database)', () => {
     });
     return app.get(FollowUpService).completeTask(task!.id, { callRecordId: call.id, answer: value, notes } as never, agentId);
   }
+
+  describe('with the business check off (the default)', () => {
+    beforeAll(() => { process.env.BUSINESS_CHECK_REQUIRED = 'off'; });
+    afterAll(() => { process.env.BUSINESS_CHECK_REQUIRED = 'on'; });
+
+    it('nothing given is never "done": photo, then proof, then done, and no staff member gets a task', async () => {
+      const o = await owner();
+      expect(await state(o)).toMatchObject({ state: 'photo', hasPhoto: false, proof: null, holds: false, asked: false });
+      expect((await send(o, { placeId: `off-${stamp}`, ...at(2000) }).expect((r) => expect([200, 201]).toContain(r.status))).body).toMatchObject({ state: 'proof', hasPhoto: true });
+      expect((await business(o)).appCheckReason).toBe('too_far');
+      expect((await prove(o, { kind: 'trade_licence', number: `TL${stamp}9` })).body).toMatchObject({ state: 'done', proof: { kind: 'trade_licence' } });
+      expect(await tasks(o)).toHaveLength(0);
+    });
+
+    it('not on Google Maps: the photo is enough; a call comes only when he asks for it', async () => {
+      const o = await owner();
+      expect((await send(o, { noPlace: 'true', ...at(0) })).body).toMatchObject({ state: 'proof', hasPhoto: true });
+      expect(await tasks(o)).toHaveLength(0);
+      expect((await http().post(`${path(o)}/call`).set('Authorization', o.bearer)).body.state).toBe('call');
+      expect(await tasks(o)).toHaveLength(1);
+      expect((await prove(o, { kind: 'trade_licence', number: `TL${stamp}8` })).body.state).toBe('done');
+    });
+  });
 });

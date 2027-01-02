@@ -1,33 +1,72 @@
-.ct-grid { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
-.ct-left, .ct-right { display: grid; gap: 12px; }
+.ct-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 14px; align-items: start; }
+.ct-left { display: grid; gap: 12px; position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; }
 .ct-h { margin: 0 0 8px; font-size: 16px; }
 .ct-dial { display: grid; gap: 12px; padding: 16px; }
-.ct-number { height: 44px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 20px; letter-spacing: .04em; width: 100%; box-sizing: border-box; }
-.ct-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.ct-key { height: 54px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; font-size: 22px; cursor: pointer; }
-.ct-key:hover { background: #f1f5f9; }
+.ct-display { border: 2px solid #0b4fbf; border-radius: 14px; padding: 8px 12px; display: grid; gap: 6px; }
+.ct-number { height: 40px; border: 0; font-size: 22px; font-weight: 800; letter-spacing: .04em; width: 100%; box-sizing: border-box; background: transparent; }
+.ct-number::placeholder { font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.ct-match { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #eef4ff; border-radius: 10px; padding: 7px 9px; font-size: 12.5px; }
+.ct-match .ct-sub { display: block; }
+.ct-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 6px; justify-items: center; }
+.ct-key { width: 60px; height: 60px; border-radius: 50%; border: 1px solid #e1e8f3; background: #f1f5fb; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ct-key b { font-size: 21px; }
+.ct-key span { font-size: 9px; letter-spacing: .12em; color: #5b6884; }
+.ct-key:hover { background: #e2eaf8; }
 .ct-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.ct-call { flex: 1; min-height: 44px; font-weight: 700; }
+.ct-back { width: 52px; min-height: 44px; }
+.ct-call { flex: 1; min-height: 44px; font-weight: 800; font-size: 16px; }
 .ct-help { margin: 0; color: #475569; font-size: 13px; }
+.ct-recent { border-top: 1px solid #eef2f8; padding-top: 10px; font-size: 12px; }
 .ct-note { padding: 12px 14px; display: grid; gap: 8px; border-color: #fcd34d; background: #fffbeb; }
 .ct-note p { margin: 0; }
-.ct-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.ct-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
-.ct-dir { width: 22px; text-align: center; color: #64748b; }
-.ct-who { display: grid; flex: 1; min-width: 0; }
-.ct-sub { color: #64748b; font-size: 12px; }
-.ct-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
-.ct-chip { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; min-height: 32px; }
-.ct-chip--on { background: #0f172a; border-color: #0f172a; color: #fff; }
-.ct-day { margin: 10px 0 2px; font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .04em; }
-.ct-dir--missed, .ct-missed { color: #b91c1c; }
-.ct-people { display: grid; gap: 8px; }
 .ct-today { padding: 12px 14px; }
 .ct-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-@media (max-width: 860px) { .ct-grid { grid-template-columns: minmax(0, 1fr); } }
-.ct-rec { padding: 0 0 8px 36px; }
-.ct-count { color: #64748b; font-weight: 600; }
-.ct-calls { list-style: none; margin: 0 0 8px; padding: 4px 0 4px 36px; border-left: 2px solid #e2e8f0; margin-left: 10px; }
-.ct-call-item { padding: 6px 0; border-bottom: 1px dashed #f1f5f9; }
-.ct-call-line { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.ct-calls .ct-rec { padding: 4px 0 0 30px; }
+
+.ct-log { display: grid; gap: 10px; padding: 14px; min-width: 0; }
+.ct-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.ct-chip { border: 1px solid #c5d4ef; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; min-height: 32px; }
+.ct-chip--on { background: #0b4fbf; border-color: #0b4fbf; color: #fff; }
+.ct-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ct-scroll { max-height: calc(100vh - 275px); min-height: 320px; overflow-y: auto; }
+.ct-list { list-style: none; margin: 0; padding: 0; }
+.ct-day { margin: 14px 0 4px; font-size: 13px; font-weight: 700; color: #475569; }
+.ct-item { border-bottom: 1px solid #e8edf5; }
+.ct-row { display: flex; align-items: center; gap: 10px; }
+.ct-tap { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 6px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ct-tap strong { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.ct-dir { width: 34px; height: 34px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.ct-dir--received { background: #dcfce7; color: #15803d; }
+.ct-dir--dialled { background: #dbeafe; color: #1d4ed8; }
+.ct-dir--missed { background: #fde7e4; color: #b42318; }
+.ct-missed { color: #b42318; }
+.ct-rounds { display: flex; gap: 6px; flex: none; }
+.ct-round { width: 36px; height: 36px; flex: none; padding: 0; border: 1px solid #d6e0f0; border-radius: 50%; background: #fff; color: #334155; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ct-round:hover { background: #eef4ff; }
+.ct-round:disabled { opacity: .5; cursor: not-allowed; }
+.ct-round--call { background: #15803d; border-color: #15803d; color: #fff; }
+.ct-round--call:hover { background: #166534; }
+.ct-round--whatsapp { color: #15803d; }
+.ct-round--outcome { background: #c2410c; border-color: #c2410c; color: #fff; }
+.ct-round--outcome:hover { background: #9a3412; }
+.ct-under { padding: 0 0 12px 44px; }
+.ct-under audio { height: 36px; max-width: 420px; }
+.ct-time { color: #475569; font-size: 13px; white-space: nowrap; }
+.ct-older { display: block; margin: 12px auto; }
+.ct-sub { color: #5b6884; font-size: 12px; }
+.ct-calls { list-style: none; margin: 0; display: grid; gap: 6px; }
+.ct-call-line { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .ct-grid { grid-template-columns: minmax(0, 1fr); }
+  .ct-left { position: static; max-height: none; }
+  .ct-scroll { max-height: none; }
+  .ct-row { flex-wrap: wrap; gap: 0 10px; }
+  .ct-tap { flex-basis: 100%; }
+  .ct-rounds { margin: 0 0 8px auto; }
+  .ct-round { width: 42px; height: 42px; }
+}
+/* Sizing pass (28 Dec): the call list is as tall as the dial pad beside it. */
+.ct-grid > :not(.ct-left) { align-self: stretch; }
+/* The phone bar is a full-width bar at the bottom here (phone.css): room to scroll the last row's buttons above it. */
+@media (max-width: 760px) {
+  body:has(.lb-phone) .ct-grid { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
+}

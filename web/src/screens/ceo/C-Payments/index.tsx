@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { BANK_WORDS, MONEY_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatDateTimeIST } from '../../../lib/format/date';
@@ -53,8 +54,27 @@ interface Summary {
   receivedInclGstPaise: number;
   matched: number;
   unmatchedCredits: number;
+  /** Rupees of the unmatched credits (27 Dec 2026); older APIs leave it out. */
+  unmatchedPaise?: number;
+  /** 28 Dec 2026: the part of it probably received already (paid outside), and the bank total. */
+  probablyCountedPaise?: number;
+  probablyCountedCount?: number;
+  linkedPaise?: number;
+  bankTotalPaise?: number;
   amountMismatches: number;
   duplicatesToRefund: number;
+}
+
+function bankDetail(s: Summary): string {
+  const count = s.unmatchedCredits - (s.probablyCountedCount ?? 0);
+  const counted = s.probablyCountedPaise ?? 0;
+  return [
+    `${count} bank credit${count === 1 ? '' : 's'} not linked to a person or business.`,
+    counted > 0 ? BANK_WORDS.probably(formatINR(counted)) : null,
+    s.bankTotalPaise !== undefined ? BANK_WORDS.split(formatINR(s.bankTotalPaise), formatINR(s.linkedPaise ?? 0), formatINR(counted), formatINR((s.unmatchedPaise ?? 0) - counted)) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 const MATCH: Record<string, string> = { bank_feed: 'Matched automatically', gateway: 'Card · gateway', finance_manual: 'Matched by Finance', recorded_outside: 'Paid outside the app · recorded' };
@@ -125,11 +145,12 @@ export default function PaymentsIn() {
       />
       <PaymentTabs />
       <StatGrid>
-        <StatTile label="Received incl. GST" value={s ? formatINRCompact(s.receivedInclGstPaise) : '—'} tone="gold" loading={loading} />
-        <StatTile label="Matched to a record" value={s?.matched ?? '—'} tone="good" loading={loading} />
-        <StatTile label="Unmatched bank credits" value={s?.unmatchedCredits ?? '—'} tone="orange" loading={loading} />
-        <StatTile label="Amount mismatch" value={s?.amountMismatches ?? '—'} tone="red" loading={loading} />
-        <StatTile label="Duplicate to refund" value={s?.duplicatesToRefund ?? '—'} tone="royal" loading={loading} to={to('C-Payments-Out')} />
+        <StatTile label="Received incl. GST" value={s ? formatINRCompact(s.receivedInclGstPaise) : '—'} tone="gold" loading={loading} counts={MONEY_COUNTS.received} />
+        <StatTile label="Matched to a record" value={s?.matched ?? '—'} tone="good" loading={loading} counts={MONEY_COUNTS.matched} />
+        {/* 27 Dec 2026: count and rupees, all days (the same figure Home and Finance's Money today show). */}
+        <StatTile label="Bank money not linked yet" value={s ? formatINR((s.unmatchedPaise ?? 0) - (s.probablyCountedPaise ?? 0)) : '—'} tone="orange" loading={loading} detail={s ? bankDetail(s) : undefined} counts={MONEY_COUNTS.bankNotLinked} />
+        <StatTile label="Amount mismatch" value={s?.amountMismatches ?? '—'} tone="red" loading={loading} counts={MONEY_COUNTS.amountMismatch} />
+        <StatTile label="Duplicate to refund" value={s?.duplicatesToRefund ?? '—'} tone="royal" loading={loading} to={to('C-Payments-Out')} counts={MONEY_COUNTS.duplicate} />
       </StatGrid>
       <FilterPanel>
         <SearchField value={search} onChange={setSearch} placeholder="Name, PAY- code, UTR or UPI ref" />
@@ -144,7 +165,7 @@ export default function PaymentsIn() {
             { value: 'activation_balance', label: 'Registration balance (Rs 400)' },
             { value: 'placement_fee', label: 'Placement fee' },
             { value: 'first_hire_fee', label: '₹499 first hire (business)' },
-            { value: 'position_fee', label: 'Position fee (Laboura app)' },
+            { value: 'position_fee', label: 'Fee per person needed (Laboura app)' },
             { value: 'guarantee_upgrade', label: 'Guarantee added (business)' },
             { value: 'bypass_charge', label: 'No-bypass charge' },
           ]}
@@ -168,7 +189,7 @@ export default function PaymentsIn() {
               ...((t?.bypassChargeCount ?? 0) > 0 ? [[`No-bypass charges (${t?.bypassChargeCount ?? 0})`, formatINR(t?.bypassChargePaise ?? 0)] as [string, string]] : []),
               [(t?.bypassChargeCount ?? 0) > 0 ? 'GST on fees and charges' : 'GST on placement fees', t ? formatINR(t.gstPaise) : '—'],
               ['Refunds paid', t ? `− ${formatINR(t.refundsPaidPaise)}` : '—'],
-              ['Net revenue (ex-GST)', t ? <b>{formatINR(t.netPaise)}</b> : '—'],
+              ['Money earned (without GST, after refunds)', t ? <b>{formatINR(t.netPaise)}</b> : '—'],
             ]}
           />
         </Card>

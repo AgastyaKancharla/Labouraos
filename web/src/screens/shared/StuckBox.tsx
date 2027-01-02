@@ -1,15 +1,17 @@
 import { CopyLinkButton } from '../call-agent/_lib/CopyLinkButton';
+import { Fragment } from 'react';
+import { JobSeekerPayLinks } from './PayLinks/JobSeekerPayLinks';
+import { BusinessPayLinks } from './PayLinks/BusinessPayLinks';
+import { PayerNumberPicker } from './PayLinks/ToNumberPicker';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/Button';
-import { MobileField } from '../../components/fields/MobileField';
 import { SelectField } from '../../components/fields';
 import { useT } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/en';
 import { api } from '../../lib/api/client';
 import { PAYER_RELATIONS } from '../call-agent/_registration/options';
 import { SendLinkButtons, type SendChannel } from '../../components/SendLinkButtons';
-import { useNumberChoice } from './NumberPicker';
 
 /**
  * "Where they're stuck" (Master Guide rev 204, 21 Nov) on every job seeker,
@@ -75,15 +77,15 @@ export const ACTION: Record<Exclude<StuckAction, 'someone_else_pays'>, { label: 
   partner_terms_link: { label: 'stuck.action.partner_terms_link', run: (id, channel) => api.post(`/referrals/${encodeURIComponent(id)}/terms-links`, { channel }) },
 };
 
-/** The copy route that sits next to each send route (23 Dec 2026): the same link, sent to nobody. */
+/** The copy route that sits next to each send route: the same link for this record, sent to nobody, audited. */
 export function copyButtonFor(action: Exclude<StuckAction, 'someone_else_pays'>, id: string, quiet = false) {
-  const testId = `stuck-copy-${action}`;
-  switch (action) {
-    case 'registration_link': return <CopyLinkButton quiet={quiet} jobSeekerId={id} kind="registration" testId={testId} />;
-    case 'payment_link': return <CopyLinkButton quiet={quiet} jobSeekerId={id} kind="first_payment" testId={testId} />;
-    case 'agreement_link': return <CopyLinkButton quiet={quiet} businessId={id} testId={testId} />;
-    case 'partner_terms_link': return <CopyLinkButton quiet={quiet} copyPath={`/referrals/${encodeURIComponent(id)}/terms-links/copy`} testId={testId} />;
-  }
+  const enc = encodeURIComponent(id);
+  const route: { path: string; body?: Record<string, unknown> } =
+    action === 'registration_link' ? { path: '/consent/links/copy', body: { jobSeekerId: id, kind: 'registration' } }
+    : action === 'payment_link' ? { path: '/consent/links/copy', body: { jobSeekerId: id, kind: 'first_payment' } }
+    : action === 'agreement_link' ? { path: `/businesses/${enc}/agreement-links/copy` }
+    : { path: `/referrals/${enc}/terms-links/copy` };
+  return <CopyLinkButton quiet={quiet} copyPath={route.path} copyBody={route.body} testId={`stuck-copy-${action}`} />;
 }
 
 export function stuckQueryKey(kind: StuckKind, id: string) {
@@ -100,23 +102,24 @@ export function StuckBox({ kind, id, linksBelow = false }: { kind: StuckKind; id
     enabled: Boolean(id),
     retry: false,
   });
-  // Owner, 21 Dec 2026: a business or job seeker with several numbers is asked which one gets the link.
-  const numberChoice = useNumberChoice(kind === 'business' ? 'business' : 'job_seeker', id, 'whatsapp', kind !== 'referral');
   const [otherOpen, setOtherOpen] = useState(false);
   const [otherPhone, setOtherPhone] = useState('');
   const [relation, setRelation] = useState('');
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: stuckQueryKey(kind, id) });
   };
-  // A picked extra number gets the same link once, through "send to another number" (every refusal of the usual send still applies).
-  const OTHER_PURPOSE: Partial<Record<StuckAction, string>> = { registration_link: 'registration', payment_link: 'payment', agreement_link: 'agreement' };
-  const runAction = (action: Exclude<StuckAction, 'someone_else_pays'>, recordId: string, channel?: SendChannel) => {
-    const purpose = OTHER_PURPOSE[action];
-    if (numberChoice.extraNumberId && purpose && (kind === 'job_seeker' || kind === 'business')) {
-      const base = kind === 'business' ? 'businesses' : 'job-seekers';
-      return api.post(`/${base}/${encodeURIComponent(recordId)}/send-to-other-number`, { purpose, extraNumberId: numberChoice.extraNumberId, channel: channel ?? 'whatsapp' });
-    }
-    return ACTION[action].run(recordId, channel);
+  /** One button per link, each with the numbers it may go to; the plain send stays where no such button applies. */
+  const linkFor = (action: Exclude<StuckAction, 'someone_else_pays'>, recordId: string) => {
+    const plain = (
+      <span className="lb-stuck__pair">
+        <SendLinkButtons label={t(ACTION[action].label)} run={(channel) => ACTION[action].run(recordId, channel)} onSent={refresh} testId={`stuck-send-${action}`} memoryKey={`stuck-${action}:${recordId}`} />
+        {copyButtonFor(action, recordId)}
+      </span>
+    );
+    if (action === 'registration_link') return <JobSeekerPayLinks jobSeekerId={recordId} only={['consent']} fallback={plain} onSent={refresh} />;
+    if (action === 'payment_link') return <JobSeekerPayLinks jobSeekerId={recordId} only={['first', 'full', 'balance']} fallback={plain} onSent={refresh} />;
+    if (action === 'agreement_link') return <BusinessPayLinks businessId={recordId} only={['agreement']} fallback={plain} onSent={refresh} />;
+    return plain;
   };
   if (stuck.isLoading || stuck.error || !stuck.data) return null;
   const s = stuck.data;
@@ -147,7 +150,6 @@ export function StuckBox({ kind, id, linksBelow = false }: { kind: StuckKind; id
       ) : (
         s.reason && <p className="sub">{s.reason}</p>
       )}
-      {actions.some((a) => a !== 'someone_else_pays') && numberChoice.picker}
       {actions.length > 0 && (
         <div className="lb-stuck__actions">
           {actions.map((action) =>
@@ -156,17 +158,14 @@ export function StuckBox({ kind, id, linksBelow = false }: { kind: StuckKind; id
                 {t('stuck.action.someone_else_pays')}
               </Button>
             ) : (
-              <span key={action} className="lb-stuck__pair">
-                <SendLinkButtons label={t(ACTION[action].label)} run={(channel) => runAction(action, s.id, channel)} onSent={refresh} testId={`stuck-send-${action}`} memoryKey={`stuck-${action}:${s.id}`} />
-                {copyButtonFor(action, s.id)}
-              </span>
+              <Fragment key={action}>{linkFor(action, s.id)}</Fragment>
             ),
           )}
         </div>
       )}
       {otherOpen && (
         <div className="lb-stuck__other">
-          <MobileField label={t('stuck.otherPhone')} value={otherPhone} onChange={setOtherPhone} required />
+          <PayerNumberPicker subjectId={s.id} value={otherPhone} onChange={setOtherPhone} />
           <SelectField
             label={t('stuck.otherRelation')}
             value={relation}

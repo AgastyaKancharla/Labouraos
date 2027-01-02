@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { en, type MessageKey } from './en';
+import { hi } from './hiConsentShort';
 import { kn } from './kn';
 
 /**
@@ -11,11 +12,14 @@ import { kn } from './kn';
  * owner can read the page in Kannada. That changes only the words on screen (`display`); `language` stays
  * English, so what is recorded, signed or sent does not change. Kannada words are in kn.ts; a key with no
  * Kannada falls back to English.
+ *
+ * 30 Dec 2026: the job seeker consent page also offers Hindi, for its short box only (hiConsentShort.ts); every
+ * other word there falls back to English.
  */
 export const LANGUAGES = ['en'] as const;
 export type Language = (typeof LANGUAGES)[number];
-/** The words on screen: Kannada only on the public link pages, when the reader picks it. */
-export type DisplayLanguage = 'en' | 'kn';
+/** The words on screen: Kannada only on the public link pages, Hindi only on the job seeker consent page's short box. */
+export type DisplayLanguage = 'en' | 'kn' | 'hi';
 
 export type TranslateVars = Record<string, string | number>;
 export type Translate = (key: MessageKey, vars?: TranslateVars) => string;
@@ -31,9 +35,9 @@ export function translate(_language: Language, key: MessageKey, vars?: Translate
   return interpolate(en[key] ?? key, vars);
 }
 
-/** The words for the screen in the chosen display language (Kannada falls back to English key by key). */
+/** The words for the screen in the chosen display language (Kannada and Hindi fall back to English key by key). */
 export function translateDisplay(display: DisplayLanguage, key: MessageKey, vars?: TranslateVars): string {
-  const text = display === 'kn' ? (kn[key] ?? en[key]) : en[key];
+  const text = (display === 'kn' ? kn[key] : display === 'hi' ? hi[key] : undefined) ?? en[key];
   return interpolate(text ?? key, vars);
 }
 

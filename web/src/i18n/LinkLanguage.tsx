@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DisplayLanguageProvider, useI18n, type DisplayLanguage } from './I18nProvider';
+import { HINDI_NAME } from './hiConsentShort';
 import { KANNADA_NAME } from './kn';
 
 /**
@@ -7,15 +8,30 @@ import { KANNADA_NAME } from './kn';
  * The public link pages (/p/…) carry an "English | Kannada" switch. The choice is kept in this browser, so every
  * step of a link (and the next link opened on the same phone) stays in the language picked. Only the words on
  * screen change: what is recorded, signed or sent stays English (`useI18n().language`).
+ *
+ * 30 Dec 2026: on the job seeker consent page (`useConsentPageLanguages`) the switch also offers Hindi, for the page's
+ * short box, and a person who never picked a language starts in the phone's own one.
  */
 export const LINK_LANGUAGE_KEY = 'laboura_link_lang';
 
-export function savedLinkLanguage(): DisplayLanguage {
+/** The language picked on this phone before, or null when none was picked. */
+function pickedLinkLanguage(): DisplayLanguage | null {
   try {
-    return localStorage.getItem(LINK_LANGUAGE_KEY) === 'kn' ? 'kn' : 'en';
+    const saved = localStorage.getItem(LINK_LANGUAGE_KEY);
+    return saved === 'en' || saved === 'kn' || saved === 'hi' ? saved : null;
   } catch {
-    return 'en';
+    return null;
   }
+}
+
+/** The first of the phone's own languages that the consent page has, else English. */
+function phoneLanguage(): DisplayLanguage {
+  const wanted = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const tag of wanted) {
+    const code = (tag ?? '').toLowerCase().split('-')[0];
+    if (code === 'en' || code === 'kn' || code === 'hi') return code;
+  }
+  return 'en';
 }
 
 function saveLinkLanguage(display: DisplayLanguage) {
@@ -26,41 +42,67 @@ function saveLinkLanguage(display: DisplayLanguage) {
   }
 }
 
-const SetLanguageContext = createContext<((display: DisplayLanguage) => void) | null>(null);
+interface LinkLanguageValue {
+  pick: (display: DisplayLanguage) => void;
+  hindiOffered: boolean;
+  /** The consent page is open: offer Hindi and start in the phone's language. Returns the clean-up. */
+  openConsentPage: () => () => void;
+}
+
+const LinkLanguageContext = createContext<LinkLanguageValue | null>(null);
 
 export function LinkLanguageProvider({ children }: { children: ReactNode }) {
-  const [display, setDisplayState] = useState<DisplayLanguage>(savedLinkLanguage);
-  const setDisplay = useCallback((next: DisplayLanguage) => {
-    setDisplayState(next);
+  const [chosen, setChosen] = useState<DisplayLanguage | null>(pickedLinkLanguage);
+  const [hindiOffered, setHindiOffered] = useState(false);
+  const pick = useCallback((next: DisplayLanguage) => {
+    setChosen(next);
     saveLinkLanguage(next);
   }, []);
+  const openConsentPage = useCallback(() => {
+    setHindiOffered(true);
+    // The phone's language is only a starting point: it is not saved as the person's choice.
+    setChosen((was) => was ?? phoneLanguage());
+    return () => setHindiOffered(false);
+  }, []);
+  // Hindi exists only on the consent page: the other link pages show English to someone who picked it.
+  const display: DisplayLanguage = chosen === 'hi' && !hindiOffered ? 'en' : (chosen ?? 'en');
   useEffect(() => {
-    document.documentElement.lang = display;
+    // With Hindi only the short box is in Hindi (it carries its own lang); the page itself is in English.
+    document.documentElement.lang = display === 'kn' ? 'kn' : 'en';
     return () => {
       document.documentElement.lang = 'en';
     };
   }, [display]);
+  const value = useMemo(() => ({ pick, hindiOffered, openConsentPage }), [pick, hindiOffered, openConsentPage]);
   return (
-    <SetLanguageContext.Provider value={setDisplay}>
+    <LinkLanguageContext.Provider value={value}>
       <DisplayLanguageProvider display={display}>{children}</DisplayLanguageProvider>
-    </SetLanguageContext.Provider>
+    </LinkLanguageContext.Provider>
   );
 }
 
-/** "English | Kannada" at the top of every public link page. */
+/** For the job seeker consent page only: Hindi in the switch, and the phone's language to start with. */
+export function useConsentPageLanguages(): void {
+  const open = useContext(LinkLanguageContext)?.openConsentPage;
+  useEffect(() => open?.(), [open]);
+}
+
+/** "English | Kannada" at the top of every public link page ("English | Kannada | Hindi" on the consent page). */
 export function LanguageSwitch() {
   const { t, display } = useI18n();
-  const setDisplay = useContext(SetLanguageContext);
+  const link = useContext(LinkLanguageContext);
+  const hindi = link?.hindiOffered === true;
   const options = useMemo(
     () => [
       { value: 'en' as const, label: 'English', lang: 'en' },
       { value: 'kn' as const, label: KANNADA_NAME, lang: 'kn' },
+      ...(hindi ? [{ value: 'hi' as const, label: HINDI_NAME, lang: 'hi' }] : []),
     ],
-    [],
+    [hindi],
   );
-  if (!setDisplay) return null;
+  if (!link) return null;
   return (
-    <div className="lb-lang" role="group" aria-label={t('pub.lang.label')} data-testid="language-switch">
+    <div className={hindi ? 'lb-lang lb-lang--three' : 'lb-lang'} role="group" aria-label={t('pub.lang.label')} data-testid="language-switch">
       {options.map((o) => (
         <button
           key={o.value}
@@ -68,7 +110,7 @@ export function LanguageSwitch() {
           lang={o.lang}
           className={display === o.value ? 'lb-lang__btn on' : 'lb-lang__btn'}
           aria-pressed={display === o.value}
-          onClick={() => setDisplay(o.value)}
+          onClick={() => link.pick(o.value)}
         >
           {o.label}
         </button>

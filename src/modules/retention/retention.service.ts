@@ -4,11 +4,13 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { APP_CHAT_KEEP_MONTHS } from '../app-chat/app-chat.constants';
 import { draftExpiryCutoff } from '../registration-draft/registration-draft.rules';
 import { callbackLeadExpiredOr } from '../callback-lead/callback-lead.rules';
 import { WhatsAppRetentionResult, cleanupWhatsAppData, openDisputeSubjects } from '../whatsapp-inbox/whatsapp-retention';
 import { BUSINESS_PHOTO_STORAGE, BusinessPhotoStorage } from '../business/storefront-photo.storage';
 import { deleteExpiredOwnerCheckPhotos } from '../business/business-owner-check.service';
+import { deleteExpiredProofPhotos } from '../business/business-owner-photo.service';
 import { IdCheckPhotoService } from '../aadhaar-qr/id-check-photo.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AnonymisationService } from '../../common/anonymisation/anonymisation.service';
@@ -99,6 +101,8 @@ export interface RetentionSummary {
   registrationDraftsDeleted?: number;
   /** "Call back later" leads past their keeping time (owner, 19 Dec 2026): closed > 7 days, open > 30 days after the call-back time. */
   callbackLeadsDeleted?: number;
+  /** Chats of the app's Contact page, 12 months after the last message (27 Dec 2026). */
+  appChatsDeleted?: number;
   /** WhatsApp message text past its time, anonymised conversations and partner leads (21 Nov). */
   whatsapp?: WhatsAppRetentionResult;
 }
@@ -114,6 +118,11 @@ export const RETENTION_JOB_NAME = 'retention-cleanup';
  * "last run" of the nightly clean-up (Keeping data, System jobs); it is shown as "last dry run".
  */
 export const RETENTION_DRY_RUN_JOB_NAME = 'retention-cleanup-dry-run';
+
+/** A mobile number typed in the Laboura app with no account made afterwards (AppInstall). */
+const TYPED_NUMBER_RETENTION_DAYS = 30;
+/** An app sign-up whose permission was never given is made anonymous after this many days. */
+const NO_PERMISSION_DAYS = 30;
 
 @Injectable()
 export class RetentionService {
@@ -198,11 +207,19 @@ export class RetentionService {
 
       // 11. Small-business ID card and address proof photos the Team Lead never checked (> 30 days; rev 212, 25 Nov)
       summary.ownerCheckPhotosDeleted = await deleteExpiredOwnerCheckPhotos(this.prisma, this.visitPhotos, now, dryRun);
+      // 11b. Pictures of a business's papers sent in the Laboura app (> 30 days), and files left over from an erased business (28 Dec 2026)
+      summary.ownerCheckPhotosDeleted += await deleteExpiredProofPhotos(this.prisma, this.visitPhotos, now, dryRun);
 
       // 10. Unfinished registrations in the call agent console (> 7 days; rev 204, 21 Nov)
       await this.cleanupRegistrationDrafts(now, dryRun, summary);
       // 10b. "Call back later" leads (owner, 19 Dec 2026)
       await this.cleanupCallbackLeads(now, dryRun, summary);
+      // 10c. Chats of the Laboura app's Contact page: 12 months after the last message (as WhatsApp text)
+      const chatCutoff = new Date(now);
+      chatCutoff.setUTCMonth(chatCutoff.getUTCMonth() - APP_CHAT_KEEP_MONTHS);
+      summary.appChatsDeleted = dryRun
+        ? await this.prisma.appChat.count({ where: { lastMessageAt: { lt: chatCutoff } } })
+        : (await this.prisma.appChat.deleteMany({ where: { lastMessageAt: { lt: chatCutoff } } })).count;
       // 9. WhatsApp message text (call-recording rule) and the numbers and names of anonymised or stale leads
       // (18 Dec 2026: with the files agents sent, kept in the agreements store under whatsapp-media/.)
       summary.whatsapp = await cleanupWhatsAppData(this.prisma, now, dryRun, () => openDisputeSubjects(this.prisma), (path) => this.agreementStorage.delete(path));
@@ -486,12 +503,33 @@ export class RetentionService {
       summary.otpSessionsDeleted = sessions;
       return;
     }
+    // A number typed in the app that never became an account is kept for 30 days, then only the count stays.
+    await this.prisma.appInstall.updateMany({
+      where: { phoneEncrypted: { not: null }, numberAt: { lt: new Date(now.getTime() - TYPED_NUMBER_RETENTION_DAYS * 24 * 60 * 60 * 1000) } },
+      data: { phoneEncrypted: null },
+    });
     const [links, sessions] = await this.prisma.$transaction([
       this.prisma.publicLink.deleteMany({ where: { expiresAt: { lt: cutoff } } }),
       this.prisma.otpSession.deleteMany({ where: { expiresAt: { lt: cutoff } } }),
     ]);
     summary.publicLinksDeleted = links.count;
     summary.otpSessionsDeleted = sessions.count;
+  }
+
+  /**
+   * App sign-ups whose details reached the server but whose permission never did (26 Dec 2026): nothing allows keeping them.
+   * Only a profile the person made alone in the app, still a lead, never paid, with no permission row at all.
+   */
+  private async neverGavePermission(now: Date): Promise<Set<string>> {
+    const before = new Date(now.getTime() - NO_PERMISSION_DAYS * 24 * 60 * 60 * 1000);
+    const seekers = await this.prisma.jobSeeker.findMany({
+      where: { anonymisedAt: null, status: 'lead', createdAt: { lt: before }, customerProfiles: { some: { linkedVia: 'self_registered' } }, payments: { none: {} } },
+      select: { id: true },
+    });
+    const ids = seekers.map((s) => s.id);
+    const agreed = await this.prisma.consent.findMany({ where: { subjectType: 'job_seeker', subjectId: { in: ids } }, select: { subjectId: true }, distinct: ['subjectId'] });
+    const withRow = new Set(agreed.map((c) => c.subjectId));
+    return new Set(ids.filter((id) => !withRow.has(id)));
   }
 
   private async cleanupProfiles(
@@ -514,8 +552,10 @@ export class RetentionService {
       },
     });
 
+    const neverAgreed = await this.neverGavePermission(now);
     for (const js of candidates) {
-      const isInactive = await this.isJobSeekerInactive(js.id, js.createdAt, js.updatedAt, cutoff);
+      const noPermission = neverAgreed.has(js.id);
+      const isInactive = noPermission || (await this.isJobSeekerInactive(js.id, js.createdAt, js.updatedAt, cutoff));
       if (!isInactive) continue;
 
       if (dryRun) {
@@ -531,7 +571,7 @@ export class RetentionService {
           await this.anonymisationService.anonymise(
             'job_seeker',
             js.id,
-            'Retention policy: inactive for > 23 months',
+            noPermission ? `App sign-up with no permission given in ${NO_PERMISSION_DAYS} days` : 'Retention policy: inactive for > 23 months',
           );
           summary.profilesAnonymised.jobSeekers++;
           summary.profilesAnonymised.total++;

@@ -16,6 +16,7 @@ import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/forma
 import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { MessageHealthTile } from '../../../callcenter/MessageHealthTile';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 export interface MissedCallRow {
   id: string;
@@ -177,14 +178,14 @@ function Give({ row, agents }: { row: MissedCallRow; agents: Agent[] }) {
   if (choices.length === 0) return null;
   return (
     <div className="tl-inline">
-      <select aria-label={`Give the missed call from ${row.maskedPhone} to`} value={agent} onChange={(e) => setAgent(e.target.value)}>
+      <SearchSelect aria-label={`Give the missed call from ${row.maskedPhone} to`} value={agent} onChange={(e) => setAgent(e.target.value)}>
         <option value="">{row.holder ? 'Move to…' : 'Give to…'}</option>
         {choices.map((a) => (
           <option key={a.id} value={a.id}>
             {a.name} · {a.openItems} open{a.onShift ? '' : ' · not on shift'}
           </option>
         ))}
-      </select>
+      </SearchSelect>
       <Button size="compact" variant="primary" onClick={() => give.mutate()} disabled={!agent} loading={give.isPending}>
         {row.holder ? 'Move' : 'Give'}
       </Button>

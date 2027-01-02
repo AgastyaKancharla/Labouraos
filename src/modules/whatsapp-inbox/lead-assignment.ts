@@ -1,4 +1,6 @@
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { istDateKey } from '../signup-tracker/signup-timing';
 import { ownerAccountIds } from '../signup-tracker/signup-owner-accounts';
 import { takesChats, takesInboundCalls } from '../staff/work-queue';
@@ -208,6 +210,12 @@ export async function ownAgentsOf(prisma: PrismaService, subjectType: string | n
   return [];
 }
 
+/**
+ * Only calls (answered or dialled) from this moment count for who a chat belongs to (owner, 28 Dec 2026: all old leads and
+ * chats are parked as one cold list on the holding account). An older call never moves a chat.
+ */
+export const CHAT_FOLLOWS_CALLS_FROM = new Date('2026-12-28T00:00:00+05:30');
+
 /** What the "all chats to" switch needs to know about a chat to tell who already handles the person. */
 export interface ChatHolderInput {
   id: string;
@@ -219,11 +227,16 @@ export interface ChatHolderInput {
 }
 
 /**
- * The call agent already handling a person (owner decision 23 Dec 2026, "all chats to"): for each chat, the active call
- * agent (not an owner account) who
- *   (c) already holds the chat with reason own_agent, else
- *   (b) owns the person's profile (job seeker's assigned agent, business's account agent).
- * Open call-back (missed-call) tasks do NOT count (owner, 23 Dec 10:04). A chat with nobody handling the person is left out of the map.
+ * The call agent a chat belongs to under "all chats to". A call agent gets ONLY the chats of people they were on a call with:
+ * one they dialled, or whose call they answered, from CHAT_FOLLOWS_CALLS_FROM on (owner, 28 Dec 2026). Owning the person's
+ * profile or an old own_agent mark is not enough. Everything else goes to the chosen accounts. For each chat, the active call
+ * agent (not an owner account), in this order:
+ *   1. who already holds it as own_agent AND has talked with the person (the first speaker keeps, owner 25 Dec), else
+ *   2. who most recently talked with the person (an answered call, placed or received), else
+ *   3. who most recently dialled the number without an answer (owner, 24 Dec).
+ * Calls are matched by the number or by the record the chat is linked to. Calls by anyone else (CEO, Team Lead, owner account,
+ * inactive) and unanswered incoming calls are ignored. Open call-back (missed-call) tasks do NOT count (owner, 23 Dec 10:04).
+ * A chat with no such call is left out of the map.
  */
 export async function callAgentHolders(prisma: PrismaService, chats: ChatHolderInput[]): Promise<Map<string, string>> {
   const holders = new Map<string, string>();
@@ -232,22 +245,78 @@ export async function callAgentHolders(prisma: PrismaService, chats: ChatHolderI
   const valid = new Set(agents.map((a) => a.id));
   if (valid.size === 0) return holders;
 
-  const seekerIds = [...new Set(chats.filter((c) => c.subjectType === 'job_seeker' && c.subjectId).map((c) => c.subjectId as string))];
-  const businessIds = [...new Set(chats.filter((c) => c.subjectType === 'business' && c.subjectId).map((c) => c.subjectId as string))];
-  const owners = new Map<string, string>();
-  for (let i = 0; i < seekerIds.length; i += 1000) {
-    const rows = await prisma.jobSeeker.findMany({ where: { id: { in: seekerIds.slice(i, i + 1000) }, assignedStaffId: { in: [...valid] } }, select: { id: true, assignedStaffId: true } });
-    for (const r of rows) if (r.assignedStaffId) owners.set(`job_seeker:${r.id}`, r.assignedStaffId);
-  }
-  for (let i = 0; i < businessIds.length; i += 1000) {
-    const rows = await prisma.business.findMany({ where: { id: { in: businessIds.slice(i, i + 1000) }, accountAgentId: { in: [...valid] } }, select: { id: true, accountAgentId: true } });
-    for (const r of rows) if (r.accountAgentId) owners.set(`business:${r.id}`, r.accountAgentId);
-  }
+  const calls = await agentCalls(prisma, chats, [...valid]);
 
   for (const chat of chats) {
-    const current = chat.assignedStaffId && chat.assignmentReason === 'own_agent' && valid.has(chat.assignedStaffId) ? chat.assignedStaffId : null;
-    const found = current ?? (chat.subjectType && chat.subjectId ? owners.get(`${chat.subjectType}:${chat.subjectId}`) : undefined);
+    const call = calls.get(chat.id);
+    if (!call) continue;
+    const current = chat.assignedStaffId && chat.assignmentReason === 'own_agent' ? chat.assignedStaffId : null;
+    const found = (current && call.talked.has(current) ? current : call.lastTalked) ?? call.lastDialled;
     if (found) holders.set(chat.id, found);
   }
   return holders;
+}
+
+/** The number's keyed hash, or null when it cannot be made (no key): that chat is then matched by its record only. */
+function hashOrNull(phone: string): string | null {
+  try {
+    return phoneProofHash(phone);
+  } catch {
+    return null;
+  }
+}
+
+/** What the calls say about one chat's person: who talked with them, who talked last, and who last dialled unanswered. */
+interface ChatCalls {
+  talked: Set<string>;
+  lastTalked?: string;
+  lastDialled?: string;
+}
+
+/** Per chat, the calls of `staffIds` to or from its number or on its linked record. Batched: the sweep passes every open chat. */
+async function agentCalls(prisma: PrismaService, chats: ChatHolderInput[], staffIds: string[]): Promise<Map<string, ChatCalls>> {
+  const hashOf = new Map<string, string>();
+  for (const chat of chats) {
+    const hash = hashOrNull(chat.phone);
+    if (hash) hashOf.set(chat.id, hash);
+  }
+  const hashes = [...new Set(hashOf.values())];
+  const subjectIds = [...new Set(chats.filter((c) => c.subjectType && c.subjectId).map((c) => c.subjectId as string))];
+  const wheres: Prisma.CallRecordWhereInput[] = [];
+  for (let i = 0; i < hashes.length; i += 1000) wheres.push({ customerPhoneHash: { in: hashes.slice(i, i + 1000) } });
+  for (let i = 0; i < subjectIds.length; i += 1000) wheres.push({ subjectId: { in: subjectIds.slice(i, i + 1000) } });
+
+  type Call = { staffId: string; at: number; answered: boolean };
+  const byHash = new Map<string, Call[]>();
+  const bySubject = new Map<string, Call[]>();
+  const keep = (map: Map<string, Call[]>, key: string, call: Call) => {
+    const list = map.get(key);
+    if (list) list.push(call);
+    else map.set(key, [call]);
+  };
+  for (const where of wheres) {
+    const rows = await prisma.callRecord.findMany({
+      where: { AND: [where, { createdAt: { gte: CHAT_FOLLOWS_CALLS_FROM } }, { staffId: { in: staffIds } }, { OR: [{ direction: 'outbound' }, { direction: 'inbound', answered: true }] }] },
+      select: { staffId: true, createdAt: true, answered: true, customerPhoneHash: true, subjectType: true, subjectId: true },
+    });
+    for (const r of rows) {
+      if (!r.staffId) continue;
+      const call = { staffId: r.staffId, at: r.createdAt.getTime(), answered: Boolean(r.answered) };
+      if (r.customerPhoneHash) keep(byHash, r.customerPhoneHash, call);
+      if (r.subjectType && r.subjectId) keep(bySubject, `${r.subjectType}:${r.subjectId}`, call);
+    }
+  }
+
+  const result = new Map<string, ChatCalls>();
+  for (const chat of chats) {
+    const hash = hashOf.get(chat.id);
+    const found = [
+      ...(hash ? byHash.get(hash) ?? [] : []),
+      ...(chat.subjectType && chat.subjectId ? bySubject.get(`${chat.subjectType}:${chat.subjectId}`) ?? [] : []),
+    ].sort((a, b) => b.at - a.at);
+    if (found.length === 0) continue;
+    const talked = found.filter((c) => c.answered);
+    result.set(chat.id, { talked: new Set(talked.map((c) => c.staffId)), lastTalked: talked[0]?.staffId, lastDialled: found.find((c) => !c.answered)?.staffId });
+  }
+  return result;
 }

@@ -20,6 +20,7 @@ import { firstName, requestTeam, roleWords, treeIndex, useTree, whyLine, type Re
 import { defaultHandover, handoverBody, HandoverSelect, leaveDayLabel as dayLabel, leaveDaysBetween as daysBetween, offersHandover, partDays, unpaidLine } from '../../team-lead/_kit/leaveDecision';
 import { useNow } from '../../../lib/useNow';
 import { decidedStatusLabel, decidedStatusTone } from '../../../attendance/requestStatus';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 interface LeaveBoard {
   month: string;
@@ -250,7 +251,7 @@ export default function ManagerRequestDetail() {
                 <div className="mg-part__row">
                   <label className="field">
                     From
-                    <select
+                    <SearchSelect
                       value={from}
                       onChange={(e) => {
                         setPartFrom(e.target.value);
@@ -262,11 +263,11 @@ export default function ManagerRequestDetail() {
                           {dayLabel(k)}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </label>
                   <label className="field">
                     To
-                    <select value={until} onChange={(e) => setPartTo(e.target.value)}>
+                    <SearchSelect value={until} onChange={(e) => setPartTo(e.target.value)}>
                       {range
                         .filter((k) => k >= from)
                         .map((k) => (
@@ -274,7 +275,7 @@ export default function ManagerRequestDetail() {
                             {dayLabel(k)}
                           </option>
                         ))}
-                    </select>
+                    </SearchSelect>
                   </label>
                 </div>
               )}

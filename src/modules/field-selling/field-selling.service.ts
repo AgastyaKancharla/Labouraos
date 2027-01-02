@@ -1,7 +1,7 @@
 import { otpChannel } from '../../common/otp/otp.controller';
 import { coversPiece } from '../field-visit/field-handover.service';
 import { LegalDocumentService } from '../legal/legal-document.service';
-import { BUSINESS_SUSPENDED_MESSAGE, isBusinessSuspended } from '../business/business-candidate-access';
+import { BUSINESS_SUSPENDED_MESSAGE, isBusinessSuspended, SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { ReconsentRequiredException, staffReconsentMessage } from '../legal/legal-status';
 import { assertNoOpenBanReview } from '../conduct/permanent-ban.check';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
@@ -46,6 +46,8 @@ import { BOOKED_SLOT_MINUTES, PHONE_INTERVIEW_END, PHONE_INTERVIEW_START, inPers
 import { joiningDateText } from '../placement/joining-text';
 import { RESULT_SOURCE_FIELD_OTP } from '../vacancy/interview-result-source';
 import { to12h } from '../../common/time/clock12';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
+import { automaticHitsOn } from '../../common/runtime-switch/automatic-hits';
 
 export interface SellingActor {
   id: string;
@@ -150,6 +152,8 @@ export class FieldSellingService {
     private readonly consents: ConsentService,
     // 22 Dec 2026: switch pay_before_interview. Absent in older specs: then nothing is gated.
     @Optional() private readonly payGates?: PayGateService,
+    // 26 Dec 2026: the switch `automatic_hits` (paused when absent or off): the hits this service records by itself.
+    @Optional() private readonly runtimeSwitches?: RuntimeSwitchService,
   ) {}
 
   // ---------------------------------------------------------------- access
@@ -187,7 +191,7 @@ export class FieldSellingService {
   private async vacancyFor(actor: SellingActor, vacancyRef: string) {
     const vacancy = await this.prisma.vacancy.findFirst({
       where: vacancyRef.startsWith('VC-') ? { code: vacancyRef } : { id: vacancyRef },
-      include: { business: true, branch: true },
+      include: { business: { include: SIGNED_AGREEMENT }, branch: true },
     });
     if (!vacancy) throw new NotFoundException(`Vacancy '${vacancyRef}' not found`);
     await this.assertActsOnBusiness(actor, vacancy.business);
@@ -348,7 +352,7 @@ export class FieldSellingService {
       });
       const created = await tx.interview.create({
         data: {
-          code: await this.ids.generateCode('interview'),
+          code: await this.ids.generateCode('interview', tx),
           vacancyId: vacancy.id,
           businessId: vacancy.businessId,
           jobSeekerId: seeker.id,
@@ -388,7 +392,9 @@ export class FieldSellingService {
       });
       return created;
     });
-    if (answer === 'no') {
+    // Paused (owner, 26 Dec 2026): his "no" is saved on the interview above, but it is no hit while `automatic_hits` is off.
+    const hitRecorded = answer === 'no' && (await automaticHitsOn(this.runtimeSwitches));
+    if (hitRecorded) {
       await this.jobSeekers.recordHit(seeker.id, 'offer_declined', reason ?? undefined, 'system', undefined, {
         interviewId: interview.id, callRecordId: call.id,
       });
@@ -399,7 +405,7 @@ export class FieldSellingService {
       after: { status, interviewType: 'in_shop_call', vacancyId: vacancy.id, jobSeekerId: seeker.id, callRecordId: call.id },
       changedFields: ['status', 'interviewType'], reason: reason ?? 'Candidate answered on the in-shop call',
     });
-    return { interviewId: interview.id, status, hit: answer === 'no' };
+    return { interviewId: interview.id, status, hit: hitRecorded };
   }
 
   // ------------------------------------------- calling from the phone's own dial pad
@@ -774,7 +780,10 @@ export class FieldSellingService {
       subjectType: 'interview', subjectId: interviewId, fromStatus: 'confirmed', toStatus: 'no_show',
       changedByStaffId: actor.id, changedAt: now, reason: 'Attending field agent: candidate did not come',
     });
-    await this.jobSeekers.recordHit(interview.jobSeekerId, 'interview_no_show', undefined, 'system', undefined, { interviewId });
+    // Paused (owner, 26 Dec 2026): the no-show is saved on the interview above; the hit only while `automatic_hits` is on.
+    if (await automaticHitsOn(this.runtimeSwitches)) {
+      await this.jobSeekers.recordHit(interview.jobSeekerId, 'interview_no_show', undefined, 'system', undefined, { interviewId });
+    }
     // 4 Dec (live test): "Didn't come" is a recorded result too — the "result due" reminders close.
     await this.interviews.closeResultReminders?.(interviewId, 'candidate_no_show');
     await this.audit.log({

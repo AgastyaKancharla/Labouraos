@@ -177,7 +177,7 @@ export class FinanceController {
   @RequireRoles('ceo', 'finance')
   moneyIn(@Query() q: Q) {
     const now = new Date();
-    return this.books.moneyIn(parseRange(q.fromDate, q.toDate, now), { status: cleanOption(q.status), type: cleanOption(q.type), search: cleanSearch(q.search) }, now);
+    return this.books.moneyIn(parseRange(q.fromDate, q.toDate, now), { status: cleanOption(q.status), type: cleanOption(q.type), search: cleanSearch(q.search), lines: cleanOption(q.lines) }, now);
   }
 
   @Get('bank-credits/:id/matches')
@@ -194,11 +194,26 @@ export class FinanceController {
     return this.books.linkPaidOutside(id, body ?? {}, req.user.sub);
   }
 
+  /** 28 Dec 2026: "Link to <name>": whose money this credit is (the amount always comes from the credit). */
+  @Post('bank-credits/:id/link-person')
+  @RequireRoles('ceo', 'finance')
+  @HttpCode(HttpStatus.OK)
+  linkPerson(@Param('id') id: string, @Body() body: { jobSeekerId?: unknown; businessId?: unknown; kind?: unknown; reason?: unknown }, @Req() req: AuthedRequest) {
+    return this.books.linkPerson(id, body ?? {}, req.user.sub);
+  }
+
   @Post('bank-credits/:id/return')
   @RequireRoles('ceo', 'finance')
   @HttpCode(HttpStatus.OK)
   returnCredit(@Param('id') id: string, @Body() body: { utr?: unknown; reason?: unknown }, @Req() req: AuthedRequest) {
     return this.books.returnCredit(id, body ?? {}, req.user.sub);
+  }
+
+  /** 28 Dec 2026 (B08): the statements uploaded so far, with their balance checks and the days still missing. CEO and Finance only. */
+  @Get('bank/statements')
+  @RequireRoles('ceo', 'finance')
+  bankStatements() {
+    return this.books.statementUploads();
   }
 
   @Get('bank')

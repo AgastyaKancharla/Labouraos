@@ -1,4 +1,5 @@
 import { APP_BUSINESS_CHECK_SWITCH, APP_FREE_JOB_SEEKERS_SWITCH, APP_INTERVIEWS_SWITCH, APP_JOBS_AND_PEOPLE_SWITCH } from '../runtime-switch/runtime-switch.keys';
+import { businessCheckRequired } from '../../modules/business/business-check-switch';
 
 type Switches = { isOn(key: string): Promise<boolean> } | null | undefined;
 
@@ -14,6 +15,8 @@ export async function appInterviewsOn(switches: Switches): Promise<boolean> {
 
 /** A new business is checked before it pays for an interview. Unclear means it is. */
 export async function businessCheckNeeded(switches: Switches): Promise<boolean> {
+  // 27 Dec 2026: with the business check off, nobody checks a shop before it pays, whatever the app's own switch says.
+  if (!businessCheckRequired()) return false;
   if (!switches) return true;
   return switches.isOn(APP_BUSINESS_CHECK_SWITCH).catch(() => true);
 }

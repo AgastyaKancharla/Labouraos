@@ -26,9 +26,7 @@ class FakePhone implements PhoneEngine {
   hold = vi.fn();
   unHold = vi.fn();
   sendDtmf = vi.fn();
-  transfer = vi.fn();
-  merge = vi.fn();
-  cancel = vi.fn();
+  getCallId = vi.fn(() => 'call-uuid-1');
   on(event: string, handler: (d: { code?: number; state?: string }) => void) {
     this.handlers.set(event, handler);
   }
@@ -41,6 +39,17 @@ const TEAM = [
   { id: 's1', name: 'Priya Team Lead', role: 'team_lead', extension: '102', free: true },
   { id: 's2', name: 'Ravi Manager', role: 'manager', extension: '103', free: false },
 ];
+
+const TRANSFER = '/telephony/browser-phone/transfer';
+const steps = () => (api.post as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => String(path).startsWith(TRANSFER));
+/** What our server says to each hand-over step: taken, unless a reason is given for that step. */
+function serverSays(refuse: Record<string, string> = {}) {
+  (api.post as ReturnType<typeof vi.fn>).mockImplementation(async (path: string, body: { action?: string; to?: string }) => {
+    if (path === '/call-tab/add-to-call') return { dialTarget: '919876543210', label: 'Ravi Kumar · JS-00012', shownNumber: '98765 43210' };
+    const reason = refuse[body?.action ?? 'start'] ?? null;
+    return { ok: !reason, code: reason ? 409 : 200, reason };
+  });
+}
 
 async function liveCall() {
   const phone = new FakePhone();
@@ -76,10 +85,14 @@ async function liveCall() {
 
 describe('phone rules', () => {
   it('reads the transfer event words', () => {
-    expect(nextTransfer(NO_TRANSFER, 'init').stage).toBe('calling');
-    expect(nextTransfer({ ...NO_TRANSFER, stage: 'calling' }, 'bridged').stage).toBe('talking');
-    expect(nextTransfer({ ...NO_TRANSFER, stage: 'talking' }, 'ended').stage).toBe('none');
-    expect(nextTransfer({ stage: 'merged', label: 'x', handOverWhenConnected: false }, 'ended').stage).toBe('merged');
+    const on = (stage: 'calling' | 'talking' | 'merged') => ({ ...NO_TRANSFER, stage, label: 'x' });
+    expect(nextTransfer(NO_TRANSFER, 'answered').stage).toBe('none');
+    expect(nextTransfer({ ...on('calling'), failed: 'target has not answered yet' }, 'completed').stage).toBe('none');
+    expect(nextTransfer(on('calling'), 'ringing').stage).toBe('calling');
+    expect(nextTransfer(on('calling'), 'answered').stage).toBe('talking');
+    expect(nextTransfer(on('talking'), 'conference').stage).toBe('merged');
+    expect(nextTransfer(on('merged'), 'cancelled').stage).toBe('none');
+    expect(nextTransfer(on('calling'), 'failed', 'no_answer')).toMatchObject({ stage: 'none', label: 'x', failed: 'no answer' });
     expect(nextTransfer(NO_TRANSFER, 'weird')).toEqual(NO_TRANSFER);
   });
   it('turns what is typed into a phone target', () => {
@@ -131,22 +144,24 @@ describe('the live call panel', () => {
   });
 
   it('warm hand-over: calls the colleague, talks first, then joins all three', async () => {
+    serverSays();
     const phone = await liveCall();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Add person' }));
     await screen.findByText('Priya Team Lead', { exact: false });
     const warm = screen.getAllByRole('button', { name: 'Talk to them first' })[0];
     await user.click(warm);
-    expect(phone.transfer).toHaveBeenCalledWith('102');
+    expect(steps()).toEqual([[TRANSFER, { callId: 'call-uuid-1', to: '102' }]]);
     expect(screen.getByText('Calling Priya Team Lead… the caller is on hold.')).toBeInTheDocument();
-    phone.fire('transfer', 'bridged');
+    phone.fire('transfer', 'answered');
     expect(await screen.findByText('You are talking to Priya Team Lead. The caller is on hold.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Join all three' }));
-    expect(phone.merge).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('All three of you are on the call (Priya Team Lead).')).toBeInTheDocument();
+    expect(steps().at(-1)).toEqual([`${TRANSFER}/control`, { callId: 'call-uuid-1', action: 'merge' }]);
+    expect(await screen.findByText('All three of you are on the call (Priya Team Lead).')).toBeInTheDocument();
   });
 
   it('cold hand-over to a typed number: our side hangs up once they answer; a bad number is refused', async () => {
+    serverSays();
     const phone = await liveCall();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Transfer' }));
@@ -154,24 +169,25 @@ describe('the live call panel', () => {
     await user.type(input, '12345');
     await user.click(screen.getAllByRole('button', { name: 'Hand over now' }).at(-1)!);
     expect(screen.getByRole('alert')).toHaveTextContent('Type a 10-digit mobile number.');
-    expect(phone.transfer).not.toHaveBeenCalled();
+    expect(steps()).toHaveLength(0);
     await user.clear(input);
     await user.type(input, '98765 43210');
     await user.click(screen.getAllByRole('button', { name: 'Hand over now' }).at(-1)!);
-    expect(phone.transfer).toHaveBeenCalledWith('919876543210');
-    phone.fire('transfer', 'bridged');
+    expect(steps()).toEqual([[TRANSFER, { callId: 'call-uuid-1', to: '919876543210' }]]);
+    phone.fire('transfer', 'answered');
     await waitFor(() => expect(phone.terminate).toHaveBeenCalledTimes(1));
   });
 
   it('can go back to the caller while calling the other person', async () => {
-    const phone = await liveCall();
+    serverSays();
+    await liveCall();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Transfer' }));
     await screen.findByText('Ravi Manager', { exact: false });
     await user.click(screen.getAllByRole('button', { name: 'Hand over now' })[1]);
     await user.click(screen.getByRole('button', { name: 'Back to the caller' }));
-    expect(phone.cancel).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/the caller is on hold/)).toBeNull();
+    expect(steps().at(-1)).toEqual([`${TRANSFER}/control`, { callId: 'call-uuid-1', action: 'cancel' }]);
+    await waitFor(() => expect(screen.queryByText(/the caller is on hold/)).toBeNull());
   });
 
   it('ends the call and the panel goes away', async () => {
@@ -216,8 +232,8 @@ describe('the live call panel', () => {
 
   it('owner, 19 Dec 2026: adds a job seeker found by name; the caller waits on hold, then "Join all three"', async () => {
     const user = userEvent.setup();
-    (api.post as ReturnType<typeof vi.fn>).mockResolvedValue({ dialTarget: '919876543210', label: 'Ravi Kumar · JS-00012', shownNumber: '98765 43210' });
-    const phone = await liveCall();
+    serverSays();
+    await liveCall();
     await user.click(screen.getByRole('button', { name: 'Transfer' }));
     await user.type(screen.getByRole('searchbox', { name: 'Add a job seeker or business' }), 'ravi');
     const results = await screen.findByTestId('add-to-call-results');
@@ -225,10 +241,45 @@ describe('the live call panel', () => {
     const row = within(results).getByText('Ravi Kumar').closest('li')!;
     await user.click(within(row as HTMLElement).getByRole('button', { name: 'Add to call' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/call-tab/add-to-call', { subjectType: 'job_seeker', subjectId: 'js-1' }));
-    await waitFor(() => expect(phone.transfer).toHaveBeenCalledWith('919876543210'));
-    phone.fire('transfer', 'init');
-    phone.fire('transfer', 'bridged');
+    await waitFor(() => expect(steps()).toHaveLength(1));
     await user.click(await screen.findByRole('button', { name: 'Join all three' }));
-    expect(phone.merge).toHaveBeenCalled();
+    expect(await screen.findByText('All three of you are on the call (Ravi Kumar · JS-00012).')).toBeInTheDocument();
+  });
+
+  it('28 Dec 2026: a refused call shows TeleCMI\'s reason, not "Calling" for ever', async () => {
+    serverSays({ start: 'switch unreachable' });
+    await liveCall();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Transfer' }));
+    await user.click((await screen.findAllByRole('button', { name: 'Talk to them first' }))[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('That did not go through with Priya Team Lead: switch unreachable.');
+    expect(screen.queryByText(/the caller is on hold/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Transfer' })).toBeEnabled();
+  });
+
+  it('28 Dec 2026: joining before they answered says so and can be pressed again', async () => {
+    serverSays({ merge: 'target has not answered yet' });
+    await liveCall();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Transfer' }));
+    await user.click((await screen.findAllByRole('button', { name: 'Talk to them first' }))[0]);
+    await user.click(await screen.findByRole('button', { name: 'Join all three' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('target has not answered yet');
+    serverSays();
+    await user.click(screen.getByRole('button', { name: 'Join all three' }));
+    expect(await screen.findByText('All three of you are on the call (Priya Team Lead).')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('28 Dec 2026: a slow TeleCMI keeps "Back to the caller", so nobody is left on hold', async () => {
+    (api.post as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false, code: null, reason: 'TeleCMI did not answer', maybeCalling: true });
+    await liveCall();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Transfer' }));
+    await user.click((await screen.findAllByRole('button', { name: 'Talk to them first' }))[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('TeleCMI did not answer');
+    expect(screen.getByRole('button', { name: 'Back to the caller' })).toBeEnabled();
+    // A colleague's phone tells us when it is answered: no hand-over button before that.
+    expect(screen.queryByRole('button', { name: /hand over and leave/i })).toBeNull();
   });
 });

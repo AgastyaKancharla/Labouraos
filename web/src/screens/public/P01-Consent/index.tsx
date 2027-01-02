@@ -2,12 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../../../i18n/I18nProvider';
+import { useConsentPageLanguages } from '../../../i18n/LinkLanguage';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { registrationApi } from '../shared/api';
 import { ConsentNotice, LegalSummary, TickDescription, useLegalDocument, YourPaymentBox } from '../shared/legal';
 import { STEP_SCREEN, stepTotal, targetStep, useStepGuard } from '../shared/registration';
 import type { RegistrationOpen } from '../shared/api';
 import { ActionError, Choice, isOtpExpired, LinkProblem, Loading, Muted, PageTitle, StepsBar, Warn } from '../shared/ui';
+import { ShortBox } from './ShortBox';
 
 /**
  * P01-Consent: Job Seeker Terms (v1.2, rev 211) — "In short" first, the full
@@ -19,6 +21,7 @@ import { ActionError, Choice, isOtpExpired, LinkProblem, Loading, Muted, PageTit
 
 export default function Consent() {
   const { t, language } = useI18n();
+  useConsentPageLanguages();
   const { token, requestId, status, query, backToStart } = useStepGuard('consent');
   const navigate = useNavigate();
   const to = useScreenPath();
@@ -77,9 +80,10 @@ export default function Consent() {
     <>
       <StepsBar current={1} total={stepTotal(status)} label={t('pub.consent.stepLabel')} />
       <PageTitle emoji="🤝">{t('pub.consent.title')}</PageTitle>
+      {toAsk.length > 0 && <ShortBox numbers={status.inShort} amountOnLinkPaise={status.payment.amountPaise} />}
       {status.paymentLink && <p className="sub" data-testid="payment-link-heading"><strong>{t('pub.consent.paymentLinkHeading')}</strong></p>}
       <Muted>{t('pub.consent.intro')}</Muted>
-      <LegalSummary documentKey="job_seeker_terms" summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} onRead={toAsk.length > 0 ? () => setRead(true) : undefined} />
+      <LegalSummary documentKey="job_seeker_terms" summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} onRead={toAsk.length > 0 ? () => setRead(true) : undefined} showProgress />
       <YourPaymentBox box={status.yourPayment} />
       {doc.data.consentNotice && <ConsentNotice text={doc.data.consentNotice} />}
       {someGiven && <Muted>{t('pub.consent.givenNote')}</Muted>}

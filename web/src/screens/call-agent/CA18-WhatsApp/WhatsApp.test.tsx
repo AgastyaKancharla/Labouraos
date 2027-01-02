@@ -41,6 +41,7 @@ vi.mock('../CA13-BusinessLead', async () => {
   };
 });
 
+import { jobSeekerLinks } from '../../shared/PayLinks/testData';
 const row = (over: Record<string, unknown> = {}) => ({
   id: 'w1',
   name: 'Ravi Kumar',
@@ -100,6 +101,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       'POST /whatsapp/conversations/w1/read': { unreadCount: 0 },
       'POST /whatsapp/conversations/w1/send-link': { sent: true, sentBy: 'whatsapp' },
       'POST /calls': { callRecordId: 'c9' },
+      'GET /job-seekers/js1/pay-links': jobSeekerLinks(),
     });
     signInAs('call_agent');
     render();
@@ -117,7 +119,8 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     expect(api.calls('POST /whatsapp/conversations/w1/reply')[0]!.body).toEqual({ text: 'I will call you in 10 minutes' });
 
     await openActions();
-    await userEvent.click(screen.getByRole('button', { name: 'Send consent link' }));
+    expect(await screen.findByRole('button', { name: 'Send ₹499 full payment' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Send consent link (free)' }));
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/send-link')[0]!.body).toEqual({ kind: 'registration' }));
     await userEvent.click(screen.getByRole('button', { name: /Call now/ }));
     await waitFor(() => expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' }));
@@ -272,8 +275,8 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     expect(within(card).getByText('Sri Sai Restaurant')).toBeInTheDocument();
     expect(within(card).getByText('3 cooks')).toBeInTheDocument();
     expect(within(card).getByText('Jayanagar')).toBeInTheDocument();
-    expect(within(card).queryByText('The bot is still asking its questions.')).not.toBeInTheDocument();
-    expect(screen.getByText(/Details bot/)).toBeInTheDocument();
+    expect(within(card).queryByText('They did not answer all its questions.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Old bot/)).toBeInTheDocument();
     await openActions();
     await userEvent.click(screen.getByRole('button', { name: 'Business' }));
     expect(await screen.findByText('Form: business · Meena Rao · Sri Sai Restaurant · 9876543210')).toBeInTheDocument();
@@ -300,7 +303,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     render('/call-agent/whatsapp?c=w1');
     const card = await screen.findByRole('region', { name: 'Details from the bot' });
     expect(within(card).getByText('A job')).toBeInTheDocument();
-    expect(within(card).getByText('The bot is still asking its questions.')).toBeInTheDocument();
+    expect(within(card).getByText('They did not answer all its questions.')).toBeInTheDocument();
   });
 
   it('partner leads: register fills "referred by" with the partner, then close with an outcome', async () => {
@@ -456,12 +459,14 @@ describe('22 Dec 2026: next steps beside a linked chat', () => {
       'GET /whatsapp/conversations': { rows: [row()] },
       'GET /whatsapp/conversations/w1': thread({ person: { type: 'job_seeker', id: 'js1', code: 'JS-00001', name: 'Ravi' } }),
       'GET /whatsapp/overview': { waiting: 0, agents: [] },
+      'GET /job-seekers/js1/pay-links': jobSeekerLinks(),
     });
     signInAs(role);
     renderScreen(<WhatsAppTab />, { portal, path: `/${portal}/whatsapp?c=w1`, route: `/${portal}/whatsapp`, now: NOW });
     await userEvent.click(await screen.findByRole('button', { name: 'Consent and payment links' }));
-    expect(await screen.findByTestId('profile-send-first-payment-link')).toBeInTheDocument();
-    expect(screen.getByTestId('profile-copy-registration-link')).toBeInTheDocument();
+    expect(await screen.findByTestId('pay-link-first')).toBeInTheDocument();
+    expect(screen.getByTestId('pay-link-consent')).toBeInTheDocument();
+    expect(screen.getByTestId('copy-pay-link-consent')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add vacancy' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Your reply')).toBeInTheDocument();
   });

@@ -683,7 +683,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'vacancy.later': 'बाद में पक्का करें',
   'vacancy.confirmedTitle': 'वैकेंसी पक्की हो गई',
   'vacancy.confirmedCode': 'वैकेंसी ID {code}।',
-  'vacancy.waitingForVisit': 'आपका एग्रीमेंट साइन होने और हमारी टीम के आपके बिज़नेस को मंज़ूर करने के बाद उम्मीदवार दिखाए जाते हैं।',
+  'vacancy.waitingForVisit': 'आपका एग्रीमेंट साइन होने के बाद उम्मीदवार दिखाए जाते हैं।',
   'vacancy.backHome': 'होम पर वापस',
 
   'home.switchProfile': 'मेरी प्रोफ़ाइल ({count}) ▸',
@@ -828,7 +828,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'help.faq3q': 'मुझे बिज़नेस का नाम क्यों नहीं दिखता?',
   'help.faq3a': 'आपका इंटरव्यू तय होने पर हम बिज़नेस का नाम, पता और समय बताते हैं।',
   'help.faq4q': 'मेरे बिज़नेस को उम्मीदवार कब दिखते हैं?',
-  'help.faq4a': "एग्रीमेंट साइन करने, पहली भर्ती के लिए ₹499 देने और हमारी टीम की मंज़ूरी के बाद। फीस देने से पहले आपको किसी उम्मीदवार का नंबर कभी नहीं मिलता।",
+  'help.faq4a': 'एग्रीमेंट साइन करने के बाद। फीस देने से पहले आपको किसी उम्मीदवार का नंबर कभी नहीं मिलता।',
 
   'topic.registration': 'रजिस्ट्रेशन',
   'topic.payment': 'पेमेंट',

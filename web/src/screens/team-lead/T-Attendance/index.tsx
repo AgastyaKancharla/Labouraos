@@ -19,6 +19,7 @@ import { firstName, STATUS_LABEL, statusTone, useTeam, type Brief } from '../_ki
 import { AttendanceTabs } from './tabs';
 import { formatLateMinutes } from '../../../lib/format/late';
 import { ReopenDayButton, ShiftsPanel } from '../../../attendance/ShiftsPanel';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /** Attendance · today — design T-Attendance.dc.html. Change day goes through the requests backend (a 3rd change in a month goes to the Manager). */
 interface Row {
@@ -131,11 +132,11 @@ function ChangeDay({ row, managerName }: { row: Row; managerName: string }) {
   if (!row.dayId || !row.dayType || !['full', 'half', 'absent'].includes(row.dayType)) return <span className="tl-sub">{row.dayType === 'open' ? 'After the day ends' : '—'}</span>;
   return (
     <div className="tl-inline">
-      <select aria-label={`Change ${row.staff.name}'s day`} value={dayType} onChange={(e) => setDayType(e.target.value)}>
+      <SearchSelect aria-label={`Change ${row.staff.name}'s day`} value={dayType} onChange={(e) => setDayType(e.target.value)}>
         <option value="">Change day…</option>
         {row.dayType !== 'full' && <option value="full">Full day</option>}
         {row.dayType !== 'half' && <option value="half">Half day</option>}
-      </select>
+      </SearchSelect>
       {dayType && <input aria-label="Reason" placeholder="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />}
       <Button size="compact" onClick={() => change.mutate()} disabled={!dayType || !reason.trim()} loading={change.isPending}>
         Save

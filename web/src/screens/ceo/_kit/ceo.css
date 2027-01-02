@@ -29,6 +29,11 @@
 .ceo-bars.warm .bar-col .bar { background: rgba(252, 206, 0, 0.35); }
 .ceo-bars.warm .bar-col .bar.last { background: linear-gradient(180deg, #fcce00, #fb6800); }
 .ceo-hbar { height: 8px; border-radius: 999px; }
+/* weekly bars: two-line date label and a "running" line, same chart height */
+.ceo-bars.weekly { gap: 6px; }
+.ceo-bars .blabel-w { text-align: center; line-height: 1.2; min-height: 2.4em; }
+.ceo-bars .blabel-sub { font-size: 10px; font-weight: 600; line-height: 1.1; color: var(--royal); }
+.ceo-bars .bar-col { cursor: default; }
 .ceo-health { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12.5px; }
 .ceo-health span { display: flex; gap: 8px; align-items: center; }
 .ceo-health .dot { margin-top: 0; }
@@ -80,7 +85,7 @@
 .ceo-today-clear strong { color: var(--good); }
 .ceo-today-note { margin: 0; font-size: 12px; color: var(--text-faint); }
 /* 18 Dec 2026 (owner: "make them small icons"): small icon tiles in a row — icon, number, short label. */
-.ceo-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.ceo-minis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .ceo-mini { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-md, 10px); background: var(--panel); color: var(--text); text-decoration: none; min-width: 0; }
 .ceo-mini:hover, .ceo-mini:focus-visible { border-color: var(--royal); }
 .ceo-mini__icon.tile { width: 30px; height: 30px; border-radius: 8px; }

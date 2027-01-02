@@ -1,4 +1,3 @@
-import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
 import { formatINR } from '../../common/money/money';
 import { printButtonHtml } from '../../common/printable-page';
 import { formatDateTime12IST } from '../../common/time/clock12';
@@ -19,6 +18,8 @@ export interface ReceiptCompany {
 }
 
 export interface ReceiptInput {
+  /** PricingPolicy first-payment prices: an amount among them is shown as the first payment. */
+  firstPaymentPrices?: readonly number[];
   paymentCode: string;
   amountPaise: number;
   status: string;
@@ -26,6 +27,8 @@ export interface ReceiptInput {
   type: string;
   /** Paid in the app because an interview waited (owner, 26 Dec 2026): the interview fee, GST inside it, not a registration. */
   forInterviews?: boolean;
+  /** The ₹499 a business paid upfront for a vacancy after its first (owner, 31 Dec 2026). */
+  laterVacancy?: boolean;
   /** 7 Dec: the proper receipt. All of these are optional so an older caller still works. */
   payerName?: string | null;
   payerCode?: string | null;
@@ -56,10 +59,10 @@ const WHAT_LABEL: Record<string, string> = {
  * What the receipt says the money was for. The registration line follows the amount really paid: the Rs 499 as before, the Rs 99
  * first payment, and the Rs 400 balance (owner, 22 Dec 2026), so a Rs 99 receipt never says Rs 499.
  */
-export function whatFor(type: string, amountPaise: number, forInterviews = false): string {
+export function whatFor(type: string, amountPaise: number, forInterviews = false, firstPaymentPrices: readonly number[] = []): string {
   if (type === 'activation' && forInterviews) return `Interview fee, for up to 3 interviews · ${formatINR(amountPaise)}, GST included`;
   if (type === 'activation_balance') return `Laboura registration · balance ${formatINR(amountPaise)} · no GST added`;
-  if (type === 'activation' && amountPaise === FIRST_PAYMENT_PAISE) return `Laboura registration · first payment ${formatINR(amountPaise)} · no GST added`;
+  if (type === 'activation' && firstPaymentPrices.includes(amountPaise)) return `Laboura registration · first payment ${formatINR(amountPaise)} · no GST added`;
   if (type === 'activation') return `Laboura registration · ${formatINR(amountPaise)} · no GST added`;
   return WHAT_LABEL[type] ?? 'Laboura payment';
 }
@@ -75,7 +78,7 @@ export function renderReceiptPage(receipt: ReceiptInput): string {
   const when = receipt.confirmedAt
     ? formatDateTime12IST(receipt.confirmedAt)
     : '';
-  const what = whatFor(receipt.type, receipt.amountPaise, receipt.forInterviews ?? false);
+  const what = receipt.type === 'first_hire_fee' && receipt.laterVacancy ? 'Laboura, upfront for your next vacancy' : whatFor(receipt.type, receipt.amountPaise, receipt.forInterviews ?? false, receipt.firstPaymentPrices);
   const row = (label: string, valueHtml: string) => `<div class="row"><span>${escapeHtml(label)}</span>${valueHtml}</div>`;
   const rows: string[] = [
     row('Receipt no.', `<strong>${escapeHtml(receipt.paymentCode)}</strong>`),

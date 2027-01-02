@@ -8,6 +8,9 @@ import type { LegalDocumentSource } from '../legal-document.types';
  * v1.4 (owner, 15 Dec 2026): the joining reward clause (old clause 10) is removed; old clauses 11-19 are now
  * 10-18, and every "clause N" reference below was renumbered with them (job-seeker-terms-clauses.spec.ts
  * checks each one).
+ * v1.5 (owner, 26 Dec 2026, "you take the decisions, you make those changes"): sentences that no longer matched the software
+ * are corrected (PIN sign-in, servers in Mumbai, helpers named, who sees the number, taking a permission back in the app) and
+ * the six permissions are in short words. Nothing new is asked, so nobody who accepted 1.4 is asked again (stillAccepted).
  */
 export const JOB_SEEKER_TERMS_EN: LegalDocumentSource = {
   title: "Job Seeker Terms, Consent and Privacy Notice",
@@ -30,9 +33,9 @@ export const JOB_SEEKER_TERMS_EN: LegalDocumentSource = {
 | **GSTIN** | {{company.gstin}} |
 | **Grievance Officer** | {{grievance}} |
 | **Document** | Job Seeker Terms, Consent and Privacy Notice |
-| **Version** | 1.4 |
+| **Version** | 1.5 |
 | **Effective date** | {{company.effective}} |
-| **Languages** | Kannada, Hindi and English. You choose the language. If the versions differ, the version in the language you chose is the one you agreed to. |
+| **Languages** | English. The app also shows these words in your language to help you read them. If they differ, the English text applies. |
 
 
 ---
@@ -75,7 +78,7 @@ export const JOB_SEEKER_TERMS_EN: LegalDocumentSource = {
 
 Each step is saved as soon as you finish it. If you open the link again, or a new one, you carry on from the first unfinished step. Only one link works at a time: sending a new one switches off the old one.
 
-4.3 **In the Laboura app.** You can sign in with **Google** or with your **mobile number and an OTP**. You give your consent inside the app, and the same steps and rules apply (clause 15).
+4.3 **In the Laboura app.** You sign in with your **mobile number and a 4-digit PIN** that you choose. You give your consent inside the app, and the same steps and rules apply (clause 15).
 
 4.4 **Someone else paying.** Once you reach the payment step, you or the agent can send a payment-only link to another number, such as a family member's. It shows only your first name, your Laboura ID and {{fee}}. It works for **{{payOnlyMinutes}} minutes**, and a fresh one can be sent with one tap.
 
@@ -183,11 +186,11 @@ Each step is saved as soon as you finish it. If you open the link again, or a ne
 
 ### 11. Calls, messages and your phone number
 
-11.1 **Every call goes through Laboura's company number and is recorded.** Each call starts with: *"This call is recorded for quality and service."* This applies to calls with Laboura's agents and to calls Laboura connects between you and a business.
+11.1 **Every call goes through Laboura's company number and is recorded** for quality and service. This applies to calls with Laboura's agents and to calls Laboura connects between you and a business.
 
 11.2 **Your phone number is never shown to businesses.** They reach you only through Laboura's number. After you are selected and the business has paid, the business gets your **full name and joining details**. Your number stays hidden until your joining day. From the joining day, you and your employer may exchange numbers directly.
 
-11.3 Laboura calls between **9 AM and 9 PM**, and within the best time to call that you gave us.
+11.3 Our team normally calls between **9 AM and 9 PM**, and tries to call in the best time that you gave us.
 
 11.4 **Service messages** (OTPs, payment receipts, interview details, offers, joining confirmations and refund updates) are sent by call, SMS, WhatsApp and, in the app, by notification. They are part of the service you asked for, and they are sent through message templates registered as the telecom rules require. **Promotions** are sent only if you ticked the optional promotions box.
 
@@ -229,7 +232,7 @@ Each step is saved as soon as you finish it. If you open the link again, or a ne
 
 ### 15. The Laboura app
 
-15.1 You can sign in with Google or with your mobile number and an OTP. A Google account must also verify a mobile number before registering.
+15.1 You sign in with your mobile number and a 4-digit PIN that you choose. When codes are switched on, a code on WhatsApp confirms your number the first time. Never tell anyone your PIN.
 
 15.2 You give your consent in the app the same way as on the registration link (Part B). The app's "Promotions" switch turns that permission on or off.
 
@@ -239,7 +242,7 @@ Each step is saved as soon as you finish it. If you open the link again, or a ne
 
 15.5 **Quiet hours.** Between **9 PM and 9 AM**, app notifications wait until 9 AM. The exceptions are sign-in codes (OTPs) and receipts for something you have just done. You get **at most 3 non-urgent app notifications a day**.
 
-15.6 **Deleting your account.** You can ask to delete your account in the app after confirming with an OTP (or by signing in to Google again).
+15.6 **Deleting your account.** You can ask to delete your account in the app after typing your PIN. We finish within 30 days.
 - **If your {{guaranteeDays}} days are running, deleting ends your refund.** The app shows you a clear warning first, and you must confirm it.
 - **If a refund is already owed or approved, it is still paid**, and your account is deleted after it has been paid.
 - Payment, invoice, refund and payout records are kept for as long as the law requires (Part C, section 7).
@@ -276,23 +279,23 @@ Read each permission and tick it separately. **The first five are required**: wi
 
 | | Permission | Required? | What you agree to | If you withdraw it later |
 | --- | --- | --- | --- | --- |
-| ☐ | **1. Job matching** | **Required** | I consent to Laboura matching my profile with potential employers and vacancies. | Laboura stops matching you. **After paying, this ends your refund.** |
-| ☐ | **2. Profile sharing** | **Required** | I consent to Laboura sharing my work experience and verified details with prospective employers: my first name, selfie, age, experience, languages, distance, expected salary and verified status, **never my phone number**. | Businesses stop seeing your card. **After paying, this ends your refund.** |
-| ☐ | **3. Call recording** | **Required** | I consent to calls with Laboura staff and prospective employers being recorded for quality and verification. Every call starts with an announcement. | Laboura cannot call you through its system. **After paying, this ends your refund.** |
-| ☐ | **4. ID check (Aadhaar or another ID)** | **Required** | I consent to Laboura checking my ID to confirm who I am and that I am 18 or older. **Aadhaar:** the Secure QR code on my Aadhaar is read on my own phone (or from my e-Aadhaar PDF, which stays on my phone) and only the QR's data is sent; Laboura checks UIDAI's digital signature. Laboura keeps only: verified or not, the method, the date and time, the last 4 digits of my Aadhaar number and the QR's time stamp, my name, date of birth, gender, area and pincode, whether the name matches, whether my phone is linked to that Aadhaar, whether I am 18 or older, and this consent. The photo from the QR is kept only until a Team Lead compares it with my selfie (30 days at most). Laboura never keeps my full Aadhaar number, any picture of my card, my e-Aadhaar PDF or XML, or my full address. **Another ID:** I can use PAN, a driving licence or a voter ID instead. A live photo of the card is checked by a Team Lead and deleted after the check (30 days at most); only the ID type and the last 4 characters of its number are kept. | The check already done stays recorded as a result only. You cannot be matched without a verified ID. |
-| ☐ | **5. Job updates** | **Required** | I consent to receiving job alerts, interview schedules and application updates by SMS, WhatsApp and phone. | Job alerts stop. **Your refund is not affected.** Messages you need for an offer or interview you are already part of still reach you. |
-| ☐ | **6. Promotions** | *Optional* | I consent to receiving promotional offers and news from Laboura. | Promotions stop. **Nothing else changes.** |
+| ☐ | **1. Find jobs for me** | **Required** | Laboura may use my details to find jobs that suit me. | Laboura stops matching you. **After paying, this ends your refund.** |
+| ☐ | **2. Show me to businesses** | **Required** | Businesses may see my first name, photo, age, work, experience, languages, distance, the pay I want and that my ID is checked. My full name is not shown before an interview is fixed. My phone number is never shown. | Businesses stop seeing your card. **After paying, this ends your refund.** |
+| ☐ | **3. Record my calls** | **Required** | My calls with Laboura, and with businesses through Laboura's number, are recorded to check quality and settle complaints. They are kept for 1 year. | Laboura cannot call you through its system. **After paying, this ends your refund.** |
+| ☐ | **4. Check my ID** | **Required** | Laboura may check my Aadhaar QR, or my PAN, driving licence or voter ID, to confirm my name and that I am 18 or older. Aadhaar is my choice. Laboura never keeps my full Aadhaar number or a picture of my Aadhaar card. What is kept is written in Part A, clause 12. | The check already done stays recorded as a result only. You cannot be matched without a verified ID. |
+| ☐ | **5. Tell me about my jobs** | **Required** | Laboura may call me and send me WhatsApp, SMS and app messages about jobs, interviews and payments. | Job alerts stop. **Your refund is not affected.** Messages you need for an offer or interview you are already part of still reach you. |
+| ☐ | **6. Offers and news (optional)** | *Optional* | Laboura may send me offers and news. I can say no and still use everything. | Promotions stop. **Nothing else changes.** |
 | ☐ | **Laboura app only: help me finish registering** | *Optional* | Laboura may call, SMS or WhatsApp me to help me finish registering. | Sign-up help calls stop; you still get app reminders. |
 
-**How to withdraw a permission.** Call Laboura. The withdrawal is recorded by an agent on an **answered, recorded call**, so that nobody can withdraw it for you by mistake or without your knowledge. You can switch **Promotions** on or off at any time in the Laboura app. Withdrawing a permission does not undo anything Laboura lawfully did before you withdrew it.
+**How to take back a permission.** In the Laboura app: **Me → Privacy → My permissions**. Or call Laboura: an agent records it on an **answered, recorded call**, so that nobody can take it back for you by mistake. It stops from that moment. It does not undo anything Laboura lawfully did before.
 
-**How you give consent.** Only by an **OTP**: on your Laboura registration link, or in the Laboura app.
+**How you give consent.** By ticking each permission yourself: in the Laboura app after signing in, or on your own Laboura registration link.
 
 ---
 
 ## Part C: Privacy notice (Digital Personal Data Protection Act, 2023)
 
-This notice stands on its own. You can ask for it at any time in **Kannada, Hindi or English**.
+This notice stands on its own. The agreed text is in **English**; the app helps you read it in your language.
 
 ### 1. Who is responsible for your data
 
@@ -302,13 +305,13 @@ This notice stands on its own. You can ask for it at any time in **Kannada, Hind
 
 | Group | Data |
 | --- | --- |
-| **About you** | Full name; mobile number (OTP verified); optional WhatsApp number; language for messages; best time to call; date of birth; gender (used only to match jobs that genuinely need it, and never shown on your card) |
+| **About you** | Full name; mobile number; optional WhatsApp number; language for messages; best time to call; date of birth; gender (used only to match jobs that genuinely need it, and never shown on your card) |
 | **Where you are** | Current area, pincode and map pin; how far you will travel; preferred areas (optional). **We do not collect your full home address.** |
 | **Work** | Trade(s) and years of experience; available from; how long you have been looking; expected salary; shift preference; job type; languages spoken. Optional: willing to relocate or needs accommodation; last employer, role and salary (or current salary); highest qualification; driving licence and own vehicle; police verification (if you choose to tell us); whether you have a smartphone; for office jobs, CV, key skills and current salary |
 | **Photo and ID** | Live selfie; the ID check result and the items listed in Part A, clause 12 |
 | **Activity** | Call records and call recordings; messages sent to you; interviews, offers, hits and outcomes; consent records; which device completed your registration link; how you heard about Laboura; who referred you |
 | **Money** | Payments, receipts, refunds; the UPI ID for a refund (checked against your ID name) |
-| **App (if you use it)** | Google account ID, email and name (never your Google photo); device and notification settings |
+| **App (if you use it)** | A random ID for this app on your phone, the phone type and app version, your notification address and whether notifications are on; your PIN as a scrambled code, never the PIN itself; when you give or take back a permission, the time, a scrambled internet address and the phone type |
 
 **We never collect** your religion, caste, marital status or health conditions. **We do not collect** an emergency contact.
 
@@ -329,18 +332,18 @@ This notice stands on its own. You can ask for it at any time in **Kannada, Hind
 ### 4. Who we share it with
 
 - **Businesses** you are matched with see only your candidate card. After a business selects you and pays, it gets your full name and joining details. Your phone number stays hidden until your joining day (Part A, clause 11.2).
-- **Service providers** who work for Laboura and only on our instructions: our hosting and database providers, the calling company, SMS and WhatsApp providers, and our bank. They may not use your data for anything else.
+- **Companies that work for Laboura**, only on our instructions, and only for our work: Amazon Web Services (our server) and Supabase (our database, photos and recordings), both in Mumbai; TeleCMI (phone calls and recording); Meta (WhatsApp messages); our SMS company, when we send SMS; Google, Apple and Expo (app notifications); Google Maps (place search, without your name or number); AU Small Finance Bank (payments and refunds). The map pictures in the app come from OpenStreetMap, which sees which part of the map is opened, not who you are. Our team may use a computer writing tool (Anthropic) to help write WhatsApp replies. The same company's assistant answers questions on the app's Contact page, only after you say yes there: it gets your question, your first name and how far your registration is, never your number, address or ID.
 - **Police or other authorities**, only on a lawful request.
 
 We **never sell** your data.
 
 ### 5. Where it is stored
 
-Your data is stored on servers in **Singapore** (our hosting and database providers), with secure access controls. Laboura staff see only what their role needs. Agents never see your full phone number.
+Your data is kept on servers in **India (Mumbai)**. Some of the companies named above (WhatsApp, notifications, maps, the writing tool) handle it outside India while they do their work. Laboura staff see what their work needs, and this includes your phone number.
 
 ### 6. How we protect it
 
-Access is limited by role, staff logins need a one-time code, every view of a full phone number is logged, and Aadhaar data is kept to the minimum in Part A, clause 12. If there is a data breach that affects you, we will tell you and the Data Protection Board as the law requires.
+Access is limited by role, staff logins need a second check, UPI and bank details are stored encrypted, and Aadhaar data is kept to the minimum in Part A, clause 12. If there is a data breach that affects you, we will tell you and the Data Protection Board as the law requires.
 
 ### 7. How long we keep it
 
@@ -350,6 +353,10 @@ Access is limited by role, staff logins need a one-time code, every view of a fu
 | QR photo and ID card photo | Until the Team Lead's check, **30 days at most** | Deleted |
 | ID check | Only the result and the items listed in Part A, clause 12 | Removed with your profile |
 | Call recordings | **1 year**, or until any dispute about that job is closed | Deleted |
+| WhatsApp and SMS message text | **12 months** | Deleted |
+| A number typed in the app by someone who did not finish signing up | **30 days** | Deleted |
+| An app sign-up with no permission given | **30 days** | Deleted |
+| Login and access records | **1 year** | Deleted |
 | Payments, receipts, refunds | About **8 years** (company and tax law) | Deleted |
 
 ### 8. Your rights
@@ -362,7 +369,7 @@ You have the right to:
 - **nominate a person** to use these rights for you if you die or cannot act;
 - **complain to our Grievance Officer**, and if you are not satisfied, **complain to the Data Protection Board of India**.
 
-To use any right, call Laboura or contact the Grievance Officer.
+To use any right: in the app, Me → Privacy. Or call Laboura, or contact the Grievance Officer. It is free, and we answer within 30 days.
 
 ### 9. Children
 

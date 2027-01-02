@@ -14,7 +14,10 @@ import { CustomerFirstHireService } from './customer-first-hire.service';
 import { CustomerReuseService } from './customer-reuse.service';
 import { CustomerInterviewChangeService } from './customer-interview-change.service';
 import { CustomerProfileDetailsService } from './customer-profile-details.service';
+import { CustomerPermissionsService } from './customer-permissions.service';
 import { CustomerPhoneChangeService } from './customer-phone-change.service';
+import { CustomerShopSearchService } from './customer-shop-search.service';
+import { CustomerSelfDeletionService } from './customer-self-deletion.service';
 
 type Body_ = Record<string, unknown>;
 
@@ -37,6 +40,9 @@ export class CustomerAppController {
     private readonly interviewChanges: CustomerInterviewChangeService,
     private readonly profileDetails: CustomerProfileDetailsService,
     private readonly phoneChange: CustomerPhoneChangeService,
+    private readonly permissions: CustomerPermissionsService,
+    private readonly shops: CustomerShopSearchService,
+    private readonly selfDeletion: CustomerSelfDeletionService,
   ) {}
 
   /** "Edit my details" (owner, 6 Dec 2026): the profile's own details and which are locked, and why. */
@@ -123,6 +129,36 @@ export class CustomerAppController {
     return this.firstHire.addGuarantee(me.accountId, profileId);
   }
 
+  /** Areas by name, phases and layouts too: `?q=jp nagar&lat=&lng=` (the point only puts the near ones first). */
+  @Get('me/places')
+  @CustomerRoute()
+  places(@Query('q') q?: string, @Query('lat') lat?: string, @Query('lng') lng?: string) {
+    return this.options.places(q, lat, lng);
+  }
+
+  /** The named areas around a point, nearest first: what "up to 5 km" covers. */
+  @Get('me/places/around')
+  @CustomerRoute()
+  placesAround(@Query('lat') lat?: string, @Query('lng') lng?: string) {
+    return this.options.placesAround(lat, lng);
+  }
+
+  /** Business sign-up (27 Dec 2026): shops on Google by name, near the point if one is given. */
+  @Post('me/shop-search')
+  @CustomerRoute()
+  @HttpCode(200)
+  shopSearch(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_) {
+    return this.shops.search(me.accountId, body ?? {});
+  }
+
+  /** The picked shop's address and pin, for the owner to check and correct. */
+  @Post('me/shop-search/pick')
+  @CustomerRoute()
+  @HttpCode(200)
+  shopPick(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_) {
+    return this.shops.pick(me.accountId, body ?? {});
+  }
+
   @Get('me/form-options')
   @CustomerRoute()
   formOptions() {
@@ -156,6 +192,21 @@ export class CustomerAppController {
   @CustomerRoute()
   acceptLegal(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Body() body: Body_) {
     return this.options.acceptLegal(me.accountId, me.sessionId, profileId, body ?? {});
+  }
+
+  /** Me → Privacy → My permissions: the six permissions, what each means and whether it is given now. */
+  @Get('me/profiles/:profileId/permissions')
+  @CustomerRoute()
+  permissionList(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.permissions.list(me.accountId, profileId);
+  }
+
+  /** Take one back or give it again (step-up 'permissions' first). Body: { given: boolean }. */
+  @Post('me/profiles/:profileId/permissions/:purpose')
+  @HttpCode(200)
+  @CustomerRoute()
+  setPermission(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Param('purpose') purpose: string, @Body() body: Body_) {
+    return this.permissions.set(me.accountId, me.sessionId, profileId, purpose, body?.given);
   }
 
   @Post('me/signups')
@@ -334,6 +385,16 @@ export class CustomerAppController {
   @CustomerRoute()
   cancelDeletion(@CurrentCustomer() me: CustomerPrincipal) {
     return this.requests.cancelDeletion(me.accountId);
+  }
+
+  /** Delete at once: 200 done, or 202 when it stopped part-way and the team finishes it. */
+  @Post('me/deletion/now')
+  @HttpCode(200)
+  @CustomerRoute()
+  async deleteNow(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_, @Res({ passthrough: true }) res: Response) {
+    const result = await this.selfDeletion.deleteNow(me.accountId, me.sessionId, body ?? {});
+    if (result.status === 'in_progress') res.status(202);
+    return result;
   }
 
   @Post('me/deletion')

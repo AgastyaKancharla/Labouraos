@@ -12,6 +12,10 @@ export interface UpdateJobSeekerProfileDto {
   longitude?: number | null;
   travelDistanceKm?: number | null;
   preferredLocalities?: string[];
+  /** Area name to km; a place left out uses travelDistanceKm. */
+  preferredAreaKm?: Record<string, number> | null;
+  anywhereInCity?: boolean;
+  jobNeeds?: string[];
   willingToRelocate?: boolean | null;
   needsAccommodation?: boolean | null;
   salaryPeriod?: string | null;

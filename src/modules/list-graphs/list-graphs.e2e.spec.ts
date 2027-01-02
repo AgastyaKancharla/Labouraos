@@ -250,6 +250,13 @@ describe('Graph strips on the Job Seekers and Businesses pages', () => {
     expect(bar(res.body, TA)).toMatchObject({ people: 2, notPaid: 1, paid: 1, placed: 0, ended: 0, listed: false });
     expect(bar(res.body, TB)).toMatchObject({ people: 2, notPaid: 0, paid: 1, placed: 1 });
     expect(res.body.noTradeBar).toMatchObject({ people: 1, paid: 1 });
+    // Every trade by name (27 Dec 2026): the typed trades are in `allTrades` with the name as typed, the old fields stay for older screens.
+    const all = res.body.allTrades as Array<{ trade: string; listed: boolean; people: number }>;
+    expect(all.find((b) => b.trade === TA)).toMatchObject({ people: 2, listed: false });
+    expect(all.find((b) => b.trade === TB)).toMatchObject({ people: 2, listed: false });
+    expect(all.length).toBeGreaterThanOrEqual(res.body.byTrade.length);
+    expect(all.map((b) => b.people)).toEqual([...all.map((b) => b.people)].sort((x, y) => y - x));
+    expect(res.body).toHaveProperty('otherTrades');
     // s1 and s8 today, s2 two days ago, s3 outside the 14 days.
     expect(res.body.inRange.registered).toBe(3);
     expect(dailyOf(res.body, 0).registered).toBe(2);
@@ -283,6 +290,8 @@ describe('Graph strips on the Job Seekers and Businesses pages', () => {
     expect(res.body.inRange).toMatchObject({ vacancies: 3, openings: 10 });
     // Live now (the replacement is live too): open 3 + 4, waiting 2.
     expect(res.body.vacanciesByTrade).toEqual([{ trade: TV, vacancies: 3, openings: 9, openOpenings: 7, waitingOpenings: 2 }]);
+    expect(res.body.allVacanciesByTrade).toEqual([{ trade: TV, vacancies: 3, openings: 9, openOpenings: 7, waitingOpenings: 2 }]);
+    expect(res.body).toHaveProperty('otherTrades');
     // Payments: first-hire 1, placement 1 (through its placement), guarantee 1. Not: Rs 0 first-hire credit, pending, left-out business.
     expect(res.body.inRange).toMatchObject({ paymentsCount: 3, businessesPaid: 2 });
     expect(res.body.paymentKinds).toEqual([

@@ -3,10 +3,10 @@ import { StatusPill, type StatusTone } from '../../../components/Badge';
 /** Status words and pills shared by the CEO screens. */
 export const SEEKER_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   lead: { label: 'Registered, not paid', tone: 'muted' },
-  consented: { label: 'Consent given', tone: 'muted' },
+  consented: { label: 'Agreed to terms', tone: 'muted' },
   pending_activation: { label: 'Paid — confirming', tone: 'warn' },
   // Rev 211 (25 Nov): paid, the ID check has not passed — not active, the 30 days have not started.
-  paid_waiting_id: { label: 'Paid, waiting for ID', tone: 'warn' },
+  paid_waiting_id: { label: 'Paid, ID not checked', tone: 'warn' },
   active: { label: 'Active', tone: 'info' },
   paused: { label: 'Paused', tone: 'warn' },
   deactivated: { label: 'Deactivated', tone: 'danger' },
@@ -29,7 +29,7 @@ export function guaranteePill(daysLeft: number | null) {
 
 
 export const BUSINESS_STATUS: Record<string, { label: string; tone: StatusTone }> = {
-  lead: { label: 'Lead · visit needed', tone: 'muted' },
+  lead: { label: 'Saved by phone · agreement not signed', tone: 'muted' },
   pending_visit: { label: 'Visit needed', tone: 'warn' },
   pending_tl_check: { label: 'Team Lead check', tone: 'warn' },
   verified: { label: 'Verified', tone: 'good' },
@@ -79,9 +79,9 @@ export interface LiveVacancies {
   waitingForOwner: number;
   waitingForCheck: number;
 }
-/** "2" or "2 · 3 positions". */
+/** "2" or "2 · 3 people needed". */
 export function vacancyCountText(v: LiveVacancies): string {
-  return v.positions > v.count ? `${v.count} · ${v.positions} positions` : String(v.count);
+  return v.positions > v.count ? `${v.count} · ${v.positions} people needed` : String(v.count);
 }
 /** "1 waiting for owner · 1 waiting for a check", or null when every one is open. */
 export function vacancyWaitingText(v: LiveVacancies): string | null {
@@ -90,11 +90,11 @@ export function vacancyWaitingText(v: LiveVacancies): string | null {
 }
 
 export const VACANCY_STATUS: Record<string, { label: string; tone: StatusTone }> = {
-  open: { label: 'Matching', tone: 'info' },
+  open: { label: 'To fill now', tone: 'info' },
   filled: { label: 'Filled', tone: 'good' },
   cancelled: { label: 'Closed', tone: 'muted' },
   draft: { label: 'Draft', tone: 'muted' },
-  awaiting_confirmation: { label: 'Waiting for owner OTP', tone: 'warn' },
+  awaiting_confirmation: { label: 'Waiting for the owner', tone: 'warn' },
   // 25 Nov (rev 211, B4): unusual salary or more than 5 openings — the Team Lead checks it first.
   pending_tl_check: { label: 'Team Lead check', tone: 'warn' },
 };

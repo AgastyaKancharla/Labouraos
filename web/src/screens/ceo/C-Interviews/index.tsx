@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -80,8 +81,8 @@ const RESULT: Record<string, string> = { selected: 'Selected', not_selected: 'No
 
 type View = 'all' | 'today' | 'due_today' | 'overdue' | 'mismatch' | 'awaiting' | 'no_show';
 const VIEW_CAPTION: Record<View, string> = {
-  all: 'Interviews in the period',
-  today: 'Interviews today',
+  all: 'Meetings in the period',
+  today: 'Meetings today',
   due_today: 'Results to chase today',
   overdue: 'Results overdue (owner)',
   mismatch: '"Did they offer?" mismatches',
@@ -276,7 +277,7 @@ export default function Interviews() {
           </span>
         ) : null,
     },
-    // The vacancy page lists every candidate shown and interviewed for it, with this interview.
+    // The vacancy page lists every candidate shown and met for it, with this meeting.
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-Vacancy', { id: r.vacancy.id })} label={`Open ${r.vacancy.code} →`} /> },
   ];
 
@@ -284,24 +285,24 @@ export default function Interviews() {
     <div className="lb-page">
       <TopBar
         back={homeBack(link)}
-        title="Interviews"
-        subtitle={`Every interview, results due, offers waiting for a reply — and the mismatches that point to bypass. Showing ${periodRangeLabel(period)}.`}
+        title="Meetings"
+        subtitle={`Every meeting, results due, offers waiting for a reply — and the mismatches that point to bypass. Showing ${periodRangeLabel(period)}.`}
         period={period}
         onPeriodChange={(p) => {
           setPeriod(p);
           if (view === 'today') setView('all');
         }}
       />
-      {sections && <SectionSwitch value={section} onChange={setSection} noun="interviews" />}
+      {sections && <SectionSwitch value={section} onChange={setSection} noun="meetings" />}
       <StatGrid>
-        <StatTile label="Interviews today" value={s?.today ?? '—'} tone="cyan" loading={loading} onClick={tile('today', 'today')} active={view === 'today'} />
-        <StatTile label="Results to chase today" value={s?.resultsDueToday ?? '—'} tone="gold" loading={loading} onClick={tile('due_today')} active={view === 'due_today'} />
-        <StatTile label="Result overdue (owner)" value={s?.resultsOverdue ?? '—'} tone="orange" loading={loading} onClick={tile('overdue')} active={view === 'overdue'} />
-        <StatTile label={'"Did they offer?" mismatch'} value={s?.mismatches ?? '—'} tone="red" loading={loading} onClick={tile('mismatch')} active={view === 'mismatch'} />
-        <StatTile label="Offers awaiting reply (48 h)" value={s?.awaitingReply ?? '—'} tone="royal" loading={loading} onClick={tile('awaiting')} active={view === 'awaiting'} />
-        <StatTile label="Results older than 24 h" value={s?.resultsOlderThan24h ?? '—'} detail={s?.oldestResultWaitingDays ? `oldest ${s.oldestResultWaitingDays} days` : undefined} tone="orange" loading={loading} />
-        <StatTile label="Fees unpaid past 24 h" value={s?.feesUnpaidPast24h ?? '—'} detail={s?.oldestFeeUnpaidDays ? `oldest ${s.oldestFeeUnpaidDays} days` : undefined} tone="red" loading={loading} />
-        <StatTile label="No-shows this week" value={s?.noShowsThisWeek ?? '—'} tone="gold" loading={loading} onClick={tile('no_show', 'week')} active={view === 'no_show'} />
+        <StatTile counts={OTHER_COUNTS.meetingsToday} label="Meetings today" value={s?.today ?? '—'} tone="cyan" loading={loading} onClick={tile('today', 'today')} active={view === 'today'} />
+        <StatTile counts={OTHER_COUNTS.resultsToChase} label="Results to chase today" value={s?.resultsDueToday ?? '—'} tone="gold" loading={loading} onClick={tile('due_today')} active={view === 'due_today'} />
+        <StatTile counts={OTHER_COUNTS.resultOverdue} label="Result overdue (owner)" value={s?.resultsOverdue ?? '—'} tone="orange" loading={loading} onClick={tile('overdue')} active={view === 'overdue'} />
+        <StatTile counts={OTHER_COUNTS.didTheyOffer} label={'"Did they offer?" mismatch'} value={s?.mismatches ?? '—'} tone="red" loading={loading} onClick={tile('mismatch')} active={view === 'mismatch'} />
+        <StatTile counts={OTHER_COUNTS.awaitingReply} label="Offers awaiting reply (48 h)" value={s?.awaitingReply ?? '—'} tone="royal" loading={loading} onClick={tile('awaiting')} active={view === 'awaiting'} />
+        <StatTile counts={OTHER_COUNTS.resultsOld} label="Results older than 24 h" value={s?.resultsOlderThan24h ?? '—'} detail={s?.oldestResultWaitingDays ? `oldest ${s.oldestResultWaitingDays} days` : undefined} tone="orange" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.feesUnpaid} label="Fees unpaid past 24 h" value={s?.feesUnpaidPast24h ?? '—'} detail={s?.oldestFeeUnpaidDays ? `oldest ${s.oldestFeeUnpaidDays} days` : undefined} tone="red" loading={loading} />
+        <StatTile counts={OTHER_COUNTS.noShowsWeek} label="No-shows this week" value={s?.noShowsThisWeek ?? '—'} tone="gold" loading={loading} onClick={tile('no_show', 'week')} active={view === 'no_show'} />
       </StatGrid>
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable
@@ -312,18 +313,18 @@ export default function Interviews() {
           loading={loading}
           error={query.error}
           onRetry={() => void query.refetch()}
-          emptyTitle={view === 'all' || view === 'today' ? 'No interviews in this period.' : 'No interviews match this tile.'}
+          emptyTitle={view === 'all' || view === 'today' ? 'No meetings in this period.' : 'No meetings match this tile.'}
           download="interviews"
           initialSort={{ key: 'time', direction: 'asc' }}
           onRowClick={(r) => navigate(to('C-Vacancy', { id: r.vacancy.id }))}
         />
-        <div className="ceo-note">Owners give the result by OTP, or by telling us when we call; if there is none, the agent calls and after 24 hours the Team Lead is told.</div>
+        <div className="ceo-note">Owners give the result with a code sent to their phone, or by telling us when we call; if there is none, the agent calls and after 24 hours the Team Lead is told.</div>
       </div>
       <div className="two-col">
         <SmallTable
           title="Results pending"
           rows={d?.resultsPending ?? []}
-          headers={['Interview', 'Owner', 'Due', 'Status']}
+          headers={['Meeting', 'Owner', 'Due', 'Status']}
           cells={(r) => [
             <>
               {who(r)} · {r.business.name}

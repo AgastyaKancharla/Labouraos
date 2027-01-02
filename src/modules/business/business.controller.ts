@@ -106,6 +106,14 @@ export class BusinessController {
     return this.businessService.findAll(req.user.sub);
   }
 
+  /** Owner, 28 Dec 2026: a business type an agent typed is offered to everyone after. */
+  @Get('added-types')
+  @RequireRoles('field_agent', 'call_agent', 'manager', 'ceo', 'team_lead')
+  @RequirePermission('business', 'read')
+  addedTypes() {
+    return this.businessService.addedBusinessTypes();
+  }
+
   @Get('visit-assignments')
   @RequireRoles('field_agent', 'team_lead', 'manager', 'ceo')
   listVisitAssignments(@Req() req: Request & { user: JwtPayload }) {

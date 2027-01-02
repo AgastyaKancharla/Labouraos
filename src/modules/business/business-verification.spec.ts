@@ -12,6 +12,10 @@ import { ConsentLinkService } from '../consent/consent-link.service';
 import { BusinessClock } from './business-clock';
 import { seedOwnerPhotos } from '../../test-support/owner-photos';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 class VerificationTestClock extends BusinessClock {
   current = new Date('2026-11-05T10:00:00.000Z');
 

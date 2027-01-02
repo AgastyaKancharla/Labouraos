@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { useT } from '../i18n/I18nProvider';
+import { useRuntimeSwitches } from '../screens/shared/useRuntimeSwitches';
 import type { MessageKey } from '../i18n/en';
 import { api } from '../lib/api/client';
 import { ApiError } from '../lib/api/errors';
 import { formatDateTimeIST } from '../lib/format/date';
+import { SearchSelect } from '../components/fields/SearchSelect';
 
 /**
  * 4 Dec 2026 (owner): "Change time" and "Cancel interview" on a staff screen (the call agent's
@@ -141,11 +143,11 @@ export function ChangeTimeDialog({ interviewId, onClose, onDone }: { interviewId
         <div className="lb-form" style={{ display: 'grid', gap: 10 }}>
           <label>
             {t('iv.change.type')}
-            <select value={chosenType} onChange={(e) => setType(e.target.value)} data-testid="iv-change-type">
+            <SearchSelect value={chosenType} onChange={(e) => setType(e.target.value)} data-testid="iv-change-type">
               {o.types.map((value) => (
                 <option key={value} value={value}>{t(`iv.type.${value}` as MessageKey)}</option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label>
             {t('iv.change.date')}
@@ -178,6 +180,7 @@ export function ChangeTimeDialog({ interviewId, onClose, onDone }: { interviewId
 
 export function CancelDialog({ interviewId, onClose, onDone }: { interviewId: string; onClose: () => void; onDone: (text: string) => void }) {
   const t = useT();
+  const { automaticHits } = useRuntimeSwitches();
   const queryClient = useQueryClient();
   const options = useOptions(interviewId);
   const o = options.data;
@@ -224,7 +227,7 @@ export function CancelDialog({ interviewId, onClose, onDone }: { interviewId: st
             ))}
           </fieldset>
           {declines ? (
-            <p className="warn" role="alert" data-testid="iv-decline-warning">{t('iv.cancel.declineWarning')}</p>
+            <p className="warn" role="alert" data-testid="iv-decline-warning">{t(automaticHits ? 'iv.cancel.declineWarning' : 'iv.cancel.declineWarningPaused')}</p>
           ) : reason ? (
             <p className="sub">
               {t('iv.cancel.noHit')}

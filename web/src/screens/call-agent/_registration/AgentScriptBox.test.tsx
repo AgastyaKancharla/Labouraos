@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -74,5 +74,24 @@ describe('AgentScriptBox', () => {
     expect(box).not.toHaveTextContent('Nothing to pay now');
     await user.click(within(toggle).getByRole('button', { name: 'English' }));
     expect(box).toHaveTextContent('Nothing to pay now');
+  });
+
+  it('28 Dec 2026: with the selfie and ID switch off, the script has no Step 2 and Step 3', async () => {
+    const box = await show({ kind: 'job_seeker', code: 'JS-1' }, { ...terms, registrationSelfieId: false });
+    await within(box).findByText(/Step 1 — Permissions/);
+    expect(box).not.toHaveTextContent('Step 2');
+    expect(box).not.toHaveTextContent('Step 3');
+  });
+
+  it('28 Dec 2026: with NUMBER_CHECK off, the business script does not speak of a code', async () => {
+    mockApi({
+      'GET /screens/call-registration/options': { city: 'Bengaluru', areas: [], scriptTerms: terms },
+      'GET /health': { status: 'ok', noCodeProof: true, numberCheck: false },
+    });
+    signInAs('call_agent');
+    renderScreen(<AgentScriptBox kind="business" />, { portal: 'call-agent', path: '/x' });
+    const box = await screen.findByTestId('agent-script-box');
+    await within(box).findByText(/Read the agreement/);
+    await waitFor(() => expect(box).not.toHaveTextContent('code sent to your phone'));
   });
 });

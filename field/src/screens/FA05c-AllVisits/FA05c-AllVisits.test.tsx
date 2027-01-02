@@ -12,6 +12,9 @@ const row = (id: string, title: string, at: string, extra: Record<string, unknow
   status: 'not_interested', durationSeconds: 600, hasBoardPhoto: true, hasSelfie: false, ...extra,
 });
 
+/** The year of the day the test runs: this year's rows show no year (it broke on 1 Jan 2027). */
+const thisYear = todayKeyIst().slice(0, 4);
+
 describe('FA05c All visits', () => {
   it('lists my whole history newest first, searches, filters by dates and pages with Show more', async () => {
     const asked: string[] = [];
@@ -21,14 +24,14 @@ describe('FA05c All visits', () => {
         if (!url.includes('/field-work/visits/all')) return undefined;
         const u = new URL(url);
         asked.push(u.search);
-        if (u.searchParams.get('before') === 'c1') return { status: 200, body: { items: [row('v-3', 'Old Bakery', `${Number(todayKeyIst().slice(0, 4)) - 1}-03-01T06:00:00Z`)], nextBefore: null } };
-        if (u.searchParams.get('q') === 'tiff') return { status: 200, body: { items: [row('v-2', 'Lakshmi Tiffins', '2026-11-08T06:00:00Z')], nextBefore: null } };
+        if (u.searchParams.get('before') === 'c1') return { status: 200, body: { items: [row('v-3', 'Old Bakery', `${Number(thisYear) - 1}-03-01T06:00:00Z`)], nextBefore: null } };
+        if (u.searchParams.get('q') === 'tiff') return { status: 200, body: { items: [row('v-2', 'Lakshmi Tiffins', `${thisYear}-11-08T06:00:00Z`)], nextBefore: null } };
         return {
           status: 200,
           body: {
             items: [
-              row('v-1', 'Green Leaf Café', '2026-11-09T05:10:00Z', { status: 'onboarded', businessCode: 'BZ-00291', businessId: 'b-1' }),
-              row('v-2', 'Lakshmi Tiffins', '2026-11-08T06:00:00Z', { status: 'unfinished' }),
+              row('v-1', 'Green Leaf Café', `${thisYear}-11-09T05:10:00Z`, { status: 'onboarded', businessCode: 'BZ-00291', businessId: 'b-1' }),
+              row('v-2', 'Lakshmi Tiffins', `${thisYear}-11-08T06:00:00Z`, { status: 'unfinished' }),
             ],
             nextBefore: 'c1',
           },
@@ -41,7 +44,7 @@ describe('FA05c All visits', () => {
     await fireEvent.press(screen.getByTestId('all-visits-more'));
     await waitFor(() => screen.getByTestId('all-visit-v-3'));
     // An earlier year shows the year; this year's rows do not.
-    expect(screen.getByTestId('all-visit-v-3')).toHaveTextContent(new RegExp(`1 Mar ${Number(todayKeyIst().slice(0, 4)) - 1} `));
+    expect(screen.getByTestId('all-visit-v-3')).toHaveTextContent(new RegExp(`1 Mar ${Number(thisYear) - 1} `));
     expect(screen.getByTestId('all-visit-v-1')).not.toHaveTextContent(/20\d\d /);
     expect(screen.queryByTestId('all-visits-more')).toBeNull();
     await fireEvent.press(screen.getByTestId('all-visit-v-3'));
@@ -50,7 +53,8 @@ describe('FA05c All visits', () => {
     await fireEvent.changeText(screen.getByTestId('all-visits-search'), 'tiff');
     await waitFor(() => expect(asked.some((a) => a.includes('q=tiff'))).toBe(true));
     await waitFor(() => expect(screen.queryByTestId('all-visit-v-1')).toBeNull());
-    expect(screen.getByTestId('all-visit-v-2')).toBeTruthy();
+    // v-1 also goes while the search is still loading, so wait for the answer to arrive.
+    await waitFor(() => expect(screen.getByTestId('all-visit-v-2')).toBeTruthy());
   });
 
   it('says so when nothing matches', async () => {

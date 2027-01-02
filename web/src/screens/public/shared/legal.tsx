@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import type { PublicLanguage } from './api';
@@ -113,6 +113,7 @@ export function LegalSummary({
   onRead,
   documentKey,
   folded,
+  showProgress,
 }: {
   summaryHtml: string | null;
   bodyHtml: string | null;
@@ -125,6 +126,8 @@ export function LegalSummary({
    * terms". With `onRead` the boxes still unlock only once the end of the full text has been on screen.
    */
   folded?: boolean;
+  /** 30 Dec 2026, job seeker consent page: "You are 40% there" stays on screen while the terms scroll by. It unlocks nothing. */
+  showProgress?: boolean;
 }) {
   const { t } = useI18n();
   const inShort = summaryHtml && (
@@ -136,7 +139,7 @@ export function LegalSummary({
   const full =
     bodyHtml &&
     (onRead ? (
-      <ScrollTerms bodyHtml={bodyHtml} onRead={onRead} />
+      <ScrollTerms bodyHtml={bodyHtml} onRead={onRead} showProgress={showProgress} />
     ) : folded ? (
       <div className="lb-pub-terms" data-testid="legal-full">
         <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
@@ -195,8 +198,9 @@ export function KannadaTermsSummary({ documentKey, summaryHtml, version }: { doc
  * cannot scroll past the terms to locked ticks. The person scrolls the page through the whole text, and the
  * ticks unlock as soon as the end of the terms comes on screen.
  */
-function ScrollTerms({ bodyHtml, onRead }: { bodyHtml: string; onRead: () => void }) {
+function ScrollTerms({ bodyHtml, onRead, showProgress }: { bodyHtml: string; onRead: () => void; showProgress?: boolean }) {
   const { t } = useI18n();
+  const terms = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const [read, setRead] = useState(false);
   const onReadRef = useRef(onRead);
@@ -233,6 +237,7 @@ function ScrollTerms({ bodyHtml, onRead }: { bodyHtml: string; onRead: () => voi
         </span>
       )}
       <div
+        ref={terms}
         className="card lb-pub-terms lb-pub-terms--open"
         data-testid="legal-full"
         role="region"
@@ -242,7 +247,42 @@ function ScrollTerms({ bodyHtml, onRead }: { bodyHtml: string; onRead: () => voi
         <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
         <div ref={end} data-testid="terms-end" aria-hidden="true" />
       </div>
+      {showProgress && !read && <TermsProgress terms={terms} />}
     </>
+  );
+}
+
+/**
+ * How far down the terms the bottom of the screen is, in percent. Only a hint: the ticks are unlocked by ScrollTerms
+ * alone, when the end of the terms comes on screen (then this goes away). There is no "jump to the end" button on
+ * purpose: it would bring the end on screen, and so unlock the ticks, without the terms passing by.
+ */
+function TermsProgress({ terms }: { terms: RefObject<HTMLDivElement | null> }) {
+  const { t, display } = useI18n();
+  const [percent, setPercent] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const box = terms.current?.getBoundingClientRect();
+      if (!box || box.height <= 0) return;
+      const seen = Math.floor(((window.innerHeight - box.top) / box.height) * 100);
+      setPercent(Math.min(99, Math.max(0, seen)));
+    };
+    measure();
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+    };
+  }, [terms]);
+  if (percent < 1) return null;
+  return (
+    <div className="lb-terms-progress" lang={display} data-testid="terms-progress">
+      <span>{t('pub.short.progress', { percent })}</span>
+      <span className="lb-terms-progress__bar" aria-hidden="true">
+        <span style={{ width: `${percent}%` }} />
+      </span>
+    </div>
   );
 }
 

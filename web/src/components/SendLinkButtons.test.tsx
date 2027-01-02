@@ -14,6 +14,10 @@ describe('Send on WhatsApp, with a small Send by SMS', () => {
     expect(sentResultKey('sms', { sentBy: 'sms' })).toBe('send.result.sms');
     expect(sentResultKey('whatsapp', { sentBy: null })).toBe('send.result.none');
     expect(sentResultKey('whatsapp', {})).toBe('send.result.whatsapp');
+    expect(sentResultKey('whatsapp', { sentBy: null, notSentReason: 'window_closed' })).toBe('send.result.windowClosed');
+    expect(sentResultKey('whatsapp', { sentBy: null, notSentReason: 'no_whatsapp' })).toBe('send.result.noWhatsApp');
+    expect(sentResultKey('whatsapp', { sentBy: null, notSentReason: 'meta_refused', metaCode: '132001' })).toBe('send.result.metaRefused');
+    expect(sentResultKey('whatsapp', { sentBy: null, notSentReason: 'blocked' })).toBe('send.result.blocked');
   });
 
   it('sends WhatsApp first from the primary button and SMS only from the small one', async () => {
@@ -22,7 +26,7 @@ describe('Send on WhatsApp, with a small Send by SMS', () => {
     signInAs('call_agent');
     renderScreen(<SendLinkButtons label="Resend registration link" run={run} />, { portal: 'call-agent', path: '/call-agent' });
     expect(screen.getByText('Resend registration link')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Send by SMS' }));
+    await user.click(await screen.findByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(run).toHaveBeenLastCalledWith('sms'));
     expect(await screen.findByText('Sent by SMS.')).toBeInTheDocument();
     // Owner, 17 Dec 2026: then both buttons rest for a minute.
@@ -32,6 +36,21 @@ describe('Send on WhatsApp, with a small Send by SMS', () => {
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(run).toHaveBeenLastCalledWith('whatsapp'));
     expect(await screen.findByTestId('send-result')).toHaveTextContent('Sent on WhatsApp.');
+  });
+
+  it('hides "Send by SMS" while SMS is off on the server, and says plainly when nothing went', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({ 'GET /health': { smsCodes: false } });
+    signInAs('call_agent');
+    renderScreen(<SendLinkButtons run={async () => ({ sentBy: null, notSentReason: 'window_closed' })} />, { portal: 'call-agent', path: '/call-agent' });
+    await waitFor(() => expect(api.calls('GET /health')).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
+    const line = await screen.findByTestId('send-result');
+    expect(line).toHaveTextContent('Not sent: they have not messaged Laboura on WhatsApp in the last 24 hours.');
+    expect(line).not.toHaveTextContent('Link sent');
+    expect(screen.queryByRole('button', { name: 'Send by SMS' })).not.toBeInTheDocument();
+    // Nothing went, so the button does not rest: they can send again at once.
+    expect(screen.getByRole('button', { name: 'Send on WhatsApp' })).toBeEnabled();
   });
 
   it('staff code screens offer "Send by SMS" with Resend after 30 seconds, on the same request', async () => {

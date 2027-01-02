@@ -6,6 +6,8 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { IdService } from '../../common/id/id.service';
+import { MemoryBusinessPhotoStorage } from '../business/storefront-photo.storage';
+import { deleteExpiredProofPhotos } from '../business/business-owner-photo.service';
 import { AnonymisationService } from '../../common/anonymisation/anonymisation.service';
 import {
   CANDIDATE_PHOTO_STORAGE,
@@ -421,7 +423,7 @@ describe('Phase 19 Task 2: One way to anonymise', () => {
   });
 
   describe('3. Business & Referral Anonymisation', () => {
-    it('anonymises business: clears PII and contacts, keeps trading name and business figures', async () => {
+    it('anonymises business: clears who and where, the pictures too; the trading name stays only where an invoice was made', async () => {
       const bzCode = await idService.generateCode('business');
       const bz = await prisma.business.create({
         data: {
@@ -435,10 +437,19 @@ describe('Phase 19 Task 2: One way to anonymise', () => {
           billingAddress: '42 Baker Street',
           businessType: 'food_beverage',
           locality: 'Indiranagar',
+          pincode: '560038',
+          latitude: 12.97,
+          longitude: 77.64,
+          udyamNumber: 'UDYAM-KR-03-0000001',
+          otherLicences: [{ kind: 'kpme', number: 'K1' }],
           city: 'Bengaluru',
         },
       });
       bizIds.push(bz.id);
+      const photos = new MemoryBusinessPhotoStorage();
+      const photoPath = `businesses/${bz.id}/owner/shop_board/a.jpg`;
+      await photos.put(photoPath, Buffer.from('x'));
+      await prisma.businessOwnerPhoto.create({ data: { businessId: bz.id, kind: 'shop_board', storagePath: photoPath, photoHash: `h${suffix}`, takenVia: 'laboura_app', takenAt: new Date(), latitude: 12.97, longitude: 77.64 } });
       await prisma.businessBranch.create({
         data: {
           businessId: bz.id,
@@ -453,10 +464,9 @@ describe('Phase 19 Task 2: One way to anonymise', () => {
       expect(res.message).toContain('anonymised successfully');
 
       const updated = await prisma.business.findUniqueOrThrow({ where: { id: bz.id } });
-      // Trading name and locality kept!
-      expect(updated.name).toBe('Corner Bakery');
-      expect(updated.businessType).toBe('food_beverage');
-      expect(updated.locality).toBe('Indiranagar');
+      expect(updated).toMatchObject({ name: 'Anonymised', businessType: 'food_beverage', locality: 'Indiranagar', pincode: null, latitude: null, longitude: null, udyamNumber: null, otherLicences: null });
+      expect(await prisma.businessOwnerPhoto.count({ where: { businessId: bz.id } })).toBe(0);
+      expect(photos.has(photoPath)).toBe(false);
 
       // Personal details cleared
       expect(updated.phone).not.toBe(`97${suffix}55`);
@@ -469,6 +479,31 @@ describe('Phase 19 Task 2: One way to anonymise', () => {
       const branch = await prisma.businessBranch.findFirstOrThrow({ where: { businessId: bz.id } });
       expect(branch.contactPersonName).toBe('Anonymised');
       expect(branch.contactPersonPhone).not.toBe(`97${suffix}57`);
+    });
+
+    it('a business that was invoiced keeps its trading name (tax records), and nothing else that says where it is', async () => {
+      const bz = await prisma.business.create({ data: { code: await idService.generateCode('business'), name: 'Invoiced Bakery', phone: `97${suffix}58`, locality: 'Indiranagar', city: 'Bengaluru' } });
+      bizIds.push(bz.id);
+      const paid = await prisma.payment.create({ data: { code: `PY-ER${suffix}`, type: 'placement_fee', status: 'succeeded', amount: 49900, businessId: bz.id, subjectType: 'business', subjectId: bz.id, paidAt: new Date() } as never });
+      await anonymisationService.anonymise('business', bz.id, 'Erase Invoiced Bakery');
+      expect(await prisma.business.findUniqueOrThrow({ where: { id: bz.id } })).toMatchObject({ name: 'Invoiced Bakery', pincode: null, latitude: null });
+      await prisma.payment.delete({ where: { id: paid.id } });
+    });
+
+    it('the daily run takes pictures of papers after 30 days and remembers that the proof was given', async () => {
+      const bz = await prisma.business.create({ data: { code: await idService.generateCode('business'), name: 'Paper Bakery', phone: `97${suffix}59`, city: 'Bengaluru' } });
+      bizIds.push(bz.id);
+      const photos = new MemoryBusinessPhotoStorage();
+      const add = async (days: number) => {
+        const storagePath = `businesses/${bz.id}/owner/proof_gst/${days}.jpg`;
+        await photos.put(storagePath, Buffer.from('x'));
+        return prisma.businessOwnerPhoto.create({ data: { businessId: bz.id, kind: 'proof_gst', storagePath, photoHash: `p${suffix}${days}`, takenVia: 'laboura_app', takenAt: new Date(Date.now() - days * 86_400_000) } });
+      };
+      const [old, fresh] = [await add(31), await add(2)];
+      await deleteExpiredProofPhotos(prisma, photos, new Date());
+      expect(photos.has(old.storagePath)).toBe(false);
+      expect(photos.has(fresh.storagePath)).toBe(true);
+      expect((await prisma.businessOwnerPhoto.findUniqueOrThrow({ where: { id: old.id } })).storagePath).toBe('');
     });
 
     it('anonymises referral partner: sets placeholder name and phone, keeps code and city', async () => {

@@ -35,7 +35,18 @@ export const APP_FREE_JOB_SEEKERS_SWITCH = 'app_job_seekers_free';
 /** Is a new business checked before it fixes and pays for an interview in the Laboura app? */
 export const APP_BUSINESS_CHECK_SWITCH = 'app_business_check';
 
+/** How many waiting people each call agent is given a day (telephony/missed-call-assigner.service.ts). */
+export const MISSED_CALLS_A_DAY_SWITCH = 'missed_calls_a_day';
+
 export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
+  {
+    key: 'automatic_hits',
+    label: 'Automatic hits and the 3-hit switch-off',
+    description: 'Off (paused, owner 26 Dec 2026): the software records no hit by itself (no pickup, no-show, offer declined, no reply to an offer) and a hit never switches a profile off at 3. A hit a staff member records by hand is still kept, but never switches a profile off either. Declined offers and no-shows are still saved on the interview. On: the rule works as in the terms (3 hits switch the profile off). Turn it on only when the owner says so.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
   {
     key: 'outcome_gate',
     label: 'Outcome screen after a call',
@@ -104,7 +115,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'link_chat_only',
     label: 'Links go as a chat message',
-    description: 'On: the registration, agreement, partner and payment links go as a normal WhatsApp message, and only to a person who wrote to us in the last 24 hours (no template messages, which Meta caps at about 250 new conversations a day). Off: the old way, a template message.',
+    description: 'For the registration, agreement, partner and payment links. On: a normal chat message when the person wrote in the last 24 hours, otherwise the approved template. Off: always the template.',
     allowed: ['on', 'off'],
     default: 'on',
     changeableBy: ['ceo'],
@@ -118,6 +129,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     changeableBy: ['ceo'],
   },
   {
+    key: 'old_form_bot',
+    label: 'Old form bot (before Inyora)',
+    description: 'Owner, 30 Dec 2026: turned off, to be removed later. Off: the old question list ("send these in one message", "our team will call you") goes to nobody, also when Inyora is off; the chat simply waits for the agent. On: a new person gets the old list again when Inyora does not answer them.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
     key: 'bot_one_message',
     label: 'WhatsApp bot asks everything in one message',
     description: 'On: a new person gets all the questions in one WhatsApp message (fewer messages to pay for). Off: the old way, one question at a time. Chats already started carry on the way they began.',
@@ -128,7 +147,7 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
   {
     key: 'all_chats_to',
     label: 'All WhatsApp chats to',
-    description: 'Type the staff codes of call agents (for example CA-00005, or CA-00005,CA-00006). Every open chat, old and new, goes to them, shared equally, within about 3 minutes. A chat you hand to someone else by hand after that stays there. Off: new chats are shared among the agents as usual; chats already moved stay where they are.',
+    description: 'Type the staff codes of call agents (for example CA-00005, or CA-00005,CA-00006). A chat of a person a call agent has called, or whose call that agent took, stays with / goes to that agent (whoever talked with them comes first; calls from 28 Dec 2026 only). An agent gets no other chat. Everything else goes to the chosen accounts, shared equally, within about 3 minutes, old chats too. A chat you hand to someone else by hand after that stays there. Off: new chats are shared among the agents as usual; chats already moved stay where they are.',
     allowed: ['off'],
     allowsCodes: true,
     default: 'off',
@@ -156,6 +175,14 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     description: 'On: one person is one row however many times they rang. A missed call closes only when they pick up our call back, or reply on WhatsApp after a message from our staff (bot and automatic messages never count). An unanswered try stays "Tried, no answer"; a staff message with no reply is "Waiting for their reply" and comes back after 24 hours (9 AM next working day if that is outside office hours); three tries over two days with no answer closes it as "Could not reach" until they ring again. The pile is handed out by priority and score. Off: today\'s way, where any call back closes the missed call.',
     allowed: ['off', 'on'],
     default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: MISSED_CALLS_A_DAY_SWITCH,
+    label: 'Waiting calls given to each agent a day',
+    description: 'Each call agent gets at most this many people a day from the waiting pile (evening and night callers first, then older ones), so they stay free for live calls. A call missed during office hours is given at once and does not count. At the end of the shift everyone not called back goes back to the pile for the next morning, also those given by hand. Off: the old way, the whole pile is shared out every morning.',
+    allowed: ['20', '30', '40', '50', '60', 'off'],
+    default: '30',
     changeableBy: ['ceo'],
   },
   {
@@ -220,6 +247,78 @@ export const RUNTIME_SWITCHES: readonly SwitchDefinition[] = [
     description: 'On: a job seeker is not asked for the registration fee before an interview fixed in the Laboura app; only the ID check is needed. The business still pays. Off: the job seeker pays the registration fee once.',
     allowed: ['on', 'off'],
     default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'app_assistant',
+    label: 'The assistant in the Laboura app (computer answers)',
+    description: 'On: in the app\'s Contact page a computer (Anthropic\'s Claude) answers simple questions from Laboura\'s own answer sheet and the person\'s own status, in six languages, day and night. It changes nothing and promises nothing. Money, complaints, and anything it is not sure of go to your team in "App chats". It answers only after the person says yes to it. Off: every message goes straight to the team. It needs the key ANTHROPIC_API_KEY on the server.',
+    allowed: ['on', 'off'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot',
+    label: 'Inyora, the WhatsApp sales bot',
+    description: 'A computer (Anthropic\'s Claude) talks to people on WhatsApp like a person in the office: finds out what they need, answers doubts, tells the full charge and refund, and sends the registration or agreement link. Test: only the numbers written on the server (SALES_BOT_TEST_PHONES) get it. On: new and old chats get it when the person writes, also in the middle of the details bot\'s questions, up to the number of people chosen below. It hands the chat to your team when someone asks for a person, has paid, is angry, or needs 5 or more staff. Off: it says nothing. It needs the key ANTHROPIC_API_KEY on the server, uses only the cheap model from $80 and stops at $95.',
+    allowed: ['off', 'test', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_waiting',
+    label: 'Inyora: people already waiting',
+    description: 'Works only while the WhatsApp sales bot is on for real people. On: every 2 minutes it also answers up to 50 new people (5 at the same time) who wrote in the last 23 hours and are still waiting for us, newest first, day and night. Not registered people, not a chat where our staff wrote or called in the last day. These messages are free and do not use Meta\'s daily limit. Off: it answers only when a person writes.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_follow_ups',
+    label: 'Inyora: remind people who went quiet',
+    description: 'On: when a person stops answering the bot, or has a link and has not finished it, the bot writes one short friendly line after 3 hours and one last line the next day, then never again. Only within 24 hours of their last message (free), from 9 AM to 9 PM, and never to someone who said stop. Off: it waits for them to write (unless Automatic messages is on).',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_cv',
+    label: 'Inyora reads CVs',
+    description: 'Works only while the WhatsApp sales bot is on. On: when a new person sends a CV (PDF, Word or photo) before registering, the file is sent to the AI company (Anthropic) to be read: name, work, years, area and date of birth. She then asks only for what is missing. What a person types always wins over the CV. Any other file or photo they send at that stage is looked at too, but nothing of it is kept. Off: no file goes to the AI company, and she asks them to type.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_photos',
+    label: 'Inyora reads payment photos',
+    description: 'Works only while the WhatsApp sales bot is on. On: when a person whose payment is waiting sends a photo on WhatsApp, the photo is sent to the AI company (Anthropic) to be read: amount, UPI number, names, date. The photo then stands in "Payments to check" for you, and the person gets one message that we are checking with our bank. A photo never marks anyone paid: only money in the bank does. When the photo is not a payment but a page where they are stuck, she hears in a few words what stands on it and helps them. An ID card, a bank card or any other photo is sent to be looked at too, but nothing on it is kept. Off: no photo goes to the AI company: she thanks them, asks what the photo is, and your team is told.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_reviews',
+    label: 'Inyora: review her own chats',
+    description: 'Works only while the WhatsApp sales bot is on. On: after a chat has ended, or nobody wrote in it for 3 hours, the chat is sent to the AI company (Anthropic) once more, without phone numbers and long numbers, and the cheap model writes down why the person did not register, what they doubted and what the bot did wrong. You see it in "What to improve", and once a day after 9 AM you get a bell about yesterday. One chat costs far less than one cent. It stops when less than $5 is left before the bot\'s own limit, so it never uses the money she needs to answer people. It changes nothing in how she talks. Off: no chat is reviewed and no bell comes.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_learning',
+    label: 'Inyora: learn by herself',
+    description: 'Works only while the WhatsApp sales bot is on. On: every chat that ended or went quiet is read again by the AI company (Anthropic), without phone numbers and long numbers, also when the switch above is off. After every 60 chats read she writes herself a few short lessons on how to talk better, before the price, at the price and after the payment, and uses them at once. You see each lesson and why she wrote it in "What to improve", you get a bell, and you can take any lesson out. When clearly fewer people go on after new lessons, the software takes them back by itself. A lesson can never change a price, a rule, the refund or the link, and never promise a job. It never uses the last $5 of the money she needs to answer people. Off: she talks only by her script, without the lessons.',
+    allowed: ['off', 'on'],
+    default: 'off',
+    changeableBy: ['ceo'],
+  },
+  {
+    key: 'sales_bot_people',
+    label: 'Inyora: how many people in all',
+    description: 'The bot takes no new person after this many. People it is already talking to go on. Raise it after reading its chats.',
+    allowed: ['50', '250', '1000', '5000'],
+    default: '50',
     changeableBy: ['ceo'],
   },
 ];

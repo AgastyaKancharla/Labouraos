@@ -12,6 +12,7 @@ import { encryptCallRoutingPhone } from '../staff/call-routing-key';
 import { NoPickupEvaluationJob } from '../../jobs/no-pickup-evaluation.job';
 import { signCallStatusBody } from './call-signature';
 import { openAvailableDay } from '../../test-support/available-day';
+import { turnAutomaticHitsOn } from '../../test-support/automatic-hits-spec';
 
 class ControllableClock extends CallClock {
   current = new Date('2026-11-04T05:00:00.000Z'); // 10:30 IST
@@ -42,6 +43,8 @@ describe('Phase 11 Gate End-to-End Proof', () => {
   const testPhoneDigits = '9876543210';
   const WEBHOOK_SECRET = 'e2e_proof_telephony_secret_32bytes!';
 
+  let restoreAutomaticHits: () => void = () => undefined;
+
   beforeAll(async () => {
     process.env.CALL_ROUTING_KEY = 'click_to_call_routing_key_32_characters';
     process.env.TELEPHONY_WEBHOOK_SECRET = WEBHOOK_SECRET;
@@ -65,6 +68,8 @@ describe('Phase 11 Gate End-to-End Proof', () => {
 
     app = moduleRef.createNestApplication({ rawBody: true });
     await app.init();
+    // Owner, 26 Dec 2026: the automatic hit rule is paused unless the switch is on; this spec tests the rule itself.
+    restoreAutomaticHits = turnAutomaticHitsOn();
 
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
@@ -137,6 +142,7 @@ describe('Phase 11 Gate End-to-End Proof', () => {
   });
 
   afterAll(async () => {
+    restoreAutomaticHits();
     if (createdCallIds.length > 0) {
       await prisma.contactAttempt.deleteMany({ where: { callRecordId: { in: createdCallIds } } });
       await prisma.callRecord.deleteMany({ where: { id: { in: createdCallIds } } });

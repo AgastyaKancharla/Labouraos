@@ -69,6 +69,9 @@ export interface JobSeekerStatus {
   phoneVerifiedAt: string | null;
   locality: string | null;
   travelDistanceKm: number | null;
+  preferredLocalities?: string[];
+  preferredAreaKm?: Record<string, number>;
+  anywhereInCity?: boolean;
   shiftPreference: string | null;
   salaryPeriod: string | null;
   minSalary?: number;
@@ -157,6 +160,8 @@ export interface BusinessStatus {
   };
   /** 25 Nov: a household keeps the visit; every other business is checked automatically. */
   household?: boolean;
+  /** 27 Dec 2026: a warning only; absent on an older server, null for households and home businesses. */
+  googleListing?: 'matched' | 'not_picked' | 'name_differs' | null;
   draftVacancies: {
     id: string;
     code: string;

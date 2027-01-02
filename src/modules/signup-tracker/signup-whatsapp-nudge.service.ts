@@ -111,6 +111,8 @@ export class SignupWhatsAppNudgeService {
       select: { id: true },
     });
     if (earlier) return 'skipped';
+    // Automatic messages off (1 Jan 2027): no link is made for a message that will not go.
+    if (await this.messaging.automaticStopped({ template: choice.template })) return 'skipped';
     if (await this.messaging.messagingBlocked(subjectType, subjectId, choice.template)) return 'skipped';
     try {
       return await this.send(choice, subjectType, subjectId);

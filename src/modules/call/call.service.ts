@@ -7,7 +7,9 @@ import { managerCallWhere, managerTreeIds } from '../../common/rbac/manager-scop
 import { qualityAuditorScopeIds } from '../../common/rbac/quality-scope';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
+  HttpStatus,
   Inject,
   Injectable,
   Logger,
@@ -25,7 +27,10 @@ import { Role, RBAC_MATRIX } from '../../common/rbac/rbac.types';
 import { PricingService } from '../pricing/pricing.service';
 import { TELEPHONY_PROVIDER, TelephonyProvider } from '../telephony/telephony.interface';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
-import { normaliseIndianMobile, parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { mobileLookupValues, normaliseIndianMobile, parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { extraNumberOwners } from '../../common/phone/extra-contact-numbers';
+import { codedError } from '../../common/http/coded-error';
+import { heldBySafetyList } from '../../common/safe-recipients/safe-recipients';
 import { decryptDialledNumber, encryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { chatFollowsCall } from '../whatsapp-inbox/chat-follows-call';
 import { LiveEventsService } from '../../common/live/live-events.service';
@@ -54,8 +59,12 @@ import {
   TeleCmiReport,
   TELECMI_VENDOR,
 } from '../telephony/telecmi';
+import { recordRing, settleRings } from '../telephony/agent-ring';
+import { keepLiveEventShape, listLiveEventShapes } from '../telephony/live-event-shapes';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
+import { controlTeleCmiTransfer, isTransferCallId, isTransferTarget, startTeleCmiTransfer, type TransferAnswer } from '../telephony/telecmi-transfer';
 import { statusForQueue } from './work-queue-presence';
+import { TeleCmiStatusKeeper } from './telecmi-status-keeper.service';
 import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
@@ -63,6 +72,9 @@ import { EditPolicyService, EditActor } from '../../common/edit-policy/edit-poli
 import { AttendanceService } from '../attendance/attendance.service';
 import { CallFollowThroughService } from './call-follow-through.service';
 import { CALL_TEST_OUTCOMES, CallTestOutcome, callTestModeEnabled } from './call-test-mode';
+
+/** How long a ringing caller's number is kept in memory to join TeleCMI's agent event to it, and a shown ring is remembered. */
+const TELECMI_RING_MEMORY_MS = 10 * 60 * 1000;
 
 /** A TeleCMI outgoing call still waiting for its report. */
 const TELECMI_OPEN_STATUSES = ['initiated', 'ringing', 'answered'];
@@ -109,6 +121,8 @@ export class CallService {
     @Optional() private readonly contactOutcomes?: ContactOutcomeService,
     // 25 Dec 2026: the chat of a person an agent talked to follows that agent; optional only for specs built by hand.
     @Optional() private readonly live?: LiveEventsService,
+    // 30 Dec 2026: only an Active agent is rung; optional only for specs built by hand.
+    @Optional() private readonly statusKeeper?: TeleCmiStatusKeeper,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -204,6 +218,11 @@ export class CallService {
     return this.applyStatus(event);
   }
 
+  /** The last live events from TeleCMI, as shapes only (CEO diagnostic). */
+  liveEventShapes() {
+    return listLiveEventShapes(this.prisma);
+  }
+
   /**
    * TeleCMI call reports (21 Nov fixes, src/modules/telephony/telecmi.ts):
    * a missed inbound call goes on the missed-call list (handed out by the
@@ -219,7 +238,10 @@ export class CallService {
     // "No Answer"; 41 s vs 28 s). Until the real report shape is known, keep one line per report: the field NAMES and
     // the harmless status/length values only (never a number, call id, name or the key).
     this.logger.log(`TeleCMI report: ${teleCmiReportShape(payload ?? {})} -> ${report.kind}`);
+    // 28 Dec 2026: the shape of each live event (never a number) is kept with what was done with it.
+    const isLiveEvent = payload?.type !== 'cdr';
     if (report.kind === 'ignored') {
+      if (isLiveEvent) await keepLiveEventShape(this.prisma, payload ?? {}, report.reason);
       // The reason and the field NAMES only: never a value (number, call id) or the key. The names show
       // the shape of TeleCMI's real reports and live events during the trial (4 Dec).
       const fields = Object.keys(payload ?? {}).filter((k) => /^[A-Za-z0-9_]{1,40}$/.test(k)).slice(0, 30).join(',');
@@ -227,7 +249,15 @@ export class CallService {
       if (report.reason === 'another app') throw new UnauthorizedException('Report for another TeleCMI app');
       return { ignored: report.reason };
     }
+    if (report.kind === 'ringing') {
+      const { rang, ...answer } = await this.onTeleCmiRinging(report);
+      const done = 'ignored' in answer ? answer.ignored : 'shown on the call bar';
+      const ring = rang ? 'ring recorded; ' : report.agentId && rang === false ? 'no ring recorded; ' : '';
+      await keepLiveEventShape(this.prisma, payload ?? {}, `${ring}${done}`);
+      return answer;
+    }
     if (report.kind === 'missed_inbound') {
+      await settleRings(this.prisma, { callIds: [report.conversationId, report.callId.replace(/^telecmi:/, '')], phone: report.callerPhone, at: report.at, answered: false });
       const result = await this.telephony.handleInboundCall({ callId: report.callId, callerPhone: report.callerPhone, timestamp: report.at });
       // Only the first report made the callback task: a repeated report sends nothing (it never throws either).
       if (!result.isDuplicate) await this.missedCallMessage?.onMissedCall(result.callbackTaskId);
@@ -252,6 +282,47 @@ export class CallService {
       return { ignored: 'no matching TeleCMI call' };
     }
     return this.applyStatus({ ...report.event, provider: ours.provider, providerCallId: ours.providerCallId });
+  }
+
+  /** Callers of calls that are ringing now, by TeleCMI's conversation id: kept in memory for a few minutes, never saved or logged. */
+  private readonly ringingCallers = new Map<string, { phone: string; at: number }>();
+  /** Ring events already shown (call id + who), so a repeated delivery shows nothing twice. */
+  private readonly ringsShown = new Map<string, number>();
+
+  /**
+   * 26 Dec 2026: TeleCMI's live "ringing" event → the call bar shows the number (`incoming_call` on the live channel).
+   * The caller's own event (`waiting`) names the number; TeleCMI's call to an agent names the agent (linked by the
+   * conversation id). Never throws: a failure here must not turn TeleCMI's delivery into an error.
+   */
+  private async onTeleCmiRinging(report: Extract<TeleCmiReport, { kind: 'ringing' }>) {
+    let rang = false;
+    // A new call, nobody rung yet: whoever is not Active is held on `break` now. Never waited for, never throws.
+    if (report.leg === 'caller') void this.statusKeeper?.holdEveryoneNotActive();
+    try {
+      const nowMs = this.clock.now().getTime();
+      for (const [key, entry] of this.ringingCallers) if (nowMs - entry.at > TELECMI_RING_MEMORY_MS) this.ringingCallers.delete(key);
+      for (const [key, at] of this.ringsShown) if (nowMs - at > TELECMI_RING_MEMORY_MS) this.ringsShown.delete(key);
+      let phone = report.callerPhone;
+      if (phone && report.conversationId) this.ringingCallers.set(report.conversationId, { phone, at: nowMs });
+      if (!phone && report.conversationId) phone = this.ringingCallers.get(report.conversationId)?.phone ?? null;
+      const staffId = report.agentId ? await this.staffForTeleCmiAgent(report.agentId) : null;
+      // Her phone rang: counted once per call and agent (the table refuses a second row).
+      const ringId = report.conversationId ?? report.callId;
+      // Recorded even when the caller's own event never reached us: the call report finds it by the conversation id.
+      if (staffId && ringId) {
+        await recordRing(this.prisma, { staffId, callId: ringId, phone, at: new Date(nowMs) });
+        rang = true;
+      }
+      if (!phone) return { rang, ignored: 'ring of a call we have no caller for' };
+      if (!this.inboundRouter) return { rang, ignored: 'no live router' };
+      const shownKey = `${report.callId ?? report.conversationId ?? tenDigits(phone)}|${staffId ?? '*'}`;
+      if (this.ringsShown.has(shownKey)) return { rang, ignored: 'ring already shown' };
+      this.ringsShown.set(shownKey, nowMs);
+      return { rang, announced: await this.inboundRouter.announceRinging(phone, staffId) };
+    } catch (error) {
+      this.logger.warn(`TeleCMI ring not shown: ${error instanceof Error ? error.message : 'unknown error'}`);
+      return { rang, ignored: 'ring not shown' };
+    }
   }
 
   /** Hands out waiting missed calls at once (in turn). Never breaks saving the missed call. */
@@ -360,6 +431,14 @@ export class CallService {
    */
   private async recordTeleCmiInbound(report: Extract<TeleCmiReport, { kind: 'status' }>) {
     const { event } = report;
+    await settleRings(this.prisma, {
+      callIds: [report.conversationId, event.providerCallId.replace(/^telecmi:/, '')],
+      phone: report.otherPhone,
+      at: event.startedAt ?? this.clock.now(),
+      durationSec: event.durationSec,
+      answered: event.answered,
+      answeredBy: await this.staffForTeleCmiAgent(report.agentId),
+    });
     const existing = await this.prisma.callRecord.findUnique({
       where: { provider_providerCallId: { provider: event.provider, providerCallId: event.providerCallId } },
       select: { id: true, code: true, recordingStoragePath: true },
@@ -393,6 +472,8 @@ export class CallService {
           // 16 Dec 2026 (call log): the caller's number kept sealed (with its last 4 digits) so the agent can call him back from the log.
           dialledPhoneEncrypted: callerNumber ? encryptDialledNumber(callerNumber) : null,
           dialledPhoneLast4: callerNumber ? phoneLast4(callerNumber) : null,
+          // 28 Dec 2026: a chat of a person whose call an agent took is that agent's, also for a number with no record yet.
+          customerPhoneHash: noCodeProofOn() && parseIndianMobile(report.otherPhone) ? phoneProofHash(parseIndianMobile(report.otherPhone)!) : null,
         },
       });
       // 23 Dec 2026: incoming answered calls are recorded like outgoing ones: same copy, same storage, same retention.
@@ -626,6 +707,7 @@ export class CallService {
     const subjectType = input.subjectType ?? '';
     const subjectId = input.subjectId ?? '';
     let purpose = input.purpose ?? '';
+    let related = { relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null };
     if (subjectType !== 'job_seeker' && subjectType !== 'business' && subjectType !== 'referral') {
       throw new BadRequestException('subjectType must be job_seeker, business or referral');
     }
@@ -660,13 +742,15 @@ export class CallService {
       );
       // Owner, 18 Dec 2026: calling back someone we spoke to who has not finished consent yet ("Call again" on the Call
       // page) must work. Before his consent, such a call IS the call that explains it: it is placed and recorded as
-      // `consent_explain`. Calls about jobs (offer, follow-up, …) still need his consent.
+      // `consent_explain`. Owner, 29 Dec 2026 ("call was not going"): that holds for EVERY Call button, so a job or follow-up
+      // call to him is no longer refused; it becomes that same consent call, and the job it was about is not sent along.
       // A person who gave it once and withdrew it is never called this way (review on #469): only someone who has not
       // answered the recording question yet (no consent row at all).
       const recordingAnswered = hasCallRecordingConsent
         ? true
         : (await this.prisma.consent.count({ where: { subjectType: 'job_seeker', subjectId: subject.id, purpose: 'call_recording' } })) > 0;
-      if (!hasCallRecordingConsent && !recordingAnswered && purpose === 'general') {
+      if (!hasCallRecordingConsent && !recordingAnswered) {
+        if (purpose !== 'general') related = { relatedType: null, relatedId: null };
         purpose = 'consent_explain';
       } else if (!hasCallRecordingConsent) {
         throw new ForbiddenException(
@@ -677,17 +761,17 @@ export class CallService {
 
     if (
       subjectType === 'job_seeker' &&
-      ['offer', 'follow_up', 'interview_result', 'joining_confirmation'].includes(purpose)
+      ['offer', 'follow_up', 'interview_result', 'joining_confirmation', 'match_call'].includes(purpose)
     ) {
       const hasJobMatchingConsent = await this.consentService.hasConsent(
         'job_seeker',
         subject.id,
         'job_matching',
       );
+      // He agreed to recorded calls but not to job matching (yet): an ordinary call, never a job call.
       if (!hasJobMatchingConsent) {
-        throw new ForbiddenException(
-          'Consent for job_matching is required before calling a job seeker about job opportunities',
-        );
+        purpose = 'general';
+        related = { relatedType: null, relatedId: null };
       }
     }
 
@@ -753,8 +837,8 @@ export class CallService {
         subjectType,
         subjectId: subject.id,
         purpose,
-        relatedType: input.relatedType ?? null,
-        relatedId: input.relatedId ?? null,
+        relatedType: related.relatedType,
+        relatedId: related.relatedId,
         providerStatus: 'initiated',
         answered: false,
         // 7 Dec: saved as played only when the calling system really plays the notice (see result.consentAnnounced below).
@@ -823,7 +907,7 @@ export class CallService {
   async recordOutcome(
     actor: CallActor,
     id: string,
-    input: { agentOutcome?: string; reason?: string; callbackAt?: string; outcome?: string; reasons?: string[]; note?: string; followUpAt?: string; month?: string },
+    input: { agentOutcome?: string; reason?: string; callbackAt?: string; outcome?: string; reasons?: string[]; note?: string; followUpAt?: string; month?: string; days?: number },
   ) {
     const now = this.clock.now();
     let valid: ValidOutcome | null = null;
@@ -1134,9 +1218,10 @@ export class CallService {
   /**
    * 10 Dec 2026: a call to a number nobody knew has no person. After the agent registers the person from
    * the call, the call is linked to the new record. Own call only, only while it has no person, only a
-   * record this agent registered (or captured as a lead) in the last 2 hours; audited.
+   * record this agent registered (or captured as a lead) in the last 2 hours; audited. Owner, 31 Dec 2026: a call to
+   * another number than the record's is joined only when the agent said it is the same person (`otherNumber`).
    */
-  async linkSubject(actor: CallActor, id: string, input: { subjectType?: string; subjectId?: string }) {
+  async linkSubject(actor: CallActor, id: string, input: { subjectType?: string; subjectId?: string; otherNumber?: boolean }) {
     const row = await this.prisma.callRecord.findUnique({ where: { id } });
     if (!row) throw new NotFoundException('Call not found');
     if (row.staffId !== actor.id) throw new ForbiddenException('Only the person who made the call can link it');
@@ -1150,16 +1235,21 @@ export class CallService {
     const since = new Date(this.clock.now().getTime() - LINK_SUBJECT_WINDOW_MS);
     const mine = (staffField: string) => ({ [staffField]: actor.id, createdAt: { gte: since } });
     const code = subjectId.trim();
-    let record: { id: string; code: string } | null = null;
+    let record: { id: string; code: string; phone: string | null; whatsappPhone?: string | null; contactWhatsAppPhone?: string | null } | null = null;
     if (subjectType === 'job_seeker') {
-      record = await this.prisma.jobSeeker.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true } });
+      record = await this.prisma.jobSeeker.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true, phone: true, whatsappPhone: true } });
     } else if (subjectType === 'business') {
-      record = await this.prisma.business.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('leadCreatedByStaffId') }, select: { id: true, code: true } });
+      record = await this.prisma.business.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('leadCreatedByStaffId') }, select: { id: true, code: true, phone: true, contactWhatsAppPhone: true } });
     } else {
-      record = await this.prisma.referral.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true } });
+      record = await this.prisma.referral.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true, phone: true } });
     }
     // The same answer for a record that does not exist and one that is not this agent's, so codes cannot be probed.
     if (!record) throw new NotFoundException('No record you registered in the last 2 hours matches');
+    const numbers = [record.phone, record.whatsappPhone, record.contactWhatsAppPhone].filter((n): n is string => Boolean(n));
+    const otherNumber = row.customerPhoneHash !== null && !numbers.some((n) => phoneProofHash(n) === row.customerPhoneHash);
+    if (otherNumber && input.otherNumber !== true) {
+      throw new ConflictException({ message: 'This call was to another number than the record has. Say it is the same person to join them.', reason: 'other_number' });
+    }
     const updated = await this.prisma.callRecord.updateMany({
       where: { id: row.id, subjectType: null, subjectId: null },
       data: { subjectType, subjectId: record.id },
@@ -1170,7 +1260,7 @@ export class CallService {
       action: 'call.subject_linked',
       entityType: 'call_record',
       entityCode: row.code,
-      after: { subjectType, subjectCode: record.code },
+      after: { subjectType, subjectCode: record.code, ...(otherNumber ? { otherNumber: true } : {}) },
       changedFields: ['subjectType', 'subjectId'],
     });
     return { callRecordId: row.id, subjectType, subjectId: record.id, subjectCode: record.code };
@@ -1450,7 +1540,8 @@ export class CallService {
 
   /**
    * The agent's TeleCMI status from his own console (17 Dec 2026): `online` makes calls to the company number ring his
-   * browser phone, `break` and `offline` stop them. Only his own TeleCMI user; a field agent or a setup without the
+   * browser phone, `break` and `offline` stop them. `online` is refused (sent as `break`) while his saved attendance status
+   * is not Active (30 Dec 2026, TeleCmiStatusKeeper). Only his own TeleCMI user; a field agent or a setup without the
    * browser phone has nothing to change.
    */
   async browserPhoneStatus(actor: { id: string; role: string }, status: unknown): Promise<{ ok: boolean }> {
@@ -1463,7 +1554,63 @@ export class CallService {
     if (!agentId) return { ok: false };
     // Work queues (21 Dec 2026): a person whose queue takes no calls is held as `break`, whatever his screen asks
     // (only with WORK_QUEUE_TELECMI_ENFORCE=true; see work-queue.ts).
-    return { ok: await setTeleCmiUserStatus(agentId, statusForQueue(status, actor.role, caller.workQueue)) };
+    const wanted = statusForQueue(status, actor.role, caller.workQueue);
+    return { ok: this.statusKeeper ? await this.statusKeeper.say(actor.id, agentId, wanted) : await setTeleCmiUserStatus(agentId, wanted) };
+  }
+
+  /** The signed-in person's own TeleCMI user, for a hand-over on his own call. */
+  private async ownTeleCmiUser(actor: { id: string; role: string }): Promise<string> {
+    if (actor.role === 'field_agent' || this.telephony.getCapacity().vendor !== TELECMI_VENDOR || (process.env.TELECMI_PLATFORM ?? '').toLowerCase() !== 'chub') {
+      throw new BadRequestException('Transfer works only with the browser phone');
+    }
+    const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
+    const agentId = caller?.callRoutingPhone ? teleCmiAgentMap().get(tenDigits(decryptCallRoutingPhone(caller.callRoutingPhone))) : undefined;
+    if (!agentId) throw new BadRequestException('No TeleCMI user is set for your calling phone yet: tell your Team Lead.');
+    return agentId;
+  }
+
+  /** 28 Dec 2026: call a second person from the live call (telecmi-transfer.ts). A refusal comes back with TeleCMI's reason. */
+  async transferCall(actor: { id: string; role: string }, body: { callId?: unknown; to?: unknown }): Promise<TransferAnswer> {
+    if (!isTransferCallId(body?.callId)) throw new BadRequestException('There is no live call to transfer');
+    if (!isTransferTarget(body?.to)) throw new BadRequestException('Type a 10-digit mobile number');
+    const agentId = await this.ownTeleCmiUser(actor);
+    if (body.to.startsWith('91') && body.to.length === 12) {
+      // The same two rules as every other call we place: the test setup's safety list, and "do not call".
+      if (heldBySafetyList(body.to)) return { ok: false, code: null, reason: 'this number is not on the test safety list' };
+      if (await this.doNotCallOnNumber(body.to)) {
+        throw codedError(HttpStatus.FORBIDDEN, 'DO_NOT_CALL', 'This number asked not to be called (do not call). A Team Lead can lift it.');
+      }
+    }
+    const answer = await startTeleCmiTransfer(agentId, body.callId, body.to);
+    await this.auditService.log({ actorId: actor.id, action: 'call.transfer_started', entityType: 'Staff', entityCode: actor.id, after: { toLast4: body.to.slice(-4), ok: answer.ok, code: answer.code } });
+    return answer;
+  }
+
+  /** Any job seeker, business or partner on this number (phone, WhatsApp or saved extra number) with a live "do not call". */
+  private async doNotCallOnNumber(to: string): Promise<boolean> {
+    const values = mobileLookupValues(to);
+    const select = { id: true } as const;
+    const [seekers, businesses, partners, extra] = await Promise.all([
+      this.prisma.jobSeeker.findMany({ where: { OR: [{ phone: { in: values } }, { whatsappPhone: { in: values } }] }, select }),
+      this.prisma.business.findMany({ where: { OR: [{ phone: { in: values } }, { contactWhatsAppPhone: { in: values } }] }, select }),
+      this.prisma.referral.findMany({ where: { OR: [{ phone: { in: values } }, { whatsappPhone: { in: values } }] }, select }),
+      extraNumberOwners(this.prisma, to),
+    ]);
+    const subjects = [
+      ...seekers.map((r) => ({ subjectType: 'job_seeker' as const, subjectId: r.id })),
+      ...businesses.map((r) => ({ subjectType: 'business' as const, subjectId: r.id })),
+      ...partners.map((r) => ({ subjectType: 'referral' as const, subjectId: r.id })),
+      ...extra.map((o) => ({ subjectType: o.subjectType, subjectId: o.subjectId })),
+    ];
+    for (const s of subjects) if (await callsBlocked(this.prisma, s)) return true;
+    return false;
+  }
+
+  /** Join all three, or drop the second person and go back to the first. */
+  async transferControl(actor: { id: string; role: string }, body: { callId?: unknown; action?: unknown }): Promise<TransferAnswer> {
+    if (!isTransferCallId(body?.callId)) throw new BadRequestException('There is no live call to transfer');
+    if (body.action !== 'merge' && body.action !== 'cancel') throw new BadRequestException('action must be merge or cancel');
+    return controlTeleCmiTransfer(await this.ownTeleCmiUser(actor), body.callId, body.action);
   }
 
 }

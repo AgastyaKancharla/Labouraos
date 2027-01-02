@@ -11,6 +11,7 @@ import { WhatsAppEventsService } from '../modules/whatsapp-inbox/whatsapp-events
 import { WhatsAppInboxClock } from '../modules/whatsapp-inbox/whatsapp-inbox.clock';
 import { JobSeekerFlowService } from '../modules/job-seeker/job-seeker-flow.service';
 import { WhatsAppBotService } from '../modules/whatsapp-inbox/whatsapp-bot.service';
+import { SalesBotHook } from '../modules/whatsapp-inbox/sales-bot.hook';
 
 /** Every job shares one queue (src/jobs/job-queue.ts, AGENTS.md §9a). */
 export const WHATSAPP_INBOX_QUEUE = LABOURA_JOBS_QUEUE;
@@ -44,6 +45,7 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly bot?: WhatsAppBotService,
     // Owner, 21 Dec 2026: the outcome "Future" sends one WhatsApp on the 1st of the month (9 AM to 9 PM only).
     @Optional() private readonly futureFollowUp?: FutureFollowUpService,
+    @Optional() private readonly salesBot?: SalesBotHook,
   ) {}
 
   getQueue(): Queue {
@@ -68,6 +70,14 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
   }
 
   async process(now: Date = this.clock.now()) {
+    // Owner, 25 Dec 2026: chats follow the agent who spoke to the person. First, so the share-out below sees who holds what.
+    let followCalls: { looked: number; moved: number } | { failed: true };
+    try {
+      followCalls = await this.inbox.sweepChatsFollowingCalls(now);
+    } catch (error) {
+      this.logger.warn(`Chats following calls failed: ${(error as Error).message}`);
+      followCalls = { failed: true };
+    }
     const inbox = await this.inbox.sweep(now);
     const events = await this.events.sweep(now);
     // 10 Dec 2026: "what is done, what is left" after 7 idle minutes (job seekers). A failure here never stops the rest.
@@ -90,6 +100,14 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
         botNudges = { failed: true };
       }
     }
+    // Sales bot (owner, 28 Dec 2026): missed answers, its two follow-ups, and people who paid. A failure here never stops the rest.
+    let salesBot: Record<string, number> | { failed: true } | null = null;
+    try {
+      salesBot = (await this.salesBot?.sweep(now)) ?? null;
+    } catch (error) {
+      this.logger.warn(`Sales bot sweep failed: ${(error as Error).message}`);
+      salesBot = { failed: true };
+    }
     // Owner, 21 Dec 2026: "Future" outcomes due today get their one WhatsApp. A failure here never stops the rest.
     let future: { sent: number; skipped: number; quietHours?: true } | { failed: true } | null = null;
     if (this.futureFollowUp) {
@@ -102,7 +120,7 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
     }
     // WhatsApp first, SMS as backup (rev 211): WhatsApps not delivered within 1 working hour get their SMS.
     const smsBackups = await this.events.sweepSmsBackups(now);
-    return { inbox, events, stepsLeft, botNudges, future, smsBackups };
+    return { followCalls, inbox, events, stepsLeft, botNudges, salesBot, future, smsBackups };
   }
 
   async onModuleInit(): Promise<void> {

@@ -38,6 +38,8 @@ export interface CreateJobSeekerDto {
   shiftPreference: 'day' | 'night' | 'rotational' | 'any';
   jobType: 'full_time' | 'part_time' | 'live_in';
   spokenLanguages: string[];
+  /** Optional: what he wants besides the pay, from VACANCY_EXTRAS. */
+  wantedExtras?: string[];
   referredById?: string;
   /** Owner, 21 Dec 2026: required from the CEO, a Manager or a Team Lead (the agent who handles it); refused from an agent. */
   forStaffId?: string;

@@ -48,10 +48,22 @@ export interface RegistrationLocked {
   firstPaymentPaise?: number;
 }
 
+/** The numbers of the consent page's short box. The two parts are null while the terms say the fee is paid once. */
+export interface ConsentInShort {
+  kind: 'first_part' | 'full' | 'consent_only';
+  feePaise: number;
+  firstPartPaise: number | null;
+  secondPartPaise: number | null;
+  guaranteeDays: number;
+  offerReplyHours: number;
+}
+
 export interface RegistrationOpen {
   otpRequired: false;
   /** Switch terms_two_part: the "Your payment" box of this link (absent while the switch is off). */
   yourPayment?: { title: string; lines: string[] };
+  /** 30 Dec 2026: the numbers of the short box on the consent step, from Settings (older servers leave it out: no box). */
+  inShort?: ConsentInShort;
   pageGate?: PageGate;
   /** 23 Dec 2026: true when this is the payment link an agent sent: the consent page says so in one line. */
   paymentLink?: boolean;
@@ -305,6 +317,8 @@ export interface PaymentPage {
 }
 
 export interface PaymentSummary {
+  /** Whose link this is (28 Dec 2026): a first name or shop name and the last 4 digits. Absent from an older server. */
+  forPerson?: { firstName: string; phoneLast4: string } | null;
   /** How long a payment-only link for someone else works (Settings). */
   paymentOnlyLinkMinutes?: number | null;
   type: 'activation' | 'placement_fee';

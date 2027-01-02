@@ -8,6 +8,10 @@ import { businessStage } from '../signup-tracker/signup-stage';
 import { AutoCheckFacts, decideAutoCheck, failedReasonText, metresBetween, SHOP_PHOTO_MAX_METERS_FROM_PIN } from './business-auto-check';
 import { evaluateProofs, gstinCheckCharacter, isValidFssai, isValidGstin, isValidTradeLicence, isValidUdyam, proofFormatError, validProofCount } from './business-proofs';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 /** 25 Nov (rev 211): B2 proofs and the B3 automatic decision, as pure functions. */
 describe('B2 proofs: formats and the GSTIN check digit', () => {
   it('accepts real GSTINs and refuses a wrong check digit, state code or shape', () => {

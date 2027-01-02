@@ -64,6 +64,8 @@ export const CUSTOMER_STEP_UP_PURPOSES = [
   'register',
   /** Changing the account's mobile (owner, 6 Dec 2026): a code to the CURRENT number, then one to the new number. */
   'change_phone',
+  /** Taking a permission back or giving it again (Me → Privacy → My permissions, 26 Dec 2026). */
+  'permissions',
 ] as const;
 export type CustomerStepUpPurpose = (typeof CUSTOMER_STEP_UP_PURPOSES)[number];
 
@@ -102,4 +104,17 @@ export function supportContact(env: NodeJS.ProcessEnv = process.env): { phone: s
     phone: /^\+?\d{8,15}$/.test(digits) ? phone.replace(/\s+/g, ' ') : null,
     email: email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,
   };
+}
+
+/** The owner's own choice of map (MAP_TILES_URL) wins over Google's. */
+export const ownMapTiles = (): boolean => Boolean(process.env.MAP_TILES_URL?.trim());
+
+/** Where the app gets a picture of Google's map from: this server, which keeps the key. */
+export const GOOGLE_TILE_PATH = 'map-tiles';
+
+/** The map pictures of the app: https only, with {z}, {x} and {y}; anything else falls back to OpenStreetMap. */
+export function mapTiles(): { tiles: string; credit: string } {
+  const own = process.env.MAP_TILES_URL?.trim() ?? '';
+  const ok = /^https:\/\/\S+$/.test(own) && ['{z}', '{x}', '{y}'].every((part) => own.includes(part));
+  return ok ? { tiles: own, credit: process.env.MAP_TILES_CREDIT?.trim() || '© OpenStreetMap contributors' } : { tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', credit: '© OpenStreetMap contributors' };
 }

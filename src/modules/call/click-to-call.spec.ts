@@ -180,17 +180,22 @@ describe('Phase 11 Task 4: click to call', () => {
       .post('/calls')
       .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
       .send({ subjectType: 'job_seeker', subjectId: seeker.id, purpose: 'offer' });
-    expect(matchingCallWithoutConsent.status).toBe(403);
-    expect(matchingCallWithoutConsent.body.message).toContain('job_matching');
+    // Owner, 29 Dec 2026 ("call was not going"): no job-matching consent = the call goes as an ordinary call, not a job call.
+    expect(matchingCallWithoutConsent.status).toBe(201);
+    const ordinaryCall = await prisma.callRecord.findUniqueOrThrow({ where: { id: matchingCallWithoutConsent.body.callRecordId } });
+    expect(ordinaryCall).toMatchObject({ purpose: 'general', relatedType: null, relatedId: null });
+    await prisma.callRecord.update({ where: { id: ordinaryCall.id }, data: { providerStatus: 'no_answer', endedAt: new Date() } });
 
     // Owner, 18 Dec 2026: "Call again" to someone who has not given consent yet is the call that explains it — placed and
-    // recorded as consent_explain; a call about a job still needs his consent.
+    // recorded as consent_explain. 29 Dec 2026: so is a call about a job, and the job is not recorded with it.
     const jobCallBeforeConsent = await request(app.getHttpServer())
       .post('/calls')
       .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
-      .send({ subjectType: 'job_seeker', subjectId: earlySeeker.id, purpose: 'offer' });
-    expect(jobCallBeforeConsent.status).toBe(403);
-    expect(jobCallBeforeConsent.body.message).toContain('call_recording');
+      .send({ subjectType: 'job_seeker', subjectId: earlySeeker.id, purpose: 'offer', relatedType: 'interview', relatedId: 'some-interview' });
+    expect(jobCallBeforeConsent.status).toBe(201);
+    const jobConsentCall = await prisma.callRecord.findUniqueOrThrow({ where: { id: jobCallBeforeConsent.body.callRecordId } });
+    expect(jobConsentCall).toMatchObject({ purpose: 'consent_explain', relatedType: null, relatedId: null });
+    await prisma.callRecord.update({ where: { id: jobConsentCall.id }, data: { providerStatus: 'no_answer', endedAt: new Date() } });
     const callBackBeforeConsent = await request(app.getHttpServer())
       .post('/calls')
       .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
@@ -215,6 +220,11 @@ describe('Phase 11 Task 4: click to call', () => {
       .send({ subjectType: 'job_seeker', subjectId: withdrawn.id, purpose: 'general' });
     expect(callWithdrawn.status).toBe(403);
     expect(callWithdrawn.body.message).toContain('call_recording');
+    const jobCallWithdrawn = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
+      .send({ subjectType: 'job_seeker', subjectId: withdrawn.id, purpose: 'offer' });
+    expect(jobCallWithdrawn.status).toBe(403);
 
     await prisma.consent.create({
       data: {

@@ -28,7 +28,7 @@ export const callAgentEn = {
   'ca.stat.callsReceived': 'Received',
   'ca.stat.missed': 'Missed {missed}',
   'ca.stat.talkTime': 'Talk time',
-  'ca.stat.production': 'Production',
+  'ca.stat.production': 'Hours worked',
   'ca.stat.registrations': 'Registrations',
   'ca.stat.interviews': 'Interviews booked',
   'ca.stat.teamAvg': 'team avg {value}',
@@ -72,7 +72,7 @@ export const callAgentEn = {
   'ca.fu.fee_chase': 'fee chase',
   'ca.fu.joining_date_agree': 'joining date passed · agree a new date',
   'ca.fu.app_shop_check': 'New business in the app: call and check the shop',
-  'ca.fu.mutual_interest': 'Both said Interested: call both and fix the interview',
+  'ca.fu.mutual_interest': 'Interested in the app: call and fix the interview',
 
   'ca.stuck.title': 'Stuck registrations ({count})',
   'ca.stuck.resend': 'Resend →',
@@ -207,8 +207,8 @@ export const callAgentEn = {
   'ca.why.interview_result_chase': 'the interview at {business} is over and the owner has not given the result. Call him, or record it for him on the Matchmaker page.',
   'ca.why.fee_chase': '{business} selected someone but has not paid the fee. Call him and send the payment link again.',
   'ca.why.app_shop_check': 'The Laboura app could not confirm this shop by itself. Call the owner, ask about the shop and look at the photo. The owner cannot pay for an interview before this.',
-  'ca.why.mutual_interest': '{business} and this person both tapped Interested in the Laboura app. Call both and book the interview on the usual booking screen.',
-  'ca.why.mutual_interest_plain': 'a business and this person both tapped Interested in the Laboura app. Call both and book the interview on the usual booking screen.',
+  'ca.why.mutual_interest': 'Interested was tapped in the Laboura app for this person and {business}. The note says by whom. Call both and book the interview on the usual booking screen.',
+  'ca.why.mutual_interest_plain': 'Interested was tapped in the Laboura app for this person and a business. The note says by whom. Call both and book the interview on the usual booking screen.',
   'ca.why.follow_up_plain': 'today is the {kind}: ask whether they are working now, and where.',
   'ca.why.offer_reply': 'an offer is waiting for their reply by {time}.',
   'ca.why.offer_reply_before_interview': 'an offer is waiting for their reply before the interview at {time}.',
@@ -323,6 +323,8 @@ export const callAgentEn = {
   'ca.call.reason': 'Reason they turned it down (required)',
   'ca.call.explain':
     'What each answer does: Turned down the offer → reason required, counts as a hit. Call me back → back on your list at that time. Not interested in Laboura → profile closed; no refund once paid. Already working → asks where; if it’s a business Laboura introduced them to, a bypass flag goes to the Team Lead.',
+  'ca.call.explainPaused':
+    'What each answer does: Turned down the offer → reason required; hits are paused for now, so it is saved but is not a hit. Call me back → back on your list at that time. Not interested in Laboura → profile closed; no refund once paid. Already working → asks where; if it’s a business Laboura introduced them to, a bypass flag goes to the Team Lead.',
   'ca.call.saveNext': 'Save & call next →',
   'ca.call.save': 'Save',
   'ca.call.book': 'Book an interview now',
@@ -381,6 +383,9 @@ export const callAgentEn = {
   'ca.book.hiddenNote': 'The business name and address are not sent yet. They go to them automatically only after they say yes. The owner gets only their first name, photo and time.',
   'ca.book.guarantee':
     'This counts as “the offer” for their 30-day guarantee. Saying no, not replying in 48 hours after a recorded call, or not turning up would each be a hit and end their refund.',
+
+  'ca.book.guaranteePaused':
+    'This counts as “the offer” for their 30-day guarantee. Hits are paused for now: saying no, not replying in 48 hours after a recorded call, or not turning up is saved but is not a hit.',
 
   'ca.sent.none': 'No offer sent yet.',
   'ca.sent.banner': 'Offer sent to {name} by SMS and WhatsApp · reply due {time}',

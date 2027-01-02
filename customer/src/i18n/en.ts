@@ -341,7 +341,7 @@ export const en = {
   'vacancy.later': 'Confirm later',
   'vacancy.confirmedTitle': 'Vacancy confirmed',
   'vacancy.confirmedCode': 'Vacancy ID {code}.',
-  'vacancy.waitingForVisit': 'Candidates are shown once your agreement is signed and our team approves your business.',
+  'vacancy.waitingForVisit': 'Candidates are shown once your agreement is signed.',
   'vacancy.backHome': 'Back to home',
 
   'home.switchProfile': 'My profiles ({count}) ▸',
@@ -486,7 +486,7 @@ export const en = {
   'help.faq3q': 'Why can’t I see the business name?',
   'help.faq3a': 'We share the business name, address and time once your interview is booked.',
   'help.faq4q': 'When does my business see candidates?',
-  'help.faq4a': "After you sign the agreement, pay ₹499 for your first hire and our team approves your business. You never get a candidate’s number before paying the fee.",
+  'help.faq4a': 'After you sign the agreement. You never get a candidate’s number before paying the fee.',
 
   'topic.registration': 'Registration',
   'topic.payment': 'Payment',

@@ -84,6 +84,8 @@ export const OWNER_PLACES_LIMITS: PlacesLimits = { autocompletePerMinute: 30, au
 /** Every Google call of this kind in a day, all staff together (GOOGLE_PLACES_DAILY_CAP, default 3000). */
 export const DEFAULT_PLACES_DAILY_CAP = 3000;
 const DETAILS_CACHE_MS = 60 * 60 * 1000;
+/** Shops around the area an owner gave come first (Google takes at most 50 km). */
+const NEAR_RADIUS_METERS = 15_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PLACE_ID = /^[A-Za-z0-9_-]{10,300}$/;
 
@@ -406,7 +408,7 @@ export class MapsLinkService {
    * Autocomplete. Never blocks a registration: no key → `enabled: false`; a Google failure → no suggestions.
    * The typed text is never logged.
    */
-  async placesAutocomplete(staffId: string, text: unknown, sessionToken: unknown, kind?: unknown, limits: PlacesLimits = STAFF_PLACES_LIMITS): Promise<PlaceSuggestions> {
+  async placesAutocomplete(staffId: string, text: unknown, sessionToken: unknown, kind?: unknown, limits: PlacesLimits = STAFF_PLACES_LIMITS, near: { latitude: number; longitude: number } | null = null): Promise<PlaceSuggestions> {
     if (kind !== undefined && kind !== null && kind !== 'business' && kind !== 'area') throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_KIND_INVALID', 'kind is business or area');
     const input = typeof text === 'string' ? text.trim() : '';
     if (input.length < 3 || input.length > 120) throw codedError(HttpStatus.BAD_REQUEST, 'PLACES_TEXT_INVALID', 'Type 3 to 120 characters');
@@ -421,7 +423,10 @@ export class MapsLinkService {
       languageCode: 'en',
       // Owner, 21 Dec 2026: the job seeker's area boxes ask for localities and neighbourhoods, not shops.
       ...(kind === 'area' ? { includedPrimaryTypes: AREA_PRIMARY_TYPES } : {}),
-      locationBias: { rectangle: { low: { latitude: 12.7, longitude: 77.3 }, high: { latitude: 13.25, longitude: 77.95 } } },
+      // Near the place the person gave, wherever in India that is; else Bengaluru first.
+      locationBias: near
+        ? { circle: { center: near, radius: NEAR_RADIUS_METERS } }
+        : { rectangle: { low: { latitude: 12.7, longitude: 77.3 }, high: { latitude: 13.25, longitude: 77.95 } } },
     }));
     if (body === undefined) return { enabled: true, suggestions: [], unavailable: true };
     const raw = (body as { suggestions?: unknown[] })?.suggestions;
@@ -565,6 +570,12 @@ export class MapsLinkService {
    */
   async search(text: string): Promise<{ latitude: number; longitude: number; address: ReverseAddress | null } | null> {
     return (await this.searchPlace(text)).place;
+  }
+
+  /** The same search for a background job: `reached` false = no map service answered, so try again later. */
+  async findPlace(text: string): Promise<{ place: { latitude: number; longitude: number } | null; reached: boolean }> {
+    const { place, reached } = await this.searchPlace(text);
+    return { place: place && { latitude: place.latitude, longitude: place.longitude }, reached };
   }
 
   /**

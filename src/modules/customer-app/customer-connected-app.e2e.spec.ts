@@ -13,6 +13,10 @@ import { SignupTrackerService } from '../signup-tracker/signup-tracker.service';
 import { tradeKey } from '../vacancy/matching.service';
 import { ASK_SIGNED_UP } from '../vacancy/mutual-interest-task';
 
+// These cases follow the rule with the business check on. The rule with it off (the default since
+// 27 Dec 2026) is covered in business/no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 jest.setTimeout(240000);
 
 const API = '/customer-api/v1';
@@ -562,12 +566,13 @@ describe('The connected customer app: three sign-ups from the PIN to Home', () =
     });
 
     it('paid interviews on: the jobs typed in the sign-up are open at once; one paid under the legal minimum waits for the owner\'s tick', async () => {
-      const keys = [SWITCH, 'app_interviews'];
+      // PIN sign-in: paid interviews wait for the sign-up code, so that comes on first.
+      const keys = [SWITCH, 'app_signup_code', 'app_interviews'];
       const switches = app.get(RuntimeSwitchService);
+      const shopkeeper = newPhone('6284');
+      await createPin(shopkeeper);
       for (const key of keys) await switches.set({ id: ceoId, role: 'ceo' }, key, 'on', 'testing the sign-up jobs');
       try {
-        const shopkeeper = newPhone('6284');
-        await createPin(shopkeeper);
         await startSignup(shopkeeper, 'business').expect(201);
         const row = { trade, headcount: 1, salaryMinPaise: 2600000, salaryMaxPaise: 2800000, shift: 'any', startDate: inDays(5), experienceRequiredYears: 0 };
         const made = await post(shopkeeper, '/me/register/business', {
@@ -589,6 +594,8 @@ describe('The connected customer app: three sign-ups from the PIN to Home', () =
         expect((await post(shopkeeper, confirm, { ownerToldMinimumWage: true }).expect(201)).body.vacancy.status).toBe('open');
         expect((await home(shopkeeper, made.body.profileId)).drafts).toEqual([]);
       } finally {
+        // Turned off through the service first: it remembers a value for 15 seconds, and the next test signs up with a PIN alone.
+        for (const key of [...keys].reverse()) await switches.set({ id: ceoId, role: 'ceo' }, key, 'off', 'test finished');
         await prisma.runtimeSwitch.deleteMany({ where: { key: { in: keys } } });
       }
     });

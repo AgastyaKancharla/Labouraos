@@ -43,7 +43,7 @@ export const FOLLOW_UP_KIND_LABELS: Record<string, string> = {
   joining_date_agree: 'Joining date passed — agree a new date',
   interview_result_chase: 'Interview result not recorded yet',
   fee_chase: 'Selected, fee not paid yet',
-  mutual_interest: 'Both said Interested: call both and fix the interview',
+  mutual_interest: 'Interested in the app: call and fix the interview',
   app_shop_check: 'New business in the app: call and check the shop',
 };
 

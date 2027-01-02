@@ -19,6 +19,16 @@ export function shouldAutoAnswer(lastCallPlacedAt: number | null, now: number): 
   return lastCallPlacedAt !== null && now - lastCallPlacedAt >= 0 && now - lastCallPlacedAt <= AUTO_ANSWER_WINDOW_MS;
 }
 
+/**
+ * A number as office staff read it out (the same rule as the server's shownNumber): "98765 43210" for an Indian mobile,
+ * else the digits as they came. Owner, 26 Dec 2026: the call bar says the NUMBER of a caller we have no record of.
+ */
+export function shownNumberText(phone: string | null | undefined): string {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  const ten = digits.length >= 10 ? digits.slice(-10) : digits;
+  return /^[6-9]\d{9}$/.test(ten) ? `${ten.slice(0, 5)} ${ten.slice(5)}` : String(phone ?? '').replace(/[^\d+]/g, '');
+}
+
 /** m:ss for the running call. */
 export function clockText(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -36,18 +46,26 @@ export interface TransferState {
   label: string | null;
   /** Hand over as soon as they answer (a cold transfer): the phone hangs up its own side when `talking` is reached. */
   handOverWhenConnected: boolean;
+  /** Why the last step did not go through; shown until the next one. */
+  failed?: string | null;
+  /** A step is on its way to TeleCMI: the buttons wait for its answer. */
+  busy?: boolean;
+  /** A mobile number: TeleCMI never says it was answered, so the agent does. */
+  mobile?: boolean;
 }
 export const NO_TRANSFER: TransferState = { stage: 'none', label: null, handOverWhenConnected: false };
 
 /**
- * TeleCMI's `transfer` event carries a state word: init, started, bridged, ended (doc.telecmi.com/chub/docs/browser-sdk).
- * init/started = still calling the other person; bridged = they answered; ended = the hand-over is over.
+ * TeleCMI's `transfer` event (doc.telecmi.com/chub/docs/transfer-events). A colleague's phone sends every state; a MOBILE
+ * NUMBER sends almost none (never "answered"), so the screen offers "Join all three" from the start and never waits for it.
  */
-export function nextTransfer(prev: TransferState, word: string | undefined): TransferState {
-  const w = String(word ?? '').toLowerCase();
-  if (w === 'init' || w === 'started') return prev.stage === 'merged' ? prev : { ...prev, stage: 'calling' };
-  if (w === 'bridged') return prev.stage === 'merged' ? prev : { ...prev, stage: 'talking' };
-  if (w === 'ended') return prev.stage === 'merged' ? prev : NO_TRANSFER;
+export function nextTransfer(prev: TransferState, word: string | undefined, reason?: string): TransferState {
+  const w = String(word ?? '').toLowerCase().replace(/^transfer_/, '');
+  if (w === 'initiated' || w === 'ringing') return prev; // The screen is on "calling" from the press itself.
+  if (w === 'answered') return prev.stage === 'calling' ? { ...prev, stage: 'talking', failed: null } : prev;
+  if (w === 'conference') return prev.stage === 'none' ? prev : { ...prev, stage: 'merged', handOverWhenConnected: false, failed: null };
+  if (w === 'failed') return prev.stage === 'none' ? prev : { ...NO_TRANSFER, label: prev.label, failed: String(reason ?? '').replace(/_/g, ' ') || 'no answer' };
+  if (w === 'cancelled' || w === 'completed') return prev.stage === 'none' ? prev : NO_TRANSFER;
   return prev;
 }
 

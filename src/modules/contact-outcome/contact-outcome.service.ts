@@ -102,6 +102,7 @@ export class ContactOutcomeService {
       subjectType: subject ? first.subjectType : null,
       subjectCode: subject?.code ?? null,
       channel: 'call' as const,
+      matchCall: first.purpose === 'match_call' || first.relatedType === 'vacancy-match',
     };
   }
 

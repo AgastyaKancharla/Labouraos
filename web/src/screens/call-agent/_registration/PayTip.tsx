@@ -1,3 +1,4 @@
+import { useT } from '../../../i18n/I18nProvider';
 import { formatINR } from '../../../lib/format/money';
 import type { Trade } from './api';
 
@@ -85,6 +86,46 @@ export function PayTip({
           ⚠ {warning}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The salary tip under the minimum and maximum fields (owner, 26 Dec 2026, text only). Matching compares his minimum with the
+ * job's top pay, so a wide gap between the two shows him more jobs. The example uses the chosen trade's own figures when they are
+ * known and the pay is monthly (his usual experienced pay, then ₹3,000 lower to ₹2,000 higher); otherwise the driver example.
+ * Nothing here changes matching or validation.
+ */
+export function salaryTipExample(trade: Trade | undefined, period: 'monthly' | 'daily'): { trade: string | null; same: number; lo: number; hi: number } {
+  if (period === 'monthly' && hasPayTip(trade)) {
+    const same = Math.round(trade.experiencedMinPaise / 100_000) * 100_000;
+    if (same - 300_000 > 0) return { trade: trade.name, same, lo: same - 300_000, hi: same + 200_000 };
+  }
+  return { trade: null, same: 1_800_000, lo: 1_500_000, hi: 2_000_000 };
+}
+
+export function SalaryTip({ trade, period = 'monthly' }: { trade?: Trade; period?: 'monthly' | 'daily' }) {
+  const t = useT();
+  const eg = salaryTipExample(trade, period);
+  const vars = {
+    trade: eg.trade ?? '',
+    same: formatINR(eg.same),
+    lo: formatINR(eg.lo),
+    hi: formatINR(eg.hi),
+    l1: formatINR(eg.lo),
+    l2: formatINR(eg.lo + 100_000),
+    l3: formatINR(eg.lo + 200_000),
+  };
+  return (
+    <div className="lb-paytip lb-salarytip reg-full" role="note" aria-label="Minimum and maximum salary" data-testid="salary-tip">
+      <p className="lb-salarytip__rule">
+        <strong>{t('reg.salaryTip.minWord')}</strong>
+        {t('reg.salaryTip.minRest')} <strong>{t('reg.salaryTip.maxWord')}</strong>
+        {t('reg.salaryTip.maxRest')}
+      </p>
+      <p className="lb-salarytip__eg" data-testid="salary-tip-example">
+        {t(eg.trade ? 'reg.salaryTip.exampleTrade' : 'reg.salaryTip.exampleDriver', vars)}
+      </p>
     </div>
   );
 }

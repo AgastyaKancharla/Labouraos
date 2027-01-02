@@ -36,6 +36,8 @@ export const FLOW_TEMPLATES = {
   detailsSaved: 'js_steps_left_pay',
   paymentReceived: 'payment_received_id_left',
   guaranteeStarted: 'guarantee_started',
+  /** The same news for someone whose ID was never checked (the check is off): it does not say "your ID is verified". */
+  daysStarted: 'js_days_started',
   /** Owner, 20 Dec 2026: free registration done (consent, selfie, ID check) on a registration-only link, not paid. */
   registrationSuccessful: 'registration_successful',
   idFailed: 'id_check_failed_refund',
@@ -129,6 +131,7 @@ export class JobSeekerFlowService implements OnModuleInit {
     this.hooks?.onApproved('job_seeker', (event) => this.afterOtherIdApproved(event));
     this.hooks?.onAnotherIdRequested((event) => this.afterAnotherIdRequested(event));
     this.events?.onIdPassed((event) => this.afterIdPassed(event.jobSeekerId, event.actor, event.now).then(() => undefined));
+    this.events?.onConsentGiven((event) => this.afterConsentGiven(event));
     this.events?.onIdFailed((event) => this.afterIdFailed(event));
     // Paid after his ID already passed: "Your 30 days have started" still goes at once (the news that matters).
     // "Payment received, only your ID check is left" does not: the sweep sends it after 7 idle minutes.
@@ -394,7 +397,8 @@ export class JobSeekerFlowService implements OnModuleInit {
           ? Promise.resolve({ id: 'not-needed' })
           : this.prisma.identityVerification.findFirst({ where: { jobSeekerId: seeker.id, status: 'verified', nameMatches: true, isAdult: true }, select: { id: true } }),
       ]);
-      if (!latestLink || linkTakesPayment(latestLink.metadata) || !consentDone || !passed) return;
+      // Owner, 29 Dec 2026: consent on the payment link (₹99 / ₹499) is a finished registration too, so he is told as well.
+      if (!latestLink || (!options.consentOnly && linkTakesPayment(latestLink.metadata)) || !consentDone || !passed) return;
       if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.registrationSuccessful, null)) return;
       await this.messaging.sendPreferWhatsApp({
         template: FLOW_TEMPLATES.registrationSuccessful,
@@ -408,13 +412,32 @@ export class JobSeekerFlowService implements OnModuleInit {
     }
   }
 
+  /**
+   * Owner, 29 Dec 2026 ("they should know the registration is done"): the free link has no step after the consent, so the message
+   * goes at once, whatever the hour: he is on the page now. On a payment link the ₹99 / ₹499 page is next, so the sweep sends it
+   * after 7 quiet minutes, only when he did not go on to pay (a payment has its own message).
+   */
+  async afterConsentGiven(event: { jobSeekerId: string; now: Date }): Promise<void> {
+    if (!this.steps || (await this.steps.requiredForSeeker(event.jobSeekerId))) return;
+    const [latestLink, seeker, policy] = await Promise.all([
+      this.prisma.publicLink.findFirst({ where: { purpose: 'registration', subjectType: 'job_seeker', subjectId: event.jobSeekerId }, orderBy: { createdAt: 'desc' }, select: { metadata: true } }),
+      this.prisma.jobSeeker.findUnique({ where: { id: event.jobSeekerId }, select: { dateOfBirth: true, status: true } }),
+      this.pricing.current(),
+    ]);
+    if (!latestLink || linkTakesPayment(latestLink.metadata) || !seeker || seeker.status === 'banned') return;
+    if (seeker.dateOfBirth && policy.adultMinimumAge && calculateAge(seeker.dateOfBirth, event.now) < policy.adultMinimumAge) return;
+    if (await hasUnder18Stop(this.prisma, event.jobSeekerId)) return;
+    await this.sendRegistrationSuccessful(event.jobSeekerId, { consentOnly: true });
+  }
+
   private async sendGuaranteeStarted(seeker: { id: string; name: string }, startsAt: Date, relatedPaymentId: string | null): Promise<void> {
     try {
       if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.guaranteeStarted, relatedPaymentId)) return;
+      if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.daysStarted, relatedPaymentId)) return;
       const policy = await this.pricing.current();
-      await this.messaging.sendPreferWhatsApp({
-        template: FLOW_TEMPLATES.guaranteeStarted,
-        subjectType: 'job_seeker',
+      const idPassed = await this.prisma.identityVerification.findFirst({ where: { jobSeekerId: seeker.id, status: 'verified' }, select: { id: true } });
+      const message = {
+        subjectType: 'job_seeker' as const,
         subjectId: seeker.id,
         ...(relatedPaymentId ? { relatedType: 'payment', relatedId: relatedPaymentId } : {}),
         variables: {
@@ -422,8 +445,10 @@ export class JobSeekerFlowService implements OnModuleInit {
           days: String(policy.jobSeekerGuaranteeDays),
           endDate: guaranteeEndLabel(refundGuaranteeDeadline(startsAt, policy.jobSeekerGuaranteeDays)),
         },
-        contactAttempt: false,
-      });
+      };
+      if (idPassed) await this.messaging.sendPreferWhatsApp({ ...message, template: FLOW_TEMPLATES.guaranteeStarted, contactAttempt: false });
+      // Owner, 29 Dec 2026: never "your ID is verified" to someone whose ID nobody checked.
+      else await this.messaging.sendChatFirst({ ...message, template: FLOW_TEMPLATES.daysStarted });
     } catch (error) {
       this.logger.warn(`"30 days started" message not sent: ${(error as Error).message}`);
     }
@@ -619,8 +644,8 @@ export class JobSeekerFlowService implements OnModuleInit {
   }
 
   /**
-   * Owner, 21 Dec 2026: consent is the whole registration on a free call-centre link (switch off). Someone who
-   * gave every required consent in the last day, has not paid, and whose latest link is the free one gets the
+   * Owner, 21 Dec 2026: consent is the whole registration on a call-centre link (switch off). Someone who gave every
+   * required consent in the last day and has not paid (29 Dec 2026: whichever link he has, free or payment) gets the
    * existing "registration successful" message once (the same approved template; `alreadySent` dedupes).
    */
   private async sendConsentOnlyDone(

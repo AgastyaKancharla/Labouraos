@@ -58,6 +58,8 @@ export const NOTIFICATION_KINDS = [
   'agent_reminder',
   // The Monday weekly report is ready (Manager: their teams, counts only; CEO: the company).
   'weekly_report',
+  // "Delete now" in the app (owner, 28 Dec 2026): an account was deleted by the person, or stopped part-way (CEO; no name).
+  'app_account_deleted',
   // Finance's "Tell the account agent" on an unpaid placement fee (no amount: agents see no rupees).
   'fee_unpaid_reminder',
   // A newly registered job seeker fits an open vacancy of the field agent's business (guide: alerted when a new match registers).
@@ -126,6 +128,10 @@ export const NOTIFICATION_KINDS = [
   'quality_review_decided',
   'quality_review_tiebreak',
   'quality_review_waiting',
+  // Owner, 29 Dec 2026: once a day after 9 AM, what the WhatsApp sales bot Inyora did yesterday (the CEO; for info, counts only).
+  'inyora_yesterday',
+  // Owner, 31 Dec 2026: Inyora wrote herself new lessons, or took bad ones back (the CEO; for info).
+  'inyora_learned',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -134,7 +140,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * Kinds that tell someone something rather than ask them to do something.
  * Reading them is the work: marking one as seen clears it.
  */
-export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message', 'quality_review_opened', 'quality_review_decided', 'quality_weekly_summary', 'quality_monthly_summary', 'team_lead_day_note'];
+export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message', 'quality_review_opened', 'quality_review_decided', 'quality_weekly_summary', 'quality_monthly_summary', 'team_lead_day_note', 'app_account_deleted', 'inyora_yesterday', 'inyora_learned'];
 
 /**
  * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
@@ -309,6 +315,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   staff_request: { team_lead: 'requests/:ref', manager: 'requests/:ref', ceo: 'team/leave' },
   agent_reminder: { call_agent: 'people/:id', team_lead: 'work' },
   weekly_report: { manager: 'reports?week=:week', ceo: 'reports?week=:week' },
+  app_account_deleted: { ceo: 'privacy' },
   fee_unpaid_reminder: { call_agent: '', field_agent: '' },
   new_match_registered: { field_agent: '' },
   behind_pace: { team_lead: 'agents/:id', manager: 'agents/:id', ceo: 'targets' },
@@ -352,6 +359,8 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   quality_review_decided: { call_agent: 'quality/:id', team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: '?review=:id', ceo: '' },
   quality_review_tiebreak: { manager: 'quality?review=:id', ceo: '' },
   quality_review_waiting: { quality_auditor: '?review=:id', manager: 'quality?review=:id', ceo: '' },
+  inyora_yesterday: { ceo: 'inyora?tab=improve&p=custom&from=:day&to=:day' },
+  inyora_learned: { ceo: 'inyora?tab=improve' },
 };
 
 /**

@@ -16,6 +16,7 @@ import { WhatsAppBotService } from './whatsapp-bot.service';
 import { BotReply, BotStep, questionFor } from './whatsapp-bot';
 import { PricingService } from '../pricing/pricing.service';
 import { BOT_BUTTONS, BOT_WORDS, buttonTitle, joinWords, numberedChoices, render } from './whatsapp-bot-text';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const APP_SECRET = 'whatsapp_app_secret_for_bot_tests_32chars';
 const VERIFY_TOKEN = 'verify-token-for-bot-tests';
@@ -131,6 +132,11 @@ describe('WhatsApp details bot v2 (one question at a time, switch off) through t
   const sentTo = (phone: string) => provider.sentMessages.filter((m) => m.phone === phone).length;
 
   beforeAll(async () => {
+    // The old form bot is off since 30 Dec 2026 (switch old_form_bot, default off): its flow stays tested until it is removed.
+    const isOn = RuntimeSwitchService.prototype.isOn;
+    jest.spyOn(RuntimeSwitchService.prototype, 'isOn').mockImplementation(function (this: RuntimeSwitchService, key: string) {
+      return key === 'old_form_bot' ? Promise.resolve(true) : isOn.call(this, key);
+    });
     // These are the one-question-at-a-time flow: the switch bot_one_message off (whatsapp-bot-one-message.e2e.spec.ts is the default).
     process.env.RUNTIME_SWITCH_BOT_ONE_MESSAGE = 'off';
     process.env.WHATSAPP_APP_SECRET = APP_SECRET;

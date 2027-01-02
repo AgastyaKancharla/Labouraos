@@ -8,6 +8,7 @@ const bypassLogger = new Logger('BypassChargeTotals');
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
+import { bankNotLinked } from './bank-not-linked';
 import { evaluatePlacementRefundEligibility } from '../placement/placement-refund-eligibility';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import {
@@ -61,7 +62,7 @@ export function isCoveredByFirstHire(p: { type: string; amount: number; confirme
   return p.type === 'placement_fee' && p.amount === 0 && p.confirmedBy === FIRST_HIRE_CREDIT;
 }
 
-type ReceivedPlacement = { placementFee: number; gstAmount: number; firstHirePlan?: string | null; invoiceGstPaise?: number | null };
+type ReceivedPlacement = { placementFee: number; gstAmount: number; firstHirePlan?: string | null; firstHireCreditPaise?: number | null; invoiceGstPaise?: number | null };
 
 type ReceivedPayment = {
   type: string;
@@ -81,7 +82,7 @@ export const RECEIVED_PAYMENT_SELECT = {
   type: true,
   amount: true,
   invoiceGstPaise: true,
-  placement: { select: { placementFee: true, gstAmount: true, firstHirePlan: true, invoiceGstPaise: true } },
+  placement: { select: { placementFee: true, gstAmount: true, firstHirePlan: true, firstHireCreditPaise: true, invoiceGstPaise: true } },
 } as const;
 
 /**
@@ -90,6 +91,11 @@ export const RECEIVED_PAYMENT_SELECT = {
  */
 export function isFirstHireMoney(p: { type: string; placement?: { firstHirePlan?: string | null } | null }): boolean {
   return p.type === 'first_hire_fee' || p.type === 'guarantee_upgrade' || (p.type === 'placement_fee' && Boolean(p.placement?.firstHirePlan));
+}
+
+/** The rest of a later hire's 15%, after its upfront ₹499 (owner, 31 Dec 2026): the ₹499 is a payment of its own, counted once. */
+function isRestOfFee(p: PaymentWithPlacement): boolean {
+  return p.type === 'placement_fee' && !p.placement?.firstHirePlan && (p.placement?.firstHireCreditPaise ?? 0) > 0;
 }
 
 /**
@@ -101,6 +107,7 @@ export function isFirstHireMoney(p: { type: string; placement?: { firstHirePlan?
  * - a guarantee added later: the GST on its own invoice;
  * - a 15% first-hire balance at selection: the GST on its placement's invoice (net of the ₹499's);
  * - the ₹0 selection of a ₹499 first hire: none (also after it later took the guarantee);
+ * - the rest of a later hire's fee after its upfront ₹499: the GST on its placement's invoice;
  * - any other fee: what was received above the placement's fee.
  * Payments from before these invoices existed fall back to the placement's GST.
  */
@@ -113,6 +120,7 @@ export function receivedGstPaise(p: PaymentWithPlacement): number {
     if (p.placement?.firstHirePlan === 'starter' || p.amount === 0) return 0;
     return p.placement?.invoiceGstPaise ?? Math.min(p.amount, p.placement?.gstAmount ?? 0);
   }
+  if (isRestOfFee(p)) return p.amount === 0 ? 0 : p.placement?.invoiceGstPaise ?? Math.min(p.amount, p.placement?.gstAmount ?? 0);
   if (isFeePaymentType(p.type)) return p.placement ? p.amount - p.placement.placementFee : 0;
   return 0;
 }
@@ -131,7 +139,7 @@ export function summariseReceived(received: readonly ReceivedPayment[], refundsP
   const bypass = received.filter((p) => p.type === 'bypass_charge');
   const activationPaise = sumPaise(activation.map((p) => p.amount));
   const placementFeePaise =
-    sumPaise(placement.map((p) => p.placement?.placementFee ?? p.amount - (p.placement?.gstAmount ?? 0))) +
+    sumPaise(placement.map((p) => isRestOfFee(p) ? p.amount - receivedGstPaise(p) : p.placement?.placementFee ?? p.amount - (p.placement?.gstAmount ?? 0))) +
     sumPaise(firstHire.map((p) => p.amount - receivedGstPaise(p)));
   // Only a payment whose charge stands (not cancelled, row found) counts; never the gross amount.
   const counted = bypass.filter((p) => p.bypass);
@@ -245,7 +253,7 @@ export class CeoMoneyService {
           : []),
       ],
     };
-    const [total, payments, totals, unmatched, unmatchedCount, mismatches, duplicates, unpaid, setAside] = await Promise.all([
+    const [total, payments, totals, unmatched, notLinked, mismatches, duplicates, unpaid, setAside] = await Promise.all([
       this.prisma.payment.count({ where }),
       this.prisma.payment.findMany({
         where,
@@ -260,8 +268,9 @@ export class CeoMoneyService {
       }),
       this.totals(range),
       this.prisma.bankCredit.findMany({ where: { status: 'unmatched' }, orderBy: { receivedAt: 'desc' }, take: 50 }),
-      // The tile counts every unmatched credit; the list under it shows the latest 50 (screen test 4 Dec).
-      this.prisma.bankCredit.count({ where: { status: 'unmatched' } }),
+      // The tile counts every unmatched credit; the list under it shows the latest 50 (screen test 4 Dec). One count and one rupee
+      // figure, the same ones Home and Finance's Money today show (27 Dec 2026).
+      bankNotLinked(this.prisma),
       this.prisma.reviewFlag.count({ where: { kind: 'payment_mismatch', status: 'open' } }),
       this.prisma.payment.count({ where: { type: 'duplicate_refund', status: { in: ['pending', 'approved'] } } }),
       this.prisma.placement.findMany({
@@ -297,7 +306,13 @@ export class CeoMoneyService {
       summary: {
         receivedInclGstPaise: totals.receivedInclGstPaise,
         matched: total,
-        unmatchedCredits: unmatchedCount,
+        unmatchedCredits: notLinked.count,
+        unmatchedPaise: notLinked.paise,
+        // 28 Dec 2026: of the unlinked money, what is probably in Received already (paid outside), and the bank total.
+        probablyCountedPaise: notLinked.probablyCountedPaise,
+        probablyCountedCount: notLinked.probablyCountedCount,
+        linkedPaise: notLinked.linkedPaise,
+        bankTotalPaise: notLinked.totalPaise,
         amountMismatches: mismatches,
         duplicatesToRefund: duplicates,
       },

@@ -11,6 +11,9 @@ import { PricingService } from '../pricing/pricing.service';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
 import { FIRST_HIRE_NO_GUARANTEE_MESSAGE } from './first-hire.rules';
 import { FirstHireService } from './first-hire.service';
+import { unusedLaterAdvances } from './later-vacancy';
+import { RECEIVED_PAYMENT_SELECT, summariseReceived } from '../ceo-portal/ceo-money.service';
+import { MoneyUnderGuaranteeService } from '../growth/money-under-guarantee.service';
 import { businessCandidateAccess } from '../business/business-candidate-access';
 
 /**
@@ -19,6 +22,9 @@ import { businessCandidateAccess } from '../business/business-candidate-access';
  * and can take the guarantee while still in the job; the 15% plan owes the fee less the ₹499; every
  * later hire is the usual fee; the ₹499 is refunded after 15 days with no one selected.
  */
+// These tests are for the earlier rules (the business is checked). The rule with no check: no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -261,6 +267,57 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     expect(next.payment).toMatchObject({ status: 'pending', amount: 300_000 });
   });
 
+  // Owner, 31 Dec 2026: the first vacancy is ₹499; from the second it is 15%, with ₹499 of it upfront.
+  it('later vacancy: its upfront ₹499 comes off that hire\'s 15%, once, and a cancelled hire gives it back', async () => {
+    const { business, vacancy } = await businessOnV13('NV', 'starter', new Date());
+    const fee = (data: { laterVacancy?: boolean }, at: Date) => ids.generateCode('payment').then((code) => prisma.payment.create({
+      data: {
+        code, type: 'first_hire_fee', amount: policyFee, expectedAmountPaise: policyFee, status: 'succeeded', method: 'upi_direct', confirmedBy: 'finance_manual', confirmedAt: at,
+        subjectType: 'business', subjectId: business.id, businessId: business.id, laterVacancy: data.laterVacancy ?? false,
+      },
+    }));
+    await fee({}, new Date(Date.now() - 2000));
+    const advance = await fee({ laterVacancy: true }, new Date());
+
+    // The first hire still uses the first ₹499 only.
+    const first = await placements.createAwaitingPaymentFromInterview((await selected(vacancy.id, business.id, 'NV1')).id, new Date());
+    expect(await prisma.placement.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({ firstHirePlan: 'starter', placementFee: policyFee, firstHireCreditPaise: policyFee, status: 'confirmed' });
+
+    // The second owes ₹3,000 less the ₹499 paid upfront, and has the usual guarantee (no first-hire plan).
+    const second = await placements.createAwaitingPaymentFromInterview((await selected(vacancy.id, business.id, 'NV2')).id, new Date());
+    expect(second).toMatchObject({ status: 'awaiting_payment', firstHirePlan: null, placementFee: 300_000, firstHireCreditPaise: policyFee });
+    expect(second.payment).toMatchObject({ amount: 300_000 - policyFee });
+
+    // Used once: the third owes the whole fee. When the second is cancelled, its ₹499 is free again.
+    expect(await unusedLaterAdvances(prisma, business.id)).toEqual([]);
+    const third = await placements.createAwaitingPaymentFromInterview((await selected(vacancy.id, business.id, 'NV3')).id, new Date());
+    expect(third).toMatchObject({ firstHirePlan: null, firstHireCreditPaise: 0 });
+    await prisma.placement.update({ where: { id: second.id }, data: { status: 'cancelled' } });
+    expect(await unusedLaterAdvances(prisma, business.id)).toEqual([{ id: advance.id, amount: policyFee }]);
+    await prisma.placement.update({ where: { id: second.id }, data: { status: 'awaiting_payment' } });
+
+    // Paid: the invoice says the rest only, and the money received counts every rupee once.
+    await payments.onPaymentSucceeded(second.payment!.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
+    expect(await prisma.placement.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({ status: 'confirmed', invoiceFeePaise: 300_000 - policyFee, invoiceGstPaise: 0 });
+    const received = await prisma.payment.findMany({ where: { businessId: business.id, status: 'succeeded' }, select: RECEIVED_PAYMENT_SELECT });
+    expect(summariseReceived(received, [])).toMatchObject({ placementFeePaise: policyFee + 300_000, gstPaise: 0 });
+    const report = await app.get(MoneyUnderGuaranteeService).report({ includeRows: true });
+    expect(report.rows!.find((r) => r.paymentCode === advance.code)).toMatchObject({ amountPaise: policyFee, state: 'under_guarantee' });
+  });
+
+  it('later vacancy: its ₹499 is not sent back by the 15-day job for the first hire', async () => {
+    const { business } = await businessOnV13('LR', 'starter', new Date());
+    const code = await ids.generateCode('payment');
+    await prisma.payment.create({
+      data: {
+        code, type: 'first_hire_fee', amount: policyFee, status: 'succeeded', confirmedBy: 'finance_manual', confirmedAt: new Date(Date.now() - 20 * 86_400_000),
+        subjectType: 'business', subjectId: business.id, businessId: business.id, laterVacancy: true,
+      },
+    });
+    await placements.queueFirstHireRefunds(new Date());
+    expect(await prisma.payment.count({ where: { type: 'refund', businessId: business.id } })).toBe(0);
+  });
+
   it('15% plan for the first hire: the fee less the ₹499 at selection', async () => {
     const { business, vacancy } = await businessOnV13('G', 'starter', new Date());
     const server = app.getHttpServer();
@@ -371,7 +428,7 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
 
       // Before the plan: ₹499 is due and no candidate shows.
       const beforeRow = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
-      expect(businessCandidateAccess(beforeRow)).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
+      expect(businessCandidateAccess({ agreements: [], ...beforeRow })).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
 
       const chosen = await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'full_at_selection' }).expect(201);
       expect(chosen.body).toMatchObject({ plan: 'full_at_selection', upfrontDue: false, required: true, paid: false, planLocked: false, planChosen: true });
@@ -386,7 +443,7 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
 
       // Candidates show with nothing paid.
       const afterRow = await prisma.business.findUniqueOrThrow({ where: { id: business.id } });
-      expect(businessCandidateAccess(afterRow)).toEqual({ allowed: true, basis: 'verified' });
+      expect(businessCandidateAccess({ agreements: [], ...afterRow })).toEqual({ allowed: true, basis: 'verified' });
 
       // Selection: the full 15% of ₹20,000 asked automatically, once, with no credit.
       const first = await selected(vacancy.id, business.id, 'P31');

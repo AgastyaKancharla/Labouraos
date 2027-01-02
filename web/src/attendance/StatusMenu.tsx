@@ -8,6 +8,7 @@ import type { AttendanceToday } from './api';
 import { useAttendance } from './AttendanceProvider';
 import { countdown, shortClock } from './format';
 import { AFTER_CALL_SECONDS, NOT_STARTED_DOT, STATUS_DEFS, breakAllowanceSeconds, menuStatuses, statusLabelKey, type AttendanceAudience, type AttendanceStatus } from './statuses';
+import { useDismiss } from '../lib/useDismiss';
 
 /** Seconds into the current status, and how far past its allowance a break is (negative = time left). */
 export function breakClock(today: AttendanceToday, status: AttendanceStatus, nowMs: number): { left: number; over: number } | null {
@@ -70,12 +71,12 @@ export function StatusMenu({ tone }: { tone: 'onDark' | 'onLight' }) {
     if (!open) return;
     const first = menu.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])');
     first?.focus();
-    const onDown = (e: MouseEvent) => {
-      if (!menu.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
+
+  useDismiss(open, (reason) => {
+    setOpen(false);
+    if (reason === 'escape') button.current?.focus();
+  }, [button, menu]);
 
   if (!attendance || attendance.failed || attendance.loading) return null;
   const { audience, today, status, phase } = attendance;

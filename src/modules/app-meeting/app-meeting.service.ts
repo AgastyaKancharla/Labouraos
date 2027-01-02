@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { SIGNED_AGREEMENT } from '../business/business-candidate-access';
 import { AppMeeting, AppPosition, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -6,7 +7,7 @@ import { IdService } from '../../common/id/id.service';
 import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { CustomerScopeService, type ScopedProfile } from '../../common/customer-auth/customer-scope.service';
 import { CUSTOMER_ERROR_CODES, CustomerApiError, type CustomerErrorCode } from '../../common/customer-auth/customer-auth.errors';
-import { appPaymentsOn, assertAppPaymentsOn } from '../../common/customer-auth/app-payment';
+import { APP_PAYMENTS_OFF_MESSAGE, appPaymentsOn } from '../../common/customer-auth/app-payment';
 import { appInterviewsOn, businessCheckNeeded, jobSeekersFree } from '../../common/customer-auth/app-interviews';
 import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
@@ -29,7 +30,7 @@ const HOUR_MS = 60 * 60 * 1000;
 /** A picked time must still be this far away when it is fixed. */
 const FIX_AHEAD_MS = HOUR_MS;
 const BOOKED_SLOT_MS = HOUR_MS;
-const SWEEP_MAX = 200;
+const SWEEP_PAGE = 200;
 /** Review flags on an interview that keep the next person locked until staff close them. */
 const LOCKING_FLAGS = ['interview_result_mismatch', 'interview_no_result'];
 
@@ -40,7 +41,7 @@ const VACANCY = {
   id: true, code: true, city: true, businessId: true, branchId: true, status: true, tradeSkill: true, roleTitle: true, headcount: true,
   salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, locality: true, shift: true, workingHours: true, latitude: true, longitude: true,
   replacementForPlacementId: true,
-  business: true,
+  business: { include: SIGNED_AGREEMENT },
   branch: { select: { contactPersonName: true, address: true, locality: true, latitude: true, longitude: true } },
 } satisfies Prisma.VacancySelect;
 type VacancyRow = Prisma.VacancyGetPayload<{ select: typeof VACANCY }>;
@@ -233,6 +234,8 @@ export class AppMeetingService {
     const openings = (await this.matching.openingsLeft([{ id: vacancy.id, headcount: vacancy.headcount }])).get(vacancy.id) ?? 0;
 
     const seekerHours = policy.appSeekerPayHours;
+    // Read before the lock: inside it a second connection would be needed, and a few taps at once freeze the pool.
+    const paymentsOn = await appPaymentsOn(this.switches);
     const made = await this.prisma.$transaction(async (tx) => {
       await this.lockVacancy(tx, vacancy.id);
       const again = await tx.appMeeting.findFirst({ where: { matchInterestId: pair.id, status: { in: LIVE_MEETING } }, include: { position: true } });
@@ -253,7 +256,7 @@ export class AppMeetingService {
         throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.POSITION_LOCKED, 'You already picked someone for this position. Finish that interview, or let that person go, and then pick the next one.');
       }
       if (!isPositionPlan(body?.plan)) throw invalid('Choose how you want to pay', 'plan');
-      await assertAppPaymentsOn(this.switches);
+      if (!paymentsOn) throw fail(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.PAYMENTS_OFF, APP_PAYMENTS_OFF_MESSAGE);
       await this.assertNoUnusedFirstHire(tx, vacancy.businessId);
       const price = this.price(body.plan, vacancy, policy, agreement);
       if (price.totalPaise <= 0) throw invalid('The pay of this vacancy is missing', 'plan');
@@ -540,17 +543,25 @@ export class AppMeetingService {
     });
   }
 
+  /** Goes through every live interview, a page at a time: with only the oldest page, 200 that wait for their day would hold up all later ones. */
   private async settle(where: Prisma.AppMeetingWhereInput): Promise<number> {
-    const rows = await this.prisma.appMeeting.findMany({ where: { AND: [where, { status: { in: ['waiting_seeker', 'booked', 'check'] } }] }, orderBy: { updatedAt: 'asc' }, take: SWEEP_MAX });
     let moved = 0;
-    for (const row of rows) {
-      try {
-        if (row.status === 'waiting_seeker' ? await this.settleWaiting(row) : await this.settleInterview(row)) moved += 1;
-      } catch (error) {
-        this.logger.warn(`App interview ${row.id} could not be brought up to date: ${(error as Error).message}`);
+    let after: string | undefined;
+    for (;;) {
+      const rows = await this.prisma.appMeeting.findMany({
+        where: { AND: [where, { status: { in: ['waiting_seeker', 'booked', 'check'] } }, ...(after ? [{ id: { gt: after } }] : [])] },
+        orderBy: { id: 'asc' }, take: SWEEP_PAGE,
+      });
+      for (const row of rows) {
+        try {
+          if (row.status === 'waiting_seeker' ? await this.settleWaiting(row) : await this.settleInterview(row)) moved += 1;
+        } catch (error) {
+          this.logger.warn(`App interview ${row.id} could not be brought up to date: ${(error as Error).message}`);
+        }
       }
+      if (rows.length < SWEEP_PAGE) return moved;
+      after = rows[rows.length - 1]!.id;
     }
-    return moved;
   }
 
   private async settleWaiting(meeting: AppMeeting): Promise<boolean> {
@@ -794,8 +805,9 @@ export class AppMeetingService {
   }
 
   /**
-   * Staff give a position fee back by hand (Finance or the CEO, always with a written reason). There is no automatic rule for
-   * it: a business that paid and got no interview picks its next person on the same payment. The refund waits in Refunds and is
+   * Staff give a position fee back by hand (Finance or the CEO, always with a written reason). The agreement
+   * (clause 7.0, owner 27 Dec 2026) promises it when no interview can be arranged, with no fixed number of days; until then the
+   * business picks its next person on the same payment. The refund waits in Refunds and is
    * paid like every other one; the position closes at once, so it cannot be used and refunded.
    */
   async refundPosition(actor: { id: string }, body: { paymentCode?: unknown; reason?: unknown }) {

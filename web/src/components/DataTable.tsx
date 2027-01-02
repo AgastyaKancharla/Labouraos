@@ -7,6 +7,7 @@ import { Button } from './Button';
 import { EmptyState, ErrorState } from './ErrorState';
 import { UiIcon } from './Icon';
 import { Skeleton } from './Skeleton';
+import { SearchSelect } from './fields/SearchSelect';
 
 /**
  * The list table every portal screen uses: sortable headers, per-column
@@ -159,7 +160,7 @@ export function DataTable<Row>({
             <label key={c.key} className="field lb-table__filter" htmlFor={`${id}-f-${c.key}`}>
               {c.header}
               {c.filter === 'select' ? (
-                <select
+                <SearchSelect
                   id={`${id}-f-${c.key}`}
                   value={filters[c.key] ?? ''}
                   aria-label={t('table.filterBy', { column: c.header })}
@@ -174,7 +175,7 @@ export function DataTable<Row>({
                       {o}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               ) : (
                 <input
                   id={`${id}-f-${c.key}`}

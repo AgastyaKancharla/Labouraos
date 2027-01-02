@@ -47,7 +47,8 @@ export function MobileField({ label, value, onChange, hint, error, required, dis
               inputMode="numeric"
               autoComplete="tel-national"
               pattern="[6-9][0-9]{9}"
-              maxLength={14}
+              // No tight limit: "+91 98765-43210" is 15 characters and must arrive whole to be cleaned.
+              maxLength={24}
               value={value}
               onChange={(e) => onChange(cleanMobileInput(e.target.value))}
               onBlur={() => setTouched(true)}

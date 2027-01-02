@@ -1,3 +1,4 @@
+import { LATER_VACANCY_WORDS } from '../first-hire/later-vacancy';
 import { BadRequestException, Injectable, PayloadTooLargeException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -91,7 +92,7 @@ export class CaPackService {
         select: {
           code: true, invoiceCode: true, paidAt: true, placementFee: true, gstAmount: true, invoiceFeePaise: true, invoiceGstPaise: true,
           gstPercentAtCreation: true, feePercentAtCreation: true, agreedSalary: true, salaryUpgradeDifferencePaise: true, replacedSalaryPaise: true,
-          firstHirePlan: true, firstHireCreditPaise: true,
+          firstHirePlan: true, firstHireCreditPaise: true, appPositionId: true,
           business: { select: businessSelect }, jobSeeker: { select: { code: true, name: true } }, vacancy: { select: { tradeSkill: true } },
         },
         orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
@@ -100,7 +101,7 @@ export class CaPackService {
       this.prisma.payment.findMany({
         where: { invoiceCode: { not: null }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
         select: {
-          code: true, type: true, amount: true, invoiceCode: true, invoiceFeePaise: true, invoiceGstPaise: true, confirmedAt: true, paidAt: true,
+          code: true, type: true, laterVacancy: true, amount: true, invoiceCode: true, invoiceFeePaise: true, invoiceGstPaise: true, confirmedAt: true, paidAt: true,
           business: { select: businessSelect }, placement: { select: { code: true, gstPercentAtCreation: true, business: { select: businessSelect } } },
         },
         orderBy: [{ confirmedAt: 'asc' }, { id: 'asc' }],
@@ -136,8 +137,8 @@ export class CaPackService {
         placementLine: `Placement ${p.code} - ${p.jobSeeker.name} (${p.jobSeeker.code}) - ${trade} - salary ${pdfRupees(p.agreedSalary)} a month`,
         description: p.salaryUpgradeDifferencePaise
           ? `Replacement salary difference for trade: ${trade} (${feePercent}% of ${pdfRupees(p.salaryUpgradeDifferencePaise)} a month more than ${pdfRupees(p.replacedSalaryPaise ?? 0)})`
-          : p.firstHirePlan && p.firstHireCreditPaise > 0
-            ? `Placement fee for trade: ${trade} (${feePercent}% of monthly salary, less the first-hire ${pdfRupees(p.firstHireCreditPaise)} already invoiced)`
+          : p.firstHireCreditPaise > 0 && !p.appPositionId
+            ? `Placement fee for trade: ${trade} (${feePercent}% of monthly salary, less the ${p.firstHirePlan ? 'first-hire' : 'advance'} ${pdfRupees(p.firstHireCreditPaise)} already invoiced)`
             : `Placement fee for trade: ${trade} (${feePercent}% of monthly salary)`,
         taxablePaise: invoiced.feePaise, gstPercent, cgstPaise: split.cgstAmountPaise, sgstPaise: split.sgstAmountPaise, totalPaise: invoiced.totalPaise,
       });
@@ -153,10 +154,10 @@ export class CaPackService {
       out.push({
         ...base,
         invoiceNumber: f.invoiceCode!, at: f.confirmedAt ?? f.paidAt!, kind: guarantee ? 'first_hire_guarantee' : f.type === 'first_hire_fee' ? 'first_hire' : 'other_payment',
-        kindLabel: guarantee ? 'First hire guarantee' : f.type === 'first_hire_fee' ? 'First hire' : f.type === 'position_fee' ? 'Position fee' : 'Payment invoice', reference: f.code,
+        kindLabel: guarantee ? 'First hire guarantee' : f.type === 'first_hire_fee' ? (f.laterVacancy ? 'Later vacancy' : 'First hire') : f.type === 'position_fee' ? 'Position fee' : 'Payment invoice', reference: f.code,
         business: { code: biz.code, name: biz.name, gstin: biz.gstNumber, address: biz.address, city: biz.city },
         placementLine: null,
-        description: guarantee ? 'Guarantee added to the first hire (fee and GST less the first-hire amount already invoiced)' : f.type === 'first_hire_fee' ? 'First hire fee (first person only)' : f.type === 'position_fee' ? 'Interview and hiring fee for one position (Laboura app)' : 'Fee as invoiced',
+        description: guarantee ? 'Guarantee added to the first hire (fee and GST less the first-hire amount already invoiced)' : f.type === 'first_hire_fee' && f.laterVacancy ? LATER_VACANCY_WORDS : f.type === 'first_hire_fee' ? 'First hire fee (first person only)' : f.type === 'position_fee' ? 'Interview and hiring fee for one position (Laboura app)' : 'Fee as invoiced',
         taxablePaise: feePaise, gstPercent: rate, cgstPaise: split.cgstAmountPaise, sgstPaise: split.sgstAmountPaise, totalPaise: feePaise + gstPaise,
       });
     }

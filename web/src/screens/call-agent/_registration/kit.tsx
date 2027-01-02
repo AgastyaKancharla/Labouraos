@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
 import { Button, ButtonLink } from '../../../components/Button';
+import { Modal } from '../../../components/Modal';
 import { Skeleton } from '../../../components/Skeleton';
 import { MobileField, OtpVerification, PincodeField, SelectField, useStaffOtp } from '../../../components/fields';
 import { SEARCHABLE_FROM, SearchPopup } from '../../../components/fields/TextField';
@@ -18,6 +19,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { lookupRecord, useAddArea, useFormOptions, type ExistingRecord, type StepState } from './api';
 import type { Choice } from './options';
 import './registration.css';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 type OtpPurpose = Parameters<typeof useStaffOtp>[0] | 'branch_contact';
 
@@ -376,12 +378,14 @@ export function WhatsAppField({
   value,
   onChange,
   required,
+  error,
 }: {
   same: boolean;
   onSame: (same: boolean) => void;
   value: string;
   onChange: (v: string) => void;
   required?: boolean;
+  error?: ReactNode;
 }) {
   const t = useT();
   const noCode = useNoCodeProof('agent_form');
@@ -403,7 +407,7 @@ export function WhatsAppField({
         </div>
         {!same && (
           <>
-            <MobileField label={t('proof.whatsappNumber')} value={value} onChange={onChange} required hint={t('proof.whatsappHint')} />
+            <MobileField label={t('proof.whatsappNumber')} value={value} onChange={onChange} required hint={t('proof.whatsappHint')} error={error} />
             {isValidMobile(value) && (
               <span className="warn" role="status">
                 {t('proof.linkGoesTo', { number: maskMobile(value) })}
@@ -423,7 +427,7 @@ export function WhatsAppField({
       <label className={`reg-check${same ? ' on' : ''}`}>
         <input type="checkbox" checked={same} onChange={(e) => onSame(e.target.checked)} /> {t('reg.whatsapp.same')}
       </label>
-      {!same && <MobileField label={t('reg.whatsapp.number')} value={value} onChange={onChange} required={required} />}
+      {!same && <MobileField label={t('reg.whatsapp.number')} value={value} onChange={onChange} required={required} error={error} />}
     </div>
   );
 }
@@ -451,10 +455,13 @@ export function PlaceFields({
   value,
   onChange,
   errors,
+  pinOptional,
 }: {
   value: PlaceState;
   onChange: (next: PlaceState) => void;
   errors?: { area?: string; pincode?: string };
+  /** 28 Dec 2026: the business and job seeker forms do not ask for a PIN code before saving. */
+  pinOptional?: boolean;
 }) {
   const t = useT();
   const options = useFormOptions();
@@ -506,7 +513,7 @@ export function PlaceFields({
         error={errors?.area}
       />
       <PincodeField
-        required
+        required={!pinOptional}
         value={value.pincode}
         onChange={(pincode) => {
           // A position the area gave stays; one the PIN code gave follows the PIN code.
@@ -584,7 +591,7 @@ export function ChipPicker({
   const remaining = allRemaining;
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
   return (
-    <div className="fld" role="group" aria-label={typeof label === 'string' ? label : undefined}>
+    <div className="fld" role="group" aria-label={typeof label === 'string' ? label : undefined} data-missing={error ? 'true' : undefined}>
       <span className="reg-label">
         {label}
         {required && <span className="req"> *</span>}
@@ -618,7 +625,7 @@ export function ChipPicker({
         )}
         {!withSearch && remaining.length > 0 && (max === undefined || values.length < max) && (
           <span className="reg-chip-add">
-            <select
+            <SearchSelect
               aria-label={addLabel}
               value=""
               onChange={(e) => {
@@ -631,7 +638,7 @@ export function ChipPicker({
                   {o.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </span>
         )}
       </div>
@@ -713,13 +720,35 @@ export function AlreadyRegistered({
 /** "Draft restored" note with Discard. */
 export function DraftNote({ restored, onDiscard }: { restored: boolean; onDiscard: () => void }) {
   const t = useT();
+  const [asking, setAsking] = useState(false);
   if (!restored) return null;
   return (
     <div className="reg-hint reg-draft" role="status">
       <span>{t('reg.draft.restored')}</span>
-      <button type="button" className="reg-link-btn danger" onClick={onDiscard}>
+      <button type="button" className="reg-link-btn danger" onClick={() => setAsking(true)}>
         {t('reg.draft.discard')}
       </button>
+      <Modal
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={t('reg.drafts.discardTitle')}
+        footer={
+          <>
+            <Button onClick={() => setAsking(false)}>{t('common.cancel')}</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setAsking(false);
+                onDiscard();
+              }}
+            >
+              {t('reg.drafts.discardYes')}
+            </Button>
+          </>
+        }
+      >
+        <p>{t('reg.draft.discardBody')}</p>
+      </Modal>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { SendToOtherNumberButton } from './ExtraNumbers';
+import { BusinessPayLinks } from './PayLinks/BusinessPayLinks';
 import { useState } from 'react';
 import { StatusPill } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -11,7 +11,7 @@ import { formatDateIST } from '../../lib/format/date';
 import { formatINR } from '../../lib/format/money';
 import { useFeePlanAtSelection } from '../../lib/api/serverFeatures';
 import { useBusinessJourney } from './BusinessJourneyCard';
-import { CopyLinkButton } from '../call-agent/_lib/CopyLinkButton';
+import { SearchSelect } from '../../components/fields/SearchSelect';
 
 /** The three plans the agent picks (owner, 20 Dec 2026): ₹499 · 15% with ₹499 now · 15% at selection (nothing now). */
 export type FirstHirePlan = 'starter' | 'guarantee' | 'full_at_selection';
@@ -65,8 +65,6 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
   // One link (16 Dec 2026): while the owner is on his link, the ₹499 is paid there, so no separate send button here.
   const journey = useBusinessJourney(businessId);
   const onOwnerLink = journey.data?.hidesFirstHireLink === true;
-  // Owner, 20 Dec 2026: the office's business link has no payment; this is "the payment link", sent by hand.
-  const separatePayment = journey.data?.onboardingOnly === true;
   // 21 Dec 2026: the server switch FEE_PLAN_AT_SELECTION=off hides the third plan's button (GET /health).
   const atSelectionOffered = useFeePlanAtSelection();
   const [qr, setQr] = useState<string | null>(null);
@@ -83,14 +81,6 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
     onSuccess: (_r, p) => done(p === 'guarantee' ? 'First hire set to 15% with the guarantee (₹499 now)' : p === 'full_at_selection' ? 'First hire set to 15% at selection (nothing to pay now)' : 'First hire set to ₹499 (no replacement)'),
     onError: fail,
   });
-  const send = useMutation({
-    mutationFn: (channel: 'whatsapp' | 'sms') => api.post<{ sentBy: string | null; qrSvg?: string }>(`/businesses/${encodeURIComponent(businessId)}/first-hire/payment-request`, { channel }),
-    onSuccess: (r) => {
-      if (r.qrSvg) setQr(r.qrSvg);
-      done(r.sentBy === 'sms' ? '₹499 link sent by SMS' : r.sentBy === 'whatsapp' ? '₹499 link sent on WhatsApp' : '₹499 request ready · show the QR');
-    },
-    onError: fail,
-  });
   const outside = useMutation({
     mutationFn: () => api.post<FirstHireStatus>(`/businesses/${encodeURIComponent(businessId)}/first-hire/paid-outside`, { note, method }),
     onSuccess: () => {
@@ -101,11 +91,6 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
     onError: fail,
   });
   const s = q.data;
-  const upgrade = useMutation({
-    mutationFn: (channel: 'whatsapp' | 'sms') => api.post<FirstHireStatus>(`/placements/${encodeURIComponent(s?.firstPlacement?.code ?? '')}/guarantee-upgrade`, { channel }),
-    onSuccess: () => done('Guarantee request sent to the owner'),
-    onError: fail,
-  });
 
   if (!s) return null;
   // Businesses that signed before 1.3 and were never marked paid: the old terms. Only Finance and
@@ -114,7 +99,7 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
   // Owner, 20 Dec 2026: before the agreement is signed the agent already picks the plan (before sending the link).
   const preSign = !s.required && !s.paid && !s.agreementSigned;
   if (!s.required && !s.paid && viewer !== 'ceo' && viewer !== 'finance' && !(agent && preSign)) return null;
-  const busy = plan.isPending || send.isPending || outside.isPending || upgrade.isPending;
+  const busy = plan.isPending || outside.isPending;
   const pct = s.laterHireFeePercent ?? 15;
   const atSelection = s.plan === 'full_at_selection';
   // Nothing is asked now on the third plan; an older server without the field behaves as before.
@@ -160,7 +145,7 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
             : !s.required
               ? `Earlier agreement${s.agreementVersion ? ` (${s.agreementVersion})` : ''}: the ₹499 is not asked. Record it below only if they paid it.`
               : s.agreementSigned
-              ? 'Not paid · no candidate is shown and no interview is booked until it is'
+              ? 'Not paid · no candidate is shown and no meeting is fixed until it is'
               : 'The owner signs the agreement first, then pays'}
         </span>
         {s.paid && !s.paidOutside && !fp && s.refund.after ? (
@@ -204,16 +189,16 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
         <p className="sub" style={{ marginTop: 12 }} data-testid="first-hire-on-link">The owner pays the ₹499 on his one link. Use “Resend link” above to send it again.</p>
       ) : null}
       {agent && s.required && s.agreementSigned && !s.paid && upfrontDue && !onOwnerLink ? (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
-          <Button size="compact" variant="primary" loading={send.isPending} disabled={busy} onClick={() => send.mutate('whatsapp')}>
-            {separatePayment ? `Send payment link (${showMoney ? rupees(s.firstHireFeePaise) : 'first hire'})` : 'Send ₹499 link'}
-          </Button>
-          <Button size="compact" disabled={busy} onClick={() => send.mutate('sms')}>
-            Send by SMS
-          </Button>
-          <CopyLinkButton copyPath={`/businesses/${encodeURIComponent(businessId)}/first-hire/payment-request/copy`} disabled={busy} testId="first-hire-copy-link" />
-          {/* Owner, 21 Dec 2026: once, to another number (a manager or partner); the business's own numbers stay. */}
-          <SendToOtherNumberButton subjectType="business" subjectId={businessId} purpose="payment" label="Send to another number" disabled={busy} onSent={() => void queryClient.invalidateQueries({ queryKey: key })} />
+        <div style={{ marginTop: 12 }}>
+          <BusinessPayLinks
+            businessId={businessId}
+            only={['firstHire']}
+            onSent={(res) => {
+              const svg = (res as { qrSvg?: string } | null)?.qrSvg;
+              if (svg) setQr(svg);
+              void queryClient.invalidateQueries({ queryKey: key });
+            }}
+          />
         </div>
       ) : null}
       {agent && pendingQr && !s.paid && upfrontDue && !onOwnerLink ? (
@@ -224,11 +209,8 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
       ) : null}
 
       {agent && fp?.canUpgrade ? (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
-          <Button size="compact" variant="primary" loading={upgrade.isPending} disabled={busy} onClick={() => upgrade.mutate('whatsapp')}>
-            Add the guarantee{showMoney && typeof fp.upgradeDuePaise === 'number' ? ` · ${formatINR(fp.upgradeDuePaise)}` : ''}
-          </Button>
-          <CopyLinkButton copyPath={`/placements/${encodeURIComponent(fp.code)}/guarantee-upgrade/copy`} disabled={busy} testId="guarantee-copy-link" />
+        <div style={{ marginTop: 12 }}>
+          <BusinessPayLinks businessId={businessId} only={['guaranteeUpgrade']} onSent={() => void queryClient.invalidateQueries({ queryKey: key })} />
           <span className="sub">15% of the salary less the ₹499 already paid · replacements for 60 days from joining</span>
         </div>
       ) : null}
@@ -243,13 +225,13 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
             onChange={(e) => setNote(e.target.value)}
             aria-label="How the ₹499 was paid"
           />
-          <select className="input" style={{ flex: '0 1 200px' }} value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Paid by">
+          <SearchSelect className="input" style={{ flex: '0 1 200px' }} value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Paid by">
             <option value="">Paid by…</option>
             <option value="cash">Cash</option>
             <option value="upi_direct">UPI to the company account</option>
             <option value="bank_transfer">Bank transfer</option>
             <option value="other">Other</option>
-          </select>
+          </SearchSelect>
           <Button size="compact" disabled={busy || note.trim().length < 3 || !method} loading={outside.isPending} onClick={() => outside.mutate()}>
             Record ₹499 paid outside
           </Button>

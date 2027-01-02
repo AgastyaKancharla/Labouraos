@@ -1,9 +1,11 @@
+import { useBusinessCheckRequired } from '../../../lib/api/serverFeatures';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import { ErrorState, EmptyState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { StatGrid, StatTile } from '../../../components/StatTile';
+import { OTHER_COUNTS } from '../../../i18n/tileWords';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -44,6 +46,7 @@ const WAITING = {
 };
 
 export default function BusinessesWaiting() {
+  const checkRequired = useBusinessCheckRequired();
   const to = useScreenPath();
   const query = useQuery({ queryKey: ['ceo', 'businesses-waiting'], queryFn: () => api.get<{ rows: Row[]; fieldAgents: { id: string; name: string }[] }>('/ceo/businesses/waiting') });
   const rows = query.data?.rows ?? [];
@@ -88,13 +91,13 @@ export default function BusinessesWaiting() {
 
   return (
     <div className="lb-page">
-      <TopBar back={{ to: to('C-Businesses'), label: 'Businesses' }} title="Businesses waiting" subtitle="Leads to visit, agreements to sign and Team Lead reviews." />
+      <TopBar back={{ to: to('C-Businesses'), label: 'Businesses' }} title="Businesses waiting" subtitle={checkRequired ? 'Businesses to visit, agreements to sign and Team Lead reviews.' : 'Agreements still to sign.'} />
       <BusinessTabs />
       <StatGrid>
-        <StatTile label="Households: visit needed" value={rows.filter((r) => r.waitingFor === 'visit').length} tone="orange" loading={query.isPending} />
-        <StatTile label="Agreement not signed yet" value={rows.filter((r) => r.waitingFor === 'agreement').length} tone="gold" loading={query.isPending} />
-        <StatTile label="Team Lead review" value={rows.filter((r) => r.waitingFor === 'tl_review').length} tone="royal" loading={query.isPending} />
-        <StatTile label="Waiting more than 2 days" value={rows.filter((r) => r.waitingDays > 2).length} tone="red" loading={query.isPending} />
+        {checkRequired ? <StatTile counts={OTHER_COUNTS.bpVisit} label="Waiting for a shop visit" value={rows.filter((r) => r.waitingFor === 'visit').length} tone="orange" loading={query.isPending} /> : null}
+        <StatTile counts={OTHER_COUNTS.bpAgreement} label="Agreement not signed yet" value={rows.filter((r) => r.waitingFor === 'agreement').length} tone="gold" loading={query.isPending} />
+        {checkRequired ? <StatTile counts={OTHER_COUNTS.bpReview} label="Team Lead review" value={rows.filter((r) => r.waitingFor === 'tl_review').length} tone="royal" loading={query.isPending} /> : null}
+        <StatTile counts={OTHER_COUNTS.bpOver2} label="Waiting more than 2 days" value={rows.filter((r) => r.waitingDays > 2).length} tone="red" loading={query.isPending} />
       </StatGrid>
       {query.isPending ? (
         <SkeletonCard height={220} />
@@ -103,7 +106,7 @@ export default function BusinessesWaiting() {
       ) : (
         <Card flush>
           {rows.length === 0 ? (
-            <EmptyState title="Nothing is waiting — every business is visited and reviewed." />
+            <EmptyState title={checkRequired ? 'Nothing is waiting — every business is visited and reviewed.' : 'Nothing is waiting.'} />
           ) : (
             <div className="scrollx">
               <table>
@@ -130,7 +133,7 @@ export default function BusinessesWaiting() {
                         </div>
                       </td>
                       <td>
-                        {r.cameFrom === 'in_person' ? `Onboarded in person${r.cameBy ? ` by ${r.cameBy}` : ''}` : `${humanize(r.cameFrom)}${r.cameBy ? ` · ${r.cameBy}` : ''}`} · {formatDateIST(r.since)}
+                        {r.cameFrom === 'in_person' ? `Registered in person${r.cameBy ? ` by ${r.cameBy}` : ''}` : `${humanize(r.cameFrom)}${r.cameBy ? ` · ${r.cameBy}` : ''}`} · {formatDateIST(r.since)}
                       </td>
                       <td>
                         {(r.waitingFor === 'tl_review' && r.checkWaitingFor) || WAITING[r.waitingFor] || humanize(r.waitingFor)}
@@ -153,7 +156,9 @@ export default function BusinessesWaiting() {
             </div>
           )}
           <div className="ceo-note" style={{ padding: '10px 16px' }}>
-            No candidate is shown until the business is verified: automatically after the agreement (owner photos, 2 proofs, location), or by a field agent’s visit at the shop (GPS, live photos) with the signed agreement. There is no Team Lead check any more (owner, 18 Dec 2026).
+            {checkRequired
+              ? 'No candidate is shown until the business is verified: automatically after the agreement (owner photos, 2 proofs, location), or by a field agent’s visit at the shop (GPS, live photos) with the signed agreement. There is no Team Lead check any more (owner, 18 Dec 2026).'
+              : 'Nobody checks a business (owner, 27 Dec 2026). Candidates are shown once the owner signs the agreement; only businesses still to sign are listed here.'}
           </div>
         </Card>
       )}

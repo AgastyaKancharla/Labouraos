@@ -74,7 +74,7 @@ export class FirstHireService {
    * vacancy confirmation link, by phone), a field agent only for his own account (or a lead he
    * created that is still waiting for its visit), the CEO for any.
    */
-  private async assertMaySend(businessId: string, actor: Actor): Promise<void> {
+  async assertMaySend(businessId: string, actor: Actor): Promise<void> {
     if (actor.role !== 'field_agent') return;
     const b = await this.prisma.business.findUnique({
       where: { id: businessId },
@@ -114,7 +114,7 @@ export class FirstHireService {
     const policy = await this.pricing.current();
     const [payment, first, agreement] = await Promise.all([
       this.prisma.payment.findFirst({
-        where: { businessId: business.id, type: FIRST_HIRE_PAYMENT_TYPE, status: { notIn: ['failed', 'rejected'] } },
+        where: { businessId: business.id, type: FIRST_HIRE_PAYMENT_TYPE, laterVacancy: false, status: { notIn: ['failed', 'rejected'] } },
         orderBy: { createdAt: 'desc' },
         select: { id: true, code: true, status: true, amount: true, expectedAmountPaise: true, upiReference: true, confirmedAt: true },
       }),
@@ -281,6 +281,7 @@ export class FirstHireService {
     });
     return {
       sentBy: request.sentBy,
+      ...(request.notSentReason ? { notSentReason: request.notSentReason, metaCode: request.metaCode } : {}),
       paymentCode: request.paymentCode,
       amountPaise: request.amountPaise,
       upiUri: request.upiUri,
@@ -423,23 +424,29 @@ export class FirstHireService {
    * The invoice issued on a first-hire payment (owner, 4 Dec 2026): the ₹499, or a guarantee added
    * later, dated in the month paid. Once only (a repeated confirmation finds it issued).
    */
-  private async issuePaymentInvoice(paymentId: string, invoice: { feePaise: number; gstPaise: number }): Promise<void> {
+  private async issuePaymentInvoice(paymentId: string, invoice: { feePaise: number; gstPaise: number }): Promise<boolean> {
     const current = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { invoiceCode: true } });
-    if (!current || current.invoiceCode) return;
+    if (!current || current.invoiceCode) return false;
     const invoiceCode = await this.ids.generateCode('invoice');
-    await this.prisma.payment.updateMany({
+    const issued = await this.prisma.payment.updateMany({
       where: { id: paymentId, invoiceCode: null },
       data: { invoiceCode, invoiceFeePaise: invoice.feePaise, invoiceGstPaise: invoice.gstPaise },
     });
+    return issued.count === 1;
   }
 
   /** The ₹499 request reached the bank (PaymentService.onPaymentSucceeded). */
   async onFirstHirePaid(paymentId: string, confirmedAt: Date): Promise<void> {
-    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, businessId: true, status: true, code: true, amount: true } });
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, businessId: true, status: true, code: true, amount: true, laterVacancy: true } });
     if (!payment || payment.type !== FIRST_HIRE_PAYMENT_TYPE || !payment.businessId || !PAID.includes(payment.status)) return;
     // Its own invoice in the month paid: the ₹499 fee and the GST on it (owner, 4 Dec 2026).
     const agreed = await this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { firstHireFeePaise: true } });
-    await this.issuePaymentInvoice(paymentId, splitFirstHireCredit(payment.amount, agreed?.firstHireFeePaise));
+    const issued = await this.issuePaymentInvoice(paymentId, splitFirstHireCredit(payment.amount, agreed?.firstHireFeePaise));
+    // The ₹499 of a later vacancy (owner, 31 Dec 2026): its invoice and receipt, once; the first hire stays as it is.
+    if (payment.laterVacancy) {
+      if (issued) await this.sendReceipt(payment.businessId, paymentId);
+      return;
+    }
     const updated = await this.prisma.business.updateMany({
       where: { id: payment.businessId, firstHirePaidAt: null },
       data: { firstHirePaidAt: confirmedAt },

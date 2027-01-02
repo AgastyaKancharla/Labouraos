@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
-import JobSeekersList from '../JobSeekers';
+import JobSeekersList from '../JobSeekers/LegacyJobSeekers';
 import JobSeekerDetail from '../C-JobSeeker';
 import PlacementsList from '../C-Placements';
 import Interviews from '../C-Interviews';

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CopyLinkButton } from '../../call-agent/_lib/CopyLinkButton';
+import { ProbablyCountedLink, type ProbablyCounted } from '../_kit/probablyCounted';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { ButtonLink } from '../../../components/Button';
@@ -39,6 +40,8 @@ export interface MoneyInRow {
   utr: string | null;
   payerName: string | null;
   payerVpaMasked: string | null;
+  /** 28 Dec 2026 (B08): the app the customer paid with, read from the AU line ("Paid via PhonePe"). Not the payer. */
+  paidViaApp?: string | null;
   remark: string | null;
   for: { paymentId: string; paymentCode: string; type: string; invoiceCode: string | null; placementCode: string | null; who: { code: string; name: string } | null } | null;
   expectedPaise: number | null;
@@ -53,10 +56,11 @@ export interface MoneyInRow {
   returnedUtr: string | null;
   ignoredReason?: string | null;
   duplicateRefund: { paymentId: string; status: string } | null;
+  probablyCounted?: ProbablyCounted | null;
 }
 interface Response {
   rows: MoneyInRow[];
-  summary: { receivedPaise: number; receivedCount: number; matchedAutoCount: number; needYouCount: number; tdsThisMonthPaise: number; setAsidePaise?: number; setAsideCount?: number; returnedPaise?: number; returnedCount?: number };
+  summary: { receivedPaise: number; receivedCount: number; matchedAutoCount: number; needYouCount: number; tdsThisMonthPaise: number; statementLinesCount?: number; statementMoneyOutCount?: number; statementMoneyOutPaise?: number; setAsidePaise?: number; setAsideCount?: number; returnedPaise?: number; returnedCount?: number };
 }
 
 const TYPE: Record<string, string> = { duplicate_refund: 'Paid twice · refund owed', placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', position_fee: 'Position fee (Laboura app)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)', activation_balance: 'Registration fee · balance' };
@@ -90,7 +94,9 @@ function statusText(r: MoneyInRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 
 function fromText(r: MoneyInRow): string {
   if (r.for?.who && r.status !== 'not_matched') return r.for.type === 'placement_fee' || r.for.type === 'bypass_charge' ? r.for.who.name : `${r.for.who.code} · ${r.for.who.name}`;
   if (r.kind === 'card') return 'Card payment';
-  return r.payerName ? `${r.payerName}${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}` : `Unknown UPI ID${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}`;
+  if (r.payerName) return `${r.payerName}${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}${r.paidViaApp ? ` · via ${r.paidViaApp}` : ''}`;
+  // The AU line carries no payer at all: say so, and name the app the customer paid with.
+  return r.paidViaApp ? `Payer not on the bank line · paid via ${r.paidViaApp}` : `Unknown UPI ID${r.payerVpaMasked ? ` · ${r.payerVpaMasked}` : ''}`;
 }
 
 function forText(r: MoneyInRow): string {
@@ -206,11 +212,13 @@ export default function MoneyIn() {
   const [period, setPeriod] = useState<Period>(() => periodFor('month', now));
   const [status, setStatus] = useState(params.get('status') ?? '');
   const [type, setType] = useState('');
+  // 28 Dec 2026: the tile "Lines in the statement" shows only the bank lines of the period (the same rows it counts).
+  const [lines, setLines] = useState('');
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const query = useQuery({
-    queryKey: ['finance', 'money-in', period, status, type, q],
-    queryFn: () => api.get<Response>('/finance/money-in', { query: { ...periodToUtcRange(period), status, type, search: q } }),
+    queryKey: ['finance', 'money-in', period, status, type, q, lines],
+    queryFn: () => api.get<Response>('/finance/money-in', { query: { ...periodToUtcRange(period), status, type, search: q, lines } }),
     placeholderData: keepPreviousData,
   });
   const s = query.data?.summary;
@@ -230,6 +238,7 @@ export default function MoneyIn() {
           return (
             <>
               <StatusPill tone={st.tone}>{st.text}</StatusPill>
+              {r.probablyCounted && <ProbablyCountedLink creditId={r.id} amountPaise={r.receivedPaise} p={r.probablyCounted} />}
               <Actions r={r} />
             </>
           );
@@ -261,6 +270,16 @@ export default function MoneyIn() {
             only matched/confirmed revenue, so the label says so here too, to stop the two looking like
             the same number. */}
         <StatTile label="Received into the bank (incl. not yet matched)" value={s ? formatINR(s.receivedPaise) : '—'} tone="good" loading={loading} detail={s ? `${s.receivedCount} payment${s.receivedCount === 1 ? '' : 's'}${s.returnedCount ? ` · ${formatINR(s.returnedPaise ?? 0)} returned (${s.returnedCount})` : ''}` : undefined} />
+        <StatTile
+          label="Lines in the statement"
+          value={s ? (s.statementLinesCount ?? 0) : '—'}
+          tone="navy"
+          loading={loading}
+          counts="Every bank line of this period, matched or not. Tap to see only these lines."
+          detail={s && (s.statementMoneyOutCount ?? 0) > 0 ? `${s.statementMoneyOutCount} money out kept · ${formatINR(s.statementMoneyOutPaise ?? 0)}` : undefined}
+          onClick={() => setLines(lines === 'statement' ? '' : 'statement')}
+          active={lines === 'statement'}
+        />
         <StatTile label="Matched automatically" value={s?.matchedAutoCount ?? '—'} tone="royal" loading={loading} detail="Bank feed and card only; credits added from the statement count as Finance's" />
         <StatTile label="Need you" value={s?.needYouCount ?? '—'} tone="red" loading={loading} />
         <StatTile label="TDS taken by businesses (this month)" value={s ? formatINR(s.tdsThisMonthPaise) : '—'} tone="gold" loading={loading} to={`${to('FN-Invoices')}?status=tds_due`} />

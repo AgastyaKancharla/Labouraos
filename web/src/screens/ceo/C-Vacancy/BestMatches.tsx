@@ -1,3 +1,4 @@
+import { useBusinessCheckRequired } from '../../../lib/api/serverFeatures';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Card } from '../../../components/Card';
@@ -25,6 +26,7 @@ interface Shortlist {
  * leaves out but staff can ask: unpaid, related work, or something short (the Matches tab's answer).
  */
 export function BestMatchesCard({ vacancyId, shownIds }: { vacancyId: string; shownIds: string[] }) {
+  const checkRequired = useBusinessCheckRequired();
   const to = useScreenPath();
   const q = useQuery({ queryKey: ['vacancies', vacancyId, 'shortlist'], queryFn: () => api.get<Shortlist>(`/vacancies/${vacancyId}/shortlist`) });
   const shown = new Set(shownIds);
@@ -69,7 +71,7 @@ export function BestMatchesCard({ vacancyId, shownIds }: { vacancyId: string; sh
             {q.isError && (
               <tr>
                 <td colSpan={3} className="ceo-sub">
-                  Matches can't be worked out for this vacancy now (not confirmed, business not verified, or the trade is not on the list).
+                  Matches can't be worked out for this vacancy now (not confirmed, {checkRequired ? 'business not verified' : 'agreement not signed'}, or the trade is not on the list).
                 </td>
               </tr>
             )}

@@ -27,7 +27,8 @@ import { Public } from '../../common/rbac/public.decorator';
 import { publicPageLink, wantsHtml } from '../../common/public-pages';
 import { RegistrationJourneyService } from './registration-journey.service';
 import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
-import { firstPaymentPaiseOf, registrationPaymentKindOf } from '../consent/first-payment';
+import { firstPaymentPaiseOf, linkAmountPaiseOf, registrationPaymentKindOf } from '../consent/first-payment';
+import { forJobSeeker } from '../pay-links/for-person';
 import { isPaymentLink, linkTakesPayment, publicLanguage, shortNameOf } from './registration-journey';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { CheckLinkBeforeUpload } from '../../common/public-link-upload.guard';
@@ -99,8 +100,10 @@ export class RegistrationController {
     const status = await this.journey.status(link.subjectId, answer.open, { paymentOnLink: linkTakesPayment(link.metadata), selfieIdRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined, paymentLink: isPaymentLink(link.metadata) });
     // Switch terms_two_part (on): the "Your payment" box of this link, once the page is open. Off: nothing is added.
     const yourPayment = answer.open ? await this.jobSeekers.yourPaymentField(registrationPaymentKindOf(link.metadata)) : {};
+    // 30 Dec 2026: the numbers of the short box on the consent step.
+    const inShort = answer.open ? await this.jobSeekers.inShortField(registrationPaymentKindOf(link.metadata), status) : {};
     // NO_CODE_PROOF: the page also learns the gate's state (open, send_hi, too_many_browsers) and any new pass.
-    return answer.used ? Object.assign({}, status, yourPayment, { pageGate: pageGateAnswerBody(answer) }) : Object.assign({}, status, yourPayment);
+    return answer.used ? Object.assign({}, status, yourPayment, inShort, { pageGate: pageGateAnswerBody(answer) }) : Object.assign({}, status, yourPayment, inShort);
   }
 
   /** He types the code sent to his own number (P00); the answer is where he stands. */
@@ -110,7 +113,8 @@ export class RegistrationController {
     const link = await this.requireRegistrationLink(token);
     await this.verifyCode(body, link.phone!, token);
     const status = await this.journey.status(link.subjectId, true, { paymentOnLink: linkTakesPayment(link.metadata), selfieIdRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined, paymentLink: isPaymentLink(link.metadata) });
-    return Object.assign({}, status, await this.jobSeekers.yourPaymentField(registrationPaymentKindOf(link.metadata)));
+    const kind = registrationPaymentKindOf(link.metadata);
+    return Object.assign({}, status, await this.jobSeekers.yourPaymentField(kind), await this.jobSeekers.inShortField(kind, status));
   }
 
   @Post(':token/selfie')
@@ -187,7 +191,7 @@ export class RegistrationController {
     const link = await this.requireRegistrationLink(token);
     await this.requirePageOpen(link, token, requestId, req);
     this.refuseRegistrationOnly(link);
-    return this.jobSeekers.registrationTerms(link.subjectId, { selfieRequired: await this.selfieIdRequired(link), amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined, paymentKind: registrationPaymentKindOf(link.metadata) });
+    return this.jobSeekers.registrationTerms(link.subjectId, { selfieRequired: await this.selfieIdRequired(link), amountPaise: linkAmountPaiseOf(link.metadata) ?? undefined, paymentKind: registrationPaymentKindOf(link.metadata) });
   }
 
   @Post(':token/terms-and-payment')
@@ -215,7 +219,7 @@ export class RegistrationController {
       proof,
       method: typeof issuedTo === 'string' && issuedTo.startsWith('customer:') ? 'in_app' : 'sms_link',
       selfieRequired: await this.selfieIdRequired(link),
-      amountPaise: firstPaymentPaiseOf(link.metadata) ?? undefined,
+      amountPaise: linkAmountPaiseOf(link.metadata) ?? undefined,
       paymentKind: registrationPaymentKindOf(link.metadata),
     });
   }
@@ -240,7 +244,8 @@ export class RegistrationController {
   @Public(TOKEN_PAGE)
   async paymentOnlyInfo(@Param('token') token: string) {
     const link = await this.requirePaymentLink(token);
-    return { maskedPhone: maskPhone(link.phone!), language: publicLanguage(link.language), expiresAt: link.expiresAt };
+    const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: link.subjectId }, select: { name: true, phone: true } });
+    return { maskedPhone: maskPhone(link.phone!), language: publicLanguage(link.language), expiresAt: link.expiresAt, forPerson: forJobSeeker(seeker) };
   }
 
   @Post('payment/:token/send-otp')
@@ -295,12 +300,13 @@ export class RegistrationController {
     }
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: link.subjectId },
-      select: { name: true, code: true },
+      select: { name: true, code: true, phone: true },
     });
     if (!seeker) throw new BadRequestException('Job seeker not found');
     // The payer sees the ₹499 only while the ID gate still holds: getPaymentPage closes it otherwise (L-5).
     const paymentDetails = await this.upi.paymentPageFor(payment);
     return {
+      forPerson: forJobSeeker(seeker),
       firstName: seeker.name.trim().split(/\s+/)[0] ?? seeker.name,
       displayName: shortNameOf(seeker.name),
       jobSeekerCode: seeker.code,

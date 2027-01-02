@@ -25,6 +25,9 @@ interface Trade {
   minimumWageLevel: string;
   active: boolean;
   sortOrder: number;
+  /** Owner, 28 Dec 2026: an agent added it from a form; false until its pay is set here. */
+  addedByStaffId?: string | null;
+  payFloorSet?: boolean;
   /** Owner, 20 Dec 2026: the pay tip shown beside the expected salary on every form. */
   category?: string | null;
   collar?: 'blue' | 'grey';
@@ -67,6 +70,7 @@ export default function Trades() {
     return { ...t, candidates: c?.candidates ?? 0, openVacancies: c?.openVacancies ?? 0 };
   });
   const active = (trades.data ?? []).filter((t) => t.active);
+  const fromAgents = active.filter((t) => t.payFloorSet === false);
   const who = (id: string | null) => team.data?.rows.find((r) => r.id === id)?.name ?? 'an agent';
   const columns: Column<Row>[] = [
     { key: 'name', header: 'Trade', cell: (r) => <strong>{r.name}</strong>, filter: 'text', filterValue: (r) => r.name, sortValue: (r) => r.name, csv: (r) => r.name },
@@ -93,7 +97,7 @@ export default function Trades() {
     { key: 'category', header: 'Group', cell: (r) => r.category ?? '—', filter: 'select', filterValue: (r) => r.category ?? '—', csv: (r) => r.category ?? '', hideOnPhone: true },
     { key: 'level', header: 'Minimum wage level', cell: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, filter: 'select', filterValue: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, csv: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, hideOnPhone: true },
     { key: 'pool', header: 'Candidates in pool', cell: (r) => r.candidates, sortValue: (r) => r.candidates, csv: (r) => r.candidates, align: 'right' },
-    { key: 'open', header: 'Open positions', cell: (r) => r.openVacancies, sortValue: (r) => r.openVacancies, csv: (r) => r.openVacancies, align: 'right' },
+    { key: 'open', header: 'People needed (open vacancies)', cell: (r) => r.openVacancies, sortValue: (r) => r.openVacancies, csv: (r) => r.openVacancies, align: 'right' },
     { key: 'status', header: 'Status', cell: (r) => (r.active ? <StatusPill tone="good">On the forms</StatusPill> : <StatusPill tone="muted">Switched off</StatusPill>), filter: 'select', filterValue: (r) => (r.active ? 'On' : 'Off'), csv: (r) => (r.active ? 'on' : 'off') },
     {
       key: 'act',
@@ -122,6 +126,21 @@ export default function Trades() {
         actions={<Button variant="primary" onClick={() => setEditing('new')}>+ Add trade</Button>}
       />
       <PricingTabs />
+      {fromAgents.length > 0 && (
+        <Card icon="requests" tone="gold" title={`New trades added by agents (${fromAgents.length})`}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span className="ceo-sub">Already on the forms; nothing waits. Set the usual pay when you can.</span>
+            {fromAgents.map((tr) => (
+              <div key={tr.id} className="ceo-rule-row">
+                <span>
+                  {tr.name} · {who(tr.addedByStaffId ?? null)}
+                </span>
+                <Button onClick={() => setEditing(tr)}>Set pay</Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       {(suggestions.data?.length ?? 0) > 0 && (
         <Card icon="requests" tone="gold" title={`Typed by agents · waiting for you (${suggestions.data!.length})`}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

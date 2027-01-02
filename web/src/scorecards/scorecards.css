@@ -1,3 +1,18 @@
 /* Agent scorecards (owner, 21 Dec 2026). */
 .sc-link { background: none; border: 0; padding: 0; color: var(--royal, #1f4fd1); cursor: pointer; font: inherit; text-align: left; }
 .sc-link:hover { text-decoration: underline; }
+/* Sizing pass (owner, 28 Dec 2026): the agents x 10 metrics table fits its card, with no sideways scroll. */
+@media (min-width: 901px) {
+  .sc-team table th, .sc-team table td { white-space: normal; }
+  .sc-team table th:nth-child(3), .sc-team table td:nth-child(3) { min-width: 96px; }
+}
+@media (min-width: 901px) and (max-width: 1600px) {
+  .lb-shell__main .sc-team table { font-size: 12px; }
+  .lb-shell__main .sc-team table th { padding: 6px 2px; font-size: 9.5px; letter-spacing: 0; vertical-align: bottom; }
+  .lb-shell__main .sc-team table td { padding: 8px 2px; }
+  .lb-shell__main .sc-team table th .lb-sort { display: inline; white-space: normal; padding: 0; min-height: 0; font-size: inherit; letter-spacing: 0; text-align: inherit; }
+  .lb-shell__main .sc-team table th .lb-sort svg { display: none; }
+  .lb-shell__main .sc-team table .sc-link { white-space: normal; min-height: 0; }
+}
+/* The week by week table fills its box. */
+.lb-table[aria-label='Probation weeks'] { width: 100%; }

@@ -1,0 +1,41 @@
+/* Home sections 2, 3, 7 and 8. */
+.h-t { width: 100%; border-collapse: collapse; min-width: 1050px; text-align: right; font-size: 14px; }
+.h-t th { font-size: 11px; font-weight: 600; color: #5b6884; text-transform: uppercase; letter-spacing: 0.04em; padding: 5px 6px; }
+.h-t td { padding: 8px 6px; vertical-align: top; }
+.h-t tbody tr.h-line > td { border-top: 1px solid #e4ecfa; }
+.h-t th:first-child, .h-t td:first-child { text-align: left; }
+.h-t .h-gap { border-left: 3px solid #eef2f9; }
+.h-t th.h-group { text-align: center; font-weight: 800; color: #13244a; text-transform: none; letter-spacing: 0; border-left: 3px solid #eef2f9; }
+.h-t tr.h-total > td { border-top: 2px solid #13244a; font-weight: 800; }
+.h-t tr.h-bad > td { background: #fdecec; }
+.h-num { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.h-num:hover, .h-num:focus-visible { text-decoration: underline; }
+.h-av { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 800; align-items: center; justify-content: center; margin-right: 8px; vertical-align: middle; }
+.h-panel { border: 1px solid #e3e9f3; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.h-panel__head { display: flex; justify-content: space-between; gap: 8px; font-weight: 800; font-size: 13px; }
+.h-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: #33415c; }
+.h-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.h-note { font-size: 12px; font-weight: 600; color: #33415c; background: #f1f5fb; border: 1px solid #e3e9f3; border-radius: 10px; padding: 7px 10px; }
+.h-bar { position: relative; height: 14px; border-radius: 7px; background: #eef2f8; overflow: hidden; }
+.h-bar span { position: absolute; top: 0; bottom: 0; }
+.h-mark { position: absolute; top: -4px; height: 22px; border-left: 2px dashed rgba(15, 29, 58, 0.53); }
+.h-times { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: #33415c; margin-top: 6px; text-align: left; }
+.h-times > span { white-space: nowrap; }
+.h-scale { position: relative; height: 14px; }
+.h-scale span { position: absolute; transform: translateX(-50%); font-size: 10px; color: #5b6884; white-space: nowrap; }
+.h-meter { height: 6px; border-radius: 3px; background: #eef2f8; margin-top: 5px; }
+.h-meter div { height: 6px; border-radius: 3px; }
+.h-team { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; text-align: left; }
+.h-team b { font-size: 20px; }
+@media (max-width: 640px) { .h-team { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Staff day: the break and short-of-hours words wrap, so the last column is not cut off at 1366. */
+.h-t.h-t--staff { min-width: 960px; }
+.h-t--staff td .h-sub { white-space: normal; }
+.h-t--staff td .h-sub .h-red { white-space: nowrap; }
+/* Room for the last hour on the time scale, which sits centred on the end of the bar. */
+.h-t.h-t--staff td:last-child, .h-t.h-t--staff th:last-child { padding-right: 14px; }
+/* Sizing pass: the name column gives its spare width to the break and idle times, so a time range stays on one line. */
+.h-t--staff th:first-child { width: 150px; }
+.h-t--staff th:nth-child(6) { width: 22%; }
+.h-t--staff th:nth-child(9) { width: 14%; }
+.h-t--staff th:nth-child(8) { width: 12%; }

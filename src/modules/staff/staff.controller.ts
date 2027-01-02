@@ -218,9 +218,28 @@ export class StaffController {
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequirePermission('staff', 'write')
   @RequireRoles('ceo', 'manager')
-  deactivate(@Param('id') id: string, @Body('reason') reason: unknown, @Req() req: AuthenticatedRequest) {
+  deactivate(@Param('id') id: string, @Body('reason') reason: unknown, @Body('moveToStaffId') moveToStaffId: unknown, @Req() req: AuthenticatedRequest) {
     // 5 Dec (Manager plan S7): a Manager says why (kept in the audit log); the CEO may.
-    return this.staffService.deactivateStaff(id, req.user, undefined, typeof reason === 'string' ? reason : undefined);
+    return this.staffService.deactivateStaff(id, req.user, undefined, typeof reason === 'string' ? reason : undefined, typeof moveToStaffId === 'string' && moveToStaffId ? moveToStaffId : undefined);
+  }
+
+  /** Counts of what a call agent still holds, and who can take it (owner, 28 Dec 2026). */
+  @Get(':id/open-work')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermission('staff', 'read')
+  @RequireRoles('ceo', 'manager')
+  openWork(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.staffService.openWork(id, req.user);
+  }
+
+  /** "Move open work" on a switched-off account. CEO only. */
+  @Post(':id/move-open-work')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermission('staff', 'write')
+  @RequireRoles('ceo')
+  moveOpenWork(@Param('id') id: string, @Body('toStaffId') toStaffId: unknown, @Req() req: AuthenticatedRequest) {
+    return this.staffService.moveOpenWorkOf(id, typeof toStaffId === 'string' ? toStaffId : '', req.user);
   }
 
   /**

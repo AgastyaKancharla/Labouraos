@@ -10,6 +10,7 @@ import { WhatsAppInboxClock } from '../whatsapp-inbox/whatsapp-inbox.clock';
 import { MessageClock } from './message-clock';
 import { liveKeyOf, phoneHash } from '../call/contact-block';
 import { MessageHealthService } from './message-health.service';
+import { RuntimeSwitchService } from '../../common/runtime-switch/runtime-switch.service';
 
 const TELEPHONY_SECRET = 'ci_telephony_webhook_secret_32_characters';
 const TELECMI_KEY = 'telecmi_webhook_key_for_tests_32_chars_x';
@@ -75,6 +76,11 @@ describe('Missed-call WhatsApp message (owner, 16 Dec 2026)', () => {
   const task = (callId: string) => prisma.callbackTask.findUniqueOrThrow({ where: { callId } });
 
   beforeAll(async () => {
+    // The old form bot is off since 30 Dec 2026 (switch old_form_bot, default off): its flow stays tested until it is removed.
+    const isOn = RuntimeSwitchService.prototype.isOn;
+    jest.spyOn(RuntimeSwitchService.prototype, 'isOn').mockImplementation(function (this: RuntimeSwitchService, key: string) {
+      return key === 'old_form_bot' ? Promise.resolve(true) : isOn.call(this, key);
+    });
     process.env.TELEPHONY_WEBHOOK_SECRET = TELEPHONY_SECRET;
     process.env.TELECMI_WEBHOOK_KEY = TELECMI_KEY;
     process.env.TELECMI_APP_ID = '1111113';

@@ -16,6 +16,7 @@ import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { shortBreakSpans, timelineBlocks } from './timeline';
 import '../../../attendance/attendance.css';
 import { formatLateMinutes } from '../../../lib/format/late';
+import { SearchSelect } from '../../../components/fields/SearchSelect';
 
 /**
  * Attendance — designs CA14-Attendance (before the day starts), CA14b-
@@ -260,7 +261,7 @@ function DayOpen({ today }: { today: AttendanceToday }) {
         <label className="lbl" htmlFor="att-status-select">
           {t('att.menu.title')}
         </label>
-        <select
+        <SearchSelect
           id="att-status-select"
           className="lb-att-select"
           value={pickable.includes(status) ? status : ''}
@@ -280,7 +281,7 @@ function DayOpen({ today }: { today: AttendanceToday }) {
               {optionLabel(t, s, audience, today)}
             </option>
           ))}
-        </select>
+        </SearchSelect>
         <span className="sub">{t(office ? 'att.change.autoOffice' : 'att.change.auto')}</span>
       </div>
       <div className="card">

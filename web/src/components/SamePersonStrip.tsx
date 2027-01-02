@@ -122,7 +122,7 @@ export function SamePersonStrip({ summary, hide }: { summary: ContactSummary; hi
 }
 
 /** True once the element has been on screen (rows load their strip only when seen; where the browser cannot tell, never). */
-function useSeen<T extends HTMLElement>(eager: boolean) {
+export function useSeen<T extends HTMLElement>(eager: boolean) {
   const ref = useRef<T | null>(null);
   const [seen, setSeen] = useState(eager);
   useEffect(() => {

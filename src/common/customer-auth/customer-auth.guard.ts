@@ -1,8 +1,9 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { CustomerAuthClock } from './customer-auth.clock';
-import { CUSTOMER_ERROR_CODES, customerUnauthorized } from './customer-auth.errors';
+import { MinuteCounter } from '../http/minute-counter';
+import { CUSTOMER_ERROR_CODES, CustomerApiError, customerUnauthorized } from './customer-auth.errors';
 import { CustomerTokenService } from './customer-token.service';
 
 /** Who is calling, worked out from the customer token. Never from the URL or body. */
@@ -13,6 +14,11 @@ export interface CustomerPrincipal {
 }
 
 export type CustomerRequest = Request & { customer?: CustomerPrincipal };
+
+/** What one signed-in person can ask in a minute: far above real use (a page asks 3 to 8 times). */
+export const REQUESTS_PER_ACCOUNT_PER_MINUTE = 240;
+/** Shared: Nest makes one guard for each module that uses it. */
+const CUSTOMER_REQUESTS = new MinuteCounter();
 
 /**
  * lastUsedAt (and the account's lastSeenAt) is written at most this often, so reads stay cheap. Once a
@@ -30,6 +36,8 @@ export const TOUCH_EVERY_MS = 60 * 1000;
  */
 @Injectable()
 export class CustomerAuthGuard implements CanActivate {
+  private readonly counter = CUSTOMER_REQUESTS;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: CustomerTokenService,
@@ -44,6 +52,10 @@ export class CustomerAuthGuard implements CanActivate {
       throw customerUnauthorized(CUSTOMER_ERROR_CODES.TOKEN_MISSING, 'Sign in to the Laboura app first');
     }
     const payload = this.tokens.verifyAccess(match[1]);
+    // Before the database is asked anything: one account never keeps the server busy alone.
+    if (!this.counter.within(payload.sub, REQUESTS_PER_ACCOUNT_PER_MINUTE)) {
+      throw new CustomerApiError(HttpStatus.TOO_MANY_REQUESTS, CUSTOMER_ERROR_CODES.LIMIT_REACHED, 'Too many requests. Wait a minute and try again.');
+    }
 
     const session = await this.prisma.customerSession.findUnique({
       where: { id: payload.sid },

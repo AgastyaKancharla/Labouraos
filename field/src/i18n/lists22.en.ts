@@ -31,6 +31,7 @@ export const lists22En = {
   'lists.biz.status.waiting_tl': 'Waiting for the Team Lead’s check',
   'lists.biz.status.visit_outside_area': 'Needs a visit at the shop',
   'lists.biz.status.not_verified': 'Waiting for the verification visit',
+  'lists.biz.status.not_shown': 'No candidates shown',
   'lists.biz.status.no_shifts': 'No shifts yet',
   'lists.biz.status.no_vacancy': 'No vacancy yet',
   'lists.biz.status.ready': 'Ready to show candidates',
@@ -74,7 +75,7 @@ export const lists22En = {
   // Job seekers: the one button
   'lists.js.action.registration_link': 'Resend link',
   'lists.js.action.sendLink': 'Send link',
-  'lists.js.action.payment_link': 'Send payment link',
+  'lists.js.action.payment_link': 'Send ₹499 full payment',
   'lists.js.action.terms_link': 'Send terms link',
   'lists.js.action.scan_aadhaar': 'Scan Aadhaar QR',
   'lists.js.action.book_interview': 'Book interview',

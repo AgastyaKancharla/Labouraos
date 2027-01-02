@@ -12,7 +12,7 @@ import { useNumberChoice } from '../../shared/NumberPicker';
  * us. Outside the 24 hours the approved first message goes ("Hi …, this is Laboura. We tried to reach you…"); then the
  * chat opens in WhatsApp so the agent continues when they reply. POST /whatsapp/start.
  */
-export function StartWhatsAppButton({ kind, id }: { kind: 'job_seeker' | 'business' | 'referral'; id: string }) {
+export function StartWhatsAppButton({ kind, id, label = '💬 Message on WhatsApp' }: { kind: 'job_seeker' | 'business' | 'referral'; id: string; /** A shorter name for a crowded row (the work card says "💬 WhatsApp"). */ label?: string }) {
   const toast = useToast();
   const to = useScreenPath();
   const navigate = useNavigate();
@@ -30,7 +30,7 @@ export function StartWhatsAppButton({ kind, id }: { kind: 'job_seeker' | 'busine
     <>
       {choice.picker}
       <Button onClick={() => start.mutate()} loading={start.isPending}>
-        💬 Message on WhatsApp
+        {label}
       </Button>
     </>
   );

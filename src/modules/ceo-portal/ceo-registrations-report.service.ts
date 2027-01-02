@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { NOT_BANNED_SEEKER } from '../../common/banned/not-banned';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { buildRegistrationsReport, RegistrationRow, RegistrationsReport } from './registrations-report';
-import { FIRST_PAYMENT_PAISE } from '../consent/first-payment';
+import { firstPaymentPrices } from '../pricing/first-payment-price';
 
 /** Read only. The CEO's "who registered, how, how long it took" report (a tab on Reports). */
 @Injectable()
@@ -35,7 +35,7 @@ export class CeoRegistrationsReportService {
         select: { subjectId: true },
       }),
       this.prisma.payment.findMany({
-        where: { jobSeekerId: { in: ids }, type: 'activation', expectedAmountPaise: FIRST_PAYMENT_PAISE, status: { in: ['succeeded', 'completed'] } },
+        where: { jobSeekerId: { in: ids }, type: 'activation', expectedAmountPaise: { in: await firstPaymentPrices(this.prisma) }, status: { in: ['succeeded', 'completed'] } },
         select: { jobSeekerId: true, confirmedAt: true, paidAt: true, createdAt: true },
       }),
     ]);

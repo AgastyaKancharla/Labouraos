@@ -12,6 +12,8 @@ import { formatINR } from '../../../lib/format/money';
  */
 /** The PricingPolicy values the scripts read out. Rupee amounts are absent for Managers. */
 export interface ScriptTerms {
+  /** The CEO switch `registration_selfie_id`: false = no selfie and no ID check, so the script has no such steps. */
+  registrationSelfieId?: boolean;
   activationFeePaise?: number | null;
   referralPayoutPaise?: number | null;
   placementFeePercent: number;
@@ -45,7 +47,7 @@ export function jobSeekerConsentScript(terms: ScriptTerms): string {
  * @deprecated 20 Dec 2026: the "What to tell them" box (`AgentScriptBox`, texts in `i18n/agentScripts.ts`) replaces this on CA13 and
  * CA13b. Kept only because CA13b's agreement preview reads it.
  */
-export function businessScript(terms: ScriptTerms, options: { household?: boolean } = {}): string {
+export function businessScript(terms: ScriptTerms, options: { household?: boolean; checkRequired?: boolean } = {}): string {
   const fee = terms.placementFeePercent;
   const gst = terms.gstPercent > 0 ? ` plus ${terms.gstPercent}% GST` : '';
   const window = terms.replacementWindowDays;
@@ -55,9 +57,12 @@ export function businessScript(terms: ScriptTerms, options: { household?: boolea
   const firstHire = rupees(terms.firstHireFeePaise) ?? 'the first-hire fee';
   const days = terms.firstHireRefundDays ?? 15;
   const turnDowns = terms.firstHireRefundTurnDowns ?? 2;
-  const check = options.household
-    ? 'A field agent will visit your home before we send candidates.'
-    : 'We check your business from those photos, so no visit is needed.';
+  // 27 Dec 2026: with the business check off nothing is said about a visit or a check.
+  const check = options.checkRequired === false
+    ? 'No visit is needed.'
+    : options.household
+      ? 'A field agent will visit your home before we send candidates.'
+      : 'We check your business from those photos, so no visit is needed.';
   return `“This call is recorded. Laboura sends you verified, ID-checked candidates. As per company policy, your first hire is ${firstHire}, paid after you sign the agreement. It covers one person, with no replacement. If nobody is selected within ${days} days, you get the ${firstHire} back, unless you turn down ${turnDowns} suitable people. Or you can choose the guarantee for your first hire: ${fee}% of their first month’s salary${gst}. If they leave within ${window} days, we replace them free, up to ${times} times. Every hire after the first is ${fee}%${gst}, with the guarantee. If you hire someone we introduced without going through Laboura within ${months} months, you pay ${bypass}% of their first month’s salary.\n\nYou’ll get one link: ${options.household ? 'read the agreement' : 'take a selfie and a photo of your shop, read the agreement'} and agree to it by OTP, then pay ${firstHire}. ${check}”`;
 }
 

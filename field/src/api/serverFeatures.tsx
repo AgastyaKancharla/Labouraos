@@ -34,6 +34,8 @@ export interface ServerFeatures {
   googlePlaces?: boolean;
   /** false: the third fee plan is switched off on the server. Absent = shown. */
   feePlanAtSelection?: boolean;
+  /** false (BUSINESS_CHECK_REQUIRED off, 27 Dec 2026): no business is checked; the check words are hidden. */
+  businessCheckRequired?: boolean;
   /** true while BUSINESS_QUICK_ONBOARDING=on (19 and 21 Dec 2026): vacancies staff save or change are open at once. */
   quickOnboarding?: boolean;
   whatsappNumber?: string;
@@ -119,4 +121,13 @@ export function useFeePlanAtSelection(): boolean {
 export function useQuickOnboarding(): boolean {
   const features = useServerFeatures();
   return features.isSuccess && features.data?.quickOnboarding === true;
+}
+
+/**
+ * Owner, 27 Dec 2026: false only when the server said no business is checked (`businessCheckRequired: false`); the screens then
+ * hide the check words. A missing flag (an older server, or still loading) counts as required, so the old words show.
+ */
+export function useBusinessCheckRequired(): boolean {
+  const features = useServerFeatures();
+  return !(features.isSuccess && features.data?.businessCheckRequired === false);
 }

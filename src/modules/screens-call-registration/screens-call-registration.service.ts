@@ -1,4 +1,7 @@
+import { googleListingState } from '../business/google-listing';
 import { agentSeesFullBusiness, agentViewerFor, businessForViewer } from '../business/business-agent-view';
+import { areaKmByName } from '../vacancy/travel-distance';
+import { SIGNED_AGREEMENT, noCheckLeft } from '../business/business-candidate-access';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -12,13 +15,16 @@ import { PricingService } from '../pricing/pricing.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { tradeNameKey } from '../trade/trade.service';
 import { JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
-import { phoneSearchTerm } from '../../common/phone/indian-mobile';
+import { parseIndianMobile, phoneLast4, phoneSearchTerm } from '../../common/phone/indian-mobile';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
+import { namesAlike, oneSlipAway } from './similar-number';
 import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { AuditService } from '../../common/audit/audit.service';
 import { readPublicLinkPhone } from '../../common/public-link-store.service';
 import { AreaService } from '../area/area.service';
 import { areaAutoFillMaxMeters } from '../business/area-auto-fill';
 import { LegalDocumentService } from '../legal/legal-document.service';
+import { RegistrationStepsPolicy } from '../registration-steps/registration-steps.policy';
 
 /**
  * Read endpoints for the call agent console's registration screens
@@ -65,6 +71,7 @@ export class ScreensCallRegistrationService {
     private readonly areas: AreaService,
     @Optional() private readonly legal?: LegalDocumentService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly registrationSteps?: RegistrationStepsPolicy,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -90,6 +97,8 @@ export class ScreensCallRegistrationService {
       // area's centre is within this distance; otherwise the agent picks it.
       areaAutoFillMaxMeters: areaAutoFillMaxMeters(policy),
       scriptTerms: {
+        // The CEO switch `registration_selfie_id`: off means the call agent's script leaves out the selfie and ID steps.
+        registrationSelfieId: this.registrationSteps ? await this.registrationSteps.switchOn() : true,
         activationFeePaise: policy.activationFeePaise,
         referralPayoutPaise: policy.referralPayoutPaise,
         placementFeePercent: policy.placementFeePercent,
@@ -179,6 +188,9 @@ export class ScreensCallRegistrationService {
       messageLanguage: seeker.messageLanguage,
       locality: seeker.locality,
       travelDistanceKm: seeker.travelDistanceKm,
+      preferredLocalities: seeker.preferredLocalities,
+      preferredAreaKm: areaKmByName(seeker.preferredAreaKm, seeker.preferredLocalities ?? []),
+      anywhereInCity: seeker.anywhereInCity ?? false,
       shiftPreference: seeker.shiftPreference,
       salaryPeriod: seeker.salaryPeriod,
       minSalary: seeker.minSalary,
@@ -396,6 +408,7 @@ export class ScreensCallRegistrationService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, inPersonOnboardedAt: true,
         pausedAt: true, additionalContactName: true, contactRole: true, pincode: true, latitude: true, longitude: true,
+        autoCheckReasons: true, appCheckStatus: true, ...SIGNED_AGREEMENT,
         branches: { select: { id: true, name: true, locality: true } },
       },
     });
@@ -405,7 +418,7 @@ export class ScreensCallRegistrationService {
       name: row.name,
       locality: row.locality,
       verificationStatus: row.verificationStatus,
-      canShowCandidates: (row.verificationStatus === 'verified' || Boolean(row.inPersonOnboardedAt)) && !row.pausedAt,
+      canShowCandidates: (row.verificationStatus === 'verified' || Boolean(row.inPersonOnboardedAt) || noCheckLeft(row, row.agreements.length > 0)) && !row.pausedAt,
       contactName: row.additionalContactName,
       contactRole: row.contactRole,
       branches: row.branches,
@@ -506,6 +519,8 @@ export class ScreensCallRegistrationService {
             : step(agreement ? 'in_progress' : 'not_started'),
       },
       household: isHouseholdBusiness(found.businessType),
+      // 27 Dec 2026: a warning for staff only (google-listing.ts).
+      googleListing: googleListingState(found),
       draftVacancies: business.vacancies.map((vacancy) => ({
         id: vacancy.id,
         code: vacancy.code,
@@ -517,6 +532,38 @@ export class ScreensCallRegistrationService {
         startDate: vacancy.startDate,
         status: vacancy.status,
       })),
+    };
+  }
+
+  /**
+   * Owner, 31 Dec 2026: is this number typed right? Two warnings, never a refusal: the number of the agent's own call this
+   * registration comes from is another one, or a saved person or a recent chat with the same name is one typing slip away.
+   */
+  async numberCheck(actor: ScreenActor, input: { mobile?: unknown; name?: unknown; callId?: unknown }) {
+    const mobile = parseIndianMobile(typeof input?.mobile === 'string' ? input.mobile : '');
+    if (!mobile) return { callLast4: null, similar: [] };
+    const name = typeof input.name === 'string' ? input.name.slice(0, 120) : '';
+    const call = typeof input.callId === 'string' && isUuid(input.callId)
+      ? await this.prisma.callRecord.findFirst({ where: { id: input.callId, staffId: actor.id, subjectId: null }, select: { customerPhoneHash: true, dialledPhoneLast4: true } })
+      : null;
+    const near = oneSlipAway(mobile).flatMap((n) => [`+91${n}`, n]);
+    const recent = new Date(this.clock.now().getTime() - 24 * 60 * 60 * 1000);
+    const [seekers, businesses, chats] = await Promise.all([
+      this.prisma.jobSeeker.findMany({ where: { phone: { in: near }, anonymisedAt: null }, select: { code: true, name: true, phone: true }, take: 20 }),
+      this.prisma.business.findMany({ where: { phone: { in: near }, anonymisedAt: null }, select: { code: true, name: true, ownerName: true, phone: true }, take: 20 }),
+      this.prisma.whatsAppConversation.findMany({ where: { phone: { in: near }, subjectId: null }, select: { profileName: true, phone: true, lastInboundAt: true }, take: 20 }),
+    ]);
+    return {
+      // Only a call that carries its number can be compared; the last 4 digits are what the agent's call list shows.
+      callLast4: call?.customerPhoneHash && call.customerPhoneHash !== phoneProofHash(mobile) ? call.dialledPhoneLast4 ?? '????' : null,
+      similar: [
+        ...seekers.filter((s) => namesAlike(name, s.name)).map((s) => ({ type: 'job_seeker' as const, code: s.code, name: s.name, last4: phoneLast4(s.phone) })),
+        ...businesses.filter((b) => namesAlike(name, b.name) || namesAlike(name, b.ownerName)).map((b) => ({ type: 'business' as const, code: b.code, name: b.name, last4: phoneLast4(b.phone) })),
+        // Someone who wrote in the last day may use a nickname on WhatsApp, so there the number alone is enough.
+        ...chats
+          .filter((c) => namesAlike(name, c.profileName) || (c.lastInboundAt !== null && c.lastInboundAt >= recent))
+          .map((c) => ({ type: 'chat' as const, code: null, name: c.profileName, last4: phoneLast4(c.phone) })),
+      ].slice(0, 3),
     };
   }
 

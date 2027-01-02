@@ -1,0 +1,16 @@
+.mo { display: flex; flex-direction: column; gap: 10px; }
+.mo-title { margin: 0; font-size: 14px; font-weight: 800; }
+.mo-job { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.mo-set { border: 0; margin: 0; padding: 0; }
+.mo-set legend { font-size: 12px; font-weight: 700; color: var(--text-soft); margin-bottom: 4px; }
+.mo-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.mo-chip { border: 1px solid var(--line-strong); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+.mo-chip.on { background: var(--royal); border-color: var(--royal); color: #fff; }
+.mo-chip input { margin: 0; }
+.mo-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 700; color: var(--text-soft); max-width: 240px; }
+.mo-field input { font: inherit; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px; }
+.mo-check { display: flex; gap: 6px; align-items: center; font-size: 12.5px; }
+.mo-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.mo-hint { background: var(--amber-bg); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.mo-send { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.mo-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }

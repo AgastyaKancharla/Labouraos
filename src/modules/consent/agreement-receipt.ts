@@ -1,20 +1,11 @@
 /**
- * The receipt sent on WhatsApp after a business owner signs the agreement WITHOUT typing a code (NO_CODE_PROOF=on,
- * owner decision 13 Dec 2026): name, agreement version, date, and "reply NO if this was not you".
- *
- * TODO(owner, WhatsApp template): no approved WhatsApp template in src/modules/message/whatsapp-templates.ts fits this
- * receipt, and this build must not invent or submit one. Until the owner approves a template, set its name in
- * AGREEMENT_RECEIPT_TEMPLATE (its variables are `name`, `version`, `date`) and the receipt goes out through the normal
- * MessagingService; while it is null nothing is sent and the signing audit row says `receipt: pending_template`.
- * Proposed text, NOT submitted to Meta (for the owner to approve):
- *
- *   "Hi {{name}}, you signed the Laboura business agreement (version {{version}}) on {{date}}.
- *    If this was not you, reply NO to this message and we will call you."
+ * The message after a business owner signs the agreement (owner, 29 Dec 2026: a business that finished signing heard nothing):
+ * what was signed, what happens next, and "reply NO if this was not you" (owner decision, 13 Dec 2026, for signing without a
+ * code). Its text is in src/modules/message/whatsapp-templates.ts. Not approved by Meta yet: until it is, it goes only as a
+ * chat message inside the open 24-hour window (MessagingService.sendChatFirst).
  */
-export const AGREEMENT_RECEIPT_TEMPLATE: string | null = null;
+export const AGREEMENT_RECEIPT_TEMPLATE = 'agreement_signed_receipt';
 
-/** The variables of the receipt, in the words the proposed text uses. */
-export function agreementReceiptText(input: { signedName: string; version: string; signedAtIst: string }): { name: string; version: string; date: string } {
-  const first = input.signedName.trim().split(/\s+/)[0] ?? input.signedName.trim();
-  return { name: first, version: input.version, date: input.signedAtIst };
+export function agreementReceiptText(input: { signedName: string; businessName: string; code: string; signedAtIst: string }): { firstName: string; businessName: string; code: string; date: string } {
+  return { firstName: input.signedName.trim().split(/\s+/)[0] || 'there', businessName: input.businessName, code: input.code, date: input.signedAtIst };
 }

@@ -19,6 +19,10 @@ export const CONTACT_OUTCOME_CODES = [
   'question_answered',
   'no_reply',
   'wrong_number_spam',
+  // Matches calls (owner, 28 Dec 2026). The job questions ARE the outcome: one box, one row per call.
+  'said_yes_to_job',
+  'not_looking_now',
+  'already_got_job',
 ] as const;
 export type ContactOutcomeCode = (typeof CONTACT_OUTCOME_CODES)[number];
 
@@ -26,9 +30,14 @@ export interface OutcomeDefinition {
   code: ContactOutcomeCode;
   label: string;
   group: OutcomeGroup;
-  /** call_back: a date and time; future: a month; not_interested: at least one reason. */
-  needs: 'none' | 'date_time' | 'month' | 'reasons';
+  /** call_back: a date and time; future: a month; not_interested: at least one reason; not_looking_now: 15, 30 or 60 days. */
+  needs: 'none' | 'date_time' | 'month' | 'reasons' | 'days';
+  /** Offered only on a call about jobs (Matches): not in the normal list of `outcomeOptions()`. */
+  matchOnly?: boolean;
 }
+
+/** "Not looking for a job now": off matching for this many days, then back by itself (owner, 28 Dec 2026). */
+export const NOT_LOOKING_DAYS = [15, 30, 60] as const;
 
 export const CONTACT_OUTCOMES: readonly OutcomeDefinition[] = [
   { code: 'registered', label: 'Registered / link sent', group: 'won', needs: 'none' },
@@ -41,6 +50,9 @@ export const CONTACT_OUTCOMES: readonly OutcomeDefinition[] = [
   { code: 'question_answered', label: 'Question answered', group: 'closed', needs: 'none' },
   { code: 'no_reply', label: 'No reply', group: 'dead', needs: 'none' },
   { code: 'wrong_number_spam', label: 'Wrong number / spam', group: 'dead', needs: 'none' },
+  { code: 'said_yes_to_job', label: 'Said yes to a job', group: 'won', needs: 'none', matchOnly: true },
+  { code: 'not_looking_now', label: 'Not looking now', group: 'later', needs: 'days', matchOnly: true },
+  { code: 'already_got_job', label: 'Already got a job', group: 'closed', needs: 'none', matchOnly: true },
 ];
 
 export const NOT_INTERESTED_REASONS = [
@@ -67,7 +79,7 @@ export function definitionOf(code: ContactOutcomeCode): OutcomeDefinition {
 }
 
 export function outcomeOptions() {
-  return { groups: OUTCOME_GROUPS, outcomes: CONTACT_OUTCOMES, reasons: NOT_INTERESTED_REASONS, noteMin: NOTE_MIN, noteMax: NOTE_MAX };
+  return { groups: OUTCOME_GROUPS, outcomes: CONTACT_OUTCOMES.filter((o) => !o.matchOnly), matchOutcomes: CONTACT_OUTCOMES.filter((o) => o.matchOnly), notLookingDays: NOT_LOOKING_DAYS, reasons: NOT_INTERESTED_REASONS, noteMin: NOTE_MIN, noteMax: NOTE_MAX };
 }
 
 export interface OutcomeInput {
@@ -78,6 +90,8 @@ export interface OutcomeInput {
   followUpAt?: unknown;
   callbackAt?: unknown;
   month?: unknown;
+  /** not_looking_now: 15, 30 or 60. */
+  days?: unknown;
 }
 
 export interface ValidOutcome {
@@ -123,7 +137,10 @@ export function toLegacyCallOutcome(outcome: ContactOutcomeCode): string {
     case 'registered':
     case 'business_lead':
     case 'partner_signed':
+    case 'said_yes_to_job':
       return 'interested';
+    case 'already_got_job':
+      return 'working_now';
     case 'call_back':
       return 'callback_requested';
     case 'not_interested':
@@ -179,6 +196,11 @@ export function validateOutcome(input: OutcomeInput, now: Date): ValidOutcome {
     result.followUpAt = firstOfMonthIst(value);
     const reason = typeof input.reason === 'string' ? input.reason.trim() : note;
     if (reason) result.note = reason.slice(0, NOTE_MAX);
+  }
+  if (def.needs === 'days') {
+    const days = typeof input.days === 'number' ? input.days : Number.NaN;
+    if (!(NOT_LOOKING_DAYS as readonly number[]).includes(days)) throw coded('DAYS_REQUIRED', `"Not looking now" needs ${NOT_LOOKING_DAYS.join(', ')} days`);
+    result.followUpAt = new Date(now.getTime() + days * 86_400_000);
   }
   if (def.needs === 'reasons') {
     const list = Array.isArray(input.reasons) ? input.reasons : typeof input.reason === 'string' && input.reason ? [input.reason] : [];

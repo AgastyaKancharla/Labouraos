@@ -48,6 +48,9 @@ type Who = { id: string; role: string; code: string };
  * businesses show candidates; the similar-shop check; the leave handover and
  * reassign; the Field bell; the come-back time.
  */
+// These tests are for the earlier rules (the business is checked). The rule with no check: no-business-check*.spec.ts.
+process.env.BUSINESS_CHECK_REQUIRED = 'on';
+
 describe('Laboura Field fixes of 21 Nov (server)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -425,23 +428,23 @@ describe('Laboura Field fixes of 21 Nov (server)', () => {
   // ------------------------------------------------- field-verified access
 
   it('a business a field agent verified at the shop is verified straight away (18 Dec 2026: no Team Lead check); without that proof it waits for a visit', async () => {
-    expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_tl_check', fieldVerifiedAt: START })).toEqual({ allowed: true, basis: 'field_verified' });
-    expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_visit', fieldVerifiedAt: START }).allowed).toBe(false);
-    expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_tl_check', fieldVerifiedAt: START, pausedAt: START }).allowed).toBe(false);
-    expect(businessCandidateAccess({ firstHirePlan: null, verificationStatus: 'pending_tl_check' }).allowed).toBe(false);
+    expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'pending_tl_check', fieldVerifiedAt: START })).toEqual({ allowed: true, basis: 'field_verified' });
+    expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'pending_visit', fieldVerifiedAt: START }).allowed).toBe(false);
+    expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'pending_tl_check', fieldVerifiedAt: START, pausedAt: START }).allowed).toBe(false);
+    expect(businessCandidateAccess({ agreements: [], firstHirePlan: null, verificationStatus: 'pending_tl_check' }).allowed).toBe(false);
 
     clock.at = START;
     // Proof at the shop: GPS inside the geofence, live photos, a stored selfie, a map pin.
     const verified = await verifiedByRows('11', { geofenceFlag: false, photoLive: true, selfieHash: 'h-11' });
     expect(verified).toMatchObject({ verificationStatus: 'verified', verifiedByStaffId: fa1.id });
     expect(verified.fieldVerifiedAt).not.toBeNull();
-    expect(businessCandidateAccess(verified).allowed).toBe(true);
+    expect(businessCandidateAccess({ agreements: [], ...verified }).allowed).toBe(true);
     expect(await prisma.auditLog.findFirst({ where: { action: 'business.verified_by_field_visit', entityCode: verified.code } })).not.toBeNull();
     // The old route's text selfie (photoLive false, no hash): no proof, so it waits for a proper visit.
     const oldRoute = await verifiedByRows('16', { geofenceFlag: false, photoLive: false, selfieHash: null });
     expect(oldRoute.verificationStatus).toBe('pending_visit');
     expect(oldRoute.fieldVerifiedAt).toBeNull();
-    expect(businessCandidateAccess(oldRoute).allowed).toBe(false);
+    expect(businessCandidateAccess({ agreements: [], ...oldRoute }).allowed).toBe(false);
     // Far from the pin: waits for a visit too.
     const far = await verifiedByRows('17', { geofenceFlag: true, photoLive: true, selfieHash: 'h-17' });
     expect(far.verificationStatus).toBe('pending_visit');
@@ -493,7 +496,7 @@ describe('Laboura Field fixes of 21 Nov (server)', () => {
       // 18 Dec 2026: GPS away from the pin is no visit proof, so another visit is asked for.
       expect(after.verificationStatus).toBe('pending_visit');
       expect(after.fieldVerifiedAt).toBeNull();
-      expect(businessCandidateAccess(after).allowed).toBe(false);
+      expect(businessCandidateAccess({ agreements: [], ...after }).allowed).toBe(false);
       expect(await prisma.visitAssignment.count({ where: { businessId: lead.id, status: { in: ['pending', 'assigned'] } } })).toBe(1);
       expect(await prisma.reviewFlag.findFirst({ where: { kind: 'gps_mismatch', subjectId: id } })).not.toBeNull();
       // Two minutes from the shop photo to the owner's code: the short-visit check ran.
@@ -763,7 +766,7 @@ describe('Laboura Field fixes of 21 Nov (server)', () => {
     // 18 Dec 2026: the moved pin is no visit proof; the business stays waiting for a visit, not verified.
     expect(after.verificationStatus).toBe('pending_visit');
     expect(after.fieldVerifiedAt).toBeNull();
-    expect(businessCandidateAccess(after).allowed).toBe(false);
+    expect(businessCandidateAccess({ agreements: [], ...after }).allowed).toBe(false);
 
     // Once the Team Lead checked the pin, the next visit may move it again.
     await prisma.reviewFlag.update({ where: { id: flag.id }, data: { status: 'resolved' } });
